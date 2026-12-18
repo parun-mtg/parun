@@ -1177,16 +1177,20 @@ acting pid action = MkPick $ \prompt -> case prompt of
   Prompt.ChooseAction _ holder _ | holder == pid -> Fits action
   _ -> Waits
 
--- | `pid`'s declaration of attackers answered `declared`.
+-- | `pid`'s declaration of attackers answered `declared`: the part `pid`
+-- decides, where the team's one declaration is cut in parts (CR 805.10b,
+-- Combat.declarationParts).
 attacking :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> Pick
 attacking pid declared = MkPick $ \prompt -> case prompt of
-  Prompt.DeclareAttackers _ declarer _ | declarer == pid -> Fits declared
+  Prompt.DeclareAttackers decider declarer _ | declarer == pid && Decider.unwrap decider == pid -> Fits declared
   _ -> Waits
 
--- | `pid`'s declaration of blockers answered `declared`.
+-- | `pid`'s declaration of blockers answered `declared`: the part `pid`
+-- decides, where the team's one declaration is cut in parts (CR 805.10d,
+-- Combat.declarationParts).
 blocking :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> Pick
 blocking pid declared = MkPick $ \prompt -> case prompt of
-  Prompt.DeclareBlockers _ declarer _ _ | declarer == pid -> Fits declared
+  Prompt.DeclareBlockers decider declarer _ _ | declarer == pid && Decider.unwrap decider == pid -> Fits declared
   _ -> Waits
 
 -- | `pid`'s next prompt a line answers ('lined') answered by the step where

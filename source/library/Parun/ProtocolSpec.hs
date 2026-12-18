@@ -62,8 +62,10 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BallotChoice as BallotChoice
+import qualified Parun.Types.Board as Board
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -72,6 +74,7 @@ import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat.Type
+import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostComponent as CostComponent
@@ -100,6 +103,7 @@ import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
 import qualified Parun.Types.HandActionIndex as HandActionIndex
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KickerDecision as KickerDecision
+import qualified Parun.Types.Label as Label
 import qualified Parun.Types.LandOrNonland as LandOrNonland
 import qualified Parun.Types.LearnMode as LearnMode
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -124,6 +128,8 @@ import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PayerAnswer as PayerAnswer
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionLimit as PermissionLimit
+import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.Placement as Placement
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Printing as Printing
@@ -139,13 +145,16 @@ import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SearchPlace as SearchPlace
+import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetCount as TargetCount
+import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -950,6 +959,85 @@ spec s registry = Spec.describe s "Protocol" $ do
         Spec.assertEqWith s "and the declaration once, never rewound" (problemsOf "DeclareAttackers" sent) [Nothing]
       _ -> Spec.assertFailure s "fixture should give alice two creatures and bob a Jace and a Siren"
 
+  Spec.it s "CR 805.10d a part of a team's one combined block is judged as part of it, a requirement on another part's creature left to that part and a forbidden pair refused" $ do
+    let (erin, frank) = (PlayerId.MkPlayerId 4, PlayerId.MkPlayerId 5)
+        label = Label.MkLabel . Text.pack
+        seat pid team range emperor objects = (S.battlefield pid objects) {Seat.team = Just (TeamId.MkTeamId team), Seat.range = Just range, Seat.emperor = emperor}
+        -- An Emperor game: alice, range 1, reaches frank but not dave, the
+        -- defending team's primary player. Lure makes both Bears block the
+        -- Piker if able (CR 509.1c); neither may block the Drake (CR 702.9b).
+        board =
+          ( S.board
+              ( seat S.alice 1 1 False [S.permanent "Invasion Plans", S.settled "piker" "Goblin Piker", S.settled "drake" "Wind Drake", (S.permanent "Lure") {Placement.attached = Just (label "piker")}]
+                  :| [ seat S.bob 1 2 True [],
+                       seat S.carol 1 1 False [],
+                       seat S.dave 2 1 False [S.settled "dbears" "Grizzly Bears"],
+                       seat erin 2 2 True [],
+                       seat frank 2 1 False [S.settled "fbears" "Grizzly Bears"]
+                     ]
+              )
+              S.bob
+              (Phase.Combat CombatStep.BeginningOfCombat)
+          )
+            { Board.attackOption = Just AttackOption.Adjacent,
+              Board.deployCreatures = True,
+              Board.sharedTeamTurns = True
+            }
+    built <- S.buildBoardOrFail s registry board
+    case traverse (\x -> Map.lookup (label x) (Staged.objects built)) ["piker", "drake", "dbears", "fbears"] of
+      Just [piker, drake, dbears, fbears] -> do
+        let blocks = Protocol.encodeAnswer (Prompt.DeclareBlockers (Decider.MkDecider S.dave) S.dave [] [])
+            reply kind asked earlier = case (kind, asked) of
+              ("DeclareAttackers", _) -> Just (Protocol.encodeAnswer (Prompt.DeclareAttackers (Decider.MkDecider S.bob) S.bob []) [piker, drake])
+              ("ChoosePlayer", _) -> Just (Protocol.encodeAnswer (Prompt.ChoosePlayer (Decider.MkDecider S.alice) S.alice piker (S.bob :| [])) S.bob)
+              ("DeclareBlockers", seated)
+                | seated == S.bob -> Just (blocks (Map.singleton fbears (Set.singleton piker)))
+                | seated == S.dave -> Just (blocks (Map.singleton dbears (Set.singleton (if earlier == 0 then drake else piker))))
+              _ -> Nothing
+            (sent, after) = answeringBySeat reply (Combat.designateDefenders >> Combat.declareAttackers S.manaPerformer S.bob >> Combat.declareBlockers S.manaPerformer) (Staged.state built)
+        Spec.assertEqWith s "both Bears block the Piker" (Map.lookup piker (Combat.Type.blockers (TurnRegisters.combat (GameState.turn after)))) (Just (Set.fromList [dbears, fbears]))
+        Spec.assertEqWith s "dave's part refused only for blocking the Drake" (problemsOf "DeclareBlockers" sent) [Nothing, Just (Text.pack "the declaration of blockers is illegal: Grizzly Bears can't block Wind Drake"), Nothing]
+      _ -> Spec.assertFailure s "fixture should label the Piker and both Bears"
+
+  Spec.it s "CR 805.10b a part of a team's one combined attack is judged as part of it, a requirement on another part's creature left to that part" $ do
+    let (erin, frank) = (PlayerId.MkPlayerId 4, PlayerId.MkPlayerId 5)
+        label = Label.MkLabel . Text.pack
+        seat pid team range emperor objects = (S.battlefield pid objects) {Seat.team = Just (TeamId.MkTeamId team), Seat.range = Just range, Seat.emperor = emperor}
+        -- An Emperor game: dave, range 1, reaches carol but not alice, the
+        -- attacking team's primary player, who declares the rest. Akoum
+        -- Firebird attacks each combat if able (CR 508.1d).
+        board =
+          ( S.board
+              ( seat S.alice 1 1 False [S.settled "bird" "Akoum Firebird"]
+                  :| [ seat S.bob 1 2 True [],
+                       seat S.carol 1 1 False [S.settled "piker" "Goblin Piker"],
+                       (seat S.dave 2 1 False []) {Seat.hand = Seq.singleton (S.aliased "warcraft" (S.permanent "Master Warcraft")), Seat.manaPool = replicate 4 (ManaType.Colored Color.White)},
+                       seat erin 2 2 True [],
+                       seat frank 2 1 False []
+                     ]
+              )
+              S.bob
+              (Phase.Combat CombatStep.BeginningOfCombat)
+          )
+            { Board.attackOption = Just AttackOption.Adjacent,
+              Board.deployCreatures = True,
+              Board.sharedTeamTurns = True
+            }
+    built <- S.buildBoardOrFail s registry board
+    case traverse (\x -> Map.lookup (label x) (Staged.objects built)) ["bird", "piker", "warcraft"] of
+      Just [bird, piker, warcraft] -> do
+        let cast = snd (Engine.runGamePure S.identityAnswer (Staged.state built) (S.cast S.dave warcraft >> Stack.resolveTop))
+            attacks = Protocol.encodeAnswer (Prompt.DeclareAttackers (Decider.MkDecider S.alice) S.alice [])
+            reply kind asked _ = case (kind, asked) of
+              ("DeclareAttackers", seated)
+                | seated == S.dave -> Just (attacks [piker])
+                | seated == S.bob -> Just (attacks [bird])
+              _ -> Nothing
+            (sent, after) = answeringBySeat reply (Combat.designateDefenders >> Combat.declareAttackers S.manaPerformer S.bob) cast
+        Spec.assertEqWith s "the Firebird and the Piker attack" (Map.keysSet (Combat.Type.attackers (TurnRegisters.combat (GameState.turn after)))) (Set.fromList [bird, piker])
+        Spec.assertEqWith s "each part asked once, neither refused" (problemsOf "DeclareAttackers" sent) [Nothing, Nothing]
+      _ -> Spec.assertFailure s "fixture should label the Firebird, the Piker and Master Warcraft"
+
 -- CR 601.2c: aims every target at `oid`, answering the rest as identityAnswer.
 aimingAt :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 aimingAt oid p = case p of
@@ -979,6 +1067,27 @@ declaringByKind queues gs =
       fallback = Answerer.MkAnswerer (pure . Replay.defaultAnswer . Asked.prompt)
       game = Combat.declareAttackers S.manaPerformer S.alice >> Combat.declareBlockers S.manaPerformer
       ((_, after), (sent, _)) = State.runState (Engine.runGameAsked (Answerer.unwrap (Protocol.over trusting (Protocol.viaLines send) fallback)) gs game) ([], Map.fromList queues)
+   in (sent, after)
+
+-- Runs `game` over the line, answering each line sent with `reply`'s answer
+-- for its prompt's kind and seat, given how many lines of that kind the seat
+-- was sent before it; the lines sent and the state after. A line
+-- `reply` does not answer, or a fortieth, is an error, so a host asking again
+-- forever fails the case.
+answeringBySeat :: (Stack.HasCallStack) => (String -> PlayerId.PlayerId -> Int -> Maybe R.Reply) -> Game.Type.Game () -> GameState.GameState -> ([String], GameState.GameState)
+answeringBySeat reply game gs =
+  let send :: (Stack.HasCallStack, Monad m) => Text.Text -> State.StateT [String] m Text.Text
+      send line = State.state $ \out ->
+        let question = fmap Request.question (requestOf (Text.unpack line))
+            alike q = (Question.kind q, Question.seat q)
+            earlier q = length (filter ((== Just (alike q)) . fmap (alike . Request.question) . requestOf) out)
+            answer = question >>= \q -> reply (Text.unpack (Question.kind q)) (Question.seat q) (earlier q)
+         in case answer of
+              Just r | length out < 40 -> (Common.render (Codec.Reply.toValue r), out <> [Text.unpack line])
+              _ -> error ("no reply for " <> Text.unpack line)
+      fallback :: Answerer.Answerer (Asked.Asked GameState.GameState) (State.State [String])
+      fallback = Answerer.MkAnswerer (pure . Replay.defaultAnswer . Asked.prompt)
+      ((_, after), sent) = State.runState (Engine.runGameAsked (Answerer.unwrap (Protocol.over trusting (Protocol.viaLines send) fallback)) gs game) []
    in (sent, after)
 
 -- Runs `game` over the line, answering each line sent with the next of

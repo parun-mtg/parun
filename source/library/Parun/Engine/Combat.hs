@@ -1982,8 +1982,7 @@ declarableBlockers pid gs =
 -- per defending player over the creatures they control.
 blockTolls :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> [(PlayerId.PlayerId, [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Keyword)])]
 blockTolls pid declaration gs =
-  let blockerOf oid = Maybe.fromMaybe pid (Projection.controllerOf oid gs)
-   in fmap (\p -> (p, BlockCost.totalCost (Map.filterWithKey (\oid _ -> blockerOf oid == p) declaration) gs)) (sideOf pid gs)
+  fmap (\p -> (p, BlockCost.totalCost (Map.filterWithKey (\oid _ -> blockerOf pid oid gs == p) declaration) gs)) (sideOf pid gs)
 
 -- CR 509.1f: can each defending player pay their share of blockTolls?
 blockTollsPayable :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> Bool
@@ -2973,7 +2972,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
     -- (Master Warcraft); CR 508.1b's announcements below stay `pid`'s, the
     -- 2008-04-01 ruling's "the active player chooses who or what it's going to
     -- attack".
-    parts <- maybe (declarationParts CombatDeclaration.Attackers Map.empty pid (fmap attackerOf offerable)) pure asked
+    parts <- maybe (fst <$> declarationParts CombatDeclaration.Attackers Map.empty pid (fmap attackerOf offerable)) pure asked
     let choosers = fmap fst parts
     announced <-
       if forced
@@ -4020,24 +4019,34 @@ declareBlockers perform = do
     let declarers = ListUtils.nubOrd (fmap (Game.primaryOf start) (Defender.defendingPlayers start))
     -- CR 101.4 / Camouflage: every defending player divides before any pile is
     -- assigned or any blocker declared (pileBlocksFor).
-    settled <- pileBlocksFor declarers
-    Monad.forM_ declarers $ \pid ->
-      -- CR 802.4a: those creatures can block only creatures attacking that
-      -- player, a planeswalker that player controls, or a battle that player
-      -- protects -- which is attackersOn's list, and is the whole of `attacking`
-      -- wherever one player defends. CR 805.10d widens it to the whole
-      -- defending team's (blockScopeGiven).
-      --
-      -- A defending player with none of them is SKIPPED rather than asked. CR
-      -- 509.1a's choice is "one creature for it to block that's attacking that
-      -- player, a planeswalker they control, or a battle they protect", so with
-      -- that list empty the empty declaration is the only legal one and there is
-      -- nothing to ask. CR 802.2 makes this ordinary at three or more seats:
-      -- every opponent defends, and only the ones a creature was aimed at have
-      -- an attacker on them.
-      case concatMap (\x -> attackersOn x start) (sideOf pid start) of
-        [] -> pure ()
-        theirs -> attemptBlockDeclaration perform pid (Left settled) theirs Set.empty
+    piled <- pileBlocksFor declarers
+    -- CR 805.10c: each handing row's chooser is asked once per combat, so what
+    -- one declarer's parts settle carries to the next (declarationParts).
+    Monad.foldM_
+      ( \settled pid ->
+          -- CR 802.4a: those creatures can block only creatures attacking that
+          -- player, a planeswalker that player controls, or a battle that player
+          -- protects -- which is attackersOn's list, and is the whole of `attacking`
+          -- wherever one player defends. CR 805.10d widens it to the whole
+          -- defending team's (blockScopeGiven).
+          --
+          -- A defending player with none of them is SKIPPED rather than asked. CR
+          -- 509.1a's choice is "one creature for it to block that's attacking that
+          -- player, a planeswalker they control, or a battle they protect", so with
+          -- that list empty the empty declaration is the only legal one and there is
+          -- nothing to ask. CR 802.2 makes this ordinary at three or more seats:
+          -- every opponent defends, and only the ones a creature was aimed at have
+          -- an attacker on them.
+          case concatMap (\x -> attackersOn x start) (sideOf pid start) of
+            [] -> pure settled
+            theirs -> do
+              now <- State.get
+              (parts, settled') <- declarationParts CombatDeclaration.Blockers settled pid (fmap ((\oid -> blockerOf pid oid now) . fst) (declarableBlockers pid now))
+              attemptBlockDeclaration perform pid parts theirs Set.empty
+              pure settled'
+      )
+      piled
+      declarers
     State.modify' (setPileBlocks Nothing)
     -- CR 509.1h's other half, performed once CR 509.1g has assigned the blockers:
     -- every attacking creature the declaration named no blockers for became an
@@ -4084,7 +4093,7 @@ declareBlockers perform = do
 -- combat (CR 805.10c's one attacking player, CR 805.10d's one combined block),
 -- however many players it decides for. The Camouflage scenario "CR 805.10c /
 -- 805.10d Invasion Plans over Camouflage asks for the attacking player once"
--- proves it.
+-- proves it, and declareBlockers carries the memo on to declarationParts.
 pileBlocksFor :: [PlayerId.PlayerId] -> Game.Type.Game (Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId))
 pileBlocksFor declarers = do
   start <- State.get
@@ -4141,20 +4150,25 @@ handedChooser declaration settled p = do
 -- prompts no row's chooser. The range-of-influence scenarios "CR 801.10 /
 -- 805.10d Invasion Plans hands on only the blocks of a defending player within
 -- range" and "CR 801.10 / 805.10b Master Warcraft hands on only the attack of an
--- attacking player within range" prove the cut.
-declarationParts :: CombatDeclaration.CombatDeclaration -> Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> [PlayerId.PlayerId] -> Game.Type.Game [(PlayerId.PlayerId, [PlayerId.PlayerId])]
+-- attacking player within range" prove the cut. Returns `settled` with the
+-- choosers asked added.
+declarationParts :: CombatDeclaration.CombatDeclaration -> Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> [PlayerId.PlayerId] -> Game.Type.Game ([(PlayerId.PlayerId, [PlayerId.PlayerId])], Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId))
 declarationParts declaration settled pid members = do
   gs <- State.get
-  choosers <-
-    fst
-      <$> Monad.foldM
-        ( \(acc, memo) p -> do
-            (chosen, memo') <- handedChooser declaration memo p
-            pure (acc <> [(p, Maybe.fromMaybe pid chosen)], memo')
-        )
-        ([], settled)
-        (filter (\p -> List.elem p members) (sideOf pid gs))
-  pure (fmap (\c -> (c, fmap fst (filter ((== c) . snd) choosers))) (ListUtils.nubOrd (fmap snd choosers)))
+  (choosers, settled') <-
+    Monad.foldM
+      ( \(acc, memo) p -> do
+          (chosen, memo') <- handedChooser declaration memo p
+          pure (acc <> [(p, Maybe.fromMaybe pid chosen)], memo')
+      )
+      ([], settled)
+      (filter (\p -> List.elem p members) (sideOf pid gs))
+  pure (fmap (\c -> (c, fmap fst (filter ((== c) . snd) choosers))) (ListUtils.nubOrd (fmap snd choosers)), settled')
+
+-- CR 805.10d: the defending player a blocker is declared by is the one
+-- controlling it, which blockScopeGiven made one of `pid`'s side.
+blockerOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> PlayerId.PlayerId
+blockerOf pid oid gs = Maybe.fromMaybe pid (Projection.controllerOf oid gs)
 
 -- CR 700.3 / Camouflage: `chooser` divides the creatures `p` controls into one
 -- pile per creature in `attacking`, any of them empty (CR 700.3d), a creature
@@ -4229,24 +4243,19 @@ recordDeclaredBlockers oids g =
 -- recursion exactly as it does for attackers: a repeat degrades to
 -- forcedBlockDeclaration rather than being rewound a second time.
 --
--- `asked` is who chooses which part (declarationParts), once settled; before that,
--- the handing rows' choosers already asked this combat.
-attemptBlockDeclaration :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Either (Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId)) [(PlayerId.PlayerId, [PlayerId.PlayerId])] -> [ObjectId.ObjectId] -> Set.Set (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)) -> Game.Type.Game ()
-attemptBlockDeclaration perform pid asked attacking rejected = do
+-- `parts` is who chooses which part (declarationParts).
+attemptBlockDeclaration :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> [(PlayerId.PlayerId, [PlayerId.PlayerId])] -> [ObjectId.ObjectId] -> Set.Set (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)) -> Game.Type.Game ()
+attemptBlockDeclaration perform pid parts attacking rejected = do
   gs <- State.get
   -- Only creatures some legal declaration contains: with none, declining is
   -- the only legal answer and there is nothing to ask.
   let candidates = declarableBlockers pid gs
-      -- CR 805.10d: the defending player a blocker is declared by is the one
-      -- controlling it, which blockScopeGiven made one of `pid`'s side.
-      blockerOf oid = Maybe.fromMaybe pid (Projection.controllerOf oid gs)
   Monad.unless (null candidates) $ do
     -- CR 613.11: an effect can hand CR 509.1a's choice to another player
     -- (Odric, Master Tactician), legality and payment staying `pid`'s.
-    parts <- either (\settled -> declarationParts CombatDeclaration.Blockers settled pid (fmap (blockerOf . fst) candidates)) pure asked
     let choosers = fmap fst parts
         -- The candidates each part's chooser declares for.
-        partOf members = filter (\(oid, _) -> List.elem (blockerOf oid) members) candidates
+        partOf members = filter (\(oid, _) -> List.elem (blockerOf pid oid gs) members) candidates
         -- CR 805.10d's one combined block, each chooser's answer kept to its
         -- own part's creatures. The filter is a regression fence: a scenario
         -- never sends a block its prompt did not offer.
@@ -4288,7 +4297,7 @@ attemptBlockDeclaration perform pid asked attacking rejected = do
     -- is the proof.
     -- The chooser asked again is told why (Bookkeeping.undone).
     if not allowed && again
-      then Monad.forM_ choosers (\chooser -> Game.noteUndoing chooser (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Blockers, LeftOut.creatures = blockersLeftOut (Set.fromList (fmap fst candidates)) (blockCeiling pid gs1) chosen}))) >> attemptBlockDeclaration perform pid (Right parts) attacking (Set.insert chosen rejected)
+      then Monad.forM_ choosers (\chooser -> Game.noteUndoing chooser (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Blockers, LeftOut.creatures = blockersLeftOut (Set.fromList (fmap fst candidates)) (blockCeiling pid gs1) chosen}))) >> attemptBlockDeclaration perform pid parts attacking (Set.insert chosen rejected)
       else do
         -- A declaration already rewound once and offered again degrades to
         -- forcedBlockDeclaration -- always legal, and equal to "no blocks"
@@ -4345,7 +4354,7 @@ attemptBlockDeclaration perform pid asked attacking rejected = do
           then do
             -- The chooser asked again is told why (Bookkeeping.undone).
             Monad.forM_ choosers (\chooser -> Game.noteUndoing chooser Undoing.UnpaidCost)
-            attemptBlockDeclaration perform pid (Right parts) attacking (Set.insert chosen rejected)
+            attemptBlockDeclaration perform pid parts attacking (Set.insert chosen rejected)
           else do
             -- CR 702.22h: widened to the attackers' bands after the declaration
             -- is judged, CR 509.1b-c asking only about the block declared.
@@ -4361,13 +4370,13 @@ attemptBlockDeclaration perform pid asked attacking rejected = do
               -- defending player becomes blocking, since CR 509.1f's payment can
               -- sacrifice one (Ashnod's Altar). Its attacker keeps its key with
               -- what is left, CR 509.1h making it blocked all the same.
-              let live = filter (\(b, _) -> stillChosen (blockerOf b) b gs2) pairs
+              let live = filter (\(b, _) -> stillChosen (blockerOf pid b gs) b gs2) pairs
                   gone = Set.difference (Set.fromList (fmap fst pairs)) (Set.fromList (fmap fst live))
                   add m (b, a) = Map.insertWith Set.union a (if Set.member b gone then Set.empty else Set.singleton b) m
                   merged = List.foldl' add (Combat.blockers (TurnRegisters.combat (GameState.turn gs2))) pairs
                   -- CR 506.4's comparand for the blockers, alongside the attackers'.
                   -- Unioned, the attackers' entries being already in this map.
-                  joined = Map.union (Map.fromList (fmap (\(b, _) -> (b, blockerOf b)) live)) (Combat.joinedUnder (TurnRegisters.combat (GameState.turn gs2)))
+                  joined = Map.union (Map.fromList (fmap (\(b, _) -> (b, blockerOf pid b gs)) live)) (Combat.joinedUnder (TurnRegisters.combat (GameState.turn gs2)))
               State.modify' $ \g ->
                 g
                   { GameState.turn =

@@ -102,15 +102,26 @@ onOffer offer prompt answer
 -- engine then offers only announcements that keep them legal
 -- (Combat.attemptAttackDeclaration). ProtocolSpec's Wind Drake, Bonded
 -- Construct, Jace Beleren and Alluring Siren cases are the proof.
+--
+-- A part of a team's one combined declaration (CR 805.10b, 805.10d), offered
+-- fewer creatures than the whole (Combat.declarationParts), is judged only on
+-- CR 509.1b's pairwise restrictions, the one thing it breaks alone; the
+-- engine judges the combined declaration and rewinds it, telling every
+-- chooser why. ProtocolSpec's two "a part of a team's one combined" cases are
+-- the proof.
 lawful :: (ObjectId.ObjectId -> Text.Text) -> GameState.GameState -> Prompt.Prompt r -> r -> Either Text.Text r
-lawful named gs prompt answer = case prompt of
-  Prompt.DeclareAttackers _ pid _
-    | not (Combat.attackCreaturesAllowed pid (\_ _ -> True) answer gs) ->
-        Left (Text.pack "the declaration of attackers is illegal")
-  Prompt.DeclareBlockers _ pid _ _
-    | not (Combat.legalBlockDeclaration pid answer gs) ->
-        Left (Text.pack "the declaration of blockers is illegal" <> foldMap (\(blocker, attacker) -> Text.pack ": " <> named blocker <> Text.pack " can't block " <> named attacker) (Maybe.listToMaybe (Combat.forbiddenBlocks pid answer gs)))
-  _ -> Right answer
+lawful named gs prompt answer =
+  let blocksRefused forbidden = Text.pack "the declaration of blockers is illegal" <> foldMap (\(blocker, attacker) -> Text.pack ": " <> named blocker <> Text.pack " can't block " <> named attacker) (Maybe.listToMaybe forbidden)
+      wholeBlock candidates pid = Set.fromList (fmap fst candidates) == Set.fromList (fmap fst (Combat.declarableBlockers pid gs))
+   in case prompt of
+        Prompt.DeclareAttackers _ pid offered
+          | Set.fromList offered == Combat.couldAttack pid gs,
+            not (Combat.attackCreaturesAllowed pid (\_ _ -> True) answer gs) ->
+              Left (Text.pack "the declaration of attackers is illegal")
+        Prompt.DeclareBlockers _ pid candidates _
+          | wholeBlock candidates pid, not (Combat.legalBlockDeclaration pid answer gs) -> Left (blocksRefused (Combat.forbiddenBlocks pid answer gs))
+          | not (wholeBlock candidates pid), forbidden@(_ : _) <- Combat.forbiddenBlocks pid answer gs -> Left (blocksRefused forbidden)
+        _ -> Right answer
 
 -- | One line: no newline inside it, and none after.
 render :: Request.Request -> Text.Text
