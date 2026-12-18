@@ -1129,12 +1129,22 @@ joined context predicates = case predicates of
   -- planeswalker, where X is the number of Shrines you control", Blight Pile's
   -- "loses X life, where X is").
   [p] ->
-    (sentences p, allMentions p)
-      : do
-        Monad.guard (not (Predicate.implied p))
-        (vx, e) <- equalToX (Predicate.verb p)
-        Monad.guard (Text.isInfixOf (Text.pack " X damage to ") vx || Text.isSuffixOf (Text.pack " X life") vx)
-        pure (Prose.sentence (clauseText p {Predicate.verb = vx} <> Text.pack ", where X is " <> e) <> trailing p, allMentions p)
+    let whereX =
+          do
+            Monad.guard (not (Predicate.implied p))
+            (vx, e) <- equalToX (Predicate.verb p)
+            Monad.guard (Text.isInfixOf (Text.pack " X damage to ") vx || Text.isSuffixOf (Text.pack " X life") vx)
+            pure (Prose.sentence (clauseText p {Predicate.verb = vx} <> Text.pack ", where X is " <> e) <> trailing p, allMentions p)
+        -- Free: a source's becoming something, its duration ahead (Xanthic
+        -- Statue's "Until end of turn, this artifact becomes an 8/8 Golem
+        -- artifact creature with trample.").
+        durationAhead =
+          do
+            Monad.guard (Maybe.isJust (Predicate.subject p) && not (Predicate.implied p))
+            Just rest <- [Text.stripPrefix (Text.pack "becomes ") (Predicate.verb p)]
+            Just v <- [Text.stripSuffix (Text.pack " until end of turn") rest]
+            pure (Prose.sentence (Text.pack "until end of turn, " <> clauseText p {Predicate.verb = Text.pack "becomes " <> v}) <> trailing p, allMentions p)
+     in (sentences p, allMentions p) : (whereX <> durationAhead)
   -- Free: one subject's series, or one of imperatives (Pore Over the Pages's
   -- "Draw three cards, untap up to two lands, then discard a card."), whose
   -- last step alone keeps "then" (Faithful Mending's "You gain 2 life, draw two cards, then discard two
