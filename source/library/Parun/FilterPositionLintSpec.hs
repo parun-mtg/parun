@@ -3379,6 +3379,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Trial of Agony", 1), -- its second target slot, Sorrow's Path's shape
         ("Incriminate", 1), -- its second target slot, Trial of Agony's shape
         ("Barrin's Spite", 1), -- its second target slot, Incriminate's shape
+        ("Cannibalize", 1), -- its second target slot, Barrin's Spite's shape
         ("Keeper of the Dead", 1), -- its second target slot, Barrin's Spite's shape
         ("Fear, Fire, Foes!", 1), -- its damage's object, relative to the target's controller
         ("Legions to Ashes", 1), -- its exile's object, relative to the target's controller
