@@ -866,8 +866,10 @@ scopePlayers viewOf context = playersFor viewOf (withSourceSlot context)
 -- bound it already, for a reader no announcement stands behind: scopePlayers,
 -- a static ability's layer effect (Parun.Engine.Projection's
 -- applyModification), where Disturbing Conversion's "its controller's
--- graveyard" reads the Aura's host, and Parun.Engine.Condition.holds, where
--- Predator's Gambit's "its controller controls" does. The scenarios
+-- graveyard" reads the Aura's host, Parun.Engine.Condition.holds, where
+-- Predator's Gambit's "its controller controls" does, and
+-- Parun.Engine.SourceContext.staticContext, where Entropic Specter's CDA reads
+-- the player it chose. The scenarios
 -- disturbing-conversion-shrinks-the-enchanted-creature-by-its-controller-s-graveyard
 -- and predators-gambit-* prove the two statics.
 withSourceSlot :: Filter.Context -> Filter.Context

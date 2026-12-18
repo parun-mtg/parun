@@ -6339,7 +6339,8 @@ objectSnapshotFrom cands oid gs =
 -- object's OWN controller, not the source's (CR 109.5).
 --
 -- Its slot objects are the object's own bindings' (SourceContext.staticContext)
--- -- Wood Elemental's Binding.sacrificedAsEntered.
+-- -- Wood Elemental's Binding.sacrificedAsEntered -- and its source slot,
+-- through which Entropic Specter reads the player it chose.
 --
 -- Parun.ProjectionSpec's "CR 613.8a a P/T-defining ability reads the power
 -- another one defines" is what proves clause (c) reaches this sublayer, and its

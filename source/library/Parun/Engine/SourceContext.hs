@@ -48,12 +48,14 @@ sourceContext viewOf gs perspective source =
 -- long as" clause (CR 611.3a) or a characteristic-defining P/T (CR 604.3). A
 -- static ability has no resolution to bind a slot, so its slot objects are the
 -- ones the engine stamped on the object itself: Wood Elemental's
--- Binding.sacrificedAsEntered, Hellkite Hatchling's Binding.devoured.
--- Parun.AbilitySlotLintSpec's "every slot a static ability reads is one its
--- frame seeds" holds a condition to them.
+-- Binding.sacrificedAsEntered, Hellkite Hatchling's Binding.devoured -- and
+-- CR 113.7's source slot (Count.withSourceSlot), so Entropic Specter's CDA reads
+-- the player it chose; data/scenarios/entropic-specter-is-as-big-as-the-hand-of-the-opponent-it-chose.json
+-- proves it. Parun.AbilitySlotLintSpec's "every slot a static ability reads is
+-- one its frame seeds" holds a condition to them.
 staticContext :: Count.ViewOf -> GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Context
 staticContext viewOf gs perspective source =
-  (sourceContext viewOf gs perspective source) {Filter.slotObjects = foldMap (Binding.slotObjects . Object.bindings) (Game.lookupObject source gs)}
+  Count.withSourceSlot (sourceContext viewOf gs perspective source) {Filter.slotObjects = foldMap (Binding.slotObjects . Object.bindings) (Game.lookupObject source gs)}
 
 -- | `context` with every source-derived field of `source` filled, its choices
 -- read live through CR 608.2h's last known information (choicesOf), for the
