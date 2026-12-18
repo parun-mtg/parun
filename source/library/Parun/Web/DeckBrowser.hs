@@ -575,7 +575,7 @@ filtersView wrap extra browser =
               Element.el "input" ["search"] [Element.attr "id" (Text.pack "deck-search"), Element.attr "type" (Text.pack "search"), Element.attr "placeholder" (Text.pack "Filter decks"), Element.attr "autocomplete" (Text.pack "off"), Element.on "input" MkSearch] [],
               Element.el "div" ["colour-toggles"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Colours")] (fmap toggle [minBound .. maxBound])
             ]
-              <> menu "deck-format" "Legal in" MkFormat (formatFilter browser) ((Text.empty, Text.pack "Any format") : fmap (\f -> (f, Text.pack "Legal in " <> formatTitle f)) (formatsOf browser))
+              <> menu "deck-format" "Legal in" MkFormat (formatFilter browser) ((Text.empty, Text.pack "Any format") : fmap (\f -> (f, formatTitle f)) (formatsOf browser))
               <> menu "deck-order" "Order" MkOrder (Just (orderKey (order browser))) (fmap (\o -> (orderKey o, Text.pack (orderTitle o))) [minBound .. maxBound])
               <> (if shelf browser == MkPrecons then menu "deck-set" "Set" MkSet (setFilter browser) ((Text.empty, Text.pack "Any set") : fmap (\code -> (code, setTitle browser code)) (setsOf browser)) else [])
           )
