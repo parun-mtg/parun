@@ -1,0 +1,117 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 3
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "RepeatIf",
+                        "value": {
+                          "condition": {
+                            "type": "Compares",
+                            "value": {
+                              "comparison": "AtLeast",
+                              "measured": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Members"
+                                  },
+                                  "filter": {
+                                    "type": "Shares",
+                                    "value": {
+                                      "anchor": {
+                                        "type": "AnyOtherBound",
+                                        "value": {
+                                          "filter": {
+                                            "type": "And",
+                                            "value": []
+                                          },
+                                          "slot": "milled"
+                                        }
+                                      },
+                                      "trait": {
+                                        "type": "Color"
+                                      }
+                                    }
+                                  },
+                                  "scope": {
+                                    "type": "OverBound",
+                                    "value": "milled"
+                                  }
+                                }
+                              },
+                              "threshold": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          },
+                          "ifHolds": [],
+                          "process": [
+                            {
+                              "type": "Mill",
+                              "value": {
+                                "player": {
+                                  "type": "InSlot",
+                                  "value": "target"
+                                },
+                                "quantity": {
+                                  "type": "Literal",
+                                  "value": 2
+                                },
+                                "slot": "milled"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "pool": {
+                      "type": "Players"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        }
+      ],
+      "name": "Grindstone",
+      "oracleText": "{3}, {T}: Target player mills two cards. If two cards that share a color were milled this way, repeat this process.",
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

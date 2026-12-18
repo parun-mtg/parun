@@ -3122,6 +3122,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Verdant Succession", 1), -- its search's filter, against its died creature
         ("Central Elevator", 1), -- its search's filter, negated, at AnyPermanent
         ("Tainted Pact", 2), -- its offer's object and its repeat's condition, negated, against its earlier exiles
+        ("Grindstone", 1), -- its repeat's condition Count filter, Color at AnyOtherBound against its milled cards
         ("Curse of Misfortunes", 1), -- its search's filter, negated, at AnyPermanent against its bound player
         ("Seasinger", 1), -- its ability's target slot, Controller at AnyPermanent
         ("Key to the Side-Door", 1), -- its ability's discard cost, at AnyPermanent
