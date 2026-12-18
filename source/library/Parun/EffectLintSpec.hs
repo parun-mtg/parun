@@ -5038,6 +5038,29 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
     Spec.assertBool s (not ((damageRecipientOffends . CardSpec.survey) (planted DamageDirection.DealtBy))) "recipient players beside DealtBy are accepted"
     Spec.assertBool s ((damageRecipientOffends . CardSpec.survey) (planted DamageDirection.DealtTo)) "recipient players beside DealtTo are rejected"
+  -- Unprinted, swept over the pool. See controllerOfDealtToOffends.
+  Spec.it s "CR 614.9 no card redirects a player's damage to its controller" $ do
+    link <- S.printingOf s registry "Treacherous Link"
+    harmsWay <- S.printingOf s registry "Harm's Way"
+    let linkFace = S.combinedFace link
+        rewritePattern f replacement = case replacement of
+          ReplacementEffect.DamageR damage -> ReplacementEffect.DamageR damage {DamageR.matching = f (DamageR.matching damage)}
+          other -> other
+        doctorLink f = CardSpec.survey linkFace {Face.replacementEffects = fmap (\pr -> pr {PrintedReplacement.effect = rewritePattern f (PrintedReplacement.effect pr)}) (Face.replacementEffects linkFace)}
+        toYou row = row {DamagePattern.whoRecipient = Just (ControllerRelation.Related PlayerRelation.You)}
+        undescribed row = row {DamagePattern.whatRecipient = Nothing}
+        retarget clearWho effect = case effect of
+          Effect.RedirectDamage redirect ->
+            Effect.RedirectDamage redirect {RedirectDamage.to = RedirectDestination.ControllerOf DamageDirection.DealtTo, RedirectDamage.whoRecipient = if clearWho then Nothing else RedirectDamage.whoRecipient redirect}
+          other -> other
+        plantedWay clearWho = CardSpec.survey ((CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList (fmap (retarget clearWho) (CardSpec.cardResolutionEffects (S.combinedFace harmsWay))))})
+        offenders = fmap fst (filter (any controllerOfDealtToOffends . snd) pool)
+    Spec.assertBool s (not (controllerOfDealtToOffends (CardSpec.survey linkFace))) "the real Treacherous Link covers its creature alone, and is accepted"
+    Spec.assertBool s (controllerOfDealtToOffends (doctorLink toYou)) "the same row also covering you is rejected"
+    Spec.assertBool s (controllerOfDealtToOffends (doctorLink undescribed)) "the same row describing no recipient is rejected"
+    Spec.assertBool s (controllerOfDealtToOffends (plantedWay False)) "Harm's Way redirecting to the damaged permanent's controller, still covering you, is rejected"
+    Spec.assertBool s (not (controllerOfDealtToOffends (plantedWay True))) "and covering only permanents you control, is accepted"
+    Spec.assertEqWith s "a redirection to the damaged permanent's controller covers objects alone" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 608.2i, swept over the pool. See tallyWindowOffends.
   Spec.it s "CR 608.2i no card writes a tally window nothing prints" $ do
     let offenders = fmap fst (filter (any tallyWindowOffends . snd) pool)
@@ -5232,6 +5255,35 @@ damageRecipientOffends :: CardSpec.Surveyed -> Bool
 damageRecipientOffends = writesQuantity ["DamageDealtThisTurn"] $ \quantity -> case quantity of
   Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtTo _ _ (Just _)) -> True
   _ -> False
+
+-- Unprinted: a redirection to the damaged permanent's controller
+-- (RedirectDestination.ControllerOf DealtTo) covering a player, who has none,
+-- so Parun.Engine.Replacement's redirectDestination answers no destination and
+-- the effect does nothing. Scryfall `o:"dealt to its controller instead"`,
+-- 2026-12-18: Treacherous Link, which enchants a creature, and Mirror Strike,
+-- whose "its" is the source. A static row covers a player through
+-- whoRecipient or by describing no recipient (DamagePattern's disjunction). A
+-- one-shot RedirectDamage covers objects only beside DealtTo with whatRecipient
+-- and no whoRecipient; a named `from` is rejected, the lint being unable to
+-- tell its slot from a player target.
+controllerOfDealtToOffends :: CardSpec.Surveyed -> Bool
+controllerOfDealtToOffends card =
+  let toDamaged :: RedirectDestination.RedirectDestination recipient -> Bool
+      toDamaged destination = case destination of
+        RedirectDestination.ControllerOf DamageDirection.DealtTo -> True
+        _ -> False
+      objectsOnly what who = Maybe.isJust what && Maybe.isNothing who
+      rowOffends matching destination = toDamaged destination && not (objectsOnly (DamagePattern.whatRecipient matching) (DamagePattern.whoRecipient matching))
+      replacementOffends replacement = case replacement of
+        ReplacementEffect.DamageR (DamageR.MkDamageR matching (DamageRewrite.Redirect destination) _ _) -> rowOffends matching destination
+        ReplacementEffect.DamageR (DamageR.MkDamageR matching (DamageRewrite.RedirectNext _ destination) _ _) -> rowOffends matching destination
+        _ -> False
+      effectOffends effect = case effect of
+        Effect.RedirectDamage redirect ->
+          toDamaged (RedirectDamage.to redirect)
+            && not (RedirectDamage.direction redirect == DamageDirection.DealtTo && objectsOnly (RedirectDamage.whatRecipient redirect) (RedirectDamage.whoRecipient redirect))
+        _ -> False
+   in any replacementOffends (CardSpec.surveyedReplacementEffects card) || any effectOffends (CardSpec.surveyedAuthoredEffects card)
 
 -- Unprinted: a tally window Game.drawsDuring and Game.turnLog answer but no
 -- printing words (Scryfall, 2026-11-29): a draw or life tally since your last
