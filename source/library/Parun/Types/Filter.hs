@@ -358,6 +358,8 @@ data Filter keyword
     CardsInZone Zone.Zone ControlMargin.ControlMargin (Filter keyword)
   | -- | CR 119.1: the candidate PLAYER's life total compares by the margin (Keeper of the Flame's "more life than you"); baked like Controls.
     HasLife ControlMargin.ControlMargin
+  | -- | CR 109.5: the candidate PLAYER matches the filter with the one player the slot names as its "you" (Oath of Mages' "more life than they do and is their opponent"); baked like Controls, and vacuously False unbaked or where the slot names no one player.
+    FromBoundPerspective SlotName.SlotName (Filter keyword)
   | -- | CR 108.3 / 108.4 / 608.2h: the candidate PLAYER is the holder of at least
     -- this many of the slot's objects the filter admits, each read as the
     -- BoundReading says; baked like Controls.

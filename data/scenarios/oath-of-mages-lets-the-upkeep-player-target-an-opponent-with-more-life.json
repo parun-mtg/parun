@@ -1,0 +1,24 @@
+{
+  "description": "CR 109.5 / 603.3d: at bob's upkeep, bob chooses the target of alice's Oath of Mages among his opponents with more life than him, and may have it deal 1 damage to that player",
+  "note": "Four seats, so two opponents qualify and the target is asked of bob: alice's 14 and carol's 12 are more than bob's 10, dave's 8 is not, and bob is nobody's opponent of his own. Judged from alice instead, no opponent of hers has more than 14 and the trigger would be removed.",
+  "board": {
+    "active": "bob",
+    "step": "Untap",
+    "seats": [
+      {"name": "alice", "life": 14, "battlefield": [{"card": "Oath of Mages", "label": "oath"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "life": 10, "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "carol", "life": 12, "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "dave", "life": 8, "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "Upkeep", "player": "bob", "source": "$oath", "refuse": {"ChooseTargets": {"target": ["$dave"]}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "source": "$oath", "refuse": {"ChooseTargets": {"target": ["$bob"]}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "source": "$oath", "do": {"ChooseTargets": {"target": ["$carol"]}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"View": {"of": "Stack", "is": ["trigger of $oath"]}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "source": "$oath", "do": {"ChooseOptional": "Exercises"}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"Life": {"player": "carol", "life": 11}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"Life": {"player": "alice", "life": 14}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"Life": {"player": "dave", "life": 8}}}
+  ]
+}

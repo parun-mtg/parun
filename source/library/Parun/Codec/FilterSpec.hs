@@ -295,6 +295,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.HasLife (ControlMargin.MoreThanYou 1))
       " {\"type\":\"HasLife\",\"value\":{\"type\":\"MoreThanYou\",\"value\":1}} "
+  Spec.it s "FromBoundPerspective" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.FromBoundPerspective (SlotName.MkSlotName (Text.pack "thatPlayer")) (Filter.HasLife (ControlMargin.MoreThanYou 1)))
+      " {\"type\":\"FromBoundPerspective\",\"value\":{\"filter\":{\"type\":\"HasLife\",\"value\":{\"type\":\"MoreThanYou\",\"value\":1}},\"slot\":\"thatPlayer\"}} "
   Spec.it s "HoldsBoundAtLeast" $
     Common.assertCodec
       s

@@ -1831,10 +1831,17 @@ modalSlotsOffend armed abilityBound modal =
       -- A slot carrying an asCast restriction is read by its own announcement
       -- (CR 601.2c / 602.2b), so no effect need read it: Keeper of the Beasts'
       -- "choose target opponent who controls more creatures than you" exists
-      -- only to gate the activation.
+      -- only to gate the activation. So is one whose filter is judged from a
+      -- bound player (CR 603.3d / 608.2b): Oath of Lieges' "that player chooses
+      -- target player who controls more lands than they do" only gates the
+      -- trigger.
       modeOffends mode =
         let own = Map.keysSet (Mode.targetSlots mode)
-            gated = Map.keysSet (Map.filter (Maybe.isJust . TargetSlot.asCast) (Mode.targetSlots mode))
+            gates slot =
+              Maybe.isJust (TargetSlot.asCast slot) || case TargetSlot.filter slot of
+                Just (Filter.Type.FromBoundPerspective _ _) -> True
+                _ -> False
+            gated = Map.keysSet (Map.filter gates (Mode.targetSlots mode))
             read_ = Set.union (unboundReads mode) (Set.intersection sharedReads own)
          in not (Set.isSubsetOf read_ own) || not (Set.isSubsetOf (Set.difference own gated) read_)
    in any modeOffends (Modal.modes modal) || not (Set.isSubsetOf sharedReads declared)

@@ -1,0 +1,21 @@
+{
+  "description": "CR 109.5 / 110.2a: at bob's upkeep, alice's Oath of Lieges targets bob's opponent who controls more lands than him, and bob may put a basic land from his library onto the battlefield under his control",
+  "note": "Three seats. alice's three lands beat bob's one and carol's one does not, so alice is the target with no choice to make. Judged from alice instead, no opponent controls more than her three and the trigger would be removed.",
+  "board": {
+    "active": "bob",
+    "step": "Untap",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Oath of Lieges", "label": "oath"}, {"card": "Plains"}, {"card": "Plains"}, {"card": "Plains"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Mountain"}], "library": [{"card": "Island", "label": "i1"}, {"card": "Forest", "label": "forest"}, {"card": "Island", "label": "i2"}]},
+      {"name": "carol", "battlefield": [{"card": "Swamp"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"View": {"of": "Stack", "is": ["trigger of $oath"]}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "source": "$oath", "do": {"ChooseOptional": "Exercises"}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "Search", "with": ["$forest"]}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "Shuffle", "with": ["$i2", "$i1"]}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Battlefield", "card": "Forest", "count": 1}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"View": {"of": "Controller", "object": "Forest", "is": "bob"}}}
+  ]
+}

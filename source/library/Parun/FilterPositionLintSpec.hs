@@ -647,6 +647,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsControllerOfBound {} -> False
   Filter.Type.CardsInZone {} -> False
   Filter.Type.HasLife {} -> False
+  Filter.Type.FromBoundPerspective {} -> False
   Filter.Type.HoldsBoundAtLeast {} -> False
   Filter.Type.TappedForManaThisTurn {} -> False
   Filter.Type.IsAttacking {} -> False

@@ -1,0 +1,21 @@
+{
+  "description": "CR 109.5 / 110.2a: at bob's upkeep, alice's Oath of Druids targets bob's opponent who controls more creatures than him, and bob may reveal until a creature card, put it onto the battlefield under his control and the rest into his graveyard",
+  "note": "Three seats. alice's two creatures beat bob's none and carol's none do not, so alice is the target with no choice to make. Judged from alice instead, no opponent controls more than her two and the trigger would be removed. bob reveals Island, Forest, then Grizzly Bears.",
+  "board": {
+    "active": "bob",
+    "step": "Untap",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Oath of Druids", "label": "oath"}, {"card": "Hill Giant"}, {"card": "Hill Giant"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Forest"}, {"card": "Grizzly Bears"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "carol", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"View": {"of": "Stack", "is": ["trigger of $oath"]}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "source": "$oath", "do": {"ChooseOptional": "Exercises"}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"View": {"of": "Controller", "object": "Grizzly Bears", "is": "bob"}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Battlefield", "card": "Grizzly Bears", "count": 1}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Island", "count": 1}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Forest", "count": 1}}}
+  ]
+}

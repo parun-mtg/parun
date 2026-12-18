@@ -1,0 +1,20 @@
+{
+  "description": "CR 109.5 / 608.2d: at bob's upkeep, alice's Oath of Ghouls targets bob's opponent whose graveyard has fewer creature cards than his, and bob may return a creature card of his choice from his graveyard to his hand",
+  "note": "Three seats. bob's graveyard holds two creature cards; alice's one is fewer and carol's two are not, so alice is the target with no choice to make. Judged from alice instead, no opponent has fewer than her one and the trigger would be removed. bob picks the Hill Giant over the Grizzly Bears.",
+  "board": {
+    "active": "bob",
+    "step": "Untap",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Oath of Ghouls", "label": "oath"}], "graveyard": [{"card": "Grizzly Bears"}, {"card": "Island"}, {"card": "Island"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "graveyard": [{"card": "Grizzly Bears", "label": "bears"}, {"card": "Hill Giant", "label": "giant"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "carol", "graveyard": [{"card": "Grizzly Bears"}, {"card": "Grizzly Bears"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"View": {"of": "Stack", "is": ["trigger of $oath"]}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "source": "$oath", "do": {"ChooseOptional": "Exercises"}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "do": {"Answer": {"prompt": "ChooseCardInGraveyard", "with": "$giant"}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"View": {"of": "Zone", "player": "bob", "zone": "Hand", "is": ["Hill Giant"]}}},
+    {"turn": 1, "step": "Upkeep", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Grizzly Bears", "count": 1}}}
+  ]
+}

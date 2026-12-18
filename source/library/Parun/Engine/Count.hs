@@ -567,6 +567,12 @@ bakePerspective viewOf context gs candidate predicate =
         -- CR 119.1: a life total, the board's for Controls' reason. Keeper of
         -- the Flame's scenarios prove it.
         Filter.Type.HasLife margin -> truth (marginHolds context gs margin (\pid -> maybe 0 Player.life (Map.lookup pid (GameState.players gs))) candidate)
+        -- CR 109.5 reframed: the whole nest matched with the slot's one player
+        -- as "you", the board atoms in it included (Oath of Mages' "more life
+        -- than they do and is their opponent"). False where the slot names no
+        -- one player, the vacuous posture above.
+        Filter.Type.FromBoundPerspective slot inner ->
+          truth (maybe False (\you -> playerMatches viewOf context {Filter.perspective = Just you} gs inner candidate) (Filter.soleInSlot Filter.slotPlayers slot context))
         -- CR 108.3 / 108.4 / 701.9a: how many of the slot's objects does THIS
         -- candidate hold? A card leaves only its owner's hand, so a discard's
         -- arrivals owned by the candidate are the ones the candidate discarded.

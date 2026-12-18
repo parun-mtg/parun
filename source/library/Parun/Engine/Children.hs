@@ -700,6 +700,8 @@ filterChildren children predicate = case predicate of
   Filter.Controls margin f -> fmap (Filter.Controls margin) (nest children f)
   Filter.CardsInZone zone margin f -> fmap (Filter.CardsInZone zone margin) (nest children f)
   Filter.HasLife _ -> pure predicate
+  -- A nest rather than a connective: the same candidate, but under another "you".
+  Filter.FromBoundPerspective name f -> liftA2 Filter.FromBoundPerspective (slot children SlotArity.One name) (nest children f)
   Filter.HoldsBoundAtLeast holder reading n name f -> liftA2 (Filter.HoldsBoundAtLeast holder reading n) (slot children SlotArity.Many name) (nest children f)
   Filter.TappedForManaThisTurn f -> fmap Filter.TappedForManaThisTurn (nest children f)
   Filter.IsAttacking _ -> pure predicate

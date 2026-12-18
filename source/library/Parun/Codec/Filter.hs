@@ -139,6 +139,7 @@ codec keywordCodec =
       Arm.payload "Controls" (controls keywordCodec) (uncurry Filter.Controls) (\x -> case x of Filter.Controls n y -> Just (n, y); _ -> Nothing),
       Arm.payload "CardsInZone" (cardsInZone keywordCodec) (\(z, m, f) -> Filter.CardsInZone z m f) (\x -> case x of Filter.CardsInZone z m f -> Just (z, m, f); _ -> Nothing),
       Arm.payload "HasLife" ControlMargin.codec Filter.HasLife (\x -> case x of Filter.HasLife y -> Just y; _ -> Nothing),
+      Arm.payload "FromBoundPerspective" (fromBound keywordCodec) (uncurry Filter.FromBoundPerspective) (\x -> case x of Filter.FromBoundPerspective y f -> Just (y, f); _ -> Nothing),
       Arm.payload "HoldsBoundAtLeast" (holdsBound keywordCodec) (\(h, r, n, y, f) -> Filter.HoldsBoundAtLeast h r n y f) (\x -> case x of Filter.HoldsBoundAtLeast h r n y f -> Just (h, r, n, y, f); _ -> Nothing),
       Arm.payload "TappedForManaThisTurn" (codec keywordCodec) Filter.TappedForManaThisTurn (\x -> case x of Filter.TappedForManaThisTurn y -> Just y; _ -> Nothing),
       Arm.nullary "IsSource" Filter.IsSource,
@@ -307,6 +308,14 @@ holdsBound keywordCodec =
       <*> Fields.required "slot" SlotName.codec (\(_, _, _, y, _) -> y)
       <*> Fields.required "filter" (codec keywordCodec) (\(_, _, _, _, f) -> f)
 
+-- | The slot naming the "you", and the filter judged from it.
+fromBound :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (SlotName.SlotName, Filter.Filter keyword)
+fromBound keywordCodec =
+  Fields.object $
+    (,)
+      <$> Fields.required "slot" SlotName.codec fst
+      <*> Fields.required "filter" (codec keywordCodec) snd
+
 -- | The zone, the margin, and the filter its cards match; every card when unsaid.
 cardsInZone :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (ZoneType.Zone, ControlMargin.ControlMargin, Filter.Filter keyword)
 cardsInZone keywordCodec =
@@ -421,6 +430,7 @@ tagOf x = case x of
   Filter.Controls {} -> "Controls"
   Filter.CardsInZone {} -> "CardsInZone"
   Filter.HasLife {} -> "HasLife"
+  Filter.FromBoundPerspective {} -> "FromBoundPerspective"
   Filter.HoldsBoundAtLeast {} -> "HoldsBoundAtLeast"
   Filter.TappedForManaThisTurn {} -> "TappedForManaThisTurn"
   Filter.IsSource {} -> "IsSource"

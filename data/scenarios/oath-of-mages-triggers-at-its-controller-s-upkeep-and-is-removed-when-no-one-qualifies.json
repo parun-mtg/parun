@@ -1,0 +1,22 @@
+{
+  "description": "CR 603.3d: Oath of Mages triggers at its controller's own upkeep like any other, and is removed from the stack at an upkeep whose player has no opponent with more life",
+  "note": "Three seats. At alice's upkeep only bob's 12 beats her 10, so the target needs no choice and bob takes 1. At bob's upkeep his 11 beats alice's 10 and carol's 9: no target, no trigger on the stack, no prompt, and nobody's life moves.",
+  "board": {
+    "active": "alice",
+    "step": "Untap",
+    "seats": [
+      {"name": "alice", "life": 10, "battlefield": [{"card": "Oath of Mages", "label": "oath"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "life": 12, "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "carol", "life": 9, "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "Upkeep", "player": "alice", "check": {"View": {"of": "Stack", "is": ["trigger of $oath"]}}},
+    {"turn": 1, "step": "Upkeep", "player": "alice", "source": "$oath", "do": {"ChooseOptional": "Exercises"}},
+    {"turn": 1, "step": "Upkeep", "player": "alice", "check": {"Life": {"player": "bob", "life": 11}}},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "check": {"View": {"of": "Stack", "is": []}}},
+    {"turn": 2, "step": "DrawStep", "player": "bob", "check": {"Life": {"player": "alice", "life": 10}}},
+    {"turn": 2, "step": "DrawStep", "player": "bob", "check": {"Life": {"player": "bob", "life": 11}}},
+    {"turn": 2, "step": "DrawStep", "player": "bob", "check": {"Life": {"player": "carol", "life": 9}}}
+  ]
+}
