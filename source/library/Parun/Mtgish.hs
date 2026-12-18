@@ -1305,7 +1305,7 @@ payGate payer branch options =
       PayGate.perEach = Nothing,
       PayGate.x = Nothing,
       PayGate.offeredAt = Nothing,
-      PayGate.marks = Nothing
+      PayGate.marks = Map.empty
     }
 
 clause :: Optionality.Optionality -> [Effect] -> Clause
