@@ -3389,8 +3389,10 @@ zonesTriggeredFrom cond =
         -- CR 113.6's default once more: Custodi Lich is a creature and watches the
         -- crown from the battlefield, so the card sees no crowning from a graveyard.
         TriggerCondition.PlayerBecomesMonarch _ -> battlefield
-        -- CR 113.6's default: a Self or Matching subject's bearer stays on the
-        -- battlefield, gaining or losing. A
+        -- CR 113.6's default: a Self or Matching subject's bearer watches from
+        -- the battlefield, gaining or losing; a Self bearer losing control by
+        -- leaving it is offered from last known information, as every departed
+        -- permanent is (Event.Match's leftUnder). A
         -- Bound subject never actually consults it: its only carrier is a CR
         -- 603.7 delayed entry, which Event.delayedPending gathers out of
         -- StoredEffects.delayedTriggers rather than out of a zone. The default is

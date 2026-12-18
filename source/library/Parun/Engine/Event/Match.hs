@@ -2741,21 +2741,41 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- False for it); "from another player" is the sampled change itself, as above.
         -- Parun.Codec.ControlTrigger refuses any subject but Self.
         -- data/scenarios's Risky Move scenarios prove it.
-        TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger direction subject) -> case event of
-          GameEvent.ControlChanged (ControlChanged.MkControlChanged oid before after) -> case direction of
-            ControlDirection.Loses ->
-              before == you && case subject of
-                ControlSubject.Self -> oid == bearer
-                ControlSubject.Bound slot -> Map.lookup slot (Binding.objectSlots bindings) == Just oid
-                ControlSubject.Matching (PlayerActsOn.MkPlayerActsOn relation f) ->
-                  PlayerRelation.holds (Game.teams gs) relation you after
-                    && maybe False (\view -> Filter.matches bearerContext view f) (Projection.viewWithLastKnown oid (Maybe.fromMaybe gs beforeEvent) oid)
-            ControlDirection.Gains ->
-              after == you && case subject of
-                ControlSubject.Self -> oid == bearer
-                ControlSubject.Bound _ -> False
-                ControlSubject.Matching _ -> False
-          _ -> False
+        TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger direction subject) ->
+          let -- Khârn the Betrayer's and Duplicity's rulings: a permanent leaving
+              -- the battlefield, or the game (CR 800.4a), leaves its controller's
+              -- control, under whom last known information files it. Nobody gains
+              -- it, so a Matching subject's taker never matches.
+              -- data/scenarios/duplicity/duplicity-destroyed-puts-its-exiled-cards-into-the-graveyard.json
+              -- proves the Self subject, and
+              -- data/scenarios/zenos-yae-galvus-forgets-its-choice-when-a-later-resolution-chooses-nothing.json
+              -- the Bound one (Ray of Command's creature murdered).
+              leftUnder oid =
+                direction == ControlDirection.Loses
+                  && fmap LastKnown.controller (Game.lastKnownOf oid gs) == Just you
+                  && case subject of
+                    ControlSubject.Self -> oid == bearer
+                    ControlSubject.Bound slot -> Map.lookup slot (Binding.objectSlots bindings) == Just oid
+                    ControlSubject.Matching _ -> False
+           in case event of
+                GameEvent.ControlChanged (ControlChanged.MkControlChanged oid before after) -> case direction of
+                  ControlDirection.Loses ->
+                    before == you && case subject of
+                      ControlSubject.Self -> oid == bearer
+                      ControlSubject.Bound slot -> Map.lookup slot (Binding.objectSlots bindings) == Just oid
+                      ControlSubject.Matching (PlayerActsOn.MkPlayerActsOn relation f) ->
+                        PlayerRelation.holds (Game.teams gs) relation you after
+                          && maybe False (\view -> Filter.matches bearerContext view f) (Projection.viewWithLastKnown oid (Maybe.fromMaybe gs beforeEvent) oid)
+                  ControlDirection.Gains ->
+                    after == you && case subject of
+                      ControlSubject.Self -> oid == bearer
+                      ControlSubject.Bound _ -> False
+                      ControlSubject.Matching _ -> False
+                GameEvent.Moved moved
+                  | ZoneChange.from (Moved.change moved) == Zone.Battlefield && ZoneChange.to (Moved.change moved) /= Zone.Battlefield ->
+                      leftUnder (ZoneChange.departed (Moved.change moved))
+                GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid Zone.Battlefield _ _) -> leftUnder oid
+                _ -> False
         -- CR 309.4c: "when YOU move your venture marker into THIS room", so the
         -- mover must be the ability's controller, the dungeon card the marker is on
         -- must be the bearer, and the room must be this ability's own.
