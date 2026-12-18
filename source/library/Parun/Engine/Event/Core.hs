@@ -2852,11 +2852,13 @@ apply settle batch applied batchPrevented candidate event =
                     }
               )
           )
-        -- CR 614.1a: the rider is part of the same replacement, so it runs only
-        -- when this shield is the one applied (Debt of Loyalty's rulings of
-        -- 2008-04-01), queued as RunEffects' below and after the tap, so the
-        -- new controller gets the creature tapped. The scenarios
-        -- debt-of-loyalty-* prove it.
+        -- CR 614.6 / 603.1: the rider is part of the modified event, not a
+        -- trigger (it has no "when"), so it runs only when this shield is the
+        -- one applied (Debt of Loyalty's rulings of 2008-04-01), queued as
+        -- RunEffects' below and after the tap, so the new controller gets the
+        -- creature tapped. Proved by
+        -- debt-of-loyalty-regenerates-an-opponents-creature-and-takes-it-tapped-for-good
+        -- and debt-of-loyalty-waits-while-another-shield-is-used-then-takes-the-creature.
         Monad.unless (Seq.null rider) (Entry.queueInstead PendingOrigin.Ordinary applied candidate oid rider)
         pure Nothing
       -- CR 122.1c: "instead remove a shield counter from it". The destruction does

@@ -2750,7 +2750,8 @@ readsApplier re = case re of
   -- CR 701.19a acts on the creature being destroyed and names no player; an
   -- instead-effect, umbra armor's destruction of its Aura among them, runs as
   -- the row's controller (CR 109.5), GameLossR's answer, and so does a
-  -- regeneration's rider (Debt of Loyalty's "you gain control").
+  -- regeneration's rider (Debt of Loyalty's "you gain control"), proved by
+  -- debt-of-loyalty-two-casters-shields-ask-which-applies.
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ rewrite) -> case rewrite of
     DestructionRewrite.RunEffects _ -> True
     DestructionRewrite.UmbraArmor -> True
@@ -3113,12 +3114,15 @@ readsSource effect = case effect of
   -- Aura" act on the row's own source, so two such Auras on one permanent leave
   -- different boards and its controller is asked which applies (CR 616.1). The
   -- scenarios hyena-umbra-and-lion-umbra-ask-which-aura-is-destroyed and
-  -- two-emergences-ask-which-aura-is-sacrificed prove both. A regeneration's
-  -- rider is an instead-effect too, and may name the source the same way.
+  -- two-emergences-ask-which-aura-is-sacrificed prove both.
+  --
+  -- Unprinted: a regeneration rider naming the row's own source would need True
+  -- here; Parun.EffectLintSpec's destructionAsksOffends keeps it out of card
+  -- data. Debt of Loyalty's names its target.
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ rewrite) -> case rewrite of
     DestructionRewrite.UmbraArmor -> True
     DestructionRewrite.RunEffects _ -> True
-    DestructionRewrite.Regenerate rider -> not (Seq.null rider)
+    DestructionRewrite.Regenerate _ -> False
     DestructionRewrite.RemoveShieldCounter -> False
     DestructionRewrite.Heal _ -> False
   ReplacementEffect.CounterR r -> computedScaling (CounterR.scaling r)

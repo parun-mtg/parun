@@ -941,8 +941,10 @@ engineMintedDestruction rewrite = case rewrite of
 
 -- A destruction replacement's instead-effects, unless each names its objects
 -- by slot and is one that moves or modifies them unasked: a sacrifice of a
--- named permanent, a continuous effect on one. Anything else may ask before it
--- moves ("CR 614.1a no destruction replacement asks before it moves").
+-- named permanent, a continuous effect on one, a control change of one.
+-- Anything else may ask before it moves ("CR 614.1a no destruction replacement
+-- asks before it moves"). A regeneration's rider must also not name the row's
+-- source, which Parun.Engine.Replacement's readsSource does not read for it.
 destructionAsksOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 destructionAsksOffends replacement =
   let named ref = case ref of
@@ -953,9 +955,10 @@ destructionAsksOffends replacement =
         Effect.ModifyTarget modify -> named (ModifyTarget.ref modify)
         Effect.GainControl gain -> named (GainControl.ref gain)
         _ -> False
+      quietRider effect = quiet effect && notElem (ObjectRef.InSlot Binding.triggerSource) (fmap snd (effectObjectRefs effect))
    in case replacement of
         ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ (DestructionRewrite.RunEffects effects)) -> not (all quiet effects)
-        ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ (DestructionRewrite.Regenerate rider)) -> not (all quiet rider)
+        ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ (DestructionRewrite.Regenerate rider)) -> not (all quietRider rider)
         _ -> False
 
 -- The non-vacuity half of destructionAsksOffends' lint.
@@ -4037,7 +4040,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- answer, which a "may" or a choice of what to move would decide. The
   -- printed ones sacrifice their own Aura and modify the spared permanent
   -- (Crackling Emergence, Harmonious Emergence); the doctored Emergence, with
-  -- Opt's scry ahead of its sacrifice, proves the lint is not vacuous.
+  -- Opt's scry ahead of its sacrifice, proves the lint is not vacuous. Debt of
+  -- Loyalty's regeneration rider takes control of its target; doctored to take
+  -- the row's source, it is rejected.
   Spec.it s "CR 614.1a no destruction replacement asks before it moves" $ do
     emergence <- S.printingOf s registry "Crackling Emergence"
     opt <- S.printingOf s registry "Opt"
@@ -4051,6 +4056,18 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (any (any destructionAsksOffends . CardSpec.surveyedReplacementEffects) . snd) pool)
     Spec.assertBool s (any isDestructionRunEffects (CardSpec.cardReplacementEffects face) && not (any destructionAsksOffends (CardSpec.cardReplacementEffects face))) "Crackling Emergence's instead-effects ask nothing, and are accepted"
     Spec.assertBool s (any destructionAsksOffends (CardSpec.cardReplacementEffects doctored)) "the same card scrying first is rejected"
+    debt <- S.printingOf s registry "Debt of Loyalty"
+    let debtFace = S.combinedFace debt
+        isRider replacement = case replacement of
+          ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ (DestructionRewrite.Regenerate rider)) -> not (Seq.null rider)
+          _ -> False
+        selfRider replacement = case replacement of
+          ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching (DestructionRewrite.Regenerate rider)) ->
+            ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching (DestructionRewrite.Regenerate (fmap (\effect -> case effect of Effect.GainControl gain -> Effect.GainControl gain {GainControl.ref = ObjectRef.InSlot Binding.triggerSource}; other -> other) rider)))
+          other -> other
+        debtRows = CardSpec.cardReplacementEffects debtFace
+    Spec.assertBool s (any isRider debtRows && not (any destructionAsksOffends debtRows)) "Debt of Loyalty's rider names its target, and is accepted"
+    Spec.assertBool s (any (destructionAsksOffends . selfRider) debtRows) "the same rider naming the row's source is rejected"
     Spec.assertEqWith s "no destruction replacement asks" (fmap (S.nameOf . Printing.card) offenders) []
   -- nonEntryCopyRiderOffends over the pool, and its rejecting direction against
   -- Vesuvan Shapeshifter and Dinosaur Headdress with Vesuva's `tapped` baked
