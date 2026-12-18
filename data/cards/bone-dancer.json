@@ -64,8 +64,8 @@
                                 "value": "Creature"
                               },
                               "player": {
-                                "type": "AttackedByBound",
-                                "value": "self"
+                                "type": "InSlot",
+                                "value": "thatPlayer"
                               }
                             }
                           },
