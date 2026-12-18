@@ -1,0 +1,37 @@
+{
+  "description": "CR 801.5a / 805.10c Invasion Plans' controller names only an attacking player within range",
+  "note": "An Emperor game under shared team turns: alice, bob (emperor) and carol attack dave, erin (emperor) and frank. Dave, range 1, controls Invasion Plans, and of the attacking players only carol sits within his range, so she is the one he can name and no ChooseOpponent prompt comes: carol declares the defending team's block, and an unscheduled prompt for dave fails the run. Control: at range 2 dave is asked and names carol.",
+  "board": {
+    "seats": [
+      {"name": "alice", "team": 1, "range": 1},
+      {"name": "bob", "team": 1, "range": 2, "emperor": true},
+      {
+        "name": "carol",
+        "team": 1,
+        "range": 1,
+        "battlefield": [{"card": "Goblin Piker", "label": "piker", "ready": true}]
+      },
+      {
+        "name": "dave",
+        "team": 2,
+        "range": 1,
+        "battlefield": [
+          {"card": "Invasion Plans"},
+          {"card": "Grizzly Bears", "label": "dbears", "ready": true}
+        ]
+      },
+      {"name": "erin", "team": 2, "range": 2, "emperor": true},
+      {"name": "frank", "team": 2, "range": 1}
+    ],
+    "active": "bob",
+    "step": "BeginningOfCombat",
+    "attackOption": "Adjacent",
+    "deployCreatures": true,
+    "sharedTeamTurns": true
+  },
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$piker"]}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "carol", "do": {"Block": {"$dbears": ["$piker"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "check": {"Blockers": {"attacker": "$piker", "blockers": ["$dbears"]}}}
+  ]
+}
