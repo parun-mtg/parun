@@ -4137,6 +4137,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Crown of Flames", 1), -- Armor of Faith's pump, with +1/+0
         ("Prismatic Ward", 1), -- a CR 614.1 replacement row's own Filter, as Pariah's
         ("Inviolability", 1), -- a CR 614.1 replacement row's own Filter, as Prismatic Ward's
+        ("Treacherous Link", 1), -- a CR 614.1 replacement row's own Filter, as Inviolability's
         ("Unstable Mutation", 1), -- a trigger putting a counter on it
         ("Takklemaggot", 1), -- Unstable Mutation's wording
         ("Enchanted River's Grasp", 2), -- its entering tap and counter removal

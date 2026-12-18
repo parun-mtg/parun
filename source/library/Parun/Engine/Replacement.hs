@@ -95,6 +95,7 @@ import qualified Parun.Types.CounterR as CounterR
 import qualified Parun.Types.CounterSubject as CounterSubject
 import qualified Parun.Types.Countering as Countering
 import qualified Parun.Types.CounteringR as CounteringR
+import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.DamageR as DamageR
@@ -4449,13 +4450,18 @@ recipientInRange gs you recipient = case (Recipient.objectOf recipient, Recipien
 -- CR 801.13a: a destination outside the redirecting effect's controller's
 -- range is no destination either, so that portion does nothing.
 --
--- A destination naming the damage source's controller is settled against this
--- event first (sourceController).
+-- A destination naming a controller is settled against this event first.
 redirectDestination :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> RedirectDestination.RedirectDestination Recipient.Recipient -> Maybe Recipient.Recipient
 redirectDestination gs candidate de destination = do
   dest <- case destination of
     RedirectDestination.Fixed recipient -> Just recipient
-    RedirectDestination.SourceController -> Recipient.ToPlayer <$> sourceController gs de
+    RedirectDestination.ControllerOf DamageDirection.DealtBy -> Recipient.ToPlayer <$> sourceController gs de
+    -- CR 614.9 / 611.3a: the damaged permanent's controller as the damage would
+    -- be dealt, so a creature that changed control redirects to its new
+    -- controller; a player recipient has none, so the effect does nothing.
+    RedirectDestination.ControllerOf DamageDirection.DealtTo -> do
+      oid <- Recipient.objectOf (DamageEvent.target de)
+      Recipient.ToPlayer <$> Projection.controllerOf oid gs
   Monad.mfilter (withinRangeOf gs (reachOf gs candidate)) $ case Recipient.objectOf dest of
     Nothing -> Monad.mfilter (maybe True (\x -> elem x (Game.stillPlaying gs)) . Recipient.playerOf) (Just dest)
     Just oid -> liveDestination gs oid

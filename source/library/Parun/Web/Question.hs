@@ -129,11 +129,11 @@ data Outcome
 
 -- | A question answered by picking among groups of options: its groups, the
 -- reply the picks make, each group's picks in its options' order, and the
--- label of the button that sends it.
+-- label of the button that sends it, given how many options are picked.
 data Picker = MkPicker
   { groups :: [Group],
     finish :: [[R.Reply]] -> Either Text.Text R.Reply,
-    send :: Text.Text
+    send :: Natural.Type.Natural -> Text.Text
   }
 
 -- | Options to pick from, how many at least, how many at most, whether a
@@ -229,7 +229,8 @@ passesFor stop request =
 -- | The reply that finishes a payment auto is making, given the source
 -- question auto last answered for the seat: auto's next source, the mana
 -- that source makes (CR 605.3b) of the colors it was tapped for, the most
--- of those and the fewest others, the half of a hybrid symbol
+-- of those and the fewest others, the type of mana a triggered mana ability
+-- adds (Offer.owedType), the half of a hybrid symbol
 -- (Offer.hybridHalf), a monocolored hybrid or Phyrexian symbol's mana route
 -- (Offer.manaRoute), or paying once the cost is covered.
 paying :: Maybe Request.Request -> Request.Request -> Maybe R.Reply
@@ -248,6 +249,10 @@ paying tapped request =
           let counted units = let (towards, others) = List.partition (\x -> Set.member x wanted) units in (length towards, negate (length others))
           (i, _) <- Maybe.listToMaybe (List.sortOn (Ord.Down . counted . snd) (zip [0 :: Integer ..] yields))
           Just (R.Number i)
+        "ChooseManaType" -> do
+          asked <- tapped
+          shown <- Request.view request
+          Offer.owedType shown (Question.offer (Request.question asked)) offer
         "AnnounceHybridHalf" -> do
           shown <- Request.view request
           Offer.hybridHalf shown (fmap (Question.offer . Request.question) tapped) offer
@@ -1104,10 +1109,10 @@ picker naming request =
             from <- Protocol.field "from" offer >>= Protocol.arrayOf
             wanted <- min (Natural.length from) <$> (Protocol.field "count" offer >>= Protocol.naturalOf)
             let purpose = if kind == "Bottom" then " to put on the bottom of your library" else " to discard"
-            pure $ MkPicker [cards (Text.pack "Choose " <> Wording.count wanted "card" <> Text.pack purpose) (named from) wanted wanted] (Right . R.Array . concat) (Text.pack "Done")
+            pure $ MkPicker [cards (Text.pack "Choose " <> Wording.count wanted "card" <> Text.pack purpose) (named from) wanted wanted] (Right . R.Array . concat) (const (Text.pack "Done"))
           "DeclareAttackers" -> do
             attackers <- Protocol.arrayOf offer
-            pure $ MkPicker [uncurry (MkGroup (Text.pack "Choose attackers") (named attackers)) (every attackers) False Nothing] (Right . R.Array . concat) (Text.pack "Attack")
+            pure $ MkPicker [uncurry (MkGroup (Text.pack "Choose attackers") (named attackers)) (every attackers) False Nothing] (Right . R.Array . concat) (\n -> Text.pack (if n == 0 then "No attack" else "Attack with " <> show n))
           "DeclareBlockers" -> do
             blockers <- blockOffer offer
             pure $
@@ -1122,7 +1127,7 @@ picker naming request =
                             pure (R.Array [blocker, R.Array blocked])
                         )
                 )
-                (Text.pack "Block")
+                (\n -> Text.pack (if n == 0 then "No blocks" else "Block"))
           "ChooseTargets" -> do
             (source, slots) <- Offer.slotsOf question
             -- CR 603.5: a slot only a "may" reads is acted on, or not, later.
@@ -1145,12 +1150,12 @@ picker naming request =
                             pure (R.Array [slot, R.Array picks])
                         )
                 )
-                (Text.pack "Done")
+                (const (Text.pack "Done"))
           "Search" -> do
             from <- Protocol.field "from" offer >>= Protocol.arrayOf
             names <- Protocol.field "names" offer >>= Protocol.arrayOf >>= traverse Offer.textOf
             wanted <- min (Natural.length from) <$> (Protocol.field "count" offer >>= Protocol.naturalOf)
-            pure $ MkPicker [cards (Text.pack "Choose up to " <> Wording.count wanted "card" <> Text.pack " to find") (zip from names) 0 wanted] (Right . R.Array . concat) (Text.pack "Find")
+            pure $ MkPicker [cards (Text.pack "Choose up to " <> Wording.count wanted "card" <> Text.pack " to find") (zip from names) 0 wanted] (Right . R.Array . concat) (\n -> Text.pack (if n == 0 then "Find nothing" else "Find"))
           -- CR 601.2d: an amount of at least one per target, adding up to the
           -- total, or using exactly the parts given.
           "ChooseDivision" -> do
@@ -1169,7 +1174,7 @@ picker naming request =
                           then Right (R.Array (fmap (\(target, n) -> R.Array [target, R.Number n]) (zip targets given)))
                           else Left (Text.pack "Divide " <> self <> Text.pack ("'s " <> show total <> " so it adds up" <> maybe "" (\ps -> ", using exactly " <> unwords (fmap show ps)) parts <> "."))
                 )
-                (Text.pack "Divide")
+                (const (Text.pack "Divide"))
           -- Reverse the Sands: for each player, the player whose life total they take.
           "ChooseRedistribution" -> do
             totals <- Protocol.field "totals" offer >>= Protocol.arrayOf >>= mapM (\total -> case total of R.Array [p, R.Number life] -> Just (p, life); _ -> Nothing)
@@ -1187,7 +1192,7 @@ picker naming request =
                               )
                           else Left (Text.pack "Give each life total to exactly one player.")
                 )
-                (Text.pack "Redistribute")
+                (const (Text.pack "Redistribute"))
           -- CR 612.2: the word to change, and the word it becomes.
           "ChooseWordSwap" -> do
             (from, to) <- Offer.wordSwap offer
@@ -1200,7 +1205,7 @@ picker naming request =
                       | Offer.swapAllowed offer a b -> Right (R.Array [a, b])
                     _ -> Left (Text.pack "Choose two words of the same kind, the new one allowed.")
                 )
-                (Text.pack "Change")
+                (const (Text.pack "Change"))
           -- CR 700.3: each creature into one of the piles, any of them empty.
           "DividePiles" -> do
             from <- Protocol.field "from" offer >>= Protocol.arrayOf
@@ -1224,7 +1229,7 @@ picker naming request =
                           )
                       )
                 )
-                (Text.pack "Done")
+                (const (Text.pack "Done"))
           _
             | Just among <- Protocol.field "among" offer >>= Protocol.arrayOf,
               Protocol.field "repeats" offer /= Just (R.Boolean True) -> do
@@ -1233,7 +1238,7 @@ picker naming request =
                     -- An option the offer names under "names" (a mode's text, a card
                     -- outside the game) by that name.
                     names = foldMap (fmap Offer.textOf) (Protocol.field "names" offer >>= Protocol.arrayOf) <> repeat Nothing
-                pure $ MkPicker [cards (Maybe.fromMaybe (capitalized (Question.kind question)) (headingOf shown request)) (fmap (\(option, name) -> (option, Maybe.fromMaybe (Offer.optionName naming shown option) name)) (zip among names)) least' most'] (Right . R.Array . concat) (Text.pack "Done")
+                pure $ MkPicker [cards (Maybe.fromMaybe (capitalized (Question.kind question)) (headingOf shown request)) (fmap (\(option, name) -> (option, Maybe.fromMaybe (Offer.optionName naming shown option) name)) (zip among names)) least' most'] (Right . R.Array . concat) (const (Text.pack "Done"))
           -- An amount per item the offer lists, each within its range and in all
           -- within the offer's bounds (Protocol.amountsFit).
           _
@@ -1263,11 +1268,11 @@ picker naming request =
                                 )
                          in if Protocol.amountsFit offer typed then Right (Offer.fillAmounts caps typed) else Left (Text.pack "Choose amounts" <> totalBounds offer <> Text.pack ".")
                     )
-                    (Text.pack "Done")
+                    (const (Text.pack "Done"))
           "ChooseManaToSpend" -> do
             units <- Protocol.arrayOf offer
             shownUnits <- traverse (Offer.decoded Codec.ManaUnit.codec) units
-            pure $ MkPicker [MkGroup (Text.pack "Choose the mana to spend") (zip units $ fmap Offer.unitName shownUnits) 1 1 True Nothing] (Right . Maybe.fromMaybe R.Null . Maybe.listToMaybe . concat) (Text.pack "Spend")
+            pure $ MkPicker [MkGroup (Text.pack "Choose the mana to spend") (zip units $ fmap Offer.unitName shownUnits) 1 1 True Nothing] (Right . Maybe.fromMaybe R.Null . Maybe.listToMaybe . concat) (const (Text.pack "Spend"))
           "AssignCombatDamage" -> do
             (source, lethal, total) <- damage
             let amounts = fmap (\n -> (R.Number $ toInteger n, Text.pack $ show n)) [0 .. total]
@@ -1289,7 +1294,7 @@ picker naming request =
                                 )
                           else Left . Text.pack $ "Divide " <> Text.unpack (Offer.objectName shown source) <> "'s damage so it adds up to " <> show total <> "."
                 )
-                (Text.pack "Assign")
+                (const (Text.pack "Assign"))
           _ -> Nothing
 
 -- | What an amount-per-item offer's amounts must add up to.
@@ -1685,12 +1690,13 @@ form naming request texts picked focused typed =
                           in if length choices > comboPast then combo typed choices else fmap (uncurry button) choices
         "DeclareAttackers"
           | Just attackers <- Protocol.arrayOf offer,
-            Just shown <- Request.view request ->
+            Just shown <- Request.view request,
+            Just chooser <- picker naming request ->
               let count = Set.size picked
                in [ heading "Declare attackers: choose the creatures to attack with.",
                     Element.el "div" ["actions"] [] (toggles Nothing 0 (Natural.length attackers) (fmap (Bifunctor.second (Offer.listedName naming shown)) (zip [0 ..] attackers))),
                     Element.el "div" ["passes"] [] $
-                      [(if count == 0 then id else pendingAs attacking) (primary MkSubmit (Text.pack (if count == 0 then "No attack" else "Attack with " <> show count)))]
+                      [(if count == 0 then id else pendingAs attacking) (primary MkSubmit (send chooser (Int.toNaturalSaturating count)))]
                         <> (Monad.guard (count < length attackers) *> [pendingAs attacking (shortcut [] "A" (MkAnswer (R.Array attackers)) (Text.pack "Attack with all"))])
                   ]
         kind
@@ -1780,7 +1786,7 @@ form naming request texts picked focused typed =
                in Html.element (Text.pack "h2") [] (Mana.rich title')
                     : fmap nudge context
                       <> rows
-                      <> [primary MkSubmit (send chooser)]
+                      <> [primary MkSubmit (send chooser (Int.toNaturalSaturating (Set.size picked)))]
                       <> do
                         Just withdrawal <- [Question.withdraw question]
                         pure (cancel withdrawal)
@@ -1815,7 +1821,7 @@ form naming request texts picked focused typed =
                               )
                         )
                   )
-                  <> [(if Set.null picked then id else pendingAs (Text.pack "Blocking\x2026")) (primary MkSubmit (Text.pack (if Set.null picked then "No blocks" else "Block")))]
+                  <> [(if Set.null picked then id else pendingAs (Text.pack "Blocking\x2026")) (primary MkSubmit (send chooser (Int.toNaturalSaturating (Set.size picked))))]
         _
           | Just chooser <- picker naming request ->
               -- One box per screen: the first group too long for a button each
@@ -1845,7 +1851,7 @@ form naming request texts picked focused typed =
                              ["primary"]
                              (Monad.guard (not (all fits (zip [0 ..] (groups chooser)))) *> [Element.attr "disabled" Text.empty])
                              MkSubmit
-                             (Mana.rich (send chooser))
+                             (Mana.rich (send chooser (Int.toNaturalSaturating (Set.size picked))))
                              : ( do
                                    Monad.guard (not (Set.null picked))
                                    [button MkClear (Text.pack "Start over")]

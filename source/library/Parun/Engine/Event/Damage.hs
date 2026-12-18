@@ -19,6 +19,7 @@ import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Types.CandidateId as CandidateId
+import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageR as DamageR
@@ -237,7 +238,7 @@ unscannedDamage gs =
 alsoDealt :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> Maybe DamageEvent.DamageEvent
 alsoDealt gs candidate de = case ReplacementCandidate.effect candidate of
   ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.AlsoToSourceController _ _) -> do
-    target <- Replacement.redirectDestination gs candidate de RedirectDestination.SourceController
+    target <- Replacement.redirectDestination gs candidate de (RedirectDestination.ControllerOf DamageDirection.DealtBy)
     pure (damageEvent gs DamageKind.Noncombat (ReplacementCandidate.source candidate) target (DamageEvent.amount de))
   _ -> Nothing
 

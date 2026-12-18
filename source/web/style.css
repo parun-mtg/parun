@@ -3572,7 +3572,12 @@ details.pile.phased .card {
    crown, the monarch's, the archenemy's mask, and poison's droplet. */
 .card .legend .icon,
 .count.monarch .k .icon,
+.count.head-chef .k .icon,
+.count.initiative .k .icon,
 .count.archenemy .k .icon,
+.count.ring .k .icon,
+.count.speed .k .icon,
+.count.dungeons .k .icon,
 .count.poison .k .icon {
   vertical-align: -0.125em;
 }

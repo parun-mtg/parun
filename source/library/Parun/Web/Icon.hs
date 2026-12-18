@@ -57,6 +57,16 @@ data Icon
     MkActive
   | -- | Holding priority (CR 117.1): an hourglass.
     MkPriority
+  | -- | The initiative (CR 727): a torch.
+    MkInitiative
+  | -- | The head chef: a chef's hat.
+    MkHeadChef
+  | -- | The Ring tempting a player (CR 701.54): a ring.
+    MkRing
+  | -- | Speed (CR 702.179): a gauge.
+    MkSpeed
+  | -- | Completed dungeons (CR 309.7): an arched door.
+    MkDungeon
   | -- | Phased out (CR 702.26b): a card's dashed outline.
     MkPhasedOut
   deriving (Bounded, Enum, Eq, Ord, Show)
@@ -86,6 +96,11 @@ iconId i = Text.pack . ("ui-" <>) $ case i of
   MkPoison -> "poison"
   MkActive -> "active"
   MkPriority -> "priority"
+  MkInitiative -> "initiative"
+  MkHeadChef -> "head-chef"
+  MkRing -> "ring"
+  MkSpeed -> "speed"
+  MkDungeon -> "dungeon"
   MkPhasedOut -> "phased-out"
 
 -- | A zone's icon, where it has one.

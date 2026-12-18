@@ -444,18 +444,25 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack ">Zoe</span>") (Html.toText (Question.Web.view named request Question.Web.blank {Question.Web.seatNamed = True}))) "the seat chip"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "Player ") page)) "no seat by its number"
 
-  Spec.it s "CR 726.1 / 732.1 / 306.5c the table shows the game's designations, player counters (poison by its icon), and a walker's loyalty counters" $ do
+  Spec.it s "CR 726.1 / 732.1 / 306.5c the table shows the game's designations and player counters, by their icons where they have one, and a walker's loyalty counters" $ do
     liliana <- S.printingOf s registry "Liliana of the Veil"
     let (walker, gs0) = S.addPermanent liliana S.alice (Setup.emptyGame S.bothPlayers)
         gs =
           gs0
-            { GameState.crowns = Map.singleton Crown.Monarch S.bob,
+            { GameState.crowns = Map.fromList [(Crown.Monarch, S.bob), (Crown.HeadChef, S.alice)],
+              GameState.initiative = Just S.alice,
               GameState.daytime = Just Daytime.Night,
               GameState.objects = Map.adjust (\o -> o {Object.counters = Map.singleton CounterKind.Loyalty 5}) walker (GameState.objects gs0),
-              GameState.players = Map.adjust (\p -> p {Player.counters = Map.singleton PlayerCounterKind.Poison 3}) S.bob (Map.adjust (\p -> p {Player.counters = Map.singleton PlayerCounterKind.Energy 3}) S.alice (GameState.players gs0))
+              GameState.players = Map.adjust (\p -> p {Player.counters = Map.singleton PlayerCounterKind.Poison 3}) S.bob (Map.adjust (\p -> p {Player.counters = Map.singleton PlayerCounterKind.Energy 3, Player.ringTemptations = 2, Player.speed = Just 1, Player.completedDungeons = 1}) S.alice (GameState.players gs0))
             }
         page = Html.toText (Question.Web.view Wording.unnamed (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) Question.Web.blank)
-    Spec.assertBool s (Text.isInfixOf (Text.pack "class=\"count monarch\"") page) "the monarch"
+    let byIcon cls glyph word = Text.isInfixOf (Text.pack ("<span class=\"count " <> cls <> "\"")) page && Text.isInfixOf (Text.pack ("<span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-" <> glyph <> "\"></use></svg> " <> word <> "</span>")) page
+    Spec.assertBool s (byIcon "monarch" "crown" "Monarch") "the monarch, by its crown"
+    Spec.assertBool s (byIcon "head-chef" "head-chef" "Head chef") "the head chef, by its hat"
+    Spec.assertBool s (byIcon "initiative" "initiative" "Initiative") "the initiative, by its torch"
+    Spec.assertBool s (byIcon "ring" "ring" "The Ring") "the Ring, by a ring"
+    Spec.assertBool s (byIcon "speed" "speed" "Speed") "speed, by its gauge"
+    Spec.assertBool s (byIcon "dungeons" "dungeon" "Dungeons") "dungeons, by a door"
     Spec.assertBool s (Text.isInfixOf (Text.pack "class=\"daytime night\"") page) "night"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"k\">Energy</span>3") page) "energy"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-poison\"></use></svg> Poison</span>3</span>") page) "poison, by its droplet"
@@ -896,6 +903,25 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (has blocked ("data-object=\"" <> token second <> "\"")) "the blocked attacker has a tile of its own"
     Spec.assertBool s (has (fought Map.empty) ">\x00d7\&2<") "the unblocked attackers share one tile"
     Spec.assertBool s (not (has (fought Map.empty) ("data-object=\"" <> token second <> "\""))) "the second has none"
+
+  Spec.it s "CR 303.4 alike permanents with alike attachments share one tile, unless an attachment is picked among" $ do
+    forest <- S.printingOf s registry "Forest"
+    haven <- S.printingOf s registry "Verdant Haven"
+    let (first, g1) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
+        (second, g2) = S.addPermanent forest S.alice g1
+        (one, g3) = S.addPermanent haven S.alice g2
+        (other, g4) = S.addPermanent haven S.alice g3
+        enchanted = S.attach other second (S.attach one first g4)
+        -- Both Havens choosable, so their tiles still look alike.
+        marks picked = Board.MkMarks (\o -> Card.MkCue (Monad.guard (elem (ObjectView.object o) picked) *> ["choosable"]) (ObjectView.object o) Nothing []) (const Nothing)
+        page picked gs = Html.toText (Board.view Wording.unnamed (marks picked) Map.empty (PlayerView.viewFor S.alice gs))
+        has picked gs fragment = Text.isInfixOf (Text.pack fragment) (page picked gs)
+        token = show . ObjectId.unwrap
+    Spec.assertBool s (has [] enchanted ">\x00d7\&2<") "the enchanted Forests share one tile"
+    Spec.assertBool s (not (has [] enchanted ("data-object=\"" <> token second <> "\""))) "the second Forest has none"
+    Spec.assertBool s (not (has [] enchanted ("data-object=\"" <> token other <> "\""))) "nor its Verdant Haven"
+    Spec.assertBool s (has [one, other] enchanted ("data-object=\"" <> token other <> "\"")) "Verdant Havens picked among keep their Forests apart"
+    Spec.assertBool s (has [] (S.attach other first enchanted) ("data-object=\"" <> token second <> "\"")) "a bare Forest stands apart from an enchanted one"
 
   Spec.it s "CR 702.29a a keyword's ability is offered and stacked by its keyword, Irrigated Farmland's \"Cycling {2}\"" $ do
     farmland <- S.printingOf s registry "Irrigated Farmland"
@@ -1427,6 +1453,27 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s castFromPool "the Djinn cast from the pool"
     Spec.assertEqWith s "the filter tapped" (tappedFromPool filterLand) (Just TapState.Tapped)
 
+  Spec.it s "CR 605.1b paying automatically chooses the color of Verdant Haven's extra mana, one the cost still owes" $ do
+    forest <- S.printingOf s registry "Forest"
+    haven <- S.printingOf s registry "Verdant Haven"
+    oracle <- S.printingOf s registry "Coiling Oracle"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let (land, g0) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
+        (aura, g1) = S.addPermanent haven S.alice g0
+        board = S.attachTo aura (Recipient.ToObject land) g1
+        cast printing =
+          let (gs, card) = S.handOne printing board
+              ((_, paid), (_, asked)) = State.runState (Engine.runGameAsked autoHotseat gs (S.cast S.alice card)) (Nothing, [])
+           in (asked, length (TurnRegisters.stack (GameState.turn paid)) == 1 && Maybe.isNothing (Game.lookupObject card paid))
+        -- {G}{U}: the Forest makes {G}, so the extra mana is {U}.
+        (oracleAsked, oracleCast) = cast oracle
+        -- {1}{G}: no color is owed, so any one pays the {1}.
+        (bearsAsked, bearsCast) = cast bears
+    Spec.assertEqWith s "nothing asked for Coiling Oracle" oracleAsked []
+    Spec.assertBool s oracleCast "Coiling Oracle cast"
+    Spec.assertEqWith s "nothing asked for Grizzly Bears" bearsAsked []
+    Spec.assertBool s bearsCast "Grizzly Bears cast"
+
   Spec.it s "CR 601.2b paying automatically announces a monocolored hybrid or Phyrexian symbol's mana route, paying life only where no mana route is left" $ do
     mountain <- S.printingOf s registry "Mountain"
     plains <- S.printingOf s registry "Plains"
@@ -1742,7 +1789,8 @@ spec s registry = Spec.describe s "WebQuestion" $ do
 
   Spec.it s "CR 701.23b a search finds up to its count, none included" $ do
     let request = asking (Text.pack "Search") (R.Object [(Text.pack "from", R.Array [R.Text (Text.pack "$1"), R.Text (Text.pack "$2")]), (Text.pack "names", R.Array [R.Text (Text.pack "Forest"), R.Text (Text.pack "Plains")]), (Text.pack "count", R.Number 1)])
-    Spec.assertBool s (Text.isInfixOf (Text.pack "<button type=\"button\" aria-pressed=\"false\">Forest</button><button type=\"button\" aria-pressed=\"false\">Plains</button><div class=\"passes\"><button class=\"primary\" type=\"button\" data-pending=\"Working\x2026\">Find</button></div>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "names"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<button type=\"button\" aria-pressed=\"false\">Forest</button><button type=\"button\" aria-pressed=\"false\">Plains</button><div class=\"passes\"><button class=\"primary\" type=\"button\" data-pending=\"Working\x2026\">Find nothing</button></div>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "names, and nothing picked finds nothing"
+    Spec.assertBool s (Maybe.isJust (Html.labelled (Text.pack "button") (Text.pack "Find") (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = Set.singleton (0, 0)}))) "a pick finds it"
     Spec.assertEqWith s "none" (Question.Web.step Wording.unnamed request Set.empty Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array []))
     Spec.assertBool s (case Question.Web.step Wording.unnamed request (picking request [Question.Web.MkToggle 0 0, Question.Web.MkToggle 0 1]) Question.Web.MkSubmit Text.empty of Question.Web.MkRefused _ -> True; _ -> False) "too many"
 

@@ -35,7 +35,8 @@
                       },
                       "kind": "Combat",
                       "to": {
-                        "type": "SourceController"
+                        "type": "ControllerOf",
+                        "value": "DealtBy"
                       },
                       "whoRecipient": "You"
                     }

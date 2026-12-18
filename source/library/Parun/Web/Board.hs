@@ -276,16 +276,18 @@ seatArea naming marks board own s =
       ridersOf o = Map.findWithDefault [] (ObjectView.object o) riders
       tileOf o = Card.tile naming board (object marks o) o
       -- Permanents the seat cannot tell apart on the table (the same tile
-      -- but for the object it names, nothing attached) share one tile with
-      -- their count; tapping it acts on the first. A tile the seat picks
-      -- among stands alone, since which one it picks can matter in ways the
-      -- tile does not draw (another blocker's pairing); so does one an
-      -- arrow ends at, since page.js finds that end by its object alone.
+      -- but for the object it names, their attachments alike one for one)
+      -- share one tile with their count; tapping it acts on the first. A
+      -- tile the seat picks among stands alone, host or attachment, since
+      -- which one it picks can matter in ways the tile does not draw
+      -- (another blocker's pairing); so does one an arrow ends at, since
+      -- page.js finds that end by its object alone.
       picking o = any (\m -> elem m ["choosable", "chosen", "focused"]) (Card.marks (object marks o))
       ends = Card.pointedAt board (object marks)
       apart o = picking o || Set.member (ObjectView.object o) ends
       looks = Html.toText . Html.without Card.identifying . tileOf
-      alike a b = not (apart a || apart b) && null (ridersOf a) && null (ridersOf b) && looks a == looks b
+      seen o = (looks o, List.sort (fmap looks (ridersOf o)))
+      alike a b = not (any apart (a : b : ridersOf a <> ridersOf b)) && seen a == seen b
       group objects = case objects of
         [] -> []
         o : alikeRest ->
@@ -335,6 +337,8 @@ seatHead naming marks board own s =
               (Element.attr "title" (Text.pack tip) : extra)
               ([Element.el "span" ["k"] [] k] <> (Monad.guard (not (null v)) *> [Element.string v]))
           chip cls = chipWith [] cls . pure . Element.string
+          -- A chip whose key is an icon before its word.
+          iconChip cls glyph word = chipWith [] cls [Icon.icon [] glyph, Element.string (" " <> word)]
           -- A hidden zone's chip, which names its traffic (Card.traffic).
           zoneChip z = chipWith (Card.traffic board pid z) "zone" . iconLabel (Icon.zoneIcon z)
           -- A public zone's pile, newest first.
@@ -379,7 +383,7 @@ seatHead naming marks board own s =
           -- counters (CR 122.1).
           designations =
             ( if SeatView.archenemy s
-                then [Element.el "span" ["count", "archenemy"] [Element.attr "title" (Text.pack "An archenemy, who sets a scheme in motion on each of their turns (CR 904.2a, 904.9)")] [Element.el "span" ["k"] [] [Icon.icon [] Icon.MkArchenemy, Element.string " Archenemy"]]]
+                then [iconChip "archenemy" Icon.MkArchenemy "Archenemy" "" "An archenemy, who sets a scheme in motion on each of their turns (CR 904.2a, 904.9)"]
                 else do
                   Just team <- [SeatView.team s]
                   pure (chip "team" (Text.unpack (Wording.team team)) "" ("On " <> Text.unpack (Wording.team team) <> " (CR 808.1)"))
@@ -388,30 +392,30 @@ seatHead naming marks board own s =
                      (crown, holder) <- Map.toList (PlayerView.crowns board)
                      Monad.guard (holder == pid)
                      pure $ case crown of
-                       Crown.Monarch -> Element.el "span" ["count", "monarch"] [Element.attr "title" (Text.pack "The monarch draws a card at the beginning of their end step (CR 726)")] [Element.el "span" ["k"] [] [Icon.icon [] Icon.MkCrown, Element.string " Monarch"]]
-                       Crown.HeadChef -> chip "head-chef" "Head chef" "" "The head chef creates a Food token at the beginning of their end step (like the monarch, CR 726)"
+                       Crown.Monarch -> iconChip "monarch" Icon.MkCrown "Monarch" "" "The monarch draws a card at the beginning of their end step (CR 726)"
+                       Crown.HeadChef -> iconChip "head-chef" Icon.MkHeadChef "Head chef" "" "The head chef creates a Food token at the beginning of their end step (like the monarch, CR 726)"
                  )
               <> ( do
                      Monad.guard (PlayerView.initiative board == Just pid)
-                     [chip "initiative" "Initiative" "" "Has the initiative: ventures into Undercity on taking it and at their upkeep (CR 727)"]
+                     [iconChip "initiative" Icon.MkInitiative "Initiative" "" "Has the initiative: ventures into Undercity on taking it and at their upkeep (CR 727)"]
                  )
               <> ( do
                      Monad.guard (SeatView.ringTemptations s > 0)
-                     [chip "ring" "The Ring" (show (SeatView.ringTemptations s)) "Times the Ring has tempted this player (CR 701.54)"]
+                     [iconChip "ring" Icon.MkRing "The Ring" (show (SeatView.ringTemptations s)) "Times the Ring has tempted this player (CR 701.54)"]
                  )
               <> ( do
                      Just n <- [SeatView.speed s]
-                     pure (chip "speed" "Speed" (show n) "Speed (CR 702.179)")
+                     pure (iconChip "speed" Icon.MkSpeed "Speed" (show n) "Speed (CR 702.179)")
                  )
               <> fmap (\d -> chip "blessing" (designationName d) "" (designationTip d)) (Set.toList (SeatView.designations s))
               <> ( do
                      Monad.guard (SeatView.completedDungeons s > 0)
-                     [chip "dungeons" "Dungeons" (show (SeatView.completedDungeons s)) "Dungeons completed (CR 309.7)"]
+                     [iconChip "dungeons" Icon.MkDungeon "Dungeons" (show (SeatView.completedDungeons s)) "Dungeons completed (CR 309.7)"]
                  )
               <> fmap (\(kind, n) -> counterChip kind (capitalized (counterWord kind)) (show n) (counterWord kind <> " counters")) (filter (\(_, n) -> n > 0) (Map.toList (SeatView.counters s)))
           -- Poison counters (CR 122.1f) by a droplet, as the monarch by a crown.
           counterChip kind word = case kind of
-            PlayerCounterKind.Poison -> chipWith [] "poison" [Icon.icon [] Icon.MkPoison, Element.string (" " <> word)]
+            PlayerCounterKind.Poison -> iconChip "poison" Icon.MkPoison word
             _ -> chip "player-counter" word
           -- CR 102.1 / 117.1: whose turn it is and who holds priority, each
           -- by its icon, its words said to assistive technology.

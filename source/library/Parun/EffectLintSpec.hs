@@ -882,7 +882,7 @@ engineOnlyArmOffends replacement = case replacement of
 --     it would be claiming a static ability the rule does not give it.
 --   * CR 614.9 -- a redirection whose Fixed destination names an ObjectId or a
 --     PlayerId, which is card data's own prohibition; Resolve's RedirectDamage
---     arm is the one producer (#2378). A SourceController destination names
+--     arm is the one producer (#2378). A ControllerOf destination names
 --     neither.
 --
 -- A printed one either way would be a rule that does not exist.
@@ -905,9 +905,9 @@ engineMintedDamage rewrite = case rewrite of
   DamageRewrite.Scale _ -> False
   DamageRewrite.Redirect destination -> case destination of
     RedirectDestination.Fixed _ -> True
-    -- CR 108.4a's controller of the damage source, read at the event: no id,
-    -- so a static redirection a card prints may say it (Harsh Judgment).
-    RedirectDestination.SourceController -> False
+    -- A controller read at the event: no id, so a static redirection a card
+    -- prints may say it (Harsh Judgment, Treacherous Link).
+    RedirectDestination.ControllerOf _ -> False
   -- Redirect with CR 615.7's countdown: the remaining amount is engine-written
   -- for PreventNext's reason, whatever the destination names.
   DamageRewrite.RedirectNext _ _ -> True
@@ -4228,7 +4228,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Redirect (RedirectDestination.Fixed (Recipient.ToCreature (ObjectId.MkObjectId 7)))) riders optional)
           other -> other
         redirectToController replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Redirect RedirectDestination.SourceController) riders optional)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Redirect (RedirectDestination.ControllerOf DamageDirection.DealtBy)) riders optional)
           other -> other
         printRedirect replacement = case replacement of
           ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.RedirectMatching Filter.Type.IsHostOfSource) riders optional)
