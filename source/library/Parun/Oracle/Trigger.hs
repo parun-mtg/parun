@@ -836,7 +836,20 @@ counted context n comparison k = case Count.scope n of
         case controllers of
           -- Free for none: "you don't control a Glimmer creature" (Glimmer
           -- Seeker).
-          [Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)] -> [Text.pack "you control " <> some] <> denied
+          [Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)] ->
+            [Text.pack "you control " <> some]
+              <> denied
+              -- Free for none outside one colour: "all nonland permanents you
+              -- control are white" (Zealots en-Dal).
+              <> ( do
+                     Monad.guard (k == 0 && comparison == Comparison.Exactly)
+                     ([Filter.Type.Not colour@(Filter.Type.HasColor _)], others) <- [List.partition (\f -> case f of Filter.Type.Not (Filter.Type.HasColor _) -> True; _ -> False) rest]
+                     pOthers <- Filter.phrase (Filter.Type.And others) (Target.keyword context)
+                     pColour <- Filter.phrase colour (Target.keyword context)
+                     all' <- Filter.describe Filter.Plural Target.permanent pOthers
+                     status <- Filter.describe Filter.Singular (Filter.MkNoun Text.empty Nothing) pColour
+                     [Text.pack "all " <> all' <> Text.pack " you control are " <> status]
+                 )
           -- The count totals every opponent's permanents, so "an opponent
           -- controls" reads the same only for "a": "your opponents control
           -- eight or more lands" (Turbulent Crater).
