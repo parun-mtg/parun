@@ -69,15 +69,13 @@
               {
                 "effects": [
                   {
-                    "type": "Counter",
+                    "type": "MoveToZone",
                     "value": {
-                      "instead": {
-                        "zone": "Exile"
-                      },
                       "ref": {
                         "type": "InSlot",
                         "value": "spell"
-                      }
+                      },
+                      "zone": "Exile"
                     }
                   }
                 ]
