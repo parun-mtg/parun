@@ -1070,6 +1070,28 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         Spec.assertBool s (Text.isInfixOf reason again) ("the second names the Berserkers: " <> Text.unpack again)
       _ -> Spec.assertFailure s "the declaration should be asked twice"
 
+  Spec.it s "CR 509.1c the block declaration asked again after a rewind names the creature it left home" $ do
+    screen <- S.printingOf s registry "Razorgrass Screen"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (board, _, _) = S.combatBoardOf [piker] [screen, piker]
+        gs = snd (Engine.runGamePure S.aggressiveAnswer board (Engine.Combat.declareAttackers S.manaPerformer S.alice))
+        -- No block the first time; the second ask is kept and answered with every candidate on the first attacker.
+        answer :: Asked.Asked GameState.GameState r -> State.State [Request.Request] r
+        answer asked = case Asked.prompt asked of
+          Prompt.DeclareBlockers _ _ candidates attackers -> do
+            seen <- State.get
+            State.put (seen <> Maybe.maybeToList (Protocol.requestFor asked))
+            pure (if null seen then Map.empty else Map.fromList (concatMap (\(b, _) -> fmap (\a -> (b, Set.singleton a)) (take 1 attackers)) candidates))
+          prompt -> pure (S.identityAnswer prompt)
+        requests = snd (State.runState (Engine.runGameAsked answer gs (Engine.Combat.declareBlockers S.manaPerformer)) [])
+        said request = Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)
+        reason = Text.pack "Your last combat declaration was reversed: it broke a restriction or requirement. Your Razorgrass Screen 2/1 must block if able."
+    case fmap said requests of
+      [first, again] -> do
+        Spec.assertBool s (not (Text.isInfixOf (Text.pack "was reversed") first)) "the first ask gives no reason"
+        Spec.assertBool s (Text.isInfixOf reason again) ("the second names the Screen: " <> Text.unpack again)
+      _ -> Spec.assertFailure s "the declaration should be asked twice"
+
   Spec.it s "a tile a tap picks is read by a long press, which leaves it unpicked" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (one, gs) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)

@@ -70,6 +70,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LeftOut as LeftOut
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
@@ -1969,6 +1970,24 @@ blockTolls pid declaration gs =
 blockTollsPayable :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> Bool
 blockTollsPayable pid declaration gs = all (\(payer, charges) -> tollPayable payer charges gs) (blockTolls pid declaration gs)
 
+-- CR 509.1c over a declaration it rejects: the creatures among `declarable` it
+-- leaves blocking nothing that a requirement on that creature alone says block
+-- -- a `pairs` instance (Lure), or a group whose pairs share one blocker
+-- (Razorgrass Screen). A group several creatures could obey ("must be blocked if
+-- able") names no one creature, so names none. attackersLeftHome's twin, and
+-- what the CR 734.1 note on the rewind names; Parun.CombatCostSpec's
+-- DeclarationRetry cases are the proof.
+blockersLeftOut :: Set.Set ObjectId.ObjectId -> (Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)) -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> Set.Set ObjectId.ObjectId
+blockersLeftOut declarable (required, best) chosen
+  | requirementsMet required chosen >= requirementsMet required best = Set.empty
+  | otherwise =
+      let alone group = case Set.toList (Set.map fst group) of
+            [blocker] -> Set.singleton blocker
+            _ -> Set.empty
+          named = Set.unions (Set.map fst (Map.keysSet (Requirement.pairs required)) : fmap alone (Map.keys (Requirement.groups required) <> Map.keys (Requirement.exactly required)))
+          blocking blocker = maybe False (not . Set.null) (Map.lookup blocker chosen)
+       in Set.filter (\blocker -> not (blocking blocker) && Set.member blocker declarable) named
+
 -- CR 509.1: is this declaration one the defending player may make? Both checks
 -- the rule asks for, in the order it asks them: CR 509.1b's restrictions, then CR
 -- 509.1c's requirements -- a MAXIMIZATION rather than a check, which is what makes
@@ -2980,7 +2999,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
     -- is the proof.
     -- The chooser asked again is told why (Bookkeeping.undone).
     if not allowed && again
-      then Game.noteUndoing chooser (Undoing.IllegalDeclaration (attackersLeftHome declarable bound proposal)) >> attemptAttackDeclaration perform pid (Just chooser) False (Set.insert proposal rejected)
+      then Game.noteUndoing chooser (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Attackers, LeftOut.creatures = attackersLeftHome declarable bound proposal})) >> attemptAttackDeclaration perform pid (Just chooser) False (Set.insert proposal rejected)
       else do
         -- A declaration already rewound once and offered again degrades to
         -- forcedAttackDeclaration. The whole answer is replaced rather than
@@ -4124,10 +4143,9 @@ attemptBlockDeclaration perform pid asked attacking rejected = do
     --
     -- data/scenarios/combat-cost/cr-509-1c-an-illegal-block-declaration-is-rewound-and-asked-again-not-replaced-by-the-ceiling-s.json
     -- is the proof.
-    -- The chooser asked again is told why (Bookkeeping.undone). Naming the
-    -- blockers a requirement says block is not implemented (#13306).
+    -- The chooser asked again is told why (Bookkeeping.undone).
     if not allowed && again
-      then Game.noteUndoing chooser (Undoing.IllegalDeclaration Set.empty) >> attemptBlockDeclaration perform pid (Just chooser) attacking (Set.insert chosen rejected)
+      then Game.noteUndoing chooser (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Blockers, LeftOut.creatures = blockersLeftOut (Set.fromList (fmap fst candidates)) (blockCeiling pid gs1) chosen})) >> attemptBlockDeclaration perform pid (Just chooser) attacking (Set.insert chosen rejected)
       else do
         -- A declaration already rewound once and offered again degrades to
         -- forcedBlockDeclaration -- always legal, and equal to "no blocks"

@@ -87,6 +87,7 @@ import qualified Parun.Codec.LayoutSpec
 import qualified Parun.Codec.LeavesTriggerSpec
 import qualified Parun.Codec.LeavesZoneTriggerSpec
 import qualified Parun.Codec.LeavingPermanentSpec
+import qualified Parun.Codec.LeftOutSpec
 import qualified Parun.Codec.LeftTheGameSpec
 import qualified Parun.Codec.LegalitySpec
 import qualified Parun.Codec.LegalityTableSpec
@@ -206,6 +207,7 @@ spec s = do
   Parun.Codec.LandPlayedSpec.spec s
   Parun.Codec.LastKnownSpec.spec s
   Parun.Codec.LayoutSpec.spec s
+  Parun.Codec.LeftOutSpec.spec s
   Parun.Codec.LeftTheGameSpec.spec s
   Parun.Codec.LibraryDepartureSpec.spec s
   Parun.Codec.LibraryDepthSpec.spec s

@@ -30,8 +30,10 @@ import qualified Parun.Support as S
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Combat as Combat.Type
+import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.LeftOut as LeftOut
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -187,7 +189,7 @@ declarationRetrySpec s registry = Spec.describe s "DeclarationRetry" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (gs, mine, _) = S.combatBoardOf [berserkers, piker] []
         ((_, after), (_, seen)) = State.runState (Engine.runGameAsked (notedAt S.alice declineThenAttackAnswer) gs (Combat.declareAttackers S.manaPerformer S.alice)) (0, [])
-    Spec.assertEqWith s "the second ask says the declaration was illegal, naming the Berserkers it left home" seen [Nothing, Just (Undoing.IllegalDeclaration (Set.fromList (take 1 mine)))]
+    Spec.assertEqWith s "the second ask says the declaration was illegal, naming the Berserkers it left home" seen [Nothing, Just (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Attackers, LeftOut.creatures = Set.fromList (take 1 mine)}))]
     Spec.assertEqWith s "the second declaration stands" (Set.fromList (S.attackerDeclarationsOf after)) (Set.fromList mine)
     Spec.assertEqWith s "and the note is gone once it is made" (Bookkeeping.undone (GameState.bookkeeping after)) Map.empty
   Spec.it s "CR 734.1 the block declaration asked again after CR 509.1c says why, until it is made" $ do
@@ -197,10 +199,24 @@ declarationRetrySpec s registry = Spec.describe s "DeclarationRetry" $ do
     case mine of
       [attacker] -> do
         let ((_, after), (_, seen)) = State.runState (Engine.runGameAsked (notedAt S.bob declineThenBlockAnswer) gs (Combat.declareBlockers S.manaPerformer)) (0, [])
-        Spec.assertEqWith s "the second ask says the declaration was illegal" seen [Nothing, Just (Undoing.IllegalDeclaration Set.empty)]
+        Spec.assertEqWith s "the second ask says the declaration was illegal, naming the Screen it left home" seen [Nothing, Just (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Blockers, LeftOut.creatures = Set.fromList (take 1 theirs)}))]
         Spec.assertEqWith s "the second declaration stands" (blockersOf attacker after) (Set.fromList theirs)
         Spec.assertEqWith s "and the note is gone once it is made" (Bookkeeping.undone (GameState.bookkeeping after)) Map.empty
       _ -> Spec.assertFailure s "fixture should have one attacker"
+  Spec.it s "CR 734.1 the block declaration asked again after CR 509.1c names each creature a Lure says block that it left home" $ do
+    lure <- S.printingOf s registry "Lure"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (gs, _, theirs) = CombatEffectSpec.luring lure [piker] [piker, piker]
+        -- The first Piker blocks alone the first time, every candidate the second.
+        answer :: Prompt.Prompt r -> State.State Natural.Natural r
+        answer p = case p of
+          Prompt.DeclareBlockers _ _ candidates attackers -> do
+            asked <- State.get
+            State.put (asked + 1)
+            pure (Map.fromList (take (if asked == 0 then 1 else length candidates) (concatMap (\(b, _) -> fmap (\a -> (b, Set.singleton a)) (take 1 attackers)) candidates)))
+          _ -> pure (S.identityAnswer p)
+        (_, (_, seen)) = State.runState (Engine.runGameAsked (notedAt S.bob answer) gs (Combat.declareBlockers S.manaPerformer)) (0, [])
+    Spec.assertEqWith s "the second ask names the Piker the first left home, not the one that blocked" seen [Nothing, Just (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Blockers, LeftOut.creatures = Set.fromList (drop 1 theirs)}))]
 
 -- `answer`, recording beside its count the CR 734.1 note `pid` holds at each
 -- declaration of attackers or blockers it is asked.

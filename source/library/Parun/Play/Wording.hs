@@ -52,6 +52,7 @@ import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
 import qualified Parun.Types.CoinFlipped as CoinFlipped
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CommittedCrime as CommittedCrime
 import qualified Parun.Types.ControlChanged as ControlChanged
@@ -88,6 +89,7 @@ import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordExpansion as KeywordExpansion
 import qualified Parun.Types.LandPlayed as LandPlayed
+import qualified Parun.Types.LeftOut as LeftOut
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -926,16 +928,19 @@ listing names = case reverse names of
   final : rest -> Text.intercalate (Text.pack ", ") (reverse rest) <> Text.pack " and " <> final
 
 -- | Why the viewer's last action was reversed (CR 734.1), naming the creatures
--- a requirement of their own says attack that a declaration left home.
+-- a requirement of their own says attack or block that a declaration left out.
 undoing :: Naming.Naming -> PlayerView.PlayerView -> Undoing.Undoing -> Text.Text
 undoing naming view why = case why of
   Undoing.IllegalProposal -> Text.pack "Your last spell or ability was reversed: a choice announced for it made it illegal."
   Undoing.UnpaidCost -> Text.pack "Your last action was reversed: its cost was not paid."
-  Undoing.IllegalDeclaration home ->
+  Undoing.IllegalDeclaration out ->
     let lowered t = maybe t (Text.pack "your " <>) (Text.stripPrefix (Text.pack "Your ") t)
-        required = case fmap (choosable naming view) (Set.toList home) of
+        verb = case LeftOut.declaration out of
+          CombatDeclaration.Attackers -> " must attack if able."
+          CombatDeclaration.Blockers -> " must block if able."
+        required = case fmap (choosable naming view) (Set.toList (LeftOut.creatures out)) of
           [] -> Text.empty
-          first : rest -> Text.pack " " <> listing (first : fmap lowered rest) <> Text.pack " must attack if able."
+          first : rest -> Text.pack " " <> listing (first : fmap lowered rest) <> Text.pack verb
      in Text.pack "Your last combat declaration was reversed: it broke a restriction or requirement." <> required
   Undoing.RepeatedLoop -> Text.pack "Your last action was reversed: it repeated a choice the loop had already made."
 

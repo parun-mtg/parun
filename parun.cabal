@@ -1219,6 +1219,8 @@ library
     Parun.Codec.LeavesZoneTriggerSpec
     Parun.Codec.LeavingPermanent
     Parun.Codec.LeavingPermanentSpec
+    Parun.Codec.LeftOut
+    Parun.Codec.LeftOutSpec
     Parun.Codec.LeftTheGame
     Parun.Codec.LeftTheGameSpec
     Parun.Codec.Legality
@@ -3355,6 +3357,7 @@ library
     Parun.Types.LeavesTrigger
     Parun.Types.LeavesZoneTrigger
     Parun.Types.LeavingPermanent
+    Parun.Types.LeftOut
     Parun.Types.LeftTheGame
     Parun.Types.Legality
     Parun.Types.LegalityTable
