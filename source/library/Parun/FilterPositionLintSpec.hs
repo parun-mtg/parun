@@ -2952,6 +2952,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Sphinx Ambassador", 1), -- its move clause's gate
         ("Diviner's Lockbox", 1), -- its sacrifice clause's gate
         ("Magus of the Scroll", 1), -- its damage clause's gate
+        ("Cursed Scroll", 1), -- its damage clause's gate
         ("Mindblaze", 1), -- its damage clause's gate
         ("Tamiyo, Collector of Tales", 1), -- its +1's move from among the revealed cards
         ("The Stone Brain", 1), -- its own search, Ancient Vendetta's shape
