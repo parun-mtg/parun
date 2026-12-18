@@ -1069,6 +1069,23 @@ mayDrawMidPayment gs =
    in any (any (any (draws . snd) . snd)) (watchedSources (Trigger.battlefieldCandidates gs) (Trigger.standingOf gs))
         || any (draws . DelayedTrigger.ability) (StoredEffects.delayedTriggers (GameState.stored gs))
 
+-- CR 601.2g: could a mana ability `pid` may activate while paying a cost put a
+-- card into a graveyard (ManaAbility.costFillsGraveyard), so a graveyard too
+-- short for a cost reading it is no bar? Asked of the costs of `sources`'
+-- options alone, so it over-admits, and CR 734.1 reverses the payment that then
+-- falls short; a sacrificed token is not a card (CR 111.1).
+--
+-- Unprinted: a mana ability whose EFFECT, or a triggered mana ability, puts a
+-- card into a graveyard (Scryfall `o:/: add [^\n]*\. ?(you )?(mill|discard|sacrifice|put)/`
+-- and `o:/tapped for mana[^\n]*(mill|discard|sacrifice)/`, 2026-12-18, no such
+-- hit); a card adding mana and then sacrificing or milling would refute it.
+mayFillGraveyardMidPayment :: Sources -> PlayerId.PlayerId -> GameState.GameState -> Bool
+mayFillGraveyardMidPayment sources pid gs =
+  let fills oid component = case component of
+        CostComponent.SacrificeThis -> not (Game.isToken oid gs)
+        _ -> ManaAbility.costFillsGraveyard component
+   in any (\oid -> any (any (fills oid) . Cost.components . ManaOption.cost) (manaOptionsOf (Just pid) oid gs)) (sourceIds sources)
+
 -- Whether one clause of a mana option adds mana by CR 701.10f's doubling
 -- (ManaProduction.Pooled), whose yield is the pool it is added to.
 -- CR 605.4a: each way the triggered mana abilities one activation of this
