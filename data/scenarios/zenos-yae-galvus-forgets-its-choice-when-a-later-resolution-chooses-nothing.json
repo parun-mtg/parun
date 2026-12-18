@@ -240,6 +240,25 @@
     {
       "check": {
         "View": {
+          "is": [
+            "trigger of Ray of Command"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
           "is": [],
           "of": "Stack"
         }

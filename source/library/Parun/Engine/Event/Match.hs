@@ -2747,7 +2747,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
               -- control, under whom last known information files it. Nobody gains
               -- it, so a Matching subject's taker never matches.
               -- data/scenarios/duplicity/duplicity-destroyed-puts-its-exiled-cards-into-the-graveyard.json
-              -- proves the Self subject.
+              -- proves the Self subject, and
+              -- data/scenarios/zenos-yae-galvus-forgets-its-choice-when-a-later-resolution-chooses-nothing.json
+              -- the Bound one (Ray of Command's creature murdered).
               leftUnder oid =
                 direction == ControlDirection.Loses
                   && fmap LastKnown.controller (Game.lastKnownOf oid gs) == Just you
