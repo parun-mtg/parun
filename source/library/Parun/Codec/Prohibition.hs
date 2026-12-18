@@ -2,6 +2,7 @@
 
 module Parun.Codec.Prohibition where
 
+import qualified Parun.Codec.PhaseDirection as PhaseDirection
 import qualified Parun.Codec.UntapScope as UntapScope
 import qualified Parun.Codec.Zone as Zone
 import qualified Parun.JsonCodec.Arm as Arm
@@ -16,7 +17,7 @@ codec =
       Arm.nullary "Block" Prohibition.Block,
       Arm.nullary "Counters" Prohibition.Counters,
       Arm.payload "EnterFrom" Zone.codec Prohibition.EnterFrom (\x -> case x of Prohibition.EnterFrom y -> Just y; _ -> Nothing),
-      Arm.nullary "PhaseIn" Prohibition.PhaseIn,
+      Arm.payload "Phase" PhaseDirection.codec Prohibition.Phase (\x -> case x of Prohibition.Phase y -> Just y; _ -> Nothing),
       Arm.nullary "Regenerate" Prohibition.Regenerate,
       Arm.nullary "TapExceptAttacking" Prohibition.TapExceptAttacking,
       Arm.payload "Untap" UntapScope.codec Prohibition.Untap (\x -> case x of Prohibition.Untap y -> Just y; _ -> Nothing)
@@ -28,7 +29,7 @@ tagOf x = case x of
   Prohibition.Block -> "Block"
   Prohibition.Counters -> "Counters"
   Prohibition.EnterFrom {} -> "EnterFrom"
-  Prohibition.PhaseIn -> "PhaseIn"
+  Prohibition.Phase {} -> "Phase"
   Prohibition.Regenerate -> "Regenerate"
   Prohibition.TapExceptAttacking -> "TapExceptAttacking"
   Prohibition.Untap {} -> "Untap"
