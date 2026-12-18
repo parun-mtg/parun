@@ -260,11 +260,12 @@ changeZoneFaceDown settle oid requestedDest shown = Core.changeZoneAttaching set
 -- scanned over the arrival) would see a spell controlled by whoever happens to
 -- own the card.
 --
--- One caller, Parun.Engine.Cast, which is the only route a CARD takes onto the
--- stack. changeZoneEntering carries a player too, so an Effect.MoveToZone naming
--- the stack would stamp) one as well -- no) card in the pool does, and CR 800.4b's
--- "put onto the stack under the control of" says such a move would have a
--- controller to name if one did.
+-- One caller, Parun.Engine.Cast. The other route a CARD takes onto the stack is
+-- changeZoneEntering, which carries a player too: Effect.CopyStackObject's
+-- carrier, Ertai's Meddling's card put onto the stack as a copy, uncast. No
+-- Effect.MoveToZone in the pool names the stack, and CR 800.4b's "put onto the
+-- stack under the control of" says such a move would have a controller to name
+-- if one did.
 --
 -- A CR 616.1 redirect that lands the move in any zone but the stack or the
 -- battlefield drops the stamp, exactly as it drops the face, because CR 109.4

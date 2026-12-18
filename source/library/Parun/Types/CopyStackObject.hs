@@ -70,7 +70,12 @@ data CopyStackObject ability = MkCopyStackObject
     -- | The slot the copies made are bound under, Parun.Types.CreateCopy's
     -- `slot` over CR 707.10's copies -- Spinerock Tyrant's "those spells gain
     -- wither". data/scenarios/spinerock-tyrant proves it.
-    slot :: Maybe SlotName.SlotName
+    slot :: Maybe SlotName.SlotName,
+    -- | The card that becomes the copy, moved from its zone onto the stack
+    -- rather than a cardless copy minted: Ertai's Meddling's "puts it onto the
+    -- stack as a copy of the original spell". Nothing is CR 707.10's ordinary
+    -- copy. data/scenarios/ertais-meddling proves it.
+    carrier :: Maybe ObjectRef.ObjectRef
   }
   deriving (Eq, Ord, Show)
 

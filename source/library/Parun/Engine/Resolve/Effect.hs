@@ -993,7 +993,8 @@ recopyAbility runSubgame row = Monad.forM_ (ActiveCopyCast.recopy row) $ \condit
             CopyStackObject.quantity = Quantity.Type.Literal 1,
             CopyStackObject.copier = PlayerRef.Relative PlayerRelation.You,
             CopyStackObject.exceptions = [],
-            CopyStackObject.slot = Nothing
+            CopyStackObject.slot = Nothing,
+            CopyStackObject.carrier = Nothing
           }
   Monad.when (Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just holder) source) gs source condition) $
     Monad.void (runCarrying runSubgame source holder Map.empty (Map.singleton Binding.thisAbility (Set.singleton (Recipient.ToObject (ActiveCopyCast.ability row)))) [Effect.CopyStackObject copyIt])

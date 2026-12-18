@@ -325,7 +325,7 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   -- optional clause and one that runs if it ran.
   Spec.it s "reads abandoning this scheme by choice as gating what follows" $ do
     Spec.assertEq s (Right ()) (accepts realityIsMineToControl)
-    let copy = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ObjectRef.InSlot Oracle.Trigger.castSpell, CopyStackObject.targets = CopyTargets.ChosenByController, CopyStackObject.quantity = CopyStackObject.defaultQuantity, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing}
+    let copy = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ObjectRef.InSlot Oracle.Trigger.castSpell, CopyStackObject.targets = CopyTargets.ChosenByController, CopyStackObject.quantity = CopyStackObject.defaultQuantity, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing}
     Spec.assertEq
       s
       [ [ (Optionality.Optional (PlayerRef.Relative PlayerRelation.You) MayPass.AllSeatsFirst, Nothing, [Effect.Abandon]),

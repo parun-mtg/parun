@@ -815,9 +815,11 @@ cantBeCopied oid obj kind gs =
     StackObjectKind.TriggeredAbility -> Copyability.Copyable
 
 copyStackObject :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CopyStackObject.CopyStackObject (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackObject ref targets quantity copierRef exceptions mSlot) =
+copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackObject ref targets quantity copierRef exceptions mSlot carrierRef) =
   let each :: [a] -> (a -> Game.Type.Game [b]) -> Game.Type.Game [b]
       each xs f = concat <$> traverse f xs
+      foldFrom :: b -> [a] -> (b -> a -> Game.Type.Game b) -> Game.Type.Game b
+      foldFrom z xs f = Monad.foldM f z xs
       -- CR 614.1a: copying a SPELL is an instruction a row can resize (Twinning
       -- Staff), proposed once its count is known: the copies every plan above
       -- yields. Each copy a row adds keeps the original's decisions (CR 707.10;
@@ -1083,7 +1085,18 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                   CopyTargets.ForEach candidates -> fmap (fmap (\retarget -> (retarget, False))) (Common.copyForEachTargets controller copier resolving source legal original candidates)
                   CopyTargets.Stated newRef -> Common.copyStatedTargets controller copier resolving source legal unminted newRef
               arranged <- additionalCopies copier original kind planned
-              Monad.forM arranged $ \((retarget, chose), additional) -> do
+              -- Ertai's Meddling's carrier, the card put onto the stack as the
+              -- copy, read off the pre-effect `gs` with the objects: one card,
+              -- taken by the first copy the effect itself makes, never by a copy
+              -- a replacement added. Putting a card onto the stack as a copy of a
+              -- spell is copying it (CR 707.10's first sentence), so the events
+              -- below are a copy's and Twinning Staff adds a cardless one. A
+              -- carrier naming no card makes no copy: there is nothing to put
+              -- onto the stack.
+              let carried = foldMap (take 1 . Slots.objectRefObjects legal resolving controller source gs) carrierRef
+                  carriers = if Maybe.isJust carrierRef && null carried then [] else arranged
+              (_, made) <- foldFrom (carried, []) carriers $ \(spare, done) ((retarget, chose), additional) -> do
+                let (mine, rest) = if additional then (Nothing, spare) else (Maybe.listToMaybe spare, drop 1 spare)
                 -- CR 707.10d / 707.10e with CR 115.7f: a target the effect re-aims
                 -- takes the replaced target's part of the division, reaimDivisions'
                 -- reading. An answer handing out other parts keeps the targets
@@ -1091,51 +1104,75 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                 -- which asks nothing. data/scenarios/divide's Precursor Golem case
                 -- proves the part carried.
                 rebound <- Common.reaimDivisions copier original Map.empty (Object.bindings obj) retarget
-                gsNow <- State.get
-                let (copyId, gs1) = Game.freshObjectId gsNow
-                    (ts, gs2) = Game.freshTimestamp gs1
-                    copy = copyObject copyId ts (Maybe.fromMaybe (fmap Binding.toRecipients retarget) rebound)
-                State.put (Game.insertIntoZone Zone.Stack LibraryPosition.defaultValue copier copyId gs2 {GameState.objects = Map.insert copyId copy (GameState.objects gs2)})
-                -- CR 707.10c's chooser is the COPY's controller and not the copying
-                -- effect's: Meletis Charlatan's "that player may choose new targets
-                -- for the copy". Proved by Parun.CopySpec's Charlatan group. An
-                -- additional copy is offered it whatever the effect says (Twinning
-                -- Staff's ruling).
-                Monad.when (additional || targets == CopyTargets.ChosenByController) (Common.chooseNewTargetsFor False source copier copier copyId)
-                -- CR 115.1: "these targets are declared as part of the process of
-                -- putting the spell or ability on the stack", and CR 707.10c puts the
-                -- copy on the stack once its controller has decided what its targets
-                -- will be -- so each of them becomes a target of the copy, and CR
-                -- 702.21a's ward fires on it.
-                --
-                -- EVERY target, not only the ones CR 707.10c changed: the copy "is
-                -- itself a spell" -- or itself an ability -- under CR 707.10, so an
-                -- object the copy kept is a target of something it was not a target of
-                -- before. Read back off the board AFTER the re-target above rather than
-                -- from the copied bindings, for the same reason.
-                --
-                -- The KIND is the copied object's, which copyOnStackOf classified: CR
-                -- 707.10's "a copy of a spell is itself a spell" and "a copy of an
-                -- ability is itself an ability".
-                --
-                -- CHOSEN only where a player decided them (`chose`), an additional
-                -- copy's offer included: Psychic Battle's "a player chooses" does
-                -- not see CR 707.10d's or 707.10e's fixed targets, nor a copy
-                -- whose effect offers no new targets, which ward still does
-                -- (docs/decisions/which-targets-trigger-psychic-battle.md).
-                -- data/scenarios/psychic-battle's Precursor Golem and Frontline
-                -- Heroism cases prove it.
-                gsCopied <- State.get
-                Event.becameTarget gsCopied copyId kind copier Nothing (chose || additional) (Slots.targetsOnStack copyId gsCopied)
-                -- CR 707.10: a copy of a SPELL put onto the stack, which is not a
-                -- cast, is the event magecraft's "or copy" watches (SpellCast.copies).
-                -- An ABILITY's copy put onto the stack is Grip of Chaos's arrival
-                -- (TriggerCondition.PutOntoStack), proved by data/scenarios/grip-of-chaos.
-                State.modify' . Event.recordEvent $
-                  if kind == StackObjectKind.Spell
-                    then GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copyId)
-                    else GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack copier copyId)
-                pure copyId
+                let aimed = Maybe.fromMaybe (fmap Binding.toRecipients retarget) rebound
+                placed <- case mine of
+                  Nothing -> do
+                    gsNow <- State.get
+                    let (copyId, gs1) = Game.freshObjectId gsNow
+                        (ts, gs2) = Game.freshTimestamp gs1
+                        copy = copyObject copyId ts aimed
+                    State.put (Game.insertIntoZone Zone.Stack LibraryPosition.defaultValue copier copyId gs2 {GameState.objects = Map.insert copyId copy (GameState.objects gs2)})
+                    pure (Just copyId)
+                  -- The card itself moves onto the stack under the copier (CR
+                  -- 400.7's new object, through the zone-change funnel), then takes
+                  -- the copy's characteristics and decisions. It stays a card: its
+                  -- Source, CR 108.3's owner and its identity are the arrival's.
+                  Just card -> do
+                    moved <- Event.changeZoneEntering Settle.none card Zone.Stack LibraryPosition.defaultValue EntryRiders.defaultValue (Just copier)
+                    gsMoved <- State.get
+                    case filter ((== Zone.Stack) . Object.zone . snd) (Maybe.mapMaybe (\sid -> fmap ((,) sid) (Game.lookupObject sid gsMoved)) (Foldable.toList moved)) of
+                      (sid, arrival) : _ -> do
+                        let carriedCopy = (copyObject sid (Object.timestamp arrival) aimed) {Object.source = Object.source arrival, Object.identity = Object.identity arrival, Object.owner = Object.owner arrival}
+                        let placedCopy = gsMoved {GameState.objects = Map.insert sid carriedCopy (GameState.objects gsMoved)}
+                        -- CR 702.34a's exile-as-it-leaves rides the copied cast
+                        -- record (Object.castUsing): a card returned after a
+                        -- flashback cast is exiled again (Ertai's Meddling's
+                        -- ruling). A cardless copy has no card to exile.
+                        State.put (Common.rearmStackExile sid (Event.copiedSnapshot sid placedCopy) carriedCopy placedCopy)
+                        pure (Just sid)
+                      [] -> pure Nothing
+                fmap (\copyIds -> (rest, done <> copyIds)) . Monad.forM (Foldable.toList placed) $ \copyId -> do
+                  -- CR 707.10c's chooser is the COPY's controller and not the copying
+                  -- effect's: Meletis Charlatan's "that player may choose new targets
+                  -- for the copy". Proved by Parun.CopySpec's Charlatan group. An
+                  -- additional copy is offered it whatever the effect says (Twinning
+                  -- Staff's ruling).
+                  Monad.when (additional || targets == CopyTargets.ChosenByController) (Common.chooseNewTargetsFor False source copier copier copyId)
+                  -- CR 115.1: "these targets are declared as part of the process of
+                  -- putting the spell or ability on the stack", and CR 707.10c puts the
+                  -- copy on the stack once its controller has decided what its targets
+                  -- will be -- so each of them becomes a target of the copy, and CR
+                  -- 702.21a's ward fires on it.
+                  --
+                  -- EVERY target, not only the ones CR 707.10c changed: the copy "is
+                  -- itself a spell" -- or itself an ability -- under CR 707.10, so an
+                  -- object the copy kept is a target of something it was not a target of
+                  -- before. Read back off the board AFTER the re-target above rather than
+                  -- from the copied bindings, for the same reason.
+                  --
+                  -- The KIND is the copied object's, which copyOnStackOf classified: CR
+                  -- 707.10's "a copy of a spell is itself a spell" and "a copy of an
+                  -- ability is itself an ability".
+                  --
+                  -- CHOSEN only where a player decided them (`chose`), an additional
+                  -- copy's offer included: Psychic Battle's "a player chooses" does
+                  -- not see CR 707.10d's or 707.10e's fixed targets, nor a copy
+                  -- whose effect offers no new targets, which ward still does
+                  -- (docs/decisions/which-targets-trigger-psychic-battle.md).
+                  -- data/scenarios/psychic-battle's Precursor Golem and Frontline
+                  -- Heroism cases prove it.
+                  gsCopied <- State.get
+                  Event.becameTarget gsCopied copyId kind copier Nothing (chose || additional) (Slots.targetsOnStack copyId gsCopied)
+                  -- CR 707.10: a copy of a SPELL put onto the stack, which is not a
+                  -- cast, is the event magecraft's "or copy" watches (SpellCast.copies).
+                  -- An ABILITY's copy put onto the stack is Grip of Chaos's arrival
+                  -- (TriggerCondition.PutOntoStack), proved by data/scenarios/grip-of-chaos.
+                  State.modify' . Event.recordEvent $
+                    if kind == StackObjectKind.Spell
+                      then GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copyId)
+                      else GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack copier copyId)
+                  pure copyId
+              pure made
         -- The copies made, for a later instruction to name: Spinerock Tyrant's
         -- "those spells gain wither". data/scenarios/spinerock-tyrant proves it.
         Common.bindObjects resolving mSlot minted

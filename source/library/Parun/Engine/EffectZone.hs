@@ -260,7 +260,8 @@ zonesFunctionedAgainst itself delayed effect =
         -- battlefield, so nothing leaves a zone and this functions from none.
         Effect.BecomeCopy {} -> Set.empty
         -- CR 707.10 mints a new object onto the stack; nothing the ability is on
-        -- moves out of a zone.
+        -- moves out of a zone. A carrier moves another card, Ertai's Meddling's
+        -- exiled spell, and no card in data/cards/ names its own.
         Effect.CopyStackObject {} -> Set.empty
         Effect.SetX {} -> Set.empty
         Effect.Replace {} -> Set.empty
