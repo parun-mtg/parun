@@ -76,7 +76,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.8a / 110.2: Starke of Rath destroys a creature and its controller gains control of Starke",
+  "description": "CR 701.8a: Starke of Rath destroys a creature and its controller gains control of Starke",
   "note": "The destroyed creature is bob's, so the last-known controller who gains Starke is bob, not alice.",
   "timeline": [
     {
