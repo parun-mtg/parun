@@ -211,6 +211,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.ReplacedDestruction as ReplacedDestruction
 import qualified Parun.Types.ReplacementBucket as ReplacementBucket
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
@@ -226,6 +227,7 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.StatedFlip as StatedFlip
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
@@ -2839,6 +2841,17 @@ apply settle batch applied batchPrevented candidate event =
         tapper <- State.gets (Projection.controllerOf oid)
         Monad.forM_ tapper (\who -> tap TapCause.OtherTap who oid)
         State.modify' (Game.removeFromCombat oid)
+        -- CR 603.7: what "when it regenerates this way" watches, naming the
+        -- resolution that created the shield.
+        State.modify'
+          ( Record.recordEvent
+              ( GameEvent.Regenerated
+                  Regenerated.MkRegenerated
+                    { Regenerated.permanent = oid,
+                      Regenerated.resolution = ReplacementCandidate.choices candidate >>= SourceChoices.resolution
+                    }
+              )
+          )
         pure Nothing
       -- CR 122.1c: "instead remove a shield counter from it". The destruction does
       -- not happen, and NONE of regeneration's own work above does either --

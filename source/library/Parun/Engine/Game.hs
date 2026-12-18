@@ -3790,6 +3790,7 @@ castOf event = case event of
   GameEvent.Moved {} -> Nothing
   GameEvent.DamageDealt _ -> Nothing
   GameEvent.DamagePrevented {} -> Nothing
+  GameEvent.Regenerated {} -> Nothing
   GameEvent.StepBegan {} -> Nothing
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
@@ -4034,6 +4035,7 @@ abilityResolved event = case event of
   GameEvent.Moved {} -> Nothing
   GameEvent.DamageDealt _ -> Nothing
   GameEvent.DamagePrevented {} -> Nothing
+  GameEvent.Regenerated {} -> Nothing
   GameEvent.StepBegan {} -> Nothing
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
@@ -4142,6 +4144,7 @@ discardOf event = case event of
   GameEvent.Moved {} -> Nothing
   GameEvent.DamageDealt _ -> Nothing
   GameEvent.DamagePrevented {} -> Nothing
+  GameEvent.Regenerated {} -> Nothing
   GameEvent.StepBegan {} -> Nothing
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
@@ -4530,6 +4533,7 @@ movedChange event = case event of
   GameEvent.AbilityTriggered {} -> Nothing
   GameEvent.DamageDealt _ -> Nothing
   GameEvent.DamagePrevented {} -> Nothing
+  GameEvent.Regenerated {} -> Nothing
   GameEvent.StepBegan {} -> Nothing
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
@@ -4634,6 +4638,7 @@ damageDealt event = case event of
       else Nothing
   -- CR 615.13's record of damage that did NOT happen, which is the opposite fact.
   GameEvent.DamagePrevented {} -> Nothing
+  GameEvent.Regenerated {} -> Nothing
   -- CR 120.3a's result, not the damage; see the haddock above.
   GameEvent.LifeLost {} -> Nothing
   GameEvent.LifeGained {} -> Nothing
@@ -4968,6 +4973,7 @@ lifeChangeOf direction event =
         GameEvent.AbilityTriggered {} -> Nothing
         GameEvent.DamageDealt _ -> Nothing
         GameEvent.DamagePrevented {} -> Nothing
+        GameEvent.Regenerated {} -> Nothing
         GameEvent.StepBegan {} -> Nothing
         GameEvent.BecameMonarch _ -> Nothing
         GameEvent.TookInitiative _ -> Nothing

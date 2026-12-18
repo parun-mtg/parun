@@ -89,6 +89,7 @@ witnessed pid logged = case LoggedEvent.event logged of
   GameEvent.CardArrived change -> visibleIf (not (Game.isHiddenZone (ZoneChange.to change)))
   GameEvent.DamageDealt {} -> Visibility.Visible
   GameEvent.DamagePrevented {} -> Visibility.Visible
+  GameEvent.Regenerated {} -> Visibility.Visible
   GameEvent.StepBegan {} -> Visibility.Visible
   GameEvent.SpellCast {} -> Visibility.Visible -- CR 601.2a, 708.4: as it is on the stack
   GameEvent.SpellCopied {} -> Visibility.Visible

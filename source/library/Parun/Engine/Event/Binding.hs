@@ -1923,6 +1923,8 @@ eventBindingSlots cond = case cond of
   -- for the amount's reason -- Parun.Types.DamagePrevented carries an ObjectId
   -- unconditionally, so no shape of the event withholds it.
   TriggerCondition.SelfPreventsDamage _ -> Set.fromList [Binding.eventAmount, Binding.preventedDamageSource]
+  -- Nothing: "it" is the bearer, which every printing's payload names as itself.
+  TriggerCondition.SelfRegenerates -> Set.empty
   -- CR 119.3's amount and the changing player, guaranteed given a match: both
   -- life events carry a Natural and a PlayerId unconditionally, under every
   -- relation. A batch binds nothing, CountersChange's answer: one CR 608.2f

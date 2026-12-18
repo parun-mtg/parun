@@ -138,6 +138,7 @@ damageOf :: GameEvent.GameEvent -> Maybe DamageEvent.DamageEvent
 damageOf event = case event of
   GameEvent.DamageDealt ev -> Just ev
   GameEvent.DamagePrevented {} -> Nothing
+  GameEvent.Regenerated {} -> Nothing
   GameEvent.Moved {} -> Nothing
   GameEvent.StepBegan {} -> Nothing
   GameEvent.SpellCast {} -> Nothing

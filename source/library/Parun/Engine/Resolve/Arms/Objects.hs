@@ -193,6 +193,7 @@ import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SpellWasCopied as SpellWasCopied
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -1307,8 +1308,11 @@ replace resolving source controller legal (Replace.MkReplace duration uses origi
                         Map.restrictKeys
                           (Map.unionWith (<>) (fmap (Set.map Recipient.ToObject) (Filter.slotObjects context)) (fmap (Set.map Recipient.ToPlayer) (Filter.slotPlayers context)))
                           (Map.keysSet (Slots.replacementRowSlots re) <> foldMap (Map.keysSet . Slots.conditionSlots) condition),
-                      -- CR 608.2h, installDamageRow's bake.
-                      ActiveReplacement.choices = SourceContext.choicesOf (Game.readingAcquisition resolving source gs source) source gs
+                      -- CR 608.2h, installDamageRow's bake, naming this
+                      -- resolution as the shield's creator, which a delayed
+                      -- ability it arms compares (CR 603.7, "regenerates this
+                      -- way"; Parun.Types.Regenerated).
+                      ActiveReplacement.choices = (SourceContext.choicesOf (Game.readingAcquisition resolving source gs source) source gs) {SourceChoices.resolution = Just resolving}
                     }
              in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.replacements = active : StoredEffects.replacements (GameState.stored gs1)}}
 

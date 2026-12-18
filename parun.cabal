@@ -1763,6 +1763,7 @@ library
     Parun.Codec.ReferenceSpec
     Parun.Codec.Regenerability
     Parun.Codec.RegenerabilitySpec
+    Parun.Codec.Regenerated
     Parun.Codec.Reinforce
     Parun.Codec.ReinforceSpec
     Parun.Codec.RemovalCount
@@ -3684,6 +3685,7 @@ library
     Parun.Types.RedirectDestination
     Parun.Types.Reference
     Parun.Types.Regenerability
+    Parun.Types.Regenerated
     Parun.Types.Reinforce
     Parun.Types.RemovalCount
     Parun.Types.RemoveCounters

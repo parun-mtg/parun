@@ -164,6 +164,13 @@ data TriggerCondition
     -- (Phyrexian Vindicator), matching where CR 614.5's applying instance names
     -- the bearer as its source; the Filter is over CR 120.1's damage source.
     SelfPreventsDamage (Filter.Filter Keyword.Keyword)
+  | -- | CR 701.19a / 603.7: "when it regenerates this way" (Skeleton Scavengers),
+    -- a delayed ability matching a regeneration by the shield its own
+    -- resolution created.
+    --
+    -- Unprinted: one on an ability no resolution armed, which matches nothing;
+    -- Parun.AbilitySlotLintSpec's selfRegeneratesUndelayed keeps it out.
+    SelfRegenerates
   | -- | CR 119.3 / 119.9: "whenever [a player] gains life" (Ajani's Pridemate) or
     -- "loses life" (Exquisite Blood); CR 702.179d's "one or more opponents lose
     -- life during your turn" too.

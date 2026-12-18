@@ -1073,6 +1073,7 @@ snapshotView viewOf context gs shape event = case event of
   -- CR 615.13's record names two ids, a recipient and an amount, and snapshots no
   -- characteristics, so there is nothing for a Filter to look at.
   GameEvent.DamagePrevented {} -> Nothing
+  GameEvent.Regenerated {} -> Nothing
   GameEvent.StepBegan {} -> Nothing
   -- CR 601.2i's cast, read from the snapshot the event took as the spell became
   -- cast rather than off the stack: by the time a look-back count folds the log

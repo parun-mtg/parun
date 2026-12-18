@@ -96,6 +96,7 @@ codec =
           Arm.payload "Countered" CounteringTrigger.codec TriggerCondition.Countered (\x -> case x of TriggerCondition.Countered y -> Just y; _ -> Nothing),
           Arm.payload "DamageToPlayerPrevented" PlayerRelation.codec TriggerCondition.DamageToPlayerPrevented (\x -> case x of TriggerCondition.DamageToPlayerPrevented y -> Just y; _ -> Nothing),
           Arm.payload "SelfPreventsDamage" filterCodec TriggerCondition.SelfPreventsDamage (\x -> case x of TriggerCondition.SelfPreventsDamage y -> Just y; _ -> Nothing),
+          Arm.nullary "SelfRegenerates" TriggerCondition.SelfRegenerates,
           Arm.payload "LifeChanges" LifeTrigger.codec TriggerCondition.LifeChanges (\x -> case x of TriggerCondition.LifeChanges y -> Just y; _ -> Nothing),
           Arm.payload "CountersChange" CounterTrigger.codec TriggerCondition.CountersChange (\x -> case x of TriggerCondition.CountersChange y -> Just y; _ -> Nothing),
           Arm.payload "SelfBecomesClassLevel" ClassLevel.codec TriggerCondition.SelfBecomesClassLevel (\x -> case x of TriggerCondition.SelfBecomesClassLevel y -> Just y; _ -> Nothing),
@@ -172,6 +173,7 @@ tagOf x = case x of
   TriggerCondition.Countered {} -> "Countered"
   TriggerCondition.DamageToPlayerPrevented {} -> "DamageToPlayerPrevented"
   TriggerCondition.SelfPreventsDamage {} -> "SelfPreventsDamage"
+  TriggerCondition.SelfRegenerates -> "SelfRegenerates"
   TriggerCondition.LifeChanges {} -> "LifeChanges"
   TriggerCondition.CountersChange {} -> "CountersChange"
   TriggerCondition.SelfBecomesClassLevel {} -> "SelfBecomesClassLevel"

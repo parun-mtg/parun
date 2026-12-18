@@ -322,5 +322,5 @@ data CostComponent keyword
   | -- | CR 101.1 / Katara, Water Tribe's Hope, Light Up the Night: the X announced for this cost can't be less than this; a limit and not a payment.
     VariableAtLeast Natural.Natural
   | -- | CR 118.6 / 601.2f: pay the mana cost of the object the payload names, folded into the mana part by Parun.Engine.Cost.withManaCostsOf.
-    PayManaCostOf ManaCostSource.ManaCostSource
+    PayManaCostOf (ManaCostSource.ManaCostSource keyword)
   deriving (Eq, Ord, Show)

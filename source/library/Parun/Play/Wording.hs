@@ -122,6 +122,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RollReading as RollReading
@@ -789,6 +790,7 @@ event naming reader view logged =
                 ),
               Text.pack "is prevented"
             ]
+        GameEvent.Regenerated r -> said [name (Regenerated.permanent r), Text.pack "regenerates"]
         GameEvent.SpellCopied c -> said [acts naming reader (SpellWasCopied.player c) "copies", name (SpellWasCopied.copy c)]
         GameEvent.BecameMonarch (Crowned.MkCrowned crown pid) -> said [acts naming reader pid (case crown of Crown.Monarch -> "becomes the monarch"; Crown.HeadChef -> "becomes the head chef")]
         GameEvent.TookInitiative pid -> said [acts naming reader pid "takes the initiative"]

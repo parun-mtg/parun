@@ -4723,6 +4723,7 @@ triggerConditionFilters triggerCondition =
         -- source -- Samite Ministration's "black or red" -- which this sweep must see
         -- for PermanentActs' reason.
         TriggerCondition.SelfPreventsDamage f -> unframed [f]
+        TriggerCondition.SelfRegenerates -> []
         TriggerCondition.LifeChanges _ -> []
         -- A counter trigger may name a counter kind, and CR 122.1b's kind may be a
         -- whole Keyword carrying a Filter -- "whenever the second

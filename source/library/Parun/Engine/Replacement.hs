@@ -200,6 +200,7 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Throw as Throw
 import qualified Parun.Types.ThrowKind as ThrowKind
@@ -3251,8 +3252,11 @@ interchangeable gs candidates =
             then Just (ReplacementCandidate.source c)
             else Nothing,
           -- CR 608.2h: two rows equal but for the choices they baked (two
-          -- Avacyn, Guardian Angel shields) match different sources.
-          ReplacementCandidate.choices c,
+          -- Avacyn, Guardian Angel shields) match different sources. Not the
+          -- installing resolution: two Skeleton Scavengers shields each fire
+          -- their own "regenerates this way" (CR 603.7), the same ability, so
+          -- either order leaves the same board.
+          fmap (\choices -> choices {SourceChoices.resolution = Nothing}) (ReplacementCandidate.choices c),
           fmap (\rider -> (PreventionRider.effects rider, Map.delete Binding.triggerSource (PreventionRider.targets rider), PreventionRider.controller rider)) (ReplacementCandidate.rider c)
         )
    in case candidates of

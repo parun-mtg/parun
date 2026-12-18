@@ -1096,6 +1096,19 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         cardOffends card = any notTriggered (CardSpec.cardAuthoredEffects card)
         offenders = filter (CardSpec.anyFace cardOffends . Printing.card) ps
     Spec.assertEqWith s "no carried ability of another kind" (fmap (S.nameOf . Printing.card) offenders) []
+  -- See selfRegeneratesUndelayed.
+  Spec.it s "CR 603.7 no card writes regenerates-this-way on an ability no resolution arms" $ do
+    ps <- S.allPrintings s corpus
+    let offenders = filter (CardSpec.anyFace selfRegeneratesUndelayed . Printing.card) ps
+    Spec.assertEqWith s "every regenerates-this-way ability is a delayed one" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The lint itself, on Skeleton Scavengers: its delayed ability is accepted,
+  -- and the same ability printed as a triggered one rejected.
+  Spec.it s "the lint itself catches regenerates-this-way on an ability no resolution arms" $ do
+    scavengers <- S.printingOf s registry "Skeleton Scavengers"
+    let face = S.combinedFace scavengers
+        doctored = face {Face.triggeredAbilities = Face.triggeredAbilities face <> Map.elems (Face.delayedAbilities face)}
+    Spec.assertBool s (not (selfRegeneratesUndelayed face)) "the real Skeleton Scavengers is accepted"
+    Spec.assertBool s (selfRegeneratesUndelayed doctored) "its delayed ability printed as a triggered one is rejected"
   -- CR 106.6 / 603.7a: a spend trigger fires when it is armed, the payment having
   -- already been the event (Parun.Engine.Cost.armSpendTriggers), so the ability it
   -- names has to say so. Any other condition would wait for an event that never
@@ -3153,3 +3166,10 @@ declaredIgnorableAbilityNames face =
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
 spec s registry corpus pool = Spec.describe s "Parun.Engine.Card" $ do
   abilitySlotLintSpec s registry corpus pool
+
+-- Unprinted: "when it regenerates this way" on an ability no resolution armed.
+-- Parun.Engine.Event.Match's SelfRegenerates arm names the shield by the
+-- resolution that armed the ability (CR 603.7), so such an ability matches
+-- nothing.
+selfRegeneratesUndelayed :: Face.Face Card.Type.Card -> Bool
+selfRegeneratesUndelayed face = any ((== TriggerCondition.SelfRegenerates) . TriggeredAbility.condition) (Face.triggeredAbilities face <> CardSpec.grantedTriggeredAbilities face)

@@ -176,6 +176,7 @@ import qualified Parun.Types.PlaysLand as PlaysLand
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealTiming as RevealTiming
 import qualified Parun.Types.Revealed as Revealed
@@ -1183,6 +1184,7 @@ anyTriggerReads event = case event of
   GameEvent.CardArrived {} -> True
   GameEvent.DamageDealt {} -> True
   GameEvent.DamagePrevented {} -> True
+  GameEvent.Regenerated {} -> True
   GameEvent.StepBegan {} -> True
   GameEvent.SpellCast {} -> True
   GameEvent.SpellCopied {} -> True
@@ -1909,6 +1911,16 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           GameEvent.DamagePrevented prevented ->
             Replacement.printedBy (DamagePrevented.by prevented) == Just bearer
               && not (Map.null (Event.Binding.admittedPreventedSources bearerContext gs f prevented))
+          _ -> False
+        -- CR 701.19a / 603.7: "when it regenerates this way", a regeneration by
+        -- the shield the delayed ability's own resolution (`frozen`) created: of
+        -- two activations' shields, the one applied fires its own ability and
+        -- not the other's. Proved by
+        -- skeleton-scavengers-gets-one-counter-when-one-of-two-shields-is-used.
+        TriggerCondition.SelfRegenerates -> case event of
+          GameEvent.Regenerated regenerated -> case frozen >>= SourceChoices.resolution of
+            Just resolution -> Regenerated.resolution regenerated == Just resolution
+            Nothing -> False
           _ -> False
         -- CR 119.3 / 119.9: a player the relation admits gained or lost life, on a
         -- turn the scope admits. The changing player comes off the event, and CR 109.5
