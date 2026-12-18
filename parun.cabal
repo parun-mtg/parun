@@ -2081,6 +2081,7 @@ library
     Parun.Codec.TokenPlus
     Parun.Codec.TokenR
     Parun.Codec.TokenRSpec
+    Parun.Codec.TopOfGraveyard
     Parun.Codec.TopOfLibrary
     Parun.Codec.TopOfLibrarySpec
     Parun.Codec.TopOfLibraryUntil
@@ -3881,6 +3882,7 @@ library
     Parun.Types.TokenPattern
     Parun.Types.TokenPlus
     Parun.Types.TokenR
+    Parun.Types.TopOfGraveyard
     Parun.Types.TopOfLibrary
     Parun.Types.TopOfLibraryUntil
     Parun.Types.TotalCap

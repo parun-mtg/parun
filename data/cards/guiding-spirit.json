@@ -59,8 +59,14 @@
                           "ref": {
                             "type": "TopOfGraveyard",
                             "value": {
-                              "type": "InSlot",
-                              "value": "player"
+                              "count": {
+                                "type": "Literal",
+                                "value": 1
+                              },
+                              "player": {
+                                "type": "InSlot",
+                                "value": "player"
+                              }
                             }
                           },
                           "zone": "Library"

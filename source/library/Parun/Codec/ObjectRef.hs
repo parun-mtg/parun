@@ -16,11 +16,11 @@ import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.FromAnywhere as FromAnywhere
 import qualified Parun.Codec.HostOfBound as HostOfBound
 import qualified Parun.Codec.Keyword as Keyword
-import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.PlayersWho as PlayersWho
 import qualified Parun.Codec.RandomCard as RandomCard
 import qualified Parun.Codec.RandomCardInGraveyard as RandomCardInGraveyard
 import qualified Parun.Codec.SlotName as SlotName
+import qualified Parun.Codec.TopOfGraveyard as TopOfGraveyard
 import qualified Parun.Codec.TopOfLibrary as TopOfLibrary
 import qualified Parun.Codec.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.JsonCodec.Arm as Arm
@@ -40,7 +40,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 -- was waiting on. The wire format is unchanged by that conversion -- the same
 -- tags, emitted identically -- and what it adds is the schema.
 --
--- 'EachCardInGraveyard', 'EachCardInHiddenZone', 'EachCardInExiledPile', 'TopOfLibrary', 'TopOfLibraryUntil', 'ChosenCardInGraveyard',
+-- 'EachCardInGraveyard', 'EachCardInHiddenZone', 'EachCardInExiledPile', 'TopOfLibrary', 'TopOfLibraryUntil', 'TopOfGraveyard', 'ChosenCardInGraveyard',
 -- 'ChosenCardInHand', 'ChosenCardFromAmong', 'EachCardFromAmong', 'RandomCard', 'RandomCardInGraveyard',
 -- 'FromAnywhere', 'ChosenPermanents', 'HostOfBound' and 'Players' each carry a payload record of their own (#1464), so no arm here writes a
 -- positional array.
@@ -68,7 +68,7 @@ codec =
           -- CR 404.1's own end of the pile, and the one arm carrying a bare
           -- 'Parun.Codec.PlayerRef' rather than a payload record: with no depth and no
           -- filter to state, the seat is the whole of what a card writes.
-          Arm.payload "TopOfGraveyard" PlayerRef.codec ObjectRef.TopOfGraveyard (\x -> case x of ObjectRef.TopOfGraveyard y -> Just y; _ -> Nothing),
+          Arm.payload "TopOfGraveyard" TopOfGraveyard.codec ObjectRef.TopOfGraveyard (\x -> case x of ObjectRef.TopOfGraveyard y -> Just y; _ -> Nothing),
           Arm.payload "ChosenCardInGraveyard" ChosenCardInGraveyard.codec ObjectRef.ChosenCardInGraveyard (\x -> case x of ObjectRef.ChosenCardInGraveyard y -> Just y; _ -> Nothing),
           Arm.payload "ChosenCardInHand" ChosenCardInHand.codec ObjectRef.ChosenCardInHand (\x -> case x of ObjectRef.ChosenCardInHand y -> Just y; _ -> Nothing),
           Arm.payload "ChosenCardFromAmong" ChosenCardFromAmong.codec ObjectRef.ChosenCardFromAmong (\x -> case x of ObjectRef.ChosenCardFromAmong y -> Just y; _ -> Nothing),

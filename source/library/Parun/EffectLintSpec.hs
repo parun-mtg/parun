@@ -348,6 +348,7 @@ import qualified Parun.Types.TargetedSubject as TargetedSubject
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TokenR as TokenR
+import qualified Parun.Types.TopOfGraveyard as TopOfGraveyard
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -5551,10 +5552,10 @@ movesAtMostOne ref = case ref of
   -- bounds how many cards it passes first. The same reading the computed
   -- depth above gets -- this lint asks what a card may be written as.
   ObjectRef.TopOfLibraryUntil {} -> False
-  -- TRUE at one seat: CR 404.1's top card is exactly one card per
-  -- graveyard, so the only thing that can make it plural is a PlayerRef
-  -- naming several -- TopOfLibrary's namesOneSeat with no depth to fail.
-  ObjectRef.TopOfGraveyard player -> namesOneSeat player
+  -- TopOfLibrary's reading over CR 404.1's ordered pile.
+  ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player depth) -> case depth of
+    Quantity.Type.Literal n -> n <= 1 && namesOneSeat player
+    _ -> False
   -- The ref's COUNT per CHOOSER: the resolving controller chooses once
   -- however many graveyards the scope draws candidates from, where
   -- Exhume's "each player" is one choice each and so several cards on

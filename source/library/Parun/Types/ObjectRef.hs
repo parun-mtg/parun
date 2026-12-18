@@ -18,11 +18,11 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.Keyword as Keyword
-import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.TopOfGraveyard as TopOfGraveyard
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 
@@ -91,16 +91,13 @@ data ObjectRef
     -- to and INCLUDING the one whose match completes the payload's count, or
     -- its cap in cards if that comes first (Thought Dissector).
     TopOfLibraryUntil TopOfLibraryUntil.TopOfLibraryUntil
-  | -- | CR 404.1 / Soldevi Digger: the top card of each graveyard the PlayerRef
-    -- names -- the NEWEST arrival, which is the LAST member of the pile and the
-    -- opposite end from the library arms above (Parun.Engine.Game.insertIntoZone
-    -- appends a graveyard arrival). No depth, no Filter and no prompt: CR 404.2
-    -- leaves the order out of the players' hands, so "the top card" names exactly
-    -- one and there is nothing to ask -- and Scryfall
-    -- @o:/top card of .*graveyard/@, 2026-09-06, returns no printing that reads
-    -- this position more than one card deep. A card naming "the top two cards of
-    -- your graveyard" would want the depth the library arm above carries.
-    TopOfGraveyard PlayerRef.PlayerRef
+  | -- | CR 404.1 / Soldevi Digger, Phyrexian Grimoire: the cards on top of the
+    -- graveyards the payload's PlayerRef names, as deep as its Quantity, newest
+    -- named first -- the LAST members of the pile, the opposite end from the
+    -- library arms above (Parun.Engine.Game.insertIntoZone appends a graveyard
+    -- arrival). No Filter and no prompt: CR 404.2 leaves the order out of the
+    -- players' hands, so a depth names exactly those cards.
+    TopOfGraveyard TopOfGraveyard.TopOfGraveyard
   | -- | CR 608.2d / Port of Karfell: a card in a graveyard matching the Filter,
     -- chosen as the effect runs rather than targeted (CR 115.1).
     --
