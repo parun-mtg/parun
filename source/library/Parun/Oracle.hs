@@ -57,6 +57,7 @@ import qualified Parun.Types.DeckLimit as DeckLimit
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword.Type
@@ -454,10 +455,12 @@ trailingWord effect =
 -- ability whose cost names its source calls it "it" after that (Mogg Mob,
 -- Triskelion), or by its name again (Inferno Fist's "This Aura deals"). Only an
 -- ability its controller activates renders yet: a condition, a named or
--- keyword ability, or a bound on X is not spelled out here.
+-- keyword ability, a bound on X, or a keyword chosen in the cost is not
+-- spelled out here ('keywordChosen').
 activated :: Target.Context -> Target.Context -> ActivatedAbility.ActivatedAbility Card.Card Continuous.Ability -> [Text.Text]
 activated context effects a
-  | null (ActivatedAbility.maximumX a),
+  | not (keywordChosen (ActivatedAbility.modal a)),
+    null (ActivatedAbility.maximumX a),
     Maybe.isNothing (ActivatedAbility.definedX a),
     ActivatedAbility.activator a == Activator.Related PlayerRelation.You,
     Maybe.isNothing (ActivatedAbility.condition a),
@@ -506,6 +509,18 @@ activated context effects a
           <> (Monad.guard (elem (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.Exile)) components && elem ActivationRestriction.SorcerySpeed (ActivatedAbility.restrictions a)) *> [Text.pack "Renew \8212 "])
       [word <> cost <> Text.pack ": " <> effect <> rider]
   | otherwise = []
+
+-- | Whether every one of two or more modes targets a creature having a
+-- keyword: Phyrexian Splicer's cost choice of a keyword its targets read,
+-- written as one mode per keyword (CR 601.2b, 602.2b), which "Choose one"
+-- would misprint.
+keywordChosen :: Modal.Modal Card.Card Continuous.Ability -> Bool
+keywordChosen m =
+  let readsKeyword slot = case TargetSlot.filter slot of
+        Just (Filter.HasKeyword _) -> True
+        _ -> False
+      modes = Foldable.toList (Modal.modes m)
+   in length modes > 1 && all (any readsKeyword . Map.elems . Mode.targetSlots) modes
 
 -- | The clauses of "Activate only ...", joined by "and only", except that a
 -- time before attackers are declared follows the turn it is in after a comma:
