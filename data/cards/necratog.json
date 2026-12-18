@@ -8,8 +8,11 @@
               {
                 "type": "ExileTopFromGraveyard",
                 "value": {
-                  "type": "HasCardType",
-                  "value": "Creature"
+                  "count": 1,
+                  "whichCards": {
+                    "type": "HasCardType",
+                    "value": "Creature"
+                  }
                 }
               }
             ],

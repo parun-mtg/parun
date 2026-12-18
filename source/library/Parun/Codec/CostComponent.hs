@@ -18,6 +18,7 @@ import qualified Parun.Codec.DiscardCards as DiscardCards
 import qualified Parun.Codec.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Codec.ExileMaterials as ExileMaterials
 import qualified Parun.Codec.ExilePermanents as ExilePermanents
+import qualified Parun.Codec.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Gift as Gift
 import qualified Parun.Codec.LifeGainCost as LifeGainCost
@@ -103,7 +104,7 @@ codec keywordCodec =
       Arm.payload "CollectEvidence" CostAmount.codec CostComponent.CollectEvidence (\x -> case x of CostComponent.CollectEvidence y -> Just y; _ -> Nothing),
       Arm.nullary "CollectEvidenceOfTargets" CostComponent.CollectEvidenceOfTargets,
       Arm.payload "ExileCardsTotalling" (ExileCardsTotalling.codec keywordCodec) CostComponent.ExileCardsTotalling (\x -> case x of CostComponent.ExileCardsTotalling y -> Just y; _ -> Nothing),
-      Arm.payload "ExileTopFromGraveyard" (Filter.codec keywordCodec) CostComponent.ExileTopFromGraveyard (\x -> case x of CostComponent.ExileTopFromGraveyard y -> Just y; _ -> Nothing),
+      Arm.payload "ExileTopFromGraveyard" (ExileTopFromGraveyard.codec keywordCodec) CostComponent.ExileTopFromGraveyard (\x -> case x of CostComponent.ExileTopFromGraveyard y -> Just y; _ -> Nothing),
       Arm.payload "PutExiledIntoGraveyard" (Filter.codec keywordCodec) CostComponent.PutExiledIntoGraveyard (\x -> case x of CostComponent.PutExiledIntoGraveyard y -> Just y; _ -> Nothing),
       Arm.payload "MoveCardsFromHand" (MoveCardsFromHand.codec keywordCodec) CostComponent.MoveCardsFromHand (\x -> case x of CostComponent.MoveCardsFromHand y -> Just y; _ -> Nothing),
       Arm.payload "RevealCardsFromHand" (CardsFromHand.codec keywordCodec) CostComponent.RevealCardsFromHand (\x -> case x of CostComponent.RevealCardsFromHand y -> Just y; _ -> Nothing),

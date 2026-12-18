@@ -280,9 +280,9 @@ costMovesLibraryCard component = case component of
   -- Gurzigost's, Daniels, Temporal Agent's and Leashling's costs put the cards
   -- INTO a library. A fence: no mana ability prints any of them, so no test
   -- observes the answer.
-  CostComponent.MoveCardsFromGraveyard move -> MoveCardsFromGraveyard.destination move /= CostDestination.Exile
-  CostComponent.MoveThisFrom move -> MoveThisFrom.destination move /= CostDestination.Exile
-  CostComponent.MoveCardsFromHand move -> MoveCardsFromHand.destination move /= CostDestination.Exile
+  CostComponent.MoveCardsFromGraveyard move -> intoLibrary (MoveCardsFromGraveyard.destination move)
+  CostComponent.MoveThisFrom move -> intoLibrary (MoveThisFrom.destination move)
+  CostComponent.MoveCardsFromHand move -> intoLibrary (MoveCardsFromHand.destination move)
   CostComponent.ExileMaterials {} -> False
   CostComponent.ExileTopFromGraveyard _ -> False
   CostComponent.PutExiledIntoGraveyard _ -> False
@@ -328,6 +328,15 @@ costMovesLibraryCard component = case component of
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
   CostComponent.PayManaCostOf _ -> False
+
+-- Whether a cost moving cards puts them into a library, costMovesLibraryCard's
+-- question of a destination.
+intoLibrary :: CostDestination.CostDestination -> Bool
+intoLibrary destination = case destination of
+  CostDestination.LibraryTop -> True
+  CostDestination.LibraryBottom -> True
+  CostDestination.Exile -> False
+  CostDestination.Hand -> False
 
 -- CR 605: does this effect add mana, and on what instruction? Read by
 -- Mana.isManaAbility to keep mana abilities off the stack, and by

@@ -275,6 +275,7 @@ import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.ExileHaunting as ExileHaunting
 import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.ExilePermanents as ExilePermanents
+import qualified Parun.Types.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.ExploitTrigger as ExploitTrigger
@@ -2326,7 +2327,7 @@ costComponentChildren c component = case component of
   CostComponent.MoveThisFrom _ -> pure component
   CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard n criterion end players sharing) -> fmap CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard <$> objectCountChildren c n <*> costFilter c criterion <*> pure end <*> pure players <*> pure sharing)
   CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore criterion oneEach) -> fmap CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore <$> costFilter c criterion <*> traverse (costFilter c) oneEach)
-  CostComponent.ExileTopFromGraveyard criterion -> CostComponent.ExileTopFromGraveyard <$> costFilter c criterion
+  CostComponent.ExileTopFromGraveyard (ExileTopFromGraveyard.MkExileTopFromGraveyard n criterion) -> CostComponent.ExileTopFromGraveyard . ExileTopFromGraveyard.MkExileTopFromGraveyard n <$> costFilter c criterion
   CostComponent.PutExiledIntoGraveyard criterion -> CostComponent.PutExiledIntoGraveyard <$> costFilter c criterion
   CostComponent.CollectEvidence amount -> CostComponent.CollectEvidence <$> costAmountChildren c amount
   CostComponent.CollectEvidenceOfTargets -> pure component

@@ -30,8 +30,11 @@ codec keywordCodec = Fields.objectWith printed $ do
 -- and Penance, one card on top each). Parun.Engine.Cost.payComponent moves the
 -- one card alone, with no CR 401.4 order to ask; a printing refuting this
 -- needs that order.
+--
+-- Refused: a hand to a hand, which moves nothing (CR 400.3).
 printed :: MoveCardsFromHand.MoveCardsFromHand keyword -> Either Text.Text (MoveCardsFromHand.MoveCardsFromHand keyword)
 printed move = case (MoveCardsFromHand.destination move, MoveCardsFromHand.count move) of
+  (CostDestination.Type.Hand, _) -> Left (Text.pack "MoveCardsFromHand: Hand is not supported")
   (CostDestination.Type.LibraryBottom, _) -> Left (Text.pack "MoveCardsFromHand: LibraryBottom is unprinted and not supported")
   (CostDestination.Type.LibraryTop, amount) | amount /= CostAmount.Type.Fixed 1 -> Left (Text.pack "MoveCardsFromHand: more than one card on top is unprinted and not supported")
   _ -> Right move

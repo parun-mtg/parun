@@ -8,8 +8,11 @@
               {
                 "type": "ExileTopFromGraveyard",
                 "value": {
-                  "type": "And",
-                  "value": []
+                  "count": 1,
+                  "whichCards": {
+                    "type": "And",
+                    "value": []
+                  }
                 }
               }
             ],

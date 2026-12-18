@@ -1087,7 +1087,7 @@ addLibraryCard printing pid gs =
 -- there -- CR 404.1, and the end Parun.Engine.Game.insertIntoZone puts a real
 -- arrival at, so a fixture built by repeated calls has the order a game would
 -- have produced. That is load-bearing for both readers of that end: CR 404.2's
--- "the top creature card" (Parun.Engine.Cost.topExileCandidate) and
+-- "the top creature card" (Parun.Engine.Cost.topExileCandidates) and
 -- Parun.Types.ObjectRef.TopOfGraveyard, each of which reads the LAST member as
 -- the top.
 addGraveyardCard :: Printing.Printing -> PlayerId.PlayerId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)

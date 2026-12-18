@@ -17,6 +17,7 @@ import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.ExilePermanents as ExilePermanents
+import qualified Parun.Types.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.LifeGainCost as LifeGainCost
@@ -192,10 +193,9 @@ data CostComponent keyword
     -- BINDS the exiled materials for CR 702.167c's "the exiled cards used to
     -- craft it" (Parun.Engine.Binding.craftMaterials).
     ExileMaterials (ExileMaterials.ExileMaterials keyword)
-  | -- | CR 406.2 in its fixed form / Circling Vultures: exile the topmost card of
-    -- the paying player's graveyard matching the Filter, which CR 404.2's fixed
-    -- order identifies without a prompt.
-    ExileTopFromGraveyard (Filter.Filter keyword)
+  | -- | CR 406.2 in its fixed form / Circling Vultures, Spinning Darkness: exile
+    -- the topmost cards of the paying player's graveyard the payload admits.
+    ExileTopFromGraveyard (ExileTopFromGraveyard.ExileTopFromGraveyard keyword)
   | -- | CR 406.4 as a cost / Void Maw, Oracle of Dust: put one exiled card
     -- matching the Filter into its owner's graveyard, chosen by the payer or, out
     -- of a face-down pile they may not look at, drawn at random.

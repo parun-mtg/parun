@@ -163,6 +163,7 @@ import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
+import qualified Parun.Types.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.Face as Face
@@ -3350,16 +3351,19 @@ materialsMatch :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Pla
 materialsMatch slots pid oid criteria objects gs =
   Claim.countable (fmap (\criterion -> (Set.intersection objects (Set.fromList (materialCandidates slots pid oid criterion gs)), 1)) criteria)
 
--- The one card an ExileTopFromGraveyard component takes: the TOP matching card
--- of this player's graveyard, or Nothing where it holds none.
+-- The cards an ExileTopFromGraveyard component takes: the TOP `count` matching
+-- cards of this player's graveyard, or Nothing where it holds fewer.
 --
 -- The LAST of exileCandidates' answer is the top: CR 404.1 puts an arrival on
 -- top and Game.insertIntoZone appends, the opposite end from a library. No
 -- prompt, and that is CR 404.2 rather than an elision: a graveyard's order is not
--- the player's to change, so "the top creature card" names exactly one.
-topExileCandidate :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> Maybe ObjectId.ObjectId
-topExileCandidate slots pid oid criterion gs =
-  Maybe.listToMaybe (reverse (exileCandidates slots pid oid yourGraveyard criterion gs))
+-- the player's to change, so "the top three black cards" names exactly three.
+-- Unmatched cards between them are skipped (Spinning Darkness's ruling,
+-- 2008-04-01); the scenarios under data/scenarios/cost named for it are the proof.
+topExileCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExileTopFromGraveyard.ExileTopFromGraveyard Keyword.Type.Keyword -> GameState.GameState -> Maybe [ObjectId.ObjectId]
+topExileCandidates slots pid oid (ExileTopFromGraveyard.MkExileTopFromGraveyard n criterion) gs =
+  let top = List.genericTake n (reverse (exileCandidates slots pid oid yourGraveyard criterion gs))
+   in if Natural.length top == n then Just top else Nothing
 
 -- The cards a PutExiledIntoGraveyard component may take: every card in exile
 -- the criterion admits, ascending, whoever owns it. A face-down card has no
@@ -4160,9 +4164,9 @@ claimOfGiven board slots pid oid component gs =
         CostComponent.CollectEvidence (CostAmount.Announced _) -> Nothing
         -- The Fixed arm above at the amount these slots fix (fixComputed).
         CostComponent.CollectEvidenceOfTargets -> claimOfGiven board slots pid oid (fixComputed slots gs component) gs
-        -- A pool of at most ONE, CR 404.2's order having picked it.
-        CostComponent.ExileTopFromGraveyard criterion ->
-          claim (ClaimAxis.Removal Zone.Graveyard) (Set.fromList (Maybe.maybeToList (topExileCandidate slots pid oid criterion gs))) 1
+        -- A pool of exactly the cards CR 404.2's order picked, or none.
+        CostComponent.ExileTopFromGraveyard exile ->
+          claim (ClaimAxis.Removal Zone.Graveyard) (Set.fromList (Maybe.fromMaybe [] (topExileCandidates slots pid oid exile gs))) (ExileTopFromGraveyard.count exile)
         -- Every exiled card the criterion admits, a face-down one included: CR
         -- 406.4 reaches it through its pile, so it is a card the payment can spend.
         CostComponent.PutExiledIntoGraveyard criterion ->
@@ -5939,10 +5943,10 @@ canPayComponentGiven board slots pid oid component gs = case component of
   CostComponent.CollectEvidence amount -> payableAnnounced amount (\n -> canPayComponentGiven board slots pid oid (CostComponent.ExileCardsTotalling (evidenceExile n)) gs)
   -- The arm above at the amount these slots fix (fixComputed).
   CostComponent.CollectEvidenceOfTargets -> canPayComponentGiven board slots pid oid (fixComputed slots gs component) gs
-  -- CR 118.3 again: payable only if the graveyard holds a matching card at all,
-  -- since the top one is then determined.
-  CostComponent.ExileTopFromGraveyard criterion ->
-    Maybe.isJust (topExileCandidate slots pid oid criterion gs)
+  -- CR 118.3 again: payable only if the graveyard holds enough matching cards,
+  -- since the top ones are then determined.
+  CostComponent.ExileTopFromGraveyard exile ->
+    Maybe.isJust (topExileCandidates slots pid oid exile gs)
   -- CR 118.3: payable only if exile holds a card the criterion admits.
   CostComponent.PutExiledIntoGraveyard criterion ->
     not (null (exiledCandidatesGiven board slots pid oid criterion gs))
@@ -6329,7 +6333,7 @@ criteriaOf component = case component of
   CostComponent.MoveCardsFromGraveyard exile -> [MoveCardsFromGraveyard.whichCards exile]
   CostComponent.ExileCardsTotalling exile -> [ExileCardsTotalling.whichCards exile]
   CostComponent.ExileMaterials materials -> ExileMaterials.whichObjects materials : ExileMaterials.oneEach materials
-  CostComponent.ExileTopFromGraveyard criterion -> [criterion]
+  CostComponent.ExileTopFromGraveyard exile -> [ExileTopFromGraveyard.whichCards exile]
   CostComponent.PutExiledIntoGraveyard criterion -> [criterion]
   CostComponent.RemoveCounters remove -> [CountersFromPermanents.whichPermanent remove]
   -- A plain counter cost's permanent; CR 701.68a's blight names none.
@@ -9300,6 +9304,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
           CostDestination.LibraryBottom -> do
             Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Library)) (Set.toAscList chosen)))
             pure bindsNothing
+          -- Refused by Parun.Codec.MoveCardsFromHand.
+          CostDestination.Hand -> pure Payment.Unpaid
       else pure Payment.Unpaid
   -- CR 701.20a's reveal as a cost, the arm above's pool and prompt with no zone
   -- change at the end of it (CR 701.20b): the candidates are re-read HERE so an
@@ -9768,6 +9774,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
     CostDestination.LibraryTop -> do
       _ <- Event.changeZoneAttaching (ManaAbilityPerformer.settle perform) Nothing Set.empty oid Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
       pure bindsNothing
+    -- Refused by Parun.Codec.MoveThisFrom.
+    CostDestination.Hand -> pure Payment.Unpaid
   -- CR 406.2's move again, for CHOSEN cards: the payer picks which, so this is a
   -- prompt. Elided only when forced, Sacrifice's elision.
   --
@@ -9832,6 +9840,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
                   batch -> pure batch
                 pure (fmap (\c -> (c, Zone.Library)) (reverse ordered))
             CostDestination.LibraryTop -> pure []
+            CostDestination.Hand -> pure (fmap (\c -> (c, Zone.Hand)) (Set.toAscList chosen))
           arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) moves
           case destination of
             CostDestination.Exile -> do
@@ -9839,6 +9848,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
               State.gets (\after -> bindFindable Binding.exiledCard after (foldMap Foldable.toList arrived))
             CostDestination.LibraryBottom -> pure bindsNothing
             CostDestination.LibraryTop -> pure bindsNothing
+            CostDestination.Hand -> pure bindsNothing
         else pure Payment.Unpaid
   -- CR 702.167a's [materials]: the arm above over the battlefield and the
   -- graveyard at once, with `materialCandidates` for the pool and
@@ -9907,15 +9917,16 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.CollectEvidenceOfTargets -> do
     gs <- State.get
     payPayable perform moment paidFor slots pid oid (fixComputed slots gs component)
-  -- CR 406.2 with no prompt: CR 404.2's order determines the card. Unpaid where
-  -- the graveyard holds no matching card, agreeing with canPayComponent above.
-  CostComponent.ExileTopFromGraveyard criterion -> do
+  -- CR 406.2 with no prompt: CR 404.2's order determines the cards. Unpaid where
+  -- the graveyard holds too few matching cards, agreeing with canPayComponent
+  -- above. One event, MoveCardsFromGraveyard's reason.
+  CostComponent.ExileTopFromGraveyard exile -> do
     gs <- State.get
-    case topExileCandidate slots pid oid criterion gs of
+    case topExileCandidates slots pid oid exile gs of
       Nothing -> pure Payment.Unpaid
-      Just candidate -> do
-        arrived <- Event.changeZoneReturning (ManaAbilityPerformer.settle perform) candidate Zone.Exile
-        linkPaidExiles pid paidFor oid component (Foldable.toList arrived)
+      Just candidates -> do
+        arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Exile)) candidates)
+        linkPaidExiles pid paidFor oid component (foldMap Foldable.toList arrived)
         pure bindsNothing
 
   -- CR 406.4: the payer picks a card they may look at, or a face-down pile, out
