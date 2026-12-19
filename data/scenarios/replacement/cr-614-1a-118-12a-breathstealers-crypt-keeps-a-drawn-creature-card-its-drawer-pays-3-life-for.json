@@ -1,0 +1,133 @@
+{
+  "description": "CR 614.1a / 118.12a Breathstealer's Crypt keeps a drawn creature card its drawer pays 3 life for",
+  "note": "alice draws and reveals Hill Giant in her draw step, pays 3 life (CR 119.4), and keeps it. One draw only: Mountain stays on her library (CR 614.5).",
+  "board": {
+    "active": "alice",
+    "turn": 2,
+    "step": "Upkeep",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Breathstealer's Crypt"
+          }
+        ],
+        "library": [
+          {
+            "card": "Hill Giant"
+          },
+          {
+            "card": "Mountain"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 2,
+      "step": "DrawStep",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseToPay",
+            "offer": {
+              "source": "Breathstealer's Crypt",
+              "cost": {
+                "mana": [],
+                "components": [
+                  {
+                    "type": "PayLife",
+                    "value": {
+                      "type": "Fixed",
+                      "value": 3
+                    }
+                  }
+                ]
+              },
+              "earlier": [],
+              "member": [
+                "Object",
+                "Hill Giant"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "step": "DrawStep",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseToPay",
+          "with": "Pays"
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Hand",
+        "card": "Hill Giant",
+        "count": 1
+      }
+    },
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Graveyard",
+        "card": "Hill Giant",
+        "count": 0
+      }
+    },
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Library",
+        "card": "Mountain",
+        "count": 1
+      }
+    },
+    {
+      "Life": {
+        "player": "alice",
+        "life": 17
+      }
+    },
+    {
+      "View": {
+        "of": "Witnessed",
+        "player": "bob",
+        "is": [
+          "Hill Giant"
+        ]
+      }
+    },
+    {
+      "View": {
+        "of": "Asked",
+        "is": [
+          [
+            "alice",
+            "ChooseToPay"
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "description": "CR 614.1a / 118.12a Breathstealer's Crypt asks an opponent who draws, not its controller, to pay",
+  "note": "alice controls Breathstealer's Crypt; in bob's draw step bob draws and reveals Hill Giant, is offered 3 life, pays, and keeps it. alice pays nothing.",
+  "board": {
+    "active": "bob",
+    "turn": 2,
+    "step": "Upkeep",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Breathstealer's Crypt"
+          }
+        ],
+        "library": [
+          {
+            "card": "Mountain"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Hill Giant"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 2,
+      "step": "DrawStep",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseToPay",
+            "offer": {
+              "source": "Breathstealer's Crypt",
+              "cost": {
+                "mana": [],
+                "components": [
+                  {
+                    "type": "PayLife",
+                    "value": {
+                      "type": "Fixed",
+                      "value": 3
+                    }
+                  }
+                ]
+              },
+              "earlier": [],
+              "member": [
+                "Object",
+                "Hill Giant"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "step": "DrawStep",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseToPay",
+          "with": "Pays"
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "Count": {
+        "player": "bob",
+        "zone": "Hand",
+        "card": "Hill Giant",
+        "count": 1
+      }
+    },
+    {
+      "Count": {
+        "player": "bob",
+        "zone": "Library",
+        "card": "Island",
+        "count": 1
+      }
+    },
+    {
+      "Life": {
+        "player": "bob",
+        "life": 17
+      }
+    },
+    {
+      "Life": {
+        "player": "alice",
+        "life": 20
+      }
+    },
+    {
+      "View": {
+        "of": "Witnessed",
+        "player": "alice",
+        "is": [
+          "Hill Giant"
+        ]
+      }
+    },
+    {
+      "View": {
+        "of": "Asked",
+        "is": [
+          [
+            "bob",
+            "ChooseToPay"
+          ]
+        ]
+      }
+    }
+  ]
+}

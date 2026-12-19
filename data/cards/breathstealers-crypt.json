@@ -1,0 +1,125 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Breathstealer's Crypt",
+      "oracleText": "If a player would draw a card, instead they draw a card and reveal it. If it's a creature card, that player discards it unless they pay 3 life.",
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "DrawR",
+            "value": {
+              "rewrite": {
+                "type": "RunEffects",
+                "value": {
+                  "effects": [
+                    {
+                      "type": "Draw",
+                      "value": {
+                        "player": {
+                          "type": "InSlot",
+                          "value": "thatPlayer"
+                        },
+                        "quantity": {
+                          "type": "Literal",
+                          "value": 1
+                        },
+                        "slot": "drawn"
+                      }
+                    },
+                    {
+                      "type": "Reveal",
+                      "value": {
+                        "ref": {
+                          "type": "InSlot",
+                          "value": "drawn"
+                        }
+                      }
+                    },
+                    {
+                      "type": "ForEach",
+                      "value": {
+                        "body": [
+                          {
+                            "type": "Discard",
+                            "value": {
+                              "type": "These",
+                              "value": {
+                                "cards": {
+                                  "type": "InSlot",
+                                  "value": "creature"
+                                }
+                              }
+                            }
+                          }
+                        ],
+                        "payGate": {
+                          "branch": "IfNotPaid",
+                          "cost": {
+                            "components": [
+                              {
+                                "type": "PayLife",
+                                "value": {
+                                  "type": "Fixed",
+                                  "value": 3
+                                }
+                              }
+                            ],
+                            "mana": []
+                          },
+                          "payer": {
+                            "type": "InSlot",
+                            "value": "thatPlayer"
+                          }
+                        },
+                        "ref": {
+                          "type": "EachCardFromAmong",
+                          "value": {
+                            "filter": {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            "slot": "drawn"
+                          }
+                        },
+                        "slot": "creature"
+                      }
+                    }
+                  ],
+                  "optional": false
+                }
+              },
+              "whose": {
+                "type": "AnyPlayer"
+              }
+            }
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}
