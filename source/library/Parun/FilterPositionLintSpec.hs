@@ -2953,6 +2953,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Dementia Sliver", 1), -- its granted ability's condition
         ("Tunnel Vision", 5), -- its reveal, its two counts and its two moves
         ("Divining Witch", 3), -- its reveal, its move of the named card and its move of the rest
+        ("Demonic Consultation", 3), -- Divining Witch's clauses, in a spell
         ("Brain Pry", 1), -- its discard's ObjectRef
         ("Cabal Therapy", 1), -- its discard's hand sweep
         ("Isperia the Inscrutable", 1), -- its clause gate
@@ -4164,6 +4165,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Encase in Ice", 1), -- Claustrophobia's wording
         ("Mystic Restraints", 1), -- Claustrophobia's wording
         ("Paralyze", 2), -- the entering tap and the paid untap
+        ("Aggression", 2), -- Insubordination's intervening count of its host and the destroy of its host
+        ("Chromatic Armor", 1), -- the recipient of its damage prevention
+        ("Dance of the Dead", 2), -- Animate Dead's return and Paralyze's paid untap
         ("Erosion", 1), -- the destroy a refused payment leaves
         ("Soul Tithe", 1), -- an upkeep trigger's ForEach over its host, Erosion's atom
         ("Slow Motion", 1), -- Soul Tithe's ForEach over its host, with a fixed payment
