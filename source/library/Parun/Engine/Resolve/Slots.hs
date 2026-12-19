@@ -1557,7 +1557,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- The combined back face is literal card data and names no slot; the riders
   -- can (CR 508.4's specified attack), Create's arm's reading.
   Effect.Meld (Meld.MkMeld _ _ riders) -> riderSlots riders
-  Effect.PhaseOut (PhaseOut.MkPhaseOut _ duration _ _) -> foldMap moveDurationSlots duration
+  Effect.PhaseOut (PhaseOut.MkPhaseOut _ duration _ _ phasingIn) -> joinTwo (foldMap moveDurationSlots duration) (foldMap filterSlotsOf phasingIn)
   Effect.AddPhases _ -> Map.empty
   Effect.AddStep _ -> Map.empty
   Effect.EndTurn -> Map.empty

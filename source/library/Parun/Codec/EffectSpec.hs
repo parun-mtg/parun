@@ -1979,26 +1979,33 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Teferi's Protection's "all permanents you control phase out" is the filter,
   -- and Unyaro's "until a player planeswalks" the duration (CR 610.4), an absent
   -- key for CR 702.26a's untap step.
-  Spec.it s "PhaseOut round-trips both ObjectRef arms and a duration" $ do
+  Spec.it s "PhaseOut round-trips both ObjectRef arms, a duration and a phase-in filter" $ do
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing Nothing Nothing))
+      (Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing Nothing Nothing Nothing))
       " {\"type\":\"PhaseOut\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) (Just MoveDuration.UntilAPlayerPlaneswalks) Nothing Nothing))
+      (Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) (Just MoveDuration.UntilAPlayerPlaneswalks) Nothing Nothing Nothing))
       " {\"type\":\"PhaseOut\",\"value\":{\"duration\":{\"type\":\"UntilAPlayerPlaneswalks\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}} "
     -- Out of Time's count slot and Oubliette's phase-in status.
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Just (MoveDuration.UntilLeavesTheBattlefield Nothing)) (Just (SlotName.MkSlotName (Text.pack "phased"))) (Just TapState.Tapped)))
+      (Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Just (MoveDuration.UntilLeavesTheBattlefield Nothing)) (Just (SlotName.MkSlotName (Text.pack "phased"))) (Just TapState.Tapped) Nothing))
       " {\"type\":\"PhaseOut\",\"value\":{\"duration\":{\"type\":\"UntilLeavesTheBattlefield\"},\"phasesIn\":\"Tapped\",\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"slot\":\"phased\"}} "
+    -- Time and Tide's simultaneous phase-in filter.
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) Nothing Nothing Nothing (Just (Filter.HasCardType CardType.Creature))))
+      " {\"type\":\"PhaseOut\",\"value\":{\"phasingIn\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}} "
   -- CR 708.2. One slot and no ObjectRef, since Backslide names a target and
   -- nothing in the pool sweeps a set face down; the listed characteristics are
   -- CR 708.2a's here, so that key is absent.
