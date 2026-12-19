@@ -55,6 +55,10 @@
     "name": "Shards of Alara",
     "releaseDate": "2008-10-03"
   },
+  "ALL": {
+    "name": "Alliances",
+    "releaseDate": "1996-06-10"
+  },
   "APC": {
     "name": "Apocalypse",
     "releaseDate": "2001-06-04"
