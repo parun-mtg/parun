@@ -192,9 +192,9 @@ chosenQuality keywordCodec =
 -- Event Horizon). A colour or card type would need
 -- Parun.Engine.Resolve.Common.acquireChoices to carry it onto a spell that
 -- becomes a copy (CR 707.2), a random number Parun.Engine.Cost.paidInSecondPass
--- to pay it last (CR 601.2h), a subtype from a list a subtype of a cost for
--- Parun.Engine.Children to rewrite, and an exiled card a pile for
--- Parun.Engine.Cost to read.
+-- to pay it last (CR 601.2h), a subtype from a list
+-- Parun.Engine.Children.costComponentChildren to pass it costSubtype, and an
+-- exiled card a pile for Parun.Engine.Cost to read.
 unprintedAsCost :: ChosenQuality.Type.ChosenQuality keyword -> Either Text.Text (ChosenQuality.Type.ChosenQuality keyword)
 unprintedAsCost quality = case quality of
   ChosenQuality.Type.Subtype _ _ _ [] Nothing -> Right quality
