@@ -1,0 +1,117 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Trade Caravan",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "currency"
+                },
+                "value": 2
+              }
+            ],
+            "label": "tc",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f",
+            "tapped": true
+          },
+          {
+            "card": "Island",
+            "label": "i"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "Upkeep",
+    "turn": 2
+  },
+  "description": "CR 602.5d / 118.12: Trade Caravan's two currency counters untap a target basic land during an opponent's upkeep",
+  "note": "With two counters on alice's Caravan at bob's upkeep, alice removes both and untaps her tapped Forest; an untapped Island is the other candidate.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$tc",
+          "targets": [
+            "$f"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$f",
+          "tapped": false
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 0,
+          "kind": {
+            "type": "Named",
+            "value": "currency"
+          },
+          "object": "$tc"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    }
+  ]
+}

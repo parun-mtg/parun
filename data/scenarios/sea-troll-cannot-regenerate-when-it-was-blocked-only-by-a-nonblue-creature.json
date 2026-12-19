@@ -1,0 +1,70 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Sea Troll",
+            "label": "troll",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i1"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "blk"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 602.5: Sea Troll's regeneration is not activatable when it was blocked only by a nonblue creature",
+  "note": "Bob's green Grizzly Bears block the Troll and alice has an Island untapped, yet the activation is refused.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$troll"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$blk": [
+            "$troll"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "mana": [
+            "$i1"
+          ],
+          "object": "$troll"
+        }
+      },
+      "step": "DeclareBlockers",
+      "turn": 1
+    }
+  ]
+}

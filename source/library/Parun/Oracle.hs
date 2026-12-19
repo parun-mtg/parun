@@ -558,4 +558,6 @@ restriction r = case r of
     fmap (Text.pack . ("during " <>)) (Trigger.step (StepBegins.MkStepBegins phase Nothing scope))
       -- Free: "during any upkeep step" (Tolaria).
       <> (Monad.guard ((phase == Phase.Beginning BeginningStep.Upkeep) && (scope == TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))) *> [Text.pack "during any upkeep step"])
+      -- Free: "during an opponent's upkeep" (Trade Caravan).
+      <> (Monad.guard ((phase == Phase.Beginning BeginningStep.Upkeep) && (scope == TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent))) *> [Text.pack "during an opponent's upkeep"])
   _ -> []
