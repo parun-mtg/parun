@@ -1,0 +1,120 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Lim-Dûl's Hex",
+      "oracleText": "At the beginning of your upkeep, for each player, this enchantment deals 1 damage to that player unless they pay {B} or {3}.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "StepBegins",
+            "value": {
+              "phase": {
+                "type": "Beginning",
+                "value": "Upkeep"
+              },
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "You"
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ForEach",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "DealDamage",
+                              "value": {
+                                "parts": [
+                                  {
+                                    "quantity": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "ref": {
+                                      "type": "InSlot",
+                                      "value": "player"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ],
+                          "payGate": {
+                            "branch": "IfNotPaid",
+                            "cost": {
+                              "mana": [
+                                {
+                                  "type": "OfType",
+                                  "value": {
+                                    "type": "Colored",
+                                    "value": "Black"
+                                  }
+                                }
+                              ]
+                            },
+                            "orCosts": [
+                              {
+                                "mana": [
+                                  {
+                                    "type": "Generic",
+                                    "value": 3
+                                  }
+                                ]
+                              }
+                            ],
+                            "payer": {
+                              "type": "InSlot",
+                              "value": "player"
+                            }
+                          },
+                          "ref": {
+                            "type": "Players",
+                            "value": {
+                              "players": {
+                                "type": "Relative",
+                                "value": "AnyPlayer"
+                              }
+                            }
+                          },
+                          "slot": "player"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}
