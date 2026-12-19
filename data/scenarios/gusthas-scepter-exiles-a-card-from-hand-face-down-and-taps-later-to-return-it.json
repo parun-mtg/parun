@@ -1,0 +1,231 @@
+{
+ "description": "CR 406.3 / 607.2a: Gustha's Scepter taps to exile a card from hand face down that only alice sees, and on a later turn taps to return it",
+ "note": "Alice chooses the Plains over the Forest; bob's face-up Bears in exile is not exiled with the Scepter and stays put.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Gustha's Scepter",
+      "label": "gs"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Plains",
+      "label": "p"
+     },
+     {
+      "card": "Forest",
+      "label": "f"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "exile": [
+     {
+      "card": "Grizzly Bears"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "ability": 0,
+     "object": "$gs"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseCardInHand",
+     "with": "$p"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Zone",
+     "player": "alice",
+     "zone": "Exile",
+     "is": [
+      "Plains"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Seers",
+     "object": "Plains",
+     "is": [
+      "alice"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Zone",
+     "player": "alice",
+     "zone": "Hand",
+     "is": [
+      "$f"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "ability": 1,
+     "object": "$gs"
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Plains",
+     "count": 0,
+     "player": "alice",
+     "zone": "Exile"
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Plains",
+     "count": 1,
+     "player": "alice",
+     "zone": "Hand"
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Grizzly Bears",
+     "count": 1,
+     "player": "bob",
+     "zone": "Exile"
+    }
+   }
+  }
+ ]
+}
