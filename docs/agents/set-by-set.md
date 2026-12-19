@@ -230,6 +230,9 @@ a signature. A hand-built combat board needs `S.combatBoardOf`, or
   fixture draws or advances turns.
 - Numeric coincidences: distinct values everywhere.
 - A prompt short-circuits when candidates equal the count: offer more.
+  A refused cast or activation whose slot has one legal candidate never
+  judges the target it names, and stands for that reason: refuse first the
+  target a mutation would make legal.
 - A token exiled from a graveyard ceases to exist (CR 111.7).
 - An answerer that searches for a legal option repairs the mutation: pin the
   answer by index.

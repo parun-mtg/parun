@@ -131,8 +131,8 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 611.2a / 115.1 Peace Talks stops spells and activated abilities only: on the next turn a creature's enters trigger still targets a player and a permanent",
-  "note": "Viashino Pyromancer's trigger may target alice or bob, and Flametongue Kavu's the Bears or the Kavu itself, so each target is a real choice.",
+  "description": "CR 611.2a / 115.1 Peace Talks stops spells and activated abilities only: on the next turn a creature's enters trigger still targets a player and a permanent, on either side",
+  "note": "Viashino Pyromancer's trigger may target alice or bob, and Flametongue Kavu's the Bears or the Kavu itself, so each target is a real choice. The Pyromancer's controller, bob, targets himself and the Kavu alice's Bears, so a trigger is shown aiming at its own controller's side and at the other's.",
   "timeline": [
     {
       "do": {
@@ -185,7 +185,7 @@
       "do": {
         "ChooseTargets": {
           "target": [
-            "$alice"
+            "$bob"
           ]
         }
       },
@@ -243,7 +243,7 @@
       "check": {
         "Life": {
           "life": 18,
-          "player": "alice"
+          "player": "bob"
         }
       },
       "player": "bob",
