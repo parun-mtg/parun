@@ -2019,6 +2019,7 @@ effectObjectRefs effect =
         Effect.MakeForetold x -> read_ [MakeForetold.cards x]
         Effect.MakeWarped ref -> read_ [ref]
         Effect.DoesNotUntapNext payload -> read_ [DoesNotUntapNext.ref payload]
+        Effect.ReturnDuringNextUntap ref -> read_ [ref]
         Effect.Transform ref -> [(permanentQuestions, ref)]
         -- The SAME gather, CR 701.28a routing a convert through CR 701.27a-g and
         -- Parun.Engine.Resolve applying both opcodes through one turnPermanentsOver.

@@ -1460,6 +1460,7 @@ effect context e = case e of
   Effect.Goad {} -> []
   Effect.Pair {} -> []
   Effect.DoesNotUntapNext {} -> []
+  Effect.ReturnDuringNextUntap {} -> []
   Effect.Transform {} -> []
   Effect.Convert {} -> []
   Effect.Flip {} -> []

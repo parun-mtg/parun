@@ -914,7 +914,7 @@ effectPlayerRefs effect = case effect of
   Effect.AddMana (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
   Effect.Firebend (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities ref _) -> [ref]
-  Effect.MoveMana (MoveMana.MkMoveMana from to) -> from : Maybe.maybeToList to
+  Effect.MoveMana (MoveMana.MkMoveMana from to _) -> from : Maybe.maybeToList to
   Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
   Effect.ExileAllGraveyards -> []
   Effect.RestartGame {} -> []
@@ -1006,6 +1006,7 @@ effectPlayerRefs effect = case effect of
   Effect.Goad {} -> []
   Effect.Pair {} -> []
   Effect.DoesNotUntapNext {} -> []
+  Effect.ReturnDuringNextUntap {} -> []
   Effect.Transform {} -> []
   Effect.Convert {} -> []
   Effect.Flip {} -> []
@@ -1551,6 +1552,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.MakeForetold _ -> Map.empty
   Effect.MakeWarped _ -> Map.empty
   Effect.DoesNotUntapNext _ -> Map.empty
+  Effect.ReturnDuringNextUntap _ -> Map.empty
   Effect.Transform _ -> Map.empty
   Effect.Convert _ -> Map.empty
   Effect.Flip _ -> Map.empty
@@ -2497,6 +2499,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.MakeForetold _ -> True
   Effect.MakeWarped _ -> True
   Effect.DoesNotUntapNext _ -> True
+  Effect.ReturnDuringNextUntap _ -> True
   Effect.Transform _ -> True
   Effect.Convert _ -> True
   Effect.Flip _ -> True
@@ -2807,6 +2810,7 @@ hasRead wanted =
         Effect.MakeForetold _ -> False
         Effect.MakeWarped _ -> False
         Effect.DoesNotUntapNext _ -> False
+        Effect.ReturnDuringNextUntap _ -> False
         Effect.Transform _ -> False
         Effect.Convert _ -> False
         Effect.Flip _ -> False
@@ -2987,7 +2991,7 @@ boundSlots effect = case effect of
   Effect.AddMana _ -> Set.empty
   Effect.Firebend _ -> Set.empty
   Effect.ActivateManaAbilities _ -> Set.empty
-  Effect.MoveMana _ -> Set.empty
+  Effect.MoveMana move -> foldMap Set.singleton (MoveMana.tally move)
   -- CR 400.7: the incarnations the destination minted, and the players whose
   -- library it read.
   Effect.Search search -> foldMap Set.singleton (Search.slot search) <> foldMap Set.singleton (Search.handSlot search) <> foldMap Set.singleton (Search.librarySlot search)
@@ -3145,6 +3149,7 @@ boundSlots effect = case effect of
   Effect.MakeForetold _ -> Set.empty
   Effect.MakeWarped _ -> Set.empty
   Effect.DoesNotUntapNext _ -> Set.empty
+  Effect.ReturnDuringNextUntap _ -> Set.empty
   Effect.Transform _ -> Set.empty
   Effect.Convert _ -> Set.empty
   Effect.Flip _ -> Set.empty

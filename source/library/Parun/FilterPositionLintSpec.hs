@@ -1104,8 +1104,9 @@ enclosingAmountOffends :: CardSpec.Surveyed -> Bool
 enclosingAmountOffends card = snd (enclosingAmountCounts card) /= 0
 
 -- How many Filter.HasCounters atoms a face's encoding carries whose operand is
--- neither a printed number nor the enclosing amount, the only two the pool
--- writes. The Measure-taking arms are answered off some object's Measure
+-- none of a printed number, the enclosing amount and the candidate's own
+-- measure (Corrosion), the only three the pool writes. The other
+-- Measure-taking arms are answered off another object's Measure
 -- (Parun.Engine.Filter.relatesTo), so a counter-to-counter comparison ("the
 -- most +1/+1 counters") written with one would compare counters against power
 -- or mana value without error.
@@ -1116,7 +1117,7 @@ measuredCounterAtoms =
         Value.String t -> String.unwrap t == Text.pack tag
         _ -> False
       plain operand = case operand of
-        Value.Object x -> any (\v -> tagged "Literal" v || tagged "EnclosingAmount" v) (named "type" (Object.unwrap x))
+        Value.Object x -> any (\v -> tagged "Literal" v || tagged "EnclosingAmount" v || tagged "Own" v) (named "type" (Object.unwrap x))
         _ -> False
       walk value = case value of
         Value.Array a -> sum (fmap walk (Array.unwrap a))
@@ -5407,14 +5408,18 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted atom is seen" (elsewhere planted) 1
     Spec.assertEqWith s "and the Active one is not" (atoms (S.combinedFace troi)) 0
   -- CR 122.1: no printed card compares an object's counters against another
-  -- object's, or against a measure of its own (MTGJSON AtomicCards, 2026-11-24,
-  -- "most ... counters", "more ... counters than", no object hit), so card data
-  -- keeps HasCounters to a number. See measuredCounterAtoms.
-  Spec.it s "CR 122.1 no card writes HasCounters against a measure" $ do
+  -- object's (MTGJSON AtomicCards, 2026-11-24, "most ... counters", "more ...
+  -- counters than", no object hit), so card data keeps HasCounters to a number
+  -- or the candidate's own measure. See measuredCounterAtoms.
+  Spec.it s "CR 122.1 no card writes HasCounters against another object's measure" $ do
     let offenders = fmap fst (filter (any ((/= 0) . measuredCounterAtoms) . snd) pool)
-    Spec.assertEqWith s "every HasCounters operand is a number" (fmap (S.nameOf . Printing.card) offenders) []
-    -- Not vacuous: Figure of Destiny Avatar's EnclosingAmount operand is read and
-    -- accepted, and a planted other-candidates or Own operand is seen.
+    Spec.assertEqWith s "every HasCounters operand is a number or the candidate's own" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: Figure of Destiny Avatar's EnclosingAmount operand and
+    -- Corrosion's Own one are read and accepted, and a planted other-candidates
+    -- or source operand is seen.
+    corrosion <- S.printingOf s registry "Corrosion"
+    Spec.assertBool s (jsonAtoms (Text.pack "Own") (CardSpec.encodeFace (S.combinedFace corrosion)) /= 0) "Corrosion carries an Own operand"
+    Spec.assertEqWith s "and it is accepted" (measuredCounterAtoms (CardSpec.survey (S.combinedFace corrosion))) 0
     avatar <- S.printingOf s registry "Figure of Destiny Avatar"
     piker <- S.printingOf s registry "Goblin Piker"
     let avatarFace = S.combinedFace avatar
@@ -5427,7 +5432,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "and its EnclosingAmount operand is accepted" (measuredCounterAtoms (CardSpec.survey avatarFace)) 0
     Spec.assertEqWith s "a literal operand is accepted" (measuredCounterAtoms (CardSpec.survey (planted (Operand.Literal 3)))) 0
     Spec.assertEqWith s "an other-candidates operand is seen" (measuredCounterAtoms (CardSpec.survey (planted (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.EveryCandidate))))) 1
-    Spec.assertEqWith s "and an Own one" (measuredCounterAtoms (CardSpec.survey (planted (Operand.Own Measure.ManaValue)))) 1
+    Spec.assertEqWith s "and a source one" (measuredCounterAtoms (CardSpec.survey (planted (Operand.OfSource Measure.ManaValue)))) 1
   Spec.it s "CR 603.2 no card writes HeldByPlayer" $ do
     let atomsIn = jsonAtoms (Text.pack "HeldByPlayer")
         atoms = atomsIn . CardSpec.encodeFace

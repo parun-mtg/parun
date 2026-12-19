@@ -639,6 +639,7 @@ objectWith before entry between closed =
         goadedBy <- field Object.goadedBy
         doesNotUntapFor <- field Object.doesNotUntapFor
         exertedBy <- field Object.exertedBy
+        returnsDuringUntap <- field Object.returnsDuringUntap
         activatedOnce <- field Object.activatedOnce
         chosenModes <- field Object.chosenModes
         paired <- field Object.paired
@@ -721,6 +722,7 @@ objectWith before entry between closed =
               Object.goadedBy = goadedBy,
               Object.doesNotUntapFor = doesNotUntapFor,
               Object.exertedBy = exertedBy,
+              Object.returnsDuringUntap = returnsDuringUntap,
               Object.activatedOnce = activatedOnce,
               Object.chosenModes = chosenModes,
               Object.paired = paired,

@@ -158,6 +158,7 @@ import qualified Parun.Types.RestartSignal as RestartSignal
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.Snapshots as Snapshots
@@ -333,8 +334,13 @@ passPriorityFrom gs pid =
 -- one is not (its ruling of 2004-10-04). UntapHold.Never is the exception,
 -- worded against every untap and asked in Event.proposeUntap. A stun counter
 -- (CR 122.1d) still takes it, any untap being its event.
-untapAll :: [PlayerId.PlayerId] -> Game.Type.Game ()
-untapAll actives = do
+--
+-- Beside the untap, and not instead of it, each active player's permanents
+-- marked Object.returnsDuringUntap return to their owners' hands (Undiscovered
+-- Paradise, whose rulings of 2004-10-04 return it even if it is held back and
+-- read "its controller's next untap" live, as doesNotUntapFor is read).
+untapAll :: Settle.Settle -> [PlayerId.PlayerId] -> Game.Type.Game ()
+untapAll settle actives = do
   determined <- Monad.mapM determineUntap actives
   gs <- State.get
   let others = do
@@ -350,6 +356,12 @@ untapAll actives = do
       untapping = concatMap fst determined <> filter (\x -> Set.member x extended) others
       held = concatMap snd determined
       countDown obj = obj {Object.doesNotUntapFor = Object.doesNotUntapFor obj - 1}
+      returning = do
+        pid <- actives
+        oid <- Projection.controls pid gs
+        Just obj <- [Game.lookupObject oid gs]
+        Monad.guard (Object.returnsDuringUntap obj)
+        pure oid
       unexert obj = obj {Object.exertedBy = foldr Set.delete (Object.exertedBy obj) actives}
   -- CR 502.3's two sentences, in its own order: DETERMINE which permanents will
   -- untap, then untap them all SIMULTANEOUSLY. Event.proposeUntap is the
@@ -379,6 +391,10 @@ untapAll actives = do
                   else untapped
             }
     Monad.forM_ survivors (State.modify' . Event.recordEvent . GameEvent.BecameUntapped)
+    -- Spent before the move, so a move a replacement leaves on the battlefield
+    -- does not return it again a step later.
+    State.modify' (\live -> live {GameState.objects = foldr (Map.adjust (\obj -> obj {Object.returnsDuringUntap = False})) (GameState.objects live) returning})
+    Monad.void (Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Hand)) returning))
   -- CR 603.10's board just after the untap, filed while the game still stands
   -- in the untap step: no priority comes until the upkeep (CR 502.4), whose
   -- settle would otherwise file it, and a BecomesTapState's `while` reads the
@@ -647,7 +663,7 @@ runTurnBasedActions phase = do
       -- permanent transforms, so a Curse of Leeches is attached before the
       -- upkeep's triggers and CR 704.5m look.
       Resolve.runReplacementEffects playSubgame
-      untapAll live
+      untapAll (Resolve.settleWith playSubgame) live
       -- CR 614.6: what a run-effects untap rewrite queued is the modified event,
       -- so it happens in this step, before the upkeep's first CR 704.3 check
       -- (Edge of Malacol's counters on a phased-in 0/0).
