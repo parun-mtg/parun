@@ -5369,7 +5369,7 @@ printedRiders keyword = case keyword of
                 ( Quantity.Count
                     ( Count.MkCount
                         (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
-                        (Filter.And [Filter.IsSource, Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing)])
+                        (Filter.And [Filter.IsSource, Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing Nothing)])
                         Aggregation.Members
                     )
                 )

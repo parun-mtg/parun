@@ -384,7 +384,7 @@ filterNames asking criterion = case criterion of
   Filter.IsTarget -> slotNames asking Binding.Engine.announcedTargets
   Filter.DeclaredThisTurn _ role ->
     keyed asking <> case role of
-      DeclaredRole.Attacked _ -> history asking HistoryRead.Attacks
+      DeclaredRole.Attacked _ _ -> history asking HistoryRead.Attacks
       DeclaredRole.Blocked Nothing -> history asking HistoryRead.Blockers
       DeclaredRole.Blocked (Just partner) -> history asking HistoryRead.BlockPairs <> filterNames asking partner
       DeclaredRole.BlockedBy partner -> history asking HistoryRead.BlockPairs <> filterNames asking partner
@@ -519,6 +519,7 @@ castingRestrictionNames asking x = case x of
   CastingRestriction.DuringPhase duringPhase -> duringPhaseNames asking duringPhase
   CastingRestriction.AttackedThisStep -> mempty
   CastingRestriction.AfterBlockersDeclared -> mempty
+  CastingRestriction.AfterCombat -> mempty
   CastingRestriction.BeforeStep _phase -> history asking HistoryRead.StepBegins
   CastingRestriction.DuringCombatBefore _step -> mempty
   CastingRestriction.DuringTurn turnScope -> turnScopeNames asking turnScope

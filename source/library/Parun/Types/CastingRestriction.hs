@@ -98,6 +98,12 @@ data CastingRestriction
     -- "during combat" gives every combat phase of the turn its own window rather
     -- than only the first (CR 506.8d).
     AfterBlockersDeclared
+  | -- | CR 506.8 / 506.8d: "Cast this spell only after combat" (Jabari's
+    -- Influence): once the turn's first combat phase has ended. Nullary
+    -- rather than an after half of BeforeStep below, whose point is a step's
+    -- BEGINNING; this one is a phase's END, which no Phase names. Reader:
+    -- Parun.Engine.Turn.afterCombat.
+    AfterCombat
   | -- | CR 506.8 / 506.8d: "Cast this spell only before [the step]" -- Blood
     -- Frenzy's "before the combat damage step". The mirror of
     -- Parun.Types.ActivationRestriction's arm of this name (CR 506.8g), sharing

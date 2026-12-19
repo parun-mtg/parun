@@ -13,6 +13,7 @@ import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DeclaredRole" $ do
@@ -20,14 +21,20 @@ spec s = Spec.describe s "Parun.Codec.DeclaredRole" $ do
     Common.assertCodec
       s
       codec
-      (DeclaredRole.Attacked Nothing)
+      (DeclaredRole.Attacked Nothing Nothing)
       " {\"type\":\"Attacked\"} "
   Spec.it s "Attacked a battle" $
     Common.assertCodec
       s
       codec
-      (DeclaredRole.Attacked (Just AttackTargetKind.OfBattle))
-      " {\"type\":\"Attacked\",\"value\":\"OfBattle\"} "
+      (DeclaredRole.Attacked (Just AttackTargetKind.OfBattle) Nothing)
+      " {\"type\":\"Attacked\",\"value\":{\"kind\":\"OfBattle\"}} "
+  Spec.it s "Attacked you" $
+    Common.assertCodec
+      s
+      codec
+      (DeclaredRole.Attacked (Just AttackTargetKind.OfPlayer) (Just PlayerRelation.You))
+      " {\"type\":\"Attacked\",\"value\":{\"defender\":\"You\",\"kind\":\"OfPlayer\"}} "
   Spec.it s "Blocked" $
     Common.assertCodec
       s
@@ -48,5 +55,5 @@ spec s = Spec.describe s "Parun.Codec.DeclaredRole" $ do
       " {\"type\":\"BlockedBy\",\"value\":{\"type\":\"IsToken\"}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s codec
 
-codec :: Codec.Codec (DeclaredRole.DeclaredRole (Filter.Filter Keyword.Keyword))
+codec :: Codec.Codec (DeclaredRole.DeclaredRole PlayerRelation.PlayerRelation (Filter.Filter Keyword.Keyword))
 codec = DeclaredRole.codec (Filter.codec Keyword.codec)

@@ -787,6 +787,28 @@ beforeStep target gs =
   let rank = turnRank (TurnRegisters.phasesReversed (GameState.turn gs))
    in all (\step -> rank step < rank target) (TurnRegisters.phase (GameState.turn gs) : stepsBegun gs)
 
+-- CR 506.8 / 506.8d: has the turn's first combat phase ended? Jabari's
+-- Influence's "only after combat" prints no "during combat", so CR 506.8d names
+-- the first combat phase. The turn's LOG, as beforeStep reads it: the phase has
+-- ended once a step begun after its first step is outside combat, or begins
+-- another combat phase (CR 500.8, phaseBeginningAt). A skipped combat phase is
+-- passed as though it did not exist (CR 500.11), so the first one logged is the
+-- first.
+--
+-- Implementation-defined: a turn whose combat phases were all skipped (CR
+-- 500.11) logs no combat step, so this stays False all turn; CR 506.8e covers
+-- only "before".
+afterCombat :: GameState.GameState -> Bool
+afterCombat gs =
+  let isCombat phase = case phase of
+        Phase.Combat _ -> True
+        Phase.Beginning _ -> False
+        Phase.PrecombatMain -> False
+        Phase.PostcombatMain -> False
+        Phase.Ending _ -> False
+      steps = dropWhile (not . isCombat) (stepsBegun gs <> [TurnRegisters.phase (GameState.turn gs)])
+   in any (\(before, phase) -> not (isCombat phase) || Maybe.isJust (phaseBeginningAt (Just before) phase)) (zip steps (drop 1 steps))
+
 -- CR 500.1: every step, and every main phase, that has begun this turn, oldest
 -- first, off the turn's log. A skipped one records no beginning (CR 500.11).
 --

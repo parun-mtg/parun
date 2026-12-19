@@ -408,7 +408,8 @@ data View = MkView
     -- CR 608.2i: did this candidate attack or block earlier this turn? Unlike
     -- `attacking` not even a present state: it is a look-back read of the
     -- turn-scoped GameEvent log. Every role a declaration answers, so an attack
-    -- puts both @Attacked Nothing@ and its announced kind's @Attacked Just@ in.
+    -- puts @Attacked@ in with and without its announced kind, and with and
+    -- without its defending player (CR 506.2).
     --
     -- LAZY, like `attachedToView` below but for a plainer reason: filling it
     -- folds the whole turn's event log, and nothing forces it unless a Filter
@@ -417,7 +418,7 @@ data View = MkView
     --
     -- The roles that carry no partner; `blocksThisTurn` answers those that do.
     -- Each beside the narrowest window its declaration falls in (`windowReaches`).
-    declaredThisTurn :: Set.Set (AttackWindow.AttackWindow, DeclaredRole.DeclaredRole Void.Void),
+    declaredThisTurn :: Set.Set (AttackWindow.AttackWindow, DeclaredRole.DeclaredRole PlayerId.PlayerId Void.Void),
     -- CR 509.3b / 509.3d / 608.2i: each block this candidate was part of this
     -- turn, by its role in it, with the partner as it stood at the block
     -- (Parun.Engine.Count.blocksThisTurn), beside the narrowest window the
@@ -3472,7 +3473,16 @@ matches context view predicate = case predicate of
     let declared r = any (\(w, r') -> r' == r && windowReaches window w) (declaredThisTurn view)
         partnered side partner = any (\(w, r, v) -> r == side && windowReaches window w && matches context v partner) (blocksThisTurn view)
      in case role of
-          DeclaredRole.Attacked kind -> declared (DeclaredRole.Attacked kind)
+          DeclaredRole.Attacked kind Nothing -> declared (DeclaredRole.Attacked kind Nothing)
+          -- CR 508.6: the defending player the declaration recorded, judged
+          -- against the perspective as IsAttackingPlaneswalker's controller is.
+          DeclaredRole.Attacked kind (Just relation) ->
+            any
+              ( \(w, r') -> case r' of
+                  DeclaredRole.Attacked kind' (Just defender) -> kind' == kind && windowReaches window w && maybe False (\p -> relationHolds context relation p defender) (perspective context)
+                  _ -> False
+              )
+              (declaredThisTurn view)
           DeclaredRole.Blocked Nothing -> declared (DeclaredRole.Blocked Nothing)
           -- The partner under the unchanged context, DealtDamageThisTurn's posture.
           DeclaredRole.Blocked (Just partner) -> partnered BlockRole.Blocker partner
@@ -5043,8 +5053,8 @@ windowReaches :: AttackWindow.AttackWindow -> AttackWindow.AttackWindow -> Bool
 windowReaches query entry = query == AttackWindow.ThisTurn || entry == AttackWindow.ThisCombat
 
 -- CR 509.3f: the filter a DeclaredThisTurn role asks of a block partner, if any.
-blockPartner :: DeclaredRole.DeclaredRole partner -> Maybe partner
+blockPartner :: DeclaredRole.DeclaredRole defender partner -> Maybe partner
 blockPartner role = case role of
-  DeclaredRole.Attacked _ -> Nothing
+  DeclaredRole.Attacked _ _ -> Nothing
   DeclaredRole.Blocked partner -> partner
   DeclaredRole.BlockedBy partner -> Just partner

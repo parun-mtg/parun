@@ -22,6 +22,7 @@ codec =
     [ Arm.payload "DuringPhase" DuringPhase.codec CastingRestriction.DuringPhase (\x -> case x of CastingRestriction.DuringPhase y -> Just y; _ -> Nothing),
       Arm.nullary "AttackedThisStep" CastingRestriction.AttackedThisStep,
       Arm.nullary "AfterBlockersDeclared" CastingRestriction.AfterBlockersDeclared,
+      Arm.nullary "AfterCombat" CastingRestriction.AfterCombat,
       Arm.payload "BeforeStep" Phase.codec CastingRestriction.BeforeStep (\x -> case x of CastingRestriction.BeforeStep y -> Just y; _ -> Nothing),
       Arm.payload "DuringCombatBefore" CombatStep.codec CastingRestriction.DuringCombatBefore (\x -> case x of CastingRestriction.DuringCombatBefore y -> Just y; _ -> Nothing),
       Arm.payload "DuringTurn" TurnScope.codec CastingRestriction.DuringTurn (\x -> case x of CastingRestriction.DuringTurn y -> Just y; _ -> Nothing),
@@ -37,6 +38,7 @@ tagOf x = case x of
   CastingRestriction.DuringPhase {} -> "DuringPhase"
   CastingRestriction.AttackedThisStep {} -> "AttackedThisStep"
   CastingRestriction.AfterBlockersDeclared {} -> "AfterBlockersDeclared"
+  CastingRestriction.AfterCombat {} -> "AfterCombat"
   CastingRestriction.BeforeStep {} -> "BeforeStep"
   CastingRestriction.DuringCombatBefore {} -> "DuringCombatBefore"
   CastingRestriction.DuringTurn {} -> "DuringTurn"

@@ -53,7 +53,9 @@
                         "type": "DeclaredThisTurn",
                         "value": {
                           "type": "Attacked",
-                          "value": "OfBattle"
+                          "value": {
+                            "kind": "OfBattle"
+                          }
                         }
                       }
                     ]

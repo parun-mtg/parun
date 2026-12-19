@@ -2198,6 +2198,8 @@ restrictionMet pid oid gs restriction =
         -- clause on an activation, where CR 506.8g sends
         -- Parun.Engine.ActivationRestriction to this same reader.
         CastingRestriction.AfterBlockersDeclared -> Turn.afterBlockersDeclared gs
+        -- CR 506.8 / 506.8d; Turn.afterCombat says why it reads the turn's log.
+        CastingRestriction.AfterCombat -> Turn.afterCombat gs
         -- CR 506.8a, 506.8d and 506.8e; Turn.beforeStep, shared with the activation
         -- side's arm of this name by CR 506.8g, says why it reads the turn's log.
         CastingRestriction.BeforeStep target -> Turn.beforeStep target gs
