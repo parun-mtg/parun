@@ -260,6 +260,7 @@ encode p answer = case p of
   Prompt.ChooseMaterials {} -> Response.ChoseMaterials answer
   Prompt.ChoosePermanent {} -> Response.ChosePermanent answer
   Prompt.ChooseTapsForTotalPower {} -> Response.ChoseTaps answer
+  Prompt.ChooseSacrificesForTotalPower {} -> Response.ChoseSacrifices answer
   Prompt.ChooseTaps {} -> Response.ChoseTaps answer
   Prompt.ChooseReturns {} -> Response.ChoseReturns answer
   Prompt.ChooseExiles {} -> Response.ChoseExiles answer
@@ -748,6 +749,9 @@ decode p response = case p of
     _ -> Nothing
   Prompt.ChooseTapsForTotalPower {} -> case response of
     Response.ChoseTaps ids -> Just ids
+    _ -> Nothing
+  Prompt.ChooseSacrificesForTotalPower {} -> case response of
+    Response.ChoseSacrifices ids -> Just ids
     _ -> Nothing
   Prompt.ChooseTaps {} -> case response of
     Response.ChoseTaps ids -> Just ids
@@ -1420,6 +1424,8 @@ defaultAnswer p = case p of
   -- complete no-op rather than an illegal state. A deterministic fallback, not a
   -- recommendation.
   Prompt.ChooseTapsForTotalPower _ _ _ candidates _ -> Set.fromList (fmap fst candidates)
+  -- CR 701.21a: every candidate, the arm above's fallback and for its reason.
+  Prompt.ChooseSacrificesForTotalPower _ _ _ candidates _ -> Set.fromList (fmap fst candidates)
   -- The first `count` candidates, ChooseSacrifices' fallback: the count is exact
   -- here, so the maximal subset the arm above takes would be rejected outright
   -- wherever there are more candidates than the cost wants.

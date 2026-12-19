@@ -2094,6 +2094,8 @@ library
     Parun.Codec.TopOfLibraryUntilSpec
     Parun.Codec.TotalCap
     Parun.Codec.TotalCapSpec
+    Parun.Codec.TotalPowerAct
+    Parun.Codec.TotalPowerActSpec
     Parun.Codec.Toughness
     Parun.Codec.ToughnessSpec
     Parun.Codec.Trait
@@ -3895,6 +3897,7 @@ library
     Parun.Types.TopOfLibrary
     Parun.Types.TopOfLibraryUntil
     Parun.Types.TotalCap
+    Parun.Types.TotalPowerAct
     Parun.Types.Toughness
     Parun.Types.Trait
     Parun.Types.Transformed

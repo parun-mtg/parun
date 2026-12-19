@@ -5,9 +5,10 @@ module Parun.Types.TapForTotalPower where
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.TapKeyword as TapKeyword
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 
 -- | The payload of Parun.Types.CostComponent's TapForTotalPower arm (#1305): CR
--- 702.122a's crew cost.
+-- 702.122a's crew cost, or the same choice spent by another act (`act`).
 --
 -- PARAMETRIC in the keyword for the Filter it carries, exactly as
 -- Parun.Types.CostComponent is.
@@ -23,6 +24,9 @@ data TapForTotalPower keyword = MkTapForTotalPower
     -- creature, CR 702.184a, so never this cost), which
     -- Modification.TapsCounting names; Nothing when printed
     -- outside one (data/cards/synthetic-crewed-battery.json).
-    keywordCost :: Maybe TapKeyword.TapKeyword
+    keywordCost :: Maybe TapKeyword.TapKeyword,
+    -- | What the payment does to the permanents chosen: taps them, the
+    -- constructor's name, or sacrifices them (Phyrexian Dreadnought).
+    act :: TotalPowerAct.TotalPowerAct
   }
   deriving (Eq, Ord, Show)

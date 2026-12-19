@@ -13,6 +13,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapKeyword as TapKeyword
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 
 -- | Instantiated at 'Keyword.Keyword', the only concrete instantiation anywhere
 -- in the pool.
@@ -29,7 +30,8 @@ spec s = Spec.describe s "Parun.Codec.TapForTotalPower" $ do
       ( TapForTotalPower.MkTapForTotalPower
           { TapForTotalPower.totalPower = 6,
             TapForTotalPower.whichPermanents = Filter.HasCardType CardType.Creature,
-            TapForTotalPower.keywordCost = Nothing
+            TapForTotalPower.keywordCost = Nothing,
+            TapForTotalPower.act = TotalPowerAct.Tap
           }
       )
       " {\"totalPower\":6,\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
@@ -41,8 +43,22 @@ spec s = Spec.describe s "Parun.Codec.TapForTotalPower" $ do
       ( TapForTotalPower.MkTapForTotalPower
           { TapForTotalPower.totalPower = 2,
             TapForTotalPower.whichPermanents = Filter.HasCardType CardType.Creature,
-            TapForTotalPower.keywordCost = Just TapKeyword.Saddle
+            TapForTotalPower.keywordCost = Just TapKeyword.Saddle,
+            TapForTotalPower.act = TotalPowerAct.Tap
           }
       )
       " {\"totalPower\":2,\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"keywordCost\":\"Saddle\"} "
+  -- Phyrexian Dreadnought: the same threshold spent by sacrificing (CR 701.21a).
+  Spec.it s "act" $
+    Common.assertCodec
+      s
+      codec
+      ( TapForTotalPower.MkTapForTotalPower
+          { TapForTotalPower.totalPower = 12,
+            TapForTotalPower.whichPermanents = Filter.HasCardType CardType.Creature,
+            TapForTotalPower.keywordCost = Nothing,
+            TapForTotalPower.act = TotalPowerAct.Sacrifice
+          }
+      )
+      " {\"totalPower\":12,\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"act\":\"Sacrifice\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s codec

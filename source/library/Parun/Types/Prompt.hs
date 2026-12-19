@@ -938,6 +938,10 @@ data Prompt r where
   -- Response.ChoseTaps. Each candidate carries its power, ChooseExilesTotalling\'s
   -- reason.
   ChooseTapsForTotalPower :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [(ObjectId.ObjectId, Integer)] -> Natural.Natural -> Prompt (Set.Set ObjectId.ObjectId)
+  -- | CR 701.21a: which permanents are sacrificed to reach a total power
+  -- (Phyrexian Dreadnought); ChooseTapsForTotalPower's payload, posture and
+  -- elision. Answers as Response.ChoseSacrifices.
+  ChooseSacrificesForTotalPower :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [(ObjectId.ObjectId, Integer)] -> Natural.Natural -> Prompt (Set.Set ObjectId.ObjectId)
   -- | Which permanents are tapped, or untapped where the TapState says so, to
   -- pay a cost naming how many (CR 601.2f, 701.26); ChooseSacrifices' shape and
   -- elision. Answers as Response.ChoseTaps.

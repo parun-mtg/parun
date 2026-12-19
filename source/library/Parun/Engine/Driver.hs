@@ -237,6 +237,7 @@ subjectOf prompt = case prompt of
   Prompt.ChoosePile _ pid _ _ _ -> Just pid
   Prompt.ChoosePermanent _ pid _ _ _ _ -> Just pid
   Prompt.ChooseTapsForTotalPower _ pid _ _ _ -> Just pid
+  Prompt.ChooseSacrificesForTotalPower _ pid _ _ _ -> Just pid
   Prompt.ChooseTaps _ pid _ _ _ _ -> Just pid
   Prompt.ChooseReturns _ pid _ _ _ -> Just pid
   Prompt.ChooseExiles _ pid _ _ _ -> Just pid
@@ -446,6 +447,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseExilesTotalling decider _ _ _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChoosePermanent decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseTapsForTotalPower decider _ _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseSacrificesForTotalPower decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseTaps decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseReturns decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseExiles decider _ _ _ _ -> Just (Decider.unwrap decider)

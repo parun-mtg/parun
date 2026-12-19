@@ -278,10 +278,12 @@ import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapCause as TapCause
+import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TotalCap as TotalCap
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -5813,7 +5815,8 @@ jointComponent cost
   | all (null . ManaCost.unwrap) (Cost.Type.mana cost) = case Cost.Type.components cost of
       [component@(CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed _)) _ axes))]
         | Set.null axes -> Just component
-      [component@(CostComponent.TapForTotalPower _)] -> Just component
+      [component@(CostComponent.TapForTotalPower payload)]
+        | TapForTotalPower.act payload == TotalPowerAct.Tap -> Just component
       _ -> Nothing
   | otherwise = Nothing
 

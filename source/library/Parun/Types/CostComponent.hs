@@ -71,8 +71,9 @@ data CostComponent keyword
   | -- | CR 701.21a / Village Rites, Fireblast, Grim Hireling: sacrifice this many
     -- permanents matching the Filter, which the payer chooses.
     Sacrifice (Sacrifice.Sacrifice keyword)
-  | -- | CR 702.122a's cost half / crew: tap any number of untapped permanents
-    -- matching the Filter, chosen so that their TOTAL power reaches totalPower.
+  | -- | CR 702.122a's cost half / crew, CR 701.21a / Phyrexian Dreadnought: tap,
+    -- or sacrifice, any number of permanents matching the Filter, chosen so that
+    -- their TOTAL power reaches totalPower.
     TapForTotalPower (TapForTotalPower.TapForTotalPower keyword)
   | -- | CR 601.2f / Springleaf Drum, Benthic Explorers: tap, or untap, exactly
     -- this many permanents matching the Filter, chosen by the payer. CR 302.6

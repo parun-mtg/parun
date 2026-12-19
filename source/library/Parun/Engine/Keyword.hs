@@ -280,6 +280,7 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -2975,7 +2976,7 @@ crew payload =
               { -- CR 118.5: rule 702.122a's cost has no mana part, which is
                 -- `Just` an empty one and not the Nothing that means unpayable.
                 Cost.mana = Just (ManaCost.MkManaCost []),
-                Cost.components = [CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower (Crew.power payload) criterion (Just TapKeyword.Crew))]
+                Cost.components = [CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower (Crew.power payload) criterion (Just TapKeyword.Crew) TotalPowerAct.Tap)]
               },
           ActivatedAbility.modal =
             Mint.oneMode (Seq.fromList [becomes CardType.Artifact, becomes CardType.Creature]),
@@ -3033,7 +3034,7 @@ saddle n =
             Cost.MkCost
               { -- CR 118.5, crew's note above.
                 Cost.mana = Just (ManaCost.MkManaCost []),
-                Cost.components = [CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower n criterion (Just TapKeyword.Saddle))]
+                Cost.components = [CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower n criterion (Just TapKeyword.Saddle) TotalPowerAct.Tap)]
               },
           ActivatedAbility.modal =
             Mint.oneMode (Seq.singleton (Effect.Designate (Designate.MkDesignate Designation.Saddled Binding.triggerSource Nothing))),
@@ -4393,6 +4394,7 @@ teamworkCost n =
                     ]
                 )
                 Nothing
+                TotalPowerAct.Tap
             )
         ]
     }
