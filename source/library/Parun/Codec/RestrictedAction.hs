@@ -15,7 +15,8 @@ codec =
       Arm.nullary "TurnFaceUp" RestrictedAction.TurnFaceUp,
       Arm.nullary "PhaseIn" RestrictedAction.PhaseIn,
       Arm.nullary "Transform" RestrictedAction.Transform,
-      Arm.payload "BecomeDesignated" Designation.codec RestrictedAction.BecomeDesignated (\x -> case x of RestrictedAction.BecomeDesignated y -> Just y; _ -> Nothing)
+      Arm.payload "BecomeDesignated" Designation.codec RestrictedAction.BecomeDesignated (\x -> case x of RestrictedAction.BecomeDesignated y -> Just y; _ -> Nothing),
+      Arm.nullary "Regenerate" RestrictedAction.Regenerate
     ]
 
 tagOf :: RestrictedAction.RestrictedAction -> String
@@ -25,3 +26,4 @@ tagOf x = case x of
   RestrictedAction.PhaseIn {} -> "PhaseIn"
   RestrictedAction.Transform {} -> "Transform"
   RestrictedAction.BecomeDesignated {} -> "BecomeDesignated"
+  RestrictedAction.Regenerate {} -> "Regenerate"

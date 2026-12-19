@@ -17,4 +17,6 @@ data RestrictedAction
     Transform
   | -- | It can't gain the designation (CR 701.60a's "becomes suspected").
     BecomeDesignated Designation.Designation
+  | -- | It can't be regenerated (CR 701.19c).
+    Regenerate
   deriving (Eq, Ord, Show)
