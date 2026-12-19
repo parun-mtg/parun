@@ -1,0 +1,89 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Breathstealer's Crypt"
+          }
+        ],
+        "library": [
+          {
+            "card": "Divination"
+          },
+          {
+            "card": "Mountain"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "Upkeep",
+    "turn": 2
+  },
+  "description": "CR 614.1a Breathstealer's Crypt keeps a drawn noncreature card without asking for life",
+  "final": [
+    {
+      "Count": {
+        "card": "Divination",
+        "count": 1,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Mountain",
+        "count": 1,
+        "player": "alice",
+        "zone": "Library"
+      }
+    },
+    {
+      "Life": {
+        "life": 20,
+        "player": "alice"
+      }
+    },
+    {
+      "View": {
+        "is": [
+          "Divination"
+        ],
+        "of": "Witnessed",
+        "player": "bob"
+      }
+    },
+    {
+      "View": {
+        "is": [],
+        "of": "Asked"
+      }
+    }
+  ],
+  "note": "alice draws and reveals Divination, which is not a creature card: nothing is offered and she keeps it at 20 life.",
+  "timeline": [
+    {
+      "check": {
+        "Count": {
+          "card": "Divination",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "DrawStep",
+      "turn": 2
+    }
+  ]
+}
