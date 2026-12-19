@@ -1440,7 +1440,10 @@ apply settle batch applied batchPrevented candidate event =
       -- "leaving any zone at the same time". No joint
       -- answer the rule allows is lost either -- the player answers each prompt
       -- as it comes, so any partition of the supply among the batch is reachable
-      -- in this fixed order, and the rule only ever FORBIDS choices.
+      -- in this fixed order, and the rule only ever FORBIDS choices. An earlier
+      -- "each" member (SacrificeExtent.EveryMatching) takes its share unasked,
+      -- so there the order is the choice, and Event.orderEntries asks it
+      -- (Replacement.entryAccess).
       --
       -- Kicked Rite of Replication on a Wood Elemental proves it
       -- (Parun.ReplacementSpec, "One budget for simultaneous entry costs"): five
@@ -1509,8 +1512,9 @@ apply settle batch applied batchPrevented candidate event =
                   else ask Set.empty
               -- CR 614.1a: "each other permanent named ..." chooses nothing, so
               -- every offered permanent goes and no later member's fixed cost
-              -- is consulted; the batch stays out of `offered`, not yet being on
-              -- the battlefield (CR 614.12).
+              -- is consulted, the player having ordered the batch instead
+              -- (Event.orderEntries); the batch stays out of `offered`, not yet
+              -- being on the battlefield (CR 614.12).
               -- data/scenarios/replacement/sheltered-valley-sacrifices-each-other-sheltered-valley-you-control.json
               -- proves the sacrifice.
               SacrificeExtent.EveryMatching -> pure (Set.fromList offered)
