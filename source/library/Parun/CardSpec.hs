@@ -6073,7 +6073,7 @@ manaProductionFilters production = case production of
   ManaProduction.AnyColor _ -> []
   ManaProduction.Chosen -> []
   ManaProduction.SnowSymbol -> []
-  ManaProduction.Noted -> []
+  ManaProduction.Noted _ -> []
   ManaProduction.CouldProduce could -> [CouldProduce.among could]
   ManaProduction.Pooled _ -> []
   ManaProduction.ProducedByTapped -> []

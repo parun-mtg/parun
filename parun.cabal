@@ -1457,6 +1457,8 @@ library
     Parun.Codec.NinjutsuVariantSpec
     Parun.Codec.Noted
     Parun.Codec.NotedSpec
+    Parun.Codec.NotedYield
+    Parun.Codec.NotedYieldSpec
     Parun.Codec.NoteFold
     Parun.Codec.NoteFoldSpec
     Parun.Codec.NoteKind
@@ -3526,6 +3528,7 @@ library
     Parun.Types.Ninjutsu
     Parun.Types.NinjutsuVariant
     Parun.Types.Noted
+    Parun.Types.NotedYield
     Parun.Types.NoteFold
     Parun.Types.NoteKind
     Parun.Types.NumberFloor
