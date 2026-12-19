@@ -39,8 +39,8 @@
             "label": "air"
           },
           {
-            "card": "Wind Drake",
-            "label": "drake"
+            "card": "Suntail Hawk",
+            "label": "hawk"
           },
           {
             "card": "Gold-Forged Sentinel",
@@ -77,7 +77,7 @@
     "step": "DeclareAttackers"
   },
   "description": "CR 509.1h: Catacomb Dragon gives each nonartifact, non-Dragon creature blocking it -X/-0, X half its power rounded down",
-  "note": "Air Elemental (power 4) loses 2 and Wind Drake (power 2) loses 1; the artifact Gold-Forged Sentinel and the Dragon Scion of Ugin keep their power.",
+  "note": "Air Elemental (power 4) loses 2 and Suntail Hawk (power 1) loses none; the artifact Gold-Forged Sentinel and the Dragon Scion of Ugin keep their power.",
   "timeline": [
     {
       "do": {
@@ -107,7 +107,7 @@
           "$air": [
             "$dragon"
           ],
-          "$drake": [
+          "$hawk": [
             "$dragon"
           ],
           "$scion": [
@@ -175,9 +175,9 @@
     {
       "check": {
         "PowerToughness": {
-          "object": "$drake",
+          "object": "$hawk",
           "power": 1,
-          "toughness": 2
+          "toughness": 1
         }
       },
       "player": "alice",
