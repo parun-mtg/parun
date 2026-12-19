@@ -184,7 +184,7 @@ component self named c =
           p <- Filter.phrase f named
           fmap (Text.pack "Sacrifice " <>) (some (toInteger n) (Filter.MkNoun (Text.pack "permanent") (Just (Text.pack "permanents"))) (Filter.merge p (Filter.MkPhrase [] [] (fmap Filter.apart (Set.toList axes)))))
         -- Faerie Impostor's and the Lairs' "unless you return ... to its owner's hand".
-        CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents 1 f) -> do
+        CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed 1) f) -> do
           p <- Filter.phrase f named
           returned <- some 1 (Filter.MkNoun (Text.pack "permanent") (Just (Text.pack "permanents"))) p
           -- Free: "you control" is implied by the payer (Drake Familiar) or

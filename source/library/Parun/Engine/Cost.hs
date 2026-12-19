@@ -1246,7 +1246,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                                 )
                          in CandidateCost.plain
                               (Just (Keyword.Type.BeamMeUp beamMeUp))
-                              (withAdditional cost {Cost.components = Cost.components cost <> [CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents 1 yourCreature)]})
+                              (withAdditional cost {Cost.components = Cost.components cost <> [CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed 1) yourCreature)]})
                       -- CR 702.187b's cost, read as flashback's is and wrapped by
                       -- `withAdditional` for the same reason, rule 702.187b sending
                       -- the cast through CR 601.2f-h in its own words. Offered only
@@ -2581,7 +2581,8 @@ componentDemandGrowsWith slot component =
         CostComponent.TapForTotalPower {} -> False
         -- One permanent per tap, Sacrifice's reason.
         CostComponent.TapPermanents tap -> TapPermanents.count tap == announced
-        CostComponent.ReturnPermanents {} -> False
+        -- One permanent per return, Sacrifice's reason.
+        CostComponent.ReturnPermanents ret -> ReturnPermanents.count ret == announced
         CostComponent.ExilePermanents {} -> False
         CostComponent.Unattach _ -> False
         -- One card per discard out of a finite hand, Sacrifice's reason.
@@ -4254,8 +4255,10 @@ claimOfGiven board slots pid oid component gs =
         -- Meloku the Clouded Mirror's cost states one object-claiming component, so
         -- Hall's condition groups a single claim and keying it ClaimAxis.Tapping
         -- instead leaves the suite green.
-        CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents n criterion) ->
+        CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed n) criterion) ->
           claim (ClaimAxis.Removal Zone.Battlefield) (Set.fromList (returnCandidatesGiven board slots pid oid criterion gs)) n
+        -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
+        CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Announced _) _) -> Nothing
         -- CR 406.2's exile out of the same pool, ReturnPermanents' reading, or
         -- out of the stack's spells on that zone's axis. A FENCE for the
         -- stack: Nivmagus Elemental's cost states one object-claiming component.
@@ -5896,7 +5899,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- REDUNDANT with that claim on every board this pool can build, which is why
   -- Parun.CostSpec asks this function directly: relaxing this arm alone leaves
   -- the gate green, `jointlyPayable`'s empty pool refusing the same activation.
-  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents n criterion) ->
+  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents amount criterion) -> payableAnnounced amount $ \n ->
     Natural.length (returnCandidatesGiven board slots pid oid criterion gs) >= n
   -- CR 118.3 for the exile, the arm above's reading over the same pool.
   CostComponent.ExilePermanents exile@(ExilePermanents.MkExilePermanents n _ _) ->
@@ -9216,8 +9219,9 @@ payPayable perform moment paidFor slots pid oid component = case component of
       else pure Payment.Unpaid
   -- CR 118.1 as a cost: the payer chooses WHICH permanents go back, so this is a
   -- prompt. TapPermanents' posture above -- the count is exact, so as many
-  -- candidates as the count leaves one legal answer and the prompt is elided --
-  -- and reject-not-repair, Sacrifice's.
+  -- candidates as the count, or an announced X of 0, leaves one legal answer
+  -- and the prompt is elided (data/scenarios/cost's "Infernal Harvest cast for
+  -- X 0" proves the latter) -- and reject-not-repair, Sacrifice's.
   --
   -- Through Event.changeZonesTogether, the CR 400.7 funnel's batch door, and
   -- never a direct zone poke: ReturnThis' reason, with CR 400.3 making the bare
@@ -9228,13 +9232,13 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Binds Binding.returnedPermanent, the ids as they were BEFORE the move: CR
   -- 702.49c's ninja reads what the returned creature was attacking, which CR
   -- 608.2h's last known information answers off the old id (CR 400.7).
-  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents n criterion) -> do
+  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents amount criterion) -> paidAnnounced amount $ \n -> do
     gs <- State.get
     let candidates = returnCandidates slots pid oid criterion gs
         decider = Decide.deciderFor pid gs
     chosen <-
-      if Natural.length candidates <= n
-        then pure (Set.fromList candidates)
+      if n == 0 || Natural.length candidates <= n
+        then pure (Set.fromList (List.genericTake n candidates))
         else Game.choose (Prompt.ChooseReturns decider pid oid candidates n)
     if Set.isSubsetOf chosen (Set.fromList candidates) && Natural.length chosen == n
       then do
