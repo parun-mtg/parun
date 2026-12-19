@@ -80,7 +80,6 @@ import qualified Parun.Codec.NinjutsuVariantSpec
 import qualified Parun.Codec.NoteFoldSpec
 import qualified Parun.Codec.NoteKindSpec
 import qualified Parun.Codec.NotedSpec
-import qualified Parun.Codec.NotedYieldSpec
 import qualified Parun.Codec.NumberFloorSpec
 import qualified Parun.Codec.ObjectCountSpec
 import qualified Parun.Codec.ObjectDamageSpec
@@ -212,5 +211,4 @@ spec s = do
   Parun.Codec.ObjectRestrictionSpec.spec s
   Parun.Codec.NoteKindSpec.spec s
   Parun.Codec.NotedSpec.spec s
-  Parun.Codec.NotedYieldSpec.spec s
   Parun.Codec.ModeMemorySpec.spec s

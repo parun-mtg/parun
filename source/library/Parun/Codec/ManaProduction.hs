@@ -11,7 +11,6 @@ import qualified Parun.Codec.ManaAmong as ManaAmong
 import qualified Parun.Codec.ManaCostOf as ManaCostOf
 import qualified Parun.Codec.ManaCount as ManaCount
 import qualified Parun.Codec.ManaType as ManaType
-import qualified Parun.Codec.NotedYield as NotedYield
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.ColorSpread as ColorSpread
@@ -28,7 +27,7 @@ codec =
       Arm.optionalPayload "AnyColor" ColorSpread.codec (ManaProduction.AnyColor . Maybe.fromMaybe ColorSpread.OneColor) (\x -> case x of ManaProduction.AnyColor ColorSpread.OneColor -> Just Nothing; ManaProduction.AnyColor y -> Just (Just y); _ -> Nothing),
       Arm.nullary "Chosen" ManaProduction.Chosen,
       Arm.nullary "SnowSymbol" ManaProduction.SnowSymbol,
-      Arm.payload "Noted" NotedYield.codec ManaProduction.Noted (\x -> case x of ManaProduction.Noted y -> Just y; _ -> Nothing),
+      Arm.optionalPayload "Noted" ColorSpread.codec ManaProduction.Noted (\x -> case x of ManaProduction.Noted y -> Just y; _ -> Nothing),
       Arm.payload "CouldProduce" CouldProduce.codec ManaProduction.CouldProduce (\x -> case x of ManaProduction.CouldProduce y -> Just y; _ -> Nothing),
       Arm.payload "Pooled" ManaCount.codec ManaProduction.Pooled (\x -> case x of ManaProduction.Pooled y -> Just y; _ -> Nothing),
       Arm.nullary "ProducedByTapped" ManaProduction.ProducedByTapped,
