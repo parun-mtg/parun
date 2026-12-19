@@ -172,10 +172,12 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StaticRead as StaticRead
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Supertype as Supertype
+import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnWindow as TurnWindow
@@ -5336,7 +5338,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- that slot's set is its tappers alone.
                               paidKeywords <- State.gets (maybe Map.empty Object.paidCosts . Game.lookupObject sid)
                               let tapsForTotalPower component = case component of
-                                    CostComponent.TapForTotalPower {} -> True
+                                    CostComponent.TapForTotalPower payload -> TapForTotalPower.act payload == TotalPowerAct.Tap
                                     _ -> False
                                   tappingFamilies =
                                     Set.fromList

@@ -178,6 +178,7 @@ import qualified Parun.Types.Throw as Throw
 import qualified Parun.Types.ThrowKind as ThrowKind
 import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TotalCap as TotalCap
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -2516,7 +2517,7 @@ jointOffer resolving source controller offer legal committed gate team = do
                       then Just (split pools part chosen)
                       else Nothing
                   )
-            CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower n criterion keyword) -> do
+            CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower n criterion keyword TotalPowerAct.Tap) -> do
               let pools = fmap (\payer -> (payer, filter (\c -> Projection.controllerOf c gs == Just payer) (Cost.tapCandidates slots payer source criterion gs))) team
                   powers = do
                     (payer, mine) <- pools

@@ -264,6 +264,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Threshold as Threshold
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnWindow as TurnWindow
@@ -2955,7 +2956,9 @@ causedActOf component = case component of
   CostComponent.ReturnThis -> Nothing
   CostComponent.PayLife _ -> Nothing
   CostComponent.PayComputedLife _ -> Nothing
-  CostComponent.TapForTotalPower {} -> Nothing
+  CostComponent.TapForTotalPower payload -> case TapForTotalPower.act payload of
+    TotalPowerAct.Tap -> Nothing
+    TotalPowerAct.Sacrifice -> Just CausedAct.Sacrifice
   CostComponent.TapPermanents {} -> Nothing
   CostComponent.ReturnPermanents {} -> Nothing
   CostComponent.ExilePermanents {} -> Nothing
@@ -3630,6 +3633,27 @@ tapCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Re
 tapCandidatesGiven board slots pid oid criterion gs =
   filter (\candidate -> Event.tapPermitted TapCause.OtherTap candidate gs) (criterionPoolGiven board slots pid oid criterion gs)
 
+-- The permanents a TapForTotalPower payment on `oid` may choose: `tapCandidates`
+-- for a tap, and for a sacrifice Sacrifice's pool, the matching permanents the
+-- payer controls less any CR 101.2 says can't be sacrificed (CR 701.21a).
+totalPowerCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> TapForTotalPower.TapForTotalPower Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+totalPowerCandidates slots pid oid payload gs = totalPowerCandidatesGiven (Snapshot.onDemand gs) slots pid oid payload gs
+
+-- The same pool read off a snapshot of `gs` the caller already took.
+totalPowerCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> TapForTotalPower.TapForTotalPower Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+totalPowerCandidatesGiven board slots pid oid payload gs =
+  let criterion = TapForTotalPower.whichPermanents payload
+   in case TapForTotalPower.act payload of
+        TotalPowerAct.Tap -> tapCandidatesGiven board slots pid oid criterion gs
+        TotalPowerAct.Sacrifice -> Replacement.sacrificeCandidatesGiven board (Just pid) slots pid (Just oid) criterion gs
+
+-- What a TapForTotalPower payment spends of each permanent it chooses: its
+-- untapped-ness, or the permanent itself, Sacrifice's axis.
+totalPowerAxis :: TotalPowerAct.TotalPowerAct -> ClaimAxis.ClaimAxis
+totalPowerAxis act = case act of
+  TotalPowerAct.Tap -> ClaimAxis.Tapping
+  TotalPowerAct.Sacrifice -> ClaimAxis.Removal Zone.Battlefield
+
 -- Every battlefield object a cost's criterion admits, ascending: the pool
 -- `tapCandidatesGiven` narrows, and the one a return reads whole.
 criterionPool :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
@@ -4216,9 +4240,10 @@ claimOfGiven board slots pid oid component gs =
         -- The pool is tapCandidates', TapPermanents' below: tapped candidates included,
         -- the same permissive reading and for its reason. CR 702.122a's own criterion
         -- excludes them (Parun.Engine.Keyword's crew), so a crew cost's pool is the
-        -- untapped creatures exactly.
-        CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower threshold criterion keyword)
-          | threshold > 0 -> reaching ClaimAxis.Tapping (toInteger threshold) (\candidate -> tapPowerGiven keyword (Snapshot.projected board) pid oid candidate gs) (tapCandidatesGiven board slots pid oid criterion gs)
+        -- untapped creatures exactly. A sacrifice's pool and axis are Sacrifice's
+        -- above (`totalPowerCandidatesGiven`, `totalPowerAxis`).
+        CostComponent.TapForTotalPower payload@(TapForTotalPower.MkTapForTotalPower threshold _ keyword act)
+          | threshold > 0 -> reaching (totalPowerAxis act) (toInteger threshold) (\candidate -> tapPowerGiven keyword (Snapshot.projected board) pid oid candidate gs) (totalPowerCandidatesGiven board slots pid oid payload gs)
           | otherwise -> Nothing
         -- CR 601.2f's "tapping permanents", on the TAPPING axis rather than a zone's,
         -- for the header's reason. ManaSpec's "a creature tapped for mana can still be
@@ -4833,13 +4858,13 @@ uncountedCeiling pid oid claims gs component =
         -- candidates' powers, `canPayComponent`'s pool and reading -- six 1/1s are two
         -- activations of Synthetic Muster Dynamo (Parun.ManaSpec). A threshold of 0
         -- taps nothing and imposes nothing.
-        CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower threshold criterion keyword)
+        CostComponent.TapForTotalPower payload@(TapForTotalPower.MkTapForTotalPower threshold _ keyword act)
           | threshold > 0 ->
               Just
                 ( alone
-                    ClaimAxis.Tapping
+                    (totalPowerAxis act)
                     threshold
-                    (fmap (max 0 . (\candidate -> tapPower keyword pid oid candidate gs)) (tapCandidates Map.empty pid oid criterion gs))
+                    (fmap (max 0 . (\candidate -> tapPower keyword pid oid candidate gs)) (totalPowerCandidates Map.empty pid oid payload gs))
                 )
           | otherwise -> Nothing
         -- TapForTotalPower's arm above one zone over: CR 701.59a's number is a
@@ -5388,6 +5413,7 @@ withoutForbiddenPayments slots subject pid oid gs cost =
         CostComponent.SacrificeThis -> True
         CostComponent.Sacrifice _ -> True
         CostComponent.Forage _ -> True
+        CostComponent.TapForTotalPower payload -> TapForTotalPower.act payload == TotalPowerAct.Sacrifice
         _ -> False
    in if lifeOwedBy pid gs components > 0 && PlayerEffect.prohibitsPayingLife subject pid gs
         then Nothing
@@ -5413,6 +5439,8 @@ withoutForbiddenPayments slots subject pid oid gs cost =
                           | any forbidden (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) (Sacrifice.whichPermanents sacrifice) gs) -> Nothing
                           | otherwise -> Just component
                         ObjectCount.Exactly _ -> Just (CostComponent.Sacrifice sacrifice {Sacrifice.whichPermanents = Filter.Type.And [Sacrifice.whichPermanents sacrifice, excluded]})
+                      CostComponent.TapForTotalPower payload
+                        | TapForTotalPower.act payload == TotalPowerAct.Sacrifice -> Just (CostComponent.TapForTotalPower payload {TapForTotalPower.whichPermanents = Filter.Type.And [TapForTotalPower.whichPermanents payload, excluded]})
                       _ -> Just component
                  in (\allowed -> cost {Cost.components = allowed}) <$> traverse narrowed components
 
@@ -5880,8 +5908,8 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- power 0 or less cannot raise it and the player is never obliged to. Exact
   -- rather than a bound, and `>=` because CR 702.122a says "or greater". A
   -- threshold of 0 is payable by the empty set, with no special case.
-  CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower n criterion keyword) ->
-    sum (fmap (max 0 . (\candidate -> tapPowerGiven keyword (Snapshot.projected board) pid oid candidate gs)) (tapCandidatesGiven board slots pid oid criterion gs)) >= toInteger n
+  CostComponent.TapForTotalPower payload@(TapForTotalPower.MkTapForTotalPower n _ keyword _) ->
+    sum (fmap (max 0 . (\candidate -> tapPowerGiven keyword (Snapshot.projected board) pid oid candidate gs)) (totalPowerCandidatesGiven board slots pid oid payload gs)) >= toInteger n
   -- Sacrifice's arm read over tapping: the count is HOW MANY, so the question is
   -- a size and not a sum. "Untapped" is not asked here and is not missing -- CR
   -- 107.5's exclusion is not this component's, so a card that wants it prints it
@@ -9172,16 +9200,29 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- `tapCandidates` above supplies the set for.
   --
   -- The taps are ONE event group, TapPermanents' reason below.
-  CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower n criterion keyword) -> do
+  --
+  -- A sacrifice (Phyrexian Dreadnought) is the same choice out of Sacrifice's
+  -- pool, asked as Prompt.ChooseSacrificesForTotalPower so a replay cannot tap
+  -- what it should have sacrificed, each power read off the permanent's
+  -- projection as it is when chosen. The chosen set is then paid as Sacrifice's arm above
+  -- pays exactly that many of them: one event (the 2004-10-04 ruling), bound as
+  -- Binding.sacrificedPermanent, never as the crewing set.
+  CostComponent.TapForTotalPower payload@(TapForTotalPower.MkTapForTotalPower n criterion keyword act) -> do
     gs <- State.get
-    let candidates = tapCandidates slots pid oid criterion gs
+    let candidates = totalPowerCandidates slots pid oid payload gs
         decider = Decide.deciderFor pid gs
-    chosen <- Game.choose (Prompt.ChooseTapsForTotalPower decider pid oid (fmap (\c -> (c, tapPower keyword pid oid c gs)) candidates) n)
+        powers = fmap (\c -> (c, tapPower keyword pid oid c gs)) candidates
+    chosen <- Game.choose $ case act of
+      TotalPowerAct.Tap -> Prompt.ChooseTapsForTotalPower decider pid oid powers n
+      TotalPowerAct.Sacrifice -> Prompt.ChooseSacrificesForTotalPower decider pid oid powers n
     let totalPower = sum (fmap (\c -> tapPower keyword pid oid c gs) (Set.toAscList chosen))
     if Set.isSubsetOf chosen (Set.fromList candidates) && totalPower >= toInteger n
-      then do
-        Event.simultaneously (Monad.mapM_ (tapObject pid) (Set.toAscList chosen))
-        pure (Payment.Paid (Binding.paidObjects Binding.tappedForTotalPower (Set.map Recipient.ToObject chosen)))
+      then case act of
+        TotalPowerAct.Tap -> do
+          Event.simultaneously (Monad.mapM_ (tapObject pid) (Set.toAscList chosen))
+          pure (Payment.Paid (Binding.paidObjects Binding.tappedForTotalPower (Set.map Recipient.ToObject chosen)))
+        TotalPowerAct.Sacrifice ->
+          payPayable perform moment paidFor slots pid oid (CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed (Natural.length chosen))) (Filter.Type.And [criterion, Filter.Type.Or (fmap Filter.Type.IsObject (Set.toAscList chosen))]) Set.empty))
       else pure Payment.Unpaid
   -- The payer chooses WHICH permanents to tap, so this is a prompt. Sacrifice's
   -- posture rather than TapForTotalPower's: the count is exact, so as many

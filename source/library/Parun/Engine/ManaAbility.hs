@@ -77,8 +77,10 @@ import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
@@ -378,7 +380,8 @@ costFillsGraveyard component = case component of
   CostComponent.TapThis -> False
   CostComponent.UntapThis -> False
   CostComponent.ExertThis -> False
-  CostComponent.TapForTotalPower {} -> False
+  -- CR 701.21a for a sacrifice, Sacrifice's answer above; a tap fills nothing.
+  CostComponent.TapForTotalPower payload -> TapForTotalPower.act payload == TotalPowerAct.Sacrifice
   CostComponent.TapPermanents {} -> False
   CostComponent.PayLife _ -> False
   CostComponent.PayComputedLife _ -> False

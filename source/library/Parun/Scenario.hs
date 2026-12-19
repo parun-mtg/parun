@@ -1603,6 +1603,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.ChooseExilesTotalling _ _ _ _ cards _ _ _ -> all (\y -> elem y (fmap fst cards)) chosen
   Prompt.Type.ChoosePermanent _ _ _ objects _ _ -> elem chosen objects
   Prompt.Type.ChooseTapsForTotalPower _ _ _ objects _ -> all (\y -> elem y (fmap fst objects)) chosen
+  Prompt.Type.ChooseSacrificesForTotalPower _ _ _ objects _ -> all (\y -> elem y (fmap fst objects)) chosen
   Prompt.Type.ChooseTaps _ _ _ _ objects _ -> all (\y -> elem y objects) chosen
   Prompt.Type.ChooseReturns _ _ _ objects _ -> all (\y -> elem y objects) chosen
   Prompt.Type.ChooseExiles _ _ _ objects _ -> all (\y -> elem y objects) chosen

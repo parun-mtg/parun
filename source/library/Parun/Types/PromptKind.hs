@@ -170,6 +170,7 @@ data PromptKind
   | ChooseExilesTotalling
   | ChoosePermanent
   | ChooseTapsForTotalPower
+  | ChooseSacrificesForTotalPower
   | ChooseTaps
   | ChooseUntaps
   | ChooseReturns

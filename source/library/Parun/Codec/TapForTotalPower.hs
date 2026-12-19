@@ -6,10 +6,12 @@ module Parun.Codec.TapForTotalPower where
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.TapKeyword as TapKeyword
+import qualified Parun.Codec.TotalPowerAct as TotalPowerAct
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct.Type
 
 -- | A bare object keyed by the record's field names, replacing the two-element
 -- array this payload used to be (#1464). The keyword codec is a PARAMETER; see
@@ -19,4 +21,5 @@ codec keywordCodec = Fields.object $ do
   totalPower <- Fields.required "totalPower" Common.natural TapForTotalPower.totalPower
   whichPermanents <- Fields.required "whichPermanents" (Filter.codec keywordCodec) TapForTotalPower.whichPermanents
   keywordCost <- Fields.defaulted "keywordCost" Nothing (Common.maybe TapKeyword.codec) TapForTotalPower.keywordCost
-  pure TapForTotalPower.MkTapForTotalPower {TapForTotalPower.totalPower = totalPower, TapForTotalPower.whichPermanents = whichPermanents, TapForTotalPower.keywordCost = keywordCost}
+  act <- Fields.defaulted "act" TotalPowerAct.Type.Tap TotalPowerAct.codec TapForTotalPower.act
+  pure TapForTotalPower.MkTapForTotalPower {TapForTotalPower.totalPower = totalPower, TapForTotalPower.whichPermanents = whichPermanents, TapForTotalPower.keywordCost = keywordCost, TapForTotalPower.act = act}

@@ -3875,7 +3875,7 @@ costComponentFilters component = case component of
   -- CR 601.2f's "sacrificing permanents": Village Rites' "a creature".
   CostComponent.Sacrifice (Sacrifice.MkSacrifice _ f _) -> [f]
   -- CR 702.122a's "other untapped creatures you control".
-  CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower _ f _) -> [f]
+  CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower _ f _ _) -> [f]
   -- CR 601.2f's "tapping permanents": Springleaf Drum's "an untapped creature
   -- you control".
   CostComponent.TapPermanents (TapPermanents.MkTapPermanents _ f _ _) -> [f]

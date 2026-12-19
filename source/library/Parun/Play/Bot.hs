@@ -131,6 +131,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   -- CR 702.122a / 701.59a: any group whose total power or mana value reaches
   -- the threshold, judged by the values the prompt carries.
   Prompt.ChooseTapsForTotalPower _ _ _ candidates power -> fmap (maybe (Replay.defaultAnswer (Asked.prompt asked)) Set.fromList) (reaching (toInteger power) candidates)
+  Prompt.ChooseSacrificesForTotalPower _ _ _ candidates power -> fmap (maybe (Replay.defaultAnswer (Asked.prompt asked)) Set.fromList) (reaching (toInteger power) candidates)
   Prompt.ChooseExilesTotalling _ _ _ _ candidates comparison total fewest
     | comparison == Comparison.AtLeast && fewest == 0 -> fmap (maybe (Replay.defaultAnswer (Asked.prompt asked)) Set.fromList) (reaching (toInteger total) candidates)
     -- Fabrication Foundry's exact total: the first subset meeting it, out of

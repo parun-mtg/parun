@@ -198,6 +198,7 @@ promptKindOf prompt = case prompt of
   Prompt.ChooseExilesTotalling {} -> PromptKind.ChooseExilesTotalling
   Prompt.ChoosePermanent {} -> PromptKind.ChoosePermanent
   Prompt.ChooseTapsForTotalPower {} -> PromptKind.ChooseTapsForTotalPower
+  Prompt.ChooseSacrificesForTotalPower {} -> PromptKind.ChooseSacrificesForTotalPower
   -- The names scenario files answer these by, one per TapState.
   Prompt.ChooseTaps _ _ _ becoming _ _ -> case becoming of
     TapState.Tapped -> PromptKind.ChooseTaps
