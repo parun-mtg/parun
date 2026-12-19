@@ -152,6 +152,7 @@ viewOfCardLapsed lapsed face =
             if definesColorless (Face.keywordSet face)
               then Set.empty
               else printedColorsOf face,
+          Filter.damageColors = Nothing,
           -- CR 604.3 / 702.73a, the same one layer down: changeling "works
           -- everywhere".
           Filter.subtypes =
@@ -556,6 +557,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 205.4 / 613.1d off the PROJECTION: layer 4 writes supertypes too.
       Filter.supertypes = PC.supertypes pc,
       Filter.colors = PC.colors pc,
+      Filter.damageColors = PC.damageColors pc,
       Filter.subtypes = PC.subtypes pc,
       -- CR 109.3 / 613.1f: abilities are characteristics and layer 6 writes them.
       -- A set because PC.keywords counts instances and HasKeyword asks membership.
@@ -2207,6 +2209,7 @@ noCharacteristics =
       PC.keywords = Map.empty,
       PC.colors = Set.empty,
       PC.strippedColors = Set.empty,
+      PC.damageColors = Nothing,
       -- CR 202.1 reads a mana cost off a card, and there is none to read.
       PC.manaCost = Nothing,
       -- CR 202.3a all the same: CR 109.1 makes an ability on the stack an
@@ -2380,6 +2383,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.keywords = Face.keywords face,
               PC.colors = printedColorsOf face,
               PC.strippedColors = strippedColorsWithCost (Game.isToken oid gs) face (Face.manaCost face),
+              PC.damageColors = Nothing,
               -- CR 202.1: the printed cost of the face the object is showing, so CR
               -- 708.2a's face-down substitution leaves a face-down object with none.
               -- `face` rather than Game.manaCostFacesOf below: CR 712.6d lends a

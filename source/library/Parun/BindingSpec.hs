@@ -33,6 +33,7 @@ sampleSnapshot =
       PC.keywords = Map.empty,
       PC.colors = Set.empty,
       PC.strippedColors = Set.empty,
+      PC.damageColors = Nothing,
       PC.manaCost = Nothing,
       PC.manaValue = Just 0,
       PC.power = Just 2,

@@ -84,6 +84,7 @@ import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
 import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
 import qualified Parun.Types.CombatDamageOption as CombatDamageOption
@@ -1037,7 +1038,13 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         Modification.SetControllerToSource -> pc
         -- CR 105.3: the new colours replace all previous ones, or join them
         -- under the parenthetical.
-        Modification.Colors mode cs -> pc {PC.colors = withColors mode cs (PC.colors pc)}
+        Modification.Colors ColorScope.AsCharacteristic mode cs -> pc {PC.colors = withColors mode cs (PC.colors pc)}
+        -- Ghostly Flame: only the colours its damage is read with, from the
+        -- colours the object has. Its affected set reads colours, so CR 613.8a
+        -- applies every colour change first, whatever its timestamp: the final
+        -- colours are what the card's ruling reads. Proved by
+        -- data/scenarios/ghostly-flame-reads-a-colour-a-later-effect-gives-a-creature.json.
+        Modification.Colors ColorScope.AsDamageSource mode cs -> pc {PC.damageColors = Just (withColors mode cs (Maybe.fromMaybe (PC.colors pc) (PC.damageColors pc)))}
         -- CR 105.3, the colour read off the source's choice. An unchosen source
         -- changes nothing rather than making the object colourless.
         Modification.ChosenColor mode -> case Game.currentChoice Chosen.Colors src gs of
@@ -2417,7 +2424,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         -- permanent; the InAddition arm is a regression fence, no resolution in
         -- data/cards/ storing it.
         Modification.ChosenColor mode ->
-          Modification.Colors mode
+          Modification.Colors ColorScope.AsCharacteristic mode
             <$> Game.choiceWithLastKnown Chosen.Colors (Game.readingAcquisition announcedOn source gs source) source gs
         Modification.SwitchPowerToughness -> Just m
         -- Payload-free: the two sides are object ids, not quantities.
@@ -4447,7 +4454,7 @@ withColors mode new old = case mode of
 -- type line and enchant.
 grantedDefiningParts :: Rewrite.Modification -> NonEmpty.NonEmpty Rewrite.Modification
 grantedDefiningParts m = case m of
-  Modification.GainKeyword Keyword.Type.Devoid -> m :| [Modification.Colors ChangeMode.Replace Set.empty]
+  Modification.GainKeyword Keyword.Type.Devoid -> m :| [Modification.Colors ColorScope.AsCharacteristic ChangeMode.Replace Set.empty]
   Modification.GainKeyword Keyword.Type.Changeling -> m :| [Modification.AddEveryCreatureSubtype]
   _ -> m :| []
 
@@ -5903,7 +5910,9 @@ modificationWrites m = case m of
   Modification.LoseCardType _ -> Set.fromList [Types, Subtypes]
   Modification.AddSupertype _ -> Set.singleton Supertypes
   Modification.RemoveSupertype _ -> Set.singleton Supertypes
-  Modification.Colors {} -> Set.singleton Colors
+  Modification.Colors ColorScope.AsCharacteristic _ _ -> Set.singleton Colors
+  -- Writes PC.damageColors, which no affected set reads.
+  Modification.Colors ColorScope.AsDamageSource _ _ -> Set.empty
   Modification.ChosenColor _ -> Set.singleton Colors
   Modification.SetController _ -> Set.singleton Controller
   Modification.SetControllerToSource -> Set.singleton Controller

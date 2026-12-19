@@ -25,6 +25,7 @@ import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
 import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
 import qualified Parun.Types.CombatDamageOption as CombatDamageOption
@@ -337,15 +338,23 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     Common.assertCodec
       s
       codec
-      (Modification.Colors ChangeMode.Replace (Set.singleton Color.Blue))
+      (Modification.Colors ColorScope.AsCharacteristic ChangeMode.Replace (Set.singleton Color.Blue))
       " {\"type\":\"Colors\",\"value\":{\"mode\":\"Replace\",\"colors\":[\"Blue\"]}} "
   -- layer 5, CR 613.1e / 105.3: an ADD, not a set.
   Spec.it s "Colors InAddition" $
     Common.assertCodec
       s
       codec
-      (Modification.Colors ChangeMode.InAddition (Set.singleton Color.Blue))
+      (Modification.Colors ColorScope.AsCharacteristic ChangeMode.InAddition (Set.singleton Color.Blue))
       " {\"type\":\"Colors\",\"value\":{\"mode\":\"InAddition\",\"colors\":[\"Blue\"]}} "
+  -- Ghostly Flame: the scope rides beside the mode, and AsCharacteristic is
+  -- the omitted default above.
+  Spec.it s "Colors AsDamageSource" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.Colors ColorScope.AsDamageSource ChangeMode.Replace Set.empty)
+      " {\"type\":\"Colors\",\"value\":{\"scope\":\"AsDamageSource\",\"mode\":\"Replace\",\"colors\":[]}} "
   -- layer 5, CR 613.1e / 105.3: the colour is read at projection time off the
   -- effect's source, so the arm carries only whether it replaces or adds.
   Spec.it s "ChosenColor" $

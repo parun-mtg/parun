@@ -13,6 +13,7 @@ import qualified Parun.Codec.ChangeMode as ChangeMode
 import qualified Parun.Codec.ChangeWord as ChangeWord
 import qualified Parun.Codec.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Codec.Color as Color
+import qualified Parun.Codec.ColorScope as ColorScopeCodec
 import qualified Parun.Codec.CombatDamageAmount as CombatDamageAmount
 import qualified Parun.Codec.CombatDamageObligation as CombatDamageObligationCodec
 import qualified Parun.Codec.CombatDamageOption as CombatDamageOption
@@ -42,6 +43,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
 import qualified Parun.Types.Modification as Modification
 
@@ -56,9 +58,10 @@ codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec
 codec abilityCodec =
   let colors =
         Fields.object $
-          (,)
-            <$> Fields.required "mode" ChangeMode.codec fst
-            <*> Fields.required "colors" (Common.set Color.codec) snd
+          (,,)
+            <$> Fields.defaulted "scope" ColorScope.AsCharacteristic ColorScopeCodec.codec (\(scope, _, _) -> scope)
+            <*> Fields.required "mode" ChangeMode.codec (\(_, mode, _) -> mode)
+            <*> Fields.required "colors" (Common.set Color.codec) (\(_, _, cs) -> cs)
       subtype =
         Fields.object $
           (,)
@@ -134,7 +137,7 @@ codec abilityCodec =
           Arm.nullary "ChosenColorWord" Modification.ChosenColorWord,
           Arm.payload "SetController" PlayerId.codec Modification.SetController (\x -> case x of Modification.SetController y -> Just y; _ -> Nothing),
           Arm.nullary "SetControllerToSource" Modification.SetControllerToSource,
-          Arm.payload "Colors" colors (uncurry Modification.Colors) (\x -> case x of Modification.Colors mode cs -> Just (mode, cs); _ -> Nothing),
+          Arm.payload "Colors" colors (\(scope, mode, cs) -> Modification.Colors scope mode cs) (\x -> case x of Modification.Colors scope mode cs -> Just (scope, mode, cs); _ -> Nothing),
           Arm.payload "ChosenColor" ChangeMode.codec Modification.ChosenColor (\x -> case x of Modification.ChosenColor y -> Just y; _ -> Nothing),
           Arm.nullary "ExchangeTextBoxes" Modification.ExchangeTextBoxes,
           Arm.payload "AddNamesMatching" (Filter.codec Keyword.codec) Modification.AddNamesMatching (\x -> case x of Modification.AddNamesMatching y -> Just y; _ -> Nothing),
