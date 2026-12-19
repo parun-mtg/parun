@@ -2,6 +2,7 @@
 
 module Parun.Types.Destroy where
 
+import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.SlotName as SlotName
@@ -34,7 +35,9 @@ import qualified Parun.Types.SlotName as SlotName
 -- gives no controller and CR 108.4a then answers with its OWNER -- a different
 -- player whenever the permanent was stolen. What a reader of this slot gets is
 -- CR 608.2h's last known information, which is what the rule asks for: the
--- permanent is gone by the time the rider runs.
+-- permanent is gone by the time the rider runs. Its Died reading keeps only the
+-- permanents a graveyard received, each once (Reign of Terror's "each creature
+-- that died this way").
 --
 -- Any of the three is absent for a destruction that is not looked back at in
 -- that way.
@@ -43,6 +46,6 @@ data Destroy = MkDestroy
     regenerability :: Regenerability.Regenerability,
     slot :: Maybe SlotName.SlotName,
     buried :: Maybe SlotName.SlotName,
-    permanents :: Maybe SlotName.SlotName
+    permanents :: Maybe DestroyedPermanents.DestroyedPermanents
   }
   deriving (Eq, Ord, Show)

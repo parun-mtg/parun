@@ -215,6 +215,7 @@ import qualified Parun.Types.DefinedX as DefinedX
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Destroy as Destroy
+import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
 import qualified Parun.Types.Devotion as Devotion
@@ -1173,6 +1174,12 @@ effectLeaves =
       onColor = pure
     }
 
+-- | A Destroy's `permanents` slot through onSlot, its reading kept.
+destroyedPermanentsChildren :: (Applicative f) => EffectChildren card ability f -> DestroyedPermanents.DestroyedPermanents -> f DestroyedPermanents.DestroyedPermanents
+destroyedPermanentsChildren c permanents = case permanents of
+  DestroyedPermanents.Destroyed named -> DestroyedPermanents.Destroyed <$> onSlot c named
+  DestroyedPermanents.Died named -> DestroyedPermanents.Died <$> onSlot c named
+
 -- | An Effect's immediate children, each through its visitor. A nested
 -- effect is handed to onEffect and not descended here.
 effectChildren :: (Applicative f) => EffectChildren card ability f -> Effect.Effect card ability -> f (Effect.Effect card ability)
@@ -1217,7 +1224,7 @@ effectChildren c effect = case effect of
   Effect.ControlPlayerNext (ControlPlayerNext.MkControlPlayerNext named during) -> fmap (\renamed -> Effect.ControlPlayerNext (ControlPlayerNext.MkControlPlayerNext renamed during)) (onSlot c named)
   Effect.ControlPlayerThisResolution (ControlPlayer.MkControlPlayer named landsOnly) -> fmap (\renamed -> Effect.ControlPlayerThisResolution (ControlPlayer.MkControlPlayer renamed landsOnly)) (onSlot c named)
   Effect.Destroy (Destroy.MkDestroy ref regenerability named buried permanents) ->
-    fmap Effect.Destroy (Destroy.MkDestroy <$> onObjectRef c ref <*> pure regenerability <*> traverse (onSlot c) named <*> traverse (onSlot c) buried <*> traverse (onSlot c) permanents)
+    fmap Effect.Destroy (Destroy.MkDestroy <$> onObjectRef c ref <*> pure regenerability <*> traverse (onSlot c) named <*> traverse (onSlot c) buried <*> traverse (destroyedPermanentsChildren c) permanents)
   Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect ref sacrificer sacrificed permanents) -> fmap Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect <$> onObjectRef c ref <*> pure sacrificer <*> traverse (onSlot c) sacrificed <*> traverse (onSlot c) permanents)
   Effect.Attach named -> fmap Effect.Attach (onSlot c named)
   Effect.AttachAsThoughCreature named -> fmap Effect.AttachAsThoughCreature (onSlot c named)

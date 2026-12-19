@@ -3,6 +3,7 @@
 
 module Parun.Codec.Destroy where
 
+import qualified Parun.Codec.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Codec.ObjectRef as ObjectRef
 import qualified Parun.Codec.Regenerability as Regenerability
 import qualified Parun.Codec.SlotName as SlotName
@@ -21,7 +22,7 @@ codec = Fields.object $ do
   regenerability <- Fields.required "regenerability" Regenerability.codec Destroy.regenerability
   slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Destroy.slot
   buried <- Fields.defaulted "buried" Nothing (Common.maybe SlotName.codec) Destroy.buried
-  permanents <- Fields.defaulted "permanents" Nothing (Common.maybe SlotName.codec) Destroy.permanents
+  permanents <- Fields.defaulted "permanents" Nothing (Common.maybe DestroyedPermanents.codec) Destroy.permanents
   pure
     Destroy.MkDestroy
       { Destroy.ref = ref,
