@@ -3142,6 +3142,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Mishra, Artificer Prodigy", 1), -- its search's filter, against its trigger's spell
         ("Legion's End", 3), -- its battlefield and graveyard exiles' objects and its hand sweep's filter
         ("Maelstrom Pulse", 1), -- its destroy's object
+        ("Eye of Singularity", 2), -- its two destroys' objects, at AnyOtherPermanent and against its entered permanent
         ("Deputy of Detention", 1), -- its exile's object
         ("Detention Sphere", 1), -- its exile's object
         ("Isle of Vesuva", 1), -- its chaos destroy's object
