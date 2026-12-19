@@ -876,7 +876,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Arrange (Arrange.MkArrange (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "looked"))) (PlayerRef.Relative PlayerRelation.You) Nothing Nothing CardSelection.ByChoice))
+      (Effect.Arrange (Arrange.MkArrange (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "looked"))) (PlayerRef.Relative PlayerRelation.You) Nothing Nothing CardSelection.ByChoice Nothing))
       " {\"type\":\"Arrange\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"looked\"}}} "
   -- Raffine's Informant's "it connives", against the trigger-source slot.
   Spec.it s "Connive" $

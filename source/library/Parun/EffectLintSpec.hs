@@ -1903,7 +1903,7 @@ effectObjectRefs effect =
         Effect.Reassemble ref -> read_ [ref]
         Effect.Crank -> []
         -- Interplanar Tunnel's "a plane card from among them" asks here.
-        Effect.Arrange (Arrange.MkArrange ref _ _ _ _) -> [([CardFromAmong], ref)]
+        Effect.Arrange (Arrange.MkArrange ref _ _ _ _ _) -> [([CardFromAmong], ref)]
         Effect.Connive (Connive.MkConnive _ ref) -> read_ [ref]
         Effect.Discard subject -> case subject of
           Discard.Counted {} -> []
@@ -3089,6 +3089,18 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Fossil Find arranges its graveyard with no end" (fmap offends fossilFind) [False]
     Spec.assertEqWith s "a doctored end is rejected" (fmap (\a -> offends a {Arrange.end = Just LibraryPosition.Top}) fossilFind) [True]
     Spec.assertEqWith s "no Arrange of graveyard cards states an end" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Unprinted: an Arrange that shuffles first and states no end, leaving the
+  -- cards at positions the shuffle has just moved out from under them. Lim-Dûl's
+  -- Vault keeps the sweep from being vacuous and, doctored, is the rejecting
+  -- side.
+  Spec.it s "no Arrange shuffles first without an end" $ do
+    let arrangements surveyed = concatMap (Maybe.mapMaybe (\effect -> case effect of Effect.Arrange a -> Just a; _ -> Nothing) . CardSpec.surveyedResolutionEffects) (snd surveyed)
+        offends arrangement = Maybe.isJust (Arrange.shuffleFirst arrangement) && Maybe.isNothing (Arrange.end arrangement)
+        offenders = fmap fst (filter (any offends . arrangements) pool)
+        vault = concatMap (filter (Maybe.isJust . Arrange.shuffleFirst) . arrangements) (filter ((== CardName.MkCardName (Text.pack "Lim-D\251l's Vault")) . S.nameOf . Printing.card . fst) pool)
+    Spec.assertEqWith s "Lim-D\251l's Vault shuffles first and states an end" (fmap offends vault) [False]
+    Spec.assertEqWith s "a doctored missing end is rejected" (fmap (\a -> offends a {Arrange.end = Nothing}) vault) [True]
+    Spec.assertEqWith s "no Arrange shuffles first without an end" (fmap (S.nameOf . Printing.card) offenders) []
   -- Unprinted: a sacrifice trigger narrowed to SacrificeCause.Ordinary, and a
   -- card-written SacrificeAnyNumber under SacrificeCause.Devour, which only
   -- Parun.Engine.Keyword's CR 702.82a row may carry (CR 702.82b). The printed

@@ -22,14 +22,14 @@ spec s = Spec.describe s "Parun.Codec.Arrange" $ do
     Common.assertCodec
       s
       Arrange.codec
-      (Arrange.MkArrange (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "looked"))) (PlayerRef.Relative PlayerRelation.You) Nothing Nothing CardSelection.ByChoice)
+      (Arrange.MkArrange (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "looked"))) (PlayerRef.Relative PlayerRelation.You) Nothing Nothing CardSelection.ByChoice Nothing)
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"looked\"}} "
   -- Tahngarth's Glare's "that player ... puts them back in any order".
   Spec.it s "MkArrange, a named chooser" $
     Common.assertCodec
       s
       Arrange.codec
-      (Arrange.MkArrange (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "looked"))) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing Nothing CardSelection.ByChoice)
+      (Arrange.MkArrange (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "looked"))) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing Nothing CardSelection.ByChoice Nothing)
       " {\"chooser\":{\"type\":\"InSlot\",\"value\":\"target\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"looked\"}} "
   -- Pools of Becoming's "put the revealed cards on the bottom of your planar
   -- deck in any order".
@@ -37,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.Arrange" $ do
     Common.assertCodec
       s
       Arrange.codec
-      (Arrange.MkArrange (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "revealed"))) (PlayerRef.Relative PlayerRelation.You) (Just LibraryPosition.Bottom) Nothing CardSelection.ByChoice)
+      (Arrange.MkArrange (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "revealed"))) (PlayerRef.Relative PlayerRelation.You) (Just LibraryPosition.Bottom) Nothing CardSelection.ByChoice Nothing)
       " {\"end\":\"Bottom\",\"ref\":{\"type\":\"InSlot\",\"value\":\"revealed\"}} "
   -- Interplanar Tunnel's "put the rest of the revealed cards on the bottom in
   -- a random order", and the plane put on top bound for that "rest".
@@ -45,6 +45,14 @@ spec s = Spec.describe s "Parun.Codec.Arrange" $ do
     Common.assertCodec
       s
       Arrange.codec
-      (Arrange.MkArrange (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "revealed"))) (PlayerRef.Relative PlayerRelation.You) (Just LibraryPosition.Bottom) (Just (SlotName.MkSlotName (Text.pack "top"))) CardSelection.AtRandom)
+      (Arrange.MkArrange (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "revealed"))) (PlayerRef.Relative PlayerRelation.You) (Just LibraryPosition.Bottom) (Just (SlotName.MkSlotName (Text.pack "top"))) CardSelection.AtRandom Nothing)
       " {\"end\":\"Bottom\",\"ref\":{\"type\":\"InSlot\",\"value\":\"revealed\"},\"selection\":\"AtRandom\",\"slot\":\"top\"} "
+  -- Lim-Dûl's Vault's "Then shuffle and put the last cards you looked at this
+  -- way on top in any order".
+  Spec.it s "MkArrange, a shuffle first" $
+    Common.assertCodec
+      s
+      Arrange.codec
+      (Arrange.MkArrange (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "looked"))) (PlayerRef.Relative PlayerRelation.You) (Just LibraryPosition.Top) Nothing CardSelection.ByChoice (Just (PlayerRef.Relative PlayerRelation.You)))
+      " {\"end\":\"Top\",\"ref\":{\"type\":\"InSlot\",\"value\":\"looked\"},\"shuffleFirst\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s Arrange.codec
