@@ -3959,9 +3959,9 @@ costComponentFilters component = case component of
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.DrawCard -> []
   CostComponent.RevealSecretChoice -> []
-  -- CR 119.3 has players gain life rather than naming an object, so this
-  -- component carries no Filter either.
-  CostComponent.PlayersGainLife _ -> []
+  -- CR 119.3 / 111.2 has players gain life or create a token rather than
+  -- naming an object, so this component carries no Filter either.
+  CostComponent.PlayersAct _ -> []
   CostComponent.AddMana _ -> []
   -- Herald of Leshrac's "a land you don't control".
   CostComponent.GainControl f -> [f]

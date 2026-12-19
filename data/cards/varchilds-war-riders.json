@@ -1,0 +1,75 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Trample"
+        },
+        {
+          "type": "Rampage",
+          "value": 1
+        },
+        {
+          "type": "CumulativeUpkeep",
+          "value": {
+            "components": [
+              {
+                "type": "PlayersAct",
+                "value": {
+                  "action": {
+                    "type": "CreateToken",
+                    "value": {
+                      "colors": [
+                        "Red"
+                      ],
+                      "power": 1,
+                      "subtypes": [
+                        "Survivor"
+                      ],
+                      "toughness": 1
+                    }
+                  },
+                  "players": "Opponent",
+                  "quantifier": "AnyMember"
+                }
+              }
+            ],
+            "mana": []
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Varchild's War-Riders",
+      "oracleText": "Cumulative upkeep—Have an opponent create a 1/1 red Survivor creature token. (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)\nTrample; rampage 1 (Whenever this creature becomes blocked, it gets +1/+1 until end of turn for each creature blocking it beyond the first.)",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Warrior"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

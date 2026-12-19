@@ -1254,7 +1254,6 @@ library
     Parun.Codec.LifeExchangeSpec
     Parun.Codec.LifeGainCause
     Parun.Codec.LifeGainCauseSpec
-    Parun.Codec.LifeGainCost
     Parun.Codec.LifeGainR
     Parun.Codec.LifeGainRewrite
     Parun.Codec.LifeGainRewriteSpec
@@ -1641,6 +1640,7 @@ library
     Parun.Codec.PlayerChoiceSpec
     Parun.Codec.PlayerControl
     Parun.Codec.PlayerControlSpec
+    Parun.Codec.PlayerCostAction
     Parun.Codec.PlayerCounterKind
     Parun.Codec.PlayerCounterKindSpec
     Parun.Codec.PlayerCounters
@@ -1676,6 +1676,7 @@ library
     Parun.Codec.PlayerRelationSpec
     Parun.Codec.PlayerSacrifices
     Parun.Codec.PlayerSacrificesSpec
+    Parun.Codec.PlayersActCost
     Parun.Codec.PlayerScope
     Parun.Codec.PlayerScopeSpec
     Parun.Codec.PlayerSlot
@@ -2182,6 +2183,7 @@ library
     Parun.Codec.UsesSpec
     Parun.Codec.Vanguard
     Parun.Codec.VanguardSpec
+    Parun.Codec.VanillaCreatureToken
     Parun.Codec.VentureMarkerEntered
     Parun.Codec.VentureMarkerEnteredSpec
     Parun.Codec.ViewIs
@@ -3391,7 +3393,6 @@ library
     Parun.Types.LifeDirection
     Parun.Types.LifeExchange
     Parun.Types.LifeGainCause
-    Parun.Types.LifeGainCost
     Parun.Types.LifeGainR
     Parun.Types.LifeGainRewrite
     Parun.Types.LifeIs
@@ -3625,6 +3626,7 @@ library
     Parun.Types.PlayerActsTrigger
     Parun.Types.PlayerChoice
     Parun.Types.PlayerControl
+    Parun.Types.PlayerCostAction
     Parun.Types.PlayerCounterKind
     Parun.Types.PlayerCounters
     Parun.Types.PlayerCountersAre
@@ -3643,6 +3645,7 @@ library
     Parun.Types.PlayerRef
     Parun.Types.PlayerRelation
     Parun.Types.PlayerSacrifices
+    Parun.Types.PlayersActCost
     Parun.Types.PlayerScope
     Parun.Types.PlayerSlot
     Parun.Types.PlayerStaticAbility
@@ -3949,6 +3952,7 @@ library
     Parun.Types.UpToCasts
     Parun.Types.Uses
     Parun.Types.Vanguard
+    Parun.Types.VanillaCreatureToken
     Parun.Types.VariableChoice
     Parun.Types.VentureMarkerEntered
     Parun.Types.View

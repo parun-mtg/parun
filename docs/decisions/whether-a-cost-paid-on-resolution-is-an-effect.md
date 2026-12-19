@@ -22,5 +22,7 @@
   `Parun.Engine.Cost`'s counter-placing arms, proved by the scenarios
   `cr-118-12-doubling-season-does-not-double-grub-s-blight`,
   `cr-118-12-doubling-season-does-not-double-a-blight-paid-as-the-trigger-resolves`
-  and the other `cr-118-12-doubling-season-does-not-double-*` scenarios.
+  and the other `cr-118-12-doubling-season-does-not-double-*` scenarios; its
+  token-creating `PlayersAct` arm by
+  `varchilds-war-riders/doubling-season-does-not-double-a-survivor-created-as-a-cost`.
 - **Issue**: #4544.
