@@ -324,7 +324,8 @@ permanentCard ts
 
 -- | Disjoined phrases: adjectives alone join into one ("attacking or
 -- blocking"), colours "and/or" in the plural, since one object may have both
--- ("white and/or blue creatures", Ignite Disorder), and whole phrases join
+-- ("white and/or blue creatures", Ignite Disorder), and 'Inclusive' in the
+-- singular too ("each white and/or blue creature", Evaporate), and whole phrases join
 -- into one noun ("artifact or enchantment"), whose plural Oracle text writes
 -- with "and" ("all creatures and lands", Devastation) where the nouns are
 -- bare, and not at all otherwise; 'Inclusive' joins both numbers with
@@ -336,7 +337,9 @@ disjunction joining ps
       let adjs = concatMap adjectives ps
           colours = all (\q -> elem (one q) (fmap color [minBound .. maxBound])) adjs
           conjunction = if colours then "and/or" else "or"
-          ones = Prose.listing "or" (fmap one adjs)
+          -- Free for colours: where "and/or" is wanted ('Inclusive') the singular reads it too
+          -- ("each white and/or blue creature", Evaporate).
+          ones = Prose.listing (if colours && joining == Inclusive then "and/or" else "or") (fmap one adjs)
           manys = Prose.listing conjunction (fmap many adjs)
       -- Free for colours: "creature or planeswalker that's black or red"
       -- (Devout Decree); and for attacking or blocking: "black or red
