@@ -283,6 +283,7 @@ import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.Ties as Ties
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.TotalCap as TotalCap
@@ -793,7 +794,7 @@ offersColorless = (> 0) . occurrences (Value.String (String.MkString (Text.pack 
 -- tagged with a name holding "ChosenColor".
 colorlessOffends :: Value.Value -> Bool
 colorlessOffends value =
-  let chosenColor = atomJson Filter.Type.HasChosenColor
+  let chosenColor = atomJson (Filter.Type.HasChosenColor Nothing)
       reader v = case v of
         Value.String x -> Text.isInfixOf (Text.pack "ChosenColor") (String.unwrap x)
         _ -> False
@@ -1631,8 +1632,8 @@ grantedChosen bareKeyword card =
 -- grantedChosen's colour atoms: a bare protection or hexproof quality.
 bareColor :: Keyword.Keyword -> Bool
 bareColor k = case k of
-  Keyword.Protection protection -> Protection.quality protection == Filter.Type.HasChosenColor
-  Keyword.Hexproof quality -> quality == Just Filter.Type.HasChosenColor
+  Keyword.Protection protection -> Protection.quality protection == Filter.Type.HasChosenColor Nothing
+  Keyword.Hexproof quality -> quality == Just (Filter.Type.HasChosenColor Nothing)
   _ -> False
 
 -- grantedChosen's subtype atom: a landwalk criterion or a protection
@@ -2367,19 +2368,23 @@ evaluatedAtoms value =
     + decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares _ Anchor.Evaluated -> True; _ -> False) value
     + decodedAtoms "IsAttachedTo" (== Filter.Type.IsAttachedTo Anchor.Evaluated) value
 
--- How many Filter.Shares, Filter.IsAttachedTo and Filter.IsPairedWith atoms in
--- an encoding pair an anchor with a reading Parun.Engine.Filter has none for --
--- sharesAnchored's Nothing, attachedAnchored's and pairedAnchored's, which
--- Filter.matches answers False --
--- and how many it carries in all.
+-- How many Filter.Shares, Filter.IsAttachedTo, Filter.IsPairedWith and anchored
+-- Filter.HasChosenColor atoms in an encoding pair an anchor with a reading
+-- Parun.Engine.Filter has none for -- sharesAnchored's Nothing (at Color, for
+-- HasChosenColor), attachedAnchored's and pairedAnchored's, which
+-- Filter.matches answers False -- and how many it carries in all.
 unreadAnchorCounts :: Value.Value -> (Int, Int)
 unreadAnchorCounts value =
   let unread atom = case atom of
         Filter.Type.Shares trait anchor -> Maybe.isNothing (Filter.sharesAnchored trait anchor)
         Filter.Type.IsAttachedTo anchor -> Maybe.isNothing (Filter.attachedAnchored anchor)
         Filter.Type.IsPairedWith anchor -> Maybe.isNothing (Filter.pairedAnchored anchor)
+        Filter.Type.HasChosenColor anchor -> any (Maybe.isNothing . Filter.sharesAnchored Trait.Color) anchor
         _ -> False
-      count wanted = decodedAtoms "Shares" wanted value + decodedAtoms "IsAttachedTo" wanted value + decodedAtoms "IsPairedWith" wanted value
+      anchoredChoice wanted atom = case atom of
+        Filter.Type.HasChosenColor (Just _) -> wanted atom
+        _ -> False
+      count wanted = decodedAtoms "Shares" wanted value + decodedAtoms "IsAttachedTo" wanted value + decodedAtoms "IsPairedWith" wanted value + decodedAtoms "HasChosenColor" (anchoredChoice wanted) value
    in (count unread, count (const True))
 
 -- How many of those atoms this card carries in a Count's filter, a damage
@@ -3950,7 +3955,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 303.4b no card asks IsAttackingPlayer or HeldBy of a player the filter cannot read" $ do
     let offenders = fmap fst (filter (any attackedPlayerOffends . snd) pool)
     Spec.assertEqWith s "the atom names only a player its position supplies" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Bow to My Command", 1), ("Canker Abomination", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Skyshroud War Beast", 2), ("Trespasser's Curse", 1), ("Two Streams Facility", 1)]
+    assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Bow to My Command", 1), ("Call to Arms", 2), ("Canker Abomination", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Skyshroud War Beast", 2), ("Trespasser's Curse", 1), ("Two Streams Facility", 1)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, and an InSlot relation in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -4354,7 +4359,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- A pair Filter.matches has no reading for answers False wherever it sits,
   -- so it is rejected outright rather than by position. Unprinted: the card
   -- that needs such a pair adds its reading.
-  Spec.it s "no card writes a Shares, IsAttachedTo or IsPairedWith anchor the filter context carries no values for" $ do
+  Spec.it s "no card writes a Shares, IsAttachedTo, IsPairedWith or HasChosenColor anchor the filter context carries no values for" $ do
     let encodedFace = CardSpec.encodeFace
         offenders = fmap fst (filter (any unreadAnchorOffends . snd) pool)
     Spec.assertEqWith s "every anchored atom has a reading" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4378,13 +4383,16 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted Shares Owner AnyPermanent is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Owner (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
     Spec.assertEqWith s "a planted Shares CreatureType EachPermanent is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.CreatureType (Anchor.AnyObject GroupQuantifier.EachMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
     Spec.assertEqWith s "a planted Shares CreatureType EachBound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.CreatureType (Anchor.AnyObject GroupQuantifier.EachMember (AnchorPool.BoundAt slot) SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (0, 1)
-    Spec.assertEqWith s "a planted Shares Color MostCommonPermanent is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.MostCommon AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (0, 1)
-    Spec.assertEqWith s "a planted Shares Color MostCommonExiledCard is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.MostCommon AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
+    Spec.assertEqWith s "a planted Shares Color MostCommonPermanent is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject (GroupQuantifier.MostCommon Ties.TiesIncluded) AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (0, 1)
+    Spec.assertEqWith s "a planted Shares Color MostCommonExiledCard is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject (GroupQuantifier.MostCommon Ties.TiesIncluded) AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
     Spec.assertEqWith s "a planted Shares Color CommonToEachPermanent is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.CommonToEach AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (0, 1)
     Spec.assertEqWith s "a planted Shares Color CommonToEachExiledCard is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.CommonToEach AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
     Spec.assertEqWith s "a planted Shares Color LatestSpellCastThisTurn is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.LatestMember AnchorPool.SpellsCastThisTurn SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (0, 1)
     Spec.assertEqWith s "a planted Shares Color LatestPermanent is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.LatestMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
     Spec.assertEqWith s "a planted Shares Color Bound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Color (Anchor.Bound Nothing slot))))) (0, 1)
+    Spec.assertEqWith s "a planted HasChosenColor at UniquelyMostCommonPermanent is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.HasChosenColor (Just (Anchor.AnyObject (GroupQuantifier.MostCommon Ties.TiesExcluded) AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And []))))))) (0, 1)
+    Spec.assertEqWith s "a planted HasChosenColor at UniquelyMostCommonExiledCard is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.HasChosenColor (Just (Anchor.AnyObject (GroupQuantifier.MostCommon Ties.TiesExcluded) AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.Type.And []))))))) (1, 1)
+    Spec.assertEqWith s "a planted bare HasChosenColor is no anchored atom" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.HasChosenColor Nothing)))) (0, 0)
     Spec.assertEqWith s "a planted IsAttachedTo AnyPermanent is unread" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.IsAttachedTo (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And [])))))) (1, 1)
     Spec.assertEqWith s "a planted IsAttachedTo Bound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.IsAttachedTo (Anchor.Bound Nothing slot))))) (0, 1)
     Spec.assertEqWith s "a planted Shares Name Bound is read" (unreadAnchorCounts (encodedFace (plantedWith (Filter.Type.Shares Trait.Name (Anchor.Bound Nothing slot))))) (0, 1)
@@ -6458,7 +6466,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       let face = CardSpec.encodeFace (S.combinedFace printing)
       Spec.assertEqWith s (name <> " offers colorless and is accepted") (offersColorless face, colorlessOffends face) (True, False)
     intervention <- S.printingOf s registry "Angelic Intervention"
-    let doctored = Value.Array (Array.MkArray [CardSpec.encodeFace (S.combinedFace intervention), atomJson Filter.Type.HasChosenColor])
+    let doctored = Value.Array (Array.MkArray [CardSpec.encodeFace (S.combinedFace intervention), atomJson (Filter.Type.HasChosenColor Nothing)])
     Spec.assertBool s (colorlessOffends doctored) "a second reader of Angelic Intervention's choice is rejected"
   -- The rejecting direction, for both atoms: each buried under all three
   -- combinators and planted in a spell's positions, which cannot answer, then
@@ -6515,7 +6523,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         drawing f = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) Nothing Nothing)
         scrying f = Effect.Scry (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)))
     Monad.forM_
-      [ (Filter.Type.HasChosenColor, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing, hasChosenColorCounts, hasChosenColorTag),
+      [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.BasicLandType [] Nothing, hasChosenSubtypeCounts, hasChosenSubtypeTag),
         (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] Nothing, hasChosenCardTypeCounts, hasChosenCardTypeTag)
       ]

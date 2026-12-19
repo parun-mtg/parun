@@ -16,6 +16,7 @@ import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockStatus as BlockStatus
@@ -43,6 +44,7 @@ import qualified Parun.Types.ExileMark as ExileMark
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Expansion as Expansion
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
@@ -67,11 +69,13 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
+import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
+import qualified Parun.Types.Ties as Ties
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.Zone as Zone
@@ -408,8 +412,14 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      Filter.HasChosenColor
+      (Filter.HasChosenColor Nothing)
       " {\"type\":\"HasChosenColor\"} "
+  Spec.it s "HasChosenColor, at an anchor" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.HasChosenColor (Just (Anchor.AnyObject (GroupQuantifier.MostCommon Ties.TiesExcluded) AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.And []))))
+      " {\"type\":\"HasChosenColor\",\"value\":{\"type\":\"UniquelyMostCommonPermanent\",\"value\":{\"type\":\"And\",\"value\":[]}}} "
   Spec.it s "Noted" $
     Common.assertCodec
       s

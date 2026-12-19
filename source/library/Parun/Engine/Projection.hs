@@ -5122,6 +5122,19 @@ operandReads operand = case operand of
       CandidateScope.EveryCandidate -> Set.empty
       CandidateScope.SameController -> holderReads Holder.Controller
 
+-- Does an anchor read a peer projection? A group's pool and Host's object, for
+-- filterReadsPeers' Shares and HasChosenColor alike.
+anchorReadsPeers :: Anchor.Anchor nested -> Bool
+anchorReadsPeers anchor = case anchor of
+  Anchor.AnyObject {} -> True
+  Anchor.Host -> True
+  Anchor.Bound _ _ -> False
+  Anchor.Spliced _ -> False
+  Anchor.Evaluated -> False
+  Anchor.Source -> False
+  Anchor.YourCommander -> False
+  Anchor.SpentMana -> False
+
 -- Does a comparison's operand read another object's projection? Only
 -- OfEachOtherCandidate's, the other candidates'.
 operandReadsOthers :: Operand.Operand -> Bool
@@ -5268,7 +5281,7 @@ filterReads f = case f of
   -- projection at all, and CR 613.1e's layer writes the other, so an effect that
   -- recolours a creature (Painter's Servant) moves an affected set written with
   -- this atom.
-  Filter.Type.HasChosenColor -> Set.singleton Colors
+  Filter.Type.HasChosenColor anchor -> Set.singleton Colors <> foldMap filterReads (Filter.anchorFilter =<< anchor)
   -- Reads the candidate's COLOURS and SUBTYPES, HasColor's and HasSubtype's
   -- answers (and HasName's, which has no Aspect); the notes are no projection.
   Filter.Type.Noted _ -> Set.fromList [Colors, Subtypes]
@@ -5623,15 +5636,7 @@ filterReadsPeers f = case f of
   -- own come from its partial, so no PEER is projected.
   -- A group anchor reads every view of its pool (Filter.Context.battlefieldViews,
   -- graveyardViews, exiledViews, castViews), and Host the candidate's attachedToView.
-  Filter.Type.Shares _ anchor -> case anchor of
-    Anchor.AnyObject {} -> True
-    Anchor.Host -> True
-    Anchor.Bound _ _ -> False
-    Anchor.Spliced _ -> False
-    Anchor.Evaluated -> False
-    Anchor.Source -> False
-    Anchor.YourCommander -> False
-    Anchor.SpentMana -> False
+  Filter.Type.Shares _ anchor -> anchorReadsPeers anchor
   Filter.Type.HasSubtype _ -> False
   Filter.Type.ProducesColorOf _ -> False
   Filter.Type.CouldProduceTypeOf _ -> True
@@ -5674,8 +5679,8 @@ filterReadsPeers f = case f of
   Filter.Type.HasChosenName {} -> False
   -- The source's chosen colour arrives on the Context, read off Object.chosenColors
   -- rather than off a projection; the candidate's own colours come from its
-  -- partial, so no PEER is projected.
-  Filter.Type.HasChosenColor -> False
+  -- partial, so no PEER is projected, but for an anchor's, as Shares reads it.
+  Filter.Type.HasChosenColor anchor -> any anchorReadsPeers anchor
   Filter.Type.Noted _ -> False
   -- The source's chosen subtype arrives on the Context, baked onto the mana unit
   -- at production; the candidate's own subtypes come from its partial, so no PEER

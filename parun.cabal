@@ -1133,6 +1133,8 @@ library
     Parun.Codec.GraveyardOrder
     Parun.Codec.GraveyardOrderSpec
     Parun.Codec.Grouping
+    Parun.Codec.GroupQuantifier
+    Parun.Codec.GroupQuantifierSpec
     Parun.Codec.Guess
     Parun.Codec.GuessAnswer
     Parun.Codec.GuessAnswerSpec
@@ -3905,6 +3907,7 @@ library
     Parun.Types.Throw
     Parun.Types.ThrowKind
     Parun.Types.ThrowResult
+    Parun.Types.Ties
     Parun.Types.Timed
     Parun.Types.Times
     Parun.Types.TimesHappened
