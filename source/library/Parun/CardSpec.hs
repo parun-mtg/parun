@@ -709,6 +709,8 @@ vanillaFace name typeLine =
       Face.modeChooser = PlayerRelation.You,
       Face.maximumX = [],
       Face.minimumX = 0,
+      Face.definedX = Nothing,
+      Face.chosenPlayer = Nothing,
       Face.alternativeCosts = [],
       Face.costReductions = [],
       Face.enchant = [],
@@ -6913,6 +6915,7 @@ cardFilters card =
     Unframed
     ( concatMap keywordFilters (Set.toList (Face.keywordSet card))
         <> concatMap quantityFilters (Face.maximumX card)
+        <> foldMap quantityFilters (Face.definedX card)
         <> concatMap (\(Power.MkPower quantity) -> quantityFilters quantity) (Maybe.maybeToList (Face.power card))
         <> concatMap (\(Toughness.MkToughness quantity) -> quantityFilters quantity) (Maybe.maybeToList (Face.toughness card))
         <> concatMap targetSlotFilters (Face.enchant card)

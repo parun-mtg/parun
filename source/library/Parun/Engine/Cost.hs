@@ -2709,12 +2709,24 @@ variableFloor cost =
 -- ruling), read under its slot; `chosen` is the card CR 601.2b's choice named
 -- (definingCandidates), read as Binding.definingCard.
 definedX :: Maybe (SlotName.SlotName, PlayerId.PlayerId) -> Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility card ability -> GameState.GameState -> Maybe Natural.Type.Natural
-definedX player chosen pid oid ability gs =
+definedX player chosen pid oid ability gs = fmap (\defined -> definedXOf (ActivatedAbility.name ability) player chosen pid oid (DefinedX.quantity defined) gs) (ActivatedAbility.definedX ability)
+
+-- | CR 107.3c: the X a spell's own text defines (Face.definedX), read off the
+-- spell `oid` its caster `pid` is casting, `player` the one chosen before X
+-- (Face.chosenPlayer) under its slot; Nothing for an X the caster announces.
+spellDefinedX :: Maybe (SlotName.SlotName, PlayerId.PlayerId) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face card -> GameState.GameState -> Maybe Natural.Type.Natural
+spellDefinedX player pid oid face gs = fmap (\quantity -> definedXOf Nothing player Nothing pid oid quantity gs) (Face.definedX face)
+
+-- | CR 107.3c: the value `quantity` defines, read as the ability named `reader`
+-- reads it (Nothing for a spell), the chosen player under its slot and the
+-- chosen card as Binding.definingCard.
+definedXOf :: Maybe AbilityName.AbilityName -> Maybe (SlotName.SlotName, PlayerId.PlayerId) -> Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Quantity.Type.Quantity -> GameState.GameState -> Natural.Type.Natural
+definedXOf reader player chosen pid oid quantity gs =
   let named =
         Map.union
           (maybe Map.empty (Map.singleton Binding.definingCard . Set.singleton . Recipient.ToObject) chosen)
           (maybe Map.empty (\(slot, who) -> Map.singleton slot (Set.singleton (Recipient.ToPlayer who))) player)
-   in fmap (xValueIn (Projection.framedBySlots gs named (xContext (ActivatedAbility.name ability) pid oid gs)) oid gs . DefinedX.quantity) (ActivatedAbility.definedX ability)
+   in xValueIn (Projection.framedBySlots gs named (xContext reader pid oid gs)) oid gs quantity
 
 -- | CR 601.2b / 607.3: the cards the choice defining this ability's X is among
 -- (DefinedX.choice), the pile as the ability reads it, or Nothing for an X no
