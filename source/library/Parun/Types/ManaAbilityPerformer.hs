@@ -4,6 +4,7 @@ module Parun.Types.ManaAbilityPerformer where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.ClauseIndex as ClauseIndex
@@ -57,7 +58,7 @@ data ManaAbilityPerformer = MkManaAbilityPerformer
     -- controller, the clause's ordinal and gate, and the answers already
     -- recorded by ordinal (PayGate.offeredAt) -- and say whether the clause
     -- happens. Rhystic Cave's "unless any player pays {1}".
-    payGate :: ObjectId.ObjectId -> PlayerId.PlayerId -> ClauseIndex.ClauseIndex -> PayGate.PayGate -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId Bool) -> Game.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId Bool)),
+    payGate :: ObjectId.ObjectId -> PlayerId.PlayerId -> ClauseIndex.ClauseIndex -> PayGate.PayGate -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Natural)) -> Game.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Natural))),
     -- | What the payment path reaches of the resolver: CR 614.11a's queued
     -- effects, CR 706's roll (Pokey, the Scallywagg's instead of a cost's coin
     -- flip, the planar die) and CR 705.1's reflip window.

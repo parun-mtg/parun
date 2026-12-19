@@ -32,6 +32,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Loyalty as Loyalty
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -52,7 +53,6 @@ import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
 import qualified Parun.Types.ExchangeZones as ExchangeZones
-import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameEvent as GameEvent
@@ -651,7 +651,7 @@ manaProduced effect = case effect of
   -- addition: a body holding several is a shape no printing writes, "add one
   -- mana for each ..." being the ManaAddition COUNT rather than a repeated body
   -- (Parun.Types.ManaAddition).
-  Effect.ForEach (ForEach.MkForEach _ _ _ body _ _ _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList body))
+  Effect.ForEach loop -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList (Children.loopBodies loop)))
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList body))
   Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList (body <> ifAgain)))
   Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList (process <> ifHolds)))
@@ -1391,7 +1391,7 @@ movesLibraryCard effect = case effect of
   Effect.GrantCopyCast {} -> False
   -- Descended into for `manaProduced`'s reason: rule 608.2f's body runs as part
   -- of THIS effect.
-  Effect.ForEach (ForEach.MkForEach _ _ _ body _ _ _) -> any movesLibraryCard body
+  Effect.ForEach loop -> any movesLibraryCard (Children.loopBodies loop)
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _) -> any movesLibraryCard body
   Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _) -> any movesLibraryCard (body <> ifAgain)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> any movesLibraryCard (process <> ifHolds)

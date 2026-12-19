@@ -65,7 +65,7 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
     Common.assertCodec
       s
       PayGate.codec
-      manaLeak {PayGate.branch = PayBranch.IfPaid}
+      manaLeak {PayGate.branch = PayBranch.IfPaid Nothing}
       " {\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfPaid\"} "
   -- CR 118.12's mandatory limb, Standstill's, and the shared offer, Don't Make
   -- a Sound's second clause -- the two keys that are elided everywhere else.
@@ -73,7 +73,7 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
     Common.assertCodec
       s
       PayGate.codec
-      manaLeak {PayGate.branch = PayBranch.IfPaid, PayGate.obligation = PayObligation.Mandatory}
+      manaLeak {PayGate.branch = PayBranch.IfPaid Nothing, PayGate.obligation = PayObligation.Mandatory}
       " {\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfPaid\",\"obligation\":\"Mandatory\"} "
   -- CR 118.12's scaled offer: the multiplier a card writes, which is the only
   -- other key the four cases above elide. Rakshasa's Disdain's is a Count over a
@@ -120,14 +120,14 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
     Common.assertCodec
       s
       PayGate.codec
-      manaLeak {PayGate.branch = PayBranch.IfPaid, PayGate.offeredAt = Just (ClauseIndex.MkClauseIndex 0)}
+      manaLeak {PayGate.branch = PayBranch.IfPaid Nothing, PayGate.offeredAt = Just (ClauseIndex.MkClauseIndex 0)}
       " {\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfPaid\",\"offeredAt\":0} "
   -- CR 702.24a's mint: the act the source performs on each outcome.
   Spec.it s "MkPayGate, an offer whose outcomes the source performs acts by" $
     Common.assertCodec
       s
       PayGate.codec
-      manaLeak {PayGate.marks = Map.fromList [(PayBranch.IfPaid, PermanentAction.PayCumulativeUpkeep), (PayBranch.IfNotPaid, PermanentAction.DeclineCumulativeUpkeep)]}
+      manaLeak {PayGate.marks = Map.fromList [(PayBranch.IfPaid Nothing, PermanentAction.PayCumulativeUpkeep), (PayBranch.IfNotPaid, PermanentAction.DeclineCumulativeUpkeep)]}
       " {\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfNotPaid\",\"marks\":[{\"key\":\"IfPaid\",\"value\":\"PayCumulativeUpkeep\"},{\"key\":\"IfNotPaid\",\"value\":\"DeclineCumulativeUpkeep\"}]} "
   -- Unprinted: an act on the outcome where nobody paid.
   Spec.it s "an act marked on IfNonePaid is a decode error" $

@@ -285,8 +285,9 @@ regenerated context r = case r of
 -- (Dark Dabbling's "each other creature you control").
 regeneratedEach :: Target.Context -> ForEach.ForEach (Effect.Effect card Continuous.Ability) -> [Predicate.Predicate]
 regeneratedEach context f = case f of
-  ForEach.MkForEach r LoopMembers.Every slot body False Nothing Nothing
-    | [Effect.Replace (Replace.MkReplace Duration.UntilEndOfTurn Uses.Once ReplacementOrigin.Other Nothing (ReplacementEffect.DestructionR (DestructionR.MkDestructionR (Just (Filter.Type.IsBound bound)) (DestructionRewrite.Regenerate Seq.Empty))))] <- Foldable.toList body,
+  ForEach.MkForEach r LoopMembers.Every slot body False Nothing outcomes Nothing
+    | Map.null outcomes,
+      [Effect.Replace (Replace.MkReplace Duration.UntilEndOfTurn Uses.Once ReplacementOrigin.Other Nothing (ReplacementEffect.DestructionR (DestructionR.MkDestructionR (Just (Filter.Type.IsBound bound)) (DestructionRewrite.Regenerate Seq.Empty))))] <- Foldable.toList body,
       bound == slot -> do
         determiner <- [Target.All, Target.Each]
         ref <- Target.object context determiner r

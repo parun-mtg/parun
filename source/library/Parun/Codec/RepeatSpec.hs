@@ -114,7 +114,7 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
                     PayGate.grouping = PayerGrouping.Severally,
                     PayGate.cost = CostChoice.MkCostChoice (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.components = []} :| []),
                     PayGate.basis = Nothing,
-                    PayGate.branch = PayBranch.IfPaid,
+                    PayGate.branch = PayBranch.IfPaid Nothing,
                     PayGate.obligation = PayObligation.Optional,
                     PayGate.perEach = Nothing,
                     PayGate.x = Nothing,

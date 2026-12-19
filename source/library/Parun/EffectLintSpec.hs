@@ -2101,7 +2101,7 @@ effectObjectRefs effect =
         -- Shimian Specter's "You choose a nonland card from it" and Sylvan Library's
         -- "choose two cards in your hand", asked by
         -- Resolve.Common.loopMembers.
-        Effect.ForEach (ForEach.MkForEach ref _ _ _ _ _ _) -> [([CardFromAmong, CardInHand], ref)]
+        Effect.ForEach (ForEach.MkForEach ref _ _ _ _ _ _ _) -> [([CardFromAmong, CardInHand], ref)]
         Effect.ForEachNumber {} -> []
         Effect.Repeat {} -> []
         Effect.RepeatIf {} -> []
@@ -3680,7 +3680,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             VoteChoices.Words voteWords -> Set.fromList (NonEmpty.toList voteWords)
             VoteChoices.Players _ -> Set.empty
           _ -> Set.empty
-        perMember effects = foldMap (foldMap Resolve.boundSlots . ForEach.body) (loopsOf effects) <> foldMap tallied effects
+        perMember effects = foldMap (foldMap Resolve.boundSlots . Children.loopBodies) (loopsOf effects) <> foldMap tallied effects
         -- The gate's own member is in scope (Tariff's nested loop binds it,
         -- and its enclosing loop's body is that nested loop).
         offendsIn effects = any (\loop -> any (\gate -> not (Set.disjoint (Map.keysSet (Map.delete (ForEach.slot loop) (Resolve.payGateSlots gate))) (perMember effects))) (ForEach.payGate loop)) (loopsOf effects)

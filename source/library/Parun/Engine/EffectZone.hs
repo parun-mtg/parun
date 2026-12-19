@@ -22,6 +22,7 @@ module Parun.Engine.EffectZone where
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Modal as Modal
@@ -31,7 +32,6 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Effect as Effect
-import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -397,7 +397,7 @@ zonesFunctionedAgainst itself delayed effect =
         -- states, and CR 113.6m reads it. The loop's own reference names the members
         -- and is never "the object it's on", so only the body can answer at all. No
         -- card in the pool writes such a body.
-        Effect.ForEach (ForEach.MkForEach _ _ _ body _ _ _) -> foldMap (zonesFunctionedAgainst itself delayed) body
+        Effect.ForEach loop -> foldMap (zonesFunctionedAgainst itself delayed) (Children.loopBodies loop)
         Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _) -> foldMap (zonesFunctionedAgainst itself delayed) body
         Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _) -> foldMap (zonesFunctionedAgainst itself delayed) (body <> ifAgain)
         Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> foldMap (zonesFunctionedAgainst itself delayed) (process <> ifHolds)

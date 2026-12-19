@@ -1502,7 +1502,7 @@ classifiedPayment payer oid mode clause gs =
               recipient <- Set.toList recipients
               pure (toward polarity recipient)
           )
-      paying = sum (fmap (\(branch, effects) -> (if branch == PayBranch.IfPaid then 1 else -1) * worth effects) gated)
+      paying = sum (fmap (\(branch, effects) -> (case branch of PayBranch.IfPaid _ -> 1; _ -> -1) * worth effects) gated)
    in case compare paying 0 of
         GT -> Just PaymentDecision.Pays
         LT -> Just PaymentDecision.Declines

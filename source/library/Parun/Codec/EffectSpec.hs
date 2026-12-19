@@ -1296,6 +1296,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               -- at the same time.
               ForEach.individually = True,
               ForEach.payGate = Nothing,
+              ForEach.outcomes = Map.empty,
               ForEach.startingWith = Nothing
             }
       )

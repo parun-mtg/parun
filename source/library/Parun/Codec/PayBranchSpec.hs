@@ -14,8 +14,14 @@ spec s = Spec.describe s "Parun.Codec.PayBranch" $ do
     Common.assertCodec
       s
       PayBranch.codec
-      PayBranch.IfPaid
+      (PayBranch.IfPaid Nothing)
       " \"IfPaid\" "
+  Spec.it s "IfPaid naming an option" $
+    Common.assertCodec
+      s
+      PayBranch.codec
+      (PayBranch.IfPaid (Just 0))
+      " { \"IfPaid\": 0 } "
   Spec.it s "IfNotPaid" $
     Common.assertCodec
       s
@@ -28,8 +34,4 @@ spec s = Spec.describe s "Parun.Codec.PayBranch" $ do
       PayBranch.codec
       PayBranch.IfNonePaid
       " \"IfNonePaid\" "
-  -- Exhaustive where the literals above are representative: Arm.enum derives the
-  -- arm list from the type, so this is what would catch a constructor the
-  -- derivation missed or two that encode alike.
-  Spec.it s "round trips every constructor" $ Common.assertEnumCodec s PayBranch.codec
   Spec.it s "has a schema" $ Common.assertHasSchema s PayBranch.codec
