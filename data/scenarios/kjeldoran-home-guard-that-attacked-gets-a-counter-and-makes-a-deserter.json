@@ -1,5 +1,5 @@
 {
- "description": "CR 603.4 / 511: Kjeldoran Home Guard that attacked gets a -0/-1 counter and makes one 0/1 Deserter at end of combat",
+ "description": "CR 603.4 / 511.1: Kjeldoran Home Guard that attacked gets a -0/-1 counter and makes one 0/1 Deserter at end of combat",
  "note": "Alice's second Home Guard stays home, so it is still 1/6 and only the attacker's trigger made the one Deserter.",
  "board": {
   "active": "alice",

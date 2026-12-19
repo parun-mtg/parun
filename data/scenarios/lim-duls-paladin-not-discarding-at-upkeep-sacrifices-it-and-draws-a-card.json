@@ -1,5 +1,5 @@
 {
- "description": "CR 603.4 / 608.2c: Lim-Dul's Paladin's upkeep trigger, its controller declining the discard, sacrifices it and draws a card",
+ "description": "CR 603.5 / 118.12: Lim-Dul's Paladin's upkeep trigger, its controller declining the discard, sacrifices it and draws a card",
  "note": "Alice's hand holds one Grizzly Bears (kept) and her top card is Island (drawn).",
  "board": {
   "active": "alice",
