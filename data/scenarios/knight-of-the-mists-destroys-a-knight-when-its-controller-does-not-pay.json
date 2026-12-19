@@ -90,7 +90,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.7, 701.8, 701.19c: Knight of the Mists destroys target Knight, which can't be regenerated, unless its controller pays {U} when it enters",
+  "description": "CR 603.7, 701.8, 701.19: Knight of the Mists destroys target Knight, which can't be regenerated, unless its controller pays {U} when it enters",
   "note": "Declining the payment (a fourth Island was available): bob's Knight of Valor is destroyed.",
   "timeline": [
     {
