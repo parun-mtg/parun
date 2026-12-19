@@ -2244,7 +2244,14 @@ phaseOut resolving source controller legal payload = do
       declined = any (\lasting -> MoveDuration.hasHappened lasting resolving source legal controller gs) duration
       ending = duration >>= \lasting -> MoveDuration.endingOf lasting source legal controller
       named = Set.fromList (Slots.objectRefObjects legal resolving controller source gs (PhaseOut.ref payload))
-      after = if declined then gs else Phasing.phaseOutSet controller ending (PhaseOut.phasesIn payload) named gs
+      -- Time and Tide's "simultaneously, all phased-out creatures phase in":
+      -- read off the same board as `named`, so a creature phasing in here is
+      -- not also phasing out (the card's "simultaneously"), and the filter sees
+      -- each phased-out permanent through its own projection.
+      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+      viewOf = Projection.viewsOf gs
+      returning = foldMap (\f -> Phasing.returningOf (Phasing.phasedOutMatching (\oid -> Filter.matches context (viewOf oid) f) gs) gs) (PhaseOut.phasingIn payload)
+      after = if declined then gs else Phasing.phaseTogether controller ending (PhaseOut.phasesIn payload) named returning gs
       -- Out of Time's "each creature that phased out this way": the named
       -- permanents that left the battlefield for GameState.phasedOut here, so
       -- a declined phase-out counts 0.

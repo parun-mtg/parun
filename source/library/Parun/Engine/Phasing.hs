@@ -68,7 +68,10 @@
 -- GameEvent.PermanentActed per permanent that phased (PermanentAction.PhaseOut
 -- and PhaseIn), for CR 603.2's "whenever this phases out", with the board before
 -- the phasing filed for CR 603.10b's look-back
--- (Parun.Engine.Event.Record.fileBoardBefore).
+-- (Parun.Engine.Event.Record.fileBoardBefore). Effect.PhaseOut's `phasingIn`
+-- is the one effect phasing a permanent in off every schedule (Time and Tide),
+-- in the same event as its phase-out: `phaseTogether`, the turn-based action's
+-- own performer.
 --
 -- CR 702.26n's second sentence is the third thing this module maintains, and the
 -- one schedule that is not read off the untap step's own player: a permanent
@@ -165,16 +168,24 @@ import qualified Parun.Types.Zone as Zone
 -- than after. Its copiable values do not: those come off
 -- Parun.Engine.Game.lookupObject rather than off battlefield membership.
 phasingEvent :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
-phasingEvent pid gs =
-  let returning = phasingIn pid gs
-      leaving = phasingOut pid gs
-      -- Guarded so a step where nothing is due opens no event group. One where
-      -- all that is due can't phase out (`stuck`) opens an empty one, which
-      -- only skips a group number.
-      phased
-        | null returning && null leaving = gs
-        | otherwise = Event.simultaneouslyPure (\g -> recordActs PermanentAction.PhaseIn returning (foldr phaseIn (phaseOutSet pid Nothing Nothing (Set.fromList leaving) g) returning)) gs
-   in foldr Prepare.mintOnPhasedIn phased returning
+phasingEvent pid gs = phaseTogether pid Nothing Nothing (Set.fromList (phasingOut pid gs)) (phasingIn pid gs) gs
+
+-- | One phasing event: `leaving` phases out (phaseOutSet) and `returning`
+-- phases in, simultaneously. Both are read by the caller off the state BEFORE
+-- either is written, which is what keeps a permanent phasing in from phasing
+-- straight back out (phasingEvent's haddock). Shared by CR 702.26a's
+-- turn-based action and Effect.PhaseOut's `phasingIn` (Time and Tide), so the
+-- two cannot disagree about what a phasing event is. `returning` is
+-- `returningOf`'s answer.
+--
+-- Nothing returning is phaseOutSet alone, which opens a group only when
+-- something actually phases out.
+phaseTogether :: PlayerId.PlayerId -> Maybe ReturnEnding.ReturnEnding -> Maybe TapState.TapState -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
+phaseTogether fallback ending phasesIn leaving returning gs
+  | null returning = phaseOutSet fallback ending phasesIn leaving gs
+  | otherwise =
+      let phased = Event.simultaneouslyPure (\g -> recordActs PermanentAction.PhaseIn returning (foldr phaseIn (phaseOutSet fallback ending phasesIn leaving g) returning)) gs
+       in foldr Prepare.mintOnPhasedIn phased returning
 
 -- | CR 702.26b: `hosts` phase out, and -- CR 702.26g -- so does everything
 -- attached to them. The whole of "phasing out" for both of the two things that
@@ -341,17 +352,27 @@ heldBy pid oid gs = Maybe.fromMaybe pid (Projection.controllerOf oid gs)
 -- are the proofs, stored and printed, and "CR 702.26n a held orphaned row waits out the hold" in
 -- Parun.PhasingSpec the orphaned half.
 phasingIn :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-phasingIn pid gs =
-  let rows = GameState.phasedOut gs
-      due = Map.keysSet (Map.filter (\row -> row == PhasedOut.Directly pid || isOrphaned row) rows)
-      onSchedule = Set.difference due (held (Set.toList due) gs)
-      indirect = Map.keysSet (Map.filter isIndirect rows)
+phasingIn pid gs = returningOf (Map.keysSet (Map.filter (\row -> row == PhasedOut.Directly pid || isOrphaned row) (GameState.phasedOut gs))) gs
+
+-- What phases in when `due` is asked to: `due` less what an effect holds (CR
+-- 101.2, `held`), plus -- CR 702.26g -- what rides on the rest. Ascending.
+returningOf :: Set.Set ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
+returningOf due gs =
+  let onSchedule = Set.difference due (held (Set.toList due) gs)
+      indirect = Map.keysSet (Map.filter isIndirect (GameState.phasedOut gs))
    in Set.toAscList (closeOver indirect onSchedule gs)
+
+-- | The phased-out permanents an effect naming phased-out permanents reaches
+-- (CR 702.26b's "except"), Time and Tide's "all phased-out creatures": every
+-- row `matches` admits but an indirect one, which CR 702.26g says "won't phase
+-- in by itself".
+phasedOutMatching :: (ObjectId.ObjectId -> Bool) -> GameState.GameState -> Set.Set ObjectId.ObjectId
+phasedOutMatching matches gs = Set.filter matches (Map.keysSet (Map.filter (not . isIndirect) (GameState.phasedOut gs)))
 
 -- CR 101.2 / 702.26c: which of `due` an effect in force says can't phase in --
 -- a resolution's stored row (Prohibition.Phase In, Teferi, Timeless Voyager's
 -- -8) or a printed static (RestrictedAction.PhaseIn, The City on the Edge of
--- Forever's Human token). The one reader both phase-in roads ask.
+-- Forever's Human token). The one reader every phase-in road asks.
 held :: [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 held due gs = Set.union (RestrictedCreatures.prohibited (Prohibition.Phase PhaseDirection.In) due gs) (ObjectRestriction.restricted RestrictedAction.PhaseIn due gs)
 

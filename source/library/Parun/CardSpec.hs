@@ -960,7 +960,7 @@ objectRefPositions =
         ("transform", Effect.Transform (plantedRef "tr"), [plantedRef "tr"]),
         ("convert", Effect.Convert (plantedRef "cv"), [plantedRef "cv"]),
         ("meld", Effect.Meld (Meld.MkMeld (plantedRef "me") () EntryRiders.defaultValue), [plantedRef "me"]),
-        ("phase-out", Effect.PhaseOut (PhaseOut.MkPhaseOut (plantedRef "po") Nothing Nothing Nothing), [plantedRef "po"]),
+        ("phase-out", Effect.PhaseOut (PhaseOut.MkPhaseOut (plantedRef "po") Nothing Nothing Nothing Nothing), [plantedRef "po"]),
         ("turn-face-down", Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown (plantedRef "tf") FaceDownCharacteristics.defaultValue), [plantedRef "tf"]),
         ("turn-face-up", Effect.TurnFaceUp (plantedRef "tu"), [plantedRef "tu"]),
         ("remove-from-combat", Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat (plantedRef "rc") Unblocking.StayBlocked), [plantedRef "rc"]),
@@ -6376,7 +6376,7 @@ effectFilters effect = case effect of
   Effect.Convert ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Flip ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Meld (Meld.MkMeld ref card riders) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters Unframed riders) <> overFaces cardFilters card
-  Effect.PhaseOut (PhaseOut.MkPhaseOut ref _duration _slot _phasesIn) -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.PhaseOut (PhaseOut.MkPhaseOut ref _duration _slot _phasesIn phasingIn) -> frame SourceHostFramed (objectRefFilters ref) <> unframed (Maybe.maybeToList phasingIn)
   Effect.AddPhases _ -> []
   Effect.AddStep _ -> []
   Effect.EndTurn -> []
