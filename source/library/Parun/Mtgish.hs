@@ -1254,7 +1254,7 @@ clauses context actions =
         -- "[instructions] unless that player pays [cost]" (CR 118.12a).
         may : gate : rest
           | elem (Node.tag may) ["MayCost", "PlayerMayCost"],
-            Just branch <- lookup (Node.tag gate) [("If", PayBranch.IfPaid), ("Unless", PayBranch.IfNotPaid)] -> do
+            Just branch <- lookup (Node.tag gate) [("If", PayBranch.IfPaid Nothing), ("Unless", PayBranch.IfNotPaid)] -> do
               (payer, price) <- case Node.tag may of
                 "MayCost" -> fmap ((,) (PlayerRef.InSlot Oracle.Target.youSlot)) (Node.argument may)
                 _ -> do
@@ -1447,7 +1447,7 @@ effects context n =
             ObjectRef.InSlot s
               | s == Oracle.Target.selfSlot -> [shield Nothing]
               | otherwise -> [shield (Just (Filter.IsBound s))]
-            _ -> [Effect.ForEach ForEach.MkForEach {ForEach.ref = ref, ForEach.members = LoopMembers.Every, ForEach.slot = regenerated, ForEach.body = Seq.singleton (shield (Just (Filter.IsBound regenerated))), ForEach.individually = False, ForEach.payGate = Nothing, ForEach.startingWith = Nothing}]
+            _ -> [Effect.ForEach ForEach.MkForEach {ForEach.ref = ref, ForEach.members = LoopMembers.Every, ForEach.slot = regenerated, ForEach.body = Seq.singleton (shield (Just (Filter.IsBound regenerated))), ForEach.individually = False, ForEach.payGate = Nothing, ForEach.outcomes = Map.empty, ForEach.startingWith = Nothing}]
         "PutCounters" -> do
           actions <- Node.arguments n >>= traverse Node.node
           fmap concat (traverse (counters context) actions)

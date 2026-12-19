@@ -53,6 +53,7 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
             -- example states outright.
             ForEach.individually = True,
             ForEach.payGate = Nothing,
+            ForEach.outcomes = Map.empty,
             ForEach.startingWith = Nothing
           }
       )
@@ -73,6 +74,7 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
             -- from the wire.
             ForEach.individually = False,
             ForEach.payGate = Nothing,
+            ForEach.outcomes = Map.empty,
             ForEach.startingWith = Nothing
           }
       )
@@ -90,6 +92,7 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
             ForEach.body = Seq.singleton (Text.pack "mint"),
             ForEach.individually = False,
             ForEach.payGate = Nothing,
+            ForEach.outcomes = Map.empty,
             ForEach.startingWith = Nothing
           }
       )
@@ -120,6 +123,7 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
                     PayGate.offeredAt = Nothing,
                     PayGate.marks = Map.empty
                   },
+            ForEach.outcomes = Map.empty,
             ForEach.startingWith = Nothing
           }
       )
@@ -136,6 +140,7 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
             ForEach.body = Seq.singleton (Text.pack "choose"),
             ForEach.individually = False,
             ForEach.payGate = Nothing,
+            ForEach.outcomes = Map.empty,
             ForEach.startingWith = Just (PlayerRef.Relative PlayerRelation.You)
           }
       )

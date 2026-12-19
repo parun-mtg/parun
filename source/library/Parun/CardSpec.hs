@@ -451,6 +451,7 @@ import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PaidResource as PaidResource
 import qualified Parun.Types.PayAny as PayAny
+import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayToEnter as PayToEnter
 import qualified Parun.Types.PayerGrouping as PayerGrouping
@@ -992,7 +993,7 @@ objectRefPositions =
         ("make-plotted", Effect.MakePlotted (plantedRef "mp"), [plantedRef "mp"]),
         ("make-foretold", Effect.MakeForetold (MakeForetold.MkMakeForetold (plantedRef "mf") Nothing), [plantedRef "mf"]),
         ("make-warped", Effect.MakeWarped (plantedRef "mw"), [plantedRef "mw"]),
-        ("for-each", Effect.ForEach (ForEach.MkForEach (plantedRef "fe") LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Nothing), [plantedRef "fe"]),
+        ("for-each", Effect.ForEach (ForEach.MkForEach (plantedRef "fe") LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty Nothing), [plantedRef "fe"]),
         ("heal", Effect.Heal (plantedRef "he"), [plantedRef "he"]),
         ("choose-new-targets", Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (plantedRef "cnt") (PlayerRef.Relative PlayerRelation.You)), [plantedRef "cnt"]),
         ("change-targets", Effect.ChangeTargets (ChangeTargets.MkChangeTargets (plantedRef "ct") ChangeCount.One (Just (RecipientRef.Permanents (plantedRef "cto"))) CardSelection.ByChoice), [plantedRef "ct", plantedRef "cto"]),
@@ -1073,7 +1074,7 @@ playerRefPositions =
         ("flip-coin", Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCount.Coins one, FlipCoin.reading = CoinReading.Heads, FlipCoin.slot = SlotName.MkSlotName (Text.pack "fc"), FlipCoin.misses = Nothing, FlipCoin.flipper = plantedPlayer "fc", FlipCoin.each = Nothing}, [plantedPlayer "fc"]),
         ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice), [plantedPlayer "cn"]),
         ("choose-quality", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.Player (plantedPlayer "cq"))), [plantedPlayer "cq"]),
-        ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing (Just (plantedPlayer "fe-start"))), [plantedPlayer "fe-start"]),
+        ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty (Just (plantedPlayer "fe-start"))), [plantedPlayer "fe-start"]),
         ("repeat", Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (plantedPlayer "rp-chooser")) Seq.empty Nothing (Just (plantedPlayer "rp-other")) Seq.empty Nothing), [plantedPlayer "rp-chooser", plantedPlayer "rp-other"]),
         ("pay-any", Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "pa")) False (plantedPlayer "pa-payer") Nothing), [plantedPlayer "pa-payer"]),
         ("choose-number", Effect.ChooseNumber (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "number")) 0 Nothing (plantedPlayer "cn-chooser") CardSelection.ByChoice), [plantedPlayer "cn-chooser"]),
@@ -1536,7 +1537,7 @@ gateCosts = NonEmpty.toList . CostChoice.unwrap . PayGate.cost
 payGatesOf :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [PayGate.PayGate]
 payGatesOf modal =
   let loopGates effect = case effect of
-        Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> concatMap loopGates (ForEach.body loop)
+        Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> concatMap loopGates (Children.loopBodies loop)
         Effect.Repeat loop -> Maybe.maybeToList (Repeat.payGate loop) <> concatMap loopGates (Repeat.body loop <> Repeat.ifAgain loop)
         Effect.ForEachNumber loop -> Maybe.maybeToList (ForEachNumber.payGate loop) <> concatMap loopGates (ForEachNumber.body loop)
         _ -> []
@@ -2550,6 +2551,25 @@ gateMixesX =
         let xs = fmap Cost.manaHasVariable (NonEmpty.toList (CostChoice.unwrap (PayGate.cost gate)))
          in or xs && not (and xs)
    in any (any mixed . payGatesOf) . faceModals
+
+-- Does a face name the option paid (PayBranch.IfPaid's Just) anywhere but a
+-- CR 608.2f loop's per-member offer -- a clause's or an instruction's gate, or
+-- an act a gate marks?
+namesPaidOptionOutsideLoop :: Face.Face Card.Type.Card -> Bool
+namesPaidOptionOutsideLoop =
+  let named branch = case branch of
+        PayBranch.IfPaid (Just _) -> True
+        _ -> False
+      marked gate = any named (Map.keys (PayGate.marks gate))
+      loopGates effect = case effect of
+        Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> concatMap loopGates (Children.loopBodies loop)
+        Effect.Repeat loop -> concatMap loopGates (Repeat.body loop <> Repeat.ifAgain loop)
+        Effect.ForEachNumber loop -> concatMap loopGates (ForEachNumber.body loop)
+        _ -> []
+      offends modal =
+        let perMember = concatMap loopGates (Modal.allEffects modal)
+         in any (\gate -> named (PayGate.branch gate) || marked gate) (filter (\gate -> notElem gate perMember) (payGatesOf modal)) || any marked perMember
+   in any offends . faceModals
 
 -- Unprinted: a joint offer (PayerGrouping.Jointly) the team cannot split --
 -- a cost Parun.Engine.Resolve.Common.jointComponent refuses, a choice of
@@ -6537,7 +6557,7 @@ effectFilters effect = case effect of
       <> fmap ((,) Unframed) (Maybe.maybeToList (GrantPlayFromExile.increaseUnless grant))
   -- The swept ref's Filters AND the body's, the rider's shape: a nested effect
   -- list is exactly what this traversal must not stop at.
-  Effect.ForEach (ForEach.MkForEach ref _ _ body _ gate _) -> frame SourceHostFramed (objectRefFilters ref) <> concatMap effectFilters body <> concatMap payGateFilters (Maybe.maybeToList gate)
+  Effect.ForEach loop@(ForEach.MkForEach ref _ _ _ _ gate _ _) -> frame SourceHostFramed (objectRefFilters ref) <> concatMap effectFilters (Children.loopBodies loop) <> concatMap payGateFilters (Maybe.maybeToList gate)
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body gate) -> concatMap effectFilters body <> concatMap payGateFilters (Maybe.maybeToList gate)
   Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate) -> concatMap quantityFilters (Resolve.moreTimes again) <> foldMap (frame Unframed . conditionFilters) gate <> concatMap effectFilters (body <> ifAgain) <> concatMap payGateFilters (Maybe.maybeToList payGate)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> frame RepeatGateFramed (conditionFilters condition) <> concatMap effectFilters (process <> ifHolds)
@@ -7445,7 +7465,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             ObjectRef.TopOfLibrary {} -> True
             _ -> False
           _ -> False
-        holdsOne loop = any (any sequentialAction . effectWithNested) (ForEach.body loop)
+        holdsOne loop = any (any sequentialAction . effectWithNested) (Children.loopBodies loop)
         offends loop = holdsOne loop && not (ForEach.individually loop)
         offenders = filter (anyFace (any offends . loopsOf) . Printing.card) ps
     -- A guard, since a pool with no such loop at all would pass saying nothing
@@ -8149,6 +8169,19 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = face {Face.spell = (Face.spell face) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.payGate = fmap plusOne (Clause.payGate clause)}) (Mode.clauses mode)}) (Modal.modes (Face.spell face))}}
     Spec.assertBool s (not (gateMixesX face)) "Power Sink's {X} alone is accepted"
     Spec.assertBool s (gateMixesX doctored) "Power Sink's {X} or {1} is rejected"
+  -- Unprinted: a branch naming the option paid outside a CR 608.2f loop's
+  -- per-member offer, whose reading in Parun.Engine.Resolve.Effect.payOffers no
+  -- card reaches. None in MTGJSON (2026-12-19) beside Winter's Chill's loop.
+  Spec.it s "CR 118.12 no card names the option paid outside a loop's per-member offer" $ do
+    ps <- S.allPrintings s corpus
+    chill <- S.printingOf s registry "Winter's Chill"
+    erosion <- S.printingOf s registry "Erosion"
+    let face = S.combinedFace erosion
+        onlyOne gate = gate {PayGate.branch = PayBranch.IfPaid (Just 0)}
+        doctored = face {Face.triggeredAbilities = fmap (\t -> t {TriggeredAbility.modal = (TriggeredAbility.modal t) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.payGate = fmap onlyOne (Clause.payGate clause)}) (Mode.clauses mode)}) (Modal.modes (TriggeredAbility.modal t))}}) (Face.triggeredAbilities face)}
+    Spec.assertBool s (not (namesPaidOptionOutsideLoop (S.combinedFace chill))) "Winter's Chill's loop is accepted"
+    Spec.assertBool s (namesPaidOptionOutsideLoop doctored) "Erosion's gate naming {1} is rejected"
+    Spec.assertEqWith s "no option named outside a loop" (fmap (S.nameOf . Printing.card) (filter (anyFace namesPaidOptionOutsideLoop . Printing.card) ps)) []
   -- Unprinted: an ordinal on an alternative to a TRIGGERED keyword's cost
   -- ("the first echo cost you pay each turn"), which
   -- Parun.Engine.PlayerEffect.alternativeTriggerCosts never offers, the

@@ -320,7 +320,7 @@ steps context cs = case cs of
       Just g <- Clause.payGate d,
       PayGate.perEach g == Just (Quantity.InSlot (ChooseNumber.slot n)),
       PayGate.payer g == PlayerRef.InSlot Target.youSlot,
-      PayGate.branch g == PayBranch.IfPaid,
+      PayGate.branch g == PayBranch.IfPaid Nothing,
       Optionality.Mandatory <- Clause.optionality d,
       [Effect.Draw w] <- Foldable.toList (Clause.effects d),
       Draw.quantity w == Quantity.InSlot (ChooseNumber.slot n),
@@ -680,7 +680,7 @@ paid context mayYou g predicates
             Target.ForEach 1 what -> [(Text.pack " for each " <> what, Target.names a)]
             _ -> []
       case PayGate.branch g of
-        PayBranch.IfPaid -> do
+        PayBranch.IfPaid Nothing -> do
           Monad.guard (not mayYou)
           (_, person) <- Target.player context (PayGate.payer g)
           Monad.guard (person == Target.Second)

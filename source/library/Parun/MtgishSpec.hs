@@ -457,7 +457,7 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
           c <- Foldable.toList (Mode.clauses m)
           Just g <- [Clause.payGate c]
           pure (PayGate.branch g)
-    Spec.assertEq s [PayBranch.IfPaid] gates
+    Spec.assertEq s [PayBranch.IfPaid Nothing] gates
 
   -- CR 118.12a: "destroy that land unless that player pays {1} or 1 life", the
   -- player being the one the upkeep trigger names.

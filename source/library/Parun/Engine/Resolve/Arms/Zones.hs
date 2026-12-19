@@ -25,6 +25,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
+import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Decide as Decide
@@ -1123,8 +1124,8 @@ healArm resolving source controller legal ref =
               foldr (Map.adjust heal) (GameState.objects gs) (Slots.objectRefObjects legal resolving controller source gs ref)
           }
 
-forEach :: Settle.Settle -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [Recipient.Recipient]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-forEach settle applyEffectWith loopOffers runSubgame resolving source controller legal chosen (ForEach.MkForEach ref membership slot body individually gate startingWith) = do
+forEach :: Settle.Settle -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+forEach settle applyEffectWith loopOffers runSubgame resolving source controller legal chosen loop@(ForEach.MkForEach ref membership slot _ individually gate outcomes startingWith) = do
   -- CR 608.2f: WHICH members, swept ONCE from the pre-loop board and then fixed,
   -- so the body can neither shorten the batch nor add to it. Recipients rather
   -- than objects, since rule 608.2f is about "players and/or objects" and
@@ -1176,228 +1177,243 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
       -- Chancellor of the Annex's ArmDelayedTrigger, one delayed ability per
       -- opponent, each watching only its own, which no order changes.
       memberSlots = Set.insert slot (Set.insert Binding.chosenForOthers (Map.keysSet (Map.filter (Maybe.isJust . Binding.Type.perMember) (maybe Map.empty Object.bindings (Game.lookupObject resolving gs0)))))
-      bodyList = Foldable.toList body
+      bodyList = Foldable.toList (Children.loopBodies loop)
       orderObservable =
         not (all (Set.disjoint memberSlots . Map.keysSet . Slots.payGateSlots) gate)
           || not (Set.null (foldMap Slots.boundSlots bodyList))
           || not (Set.disjoint memberSlots (Map.keysSet (Slots.sequenceSlots Set.empty bodyList)))
   ordered <- Common.forEachOrder resolving startSeat (\_ -> if orderObservable then Just controller else Nothing) picked
-  let -- The slots the BODY defines, computed off the instruction rather than the
-      -- board: a body effect binds into the resolving object's live bindings and
-      -- the next body effect must see it. Restricted to those names so a target
-      -- slot cannot return under the instance name CR 700.2d renamed it from.
-      bodyDefined = foldMap Slots.boundSlots body
-      bindingsOf gs = maybe Map.empty Object.bindings (Game.lookupObject resolving gs)
-      -- What an EARLIER loop of this resolution bound for this member
-      -- (Binding.perMember), back in scope while this loop considers it: "that
-      -- player" a sentence later. Mutalith Vortex Beast's damage reads the flip
-      -- each opponent's own iteration lost. Never a name this body defines.
-      earlier = Map.filter (Maybe.isJust . Binding.Type.perMember) (Map.withoutKeys (bindingsOf gs0) bodyDefined)
-      inherited member = Map.mapMaybe (\binding -> fmap (\n -> binding {Binding.Type.amount = Just n}) (Map.lookup member =<< Binding.Type.perMember binding)) earlier
-      -- An amount is read back off `source` ahead of the resolving object
-      -- (Common.bindAmountSlot), so a member's amounts are put there as well
-      -- for its step, and the inherited ones taken back off as the loop ends.
-      onSource f gs =
-        if source == resolving
-          then gs
-          else gs {GameState.objects = Map.adjust (\o -> o {Object.bindings = f (Object.bindings o)}) source (GameState.objects gs)}
-      amountsOf = Map.mapMaybe (fmap Binding.toAmount . Binding.Type.amount)
   -- CR 118.12a per member: every offer is made before the first body runs.
-  members <- maybe (pure ordered) (loopOffers runSubgame resolving source controller slot legal ordered) gate
-  -- CR 101.4b: the body's picks are recorded for its later prompts
-  -- (Damage.choosePermanents). An outer loop's record is the one a nested
-  -- loop adds to, and only the loop that opened a record closes it.
-  opened <- State.gets (Maybe.isNothing . Scratch.loopPicks . GameState.scratch)
-  Monad.when opened (State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPicks = Just Seq.empty}}))
-  let -- The member is bound HERE, in the map handed down, never onto the
-      -- resolving object, which scopes it to this iteration. OUTERMOST, so the
-      -- loop's own name wins; `m` beats `defined`, since `m` is the CR 608.2b
-      -- re-validated map and shadowing it would skip a re-validation. A
-      -- delayed ability armed in the body captures it from that map
-      -- (Effect.ArmDelayedTrigger's arm).
-      withMember member defined m = Map.insert slot (Set.singleton member) (Map.union m defined)
-      scoped = Set.insert Binding.chosenForOthers (Set.union bodyDefined (Map.keysSet earlier))
-      -- CR 608.2e: one action's choices are all made before it is processed,
-      -- so a member's choice can be told what the loop has bound so far for
-      -- its other members (Binding.chosenForOthers): the objects, and the
-      -- players a ChoosePlayer bound (Dack Fayden, Helping Hand).
-      forOthers member made =
-        let boundBy binding = Foldable.toList (Maybe.fromMaybe Seq.empty (Binding.Type.objects binding)) <> Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Binding.Type.targets binding))
-            playersBy binding = Set.fromList (Maybe.mapMaybe Recipient.playerOf (foldMap Set.toList (Binding.Type.targets binding)))
-            otherBindings = concatMap Map.elems (Map.elems (Map.delete member made))
-            others = ListUtils.nubOrd (concatMap boundBy otherBindings)
-            otherPlayers = foldMap playersBy otherBindings
-            parts =
-              (Monad.guard (not (null others)) *> [Binding.toObjects (Seq.fromList others)])
-                <> (Monad.guard (not (Set.null otherPlayers)) *> [Binding.toPlayers otherPlayers])
-         in case parts of
-              [] -> Map.empty
-              first : rest -> Map.singleton Binding.chosenForOthers (List.foldl' Common.joinAcross first rest)
-      -- Whatever the scoped names held BEFORE the loop, to be put back at each
-      -- step's start and once at the end.
-      beforeLoop = Map.restrictKeys (bindingsOf gs0) scoped
-      -- The other half of the scoping, not tidiness: an iteration whose
-      -- MoveToZone found an empty library binds nothing, and without this its
-      -- DealDamage would read the card the PREVIOUS iteration exiled. Restoring
-      -- rather than deleting leaves the rest of the resolution its environment
-      -- for every name the loop's own accumulation (bindAcross below) does not
-      -- take back over. `mine` is what this member's own steps have bound so
-      -- far, which is all that survives from one member's step to its next.
-      rescope mine gs =
-        gs
-          { GameState.objects =
-              Map.adjust
-                (\o -> o {Object.bindings = Map.unions [mine, beforeLoop, Map.withoutKeys (Object.bindings o) scoped]})
-                resolving
-                (GameState.objects gs)
-          }
-      -- What THIS member has bound, against what the loop started from: a name
-      -- rescope restored and the body never touched is the pre-loop
-      -- environment rather than this member's product.
-      produced gs =
-        Map.differenceWith
-          (\now before -> if now == before then Nothing else Just now)
-          (Map.restrictKeys (bindingsOf gs) bodyDefined)
-          beforeLoop
-      -- An `amount` is kept member by member in `perMember`, for a later
-      -- loop's `inherited`.
-      ofMember member binding = binding {Binding.Type.perMember = fmap (Map.singleton member) (Binding.Type.amount binding)}
-      -- CR 608.2c: an instruction AFTER the loop names everything the body
-      -- produced, across every member -- Mirror Match's "exile those tokens",
-      -- ONE delayed ability over the whole batch rather than one per member.
-      -- Applied over rescope's restore, so the accumulation wins for the names
-      -- it holds and the pre-loop environment is what the rest keep.
-      bindAcross acc gs =
-        gs
-          { GameState.objects =
-              Map.adjust
-                (\o -> o {Object.bindings = Map.union acc (Object.bindings o)})
-                resolving
-                (GameState.objects gs)
-          }
-      sourceBefore = Map.restrictKeys (maybe Map.empty Object.bindings (Game.lookupObject source gs0)) (Map.keysSet earlier)
-      -- CR 608.2c: one instruction for one member, through the SAME step a
-      -- clause's own instructions run through. CR 603.12's "happened" is a
-      -- question about THIS member's instruction before, so the fold's
-      -- `previous` is kept per member. Nihiloor's "for each opponent, tap up to
-      -- one untapped creature you control. When you do, ..." is the shape: the
-      -- reflexive is that opponent's own tap, not the previous opponent's.
-      step member (made, asked) effect = do
-        let mine = Map.unions [Map.findWithDefault Map.empty member made, inherited member, forOthers member made]
-        State.modify' (onSource (Map.union (amountsOf mine)) . rescope mine)
-        answer <-
-          Common.applyClauseStep
-            resolving
-            source
-            ( \eff -> do
-                defined <- State.gets (\gs -> Map.restrictKeys (Binding.targetsOf (bindingsOf gs)) bodyDefined)
-                applyEffectWith runSubgame resolving source controller (withMember member defined legal) (withMember member defined chosen) eff
-            )
-            (Map.lookup member asked)
-            effect
-        bound <- State.gets produced
-        pure (Map.insert member bound made, Map.insert member answer asked)
-      -- CR 805.6: a pass whose order is observable (`observable`) takes the
-      -- active team's seats in the order that team likes, each seat's members
-      -- together (Event.inActiveTeamOrder): a pass making choices, and an
-      -- individually processed loop, whose APNAP order (CR 608.2f) rule 805.6
-      -- modifies alike. APNAP order only: a card naming the seat to start with
-      -- (`startingWith`) sets its own. The nonactive teams keep seat order:
-      -- docs/decisions/whether-a-nonactive-team-names-its-players-order.md.
-      overMembers observable run state
-        | observable && Maybe.isNothing startingWith = do
-            let seatOf = Common.recipientSeat gs0
-                ofSeat pid = filter ((== Just pid) . seatOf) members
-            seated <- Event.inActiveTeamOrder (\_ _ -> True) (ListUtils.nubOrd (Maybe.mapMaybe seatOf members)) (\pid state' -> Monad.foldM (flip run) state' (ofSeat pid)) state
-            Monad.foldM (flip run) seated (filter (Maybe.isNothing . seatOf) members)
-        | otherwise = Monad.foldM (flip run) state members
-      -- CR 608.2f's THIRD sentence: each member considered individually, its
-      -- whole body before the next member's, and no event shared between them.
-      -- The order is observable, so the active team names it: Hive Mind's
-      -- copies, the scenario "CR 805.6 the active team names which teammate
-      -- copies first for Hive Mind".
-      memberMajor = case startSeat of
-        Just seat -> inTurnOrder members seat (\member state -> Monad.foldM (step member) state body)
-        Nothing -> overMembers True (\member state -> Monad.foldM (step member) state body)
-      -- A walk starting with a named seat re-reads the turn order before each
-      -- member, from the seat of the member just done, so a Topsy Turvy one
-      -- member put onto the battlefield turns who is next:
-      -- docs/decisions/whether-a-round-of-thieves-auction-re-reads-the-turn-order.md.
-      -- Ties keep `members`' order, which is forEachOrder's.
-      inTurnOrder pending seat run state = case pending of
-        [] -> pure state
-        _ : _ -> do
-          gs <- State.get
-          let order = Game.turnOrderFrom seat gs
-              rank member = maybe (length order) (\pid -> Maybe.fromMaybe (length order) (List.elemIndex pid order)) (Common.recipientSeat gs member)
-              next = List.minimumBy (\a b -> compare (rank a) (rank b)) pending
-          state' <- run next state
-          seat' <- State.gets (\gs' -> Maybe.fromMaybe seat (Common.recipientSeat gs' next))
-          inTurnOrder (List.delete next pending) seat' run state'
-      -- CR 608.2e / 608.2f's second sentence: the body's actions in written
-      -- order, each one's choices made for every member and then the action
-      -- processed for every member at once, before the next action's choices.
-      -- So every event ONE action records shares one Parun.Types.EventGroup,
-      -- which is what makes CR 603.6a's "all permanents on the battlefield
-      -- (including the newcomers) are checked" reach a token a LATER member
-      -- minted, and two actions are two events. Nihiloor's ruling (2021-07-23)
-      -- is the order: a creature is chosen for each opponent, then all are
-      -- tapped at the same time. Proved by the scenario
-      -- luminate-primordial-exiles-every-target-before-anyone-gains: every
-      -- exile precedes every life gain.
-      --
-      -- A member makes all of one action's choices before the next member
-      -- makes any (CR 101.4), Liliana, Dreadhorde General's six.
-      --
-      -- Rule 608.2f's APNAP ordering holds within each pass, but for the order
-      -- an active team likes in a choice pass (overMembers).
-      --
-      -- The same unit is CR 613.7m's: what one action put onto the battlefield
-      -- entered simultaneously, so Event.together orders every arrival of the
-      -- pass at once, by the seats that control them -- not the loop's own
-      -- order, whose chooser is the resolving controller. An individually
-      -- processed loop's iterations are separate moments, and each call
-      -- settles its own.
-      --
-      -- CR 616.1 over that unit: the tokens the pass creates, across its
-      -- members' separate creations, enter at once as it ends
-      -- (Event.enteringAtOnce), so their seats order every lot's as-enters
-      -- replacements together, then join combat as their riders say
-      -- (Common.intoCombatAfterEntry), and a token that did not enter is
-      -- dropped from what the members bound.
-      actionMajor state0 =
-        Monad.foldM
-          ( \state (choices, action) -> do
-              chosenFor <- overMembers (not (null choices)) (\member state' -> Monad.foldM (step member) state' choices) state
-              let pass effect = do
-                    ((made', asked'), unentered) <- Event.enteringAtOnce settle Common.intoCombatAfterEntry (overMembers False (\member state' -> step member state' effect) chosenFor)
-                    pure (fmap (Common.withoutObjects unentered) made', asked')
-              maybe (pure chosenFor) (Event.simultaneously . Event.together . pass) action
-          )
-          state0
-          (Common.loopActions (Foldable.toList body))
-  -- A member a player picked (One, AnyNumber) is their choice for the body's
-  -- whole run, so a copy the body aims at it has its target chosen
-  -- (Common.copyStatedTargets). data/scenarios/psychic-battle's Beamsplitter
-  -- Mage case proves it.
-  --
-  -- Unprinted: an Every loop nested under a picked loop's own name, which
-  -- would need to unmark it for its body.
-  loopsBefore <- State.gets (Scratch.choosingLoops . GameState.scratch)
-  let setChoosing loops = State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.choosingLoops = loops}})
-  Monad.unless (membership == LoopMembers.Every) (setChoosing (Set.insert slot loopsBefore))
-  (made, _) <- (if individually then memberMajor else actionMajor) (Map.empty, Map.empty)
-  setChoosing loopsBefore
-  let accumulated = List.foldl' (\acc member -> Map.unionWith Common.joinAcross acc (fmap (ofMember member) (Map.findWithDefault Map.empty member made))) Map.empty members
-  State.modify' (bindAcross accumulated . rescope Map.empty . onSource (\bindings -> Map.union sourceBefore (Map.withoutKeys bindings (Map.keysSet earlier))))
-  -- CR 608.2c: an instruction after the loop names its object members as a
-  -- group, Ezuri's Predation's "those creatures" (Slots.boundSlots already
-  -- counts the name as defined). A player member stays the loop's own.
-  -- data/scenarios/ezuris-predation-pairs-each-beast-with-a-different-opponents-creature.json
-  -- proves it.
-  let memberObjects = ListUtils.nubOrd (Maybe.mapMaybe Recipient.objectOf members)
-  Monad.unless (null memberObjects) (State.modify' (Common.overHolderBindings resolving (Map.insert slot (Binding.toObjects (Seq.fromList memberObjects)))))
-  Monad.when opened (State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPicks = Nothing}}))
+  -- Each outcome's instructions then run as a loop of their own over the
+  -- members that outcome selects, `body` first (ForEach.outcomes).
+  answered <- maybe (pure []) (loopOffers runSubgame resolving source controller slot legal ordered) gate
+  let selectedBy branch = fmap fst (filter (not . Set.null . Common.branchSelects branch . snd) answered)
+      runs = case gate of
+        Nothing -> [(ordered, ForEach.body loop)]
+        Just g -> (selectedBy (PayGate.branch g), ForEach.body loop) : fmap (Bifunctor.first selectedBy) (Map.toList outcomes)
+  let runOver gsRun body members = do
+        let -- The slots the BODY defines, computed off the instruction rather than the
+            -- board: a body effect binds into the resolving object's live bindings and
+            -- the next body effect must see it. Restricted to those names so a target
+            -- slot cannot return under the instance name CR 700.2d renamed it from.
+            bodyDefined = foldMap Slots.boundSlots body
+            bindingsOf gs = maybe Map.empty Object.bindings (Game.lookupObject resolving gs)
+            -- What an EARLIER loop of this resolution bound for this member
+            -- (Binding.perMember), back in scope while this loop considers it: "that
+            -- player" a sentence later. Mutalith Vortex Beast's damage reads the flip
+            -- each opponent's own iteration lost. Never a name this body defines.
+            earlier = Map.filter (Maybe.isJust . Binding.Type.perMember) (Map.withoutKeys (bindingsOf gsRun) bodyDefined)
+            inherited member = Map.mapMaybe (\binding -> fmap (\n -> binding {Binding.Type.amount = Just n}) (Map.lookup member =<< Binding.Type.perMember binding)) earlier
+            -- An amount is read back off `source` ahead of the resolving object
+            -- (Common.bindAmountSlot), so a member's amounts are put there as well
+            -- for its step, and the inherited ones taken back off as the loop ends.
+            onSource f gs =
+              if source == resolving
+                then gs
+                else gs {GameState.objects = Map.adjust (\o -> o {Object.bindings = f (Object.bindings o)}) source (GameState.objects gs)}
+            amountsOf = Map.mapMaybe (fmap Binding.toAmount . Binding.Type.amount)
+        -- CR 101.4b: the body's picks are recorded for its later prompts
+        -- (Damage.choosePermanents). An outer loop's record is the one a nested
+        -- loop adds to, and only the loop that opened a record closes it.
+        opened <- State.gets (Maybe.isNothing . Scratch.loopPicks . GameState.scratch)
+        Monad.when opened (State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPicks = Just Seq.empty}}))
+        let -- The member is bound HERE, in the map handed down, never onto the
+            -- resolving object, which scopes it to this iteration. OUTERMOST, so the
+            -- loop's own name wins; `m` beats `defined`, since `m` is the CR 608.2b
+            -- re-validated map and shadowing it would skip a re-validation. A
+            -- delayed ability armed in the body captures it from that map
+            -- (Effect.ArmDelayedTrigger's arm).
+            withMember member defined m = Map.insert slot (Set.singleton member) (Map.union m defined)
+            scoped = Set.insert Binding.chosenForOthers (Set.union bodyDefined (Map.keysSet earlier))
+            -- CR 608.2e: one action's choices are all made before it is processed,
+            -- so a member's choice can be told what the loop has bound so far for
+            -- its other members (Binding.chosenForOthers): the objects, and the
+            -- players a ChoosePlayer bound (Dack Fayden, Helping Hand).
+            forOthers member made =
+              let boundBy binding = Foldable.toList (Maybe.fromMaybe Seq.empty (Binding.Type.objects binding)) <> Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Binding.Type.targets binding))
+                  playersBy binding = Set.fromList (Maybe.mapMaybe Recipient.playerOf (foldMap Set.toList (Binding.Type.targets binding)))
+                  otherBindings = concatMap Map.elems (Map.elems (Map.delete member made))
+                  others = ListUtils.nubOrd (concatMap boundBy otherBindings)
+                  otherPlayers = foldMap playersBy otherBindings
+                  parts =
+                    (Monad.guard (not (null others)) *> [Binding.toObjects (Seq.fromList others)])
+                      <> (Monad.guard (not (Set.null otherPlayers)) *> [Binding.toPlayers otherPlayers])
+               in case parts of
+                    [] -> Map.empty
+                    first : rest -> Map.singleton Binding.chosenForOthers (List.foldl' Common.joinAcross first rest)
+            -- Whatever the scoped names held BEFORE the loop, to be put back at each
+            -- step's start and once at the end.
+            beforeLoop = Map.restrictKeys (bindingsOf gsRun) scoped
+            -- The other half of the scoping, not tidiness: an iteration whose
+            -- MoveToZone found an empty library binds nothing, and without this its
+            -- DealDamage would read the card the PREVIOUS iteration exiled. Restoring
+            -- rather than deleting leaves the rest of the resolution its environment
+            -- for every name the loop's own accumulation (bindAcross below) does not
+            -- take back over. `mine` is what this member's own steps have bound so
+            -- far, which is all that survives from one member's step to its next.
+            rescope mine gs =
+              gs
+                { GameState.objects =
+                    Map.adjust
+                      (\o -> o {Object.bindings = Map.unions [mine, beforeLoop, Map.withoutKeys (Object.bindings o) scoped]})
+                      resolving
+                      (GameState.objects gs)
+                }
+            -- What THIS member has bound, against what the loop started from: a name
+            -- rescope restored and the body never touched is the pre-loop
+            -- environment rather than this member's product.
+            produced gs =
+              Map.differenceWith
+                (\now before -> if now == before then Nothing else Just now)
+                (Map.restrictKeys (bindingsOf gs) bodyDefined)
+                beforeLoop
+            -- An `amount` is kept member by member in `perMember`, for a later
+            -- loop's `inherited`.
+            ofMember member binding = binding {Binding.Type.perMember = fmap (Map.singleton member) (Binding.Type.amount binding)}
+            -- CR 608.2c: an instruction AFTER the loop names everything the body
+            -- produced, across every member -- Mirror Match's "exile those tokens",
+            -- ONE delayed ability over the whole batch rather than one per member.
+            -- Applied over rescope's restore, so the accumulation wins for the names
+            -- it holds and the pre-loop environment is what the rest keep.
+            bindAcross acc gs =
+              gs
+                { GameState.objects =
+                    Map.adjust
+                      (\o -> o {Object.bindings = Map.union acc (Object.bindings o)})
+                      resolving
+                      (GameState.objects gs)
+                }
+            sourceBefore = Map.restrictKeys (maybe Map.empty Object.bindings (Game.lookupObject source gsRun)) (Map.keysSet earlier)
+            -- CR 608.2c: one instruction for one member, through the SAME step a
+            -- clause's own instructions run through. CR 603.12's "happened" is a
+            -- question about THIS member's instruction before, so the fold's
+            -- `previous` is kept per member. Nihiloor's "for each opponent, tap up to
+            -- one untapped creature you control. When you do, ..." is the shape: the
+            -- reflexive is that opponent's own tap, not the previous opponent's.
+            step member (made, asked) effect = do
+              let mine = Map.unions [Map.findWithDefault Map.empty member made, inherited member, forOthers member made]
+              State.modify' (onSource (Map.union (amountsOf mine)) . rescope mine)
+              answer <-
+                Common.applyClauseStep
+                  resolving
+                  source
+                  ( \eff -> do
+                      defined <- State.gets (\gs -> Map.restrictKeys (Binding.targetsOf (bindingsOf gs)) bodyDefined)
+                      applyEffectWith runSubgame resolving source controller (withMember member defined legal) (withMember member defined chosen) eff
+                  )
+                  (Map.lookup member asked)
+                  effect
+              bound <- State.gets produced
+              pure (Map.insert member bound made, Map.insert member answer asked)
+            -- CR 805.6: a pass whose order is observable (`observable`) takes the
+            -- active team's seats in the order that team likes, each seat's members
+            -- together (Event.inActiveTeamOrder): a pass making choices, and an
+            -- individually processed loop, whose APNAP order (CR 608.2f) rule 805.6
+            -- modifies alike. APNAP order only: a card naming the seat to start with
+            -- (`startingWith`) sets its own. The nonactive teams keep seat order:
+            -- docs/decisions/whether-a-nonactive-team-names-its-players-order.md.
+            overMembers observable run state
+              | observable && Maybe.isNothing startingWith = do
+                  let seatOf = Common.recipientSeat gsRun
+                      ofSeat pid = filter ((== Just pid) . seatOf) members
+                  seated <- Event.inActiveTeamOrder (\_ _ -> True) (ListUtils.nubOrd (Maybe.mapMaybe seatOf members)) (\pid state' -> Monad.foldM (flip run) state' (ofSeat pid)) state
+                  Monad.foldM (flip run) seated (filter (Maybe.isNothing . seatOf) members)
+              | otherwise = Monad.foldM (flip run) state members
+            -- CR 608.2f's THIRD sentence: each member considered individually, its
+            -- whole body before the next member's, and no event shared between them.
+            -- The order is observable, so the active team names it: Hive Mind's
+            -- copies, the scenario "CR 805.6 the active team names which teammate
+            -- copies first for Hive Mind".
+            memberMajor = case startSeat of
+              Just seat -> inTurnOrder members seat (\member state -> Monad.foldM (step member) state body)
+              Nothing -> overMembers True (\member state -> Monad.foldM (step member) state body)
+            -- A walk starting with a named seat re-reads the turn order before each
+            -- member, from the seat of the member just done, so a Topsy Turvy one
+            -- member put onto the battlefield turns who is next:
+            -- docs/decisions/whether-a-round-of-thieves-auction-re-reads-the-turn-order.md.
+            -- Ties keep `members`' order, which is forEachOrder's.
+            inTurnOrder pending seat run state = case pending of
+              [] -> pure state
+              _ : _ -> do
+                gs <- State.get
+                let order = Game.turnOrderFrom seat gs
+                    rank member = maybe (length order) (\pid -> Maybe.fromMaybe (length order) (List.elemIndex pid order)) (Common.recipientSeat gs member)
+                    next = List.minimumBy (\a b -> compare (rank a) (rank b)) pending
+                state' <- run next state
+                seat' <- State.gets (\gs' -> Maybe.fromMaybe seat (Common.recipientSeat gs' next))
+                inTurnOrder (List.delete next pending) seat' run state'
+            -- CR 608.2e / 608.2f's second sentence: the body's actions in written
+            -- order, each one's choices made for every member and then the action
+            -- processed for every member at once, before the next action's choices.
+            -- So every event ONE action records shares one Parun.Types.EventGroup,
+            -- which is what makes CR 603.6a's "all permanents on the battlefield
+            -- (including the newcomers) are checked" reach a token a LATER member
+            -- minted, and two actions are two events. Nihiloor's ruling (2021-07-23)
+            -- is the order: a creature is chosen for each opponent, then all are
+            -- tapped at the same time. Proved by the scenario
+            -- luminate-primordial-exiles-every-target-before-anyone-gains: every
+            -- exile precedes every life gain.
+            --
+            -- A member makes all of one action's choices before the next member
+            -- makes any (CR 101.4), Liliana, Dreadhorde General's six.
+            --
+            -- Rule 608.2f's APNAP ordering holds within each pass, but for the order
+            -- an active team likes in a choice pass (overMembers).
+            --
+            -- The same unit is CR 613.7m's: what one action put onto the battlefield
+            -- entered simultaneously, so Event.together orders every arrival of the
+            -- pass at once, by the seats that control them -- not the loop's own
+            -- order, whose chooser is the resolving controller. An individually
+            -- processed loop's iterations are separate moments, and each call
+            -- settles its own.
+            --
+            -- CR 616.1 over that unit: the tokens the pass creates, across its
+            -- members' separate creations, enter at once as it ends
+            -- (Event.enteringAtOnce), so their seats order every lot's as-enters
+            -- replacements together, then join combat as their riders say
+            -- (Common.intoCombatAfterEntry), and a token that did not enter is
+            -- dropped from what the members bound.
+            actionMajor state0 =
+              Monad.foldM
+                ( \state (choices, action) -> do
+                    chosenFor <- overMembers (not (null choices)) (\member state' -> Monad.foldM (step member) state' choices) state
+                    let pass effect = do
+                          ((made', asked'), unentered) <- Event.enteringAtOnce settle Common.intoCombatAfterEntry (overMembers False (\member state' -> step member state' effect) chosenFor)
+                          pure (fmap (Common.withoutObjects unentered) made', asked')
+                    maybe (pure chosenFor) (Event.simultaneously . Event.together . pass) action
+                )
+                state0
+                (Common.loopActions (Foldable.toList body))
+        -- A member a player picked (One, AnyNumber) is their choice for the body's
+        -- whole run, so a copy the body aims at it has its target chosen
+        -- (Common.copyStatedTargets). data/scenarios/psychic-battle's Beamsplitter
+        -- Mage case proves it.
+        --
+        -- Unprinted: an Every loop nested under a picked loop's own name, which
+        -- would need to unmark it for its body.
+        loopsBefore <- State.gets (Scratch.choosingLoops . GameState.scratch)
+        let setChoosing loops = State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.choosingLoops = loops}})
+        Monad.unless (membership == LoopMembers.Every) (setChoosing (Set.insert slot loopsBefore))
+        (made, _) <- (if individually then memberMajor else actionMajor) (Map.empty, Map.empty)
+        setChoosing loopsBefore
+        let accumulated = List.foldl' (\acc member -> Map.unionWith Common.joinAcross acc (fmap (ofMember member) (Map.findWithDefault Map.empty member made))) Map.empty members
+        State.modify' (bindAcross accumulated . rescope Map.empty . onSource (\bindings -> Map.union sourceBefore (Map.withoutKeys bindings (Map.keysSet earlier))))
+        -- CR 608.2c: an instruction after the loop names its object members as a
+        -- group, Ezuri's Predation's "those creatures" (Slots.boundSlots already
+        -- counts the name as defined). A player member stays the loop's own.
+        -- data/scenarios/ezuris-predation-pairs-each-beast-with-a-different-opponents-creature.json
+        -- proves it.
+        let memberObjects = ListUtils.nubOrd (Maybe.mapMaybe Recipient.objectOf members)
+        Monad.unless (null memberObjects) (State.modify' (Common.overHolderBindings resolving (Map.insert slot (Binding.toObjects (Seq.fromList memberObjects)))))
+        Monad.when opened (State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPicks = Nothing}}))
+  Foldable.for_ (zip [0 :: Int ..] runs) $ \(i, (members, body)) -> do
+    -- Each loop reads the board it starts from, the first the one before the
+    -- offers; a later one's member name holds no group an earlier one left.
+    snapshot <-
+      if i == 0
+        then pure gs0
+        else State.modify' (Common.overHolderBindings resolving (Map.delete slot)) *> State.get
+    runOver snapshot body members
 
 -- CR 608.2f over numbers: the bound read once off the pre-loop board, and each
 -- number bound on the source (bindAmountSlot) for its iteration's body to

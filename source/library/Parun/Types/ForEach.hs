@@ -2,9 +2,11 @@
 
 module Parun.Types.ForEach where
 
+import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
@@ -94,6 +96,10 @@ data ForEach effect = MkForEach
     -- ungated loop. PayGate.offeredAt is not read here: a loop offers its own.
     -- Proved by Parun.ResolveSpec's "an offer per member" group (Cleansing).
     payGate :: Maybe PayGate.PayGate,
+    -- | CR 118.12: the bodies run, after `body`, for the members each other
+    -- outcome of `payGate`'s offer selects -- Winter's Chill's "If that player
+    -- pays only {1}". Empty is every other loop.
+    outcomes :: Map.Map PayBranch.PayBranch (Seq.Seq effect),
     -- | The player the walk over the members starts with, then on in turn
     -- order -- Thieves' Auction's "starting with you". Nothing is CR 101.4's
     -- APNAP order. Proved by the scenario "Thieves' Auction's \"starting with

@@ -2556,6 +2556,7 @@ encore cost =
               -- copies enter together (CR 603.6a).
               ForEach.individually = False,
               ForEach.payGate = Nothing,
+              ForEach.outcomes = Map.empty,
               ForEach.startingWith = Nothing
             }
       hasted =
@@ -6113,6 +6114,7 @@ myriad =
               -- 702.116a's tokens all enter at the same time (CR 603.6a).
               ForEach.individually = False,
               ForEach.payGate = Nothing,
+              ForEach.outcomes = Map.empty,
               ForEach.startingWith = Nothing
             }
       arm =
@@ -6548,7 +6550,7 @@ extort =
             PayGate.grouping = PayerGrouping.Severally,
             PayGate.cost = CostChoice.MkCostChoice (extortCost :| []),
             PayGate.basis = Nothing,
-            PayGate.branch = PayBranch.IfPaid,
+            PayGate.branch = PayBranch.IfPaid Nothing,
             PayGate.obligation = PayObligation.Optional,
             PayGate.perEach = Nothing,
             PayGate.x = Nothing,
@@ -8397,7 +8399,7 @@ recover cost =
               MoveToZone.duration = Nothing,
               MoveToZone.shuffled = False
             }
-      returned = Mint.mandatoryPaying (gate PayBranch.IfPaid Nothing) (Seq.singleton (moveTo Zone.Hand))
+      returned = Mint.mandatoryPaying (gate (PayBranch.IfPaid Nothing) Nothing) (Seq.singleton (moveTo Zone.Hand))
       exiled = Mint.mandatoryPaying (gate PayBranch.IfNotPaid (Just (ClauseIndex.MkClauseIndex 0))) (Seq.singleton (moveTo Zone.Exile))
    in Mint.triggerOf
         (TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)]))))
@@ -9422,7 +9424,7 @@ cumulativeUpkeep cost =
             PayGate.perEach = Just (Quantity.ObjectCounters CounterKind.Age),
             PayGate.x = Nothing,
             PayGate.offeredAt = Nothing,
-            PayGate.marks = Map.fromList [(PayBranch.IfPaid, PermanentAction.PayCumulativeUpkeep), (PayBranch.IfNotPaid, PermanentAction.DeclineCumulativeUpkeep)]
+            PayGate.marks = Map.fromList [(PayBranch.IfPaid Nothing, PermanentAction.PayCumulativeUpkeep), (PayBranch.IfNotPaid, PermanentAction.DeclineCumulativeUpkeep)]
           }
    in Mint.triggerOf
         Mint.yourUpkeep
@@ -9479,7 +9481,7 @@ echo (Echo.MkEcho cost definedX) =
             PayGate.perEach = Nothing,
             PayGate.x = fmap (GateX.Defined . keywordCount) definedX,
             PayGate.offeredAt = Nothing,
-            PayGate.marks = Map.singleton PayBranch.IfPaid PermanentAction.PayEcho
+            PayGate.marks = Map.singleton (PayBranch.IfPaid Nothing) PermanentAction.PayEcho
           }
       sacrifice =
         Mint.mandatoryPaying

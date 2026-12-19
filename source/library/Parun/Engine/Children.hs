@@ -3,8 +3,10 @@
 module Parun.Engine.Children where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding.Engine
@@ -1562,8 +1564,8 @@ effectChildren c effect = case effect of
   Effect.MakePlotted ref -> fmap Effect.MakePlotted (onObjectRef c ref)
   Effect.MakeForetold (MakeForetold.MkMakeForetold cards reducedBy) -> fmap (\rewritten -> Effect.MakeForetold (MakeForetold.MkMakeForetold rewritten reducedBy)) (onObjectRef c cards)
   Effect.MakeWarped ref -> fmap Effect.MakeWarped (onObjectRef c ref)
-  Effect.ForEach (ForEach.MkForEach ref members named body individually payGate startingWith) ->
-    fmap Effect.ForEach (ForEach.MkForEach <$> onObjectRef c ref <*> pure members <*> onSlot c named <*> traverse (onEffect c) body <*> pure individually <*> traverse (onPayGate c) payGate <*> traverse (onPlayer c) startingWith)
+  Effect.ForEach (ForEach.MkForEach ref members named body individually payGate outcomes startingWith) ->
+    fmap Effect.ForEach (ForEach.MkForEach <$> onObjectRef c ref <*> pure members <*> onSlot c named <*> traverse (onEffect c) body <*> pure individually <*> traverse (onPayGate c) payGate <*> traverse (traverse (onEffect c)) outcomes <*> traverse (onPlayer c) startingWith)
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo named body payGate) -> fmap Effect.ForEachNumber (ForEachNumber.MkForEachNumber <$> onQuantity c upTo <*> onSlot c named <*> traverse (onEffect c) body <*> traverse (onPayGate c) payGate)
   Effect.Repeat (Repeat.MkRepeat again body gate otherChooser ifAgain payGate) ->
     fmap Effect.Repeat (Repeat.MkRepeat <$> againChildren c again <*> traverse (onEffect c) body <*> traverse (onCondition c) gate <*> traverse (onPlayer c) otherChooser <*> traverse (onEffect c) ifAgain <*> traverse (onPayGate c) payGate)
@@ -4658,6 +4660,11 @@ payGateChildren c (PayGate.MkPayGate payer grouping (CostChoice.MkCostChoice cos
     <*> traverse (gateXChildren c) x
     <*> pure offeredAt
     <*> pure marks
+
+-- | Every instruction a CR 608.2f loop can run: its body, then each of its
+-- gate's other outcomes (Parun.Types.ForEach.outcomes).
+loopBodies :: ForEach.ForEach effect -> Seq.Seq effect
+loopBodies loop = ForEach.body loop <> Foldable.fold (ForEach.outcomes loop)
 
 -- | The quantities a gate's X reads: a defined X's value, a chosen X's cap.
 gateXQuantities :: GateX.GateX -> [Quantity.Quantity]

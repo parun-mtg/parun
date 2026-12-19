@@ -73,6 +73,7 @@ import qualified Parun.Engine.Star as Star
 import qualified Parun.Engine.Sticker as Sticker
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
@@ -166,7 +167,6 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Feasibility as Feasibility
 import qualified Parun.Types.Filter as Filter.Type
-import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.GainControl as GainControl
@@ -592,7 +592,7 @@ loopActions effects = case span choosesOnly effects of
 -- inner loop is the second, its offer and its pick of what goes unpaid.
 choosesOnly :: Effect.Effect card ability -> Bool
 choosesOnly effect = case effect of
-  Effect.ForEach loop -> all choosesOnly (ForEach.body loop)
+  Effect.ForEach loop -> all choosesOnly (Children.loopBodies loop)
   _ -> choiceAhead effect
 
 -- CR 603.12: record that an instruction did fewer than the number it named.
@@ -5631,12 +5631,20 @@ announcedOnly = maybe id (\winners -> filter (\x -> Set.member x winners))
 -- Which players a CR 118.12 branch selects from the offer's answers, off the
 -- classification a card states -- never off what the payment DID. IfPaid and
 -- IfNotPaid are per player; IfNonePaid is one answer for the table, selecting
--- every offered player when none paid and nobody when any did.
-branchSelects :: PayBranch.PayBranch -> Map.Map PlayerId.PlayerId Bool -> Set.Set PlayerId.PlayerId
+-- every offered player when none paid and nobody when any did. An answer is the
+-- position of the option the player paid (payGateOption), Nothing when they did
+-- not pay.
+branchSelects :: PayBranch.PayBranch -> Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural) -> Set.Set PlayerId.PlayerId
 branchSelects branch asked = case branch of
-  PayBranch.IfPaid -> Map.keysSet (Map.filter id asked)
-  PayBranch.IfNotPaid -> Map.keysSet (Map.filter not asked)
-  PayBranch.IfNonePaid -> if or asked then Set.empty else Map.keysSet asked
+  PayBranch.IfPaid option -> Map.keysSet (Map.filter (\paid -> Maybe.isJust paid && all (\o -> paid == Just o) option) asked)
+  PayBranch.IfNotPaid -> Map.keysSet (Map.filter Maybe.isNothing asked)
+  PayBranch.IfNonePaid -> if any Maybe.isJust asked then Set.empty else Map.keysSet asked
+
+-- CR 118.12: the position, in the gate's printed order (`options`, gateCostOf's),
+-- of the option a payer paid. Two printed options costing the same are one
+-- answer, the first.
+payGateOption :: NonEmpty.NonEmpty (Cost.Type.Cost Keyword.Type.Keyword) -> Cost.Type.Cost Keyword.Type.Keyword -> Natural.Type.Natural
+payGateOption options cost = maybe 0 Int.toNaturalSaturating (List.elemIndex cost (NonEmpty.toList options))
 
 -- CR 101.4b: an answer as a later payer is told it, off payGatePaidBy's record
 -- -- Paid exactly when the payment went through, so a payer who could not pay

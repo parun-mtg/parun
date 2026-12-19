@@ -2028,7 +2028,7 @@ performManaAbility runSubgame =
 -- Binding.gatePlayers: there is no ability object to bind them on, and no mana
 -- ability prints a "they" (MTGJSON's dump of 2026-08-23: Rhystic Cave is the one
 -- mana ability with a resolution cost).
-performManaPayGate :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> ClauseIndex.ClauseIndex -> PayGate.PayGate -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId Bool) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId Bool))
+performManaPayGate :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> ClauseIndex.ClauseIndex -> PayGate.PayGate -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)))
 performManaPayGate runSubgame source controller cIdx gate answers = do
   let offerAt = Maybe.fromMaybe cIdx (PayGate.offeredAt gate)
   asked <- maybe (payGatePaid runSubgame source source controller (PayOffer.AtClause (ModeIndex.MkModeIndex 0) cIdx) Map.empty Nothing Set.empty gate) pure (Map.lookup offerAt answers)
@@ -2367,7 +2367,7 @@ applyLoopBody runSubgame resolving source controller legal chosen bodyDefined bo
 -- as a team: jointOffer settles it into each sharer's own mandatory share, and
 -- those shares are paid as above. Every player named still playing answers
 -- the team's answer.
-payGatePaid :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> PayGate.PayGate -> Game.Type.Game (Map.Map PlayerId.PlayerId Bool)
+payGatePaid :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> PayGate.PayGate -> Game.Type.Game (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))
 payGatePaid runSubgame resolving source controller offer legal announced committed gate =
   let mandatory g = g {PayGate.obligation = PayObligation.Mandatory}
    in caused resolving source controller $ do
@@ -2383,13 +2383,13 @@ payGatePaid runSubgame resolving source controller offer legal announced committ
             let team = filter (\x -> elem x (Game.stillPlaying gs)) named
             shares <- jointOffer resolving source controller offer legal committed gate team
             paid <- maybe (pure Map.empty) (payOffers runSubgame resolving source controller offer legal gate) shares
-            let together = Maybe.isJust shares && and paid
-            pure (Map.fromList (fmap (\payer -> (payer, False)) named <> fmap (\payer -> (payer, together)) team))
+            let together = Maybe.isJust shares && all Maybe.isJust paid
+            pure (Map.fromList (fmap (\payer -> (payer, Nothing)) named <> fmap (\payer -> (payer, if together then Just (Maybe.fromMaybe 0 (Monad.join (Map.lookup payer paid))) else Nothing)) team))
 
 -- payGatePaid's offers made, each payer with the gate offered to them, in the
 -- order given (CR 101.4's APNAP order); `gate` is the offer as printed, whose
 -- PayGate.marks the source performs once anybody pays.
-payOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayGate.PayGate -> [(PlayerId.PlayerId, PayGate.PayGate)] -> Game.Type.Game (Map.Map PlayerId.PlayerId Bool)
+payOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayGate.PayGate -> [(PlayerId.PlayerId, PayGate.PayGate)] -> Game.Type.Game (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))
 payOffers runSubgame resolving source controller offer legal gate offers = do
   gs <- State.get
   let offerTo payer = Maybe.fromMaybe gate (List.lookup payer offers)
@@ -2415,14 +2415,24 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
         (settle, unused) <- Replay.replayingRest answers (payGateCostThen runSubgame taken slots (Common.gateSubject (offerTo payer)) payer source cost)
         pure (payer, paid, Replay.replaying unused settle)
   let together = if length (Seq.filter (Maybe.isJust . snd . snd) rehearsed) > 1 then Event.simultaneously else id
+  -- Each payer's answer carries the option the payment was made with
+  -- (Common.payGateOption), against the options the rehearsal offered.
+  --
+  -- Unprinted: a branch or mark naming that option here, off a loop's
+  -- per-member offer; Parun.CardSpec's "CR 118.12 no card names the option
+  -- paid outside a loop's per-member offer" keeps it out of card data.
+  let optionOf payer attempts = case Seq.viewr attempts of
+        _ :> (_, cost, _) -> Common.payGateOption (snd (Common.gateCostOf resolving source controller legal (offerTo payer) gs)) cost
+        Seq.EmptyR -> 0
   answered <-
     together . Monad.forM settles $ \(payer, paid, settle) -> do
       replayed <- settle
-      asked <- case (paid, replayed) of
-        (Just _, Nothing) -> fmap snd (rehearse (Seq.takeWhileL ((/= payer) . fst) rehearsed) payer)
-        _ -> pure replayed
-      pure (payer, asked)
-  let paid = foldr Binding.mergePaid Map.empty (Maybe.mapMaybe snd (Foldable.toList answered))
+      let lastTried = maybe Seq.empty fst (List.lookup payer (Foldable.toList rehearsed))
+      (asked, option) <- case (paid, replayed) of
+        (Just _, Nothing) -> fmap (\(attempts, again) -> (again, optionOf payer attempts)) (rehearse (Seq.takeWhileL ((/= payer) . fst) rehearsed) payer)
+        _ -> pure (replayed, optionOf payer lastTried)
+      pure (payer, asked, option)
+  let paid = foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (\(_, bound, _) -> bound) (Foldable.toList answered))
   State.modify' (Common.foldPaid resolving paid)
   -- PayGate.marks: the source performs each outcome's act. IfPaid once anybody
   -- has paid (CR 702.30a's echo cost, Shah of Naar Isle), carrying the mana
@@ -2434,16 +2444,16 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
   --
   -- Unprinted: an act on IfNonePaid, recorded nowhere; Parun.Codec.PayGate
   -- rejects it.
-  let payers = fmap fst (filter (Maybe.isJust . snd) (Foldable.toList answered))
-      decliners = fmap fst (filter (Maybe.isNothing . snd) (Foldable.toList answered))
+  let outcomes = Map.fromList (fmap (\(payer, bound, option) -> (payer, option <$ bound)) (Foldable.toList answered))
       selected branch = case branch of
-        PayBranch.IfPaid -> payers
-        PayBranch.IfNotPaid -> decliners
         PayBranch.IfNonePaid -> []
-      spentOn branch = if branch == PayBranch.IfPaid then Binding.Type.mana =<< Map.lookup Binding.paidMana paid else Nothing
+        _ -> filter (\payer -> Set.member payer (Common.branchSelects branch outcomes)) (fmap (\(payer, _, _) -> payer) (Foldable.toList answered))
+      spentOn branch = case branch of
+        PayBranch.IfPaid _ -> Binding.Type.mana =<< Map.lookup Binding.paidMana paid
+        _ -> Nothing
   Foldable.for_ (Map.toAscList (PayGate.marks gate)) $ \(branch, action) ->
     Monad.unless (null (selected branch)) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (spentOn branch) (selected branch)))))
-  pure (Map.fromList (fmap (Bifunctor.second Maybe.isJust) (Foldable.toList answered)))
+  pure outcomes
 
 -- CR 805.2 / 118.12: a Jointly gate's one offer to `team`, the players it
 -- names still playing, in APNAP order, as each sharer's mandatory share of the
@@ -2566,22 +2576,22 @@ jointOffer resolving source controller offer legal committed gate team = do
 -- Unprinted: a loop over numbers whose gate reads the loop's number, which no
 -- offer binds; Parun.EffectLintSpec's "no pay-gated ForEachNumber's gate reads
 -- its number" keeps it out of card data.
-memberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [Recipient.Recipient]
+memberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))]
 memberOffers runSubgame resolving source controller slot legal =
   loopOffers runSubgame resolving source controller PayOffer.ForMember (\member -> Map.insert slot (Set.singleton member) legal)
 
 numberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game [Natural.Type.Natural]
-numberOffers runSubgame resolving source controller legal =
-  loopOffers runSubgame resolving source controller PayOffer.ForNumber (const legal)
+numberOffers runSubgame resolving source controller legal numbers gate =
+  fmap (fmap fst . filter (not . Set.null . Common.branchSelects (PayGate.branch gate) . snd)) (loopOffers runSubgame resolving source controller PayOffer.ForNumber (const legal) numbers gate)
 
--- The members whose offers' branch selects anybody, each member's offer made
--- under the map `legalFor` gives it.
+-- Each member with its offer's answers (Common.branchSelects' reading), the
+-- offer made under the map `legalFor` gives it.
 --
 -- Unprinted: a gate reading what an earlier loop bound for the member
 -- (Binding.perMember), which the offer does not put in scope;
 -- Parun.EffectLintSpec's "no pay-gated ForEach's gate reads an earlier
 -- loop's per-member amount" keeps it out of card data.
-loopOffers :: (Eq member) => Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> (member -> PayOffer.PayOffer) -> (member -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)) -> [member] -> PayGate.PayGate -> Game.Type.Game [member]
+loopOffers :: (Eq member) => Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> (member -> PayOffer.PayOffer) -> (member -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)) -> [member] -> PayGate.PayGate -> Game.Type.Game [(member, Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))]
 loopOffers runSubgame resolving source controller offerOf legalFor members gate = do
   gs <- State.get
   let payersOf member = Common.apnapDecidersOf (PayGate.payer gate) (legalFor member) resolving source controller gs
@@ -2639,10 +2649,11 @@ loopOffers runSubgame resolving source controller offerOf legalFor members gate 
   asked <- Monad.foldM (\acc (payer, member) -> fmap (acc |>) (agreeOne acc payer member)) Seq.empty offers
   (paid, answered) <- Monad.foldM payFor (Map.empty, asked) order
   State.modify' (Common.foldPaid resolving (foldr Binding.mergePaid Map.empty paid))
-  let askedAbout member =
+  let optionsFor member = snd (Common.gateCostOf resolving source controller (legalFor member) gate gs)
+      askedAbout member =
         Map.fromList
-          (fmap (\(p, _, taken) -> (p, Maybe.isJust taken && Map.member p paid)) (filter (\(_, m, _) -> m == member) (Foldable.toList answered)))
-  pure (filter (not . Set.null . Common.branchSelects (PayGate.branch gate) . askedAbout) members)
+          (fmap (\(p, _, taken) -> (p, if Map.member p paid then fmap (Common.payGateOption (optionsFor member) . snd) taken else Nothing)) (filter (\(_, m, _) -> m == member) (Foldable.toList answered)))
+  pure (fmap (\member -> (member, askedAbout member)) members)
 
 -- One player's answer to one gate. The cost is the PRINTED one with CR 107.3's X
 -- resolved (`announcedXOn`, or PayGate.x's chosen value) and then multiplied by the gate's "for each"

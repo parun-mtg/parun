@@ -2,6 +2,8 @@
 
 module Parun.Types.PayBranch where
 
+import qualified Numeric.Natural as Natural
+
 -- | CR 118.12's two halves: which side of "[Do something]. If [a player] [does,
 -- doesn't, or can't], [effect]" a clause's instructions are.
 --
@@ -29,8 +31,10 @@ module Parun.Types.PayBranch where
 -- after the payment: Wandering Archaic's "If they don't, you may copy".
 data PayBranch
   = -- | The instructions run when the cost WAS paid -- CR 118.12's "if [a
-    -- player] does".
-    IfPaid
+    -- player] does" -- with the option at this position of
+    -- Parun.Types.PayGate.cost's printed order, or any option when Nothing:
+    -- Winter's Chill's "if that player pays only {1}".
+    IfPaid (Maybe Natural.Natural)
   | -- | The instructions run when the cost was NOT paid, which covers both of
     -- the rule's other answers at once: declined, and unpayable (CR 118.3).
     --
@@ -43,4 +47,4 @@ data PayBranch
     -- rewriting of Rhystic Tutor's "unless any player pays {2}". Every named
     -- player is still offered the cost in CR 101.4's APNAP order.
     IfNonePaid
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Eq, Ord, Show)
