@@ -37,6 +37,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -110,11 +111,16 @@ costsOn blocker blocked gs =
               generic n = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic (Integer.toNaturalSaturating n)])) []
            in Maybe.maybeToList (fmap generic (Quantity.evaluate (Projection.fullView gs) context gs source quantity))
       -- CR 509.1b: "can't block [these] creatures unless", so the cost is owed
-      -- only for a block of an attacker the filter names.
+      -- only for a block of an attacker the filter names, read from the blocker
+      -- or, CR 109.5, from the cost's own source (Heat Wave's "you control").
       blockerContext = Projection.pairwiseContext gs blocker
-      taxes bc = case BlockCost.attackers bc of
+      taxes you source bc = case BlockCost.attackers bc of
         Nothing -> True
-        Just wanted -> any (\attacker -> Filter.matches blockerContext (Projection.viewOfObject attacker gs) wanted) (Set.toList blocked)
+        Just wanted ->
+          let context = case BlockCost.frame bc of
+                PairwiseFrame.Counterpart -> blockerContext
+                PairwiseFrame.Source -> Projection.sourceContext gs you source
+           in any (\attacker -> Filter.matches context (Projection.viewOfObject attacker gs) wanted) (Set.toList blocked)
       -- CR 611.3a: an "as long as" is asked live, once per cost, with CR
       -- 109.5's "you" the cost's own.
       inForce you source bc = case BlockCost.while bc of
@@ -131,7 +137,7 @@ costsOn blocker blocked gs =
       -- its permanent's controller.
       fromCostAs you source bc =
         if inForce you source bc
-          && taxes bc
+          && taxes you source bc
           && Projection.affectsFramed (\context -> context {Filter.perspective = you}) grants (Projection.fullViewGiven Map.empty grants gs) source blocker (BlockCost.subject bc) view gs
           then fmap ((,) source) (shareOf you source bc)
           else []
