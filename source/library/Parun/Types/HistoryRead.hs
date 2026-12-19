@@ -68,6 +68,8 @@ data HistoryRead
     PlanarRolls
   | -- | Planeswalks (CR 901.11).
     Planeswalks
+  | -- | Permanents that regenerated (CR 701.19a).
+    Regenerations
   | -- | Abilities that resolved (CR 608.2).
     Resolutions
   | -- | Permanents sacrificed (CR 701.21a).

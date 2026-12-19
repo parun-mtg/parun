@@ -1214,6 +1214,7 @@ quantityNames asking x =
           Happening.BecameTapped -> HistoryRead.Taps
           Happening.Attacked -> HistoryRead.Attacks
           Happening.Mutated -> HistoryRead.PermanentActs PermanentAction.Mutate
+          Happening.Regenerated -> HistoryRead.Regenerations
           Happening.ToAbility AbilityAct.Activated -> HistoryRead.Activations
           Happening.ToAbility AbilityAct.Resolved -> HistoryRead.Resolutions
         Quantity.ActivationsThisTurn _ -> history asking HistoryRead.Activations

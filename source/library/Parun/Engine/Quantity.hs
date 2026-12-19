@@ -1179,13 +1179,14 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.SpellsCast tally -> case yoursOf historyPlayersOf (SpellTally.player tally) of
           Just pids -> Just (toInteger (sum (fmap (\pid -> Map.findWithDefault 0 pid (Game.castsPerPlayer (Game.turnLog (SpellTally.turn tally) (Filter.perspective context) gs))) pids)))
           _ -> Nothing
-        -- CR 701.26a's taps, CR 508.1a's declarations and CR 702.140d's mutations
-        -- counted off the log of the turns named (Game.turnLog), WasBlockedThisTurn's
+        -- CR 701.26a's taps, CR 508.1a's declarations, CR 702.140d's mutations and
+        -- CR 701.19a's regenerations counted off the log of the turns named (Game.turnLog), WasBlockedThisTurn's
         -- look-back. Keyed by id, so CR 400.7's new object starts again at 0, and a
         -- merged permanent, the object it was (CR 731.2c), keeps its count.
         Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.BecameTapped which) -> fmap (Game.timesIn (Game.turnLog which (Filter.perspective context) gs) Game.tappedOf) mOid
         Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Attacked which) -> fmap (Game.timesIn (Game.turnLog which (Filter.perspective context) gs) Game.declaredAttackerOf) mOid
         Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Mutated which) -> fmap (Game.timesIn (Game.turnLog which (Filter.perspective context) gs) Game.mutatedOf) mOid
+        Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Regenerated which) -> fmap (Game.timesIn (Game.turnLog which (Filter.perspective context) gs) Game.regeneratedOf) mOid
         -- CR 608.2n / 608.2i: how many times the ability this evaluation is aimed at
         -- has resolved during the turns named, activated or triggered, folded off
         -- their log (Game.turnLog).

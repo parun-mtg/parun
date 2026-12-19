@@ -16,4 +16,7 @@ data Happening
     Attacked
   | -- | CR 702.140d: a mutating creature spell merged with it.
     Mutated
+  | -- | CR 701.19a: it regenerated, a regeneration shield replacing its
+    -- destruction.
+    Regenerated
   deriving (Eq, Ord, Show)

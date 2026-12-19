@@ -19,5 +19,7 @@ spec s = Spec.describe s "Parun.Codec.Happening" $ do
     Common.assertCodec s Happening.codec Happening.Attacked " {\"type\":\"Attacked\"} "
   Spec.it s "Mutated" $
     Common.assertCodec s Happening.codec Happening.Mutated " {\"type\":\"Mutated\"} "
+  Spec.it s "Regenerated" $
+    Common.assertCodec s Happening.codec Happening.Regenerated " {\"type\":\"Regenerated\"} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s Happening.codec

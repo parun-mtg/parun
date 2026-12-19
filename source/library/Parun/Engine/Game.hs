@@ -128,6 +128,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.SideDeck as SideDeck
@@ -5285,6 +5286,12 @@ tappedOf event = case event of
 mutatedOf :: GameEvent.GameEvent -> Maybe ObjectId.ObjectId
 mutatedOf event = case event of
   GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Mutate oid _ _ _) -> Just oid
+  _ -> Nothing
+
+-- The permanent an event records regenerating (CR 701.19a).
+regeneratedOf :: GameEvent.GameEvent -> Maybe ObjectId.ObjectId
+regeneratedOf event = case event of
+  GameEvent.Regenerated r -> Just (Regenerated.permanent r)
   _ -> Nothing
 
 -- The creature an event records being declared as an attacker (CR 508.1a).
