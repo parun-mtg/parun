@@ -126,6 +126,7 @@ import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TextWord as TextWord
+import qualified Parun.Types.Ties as Ties
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -2095,8 +2096,8 @@ data Context = MkContext
     -- protected player once she steals its source in response" proves it.
     aimingController :: Maybe (Maybe PlayerId.PlayerId),
     -- CR 105.2: the colours the SOURCE chose as it entered (CR 614.1c), for the
-    -- atom that asks whether a candidate wears one (HasChosenColor, Gauntlet of
-    -- Power) and the quantity that counts them (Quantity.ChosenColorsItIs). CR 607.2d links the choosing ability to every ability printed
+    -- atom that asks whether a candidate or an anchor wears one (HasChosenColor,
+    -- Gauntlet of Power) and the quantity that counts them (Quantity.ChosenColorsItIs). CR 607.2d links the choosing ability to every ability printed
     -- beside it that names "the chosen color", so every position framed by its
     -- source fills it: Parun.Engine.SourceContext fills every choice at once
     -- (Caged Sun's affected set, Pentarch Paladin's target slot, Kindred
@@ -2641,9 +2642,9 @@ heldBy holder view = case holder of
 -- of its own, but for one posture below.
 --
 -- Unprinted: a pair the Context carries no anchored values for, answered
--- Nothing. Parun.FilterPositionLintSpec's "no card writes a Shares or
--- IsAttachedTo anchor the filter context carries no values for" keeps it out
--- of card data.
+-- Nothing. Parun.FilterPositionLintSpec's "no card writes a Shares,
+-- IsAttachedTo, IsPairedWith or HasChosenColor anchor the filter context
+-- carries no values for" keeps it out of card data.
 sharesAnchored :: Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Type.Keyword) -> Maybe (Context -> View -> Bool)
 sharesAnchored trait anchor =
   let meets a b = not (Set.disjoint a b)
@@ -2733,7 +2734,8 @@ sharesAnchored trait anchor =
         -- way", whose cost binds two); the scenarios named for it prove it.
         -- MostCommon asks whether the candidate holds a value as many admitted
         -- members hold as hold any value; the scenarios named for Heroic Defiance
-        -- and Barrin's Unmaking prove it. CommonToEach asks whether the candidate
+        -- and Barrin's Unmaking prove it, and those named for Call to Arms that a
+        -- tie leaves no such value where ties are excluded. CommonToEach asks whether the candidate
         -- holds a value every admitted member holds, False over an empty group;
         -- the scenario named for Common Cause proves it. LatestMember asks it of
         -- the last admitted member in pool order, False over an empty group (Mana
@@ -2758,8 +2760,8 @@ sharesAnchored trait anchor =
                 (GroupQuantifier.AnyMember, _) -> Just (\admits view -> any (\member -> admits member && meets (traitOf view) (traitOf member)))
                 (GroupQuantifier.EachMember, AnchorPool.BoundAt _) -> Just (\admits view members -> let admitted = Seq.filter admits members in not (null admitted) && all (meets (traitOf view) . traitOf) admitted)
                 (GroupQuantifier.EachMember, _) -> Nothing
-                (GroupQuantifier.MostCommon, AnchorPool.Permanents) -> Just (\admits view -> meets (traitOf view) . mostCommon . Map.unionsWith (+) . fmap (Map.fromSet (const (1 :: Int)) . traitOf) . Foldable.toList . Seq.filter admits)
-                (GroupQuantifier.MostCommon, _) -> Nothing
+                (GroupQuantifier.MostCommon ties, AnchorPool.Permanents) -> Just (\admits view -> meets (traitOf view) . mostCommon ties . Map.unionsWith (+) . fmap (Map.fromSet (const (1 :: Int)) . traitOf) . Foldable.toList . Seq.filter admits)
+                (GroupQuantifier.MostCommon _, _) -> Nothing
                 (GroupQuantifier.CommonToEach, AnchorPool.Permanents) ->
                   Just
                     ( \admits view members -> case Foldable.toList (Seq.filter admits members) of
@@ -2774,13 +2776,18 @@ sharesAnchored trait anchor =
                         _ Seq.:> latest -> meets (traitOf view) (traitOf latest)
                     )
                 (GroupQuantifier.LatestMember, _) -> Nothing
-              -- Each value as many admitted members hold as hold any value. A value no
-              -- member holds is no candidate: with none held, all five colours tie at
-              -- zero, but only a candidate holding none of them can then be asked.
-              mostCommon :: Map.Map value Int -> Set.Set value
-              mostCommon counts = case Map.elems counts of
-                [] -> Set.empty
-                tallies -> Map.keysSet (Map.filter (== maximum tallies) counts)
+              -- Each value as many admitted members hold as hold any value, and none
+              -- where ties are excluded and two such values tie. A value no member
+              -- holds is no candidate: with none held, all five colours tie at zero,
+              -- but only a candidate holding none of them can then be asked.
+              mostCommon :: Ties.Ties -> Map.Map value Int -> Set.Set value
+              mostCommon ties counts =
+                let leaders = case Map.elems counts of
+                      [] -> Set.empty
+                      tallies -> Map.keysSet (Map.filter (== maximum tallies) counts)
+                 in case ties of
+                      Ties.TiesIncluded -> leaders
+                      Ties.TiesExcluded -> if Set.size leaders == 1 then leaders else Set.empty
               admittedBy context view permanent = eligible view permanent && matches context permanent group
               peerShares traitOf = fmap (\quantified context view -> quantified (admittedBy context view) view (pooled context)) (sweep traitOf)
               eligible view permanent = case inclusion of
@@ -3294,7 +3301,10 @@ matches context view predicate = case predicate of
   -- CR 607.2d's link is compared against, so Painter's Servant's blue reaches this
   -- as readily as a printed cost does. A source that has chosen none matches
   -- nothing.
-  Filter.HasChosenColor -> not (Set.disjoint (sourceChosenColors context) (colors view))
+  Filter.HasChosenColor Nothing -> not (Set.disjoint (sourceChosenColors context) (colors view))
+  -- CR 105.2: Shares Color with the chosen colours standing in for the
+  -- candidate's (Call to Arms). The scenarios named for Call to Arms prove it.
+  Filter.HasChosenColor (Just anchor) -> maybe False (\shared -> shared context view {colors = sourceChosenColors context}) (sharesAnchored Trait.Color anchor)
   -- CR 905.2b: each note recast as the atom asking after its kind, so a noted
   -- name is HasName's membership and a noted creature type HasSubtype's; a
   -- number or a player names nothing a candidate has. No perspective, no notes.
@@ -4191,9 +4201,12 @@ bakeRelations related predicate = case predicate of
 -- holds, so a class stored past its resolution keeps the colour its source
 -- chose as it resolved (Skrelv, Defector Mite). The empty Or where none was.
 -- bakeBound's descent, and its reason for not entering a keyword.
+--
+-- Unprinted: an anchored HasChosenColor in a stored class, which no Filter atom
+-- could bake it to; it is left reading the source.
 bakeChosenColors :: Set.Set Color.Color -> Filter.Filter Keyword.Type.Keyword -> Filter.Filter Keyword.Type.Keyword
 bakeChosenColors chosen predicate = case predicate of
-  Filter.HasChosenColor -> Filter.Or (fmap Filter.HasColor (Set.toList chosen))
+  Filter.HasChosenColor Nothing -> Filter.Or (fmap Filter.HasColor (Set.toList chosen))
   _ -> Identity.runIdentity (Children.filterChildren (Children.descending (Identity.Identity . bakeChosenColors chosen)) predicate)
 
 -- CR 601.2h / 609.7b: every Shares Color SpentMana named outright as the
@@ -4336,7 +4349,7 @@ manaValueThresholds predicate = case predicate of
   Filter.CouldBeTargetedBy _ -> []
   Filter.ControllerRelatesToBound {} -> []
   Filter.HasChosenName {} -> []
-  Filter.HasChosenColor -> []
+  Filter.HasChosenColor anchor -> foldMap manaValueThresholds (anchorFilter =<< anchor)
   Filter.Noted _ -> []
   Filter.HasChosenSubtype _ -> []
   Filter.HasChosenCardType _ -> []
@@ -4539,7 +4552,7 @@ statesAQuality predicate = case predicate of
   Filter.HasChosenName {} -> True
   -- CR 701.23b's "stated quality" for HasColor's reason, one indirection along:
   -- the description is a colour whichever way the colour was arrived at.
-  Filter.HasChosenColor -> True
+  Filter.HasChosenColor _ -> True
   Filter.Noted _ -> True
   -- The arm above one characteristic over: a subtype is a stated quality whichever
   -- way the card arrived at it.
@@ -4754,7 +4767,7 @@ readsSourceValues predicate = case predicate of
   Filter.CouldBeTargetedBy _ -> False
   Filter.ControllerRelatesToBound {} -> False
   Filter.HasChosenName {} -> True
-  Filter.HasChosenColor -> True
+  Filter.HasChosenColor _ -> True
   Filter.HasChosenSubtype _ -> True
   Filter.HasChosenCardType _ -> True
   -- The PERSPECTIVE player's notes, not the source's: two sources one player

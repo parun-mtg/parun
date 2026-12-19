@@ -696,7 +696,7 @@ filterChildren children predicate = case predicate of
   -- controller.
   Filter.ControllerRelatesToBound relation hop name -> fmap (Filter.ControllerRelatesToBound relation hop) (slot children SlotArity.Many name)
   Filter.HasChosenName _ -> pure predicate
-  Filter.HasChosenColor -> pure predicate
+  Filter.HasChosenColor anchor -> fmap Filter.HasChosenColor (traverse (anchorChildren children) anchor)
   Filter.Noted _ -> pure predicate
   Filter.HasChosenSubtype _ -> pure predicate
   Filter.HasChosenCardType _ -> pure predicate
@@ -3013,7 +3013,7 @@ conditionChildren c condition = case condition of
   Condition.Any conditions -> Condition.Any <$> traverse (conditionNested c) conditions
   Condition.All conditions -> Condition.All <$> traverse (conditionNested c) conditions
   Condition.During (DuringPhase.MkDuringPhase window turns) -> fmap Condition.During (DuringPhase.MkDuringPhase window <$> conditionTurn c turns)
-  Condition.IsPrime measured -> Condition.IsPrime <$> conditionQuantity c measured
+  Condition.IsNumber kind measured -> Condition.IsNumber kind <$> conditionQuantity c measured
 
 -- | One visitor per kind of child a duration (CR 611.2) holds.
 data DurationChildren f = MkDurationChildren
@@ -3468,7 +3468,7 @@ faceLeaves =
 
 -- | A face's children. A delayed ability's name and a mode cost's index are keys, left as they are.
 faceChildren :: (Applicative f) => FaceChildren card f -> Face.Face card -> f (Face.Face card)
-faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander claimsStartingPlayer additionalHand anteOnly circlesTwo deckLimit commanderDeckRules pregameExile countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability additionalCosts additionalCostChoices optionalCosts modeCosts modeChooser maximumX minimumX alternativeCosts costReductions playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
+faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander claimsStartingPlayer additionalHand anteOnly circlesTwo deckLimit commanderDeckRules pregameExile countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability additionalCosts additionalCostChoices optionalCosts modeCosts modeChooser maximumX minimumX definedX chosenPlayer alternativeCosts costReductions playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
   Face.MkFace name oracleText manaCost typeLine
     <$> traverse (facePower c) power
     <*> traverse (faceToughness c) toughness
@@ -3510,6 +3510,8 @@ faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness lo
     <*> pure modeChooser
     <*> traverse (faceQuantity c) maximumX
     <*> pure minimumX
+    <*> traverse (faceQuantity c) definedX
+    <*> pure chosenPlayer
     <*> traverse (faceAlternativeCost c) alternativeCosts
     <*> traverse (faceCostReduction c) costReductions
     <*> traverse (facePlayerStatic c) playerAbilities

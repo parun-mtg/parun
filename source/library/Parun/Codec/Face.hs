@@ -61,6 +61,7 @@ import qualified Parun.Codec.ModeIndex as ModeIndex
 import qualified Parun.Codec.ObjectRestriction as ObjectRestriction
 import qualified Parun.Codec.OptionalCost as OptionalCost
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
+import qualified Parun.Codec.PlayerSlot as PlayerSlot
 import qualified Parun.Codec.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Codec.Power as Power
 import qualified Parun.Codec.PregameExile as PregameExile
@@ -192,6 +193,9 @@ codec cardCodec = Fields.objectWith (modeCostsInRange >=> chooserHasModes) $ do
   maximumX <- Fields.defaulted "maximumX" [] (Common.list Quantity.codec) Face.maximumX
   -- CR 101.1: the floor on that X, emitted only for a face that states one.
   minimumX <- Fields.defaulted "minimumX" 0 Common.natural Face.minimumX
+  -- CR 107.3c: the X the face's text defines, and the player chosen before it.
+  definedX <- Fields.defaulted "definedX" Nothing (Common.maybe Quantity.codec) Face.definedX
+  chosenPlayer <- Fields.defaulted "chosenPlayer" Nothing (Common.maybe PlayerSlot.codec) Face.chosenPlayer
   alternativeCosts <- Fields.defaulted "alternativeCosts" [] (Common.list AlternativeCost.codec) Face.alternativeCosts
   -- CR 601.2f: the reductions this face applies to its own cost to cast
   -- (Parun.Types.CostReduction).
@@ -278,6 +282,8 @@ codec cardCodec = Fields.objectWith (modeCostsInRange >=> chooserHasModes) $ do
         Face.modeChooser = modeChooser,
         Face.maximumX = maximumX,
         Face.minimumX = minimumX,
+        Face.definedX = definedX,
+        Face.chosenPlayer = chosenPlayer,
         Face.alternativeCosts = alternativeCosts,
         Face.costReductions = costReductions,
         Face.mulliganActions = mulliganActions,

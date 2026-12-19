@@ -224,12 +224,17 @@ taggedWith enc arms =
 -- The decoder also reads the older @{"type": tag}@ object, and the schema
 -- admits it, so a document written before the change still loads. A nullary
 -- arm of a MIXED sum stays an object: that is 'tagged'\'s format, not this.
-enum :: forall a. (Bounded a, Enum a, Eq a, Show a, Typeable.Typeable a) => Codec.Codec a
-enum =
-  let values = [minBound .. maxBound :: a]
-      codec = taggedWith (Value.string . show) (fmap (\c -> nullary (show c) c) values)
-      tags = fmap (Schema.constant . Text.pack . show) values
-      byTag = Map.fromList (fmap (\c -> (Text.pack (show c), c)) values)
+enum :: (Bounded a, Enum a, Eq a, Show a, Typeable.Typeable a) => Codec.Codec a
+enum = enumWith show [minBound .. maxBound]
+
+-- | 'enum' over the values listed, each tagged as named: for a type that has
+-- lost @Enum@ to a payload of its own nullary sum, its every value still a
+-- bare tag (Parun.Codec.GroupQuantifier).
+enumWith :: forall a. (Eq a, Typeable.Typeable a) => (a -> String) -> [a] -> Codec.Codec a
+enumWith tagOf values =
+  let codec = taggedWith (Value.string . tagOf) (fmap (\c -> nullary (tagOf c) c) values)
+      tags = fmap (Schema.constant . Text.pack . tagOf) values
+      byTag = Map.fromList (fmap (\c -> (Text.pack (tagOf c), c)) values)
       name = Text.unpack . Name.unwrap $ Name.typeName (Typeable.Proxy :: Typeable.Proxy a)
    in codec
         { Codec.decode = \value -> case value of
