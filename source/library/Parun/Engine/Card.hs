@@ -10,6 +10,7 @@
 -- and never about which card it is.
 module Parun.Engine.Card where
 
+import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
@@ -175,6 +176,8 @@ faceDownFace listed =
           Face.modeChooser = PlayerRelation.You,
           Face.maximumX = [],
           Face.minimumX = 0,
+          Face.definedX = Nothing,
+          Face.chosenPlayer = Nothing,
           Face.alternativeCosts = do
             GrantedAbility.SelfAlternativeCost a <- listedAbilities
             pure a,
@@ -674,6 +677,8 @@ merge2 l r =
           Face.maximumX = Face.maximumX l <> Face.maximumX r,
           -- The floor's side of the same sentence: each binds, so the greater.
           Face.minimumX = max (Face.minimumX l) (Face.minimumX r),
+          Face.definedX = Face.definedX l Applicative.<|> Face.definedX r,
+          Face.chosenPlayer = Face.chosenPlayer l Applicative.<|> Face.chosenPlayer r,
           -- CR 709.4c once more: "this spell can't be countered" is an ability in a
           -- half's text box (CR 113.6g puts it on the stack), so the combined view has
           -- it if EITHER half prints it -- and CR 702.102b hands that to a fused split
@@ -1744,6 +1749,8 @@ subtractHalf face =
       Face.modeChooser = PlayerRelation.You,
       Face.maximumX = [],
       Face.minimumX = 0,
+      Face.definedX = Nothing,
+      Face.chosenPlayer = Nothing,
       Face.alternativeCosts = [],
       Face.costReductions = [],
       Face.playerAbilities = [],

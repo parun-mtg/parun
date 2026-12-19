@@ -153,6 +153,7 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
@@ -666,8 +667,27 @@ payableOn (MkPricedBoard board boardReads snapshot sources _) modes extra spendi
 -- with X (Cost.componentDemandGrowsWith, an announced sacrifice's past the
 -- matching permanents) or at CR 101.1's ceiling. A cost with neither keeps the
 -- least X, the only value the climb could not overrun.
+--
+-- CR 107.3c: a face whose text defines X is asked at that X alone, once per
+-- player its caster may choose before it (Face.chosenPlayer), so the cast is
+-- offered where SOME choice is payable, as Activatable.leastX gates Bargaining
+-- Table; nobody to choose offers none.
 gateXs :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
-gateXs spell pid oid gs cost =
+gateXs spell pid oid gs cost = case Game.faceOf oid gs of
+  Just face | Maybe.isJust (Face.definedX face) -> Set.toAscList (Set.fromList (Maybe.mapMaybe (\player -> Cost.spellDefinedX player pid oid face gs) (spellPlayers pid face gs)))
+  _ -> announcedGateXs spell pid oid gs cost
+
+-- CR 601.2b: the players a face's caster may choose before X
+-- (Face.chosenPlayer), each under its slot; Nothing alone for a face that
+-- chooses none.
+spellPlayers :: PlayerId.PlayerId -> Face.Face card -> GameState.GameState -> [Maybe (SlotName.SlotName, PlayerId.PlayerId)]
+spellPlayers pid face gs = case Face.chosenPlayer face of
+  Nothing -> [Nothing]
+  Just each -> fmap (Just . (,) (PlayerSlot.slot each)) (Players.offer pid gs (PlayerSlot.players each))
+
+-- gateXs for an X its caster announces.
+announcedGateXs :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
+announcedGateXs spell pid oid gs cost =
   let least = leastX (Game.faceOf oid gs) cost
       ceiling_ = (\face -> Cost.maximumX pid oid face gs) =<< Game.faceOf oid gs
       componentsAt x = Cost.componentsPayable Map.empty pid oid (Cost.Type.components (Cost.substituteCounts (Map.fromSet (const 0) (Set.fromList (Cost.announcedCounts cost))) (Cost.substituteX x cost))) gs
@@ -4985,13 +5005,27 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- Its least value is CR 101.1's printed floor (leastX).
               --
               -- A withdrawal (CR 734.1) rewinds the cast at the gate below.
+              --
+              -- CR 601.2b: the player the spell chooses as it is announced
+              -- (Face.chosenPlayer), before X, Activate's position for
+              -- Bargaining Table's ruling
+              -- (docs/decisions/which-opponents-graveyard-spoils-of-wars-x-counts.md);
+              -- nobody to choose rejects the cast below, a fence no test
+              -- reaches. Then CR 107.3c: an X the face's text defines is read
+              -- here and once -- Spoils of War's "as you cast this spell" -- and
+              -- is the announcement, which its caster does not get to choose.
+              announcedPlayer <- traverse (\each -> (,) (PlayerSlot.slot each) <$> Players.chooseOne pid sid Nothing (Players.offer pid bestowedGs (PlayerSlot.players each))) (Face.chosenPlayer face)
+              let unchosen = any (Maybe.isNothing . snd) announcedPlayer
+                  defined = Cost.spellDefinedX (sequence =<< announcedPlayer) pid sid face bestowedGs
               xAnswer <-
-                if Cost.hasVariable chargedCost && not countWithdrawn
-                  then fmap Just (Game.choose (Prompt.ChooseX decider pid sid Binding.variableX (leastX (Just face) chargedCost) (affordableX chosenModes mCeiling chosenReductions chosenSpending chosenNarrowing pid sid bestowedGs chargedCost)))
+                if Cost.hasVariable chargedCost && not countWithdrawn && not unchosen
+                  then maybe (fmap Just (Game.choose (Prompt.ChooseX decider pid sid Binding.variableX (leastX (Just face) chargedCost) (affordableX chosenModes mCeiling chosenReductions chosenSpending chosenNarrowing pid sid bestowedGs chargedCost)))) (pure . Just . XDecision.Announces) defined
                   else pure Nothing
+              -- CR 107.3c: a defined X stands where the chosen cost left no
+              -- {X} to announce, which CR 107.3b's 0 does not override.
               let mAmount = case xAnswer of
                     Just (XDecision.Announces x) -> Just x
-                    _ -> Nothing
+                    _ -> defined
                   xWithdrawn = countWithdrawn || xAnswer == Just XDecision.Withdraws
               -- CR 101.1, and CR 101.2 for its direction: the card's sentence
               -- overrides the rule that would otherwise leave X free, and a
@@ -5061,7 +5095,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- asked it of as the cast began, the card now on the stack.
                   lapsed = maybe False (not . ActivationRestriction.onlyIfHolds pid sid announcedBoard) (CandidateCost.windowIf chosenCandidate)
                   refused = Maybe.isJust mAmount && maybe False (refusedAt chosenCandidate permissionUsed lapsed) (Filter.manaValue (Projection.viewOfObject sid announcedBoard))
-              if xWithdrawn || overCeiling || underFloor || refused || not (payableCost (const id) (Just chosenModes) chosenReductions chosenSpending chosenNarrowing announcedReads pid sid announcedBoard announcedAtX)
+              if xWithdrawn || unchosen || overCeiling || underFloor || refused || not (payableCost (const id) (Just chosenModes) chosenReductions chosenSpending chosenNarrowing announcedReads pid sid announcedBoard announcedAtX)
                 then reject
                 else do
                   -- CR 601.2b's own order puts the hybrid and Phyrexian

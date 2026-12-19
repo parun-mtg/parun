@@ -65,6 +65,7 @@ import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PregameExile as PregameExile
@@ -478,6 +479,24 @@ data Face card = MkFace
     -- above; an ability's, or one alternative cost's, rides that cost
     -- (Parun.Types.CostComponent's VariableAtLeast).
     minimumX :: Natural.Natural,
+    -- | CR 107.3c: the value of X this face's own text defines -- Spoils of
+    -- War's "X is the number of artifact and/or creature cards in an opponent's
+    -- graveyard as you cast this spell" -- so its caster announces none (CR
+    -- 107.3a), or Nothing for an X the caster chooses. Read once at CR 601.2b's
+    -- position and stamped as the announced X, which is what "as you cast"
+    -- fixes. Parun.Types.ActivatedAbility.definedX less its card choice:
+    -- Scryfall `o:/^X is / (t:instant or t:sorcery)`, 2026-12-19, finds Spoils
+    -- of War alone.
+    definedX :: Maybe Quantity.Quantity,
+    -- | CR 601.2b: the player the caster chooses as the spell is announced,
+    -- before its X, bound under the slot for `definedX` to read -- Spoils of
+    -- War's "an opponent's graveyard", not a target.
+    -- Parun.Types.ActivatedAbility.chosenPlayer for a spell. Nothing for every
+    -- other face.
+    --
+    -- Unprinted: a spell whose targets or effects read the chosen player;
+    -- Parun.CardSpec's "no dangling or unused slots" refuses the slot there.
+    chosenPlayer :: Maybe PlayerSlot.PlayerSlot,
     -- | CR 118.9: this face's printed alternative costs, which its controller MAY
     -- pay rather than the spell's mana cost (Fireblast). CR 118.9c: this does not
     -- change the card's mana cost.
