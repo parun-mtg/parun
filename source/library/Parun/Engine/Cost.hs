@@ -5310,6 +5310,7 @@ costReadsGraveyard component = case component of
   CostComponent.PutCardFromHandOntoBattlefield _ -> False
   CostComponent.Unattach _ -> False
   CostComponent.RevealTopOfLibrary _ -> False
+  CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
   CostComponent.RevealThis -> False
   CostComponent.RevealCardsFromHand _ -> False

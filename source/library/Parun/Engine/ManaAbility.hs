@@ -369,6 +369,8 @@ costFillsGraveyard component = case component of
   -- These move no card.
   CostComponent.Unattach _ -> False
   CostComponent.RevealTopOfLibrary _ -> False
+  -- CR 121.1 puts the card into the hand.
+  CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
   CostComponent.RevealThis -> False
   CostComponent.RevealCardsFromHand _ -> False
