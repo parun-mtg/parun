@@ -356,6 +356,7 @@ import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InstructionR as InstructionR
@@ -7892,22 +7893,28 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace adaptGatedOnCounters . Printing.card) ps)) []
   -- CR 605.4a leaves a triggered mana ability no stack object, so nothing spends
   -- its "triggers only once" rider (Event.withinTriggerLimit) or raises its CR
-  -- 700.2b mode choice (Engine.placeBorne). No printing carries either, so none
-  -- may; the doctored Wild Growths prove the lint is not vacuous.
-  Spec.it s "CR 605.1b no card writes a trigger limit or a mode choice on a triggered mana ability" $ do
+  -- 700.2b mode choice (Engine.placeBorne), and
+  -- Resolve.Effect.performTriggeredManaAbility reads a clause's "if" and "may"
+  -- but not its "if you do", "or" or CR 118.12 cost. No printing carries any of
+  -- those, so none may; the doctored Wild Growths prove the lint is not vacuous.
+  Spec.it s "CR 605.1b no card writes a trigger limit, a mode choice or an unread clause rider on a triggered mana ability" $ do
     ps <- S.allPrintings s corpus
     growth <- S.printingOf s registry "Wild Growth"
     let face = S.combinedFace growth
         triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
-        offends ability = TriggeredAbility.limit ability /= TriggerLimit.Unlimited || Modal.modeCount (TriggeredAbility.modal ability) > 1
+        unread clause = Maybe.isJust (Clause.ifTaken clause) || Maybe.isJust (Clause.orElse clause) || Maybe.isJust (Clause.payGate clause)
+        clausesOf m = Modal.shared m <> foldMap Mode.clauses (Modal.modes m)
+        offends ability = TriggeredAbility.limit ability /= TriggerLimit.Unlimited || Modal.modeCount (TriggeredAbility.modal ability) > 1 || any unread (clausesOf (TriggeredAbility.modal ability))
         offending f = any offends (filter ManaAbility.mayBeTriggeredManaAbility (triggers f))
         doctor g = face {Face.triggeredAbilities = fmap g (Face.triggeredAbilities face)}
         limited = doctor (\a -> a {TriggeredAbility.limit = TriggerLimit.OncePerGame})
+        hanging = doctor (\a -> a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = fmap (\m -> m {Mode.clauses = fmap (\c -> c {Clause.ifTaken = Just (IfTaken.AnyTaken (pure (ClauseIndex.MkClauseIndex 0)))}) (Mode.clauses m)}) (Modal.modes (TriggeredAbility.modal a))}})
         modal = doctor (\a -> a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = Modal.modes (TriggeredAbility.modal a) <> Modal.modes (TriggeredAbility.modal a)}})
         offenders = filter (anyFace offending . Printing.card) ps
     Spec.assertBool s (any ManaAbility.mayBeTriggeredManaAbility (triggers face) && not (offending face)) "Wild Growth's trigger is a triggered mana ability, and is accepted"
     Spec.assertBool s (offending limited) "the lint itself catches a limited one"
     Spec.assertBool s (offending modal) "the lint itself catches a two-mode one"
+    Spec.assertBool s (offending hanging) "the lint itself catches an \"if you do\" clause"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 601.2c / 608.2b: a target slot whose Filter reads the seat announcing
   -- it (SlotChooser.slot) is stamped with that seat by the cast and activation

@@ -27,6 +27,7 @@ import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Modal as Modal
@@ -231,7 +232,12 @@ modeAtIndex (ModeIndex.MkModeIndex n) m = Seq.lookup (Natural.toIntSaturating n)
 -- Parun.Engine.ManaAbility asks -- where optionality is not part of the question;
 -- resolution goes through chosenModes instead.
 modesEffects :: Seq.Seq ModeIndex.ModeIndex -> Modal.Modal card ability -> [Effect.Effect card ability]
-modesEffects chosen m = concatMap (Foldable.toList . Mode.allEffects . snd) (chosenModes chosen m)
+modesEffects chosen m = concatMap (\(_, _, clause) -> Foldable.toList (Clause.effects clause)) (modesClauses chosen m)
+
+-- CR 608.2c: the chosen modes' clauses in printed order, each with its mode
+-- instance and its index within the mode.
+modesClauses :: Seq.Seq ModeIndex.ModeIndex -> Modal.Modal card ability -> [(ModeInstance.ModeInstance, ClauseIndex.ClauseIndex, Clause.Clause card ability)]
+modesClauses chosen m = concatMap (\(mi, mode) -> zipWith (\n clause -> (mi, ClauseIndex.MkClauseIndex n, clause)) [0 ..] (Foldable.toList (Mode.clauses mode))) (chosenModes chosen m)
 
 -- CR 601.2c/700.2c: only the CHOSEN modes' target slots (union), each instance's
 -- slots under instanceSlot's name. Two modes may be chosen at once (CR 702.42a's

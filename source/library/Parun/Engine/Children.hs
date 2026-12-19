@@ -4230,11 +4230,11 @@ manaProductionChildren c production = case production of
 -- whether it pays generic mana or costs containing a symbol are left as they
 -- are.
 manaRestrictionChildren :: (Applicative f) => ManaChildren f -> ManaRestriction.ManaRestriction -> f ManaRestriction.ManaRestriction
-manaRestrictionChildren c (ManaRestriction.MkManaRestriction casts activations keywordActivations unlocks turnsFaceUp turnUpProcedures foretells prohibits paysGeneric paysCostsContaining) =
+manaRestrictionChildren c (ManaRestriction.MkManaRestriction casts activations keywordAbilities unlocks turnsFaceUp turnUpProcedures foretells prohibits paysGeneric paysCostsContaining) =
   ManaRestriction.MkManaRestriction
     <$> traverse (manaCriterion c) casts
     <*> traverse (manaCriterion c) activations
-    <*> traverse (manaDesignator c) keywordActivations
+    <*> traverse (manaDesignator c) keywordAbilities
     <*> traverse (manaCriterion c) unlocks
     <*> traverse (manaCriterion c) turnsFaceUp
     <*> pure turnUpProcedures

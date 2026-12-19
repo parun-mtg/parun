@@ -110,7 +110,7 @@ ignoreCostOf oid name gs = case fmap snd (filter (\(n, _) -> n == name) (ignoreG
 canIgnore :: PlayerId.PlayerId -> ObjectId.ObjectId -> AbilityName.AbilityName -> GameState.GameState -> Bool
 canIgnore pid oid name gs = case ignoreCostOf oid name gs of
   Nothing -> False
-  Just cost -> (PlayerEffect.affectedBy pid oid name gs || affectedThrough pid oid name gs) && Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) pid oid cost gs
+  Just cost -> (PlayerEffect.affectedBy pid oid name gs || affectedThrough pid oid name gs) && Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid oid cost gs
 
 -- The printed WHO for an ability aimed at an OBJECT: does this player CONTROL a
 -- permanent the named ability restricts? That is "that creature's controller",
@@ -154,7 +154,7 @@ ignore perform pid oid name = do
   case ignoreCostOf oid name before of
     Nothing -> pure ()
     Just cost -> do
-      paid <- Cost.payAction perform before (PaymentSubject.ForNeither ManaNarrowing.none) 0 pid oid cost
+      paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid oid cost
       Monad.forM_ paid $ \_ ->
         State.modify'
           ( \gs ->

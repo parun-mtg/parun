@@ -1143,7 +1143,9 @@ triggeredYields watch pid chosen oid option share gs =
 -- choice of type: Parun.Engine.Resolve.Effect.performTriggeredManaAbility's
 -- slots and modes, and Parun.Engine.Resolve.Arms.Damage.addMana's read of each
 -- AddMana, False Dawn's retype included (Replacement.resolutionUnit). Its
--- other effects pay for nothing and are not run.
+-- other effects pay for nothing and are not run. A clause whose "if" fails
+-- offers nothing (CR 608.2c), and one its "may" asks about offers its mana as
+-- accepted, the payer's to take (Snowfall).
 triggerAdds :: PlayerId.PlayerId -> GameState.GameState -> PendingTrigger.PendingTrigger -> [[ManaUnit.ManaUnit]]
 triggerAdds pid gs pending = case PendingTrigger.source pending of
   TriggerSource.Sourceless -> [[]]
@@ -1158,6 +1160,7 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
         resolutionReads = Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Just (Projection.viewOfObject x gs)) (\x -> Game.acquisitionOf x gs) bound (Plane.rangePerspective source controller gs) controller gs
         context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Just controller) source)
         sourceHere = Projection.project source gs
+        reached (_, _, clause) = if all (Condition.holds (Projection.fullView gs) context gs source) (Clause.condition clause) then Foldable.toList (Clause.effects clause) else []
         unitOf addition manaType =
           Replacement.resolutionUnit gs controller source $
             ManaUnit.MkManaUnit
@@ -1181,7 +1184,7 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
                     PerSymbol symbols -> fmap (fmap (unitOf addition)) (symbolRuns howMany symbols)
      in case Modal.forcedSelection every (Modal.Type.selection modal) of
           Nothing -> [[]]
-          Just selection -> fmap concat (traverse adds (Maybe.mapMaybe ManaAbility.manaProduced (Modal.modesEffects selection modal)))
+          Just selection -> fmap concat (traverse adds (concatMap (Maybe.mapMaybe ManaAbility.manaProduced . reached) (Modal.modesClauses selection modal)))
 
 -- The slot a one-object choice of a cost binds its object under
 -- (Parun.Engine.Cost.payComponent's arms), and the axis its claim spends: a
@@ -2379,17 +2382,19 @@ spendableAmong subject cost pid gs = List.partition (admitsUnder subject cost pi
 admitsUnder :: PaymentSubject.PaymentSubject -> ManaCost.ManaCost -> PlayerId.PlayerId -> GameState.GameState -> ManaUnit.ManaUnit -> Bool
 admitsUnder subject cost pid gs =
   let paidFor = case subject of
-        PaymentSubject.ForNeither _ -> Nothing
+        PaymentSubject.ForNeither _ _ -> Nothing
         PaymentSubject.Casting oid _ -> Just (ManaRestriction.casts, oid)
         PaymentSubject.Activating oid _ _ _ _ -> Just (ManaRestriction.activations, oid)
         PaymentSubject.Unlocking oid -> Just (ManaRestriction.unlocks, oid)
         PaymentSubject.TurningFaceUp oid _ _ -> Just (ManaRestriction.turnsFaceUp, oid)
         PaymentSubject.Foretelling oid -> Just (ManaRestriction.foretells, oid)
       -- The halves asked of the ACTION rather than of an object, no view
-      -- needed: CR 717.2c's keyword stamp against the designator, and CR
-      -- 708.7's turn-face-up procedure.
+      -- needed: CR 717.2c's and CR 702.24a's keyword stamp against the
+      -- designator, and CR 708.7's turn-face-up procedure.
+      byKeyword restriction stamp = any (\designator -> any (Keyword.Engine.designates designator) stamp) (ManaRestriction.keywordAbilities restriction)
       byAction restriction = case subject of
-        PaymentSubject.Activating _ _ _ stamp _ -> any (\designator -> any (Keyword.Engine.designates designator) stamp) (ManaRestriction.keywordActivations restriction)
+        PaymentSubject.Activating _ _ _ stamp _ -> byKeyword restriction stamp
+        PaymentSubject.ForNeither stamp _ -> byKeyword restriction stamp
         PaymentSubject.TurningFaceUp _ procedure _ -> Set.member procedure (ManaRestriction.turnUpProcedures restriction)
         _ -> False
       -- CR 601.2a before CR 601.2h: a cast's gate asks of the card the payment
@@ -2439,7 +2444,7 @@ narrowingOf :: PaymentSubject.PaymentSubject -> ManaNarrowing.ManaNarrowing
 narrowingOf subject = case subject of
   PaymentSubject.Activating _ _ _ _ narrowing -> narrowing
   PaymentSubject.Casting _ narrowing -> narrowing
-  PaymentSubject.ForNeither narrowing -> narrowing
+  PaymentSubject.ForNeither _ narrowing -> narrowing
   PaymentSubject.Unlocking _ -> ManaNarrowing.none
   PaymentSubject.TurningFaceUp _ _ narrowing -> narrowing
   PaymentSubject.Foretelling _ -> ManaNarrowing.none
@@ -3329,7 +3334,7 @@ hybridHalves a b = if a == b then [a] else [a, b]
 -- cost, and a caller with a subject wants canPayCommitting below, which is what
 -- Parun.Engine.Cost.canPay takes.
 canPay :: Capacity -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Bool
-canPay capacity pid = canPayCommitting (PaymentSubject.ForNeither ManaNarrowing.none) capacity ManaSpending.AsProduced pid 0 0 []
+canPay capacity pid = canPayCommitting (PaymentSubject.ForNeither Nothing ManaNarrowing.none) capacity ManaSpending.AsProduced pid 0 0 []
 
 -- The same question with the payer's CR 118.14 permission and with resources
 -- already spoken for: `spending`, which `relax` applies to the demands;

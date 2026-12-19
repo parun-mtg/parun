@@ -303,7 +303,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
             State.modify' (\(short, extra) -> (short, extra + 1))
             pure Nothing
           _ -> pure (S.identityAnswer p)
-        promptsFor g = State.execState (Engine.runGame countingAnswer g (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice green)) (0, 0)
+        promptsFor g = State.execState (Engine.runGame countingAnswer g (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice green)) (0, 0)
     Spec.assertEqWith s "a lone Forest: asked once, and nothing left to float" (promptsFor (S.landsInPlay forest 1)) (1, 0)
     Spec.assertEqWith s "three Forests: asked once short, then offered the float" (promptsFor (S.landsInPlay forest 3)) (1, 1)
 
@@ -319,7 +319,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
           Prompt.ChooseManaSource {} -> Just bogus
           _ -> S.identityAnswer p
         gs = S.landsInPlay forest 3
-        (paid, after) = S.runPureWith liar gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice green)
+        (paid, after) = S.runPureWith liar gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice green)
     Spec.assertBool s (not paid) "the cost goes unpaid"
     Spec.assertEqWith s "and no Forest was tapped in its name" (S.tappedCount S.alice after) 0
 
@@ -366,14 +366,14 @@ manaSpec s registry = Spec.describe s "Mana" $ do
         naming p = case p of
           Prompt.ChooseManaSource _ _ _ candidates _ -> List.find (\y -> elem y (NonEmpty.toList candidates)) [theForest, theIsland]
           _ -> S.identityAnswer p
-        (paid, chosen) = S.runPureWith naming gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice cost)
+        (paid, chosen) = S.runPureWith naming gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice cost)
         heading :: Prompt.Prompt r -> State.State (Set.Set ObjectId.ObjectId) r
         heading p = case p of
           Prompt.ChooseManaSource _ _ _ candidates _ -> do
             State.modify' (Set.insert (NonEmpty.head candidates))
             pure (Just (NonEmpty.head candidates))
           _ -> pure (S.identityAnswer p)
-        ((headPaid, headed), asked) = State.runState (Engine.runGame heading gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice cost)) Set.empty
+        ((headPaid, headed), asked) = State.runState (Engine.runGame heading gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice cost)) Set.empty
     Spec.assertBool s paid "two lands pay the cost"
     Spec.assertEqWith s "and they are the two that were named" (tappedLands chosen) (Set.fromList [theIsland, theForest])
     Spec.assertBool s headPaid "the head-taking answer pays too"
@@ -1441,12 +1441,12 @@ demandsNoManaSpec s registry = Spec.describe s "a cost demanding no mana" $ do
         gs = Foldable.foldl' (\board printing -> snd (S.addPermanent printing S.alice board)) g1 ([ogre, ogre, drum, altar, star] <> replicate 3 elves)
         pcs = Projection.projectAll gs
         sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs (Projection.projectOffBoard gs) S.alice gs
-        clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice (PaymentSubject.ForNeither ManaNarrowing.none) gs
+        clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice (PaymentSubject.ForNeither Nothing ManaNarrowing.none) gs
         tapping = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Tapping, Claim.Type.pool = Set.singleton elfId, Claim.Type.count = 1, Claim.Type.selection = Nothing}
         ask life energy claims symbols =
           let cost = ManaCost.MkManaCost symbols
-           in ( Mana.canPayCommittingGiven (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs,
-                not (null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs))
+           in ( Mana.canPayCommittingGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs,
+                not (null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs))
               )
     Spec.assertBool s (not (null (Mana.sourceIds sources))) "the board offers sources for the walk to take"
     Spec.assertEqWith s "nothing committed pays" (ask 0 0 [] []) (True, True)
@@ -1482,12 +1482,12 @@ plainSourcesSpec s registry = Spec.describe s "plain sources" $ do
         (ogreId, gs) = S.addPermanent ogre S.alice g6
         pcs = Projection.projectAll gs
         sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs (Projection.projectOffBoard gs) S.alice gs
-        clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice (PaymentSubject.ForNeither ManaNarrowing.none) gs
+        clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice (PaymentSubject.ForNeither Nothing ManaNarrowing.none) gs
         tapping oid = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Tapping, Claim.Type.pool = Set.singleton oid, Claim.Type.count = 1, Claim.Type.selection = Nothing}
         ask life energy claims symbols =
           let cost = ManaCost.MkManaCost symbols
-           in ( Mana.plainPayable (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced clauses sources S.alice life energy claims cost gs,
-                not (null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs))
+           in ( Mana.plainPayable (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources S.alice life energy claims cost gs,
+                not (null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs))
               )
         red = ManaSymbol.OfType (ManaType.Colored Color.Red)
         green = ManaSymbol.OfType (ManaType.Colored Color.Green)
@@ -1594,10 +1594,10 @@ askCeiling :: GameState.GameState -> [ManaSymbol.ManaSymbol] -> (Bool, Bool)
 askCeiling gs symbols =
   let pcs = Projection.projectAll gs
       sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs (Projection.projectOffBoard gs) S.alice gs
-      clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice (PaymentSubject.ForNeither ManaNarrowing.none) gs
+      clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice (PaymentSubject.ForNeither Nothing ManaNarrowing.none) gs
       cost = ManaCost.MkManaCost symbols
    in ( Mana.ceilingAdmits ManaSpending.AsProduced clauses sources S.alice cost gs,
-        not (null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice 0 0 [] cost gs))
+        not (null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice 0 0 [] cost gs))
       )
 
 -- Activates the ALTAR and nothing else, pays its {B} off the Birds, and asks the

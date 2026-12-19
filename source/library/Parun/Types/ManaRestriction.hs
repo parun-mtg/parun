@@ -30,8 +30,9 @@ import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 -- naming that payment. Karfell Harbinger's "only to foretell a card from your
 -- hand" earned CR 116.2h's. Plotting (CR 116.2k), CR 508.1j \/ 509.1f's combat
 -- toll and CR 118.12's resolution-time payment share
--- Parun.Types.PaymentSubject's ForNeither arm with nothing here, none of them
--- being named on a card. Cultivator Drone's "pay a cost that contains {C}" and
+-- Parun.Types.PaymentSubject's ForNeither arm with nothing here but
+-- keywordAbilities, which names the keyword ability making a resolution-time
+-- payment (Adarkar Unicorn's cumulative upkeep). Cultivator Drone's "pay a cost that contains {C}" and
 -- Rosheen Meanderer's "costs that contain {X}" name no payment kind but the
 -- cost's symbols, so they reach every kind (paysCostsContaining).
 --
@@ -63,10 +64,12 @@ data ManaRestriction = MkManaRestriction
     -- filter is evaluated against the ability's SOURCE, which is the object
     -- "activate abilities of artifacts" is about.
     activations :: Maybe (Filter.Filter Keyword.Keyword),
-    -- | CR 602.2b again, asked of the ABILITY rather than its source: an
-    -- activation of an ability that keyword indicates, whatever its source --
-    -- CR 717.2c's "to gain a Class level" (Sorcerer Class).
-    keywordActivations :: Maybe (KeywordDesignator.KeywordDesignator Keyword.Keyword),
+    -- | CR 602.2b \/ 118.12, asked of the ABILITY rather than its source: an
+    -- activation of an ability that keyword indicates, or a payment as one it
+    -- minted resolves, whatever its source -- CR 717.2c's "to gain a Class
+    -- level" (Sorcerer Class), CR 702.24a's "to pay cumulative upkeep costs"
+    -- (Adarkar Unicorn).
+    keywordAbilities :: Maybe (KeywordDesignator.KeywordDesignator Keyword.Keyword),
     -- | CR 116.2m \/ 709.5e: the unlock cost of a locked half, paid as a special
     -- action. The filter is evaluated against the PERMANENT being unlocked.
     unlocks :: Maybe (Filter.Filter Keyword.Keyword),
@@ -105,7 +108,7 @@ none =
   MkManaRestriction
     { casts = Nothing,
       activations = Nothing,
-      keywordActivations = Nothing,
+      keywordAbilities = Nothing,
       unlocks = Nothing,
       turnsFaceUp = Nothing,
       turnUpProcedures = Set.empty,

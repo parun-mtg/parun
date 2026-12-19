@@ -252,13 +252,13 @@ doorSpec s registry =
       let gs = S.landsInPlay mountain 5
       Spec.assertBool
         s
-        (not (Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) S.alice S.noSource (Cost.Type.MkCost Nothing []) gs))
+        (not (Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) S.alice S.noSource (Cost.Type.MkCost Nothing []) gs))
         "Nothing is unpayable"
     Spec.it s "CR 118.5a a {0} cost is payable" $
       let gs = Setup.emptyGame S.bothPlayers
        in Spec.assertBool
             s
-            (Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) S.alice S.noSource (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) []) gs)
+            (Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) S.alice S.noSource (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) []) gs)
             "an empty ManaCost is {0}"
     -- CR 118.6a: "If an unpayable cost is increased by an effect or an
     -- additional cost is imposed, the cost is still unpayable." total maps over
@@ -307,7 +307,7 @@ doorSpec s registry =
     Spec.it s "CR 118.6 paying an unpayable cost changes nothing" $ do
       mountain <- S.printingOf s registry "Mountain"
       let gs = S.landsInPlay mountain 3
-          (outcome, after) = S.runPureWith S.identityAnswer gs (Cost.pay S.manaPerformer gs PaymentMoment.OutsideResolution (PaymentSubject.ForNeither ManaNarrowing.none) Nothing ManaSpending.AsProduced S.alice S.noSource (Cost.Type.MkCost Nothing []))
+          (outcome, after) = S.runPureWith S.identityAnswer gs (Cost.pay S.manaPerformer gs PaymentMoment.OutsideResolution (PaymentSubject.ForNeither Nothing ManaNarrowing.none) Nothing ManaSpending.AsProduced S.alice S.noSource (Cost.Type.MkCost Nothing []))
       Spec.assertEqWith s "Unpaid" outcome Payment.Unpaid
       Spec.assertEqWith s "no land tapped" (S.tappedCount S.alice after) 0
     -- CR 701.21a: enough controlled permanents matching the criterion.
@@ -824,15 +824,15 @@ asmorSpec s registry =
           Spec.assertEqWith s "the printed cost really is CR 118.6's unpayable one" (Cost.Type.mana printed) Nothing
           -- The assertion this case exists for, ahead of the counts that were
           -- already right: ZERO copies.
-          Spec.assertBool s (not (Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) S.alice asmor (Cost.repeated 0 printed) gs)) "CR 118.6 no copies of it is still unpayable, not {0}"
-          Spec.assertBool s (not (Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) S.alice asmor (Cost.repeated 1 printed) gs)) "one copy is unpayable"
-          Spec.assertBool s (not (Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) S.alice asmor (Cost.repeated 3 printed) gs)) "and three"
+          Spec.assertBool s (not (Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) S.alice asmor (Cost.repeated 0 printed) gs)) "CR 118.6 no copies of it is still unpayable, not {0}"
+          Spec.assertBool s (not (Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) S.alice asmor (Cost.repeated 1 printed) gs)) "one copy is unpayable"
+          Spec.assertBool s (not (Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) S.alice asmor (Cost.repeated 3 printed) gs)) "and three"
           -- The pair that differs in exactly one thing: the same three counts
           -- over a cost whose mana part is Just, where rule 118.5 makes the empty
           -- one payable. Without this the fix could have made every count
           -- unpayable and still been green.
           let payable = Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []
-          Spec.assertBool s (Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) S.alice asmor (Cost.repeated 0 payable) gs) "CR 118.5 no copies of a PAYABLE cost is {0}, which is paid by doing nothing"
+          Spec.assertBool s (Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) S.alice asmor (Cost.repeated 0 payable) gs) "CR 118.5 no copies of a PAYABLE cost is {0}, which is paid by doing nothing"
           Spec.assertEqWith s "and three copies is {1}{1}{1}" (Cost.Type.mana (Cost.repeated 3 payable)) (Just (ManaCost.MkManaCost (replicate 3 (ManaSymbol.Generic 1))))
 
 -- The names of alice's objects in one zone, sorted. CR 400.7 mints a fresh id

@@ -26,7 +26,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- action being neither a cast nor an activation (EndEffect.canEnd's reason).
 payable :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Timestamp.Timestamp)]
 payable pid gs =
-  fmap (\row -> (sourceOf row, ActiveLaterPayment.createdAt row)) (filter (\row -> (PreventionRider.controller (ActiveLaterPayment.payoff row) == pid) && Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) pid (sourceOf row) (ActiveLaterPayment.cost row) gs) (StoredEffects.laterPayments (GameState.stored gs)))
+  fmap (\row -> (sourceOf row, ActiveLaterPayment.createdAt row)) (filter (\row -> (PreventionRider.controller (ActiveLaterPayment.payoff row) == pid) && Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid (sourceOf row) (ActiveLaterPayment.cost row) gs) (StoredEffects.laterPayments (GameState.stored gs)))
 
 sourceOf :: ActiveLaterPayment.ActiveLaterPayment -> ObjectId.ObjectId
 sourceOf = PreventionRider.source . ActiveLaterPayment.payoff
@@ -39,5 +39,5 @@ pay perform pid createdAt = do
   case List.find ((== createdAt) . ActiveLaterPayment.createdAt) (StoredEffects.laterPayments (GameState.stored before)) of
     Nothing -> pure Nothing
     Just row -> do
-      paid <- Cost.payAction perform before (PaymentSubject.ForNeither ManaNarrowing.none) 0 pid (sourceOf row) (ActiveLaterPayment.cost row)
+      paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid (sourceOf row) (ActiveLaterPayment.cost row)
       pure (ActiveLaterPayment.payoff row <$ paid)

@@ -5716,13 +5716,15 @@ gateCostOf resolving source controller legal gate gs =
 
 -- CR 118.12: what this gate's payment is for, with its printed {X} kept for
 -- Rosheen Meanderer's "costs that contain {X}" once gateCostOf has substituted
--- it (Cost.announcingFor): Power Sink's "unless its controller pays {X}".
+-- it (Cost.announcingFor): Power Sink's "unless its controller pays {X}". The
+-- keyword that minted the resolving ability (resolvingKeyword) names CR
+-- 702.24a's cumulative upkeep cost, which Adarkar Unicorn's mana pays.
 --
 -- Unprinted: a choice of costs only some of which contain {X}, which this
 -- reads as all containing it. Parun.CardSpec's "CR 118.12 no card writes a
 -- choice of costs only some of which contain {X}" keeps it out of card data.
-gateSubject :: PayGate.PayGate -> PaymentSubject.PaymentSubject
-gateSubject gate = foldr Cost.announcingFor (PaymentSubject.ForNeither ManaNarrowing.none) (CostChoice.unwrap (PayGate.cost gate))
+gateSubject :: ObjectId.ObjectId -> PayGate.PayGate -> GameState.GameState -> PaymentSubject.PaymentSubject
+gateSubject resolving gate gs = foldr Cost.announcingFor (PaymentSubject.ForNeither (resolvingKeyword resolving gs) ManaNarrowing.none) (CostChoice.unwrap (PayGate.cost gate))
 
 -- CR 118.3 / 800.4f for one seat, before any offer: could this payer pay any
 -- of this gate's options against the board as it stands? Parun.Engine.Resolve.chosenBranch
@@ -5731,7 +5733,7 @@ gateSubject gate = foldr Cost.announcingFor (PaymentSubject.ForNeither ManaNarro
 gateAffordable :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> PayGate.PayGate -> GameState.GameState -> Bool
 gateAffordable resolving source controller legal payer gate gs =
   let (slots, options) = gateCostOf resolving source controller legal gate gs
-   in elem payer (Game.stillPlaying gs) && any (\cost -> causablyPaid controller payer gs cost && Cost.canPayReading slots (gateSubject gate) payer source cost gs) (gateOptionsFor resolving source payer options gs)
+   in elem payer (Game.stillPlaying gs) && any (\cost -> causablyPaid controller payer gs cost && Cost.canPayReading slots (gateSubject resolving gate gs) payer source cost gs) (gateOptionsFor resolving source payer options gs)
 
 -- CR 107.3f / 118.3: a gate's chosen X (GateX.Chosen), named by its one payer
 -- as the offer is made and bound under its slot for gateCostOf and the clause
@@ -5778,7 +5780,7 @@ chooseGateX resolving source controller legal gate = case PayGate.x gate of
 -- so the amount offered is one they can pay.
 mostManaPayable :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaCost.ManaCost -> GameState.GameState -> Natural.Type.Natural
 mostManaPayable legal payer source unit gs =
-  let payable n = Cost.canPayReading legal (PaymentSubject.ForNeither ManaNarrowing.none) payer source (manaUnitsCost unit n) gs
+  let payable n = Cost.canPayReading legal (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer source (manaUnitsCost unit n) gs
    in List.genericLength (takeWhile payable [1 ..])
 
 -- N units of PaidResource.Mana: the unit's mana cost N times (Cost.repeated),
@@ -5829,7 +5831,7 @@ payGateAgreed :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> 
 payGateAgreed resolving source controller offer earlier payer gate slots owed options = do
   gs <- State.get
   let total cost = maybe cost (\x -> Cost.plus x cost) owed
-      payable = filter (\cost -> causablyPaid controller payer gs (total cost) && Cost.canPayReading slots (gateSubject gate) payer source (total cost) gs) (gateOptionsFor resolving source payer options gs)
+      payable = filter (\cost -> causablyPaid controller payer gs (total cost) && Cost.canPayReading slots (gateSubject resolving gate gs) payer source (total cost) gs) (gateOptionsFor resolving source payer options gs)
   if notElem payer (Game.stillPlaying gs)
     then pure Nothing
     else do

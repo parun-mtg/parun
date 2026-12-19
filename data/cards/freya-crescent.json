@@ -32,7 +32,7 @@
                               "type": "HasSubtype",
                               "value": "Equipment"
                             },
-                            "keywordActivations": {
+                            "keywordAbilities": {
                               "type": "OfFamily",
                               "value": "Equip"
                             }

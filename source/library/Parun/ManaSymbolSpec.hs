@@ -338,7 +338,7 @@ phyrexianSpec s registry = Spec.describe s "Phyrexian" $ do
     forest <- S.printingOf s registry "Forest"
     let gs = S.landsInPlay forest 1
     Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice phyrexianCost gs) "canPay says yes"
-    let (paid, after) = S.runPureWith S.identityAnswer gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice phyrexianCost)
+    let (paid, after) = S.runPureWith S.identityAnswer gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice phyrexianCost)
     Spec.assertBool s paid "and it really is paid"
     Spec.assertEqWith s "the Forest is tapped" (S.tappedCount S.alice after) 1
     Spec.assertEqWith s "nothing left floating" (ManaSpec.poolSize S.alice after) 0
@@ -351,7 +351,7 @@ phyrexianSpec s registry = Spec.describe s "Phyrexian" $ do
     mountain <- S.printingOf s registry "Mountain"
     let gs = S.landsInPlay mountain 1
     Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice phyrexianCost gs) "canPay says yes"
-    let (paid, after) = S.runPureWith S.identityAnswer gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice phyrexianCost)
+    let (paid, after) = S.runPureWith S.identityAnswer gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice phyrexianCost)
     Spec.assertBool s paid "and it really is paid"
     Spec.assertEqWith s "exactly 2 life" (S.lifeOf S.alice after) (Just 18)
     Spec.assertEqWith s "the Mountain is untouched" (S.tappedCount S.alice after) 0
@@ -365,10 +365,10 @@ phyrexianSpec s registry = Spec.describe s "Phyrexian" $ do
     Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice phyrexianCost (aliceAt 2)) "2 life is enough"
     Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice phyrexianCost (aliceAt 1))) "1 life is not"
     Spec.assertBool s (not (Mana.canPay Cost.manaActivations S.alice phyrexianCost (aliceAt 0))) "0 life is not"
-    let (paid, after) = S.runPureWith S.identityAnswer (aliceAt 2) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice phyrexianCost)
+    let (paid, after) = S.runPureWith S.identityAnswer (aliceAt 2) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice phyrexianCost)
     Spec.assertBool s paid "paying at 2 really works"
     Spec.assertEqWith s "and takes her to 0" (S.lifeOf S.alice after) (Just 0)
-    let (failed, unchanged) = S.runPureWith S.identityAnswer (aliceAt 1) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice phyrexianCost)
+    let (failed, unchanged) = S.runPureWith S.identityAnswer (aliceAt 1) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice phyrexianCost)
     Spec.assertBool s (not failed) "at 1 the payment fails"
     Spec.assertEqWith s "and CR 601.2h leaves the life total alone" (S.lifeOf S.alice unchanged) (Just 1)
 
@@ -391,7 +391,7 @@ phyrexianSpec s registry = Spec.describe s "Phyrexian" $ do
     Spec.assertEqWith
       s
       "the {G} plus {2} route, costing no life"
-      (Mana.lifeNeeded (PaymentSubject.ForNeither ManaNarrowing.none) Cost.manaActivations ManaSpending.AsProduced S.alice cost (mixedLands island birds 2 1))
+      (Mana.lifeNeeded (PaymentSubject.ForNeither Nothing ManaNarrowing.none) Cost.manaActivations ManaSpending.AsProduced S.alice cost (mixedLands island birds 2 1))
       (Just 0)
     Spec.assertBool s (Mana.canPay Cost.manaActivations S.alice cost (mixedLands island birds 2 1)) "and it is payable"
     -- The discriminator: the same cost and the same three permanents, but a
@@ -400,17 +400,17 @@ phyrexianSpec s registry = Spec.describe s "Phyrexian" $ do
     Spec.assertEqWith
       s
       "with a Mountain instead, 2 life is the cheapest there is"
-      (Mana.lifeNeeded (PaymentSubject.ForNeither ManaNarrowing.none) Cost.manaActivations ManaSpending.AsProduced S.alice cost (mixedLands island mountain 2 1))
+      (Mana.lifeNeeded (PaymentSubject.ForNeither Nothing ManaNarrowing.none) Cost.manaActivations ManaSpending.AsProduced S.alice cost (mixedLands island mountain 2 1))
       (Just 2)
     Spec.assertEqWith
       s
       "and a lone {G/P} off nothing at all is 2 as well"
-      (Mana.lifeNeeded (PaymentSubject.ForNeither ManaNarrowing.none) Cost.manaActivations ManaSpending.AsProduced S.alice phyrexianCost (Setup.emptyGame S.bothPlayers))
+      (Mana.lifeNeeded (PaymentSubject.ForNeither Nothing ManaNarrowing.none) Cost.manaActivations ManaSpending.AsProduced S.alice phyrexianCost (Setup.emptyGame S.bothPlayers))
       (Just 2)
     Spec.assertEqWith
       s
       "while a lone {G/P} with a Forest is 0"
-      (Mana.lifeNeeded (PaymentSubject.ForNeither ManaNarrowing.none) Cost.manaActivations ManaSpending.AsProduced S.alice phyrexianCost (S.landsInPlay forest 1))
+      (Mana.lifeNeeded (PaymentSubject.ForNeither Nothing ManaNarrowing.none) Cost.manaActivations ManaSpending.AsProduced S.alice phyrexianCost (S.landsInPlay forest 1))
       (Just 0)
 
   -- The budget is recomputed as sources are tapped, not fixed when the
@@ -424,13 +424,13 @@ phyrexianSpec s registry = Spec.describe s "Phyrexian" $ do
   Spec.it s "CR 107.4f a Birds tapped for blue still pays a {G/P}, out of life" $ do
     birds <- S.printingOf s registry "Birds of Paradise"
     let (_, gs) = S.addPermanent birds S.alice (Setup.emptyGame S.bothPlayers)
-        (paidBlue, afterBlue) = S.runPureWith (ManaSpec.prefersColor Color.Blue) gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice phyrexianCost)
+        (paidBlue, afterBlue) = S.runPureWith (ManaSpec.prefersColor Color.Blue) gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice phyrexianCost)
     Spec.assertBool s paidBlue "the cost is still paid"
     Spec.assertEqWith s "by 2 life" (S.lifeOf S.alice afterBlue) (Just 18)
     Spec.assertEqWith s "the Birds was tapped on the way" (S.tappedCount S.alice afterBlue) 1
     Spec.assertEqWith s "and its blue mana is still floating" (ManaSpec.poolSize S.alice afterBlue) 1
     -- The control: the same board and the same card, one different answer.
-    let (paidGreen, afterGreen) = S.runPureWith (ManaSpec.prefersColor Color.Green) gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice phyrexianCost)
+    let (paidGreen, afterGreen) = S.runPureWith (ManaSpec.prefersColor Color.Green) gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice phyrexianCost)
     Spec.assertBool s paidGreen "green pays it too"
     Spec.assertEqWith s "and costs no life at all" (S.lifeOf S.alice afterGreen) (Just 20)
     Spec.assertEqWith s "with nothing left floating" (ManaSpec.poolSize S.alice afterGreen) 0
@@ -606,7 +606,7 @@ sigilSpec s registry = Spec.describe s "SyntheticHybridPhyrexianSigil" $ do
     forest <- S.printingOf s registry "Forest"
     island <- S.printingOf s registry "Island"
     mountain <- S.printingOf s registry "Mountain"
-    let lifeOff = Mana.lifeNeeded (PaymentSubject.ForNeither ManaNarrowing.none) Cost.manaActivations ManaSpending.AsProduced S.alice hybridPhyrexianCost
+    let lifeOff = Mana.lifeNeeded (PaymentSubject.ForNeither Nothing ManaNarrowing.none) Cost.manaActivations ManaSpending.AsProduced S.alice hybridPhyrexianCost
     Spec.assertEqWith s "a Forest pays the green half" (lifeOff (S.landsInPlay forest 1)) (Just 0)
     Spec.assertEqWith s "an Island pays the blue half" (lifeOff (S.landsInPlay island 1)) (Just 0)
     Spec.assertEqWith s "a Mountain pays neither, so 2 life" (lifeOff (S.landsInPlay mountain 1)) (Just 2)
@@ -650,8 +650,8 @@ spendChoiceSpec s = Spec.describe s "Choosing which mana to spend" $ do
         spends unit p = case p of
           Prompt.ChooseManaToSpend {} -> unit
           _ -> S.identityAnswer p
-        payGreen unit = S.runPureWith (spends unit) floated (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice greenOnly)
-        thenGreen gs = fst (S.runPureWith S.identityAnswer (Mana.emptiedManaPools Map.empty gs) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice greenOnly))
+        payGreen unit = S.runPureWith (spends unit) floated (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice greenOnly)
+        thenGreen gs = fst (S.runPureWith S.identityAnswer (Mana.emptiedManaPools Map.empty gs) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice greenOnly))
         (sparedPaid, spared) = payGreen ManaSourceSpec.plainGreen
         (spentPaid, spent) = payGreen ManaSourceSpec.retainedGreen
     Spec.assertBool s (thenGreen spared) "sparing the retained green, a second {G} is paid after the pool empties"
@@ -686,7 +686,7 @@ spendChoiceSpec s = Spec.describe s "Choosing which mana to spend" $ do
     let liar p = case p of
           Prompt.ChooseManaToSpend {} -> ManaSourceSpec.plainGreen
           _ -> S.identityAnswer p
-        (paid, after) = S.runPureWith liar (seededPool [snowRed, basicRed]) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 1]))
+        (paid, after) = S.runPureWith liar (seededPool [snowRed, basicRed]) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 1]))
     Spec.assertBool s paid "the {1} is paid"
     Spec.assertEqWith s "out of an offered unit, and the green was never in the pool" (ManaSourceSpec.poolOf S.alice after) [basicRed]
 
@@ -704,7 +704,7 @@ payCounting units cost =
           State.modify' (+ 1)
           pure (NonEmpty.head candidates)
         _ -> pure (S.identityAnswer p)
-   in case State.runState (Engine.runGame answerer (seededPool units) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced S.alice cost)) 0 of
+   in case State.runState (Engine.runGame answerer (seededPool units) (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice cost)) 0 of
         ((paid, _), asked) -> (paid, asked)
 
 -- {R} and {G} on their own, the one-symbol costs the pairs above pay.
