@@ -50,22 +50,25 @@
                     }
                   },
                   "x": {
-                    "type": "Count",
+                    "type": "Defined",
                     "value": {
-                      "aggregation": {
-                        "type": "Total",
-                        "value": {
-                          "type": "Measure",
-                          "value": "ManaValue"
+                      "type": "Count",
+                      "value": {
+                        "aggregation": {
+                          "type": "Total",
+                          "value": {
+                            "type": "Measure",
+                            "value": "ManaValue"
+                          }
+                        },
+                        "filter": {
+                          "type": "And",
+                          "value": []
+                        },
+                        "scope": {
+                          "type": "OverBound",
+                          "value": "spell"
                         }
-                      },
-                      "filter": {
-                        "type": "And",
-                        "value": []
-                      },
-                      "scope": {
-                        "type": "OverBound",
-                        "value": "spell"
                       }
                     }
                   }

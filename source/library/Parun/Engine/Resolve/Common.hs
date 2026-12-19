@@ -174,6 +174,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.HiddenZone as HiddenZone
@@ -207,6 +208,7 @@ import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
@@ -5694,8 +5696,12 @@ gateCostOf resolving source controller legal gate gs =
             context = Slots.effectContext gs resolving controller source bound live
          in maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving source quantity)
       multiplier = maybe 1 evaluated (PayGate.perEach gate)
-      -- CR 107.3f's X, chosen during resolution, or else CR 107.3a's announced one.
-      chosenX = maybe (announcedXOn resolving gs) evaluated (PayGate.x gate)
+      -- CR 107.3c's defined X, or CR 107.3f's chosen one (chooseGateX bound
+      -- it), or else CR 107.3a's announced one.
+      chosenX = case PayGate.x gate of
+        Nothing -> announcedXOn resolving gs
+        Just (GateX.Defined quantity) -> evaluated quantity
+        Just (GateX.Chosen slot _) -> evaluated (Quantity.Type.InSlot slot)
       costs = fmap (Cost.repeated multiplier . Cost.substituteX chosenX) (describedCosts resolving controller source bound gs gate)
       -- effectContext's slot map, so a component's criterion reads what every
       -- other filter of this resolution reads -- CR 608.2b's legal targets, the
@@ -5724,6 +5730,45 @@ gateAffordable :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId ->
 gateAffordable resolving source controller legal payer gate gs =
   let (slots, options) = gateCostOf resolving source controller legal gate gs
    in elem payer (Game.stillPlaying gs) && any (\cost -> causablyPaid controller payer gs cost && Cost.canPayReading slots (gateSubject gate) payer source cost gs) (gateOptionsFor resolving source payer options gs)
+
+-- CR 107.3f / 118.3: a gate's chosen X (GateX.Chosen), named by its one payer
+-- as the offer is made and bound under its slot for gateCostOf and the clause
+-- to read: from zero to the greatest X at which they could pay one of the
+-- gate's options, and no more than its cap, so the X named is one they can pay.
+-- Where that leaves only zero nothing is asked. A payer reference naming no
+-- one seat names zero (CR 101.3), and so does a cap that will not evaluate
+-- (CR 107.2).
+--
+-- The ascent ends because Parun.CardSpec's "CR 107.3f every triggered
+-- ability's resolution-time {X} is chosen, or inherited" keeps an X out of a
+-- gate whose cost prints none, so a larger X eventually outruns the board.
+--
+-- Unprinted: a chosen X another player pays, or on a CR 608.2f loop's offer,
+-- which payGateAdmits never reaches; Parun.CardSpec's "CR 107.3f no card
+-- writes a chosen X but on a clause's gate you pay" keeps both out.
+chooseGateX :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayGate.PayGate -> Game.Type.Game ()
+chooseGateX resolving source controller legal gate = case PayGate.x gate of
+  Just (GateX.Chosen slot upTo) -> do
+    gs <- State.get
+    named <- case oneSeat legal resolving source controller gs (PayGate.payer gate) of
+      Nothing -> pure 0
+      Just payer -> do
+        let at n = gate {PayGate.x = Just (GateX.Defined (Quantity.Type.Literal (toInteger n)))}
+            payable n = gateAffordable resolving source controller legal payer (at n) gs
+            capped = case upTo of
+              Nothing -> id
+              Just quantity ->
+                let viewOf = Slots.effectViewOf resolving source legal gs
+                    context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+                    cap = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving source quantity)
+                 in takeWhile (<= cap)
+            most :: Natural.Type.Natural
+            most = List.genericLength (takeWhile payable (capped [1 ..]))
+        if most == 0
+          then pure 0
+          else fmap (min most) (Game.choose (Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least (Just most)))
+    State.modify' (bindAmountSlot resolving source slot named)
+  _ -> pure ()
 
 -- CR 118.3 for "pay any amount of mana" and "pay {1}{W} any number of times"
 -- (Effect.PayAny): the most units of `unit` `payer` can pay against the board

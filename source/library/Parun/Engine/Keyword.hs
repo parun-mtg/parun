@@ -150,6 +150,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForetellCost as ForetellCost
+import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -9456,7 +9457,7 @@ echo (Echo.MkEcho cost definedX) =
             PayGate.branch = PayBranch.IfNotPaid,
             PayGate.obligation = PayObligation.Optional,
             PayGate.perEach = Nothing,
-            PayGate.x = fmap keywordCount definedX,
+            PayGate.x = fmap (GateX.Defined . keywordCount) definedX,
             PayGate.offeredAt = Nothing,
             PayGate.marks = Map.singleton PayBranch.IfPaid PermanentAction.PayEcho
           }

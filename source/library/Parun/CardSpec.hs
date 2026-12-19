@@ -340,6 +340,7 @@ import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameLossR as GameLossR
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.GrantCopyCast as GrantCopyCast
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -1534,7 +1535,9 @@ payGatesOf modal =
 -- resolving object as it is paid (Parun.Engine.Resolve.Common.foldPaid), so
 -- Feed the Pack's "the sacrificed creature's toughness" is an ordinary slot
 -- read. Every carrier's lint grants it: spells, activations and triggers all
--- resolve through that fold.
+-- resolve through that fold. So is the slot a chosen X is named under
+-- (Parun.Engine.Resolve.Common.chooseGateX), Halo Forager's reflexive "mana
+-- value X".
 payGateBound :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
 payGateBound modal =
   Set.fromList
@@ -1543,6 +1546,11 @@ payGateBound modal =
           [Binding.sacrificedPermanent]
       )
         <> (Monad.guard (any exilesCardAsCost (payGateCostsOf modal)) *> [Binding.exiledCard])
+        <> ( do
+               gate <- payGatesOf modal
+               Just (GateX.Chosen slot _) <- [PayGate.x gate]
+               [slot]
+           )
     )
 
 -- Does this cost EXILE a card it names? sacrificesAsCost's shape, for
@@ -3320,7 +3328,7 @@ payGateFilters :: PayGate.PayGate -> [(Framing, Filter.Type.Filter Keyword.Keywo
 payGateFilters gate =
   fmap ((,) SlotPoolFramed) (concatMap costFilters (CostChoice.unwrap (PayGate.cost gate)))
     <> concatMap quantityFilters (Maybe.maybeToList (PayGate.perEach gate))
-    <> frame ResolutionAmountFramed (foldMap quantityFilters (PayGate.x gate))
+    <> frame ResolutionAmountFramed (foldMap quantityFilters (foldMap Children.gateXQuantities (PayGate.x gate)))
 
 -- CR 122.1b: the one counter kind with a Filter under it, since it carries a
 -- whole Keyword. Exhaustive so a new kind with a payload breaks this build.
@@ -8959,6 +8967,30 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         chooses f = any (any (Maybe.isJust . PayGate.x) . payGatesOf . TriggeredAbility.modal) (triggers f)
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offends . Printing.card) ps)) []
     Spec.assertBool s (any (anyFace chooses . Printing.card) ps) "the pool has a trigger choosing its gate's X"
+  -- Unprinted: a chosen X (GateX.Chosen) another player pays, or on a CR
+  -- 608.2f loop's per-member offer. Parun.Engine.Resolve.Common.chooseGateX
+  -- asks one seat as a clause's offer is made, so neither would name the X its
+  -- payer can pay. The doctored Flameblast Dragon proves the lint is not
+  -- vacuous.
+  Spec.it s "CR 107.3f no card writes a chosen X but on a clause's gate you pay" $ do
+    ps <- S.allPrintings s corpus
+    dragon <- S.printingOf s registry "Flameblast Dragon"
+    let face = S.combinedFace dragon
+        chosen gate = case PayGate.x gate of
+          Just GateX.Chosen {} -> True
+          _ -> False
+        yours gate = elem (PayGate.payer gate) [PlayerRef.InSlot Binding.you, PlayerRef.Relative PlayerRelation.You]
+        clauseGates modal = concatMap (Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses) (Modal.modes modal)
+        offendsIn modal = any (\gate -> chosen gate && (not (yours gate) || notElem gate (clauseGates modal))) (payGatesOf modal)
+        offending f = any offendsIn (faceModals f <> fmap TriggeredAbility.modal (grantedTriggeredAbilities f))
+        theirs gate = gate {PayGate.payer = PlayerRef.Relative PlayerRelation.Opponent}
+        doctorMode m = m {Mode.clauses = fmap (\c -> c {Clause.payGate = fmap theirs (Clause.payGate c)}) (Mode.clauses m)}
+        doctorAbility a = a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = fmap doctorMode (Modal.modes (TriggeredAbility.modal a))}}
+        doctored = face {Face.triggeredAbilities = fmap doctorAbility (Face.triggeredAbilities face)}
+        offenders = filter (anyFace offending . Printing.card) ps
+    Spec.assertBool s (any (any chosen . payGatesOf) (faceModals face) && not (offending face)) "Flameblast Dragon's chosen X is accepted"
+    Spec.assertBool s (offending doctored) "one an opponent pays is rejected"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 107.3m gives one triggered ability a value of X to read -- an
   -- object's enters-the-battlefield ability, whose X is the one announced for the
   -- spell that became that object -- and Parun.Engine.Engine.placeBorne inherits it

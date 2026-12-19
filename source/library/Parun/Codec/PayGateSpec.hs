@@ -18,6 +18,7 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.ManaCost as ManaCost
@@ -88,8 +89,8 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
     Common.assertCodec
       s
       PayGate.codec
-      manaLeak {PayGate.x = Just (Quantity.Literal 2)}
-      " {\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfNotPaid\",\"x\":{\"type\":\"Literal\",\"value\":2}} "
+      manaLeak {PayGate.x = Just (GateX.Chosen (SlotName.MkSlotName (Text.pack "x")) Nothing)}
+      " {\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfNotPaid\",\"x\":{\"type\":\"Chosen\",\"value\":{\"slot\":\"x\"}}} "
   -- CR 118.6's described cost, Flash's: no mana part of its own, and a basis
   -- naming the slot whose object's mana cost it is.
   Spec.it s "MkPayGate, a cost described in terms of another object's mana cost" $

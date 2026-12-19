@@ -79,13 +79,16 @@
                     "value": "you"
                   },
                   "x": {
-                    "type": "AgainstSlot",
+                    "type": "Defined",
                     "value": {
-                      "quantity": {
-                        "type": "Measure",
-                        "value": "ManaValue"
-                      },
-                      "slot": "target"
+                      "type": "AgainstSlot",
+                      "value": {
+                        "quantity": {
+                          "type": "Measure",
+                          "value": "ManaValue"
+                        },
+                        "slot": "target"
+                      }
                     }
                   }
                 }

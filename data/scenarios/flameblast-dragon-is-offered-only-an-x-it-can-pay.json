@@ -1,0 +1,29 @@
+{
+  "description": "CR 118.3 Flameblast Dragon is offered only an X it can pay",
+  "note": "With three Mountains alice is offered 0 to 2 for X: {3}{R} would need four. The runner flags her 5 unoffered and the engine takes it as 2, so she pays {2}{R} and bob takes 2 from the trigger and 5 in combat, where naming 5 used to forfeit the whole offer.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Flameblast Dragon", "label": "dragon", "ready": true },
+          { "card": "Mountain", "label": "m1" },
+          { "card": "Mountain", "label": "m2" },
+          { "card": "Mountain", "label": "m3" }
+        ]
+      },
+      { "name": "bob" }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$dragon"] } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "ChooseTargets": { "target": ["$bob"] } }, "source": "$dragon" },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Answer": { "prompt": "ChooseNumber", "unoffered": true, "with": 5 } }, "source": "$dragon" },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "ChooseToPay": { "decision": "Pays", "mana": ["$m1", "$m2", "$m3"] } }, "source": "$dragon" },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "Life": { "player": "bob", "life": 18 } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "Tapped": { "object": "$m3", "tapped": true } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "bob", "life": 13 } } }
+  ]
+}

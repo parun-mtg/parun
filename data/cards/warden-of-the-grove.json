@@ -198,7 +198,10 @@
                         }
                       },
                       "x": {
-                        "type": "ObjectCountersOfAnyKind"
+                        "type": "Defined",
+                        "value": {
+                          "type": "ObjectCountersOfAnyKind"
+                        }
                       }
                     }
                   }

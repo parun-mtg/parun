@@ -126,16 +126,6 @@
                   {
                     "effects": [
                       {
-                        "type": "ChooseNumber",
-                        "value": {
-                          "slot": "x"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
-                      {
                         "type": "ArmDelayedTrigger",
                         "value": {
                           "name": "damage when you do"
@@ -161,8 +151,10 @@
                         "value": "you"
                       },
                       "x": {
-                        "type": "InSlot",
-                        "value": "x"
+                        "type": "Chosen",
+                        "value": {
+                          "slot": "x"
+                        }
                       }
                     }
                   }

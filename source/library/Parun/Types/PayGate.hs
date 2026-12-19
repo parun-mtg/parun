@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostChoice as CostChoice
+import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
@@ -154,14 +155,14 @@ data PayGate = MkPayGate
     -- "your graveyard" the countering spell's controller's, while its payer is
     -- the targeted spell's controller.
     perEach :: Maybe Quantity.Quantity,
-    -- | The value of an {X} in `cost` when it was not announced but chosen as
-    -- the ability resolves (CR 107.3f) -- Flameblast Dragon's "you may pay
-    -- {X}{R}", whose X an earlier Effect.ChooseNumber binds -- or the value the
-    -- text defines, Warden of the Grove's "endures X, where X is the number of
-    -- counters on this creature". Nothing reads CR 107.3a's announcement
-    -- instead. Unlike `perEach`, it leaves the {R} single and multiplies no
-    -- component, so endure X's counters are one placement (CR 701.63a).
-    x :: Maybe Quantity.Quantity,
+    -- | The value of an {X} in `cost` when it was not announced: chosen by the
+    -- payer as the offer is made (CR 107.3f), Flameblast Dragon's "you may pay
+    -- {X}{R}", or defined by the text, Warden of the Grove's "endures X, where
+    -- X is the number of counters on this creature" (Parun.Types.GateX).
+    -- Nothing reads CR 107.3a's announcement instead. Unlike `perEach`, it
+    -- leaves the {R} single and multiplies no component, so endure X's
+    -- counters are one placement (CR 701.63a).
+    x :: Maybe GateX.GateX,
     -- | Which clause of this mode MAKES the offer, when it is not this one --
     -- CR 118.12 offers a resolution cost once and reads the one answer, so
     -- Don't Make a Sound's second clause names its first rather than asking

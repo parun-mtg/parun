@@ -10,6 +10,7 @@ import qualified Data.Text as Text
 import qualified Parun.Codec.ClauseIndex as ClauseIndex
 import qualified Parun.Codec.Cost as Cost
 import qualified Parun.Codec.CostBasis as CostBasis
+import qualified Parun.Codec.GateX as GateX
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.PayBranch as PayBranch
 import qualified Parun.Codec.PayObligation as PayObligation
@@ -42,8 +43,8 @@ import qualified Parun.Types.PayerGrouping as PayerGrouping
 -- `basis` is Flash's alone: CR 118.6 lets a cost be described in terms of
 -- another object's mana cost rather than printed, and every other gate prints
 -- one. `x` is Flameblast Dragon's: an {X} chosen as the ability resolves (CR
--- 107.3f) rather than announced. `marks` is the CR 702.30a and CR 702.24a
--- mints' alone.
+-- 107.3f) or defined by the text, rather than announced. `marks` is the CR
+-- 702.30a and CR 702.24a mints' alone.
 -- `grouping` is Jointly only for a team's one payment (CR 805.2).
 --
 -- `cost` is the gate's first option and `orCosts` the rest, in printed order
@@ -58,7 +59,7 @@ codec = Fields.objectWith marksAnOffer $ do
   branch <- Fields.required "branch" PayBranch.codec PayGate.branch
   obligation <- Fields.defaulted "obligation" PayObligation.Optional PayObligation.codec PayGate.obligation
   perEach <- Fields.defaulted "perEach" Nothing (Common.maybe Quantity.codec) PayGate.perEach
-  x <- Fields.defaulted "x" Nothing (Common.maybe Quantity.codec) PayGate.x
+  x <- Fields.defaulted "x" Nothing (Common.maybe GateX.codec) PayGate.x
   offeredAt <- Fields.defaulted "offeredAt" Nothing (Common.maybe ClauseIndex.codec) PayGate.offeredAt
   marks <- Fields.defaulted "marks" Map.empty (Common.keyedList (Common.keyValue PayBranch.codec PermanentAction.codec)) PayGate.marks
   pure
