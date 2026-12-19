@@ -63,6 +63,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
+import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Power as Power
@@ -380,7 +381,8 @@ data Face card = MkFace
     --
     -- MANDATORY, every one of them: an additional cost whose payment offers the
     -- caster a choice, or one that pays mana, rides 'additionalCostChoices'
-    -- below.
+    -- below, and an optional one paid a counted number of times
+    -- 'optionalCosts'.
     additionalCosts :: [CostComponent.CostComponent Keyword.Keyword],
     -- | CR 118.8 / 601.2b: this face's printed additional costs whose payment
     -- offers the caster a CHOICE -- Caustic Exhale's "behold a Dragon or pay
@@ -399,6 +401,14 @@ data Face card = MkFace
     -- Parun.Engine.Cost.candidateCostsGiven expands the whole candidate list
     -- rather than the printed cost alone.
     additionalCostChoices :: [CostChoice.CostChoice],
+    -- | CR 118.8b / 601.2b: this face's printed optional additional costs
+    -- announced as a count -- Taste of Paradise's "you may pay {1}{G} any
+    -- number of times", Undergrowth's "you may pay {2}{R}". Parun.Engine.Cast
+    -- binds each count under Binding.optionalCostPaid, which "for each
+    -- additional {1}{G} you paid" and "if this spell's additional cost was
+    -- paid" read; no keyword offers them, so they never make a spell kicked
+    -- (CR 702.33d).
+    optionalCosts :: [OptionalCost.OptionalCost],
     -- | CR 700.2h: the additional cost printed before a mode's effect, keyed by
     -- that mode's index into 'spell' -- CR 702.172a's spree and CR 702.183a's
     -- tiered are the two keywords that print them. Absent for a mode that lists

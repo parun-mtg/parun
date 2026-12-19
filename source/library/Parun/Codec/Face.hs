@@ -59,6 +59,7 @@ import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.Modal as Modal
 import qualified Parun.Codec.ModeIndex as ModeIndex
 import qualified Parun.Codec.ObjectRestriction as ObjectRestriction
+import qualified Parun.Codec.OptionalCost as OptionalCost
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Codec.Power as Power
@@ -176,6 +177,9 @@ codec cardCodec = Fields.objectWith (modeCostsInRange >=> chooserHasModes) $ do
   -- choice, each option a whole Cost because an option can be mana
   -- (Parun.Types.CostChoice).
   additionalCostChoices <- Fields.defaulted "additionalCostChoices" [] (Common.list CostChoice.codec) Face.additionalCostChoices
+  -- CR 118.8b: an optional additional cost the face prints, paid up to its
+  -- limit (Parun.Types.OptionalCost).
+  optionalCosts <- Fields.defaulted "optionalCosts" [] (Common.list OptionalCost.codec) Face.optionalCosts
   -- CR 700.2h: the cost printed before a mode's effect, keyed by that mode's
   -- index into `spell` -- an object rather than an array so a card lists only
   -- the modes that print one (Parun.Types.Face).
@@ -269,6 +273,7 @@ codec cardCodec = Fields.objectWith (modeCostsInRange >=> chooserHasModes) $ do
         Face.counterLimits = counterLimits,
         Face.additionalCosts = additionalCosts,
         Face.additionalCostChoices = additionalCostChoices,
+        Face.optionalCosts = optionalCosts,
         Face.modeCosts = modeCosts,
         Face.modeChooser = modeChooser,
         Face.maximumX = maximumX,

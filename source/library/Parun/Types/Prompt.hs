@@ -70,6 +70,7 @@ import qualified Parun.Types.MutateSide as MutateSide
 import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.Parity as Parity
@@ -642,16 +643,16 @@ data Prompt r where
   -- where the revealed card is that player's whole library: both ends are then
   -- the same position (Parun.Engine.Resolve.Common's clash).
   ChooseClash :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (PlayerId.PlayerId, ObjectId.ObjectId) -> Seq.Seq (PlayerId.PlayerId, LibraryPosition.LibraryPosition) -> Prompt LibraryPosition.LibraryPosition
-  -- | CR 601.2b: how many times the optional additional cost of that keyword --
-  -- kicker, multikicker, squad, offspring, replicate or casualty (CR 702.33a/c,
-  -- 702.157a, 702.175a, 702.56a, 702.153a) --
-  -- is paid, after ChooseModes and before ChooseCost; the Maybe Natural is the
+  -- | CR 601.2b: how many times an optional additional cost -- a keyword's
+  -- (kicker, multikicker, squad, offspring, replicate or casualty: CR
+  -- 702.33a/c, 702.157a, 702.175a, 702.56a, 702.153a) or one the face prints
+  -- (CR 118.8b) -- is paid, after ChooseModes and before ChooseCost; the Maybe Natural is the
   -- limit across the spell's instances of it, Nothing for "any number of
   -- times", and an answer past it is rejected. The KeywordInstance names the
   -- one instance asked about where each is asked apart (CR 702.56b, 702.157b,
   -- 702.174a; Keyword.paidPerInstance), Nothing where the question is about
   -- them all.
-  ChooseKicker :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Keyword.Keyword -> Maybe KeywordInstance.KeywordInstance -> Maybe Natural.Natural -> Prompt KickerDecision.KickerDecision
+  ChooseKicker :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> OptionalCostSource.OptionalCostSource -> Maybe KeywordInstance.KeywordInstance -> Maybe Natural.Natural -> Prompt KickerDecision.KickerDecision
   -- | CR 702.27a: whether the spell's buyback cost is paid, after ChooseKicker
   -- and before ChooseCost (CR 601.2b); the Cost is what buying back adds (CR
   -- 601.2f).

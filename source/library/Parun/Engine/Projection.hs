@@ -2908,6 +2908,7 @@ withRulesTextStrip oid gs pc =
               PC.specialActions = [],
               PC.additionalCosts = [],
               PC.additionalCostChoices = [],
+              PC.optionalCosts = [],
               PC.alternativeCosts = [],
               PC.costReductions = [],
               PC.castingRestrictions = []

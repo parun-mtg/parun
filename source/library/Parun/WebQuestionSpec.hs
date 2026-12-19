@@ -122,6 +122,7 @@ import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectView as ObjectView
+import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PaymentDecision as PaymentDecision
@@ -368,7 +369,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
   Spec.it s "CR 601.2b a keyword paid any number of times offers the first few and a field" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (source, gs) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
-        request = requestFor gs (Prompt.ChooseKicker (Decider.MkDecider S.alice) S.alice source (Keyword.Replicate (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) [])) Nothing Nothing)
+        request = requestFor gs (Prompt.ChooseKicker (Decider.MkDecider S.alice) S.alice source (OptionalCostSource.OfKeyword (Keyword.Replicate (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []))) Nothing Nothing)
         view = Question.Web.view Wording.unnamed request Question.Web.blank
         tap label = Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view
     Spec.assertEqWith s "nine" (tap "9") (Just (Question.Web.MkAnswer (R.Number 9)))

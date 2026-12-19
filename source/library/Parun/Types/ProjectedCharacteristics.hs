@@ -39,6 +39,7 @@ import qualified Parun.Types.LethalDamage as LethalDamage
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
@@ -401,6 +402,9 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- | CR 707.2 / 601.2b: the additional costs offering a choice
     -- (Face.additionalCostChoices), read by Game.castingFaceOf.
     additionalCostChoices :: [CostChoice.CostChoice],
+    -- | CR 707.2 / 118.8b: the printed optional costs (Face.optionalCosts), read
+    -- by Game.castingFaceOf.
+    optionalCosts :: [OptionalCost.OptionalCost],
     -- | CR 707.2 / 118.9: the printed alternative costs (Face.alternativeCosts),
     -- read by Game.castingFaceOf.
     alternativeCosts :: [AlternativeCost.AlternativeCost],

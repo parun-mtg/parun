@@ -1989,6 +1989,7 @@ castingFaceOf obj card face = case copyStampOf obj of
             Face.keywords = PC.keywords stamp,
             Face.additionalCosts = PC.additionalCosts stamp,
             Face.additionalCostChoices = PC.additionalCostChoices stamp,
+            Face.optionalCosts = PC.optionalCosts stamp,
             Face.alternativeCosts = PC.alternativeCosts stamp,
             Face.costReductions = PC.costReductions stamp,
             Face.castingRestrictions = PC.castingRestrictions stamp,

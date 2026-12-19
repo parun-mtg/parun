@@ -134,6 +134,8 @@ import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OptionalCost as OptionalCost
+import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Payment as Payment
 import qualified Parun.Types.PaymentMoment as PaymentMoment
@@ -1181,7 +1183,7 @@ entwineOffer spending pid oid candidates priced@(MkPricedBoard gs (MkProposalRea
 withOptionalPayments :: Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Cost.Type.Cost Keyword.Type.Keyword -> Cost.Type.Cost Keyword.Type.Keyword
 withOptionalPayments paid candidate =
   Map.foldrWithKey
-    (\keyword times acc -> maybe acc (\(cost, _) -> List.foldl' Cost.plus acc (List.genericReplicate (sum times) cost)) (Keyword.optionalCost keyword))
+    (\keyword times acc -> maybe acc (List.foldl' Cost.plus acc . List.genericReplicate (sum times) . OptionalCost.cost) (Keyword.optionalCost keyword))
     candidate
     paid
 
@@ -1235,7 +1237,7 @@ announceOptionalCosts held modes spending pid sid candidates offers gs =
       -- asked once, the next of the object's own.
       declared keyword which paid = Map.insertWith Map.union keyword (Map.singleton (Maybe.fromMaybe (KeywordInstance.Own (Natural.length (Map.findWithDefault Map.empty keyword paid) + 1)) which) 1) paid
       payable keyword which paid cost = any (\(castFor, (extra, narrowing, candidate)) -> let board = stampPaidCosts (declared keyword which paid) sid (proposedUnder held pid sid castFor gs) in payableCost (const id) (Just modes) extra spending narrowing (proposalReads pid sid board) pid sid board (Cost.plus (withOptionalPayments paid candidate) cost)) candidates
-      choose keyword which limit = Game.choose (Prompt.ChooseKicker (Decide.deciderFor pid gs) pid sid keyword which limit)
+      choose keyword which limit = Game.choose (Prompt.ChooseKicker (Decide.deciderFor pid gs) pid sid (OptionalCostSource.OfKeyword keyword) which limit)
       -- An instance asked nothing, its cost unpayable, still holds its place.
       answer keyword which limit cost paid = if payable keyword (Just which) paid cost then choose keyword (Just which) limit else pure (KickerDecision.Pays 0)
       perInstance keyword which limit cost paid = do
@@ -1253,9 +1255,9 @@ announceOptionalCosts held modes spending pid sid candidates offers gs =
         -- Each of Projection.keywordInstances' instances asked in turn, its
         -- entry keyed by it, which Cost.nextPromise reads back for a gift; the
         -- limit is the instance's own.
-        (Just paid, Just (cost, limit))
+        (Just paid, Just (OptionalCost.MkOptionalCost cost limit))
           | Keyword.paidPerInstance keyword -> Monad.foldM (\acc which -> maybe (pure Nothing) (perInstance keyword which limit cost) acc) (Just paid) (Projection.keywordInstances keyword sid (Game.asSpell pid sid gs))
-        (Just paid, Just (cost, limit))
+        (Just paid, Just (OptionalCost.MkOptionalCost cost limit))
           | payable keyword Nothing paid cost -> do
               decision <- choose keyword Nothing (Keyword.paymentLimit instances keyword)
               pure $ case decision of
@@ -4638,6 +4640,32 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           pricedBoards = Map.fromList (fmap (\castFor -> (castFor, pricedFor castFor)) (ListUtils.nubOrd (fmap CandidateCost.keyword candidateCosts)))
           pricedUnder castFor = Maybe.fromMaybe (pricedFor castFor) (Map.lookup castFor pricedBoards)
           kickerWithdrawn = Maybe.isNothing announcedOptional
+          -- CR 118.8b: the face's printed optional costs announced so far, each
+          -- with how many times it is paid, folded on top of a candidate as the
+          -- keywords' are (withOptionalPayments).
+          withPrinted sofar cost = List.foldl' (\acc (optional, times) -> List.foldl' Cost.plus acc (List.genericReplicate times (OptionalCost.cost optional))) cost sofar
+          withAnnounced sofar = withPrinted sofar . withOptionalPayments paid
+          printedAffordable sofar extra =
+            any (\(castFor, (reduced, narrowing, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withAnnounced sofar candidate) extra)) keyedCandidates
+          -- Asked only where some candidate pays it beside what is already
+          -- announced, kicker's posture; one asked nothing holds its place at 0.
+          askPrinted announced (index, optional) = case announced of
+            Nothing -> pure Nothing
+            Just sofar
+              | printedAffordable sofar (OptionalCost.cost optional) -> do
+                  decision <- Game.choose (Prompt.ChooseKicker decider pid sid (OptionalCostSource.Printed index) Nothing (OptionalCost.limit optional))
+                  pure $ case decision of
+                    KickerDecision.Pays times -> Just (sofar <> [(optional, times)])
+                    KickerDecision.Withdraws -> Nothing
+              | otherwise -> pure (Just (sofar <> [(optional, 0)]))
+      -- CR 118.8b / 601.2b: an optional additional cost the face prints (Taste
+      -- of Paradise's "you may pay {1}{G} any number of times"), asked after
+      -- the keywords' and for their reason, in printed order. It is no kicker
+      -- cost, so it stamps nothing CR 702.33d reads: each count is bound
+      -- under Binding.optionalCostPaid once the cost is chosen (paidOptional).
+      printedAnswer <- if kickerWithdrawn then pure Nothing else Monad.foldM askPrinted (Just []) (zip [0 ..] (Face.optionalCosts face))
+      let printedPaid = Maybe.fromMaybe [] printedAnswer
+          printedWithdrawn = Maybe.isNothing printedAnswer
       --
       -- CR 702.33d: "if a spell's controller declares the intention to pay any of
       -- that spell's kicker costs, that spell has been kicked" -- the DECLARATION
@@ -4669,15 +4697,15 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- Collusion's discard), as the Crystal's rulings say.
       let buybackOffer = fmap (\extra -> extra {Cost.Type.mana = fmap (CostAdjustments.Engine.applyAdjustments (PlayerEffect.keywordCostAdjustments KeywordFamily.Buyback pid sid gs)) (Cost.Type.mana extra)}) (Keyword.buybackCost keywords)
           buybackAffordable extra =
-            any (\(castFor, (reduced, narrowing, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withOptionalPayments paid candidate) extra)) keyedCandidates
+            any (\(castFor, (reduced, narrowing, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withAnnounced printedPaid candidate) extra)) keyedCandidates
       --
       -- A withdrawal (CR 734.1) asks nothing further and rewinds the cast below.
-      buybackAnswer <- traverse (\extra -> (,) extra <$> Game.choose (Prompt.ChooseBuyback decider pid sid extra)) (Monad.mfilter (\extra -> not kickerWithdrawn && buybackAffordable extra) buybackOffer)
+      buybackAnswer <- traverse (\extra -> (,) extra <$> Game.choose (Prompt.ChooseBuyback decider pid sid extra)) (Monad.mfilter (\extra -> not (kickerWithdrawn || printedWithdrawn) && buybackAffordable extra) buybackOffer)
       let boughtBack = case buybackAnswer of
             Just (extra, BuybackDecision.BuysBack) -> Just extra
             _ -> Nothing
           buybackWithdrawn = fmap snd buybackAnswer == Just BuybackDecision.Withdraws
-          withdrawn = kickerWithdrawn || buybackWithdrawn
+          withdrawn = kickerWithdrawn || printedWithdrawn || buybackWithdrawn
       -- CR 702.27a's second static ability reads the DECLARATION, as rule 702.33d's
       -- designation does, so the stamp lands here and not at CR 601.2h's payment. A
       -- cast that fails after this point rewinds to `before`, which takes the stamp
@@ -4693,7 +4721,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- is offered, and where one is, the player answers.
       let withBoughtBack candidate = maybe candidate (Cost.plus candidate) boughtBack
           spliceAffordable extra =
-            any (\(castFor, (reduced, narrowing, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withBoughtBack (withOptionalPayments paid candidate)) extra)) keyedCandidates
+            any (\(castFor, (reduced, narrowing, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withBoughtBack (withAnnounced printedPaid candidate)) extra)) keyedCandidates
           spliceOffers = filter (spliceAffordable . snd) (Maybe.mapMaybe (spliceOffer pid sid pools gs) (Game.zoneMembers Zone.Hand pid gs))
       spliced <- if null spliceOffers || withdrawn then pure [] else Game.choose (Prompt.ChooseSplice decider pid sid spliceOffers)
       -- CR 702.47b: "you can't splice any one card onto the same spell more than
@@ -4709,9 +4737,10 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- reason.
       let overKickerLimit =
             any
-              (\(keyword, count) -> let entries = Map.findWithDefault Map.empty keyword paid in maybe False (sum entries >) (Keyword.paymentLimit count keyword) || (Keyword.paidPerInstance keyword && maybe False (\each -> any (> each) entries) (snd =<< Keyword.optionalCost keyword)))
+              (\(keyword, count) -> let entries = Map.findWithDefault Map.empty keyword paid in maybe False (sum entries >) (Keyword.paymentLimit count keyword) || (Keyword.paidPerInstance keyword && maybe False (\each -> any (> each) entries) (OptionalCost.limit =<< Keyword.optionalCost keyword)))
               optionalOffers
-          withKicker = withOptionalPayments paid
+              || any (\(optional, times) -> maybe False (times >) (OptionalCost.limit optional)) printedPaid
+          withKicker = withAnnounced printedPaid
           -- CR 601.4: a candidate is offered only if the chosen modes satisfy
           -- the instruction its announcement settles an unsettled one to
           -- (Modal.settle), so Widow's Bite naming both modes without teamwork,
@@ -4812,6 +4841,9 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- permission's alternative is laid over such a candidate
                   -- (underAlternative, CR 118.9a).
                   paidAlternative = foldMap (Map.singleton Binding.printedAlternativeCost . Binding.toAmount) (CandidateCost.printedAlternative chosenCandidate)
+                  -- CR 118.8b: how many times each printed optional cost was
+                  -- paid, under Binding.optionalCostPaid.
+                  paidOptional = Map.fromList (zipWith (\index (_, times) -> (Binding.optionalCostPaid index, Binding.toAmount times)) [0 ..] printedPaid)
                   -- CR 118.9: the permission's alternative cost, laid over the
                   -- candidate before its additional costs; `usable` leaves no
                   -- way it refuses, so the fallback is never taken.
@@ -5169,7 +5201,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                                 g
                                   { GameState.objects =
                                       Map.adjust
-                                        (\o -> o {Object.bindings = Map.union (Binding.copyStamps (Object.bindings o)) (stampChooser (Binding.setAnnouncedTargets chosen (Binding.setYou pid (Binding.setTriggerSource sid (Target.stampChoosers slots seats (Target.stampDefendingPlayers sid slots chosen g (Map.unions [paidAlternative, Binding.fromAnnounced counts, Binding.setDivisions divisions (Binding.fromChoices chosen boundX chosenModes)])))))))})
+                                        (\o -> o {Object.bindings = Map.union (Binding.copyStamps (Object.bindings o)) (stampChooser (Binding.setAnnouncedTargets chosen (Binding.setYou pid (Binding.setTriggerSource sid (Target.stampChoosers slots seats (Target.stampDefendingPlayers sid slots chosen g (Map.unions [paidAlternative, paidOptional, Binding.fromAnnounced counts, Binding.setDivisions divisions (Binding.fromChoices chosen boundX chosenModes)])))))))})
                                         sid
                                         (GameState.objects g)
                                   }
@@ -5347,8 +5379,8 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                                       ( do
                                           (keyword, perInstance) <- Map.toList paidKeywords
                                           Monad.guard (sum perInstance > 0)
-                                          Just (optional, _) <- [Keyword.optionalCost keyword]
-                                          Monad.guard (any tapsForTotalPower (Cost.Type.components optional))
+                                          Just optional <- [Keyword.optionalCost keyword]
+                                          Monad.guard (any tapsForTotalPower (Cost.Type.components (OptionalCost.cost optional)))
                                           Just family <- [Keyword.familyOf keyword]
                                           pure family
                                       )

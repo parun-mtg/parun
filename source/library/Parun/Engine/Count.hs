@@ -2364,6 +2364,7 @@ characteristicsHaveAbility activated pc =
                   || not (null (PC.alternativeCosts pc))
                   || not (null (PC.additionalCosts pc))
                   || not (null (PC.additionalCostChoices pc))
+                  || not (null (PC.optionalCosts pc))
                   || any (\x -> Set.member x (PC.cardTypes pc)) [CardType.Planeswalker, CardType.Battle]
                   || (any (\x -> Set.member x (PC.cardTypes pc)) [CardType.Instant, CardType.Sorcery] && not (null (Modal.modes (PC.spell pc))))
               )

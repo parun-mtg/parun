@@ -74,6 +74,7 @@ sampleSnapshot =
       PC.lethalDamage = Set.empty,
       PC.additionalCosts = [],
       PC.additionalCostChoices = [],
+      PC.optionalCosts = [],
       PC.alternativeCosts = [],
       PC.costReductions = [],
       PC.castingRestrictions = [],

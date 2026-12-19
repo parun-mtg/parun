@@ -79,6 +79,7 @@ import qualified Parun.Types.MutateSide as MutateSide
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Phase as Phase
@@ -932,7 +933,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         (bearsId, board) = S.addPermanent bears S.alice g1
         answer :: Prompt.Prompt r -> r
         answer p = case p of
-          Prompt.ChooseKicker _ _ _ keyword _ _ -> KickerDecision.Pays (stickerKick keyword)
+          Prompt.ChooseKicker _ _ _ (OptionalCostSource.OfKeyword keyword) _ _ -> KickerDecision.Pays (stickerKick keyword)
           Prompt.ChooseStickerOrNone _ _ _ offered -> if List.elem otterFiveOne offered then Just otterFiveOne else Nothing
           Prompt.ChooseCost _ _ _ candidates _ _ -> mutateKicked candidates
           _ -> MutateSpec.mutatingAt MutateSide.Over bearsId p
@@ -997,7 +998,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         (bearsId, board) = S.addPermanent bears S.alice g1
         answer :: Prompt.Prompt r -> r
         answer p = case p of
-          Prompt.ChooseKicker _ _ _ keyword _ _ -> KickerDecision.Pays (stickerKick keyword)
+          Prompt.ChooseKicker _ _ _ (OptionalCostSource.OfKeyword keyword) _ _ -> KickerDecision.Pays (stickerKick keyword)
           Prompt.ChooseStickerOrNone _ _ _ offered -> if List.elem otterFiveOne offered then Just otterFiveOne else Nothing
           Prompt.ChooseCost _ _ _ candidates _ _ -> mutateKicked candidates
           _ -> MutateSpec.mutatingAt MutateSide.Over bearsId p

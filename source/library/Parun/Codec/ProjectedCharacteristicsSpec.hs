@@ -51,6 +51,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -141,6 +142,7 @@ testCharacteristics =
       -- Parun.Codec.FaceSpec's own values for the four cost fields.
       PC.additionalCosts = [CostComponent.TapThis],
       PC.additionalCostChoices = [CostChoice.MkCostChoice (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.TapThis] :| [Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []])],
+      PC.optionalCosts = [OptionalCost.MkOptionalCost (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []) (Just 1)],
       PC.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing],
       PC.costReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 3]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less],
       PC.castingRestrictions = [CastingRestriction.AttackedThisStep],
@@ -217,6 +219,7 @@ testCharacteristicsJson =
     <> "\"lethalDamage\":[\"MeasuredByPower\",\"DealtByOneSource\"],"
     <> "\"additionalCosts\":[{\"type\":\"TapThis\"}],"
     <> "\"additionalCostChoices\":[[{\"components\":[{\"type\":\"TapThis\"}],\"mana\":[]},{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}]],"
+    <> "\"optionalCosts\":[{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]},\"limit\":1}],"
     <> "\"alternativeCosts\":[{\"cost\":{\"mana\":[]}}],"
     <> "\"costReductions\":[{\"amount\":[{\"type\":\"Generic\",\"value\":3}],\"perEach\":{\"type\":\"Literal\",\"value\":1}}],"
     <> "\"castingRestrictions\":[{\"type\":\"AttackedThisStep\"}],"
@@ -287,6 +290,7 @@ minimalCharacteristics =
       PC.lethalDamage = Set.empty,
       PC.additionalCosts = [],
       PC.additionalCostChoices = [],
+      PC.optionalCosts = [],
       PC.alternativeCosts = [],
       PC.costReductions = [],
       PC.castingRestrictions = [],
