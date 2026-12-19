@@ -3165,6 +3165,9 @@ namedTokens =
       -- Master of the Hunt's "a 1/1 green Wolf creature token named Wolves of
       -- the Hunt".
       CardName.MkCardName (Text.pack "Wolves of the Hunt"),
+      -- Jungle Patrol's "a 0/1 green Wall creature token with defender named
+      -- Wood".
+      CardName.MkCardName (Text.pack "Wood"),
       -- CR 111.10r's Young Hero Role (Cut In).
       CardName.MkCardName (Text.pack "Young Hero")
     ]
