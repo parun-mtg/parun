@@ -44,6 +44,7 @@ import qualified Parun.Codec.GrantPlayFromExileSpec
 import qualified Parun.Codec.GrantZoneSpec
 import qualified Parun.Codec.GrantedAbilitySpec
 import qualified Parun.Codec.GraveyardOrderSpec
+import qualified Parun.Codec.GroupQuantifierSpec
 import qualified Parun.Codec.GuessAnswerSpec
 import qualified Parun.Codec.GuessOverSpec
 import qualified Parun.Codec.GuessSpec
@@ -177,6 +178,7 @@ spec s = do
   Parun.Codec.GrantedAbilitySpec.spec s
   Parun.Codec.GrantLookAtExiledSpec.spec s
   Parun.Codec.GrantCopyCastSpec.spec s
+  Parun.Codec.GroupQuantifierSpec.spec s
   Parun.Codec.GrantPlayFromExileSpec.spec s
   Parun.Codec.GuessAnswerSpec.spec s
   Parun.Codec.GrantZoneSpec.spec s

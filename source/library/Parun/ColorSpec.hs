@@ -22,6 +22,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.Modification as Modification
@@ -67,7 +68,7 @@ spec s registry = Spec.describe s "Parun.Engine.Color" $ do
     typhoidRats <- S.printingOf s registry "Typhoid Rats"
     let gs0 = Setup.emptyGame S.bothPlayers
         (ratsId, board) = S.addPermanent typhoidRats S.alice gs0
-        gs = S.withEffect ratsId (Modification.Colors ChangeMode.Replace (Set.singleton Color.Red)) board
+        gs = S.withEffect ratsId (Modification.Colors ColorScope.AsCharacteristic ChangeMode.Replace (Set.singleton Color.Red)) board
     Spec.assertEq s (Projection.colorsOf ratsId gs) $ Set.singleton Color.Red
 
   Spec.it s "CR 115.1a a black creature is not a legal 'target nonblack creature'" $ do
@@ -92,8 +93,8 @@ spec s registry = Spec.describe s "Parun.Engine.Color" $ do
     typhoidRats <- S.printingOf s registry "Typhoid Rats"
     let gs0 = Setup.emptyGame S.bothPlayers
         (ratsId, board) = S.addPermanent typhoidRats S.alice gs0
-        multi = S.withEffect ratsId (Modification.Colors ChangeMode.Replace (Set.fromList [Color.Blue, Color.Black])) board
-        gs = S.withEffect ratsId (Modification.Colors ChangeMode.Replace (Set.singleton Color.Red)) multi
+        multi = S.withEffect ratsId (Modification.Colors ColorScope.AsCharacteristic ChangeMode.Replace (Set.fromList [Color.Blue, Color.Black])) board
+        gs = S.withEffect ratsId (Modification.Colors ColorScope.AsCharacteristic ChangeMode.Replace (Set.singleton Color.Red)) multi
     Spec.assertEqWith s "red only, no residue of blue or black" (Projection.colorsOf ratsId gs) $ Set.singleton Color.Red
 
   Spec.it s "CR 105.3 an 'in addition' colour effect ADDS rather than replaces" $ do
@@ -102,7 +103,7 @@ spec s registry = Spec.describe s "Parun.Engine.Color" $ do
     typhoidRats <- S.printingOf s registry "Typhoid Rats"
     let gs0 = Setup.emptyGame S.bothPlayers
         (ratsId, board) = S.addPermanent typhoidRats S.alice gs0
-        gs = S.withEffect ratsId (Modification.Colors ChangeMode.InAddition (Set.singleton Color.Blue)) board
+        gs = S.withEffect ratsId (Modification.Colors ColorScope.AsCharacteristic ChangeMode.InAddition (Set.singleton Color.Blue)) board
     Spec.assertEq s (Projection.colorsOf ratsId gs) $ Set.fromList [Color.Black, Color.Blue]
 
   Spec.it s "CR 613.1c/613.1e 2008-05-01 changing a permanent's colour doesn't change its text" $ do
@@ -122,7 +123,7 @@ spec s registry = Spec.describe s "Parun.Engine.Color" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
         (moonId, withMoon) = S.addPermanent badMoon S.alice gs0
         (ratsId, board) = S.addPermanent typhoidRats S.alice withMoon
-        gs = S.withEffect moonId (Modification.Colors ChangeMode.Replace (Set.singleton Color.Red)) board
+        gs = S.withEffect moonId (Modification.Colors ColorScope.AsCharacteristic ChangeMode.Replace (Set.singleton Color.Red)) board
     Spec.assertEqWith s "Bad Moon itself is now red" (Projection.colorsOf moonId gs) $ Set.singleton Color.Red
     Spec.assertEqWith s "the black Rats are still pumped to 2 power" (Projection.powerOf ratsId gs) $ Just 2
     Spec.assertEqWith s "the black Rats are still pumped to 2 toughness" (Projection.toughnessOf ratsId gs) $ Just 2

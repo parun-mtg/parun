@@ -19,6 +19,7 @@ import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.NumberClass as NumberClass
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -66,12 +67,12 @@ spec s = Spec.describe s "Parun.Codec.Condition" $ do
       (Condition.During (DuringPhase.MkDuringPhase (PhaseSelector.Step (Phase.Ending EndingStep.EndStep)) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))))
       " {\"type\":\"During\",\"value\":{\"window\":{\"type\":\"Step\",\"value\":{\"type\":\"Ending\",\"value\":\"EndStep\"}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
   -- Zimone, All-Questioning's "a prime number of".
-  Spec.it s "IsPrime" $
+  Spec.it s "IsNumber" $
     Common.assertCodec
       s
       Condition.codec
-      (Condition.IsPrime (Quantity.Literal 7))
-      " {\"type\":\"IsPrime\",\"value\":{\"type\":\"Literal\",\"value\":7}} "
+      (Condition.IsNumber NumberClass.Prime (Quantity.Literal 7))
+      " {\"type\":\"IsNumber\",\"value\":{\"class\":{\"type\":\"Prime\"},\"measured\":{\"type\":\"Literal\",\"value\":7}}} "
   -- The old untagged shapes are not conditions any more. A comparison's keys
   -- alone decoding would mean a card file written before #1304 kept working
   -- while writing something the schema does not describe.

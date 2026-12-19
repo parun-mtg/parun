@@ -100,6 +100,7 @@ blackCreature =
       Filter.cardTypes = Set.singleton CardType.Creature,
       Filter.supertypes = Set.empty,
       Filter.colors = Set.singleton Color.Black,
+      Filter.damageColors = Nothing,
       Filter.subtypes = Set.singleton Subtype.Zombie,
       Filter.keywords = Map.singleton Keyword.Flying 1,
       Filter.enchant = [],
@@ -240,6 +241,7 @@ devoidBigCreature =
       Filter.cardTypes = Set.singleton CardType.Creature,
       Filter.supertypes = Set.empty,
       Filter.colors = Set.empty,
+      Filter.damageColors = Nothing,
       Filter.subtypes = Set.empty,
       Filter.keywords = Map.empty,
       Filter.enchant = [],
@@ -1415,24 +1417,24 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     let chose c = self {Filter.sourceChosenColors = Set.singleton c}
         wearing cs = blackCreature {Filter.colors = Set.fromList cs}
     Spec.it s "matches a candidate wearing the chosen colour" $ do
-      Spec.assertBool s (Filter.matches (chose Color.Black) blackCreature Filter.Type.HasChosenColor) "the chosen colour"
+      Spec.assertBool s (Filter.matches (chose Color.Black) blackCreature (Filter.Type.HasChosenColor Nothing)) "the chosen colour"
 
     Spec.it s "does not match a candidate of some other colour" $ do
-      Spec.assertBool s (not (Filter.matches (chose Color.Red) blackCreature Filter.Type.HasChosenColor)) "a different colour"
+      Spec.assertBool s (not (Filter.matches (chose Color.Red) blackCreature (Filter.Type.HasChosenColor Nothing))) "a different colour"
 
     Spec.it s "CR 105.2 matches a candidate wearing the chosen colour among others" $ do
-      Spec.assertBool s (Filter.matches (chose Color.Red) (wearing [Color.Blue, Color.Red]) Filter.Type.HasChosenColor) "one of two colours"
+      Spec.assertBool s (Filter.matches (chose Color.Red) (wearing [Color.Blue, Color.Red]) (Filter.Type.HasChosenColor Nothing)) "one of two colours"
 
     -- CR 105.2's "no color at all": a colourless candidate wears none, so it
     -- shares none.
     Spec.it s "a colourless candidate is vacuously false" $ do
-      Spec.assertBool s (not (Filter.matches (chose Color.Black) (wearing []) Filter.Type.HasChosenColor)) "no colours"
+      Spec.assertBool s (not (Filter.matches (chose Color.Black) (wearing []) (Filter.Type.HasChosenColor Nothing))) "no colours"
 
     -- This atom's vacuous direction, and the reason Parun.FilterPositionLintSpec's
     -- CR 607.2d position lint exists: outside the positions that fill the field
     -- this is False rather than an error.
     Spec.it s "a source that chose nothing is vacuously false" $ do
-      Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.HasChosenColor)) "contextFor leaves it Nothing"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.HasChosenColor Nothing))) "contextFor leaves it Nothing"
 
   -- CR 702.16k: what the carrier's chosen player CONTROLS, plus what they OWN
   -- that no other player controls. `blackCreature` is controlled by player 0 and

@@ -5218,7 +5218,7 @@ withChoices chosen colorless subtype cardType number keyword =
         qualities -> Filter.Or qualities
    in case keyword of
         Keyword.Protection protection
-          | Protection.quality protection == Filter.HasChosenColor ->
+          | Protection.quality protection == Filter.HasChosenColor Nothing ->
               Keyword.Protection
                 protection
                   { Protection.quality = baked
@@ -5243,7 +5243,7 @@ withChoices chosen colorless subtype cardType number keyword =
                 protection
                   { Protection.quality = maybe (Filter.Or []) (\x -> numberWritten x (Protection.quality protection)) number
                   }
-        Keyword.Hexproof (Just Filter.HasChosenColor) -> Keyword.Hexproof (Just baked)
+        Keyword.Hexproof (Just (Filter.HasChosenColor Nothing)) -> Keyword.Hexproof (Just baked)
         Keyword.Landwalk criterion -> Keyword.Landwalk (subtypeWritten criterion)
         _ -> keyword
 
@@ -7471,6 +7471,8 @@ spiritToken =
               Face.modeChooser = PlayerRelation.You,
               Face.maximumX = [],
               Face.minimumX = 0,
+              Face.definedX = Nothing,
+              Face.chosenPlayer = Nothing,
               Face.alternativeCosts = [],
               Face.costReductions = [],
               Face.playerAbilities = [],
@@ -7726,6 +7728,8 @@ servoToken =
               Face.modeChooser = PlayerRelation.You,
               Face.maximumX = [],
               Face.minimumX = 0,
+              Face.definedX = Nothing,
+              Face.chosenPlayer = Nothing,
               Face.alternativeCosts = [],
               Face.costReductions = [],
               Face.playerAbilities = [],
@@ -7946,6 +7950,8 @@ tokenCard name typeLine colors stats abilities =
               Face.modeChooser = PlayerRelation.You,
               Face.maximumX = [],
               Face.minimumX = 0,
+              Face.definedX = Nothing,
+              Face.chosenPlayer = Nothing,
               Face.alternativeCosts = [],
               Face.costReductions = [],
               Face.playerAbilities = [],

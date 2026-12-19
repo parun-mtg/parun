@@ -73,6 +73,7 @@ import qualified Parun.Codec.CoinFlipTriggerSpec
 import qualified Parun.Codec.CoinFlippedSpec
 import qualified Parun.Codec.CoinReadingSpec
 import qualified Parun.Codec.ColorAmongSpec
+import qualified Parun.Codec.ColorScopeSpec
 import qualified Parun.Codec.ColorSpec
 import qualified Parun.Codec.ColorSpreadSpec
 import qualified Parun.Codec.ColorlessOptionSpec
@@ -244,6 +245,7 @@ spec s = do
   Parun.Codec.CoinFlippedSpec.spec s
   Parun.Codec.CoinReadingSpec.spec s
   Parun.Codec.ColorAmongSpec.spec s
+  Parun.Codec.ColorScopeSpec.spec s
   Parun.Codec.CeilingSpanSpec.spec s
   Parun.Codec.ChangeCountSpec.spec s
   Parun.Codec.ChangeModeSpec.spec s

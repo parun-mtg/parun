@@ -72,6 +72,7 @@ codec = Fields.object $ do
   keywords <- Fields.defaulted "keywords" Map.empty (Common.multiset Keyword.codec) PC.keywords
   colors <- Fields.defaulted "colors" Set.empty (Common.set Color.codec) PC.colors
   strippedColors <- Fields.defaulted "strippedColors" Set.empty (Common.set Color.codec) PC.strippedColors
+  damageColors <- Fields.defaulted "damageColors" Nothing (Common.maybe (Common.set Color.codec)) PC.damageColors
   manaCost <- Fields.defaulted "manaCost" Nothing (Common.maybe ManaCost.codec) PC.manaCost
   manaValue <- Fields.defaulted "manaValue" Nothing (Common.maybe Common.integer) PC.manaValue
   power <- Fields.defaulted "power" Nothing (Common.maybe Common.integer) PC.power
@@ -140,6 +141,7 @@ codec = Fields.object $ do
         PC.keywords = keywords,
         PC.colors = colors,
         PC.strippedColors = strippedColors,
+        PC.damageColors = damageColors,
         PC.manaCost = manaCost,
         PC.manaValue = manaValue,
         PC.power = power,

@@ -84,6 +84,7 @@ import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
 import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
 import qualified Parun.Types.CombatDamageOption as CombatDamageOption
@@ -1037,7 +1038,13 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         Modification.SetControllerToSource -> pc
         -- CR 105.3: the new colours replace all previous ones, or join them
         -- under the parenthetical.
-        Modification.Colors mode cs -> pc {PC.colors = withColors mode cs (PC.colors pc)}
+        Modification.Colors ColorScope.AsCharacteristic mode cs -> pc {PC.colors = withColors mode cs (PC.colors pc)}
+        -- Ghostly Flame: only the colours its damage is read with, from the
+        -- colours the object has. Its affected set reads colours, so CR 613.8a
+        -- applies every colour change first, whatever its timestamp: the final
+        -- colours are what the card's ruling reads. Proved by
+        -- data/scenarios/ghostly-flame-reads-a-colour-a-later-effect-gives-a-creature.json.
+        Modification.Colors ColorScope.AsDamageSource mode cs -> pc {PC.damageColors = Just (withColors mode cs (Maybe.fromMaybe (PC.colors pc) (PC.damageColors pc)))}
         -- CR 105.3, the colour read off the source's choice. An unchosen source
         -- changes nothing rather than making the object colourless.
         Modification.ChosenColor mode -> case Game.currentChoice Chosen.Colors src gs of
@@ -2417,7 +2424,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         -- permanent; the InAddition arm is a regression fence, no resolution in
         -- data/cards/ storing it.
         Modification.ChosenColor mode ->
-          Modification.Colors mode
+          Modification.Colors ColorScope.AsCharacteristic mode
             <$> Game.choiceWithLastKnown Chosen.Colors (Game.readingAcquisition announcedOn source gs source) source gs
         Modification.SwitchPowerToughness -> Just m
         -- Payload-free: the two sides are object ids, not quantities.
@@ -3442,7 +3449,7 @@ clauseReadsThrough condition =
         Condition.Type.Any cs -> highest (fmap clauseReadsThrough cs)
         Condition.Type.All cs -> highest (fmap clauseReadsThrough cs)
         Condition.Type.During _ -> Just Layer.Copy
-        Condition.Type.IsPrime q -> quantity q
+        Condition.Type.IsNumber _ q -> quantity q
 
 -- The modifications of every part of `c`'s effect (CR 613.6), `c`'s own first.
 effectModifications :: [Gathered] -> Gathered -> NonEmpty.NonEmpty Rewrite.Modification
@@ -4447,7 +4454,7 @@ withColors mode new old = case mode of
 -- type line and enchant.
 grantedDefiningParts :: Rewrite.Modification -> NonEmpty.NonEmpty Rewrite.Modification
 grantedDefiningParts m = case m of
-  Modification.GainKeyword Keyword.Type.Devoid -> m :| [Modification.Colors ChangeMode.Replace Set.empty]
+  Modification.GainKeyword Keyword.Type.Devoid -> m :| [Modification.Colors ColorScope.AsCharacteristic ChangeMode.Replace Set.empty]
   Modification.GainKeyword Keyword.Type.Changeling -> m :| [Modification.AddEveryCreatureSubtype]
   _ -> m :| []
 
@@ -5124,6 +5131,19 @@ operandReads operand = case operand of
       CandidateScope.EveryCandidate -> Set.empty
       CandidateScope.SameController -> holderReads Holder.Controller
 
+-- Does an anchor read a peer projection? A group's pool and Host's object, for
+-- filterReadsPeers' Shares and HasChosenColor alike.
+anchorReadsPeers :: Anchor.Anchor nested -> Bool
+anchorReadsPeers anchor = case anchor of
+  Anchor.AnyObject {} -> True
+  Anchor.Host -> True
+  Anchor.Bound _ _ -> False
+  Anchor.Spliced _ -> False
+  Anchor.Evaluated -> False
+  Anchor.Source -> False
+  Anchor.YourCommander -> False
+  Anchor.SpentMana -> False
+
 -- Does a comparison's operand read another object's projection? Only
 -- OfEachOtherCandidate's, the other candidates'.
 operandReadsOthers :: Operand.Operand -> Bool
@@ -5270,7 +5290,7 @@ filterReads f = case f of
   -- projection at all, and CR 613.1e's layer writes the other, so an effect that
   -- recolours a creature (Painter's Servant) moves an affected set written with
   -- this atom.
-  Filter.Type.HasChosenColor -> Set.singleton Colors
+  Filter.Type.HasChosenColor anchor -> Set.singleton Colors <> foldMap filterReads (Filter.anchorFilter =<< anchor)
   -- Reads the candidate's COLOURS and SUBTYPES, HasColor's and HasSubtype's
   -- answers (and HasName's, which has no Aspect); the notes are no projection.
   Filter.Type.Noted _ -> Set.fromList [Colors, Subtypes]
@@ -5627,15 +5647,7 @@ filterReadsPeers f = case f of
   -- own come from its partial, so no PEER is projected.
   -- A group anchor reads every view of its pool (Filter.Context.battlefieldViews,
   -- graveyardViews, exiledViews, castViews), and Host the candidate's attachedToView.
-  Filter.Type.Shares _ anchor -> case anchor of
-    Anchor.AnyObject {} -> True
-    Anchor.Host -> True
-    Anchor.Bound _ _ -> False
-    Anchor.Spliced _ -> False
-    Anchor.Evaluated -> False
-    Anchor.Source -> False
-    Anchor.YourCommander -> False
-    Anchor.SpentMana -> False
+  Filter.Type.Shares _ anchor -> anchorReadsPeers anchor
   Filter.Type.HasSubtype _ -> False
   Filter.Type.ProducesColorOf _ -> False
   Filter.Type.CouldProduceTypeOf _ -> True
@@ -5678,8 +5690,8 @@ filterReadsPeers f = case f of
   Filter.Type.HasChosenName {} -> False
   -- The source's chosen colour arrives on the Context, read off Object.chosenColors
   -- rather than off a projection; the candidate's own colours come from its
-  -- partial, so no PEER is projected.
-  Filter.Type.HasChosenColor -> False
+  -- partial, so no PEER is projected, but for an anchor's, as Shares reads it.
+  Filter.Type.HasChosenColor anchor -> any anchorReadsPeers anchor
   Filter.Type.Noted _ -> False
   -- The source's chosen subtype arrives on the Context, baked onto the mana unit
   -- at production; the candidate's own subtypes come from its partial, so no PEER
@@ -5903,7 +5915,9 @@ modificationWrites m = case m of
   Modification.LoseCardType _ -> Set.fromList [Types, Subtypes]
   Modification.AddSupertype _ -> Set.singleton Supertypes
   Modification.RemoveSupertype _ -> Set.singleton Supertypes
-  Modification.Colors {} -> Set.singleton Colors
+  Modification.Colors ColorScope.AsCharacteristic _ _ -> Set.singleton Colors
+  -- Writes PC.damageColors, which no affected set reads.
+  Modification.Colors ColorScope.AsDamageSource _ _ -> Set.empty
   Modification.ChosenColor _ -> Set.singleton Colors
   Modification.SetController _ -> Set.singleton Controller
   Modification.SetControllerToSource -> Set.singleton Controller

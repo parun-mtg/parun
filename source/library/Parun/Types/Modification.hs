@@ -14,6 +14,7 @@ import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
 import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
 import qualified Parun.Types.CombatDamageOption as CombatDamageOption
@@ -457,9 +458,9 @@ data Modification ability
     -- gaining control of the Aura DOES move the creature.
     SetControllerToSource
   | -- | layer 5, CR 613.1e / 105.3: this object becomes these colours, replacing
-    -- its colours or in addition to them as the mode says. An empty set under
-    -- Replace is "becomes colourless" (CR 105.2c).
-    Colors ChangeMode.ChangeMode (Set.Set Color.Color)
+    -- its colours or in addition to them as the mode says, within the scope. An
+    -- empty set under Replace is "becomes colourless" (CR 105.2c).
+    Colors ColorScope.ColorScope ChangeMode.ChangeMode (Set.Set Color.Color)
   | -- | layer 5, CR 613.1e / 105.3: this object becomes the colour chosen for
     -- THIS effect's SOURCE (Object.chosenColors), replacing its colours or in
     -- addition to them as the mode says. Shifting Sky's and Painter's Servant's

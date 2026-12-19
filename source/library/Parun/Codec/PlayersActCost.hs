@@ -4,12 +4,12 @@
 module Parun.Codec.PlayersActCost where
 
 import qualified Data.Text as Text
+import qualified Parun.Codec.GroupQuantifier as GroupQuantifier
 import qualified Parun.Codec.PlayerCostAction as PlayerCostAction
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
-import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Fields as Fields
-import qualified Parun.Types.GroupQuantifier as GroupQuantifier
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier.Type
 import qualified Parun.Types.PlayerCostAction as PlayerCostAction.Type
 import qualified Parun.Types.PlayerRelation as PlayerRelation.Type
 import qualified Parun.Types.PlayersActCost as PlayersActCost
@@ -19,7 +19,7 @@ codec :: Codec.Codec PlayersActCost.PlayersActCost
 codec = Fields.objectWith printed $ do
   action <- Fields.required "action" PlayerCostAction.codec PlayersActCost.action
   players <- Fields.required "players" PlayerRelation.codec PlayersActCost.players
-  quantifier <- Fields.required "quantifier" Arm.enum PlayersActCost.quantifier
+  quantifier <- Fields.required "quantifier" GroupQuantifier.codec PlayersActCost.quantifier
   pure PlayersActCost.MkPlayersActCost {PlayersActCost.action = action, PlayersActCost.players = players, PlayersActCost.quantifier = quantifier}
 
 -- Unprinted: a cost having anyone but "an opponent" or "each other player"
@@ -30,6 +30,6 @@ codec = Fields.objectWith printed $ do
 -- Parun.Engine.Cost.payPayable pays only these three.
 printed :: PlayersActCost.PlayersActCost -> Either Text.Text PlayersActCost.PlayersActCost
 printed cost = case (PlayersActCost.action cost, PlayersActCost.players cost, PlayersActCost.quantifier cost) of
-  (_, PlayerRelation.Type.Opponent, GroupQuantifier.AnyMember) -> Right cost
-  (PlayerCostAction.Type.GainLife _, PlayerRelation.Type.AnotherPlayer, GroupQuantifier.EachMember) -> Right cost
+  (_, PlayerRelation.Type.Opponent, GroupQuantifier.Type.AnyMember) -> Right cost
+  (PlayerCostAction.Type.GainLife _, PlayerRelation.Type.AnotherPlayer, GroupQuantifier.Type.EachMember) -> Right cost
   _ -> Left (Text.pack "PlayersActCost: only an opponent (AnyMember), or each other player (EachMember) gaining life, is printed and supported")

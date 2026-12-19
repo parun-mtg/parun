@@ -2062,6 +2062,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- disjunct off it (Parun.CountSpec).
       Filter.supertypes = PC.supertypes snapshot,
       Filter.colors = PC.colors snapshot,
+      Filter.damageColors = PC.damageColors snapshot,
       Filter.subtypes = PC.subtypes snapshot,
       Filter.keywords = Keyword.heldBy snapshot,
       Filter.enchant = PC.enchant snapshot,
@@ -2438,6 +2439,7 @@ overlaySnapshot deploy zone home lapsed snapshot live =
           Filter.cardTypes = Filter.cardTypes sampled,
           Filter.supertypes = Filter.supertypes sampled,
           Filter.colors = Filter.colors sampled,
+          Filter.damageColors = Filter.damageColors sampled,
           Filter.subtypes = Filter.subtypes sampled,
           Filter.keywords = Filter.keywords sampled,
           Filter.power = Filter.power sampled,

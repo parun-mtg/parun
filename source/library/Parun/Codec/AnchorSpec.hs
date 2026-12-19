@@ -19,6 +19,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Ties as Ties
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Anchor" $ do
@@ -134,8 +135,14 @@ spec s = Spec.describe s "Parun.Codec.Anchor" $ do
     Common.assertCodec
       s
       codec
-      (Anchor.AnyObject GroupQuantifier.MostCommon AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And []))
+      (Anchor.AnyObject (GroupQuantifier.MostCommon Ties.TiesIncluded) AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And []))
       " {\"type\":\"MostCommonPermanent\",\"value\":{\"type\":\"And\",\"value\":[]}} "
+  Spec.it s "UniquelyMostCommonPermanent" $
+    Common.assertCodec
+      s
+      codec
+      (Anchor.AnyObject (GroupQuantifier.MostCommon Ties.TiesExcluded) AnchorPool.Permanents SelfInclusion.IncludesCandidate (Filter.Type.And []))
+      " {\"type\":\"UniquelyMostCommonPermanent\",\"value\":{\"type\":\"And\",\"value\":[]}} "
   Spec.it s "CommonToEachPermanent" $
     Common.assertCodec
       s

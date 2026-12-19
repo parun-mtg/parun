@@ -1917,11 +1917,18 @@ matchesDamageSource viewOf gs context filter_ de = Filter.matches context (damag
 -- if it has departed, zone included, so a dead permanent's record answers a
 -- battlefield filter (CR 109.2) and a cycled creature card, in the graveyard
 -- or exiled from it since, does not.
+--
+-- Its colours are the ones its damage is read with (Filter.damageColors):
+-- Ghostly Flame's colourless red spell or black permanent, proved by the
+-- data/scenarios/ghostly-flame-makes-a-* pair. A trigger or look-back reads
+-- DamageEvent.dealtByColors instead, the object's own colours, as the card's
+-- ruling says a trigger on a red spell's damage still triggers.
 damageSourceView :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> DamageEvent.DamageEvent -> Filter.View
 damageSourceView viewOf gs de =
   let oid = DamageEvent.source de
       view = Maybe.fromMaybe (viewOf oid) (Projection.viewWithLastKnownAnywhere gs oid)
-   in Count.lastZoned gs oid view
+      zoned = Count.lastZoned gs oid view
+   in zoned {Filter.colors = Maybe.fromMaybe (Filter.colors zoned) (Filter.damageColors zoned)}
 
 -- CR 615.1 / 614.1a: does this damage event have the qualities the pattern
 -- names? Six of them: a pattern naming no KIND admits combat and noncombat

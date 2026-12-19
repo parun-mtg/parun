@@ -544,6 +544,8 @@ library
     Parun.Codec.ColorAmongSpec
     Parun.Codec.ColorlessOption
     Parun.Codec.ColorlessOptionSpec
+    Parun.Codec.ColorScope
+    Parun.Codec.ColorScopeSpec
     Parun.Codec.ColorSpec
     Parun.Codec.ColorSpread
     Parun.Codec.ColorSpreadSpec
@@ -1133,6 +1135,8 @@ library
     Parun.Codec.GraveyardOrder
     Parun.Codec.GraveyardOrderSpec
     Parun.Codec.Grouping
+    Parun.Codec.GroupQuantifier
+    Parun.Codec.GroupQuantifierSpec
     Parun.Codec.Guess
     Parun.Codec.GuessAnswer
     Parun.Codec.GuessAnswerSpec
@@ -1461,6 +1465,8 @@ library
     Parun.Codec.NoteFoldSpec
     Parun.Codec.NoteKind
     Parun.Codec.NoteKindSpec
+    Parun.Codec.NumberClass
+    Parun.Codec.NumberClassSpec
     Parun.Codec.NumberFloor
     Parun.Codec.NumberFloorSpec
     Parun.Codec.Object
@@ -2996,6 +3002,7 @@ library
     Parun.Types.Color
     Parun.Types.ColorAmong
     Parun.Types.ColorlessOption
+    Parun.Types.ColorScope
     Parun.Types.ColorSpread
     Parun.Types.Combat
     Parun.Types.CombatDamageAmount
@@ -3528,6 +3535,7 @@ library
     Parun.Types.Noted
     Parun.Types.NoteFold
     Parun.Types.NoteKind
+    Parun.Types.NumberClass
     Parun.Types.NumberFloor
     Parun.Types.Object
     Parun.Types.ObjectCount
@@ -3905,6 +3913,7 @@ library
     Parun.Types.Throw
     Parun.Types.ThrowKind
     Parun.Types.ThrowResult
+    Parun.Types.Ties
     Parun.Types.Timed
     Parun.Types.Times
     Parun.Types.TimesHappened
