@@ -125,6 +125,7 @@ import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TimeTravelChoice as TimeTravelChoice
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -927,7 +928,7 @@ combatReplaySpec s =
             (Replay.defaultAnswer (Prompt.ChooseExilesFromGraveyard decider S.alice oid [oid, ObjectId.MkObjectId 8] 1))
             (Set.singleton oid)
         -- CR 701.59a SHARES Response.ChoseExilesFromGraveyard with the prompt
-        -- above, ChooseTapsForTotalPower's relation to ChooseTaps: both exile the
+        -- above, ChooseForTotalPower's relation to ChooseTaps: both exile the
         -- same cards out of the same graveyard and differ only in how the Natural
         -- beside them is read, so a cross-decode is sound here where it is not
         -- between the exile and the sacrifice. What the second assertion pins is
@@ -950,6 +951,23 @@ combatReplaySpec s =
             "every candidate"
             (Replay.defaultAnswer (Prompt.ChooseExilesTotalling decider S.alice oid CardTally.ManaValue [(oid, 1), (ObjectId.MkObjectId 8, 2)] Comparison.AtLeast 3 0))
             (Set.fromList [oid, ObjectId.MkObjectId 8])
+        -- CR 702.122a / 701.21a: the act decides the Response, so a tap answer
+        -- never pays a sacrifice nor the reverse.
+        Spec.it s "ChooseForTotalPower records and replays by its act" $ do
+          let powers = [(oid, 4), (ObjectId.MkObjectId 8, 9 :: Integer)]
+              taps = Prompt.ChooseForTotalPower decider S.alice oid TotalPowerAct.Tap powers 5
+              sacrifices = Prompt.ChooseForTotalPower decider S.alice oid TotalPowerAct.Sacrifice powers 5
+              answer = Set.singleton (ObjectId.MkObjectId 8)
+          Spec.assertEqWith s "a tap round trips" (Replay.decode taps (Replay.encode taps answer)) (Just answer)
+          Spec.assertEqWith s "a sacrifice round trips" (Replay.decode sacrifices (Replay.encode sacrifices answer)) (Just answer)
+          Spec.assertEqWith s "a tap entry does not answer a sacrifice" (Replay.decode sacrifices (Replay.encode taps answer)) Nothing
+          Spec.assertEqWith s "a sacrifice entry does not answer a tap" (Replay.decode taps (Replay.encode sacrifices answer)) Nothing
+        -- CR 701.21a: a sacrifice falls back to none, the payment going Unpaid,
+        -- where a tap's fallback takes every candidate.
+        Spec.it s "defaultAnswer taps every candidate and sacrifices none" $ do
+          let powers = [(oid, 4), (ObjectId.MkObjectId 8, 9 :: Integer)]
+          Spec.assertEqWith s "a tap" (Replay.defaultAnswer (Prompt.ChooseForTotalPower decider S.alice oid TotalPowerAct.Tap powers 5)) (Set.fromList [oid, ObjectId.MkObjectId 8])
+          Spec.assertEqWith s "a sacrifice" (Replay.defaultAnswer (Prompt.ChooseForTotalPower decider S.alice oid TotalPowerAct.Sacrifice powers 5)) Set.empty
         -- CR 702.167a does NOT share Response.ChoseExilesFromGraveyard with the
         -- two prompts above, unlike the pair just above each other: its pool
         -- spans the battlefield as well as the graveyard, so a transcript

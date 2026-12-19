@@ -499,8 +499,7 @@ shapeOf prompt = case prompt of
   Prompt.ChooseMaterials {} -> setOf object
   Prompt.ChooseExilesTotalling {} -> setOf object
   Prompt.ChoosePermanent {} -> object
-  Prompt.ChooseTapsForTotalPower {} -> setOf object
-  Prompt.ChooseSacrificesForTotalPower {} -> setOf object
+  Prompt.ChooseForTotalPower {} -> setOf object
   Prompt.ChooseTaps {} -> setOf object
   Prompt.ChooseReturns {} -> setOf object
   Prompt.ChooseExiles {} -> setOf object
