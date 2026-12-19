@@ -141,6 +141,7 @@ import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CopyTargets as CopyTargets
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostChoice as CostChoice
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
@@ -3153,6 +3154,43 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (offends card)) "its target's controller is accepted"
     Spec.assertBool s (offends (overActivated (rechoose (PlayerRef.Relative PlayerRelation.Opponent)) card)) "an opponent is rejected"
     Spec.assertBool s (offends (overActivated (rechoose (PlayerRef.EachInSlot target)) card)) "and every player a slot names is rejected"
+  -- Unprinted: a total-power cost several players are offered severally.
+  -- Prompt.ChooseForTotalPower does not carry what the offer's earlier payers
+  -- chose (CR 101.4b), which Prompt.ChooseSacrifices does. The printed card
+  -- that writes one builds it and deletes this lint.
+  Spec.it s "no card offers a total-power cost to several payers severally" $ do
+    let totalPower component = case component of
+          CostComponent.TapForTotalPower {} -> True
+          _ -> False
+        several gate =
+          PayGate.grouping gate == PayerGrouping.Severally
+            && not (namesOneSeat (PayGate.payer gate))
+            && any (any totalPower . Cost.Type.components) (CostChoice.unwrap (PayGate.cost gate))
+        offends = any (any several . CardSpec.payGatesOf) . CardSpec.faceModals
+        offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted offends . snd) pool)
+    Spec.assertEqWith s "every total-power gate names one payer" (fmap (S.nameOf . Printing.card) offenders) []
+    dreadnought <- S.printingOf s registry "Phyrexian Dreadnought"
+    let card = S.combinedFace dreadnought
+        repay ref gate = gate {PayGate.payer = ref}
+        overGates f face =
+          face
+            { Face.triggeredAbilities =
+                fmap
+                  ( \ability ->
+                      ability
+                        { TriggeredAbility.modal =
+                            (TriggeredAbility.modal ability)
+                              { Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\c -> c {Clause.payGate = fmap f (Clause.payGate c)}) (Mode.clauses mode)}) (Modal.modes (TriggeredAbility.modal ability))
+                              }
+                        }
+                  )
+                  (Face.triggeredAbilities face)
+            }
+    -- Guards against a vacuous sweep: Phyrexian Dreadnought's gate is its
+    -- controller's.
+    Spec.assertBool s (not (all (null . CardSpec.payGatesOf) (CardSpec.faceModals card))) "setup: Phyrexian Dreadnought writes a gate"
+    Spec.assertBool s (not (offends card)) "its controller is accepted"
+    Spec.assertBool s (offends (overGates (repay (PlayerRef.Relative PlayerRelation.Opponent)) card)) "each opponent is rejected"
   -- Unprinted: Parun.Engine.Cost and Parun.Engine.Cast read a play
   -- permission's keywords, its budget and an increase no target waives off a
   -- card in exile only (CR 601.3, 601.2f, 400.7h), and no printing writes

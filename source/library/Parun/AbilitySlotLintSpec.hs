@@ -236,12 +236,14 @@ import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Tap as Tap
+import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Together as Together
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -538,10 +540,13 @@ activatedAbilityOffendsGiven armed ability =
 -- Its own question and not a second answer to turnedAsCost's: a cost carrying both
 -- components (data/cards/synthetic-crewed-battery.json) binds both slots, and one
 -- carrying either binds only that one.
+--
+-- One whose act sacrifices binds Binding.sacrificedPermanent instead, and is
+-- CardSpec.sacrificesAsCost's.
 tapsForTotalPowerAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 tapsForTotalPowerAsCost =
   let isThresholdTap component = case component of
-        CostComponent.TapForTotalPower {} -> True
+        CostComponent.TapForTotalPower payload -> TapForTotalPower.act payload == TotalPowerAct.Tap
         _ -> False
    in any isThresholdTap . Cost.Type.components
 
@@ -2395,6 +2400,16 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- triggered one, so the same effect is accepted either way (#569). Leaving it
   -- off one lint's available side is what a card would then fail on, so the pair
   -- is what keeps the two halves of the rule from drifting apart.
+  -- CR 701.21a / 702.122a: the pay arm binds Binding.sacrificedPermanent for a
+  -- total-power sacrifice and Binding.tappedForTotalPower for a tap, never both.
+  Spec.it s "the lint reads a total-power cost's act for the slot it binds" $ do
+    let reading slot act =
+          (CardSpec.oneEffectActivated Nothing (Effect.Tap (Tap.plain (ObjectRef.InSlot slot))))
+            { ActivatedAbility.cost = Cost.Type.MkCost Nothing [CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower 12 (Filter.Type.HasCardType CardType.Creature) Nothing act)]
+            }
+        offends slot = fmap (activatedAbilityOffends . reading slot) [TotalPowerAct.Tap, TotalPowerAct.Sacrifice]
+    Spec.assertEqWith s "the sacrificed permanent is read only off a sacrifice" (offends Binding.sacrificedPermanent) [True, False]
+    Spec.assertEqWith s "and the crewing set only off a tap" (offends Binding.tappedForTotalPower) [False, True]
   Spec.it s "the lint itself catches an activated ability reading a slot activation never binds" $ do
     longtuskCub <- S.printingOf s registry "Longtusk Cub"
     sorcerer <- S.printingOf s registry "Prodigal Sorcerer"

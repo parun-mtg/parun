@@ -142,6 +142,7 @@ import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TimeTravelChoice as TimeTravelChoice
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.WordFamily as WordFamily
@@ -554,9 +555,10 @@ spec s registry = Spec.describe s "Bot" $ do
         reaching values threshold =
           Set.fromList
             (fmap (Set.fromList . fmap fst) (filter (\group -> sum (fmap snd group) >= threshold) (List.subsequences (valued values))))
-    Spec.assertEqWith s "crews" (drawn (Prompt.ChooseTapsForTotalPower decider S.alice oid (valued [2, 1, -1, 3]) 3)) (reaching [2, 1, -1, 3] 3)
+    Spec.assertEqWith s "crews" (drawn (Prompt.ChooseForTotalPower decider S.alice oid TotalPowerAct.Tap (valued [2, 1, -1, 3]) 3)) (reaching [2, 1, -1, 3] 3)
     Spec.assertEqWith s "collects" (drawn (Prompt.ChooseExilesTotalling decider S.alice oid CardTally.ManaValue (valued [0, 2, 3, 1]) Comparison.AtLeast 4 0)) (reaching [0, 2, 3, 1] 4)
-    Spec.assertEqWith s "out of reach" (drawn (Prompt.ChooseTapsForTotalPower decider S.alice oid (valued [1, 1, -1, 0]) 3)) (Set.singleton (Set.fromList candidates))
+    Spec.assertEqWith s "out of reach" (drawn (Prompt.ChooseForTotalPower decider S.alice oid TotalPowerAct.Tap (valued [1, 1, -1, 0]) 3)) (Set.singleton (Set.fromList candidates))
+    Spec.assertEqWith s "sacrifices none out of reach" (drawn (Prompt.ChooseForTotalPower decider S.alice oid TotalPowerAct.Sacrifice (valued [1, 1, -1, 0]) 3)) (Set.singleton Set.empty)
 
   -- CR 615.7: a shield with 3 left over hits of 2 and 3 spends all 3, each
   -- hit taking at most its own damage.
