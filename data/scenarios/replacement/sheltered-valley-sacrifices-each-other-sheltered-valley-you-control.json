@@ -1,0 +1,34 @@
+{
+  "description": "CR 614.1a, 614.12: Sheltered Valley sacrifices each other permanent named Sheltered Valley its controller controls, asking nothing, then enters",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Sheltered Valley", "label": "v1" },
+          { "card": "Sheltered Valley", "label": "v2" },
+          { "card": "Forest", "label": "f" }
+        ],
+        "hand": [
+          { "card": "Sheltered Valley", "label": "subject" }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Sheltered Valley", "label": "theirs" }
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "PlayLand": "$subject" } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Zone", "player": "alice", "zone": "Graveyard", "is": ["Sheltered Valley#3", "Sheltered Valley#4"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Zone", "player": "alice", "zone": "Battlefield", "is": ["$f", "Sheltered Valley#2"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Zone", "player": "bob", "zone": "Battlefield", "is": ["$theirs"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Asked", "is": [] } } }
+  ],
+  "note": "Two Valleys of alice's go with no prompt (an unscheduled prompt would fail the scenario, and Asked is empty); the entering Valley is not among them, her Forest stays, and bob's Valley, named alike but not hers, stays."
+}

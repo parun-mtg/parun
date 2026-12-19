@@ -111,7 +111,8 @@ data EntryRewrite ability effect
     -- for Captive Audience.
     UnderControlOf PlayerRelation.PlayerRelation
   | -- | CR 614.1c / 614.13a / Shimatsu the Bloodcloaked: sacrifice any number of
-    -- permanents matching the Filter as this enters. The count buys the counters the
+    -- permanents matching the Filter as this enters, or each of them (CR 614.1a,
+    -- Sheltered Valley). The count buys the counters the
     -- payload's CounterKind names, or is read back through a
     -- characteristic-defining ability where that is Nothing (Wood Elemental).
     --

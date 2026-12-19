@@ -223,6 +223,7 @@ import qualified Parun.Types.RevealTiming as RevealTiming
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
+import qualified Parun.Types.SacrificeExtent as SacrificeExtent
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Snapshots as Snapshots
@@ -1447,7 +1448,7 @@ apply settle batch applied batchPrevented candidate event =
       -- CHOSEN, so paying any later than this leaves five 3/3s instead of one.
       --
       -- That argument covers the costs no earlier choice can leave unpayable:
-      -- this one is "any number", OrTapped's life may be declined, and the exile
+      -- this one is "any number" or "each", OrTapped's life may be declined, and the exile
       -- (EntryRewrite.ExileFromGraveyard) does as much as it can (CR 101.3) except
       -- where it carries `orGraveyard`, whose count is an X that CR 107.3m makes 0
       -- for every member of a batch (that arm says why).
@@ -1460,7 +1461,7 @@ apply settle batch applied batchPrevented candidate event =
       -- starves a later member. Combat.attemptBlockDeclaration's rejected-set
       -- loop is the same shape. Parun.ReplacementSpec's Storm the Festival case
       -- proves it.
-      EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber criterion kind each cause) -> do
+      EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber criterion kind each cause extent) -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         case Projection.controllerOf oid gs of
@@ -1497,14 +1498,22 @@ apply settle batch applied batchPrevented candidate event =
                       if Set.member filtered rejected
                         then pure Set.empty
                         else ask (Set.insert filtered rejected)
-            chosen <-
+            chosen <- case extent of
               -- Where the rules leave nothing to ask, don't prompt: with no
               -- candidate the empty set is the only answer. ONE candidate is
               -- still asked, unlike Prompt.ChooseSacrifices' elision -- "any
               -- number" leaves two distinguishable answers there.
-              if null offered
-                then pure Set.empty
-                else ask Set.empty
+              SacrificeExtent.AnyNumber ->
+                if null offered
+                  then pure Set.empty
+                  else ask Set.empty
+              -- CR 614.1a: "each other permanent named ..." chooses nothing, so
+              -- every offered permanent goes and no later member's fixed cost
+              -- is consulted; the batch stays out of `offered`, not yet being on
+              -- the battlefield (CR 614.12).
+              -- data/scenarios/replacement/sheltered-valley-sacrifices-each-other-sheltered-valley-you-control.json
+              -- proves the sacrifice.
+              SacrificeExtent.EveryMatching -> pure (Set.fromList offered)
             -- ONE batch (CR 608.2f): "sacrifice any number of permanents" is one
             -- action on several objects, so every member's CR 616.1 loop reads the
             -- board the batch began on. Parun.EventSpec's Shimatsu case is the
