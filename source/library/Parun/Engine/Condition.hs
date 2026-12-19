@@ -48,7 +48,9 @@ import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.NumberClass as NumberClass
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SlotName as SlotName
@@ -88,11 +90,15 @@ holds viewOf context gs oid condition =
             (Turn.duringRunningTurn (Count.scopePlayers viewOf context gs) gs (Just window) scope)
             (Filter.perspective context)
         -- An unanswerable quantity is False, as for one comparison.
-        Condition.Type.IsPrime measured -> maybe False prime (evaluate measured)
+        Condition.Type.IsNumber kind measured -> maybe False (isNumber kind) (evaluate measured)
 
--- Is the number prime? Trial division: a game's numbers are small.
-prime :: Integer -> Bool
-prime n = n >= 2 && all (\d -> mod n d /= 0) (takeWhile (\d -> d * d <= n) [2 ..])
+-- Is the number of this kind? Primality by trial division, since a game's
+-- numbers are small; zero is even (Parun.Types.Parity).
+isNumber :: NumberClass.NumberClass -> Integer -> Bool
+isNumber kind n = case kind of
+  NumberClass.Prime -> n >= 2 && all (\d -> mod n d /= 0) (takeWhile (\d -> d * d <= n) [2 ..])
+  NumberClass.OfParity Parity.Even -> even n
+  NumberClass.OfParity Parity.Odd -> odd n
 
 -- CR 107.3m: the amounts a triggered ability's condition may read off the spell
 -- that became its source. Seeded into Filter.Context's boundAmounts by CR 603.4's
@@ -148,8 +154,8 @@ bakeBound targets condition = case condition of
   Condition.Type.Any conditions -> Condition.Type.Any (fmap (bakeBound targets) conditions)
   Condition.Type.All conditions -> Condition.Type.All (fmap (bakeBound targets) conditions)
   Condition.Type.During _ -> condition
-  Condition.Type.IsPrime measured ->
-    Condition.Type.IsPrime (Quantity.bakeBound (Binding.playersIn targets) (Binding.objectsIn targets) measured)
+  Condition.Type.IsNumber kind measured ->
+    Condition.Type.IsNumber kind (Quantity.bakeBound (Binding.playersIn targets) (Binding.objectsIn targets) measured)
 
 -- The condition read for ONE affected player: every PlayerRef.Candidate inside
 -- it substituted by that seat (Quantity.forCandidate). Angelic Arbiter's "each
@@ -166,4 +172,4 @@ forCandidate pid condition = case condition of
   Condition.Type.Any conditions -> Condition.Type.Any (fmap (forCandidate pid) conditions)
   Condition.Type.All conditions -> Condition.Type.All (fmap (forCandidate pid) conditions)
   Condition.Type.During _ -> condition
-  Condition.Type.IsPrime measured -> Condition.Type.IsPrime (Quantity.forCandidate pid measured)
+  Condition.Type.IsNumber kind measured -> Condition.Type.IsNumber kind (Quantity.forCandidate pid measured)
