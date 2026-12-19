@@ -5296,7 +5296,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- source's own "whenever this creature attacks" ability (Swathcutter Giant).
   -- Parun.Engine.Projection.applyModification answers for a static ability of
   -- a source with no attack from each attacking creature it applies to (CR
-  -- 508.5a), so one affecting its source's host (Snowblind).
+  -- 508.5a), so the modifications of one affecting its source's host
+  -- (Snowblind), never its condition or affected set.
   -- Parun.Engine.Projection.framedBySlots answers for a source with no attack
   -- from the attacking creature its ability bound, so a damage trigger binding
   -- one damager (Batching.EachOccurrence; Kusari-Gama), and otherwise from the
@@ -5309,7 +5310,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- what it sweeps is the atom outside a combat restriction and those abilities,
   -- by re-encoding each face with those dropped, and outside a mode's target slot
   -- or a granted combat restriction, by subtracting what each holds.
-  Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source or its source's host, a damage trigger or a target slot" $ do
+  Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source, a modification of its source's host, a damage trigger or a target slot" $ do
     let needle = atomJson (Filter.Type.ControlledByRole TurnRole.Defending)
         atoms c = occurrences needle (CardSpec.encodeFace c)
         inSlots c =
@@ -5318,18 +5319,22 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 (CardSpec.InTargetSlot, f) <- CardSpec.cardFilters c
                 pure (occurrences needle (atomJson f))
             )
-        onItsSource ability = case StaticAbility.affected ability of
-          Affected.Matching Filter.Type.IsSource -> True
+        onItsSource ability = StaticAbility.affected ability == Affected.Matching Filter.Type.IsSource
+        -- Only the modifications: applyModification's context answers, while
+        -- the condition and the affected set are read without one.
+        onItsHost ability = case StaticAbility.affected ability of
           Affected.Attached -> True
           Affected.Matching (Filter.Type.And conjuncts) -> elem (Filter.Type.HasAttached Filter.Type.IsSource) conjuncts
           _ -> False
+        modification = occurrences needle . Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec))
+        hostResidue c ability = atoms c {Face.staticAbilities = [ability]} - atoms c {Face.staticAbilities = []} - sum (fmap modification (StaticAbility.modifications ability))
         framedTrigger ability = case TriggeredAbility.condition ability of
           TriggerCondition.Attacks (AttackTrigger.Attacker trigger) -> AttackerTrigger.creature trigger == Filter.Type.IsSource
           TriggerCondition.DealsDamage trigger -> DamageTrigger.batching trigger == Batching.EachOccurrence
           _ -> False
         granted = occurrences needle . Codec.encode (GrantedAbility.Codec.codec Card.codec) . GrantedAbility.Rules
         inGrantedGates c = sum (fmap (\rules -> granted rules - granted rules {RuleAbilities.combatRestrictions = []}) (CardSpec.grantedRuleAbilities c))
-        elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (not . onItsSource) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . framedTrigger) (Face.triggeredAbilities c)} in atoms bare - inSlots bare - inGrantedGates bare
+        elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (\a -> not (onItsSource a || onItsHost a)) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . framedTrigger) (Face.triggeredAbilities c)} in atoms bare - inSlots bare - inGrantedGates bare + sum (fmap (hostResidue bare) (filter onItsHost (Face.staticAbilities c)))
         -- Only a face whose encoding holds the atom can hold it elsewhere.
         offenders = fmap fst (filter (any (\c -> CardSpec.surveyedMayHold needle c && occurrences needle (CardSpec.surveyedEncoding c) /= 0 && elsewhere (CardSpec.surveyedFace c) /= 0) . snd) pool)
     Spec.assertEqWith s "the atom is the engine's alone outside a gate" (fmap (S.nameOf . Printing.card) offenders) []
@@ -5386,6 +5391,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (atoms snowblindFace /= 0) "Snowblind's statics carry the atom"
     Spec.assertEqWith s "and on its host they are accepted" (elsewhere snowblindFace) 0
     Spec.assertEqWith s "and as an anthem they are not" (elsewhere unhosted) (atoms snowblindFace)
+    -- Nor in a host static's condition, which no context answers.
+    let defendersLand = Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.ControlledByRole TurnRole.Defending) Aggregation.Members)) Comparison.AtLeast (Quantity.Type.Literal 1))
+        conditioned = snowblindFace {Face.staticAbilities = fmap (\ability -> ability {StaticAbility.condition = Just defendersLand}) (Face.staticAbilities snowblindFace)}
+    Spec.assertEqWith s "and in their condition it is not" (elsewhere conditioned) (length (Face.staticAbilities snowblindFace))
     -- Six: Veiled Serpent's granted gate carries the atom and is accepted, and the
     -- same atom in a granted counter restriction is not.
     serpent <- S.printingOf s registry "Veiled Serpent"

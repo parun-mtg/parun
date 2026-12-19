@@ -1492,6 +1492,9 @@ data Gathered = MkGathered
     -- CR 613.3: from a characteristic-defining ability, so applied before
     -- every other effect in its layer (StaticAbility.characteristicDefining).
     gDefining :: Bool,
+    -- CR 122.1 / 613.7c: from a counter, which is not an effect, so CR 613.8a
+    -- never makes it or anything else wait on it.
+    gCounter :: Bool,
     gModification :: Rewrite.Modification,
     -- The ability's "as long as" clause (CR 611.3a), as gatherStatic asked it,
     -- so conditionHolds can ask it again of a peer; Nothing for an
@@ -2837,6 +2840,7 @@ typeChangersGiven functioning gs =
             gLowest = Layer.Type,
             gTimestamp = ts,
             gDefining = defining,
+            gCounter = False,
             gModification = m,
             gClause = Nothing
           }
@@ -3022,6 +3026,7 @@ setterPartsOf statics src aff gs =
             gLowest = Layer.Type,
             gTimestamp = Timestamp.MkTimestamp 0,
             gDefining = False,
+            gCounter = False,
             gModification = m,
             gClause = Nothing
           }
@@ -3122,6 +3127,7 @@ storedTextCandidates gs =
                       gLowest = Layer.Text,
                       gTimestamp = ContinuousEffect.timestamp eff,
                       gDefining = False,
+                      gCounter = False,
                       gModification = m,
                       gClause = Nothing
                     }
@@ -3166,6 +3172,7 @@ textChangeStaticsGiven functioning gs =
                         gLowest = Layer.Text,
                         gTimestamp = View.staticTimestampOf permId permObj gs,
                         gDefining = False,
+                        gCounter = False,
                         gModification = m,
                         gClause = Nothing
                       }
@@ -3587,6 +3594,7 @@ gatherGiven stripped waited functioning seed gs =
                   gLowest = layer m,
                   gTimestamp = ContinuousEffect.timestamp eff,
                   gDefining = False,
+                  gCounter = False,
                   gModification = m,
                   gClause = Nothing
                 }
@@ -4590,6 +4598,7 @@ gatherStatic functioning src ts changes removed n sa =
             gLowest = lowest,
             gTimestamp = ts,
             gDefining = StaticAbility.characteristicDefining sa,
+            gCounter = False,
             gModification = m2,
             gClause = clauseOf changes sa
           }
@@ -4679,6 +4688,7 @@ stickerGathered gs =
             gLowest = lyr,
             gTimestamp = StickerPlacement.timestamp placement,
             gDefining = False,
+            gCounter = False,
             gModification = m,
             gClause = Nothing
           }
@@ -4756,6 +4766,7 @@ counterGathered gs =
                     gLowest = lyr,
                     gTimestamp = Map.findWithDefault (Object.timestamp obj) kind (Object.counterTimestamps obj),
                     gDefining = False,
+                    gCounter = True,
                     gModification = m,
                     gClause = Nothing
                   }
@@ -4895,6 +4906,7 @@ bestowGathered gs =
                         gLowest = layer m,
                         gTimestamp = Object.timestamp obj,
                         gDefining = False,
+                        gCounter = False,
                         gModification = m,
                         gClause = Nothing
                       }
@@ -4970,6 +4982,7 @@ designationGathered gs =
                     gLowest = Layer.Ability,
                     gTimestamp = Object.timestamp obj,
                     gDefining = False,
+                    gCounter = False,
                     gModification = Modification.GainKeyword Keyword.Type.Menace,
                     gClause = Nothing
                   }
@@ -5005,7 +5018,7 @@ designationGathered gs =
 castGrantGathered :: GameState.GameState -> [Gathered]
 castGrantGathered gs =
   let fromObject oid obj =
-        fmap (\keyword -> (MkGathered {gEffect = Nothing, gSource = oid, gAffected = Affected.TheseObjects (Set.singleton oid), gLayer = Layer.Ability, gLowest = Layer.Ability, gTimestamp = Object.timestamp obj, gDefining = False, gModification = Modification.GainKeyword keyword, gClause = Nothing})) (Object.castGrants obj)
+        fmap (\keyword -> (MkGathered {gEffect = Nothing, gSource = oid, gAffected = Affected.TheseObjects (Set.singleton oid), gLayer = Layer.Ability, gLowest = Layer.Ability, gTimestamp = Object.timestamp obj, gDefining = False, gCounter = False, gModification = Modification.GainKeyword keyword, gClause = Nothing})) (Object.castGrants obj)
       onStack oid obj rest = if Object.zone obj == Zone.Stack then fromObject oid obj <> rest else rest
    in Map.foldrWithKey onStack [] (GameState.objects gs)
 
@@ -5037,6 +5050,7 @@ encodedGathered gs =
                     gLowest = Layer.Ability,
                     gTimestamp = Object.timestamp cardObj,
                     gDefining = False,
+                    gCounter = False,
                     gModification = Modification.GainAbility (GrantedAbility.Triggered (Keyword.cipherTrigger card)),
                     gClause = Nothing
                   }
@@ -6279,6 +6293,8 @@ data Unit = MkUnit
     uTimestamp :: Timestamp.Timestamp,
     -- CR 613.3: from a characteristic-defining ability (gDefining).
     uDefining :: Bool,
+    -- CR 122.1: from a counter (gCounter).
+    uCounter :: Bool,
     uReads :: Set.Set Aspect,
     uWrites :: Set.Set Aspect,
     uMovable :: Maybe (Set.Set Aspect),
@@ -6606,6 +6622,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                             uAffected = gAffected c,
                             uTimestamp = gTimestamp c,
                             uDefining = gDefining c,
+                            uCounter = gCounter c,
                             uReads = unitReads cs,
                             uWrites = unitWrites cs,
                             uMovable = movableAspects c,
@@ -6627,6 +6644,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                         uAffected = Affected.TheseObjects (Set.singleton o),
                         uTimestamp = ts,
                         uDefining = True,
+                        uCounter = False,
                         uReads = definingReads cda,
                         uWrites = Set.singleton PowerA,
                         uMovable = Nothing,
@@ -6906,8 +6924,14 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                                              && granted (uApply a view boxes o p) /= granted (uApply a afterView afterBoxes o p)
                                        )
                                        boards
+                          -- CR 613.8a relates effects only, and a counter is
+                          -- not one (CR 122.1), so it and Snowblind's Y keep CR
+                          -- 613.7c's timestamp order:
+                          -- data/scenarios/snowblind-applies-before-a-later-minus-one-counter.json
+                          -- proves it.
                           dependsOnOne x@(i, a) y@(j, b) =
                             j /= i
+                              && not (uCounter a || uCounter b)
                               && ( movesSet x y
                                      || ( not (Set.disjoint (uReads a) (uWrites b))
                                             && (changesText x y || changesMagnitude x y || changesGrant x y)

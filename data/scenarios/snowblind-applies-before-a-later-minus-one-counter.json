@@ -1,0 +1,173 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Snow-Covered Forest",
+            "label": "as0",
+            "tapped": true
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "as1",
+            "tapped": true
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "as2",
+            "tapped": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Scar",
+            "label": "scar"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "a0"
+          },
+          {
+            "card": "Island",
+            "label": "a1"
+          },
+          {
+            "card": "Island",
+            "label": "a2"
+          },
+          {
+            "card": "Island",
+            "label": "a3"
+          },
+          {
+            "card": "Island",
+            "label": "a4"
+          },
+          {
+            "card": "Island",
+            "label": "a5"
+          }
+        ],
+        "manaPool": "B",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Snow-Covered Forest",
+            "label": "bs0"
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "bs1"
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "bs2"
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "bs3"
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "bs4"
+          },
+          {
+            "attached": "bears",
+            "card": "Snowblind",
+            "label": "aura"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "b0"
+          },
+          {
+            "card": "Island",
+            "label": "b1"
+          },
+          {
+            "card": "Island",
+            "label": "b2"
+          },
+          {
+            "card": "Island",
+            "label": "b3"
+          },
+          {
+            "card": "Island",
+            "label": "b4"
+          },
+          {
+            "card": "Island",
+            "label": "b5"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.7c / 613.8a: a -1/-1 counter put on Snowblind's creature applies after it in timestamp order, since only an effect depends on another",
+  "note": "Alice controls three snow lands. The 2/2 Bears get -3/-1. A counter is not an effect (CR 122.1), so Snowblind does not wait for it: Y is min(3, 2 - 1), and the counter then leaves the Bears -2/0. Applying the counter first would read Y as 0 and leave them -2/1.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bears",
+          "power": -1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$scar",
+          "targets": [
+            "$bears"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
