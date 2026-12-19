@@ -788,10 +788,14 @@ activateManaAbilities performManaAbility runSubgame resolving source controller 
 -- Mana.moveMana writes in: the pools empty first, so a card naming one player
 -- on both sides nets the mana once. No gainer is CR 106.4's plain loss (Mana
 -- Short).
+--
+-- The tally is how much mana the losers lost (Pygmy Hippo's "the amount of
+-- mana that player lost this way"), bound even where it is none.
 moveMana :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> MoveMana.MoveMana -> Game.Type.Game ()
-moveMana settle resolving source controller legal (MoveMana.MkMoveMana fromRef toRef) = do
+moveMana settle resolving source controller legal (MoveMana.MkMoveMana fromRef toRef mTally) = do
   gs <- State.get
-  Mana.moveMana settle (Common.apnapPlayersOf fromRef legal resolving source controller gs) (foldMap (\ref -> Common.apnapPlayersOf ref legal resolving source controller gs) toRef)
+  lost <- Mana.moveMana settle (Common.apnapPlayersOf fromRef legal resolving source controller gs) (foldMap (\ref -> Common.apnapPlayersOf ref legal resolving source controller gs) toRef)
+  Monad.forM_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot lost)
 
 search :: Settle.Settle -> (Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Search.Search -> Game.Type.Game ()
 search settle performManaAbility runSubgame resolving source controller legal (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr top selection total) =

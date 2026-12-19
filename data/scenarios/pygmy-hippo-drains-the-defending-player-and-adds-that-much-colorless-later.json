@@ -1,0 +1,302 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Pygmy Hippo",
+            "label": "hippo",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "f"
+          },
+          {
+            "card": "Island",
+            "label": "i"
+          },
+          {
+            "card": "Plains",
+            "label": "p"
+          }
+        ]
+      },
+      {
+        "name": "carol",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "m"
+          }
+        ]
+      }
+    ]
+  },
+  "description": "CR 603.5, 603.7, 106.13, 106.4, 510.1: unblocked Pygmy Hippo, accepted, has bob tap his three lands of three colours and lose the mana, assigns no combat damage, and adds three {C} for alice at the beginning of her postcombat main phase",
+  "note": "Three seats, so the defending player is told apart from carol, whose Mountain stays untapped; three colours, so the count and not the colours is what returns.",
+  "timeline": [
+    {
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "do": {
+        "Attack": [
+          "$hippo"
+        ]
+      }
+    },
+    {
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "do": {
+        "ChooseAttackTarget": "$bob"
+      }
+    },
+    {
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1,
+      "do": {
+        "ChooseOptional": "Exercises"
+      }
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OrderManaActivations",
+          "with": [
+            2,
+            0,
+            1
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "check": {
+        "Life": {
+          "life": 20,
+          "player": "bob"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "check": {
+        "Tapped": {
+          "object": "$f",
+          "tapped": true
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "check": {
+        "Tapped": {
+          "object": "$i",
+          "tapped": true
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "check": {
+        "Tapped": {
+          "object": "$p",
+          "tapped": true
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "check": {
+        "Tapped": {
+          "object": "$m",
+          "tapped": false
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "alice"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1,
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $hippo"
+          ],
+          "of": "Stack"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1,
+      "check": {
+        "View": {
+          "of": "ManaPool",
+          "player": "alice",
+          "is": [
+            {
+              "manaType": {
+                "type": "Colorless"
+              },
+              "tags": [
+                {
+                  "CardType": "Creature"
+                }
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            },
+            {
+              "manaType": {
+                "type": "Colorless"
+              },
+              "tags": [
+                {
+                  "CardType": "Creature"
+                }
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            },
+            {
+              "manaType": {
+                "type": "Colorless"
+              },
+              "tags": [
+                {
+                  "CardType": "Creature"
+                }
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1,
+      "check": {
+        "View": {
+          "of": "ManaPool",
+          "player": "bob",
+          "is": []
+        }
+      }
+    }
+  ]
+}

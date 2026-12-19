@@ -1180,7 +1180,7 @@ effectChildren c effect = case effect of
   Effect.ChangeText (ChangeText.MkChangeText families forbidden named duration) -> fmap Effect.ChangeText (ChangeText.MkChangeText families forbidden <$> onSlot c named <*> onDuration c duration)
   Effect.AddMana addition -> fmap Effect.AddMana (onManaAddition c addition)
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities who filter_) -> fmap Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities <$> onPlayer c who <*> onFilter c filter_)
-  Effect.MoveMana (MoveMana.MkMoveMana from to) -> fmap Effect.MoveMana (MoveMana.MkMoveMana <$> onPlayer c from <*> traverse (onPlayer c) to)
+  Effect.MoveMana (MoveMana.MkMoveMana from to tally) -> fmap Effect.MoveMana (MoveMana.MkMoveMana <$> onPlayer c from <*> traverse (onPlayer c) to <*> traverse (onSlot c) tally)
   Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters under subject named handSlot librarySlot differentIn exactly andOr top selection total) ->
     fmap
       Effect.Search

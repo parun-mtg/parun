@@ -4,6 +4,7 @@
 module Parun.Codec.MoveMana where
 
 import qualified Parun.Codec.PlayerRef as PlayerRef
+import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -14,13 +15,16 @@ import qualified Parun.Types.MoveMana as MoveMana
 --
 -- `from` is required and does not default: defaulting it to CR 109.5's "you"
 -- would make the empty object mean a loss of the caster's own mana. An absent
--- `to` is CR 106.4's plain loss, no one adding the mana.
+-- `to` is CR 106.4's plain loss, no one adding the mana. An absent `tally`
+-- binds nothing.
 codec :: Codec.Codec MoveMana.MoveMana
 codec = Fields.object $ do
   from <- Fields.required "from" PlayerRef.codec MoveMana.from
   to <- Fields.defaulted "to" Nothing (Common.maybe PlayerRef.codec) MoveMana.to
+  tally <- Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) MoveMana.tally
   pure
     MoveMana.MkMoveMana
       { MoveMana.from = from,
-        MoveMana.to = to
+        MoveMana.to = to,
+        MoveMana.tally = tally
       }

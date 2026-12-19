@@ -22,7 +22,8 @@ spec s = Spec.describe s "Parun.Codec.MoveMana" $ do
       MoveMana.codec
       ( MoveMana.MkMoveMana
           { MoveMana.from = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")),
-            MoveMana.to = Just (PlayerRef.Relative PlayerRelation.You)
+            MoveMana.to = Just (PlayerRef.Relative PlayerRelation.You),
+            MoveMana.tally = Nothing
           }
       )
       " {\"from\":{\"type\":\"InSlot\",\"value\":\"target\"},\"to\":{\"type\":\"Relative\",\"value\":\"You\"}} "
@@ -33,8 +34,21 @@ spec s = Spec.describe s "Parun.Codec.MoveMana" $ do
       MoveMana.codec
       ( MoveMana.MkMoveMana
           { MoveMana.from = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")),
-            MoveMana.to = Nothing
+            MoveMana.to = Nothing,
+            MoveMana.tally = Nothing
           }
       )
       " {\"from\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
+  -- Pygmy Hippo's "the amount of mana that player lost this way".
+  Spec.it s "MkMoveMana, a tally" $
+    Common.assertCodec
+      s
+      MoveMana.codec
+      ( MoveMana.MkMoveMana
+          { MoveMana.from = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer")),
+            MoveMana.to = Nothing,
+            MoveMana.tally = Just (SlotName.MkSlotName (Text.pack "lost"))
+          }
+      )
+      " {\"from\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"tally\":\"lost\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s MoveMana.codec

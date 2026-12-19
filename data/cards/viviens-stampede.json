@@ -202,7 +202,7 @@
                     "type": "ArmDelayedTrigger",
                     "value": {
                       "duration": {
-                        "type": "UntilEndOfTurn"
+                        "type": "UntilUsed"
                       },
                       "name": "draw for each player"
                     }
