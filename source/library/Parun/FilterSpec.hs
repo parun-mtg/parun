@@ -222,7 +222,7 @@ blackCreature =
       -- CR 602.1 / 605.1a: a vanilla creature as far as this axis goes, so the
       -- atom's own cases below say which view they want rather than inheriting it.
       Filter.activatedAbilityCosts = [],
-      Filter.hasAbility = False,
+      Filter.hasAbility = const False,
       Filter.controllerGrants = Set.empty,
       Filter.tapCounts = Map.empty,
       Filter.devotionBonus = 0,
@@ -346,7 +346,7 @@ devoidBigCreature =
       Filter.manaSpent = Mana.MkMana [],
       Filter.manaSpentOnX = Mana.MkMana [],
       Filter.activatedAbilityCosts = [],
-      Filter.hasAbility = False,
+      Filter.hasAbility = const False,
       Filter.controllerGrants = Set.empty,
       Filter.tapCounts = Map.empty,
       Filter.devotionBonus = 0,

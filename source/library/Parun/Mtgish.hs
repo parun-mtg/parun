@@ -1864,7 +1864,7 @@ atom context n =
         "IsNonToken" -> Right (Filter.Not Filter.IsToken)
         "HasAbility" -> fmap Filter.HasKeyword (Node.child n >>= keywordRule)
         "DoesntHaveAbility" -> fmap (Filter.Not . Filter.HasKeyword) (Node.child n >>= keywordRule)
-        "HasNoAbilities" -> Right (Filter.Not Filter.HasAbility)
+        "HasNoAbilities" -> Right (Filter.Not (Filter.HasAbility Nothing))
         "Or" -> do
           disjuncts <- Node.arguments n >>= traverse (permanents context)
           Right (Filter.Or disjuncts)

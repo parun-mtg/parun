@@ -6,6 +6,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Typeable as Typeable
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.AbilityKind as AbilityKind
+import qualified Parun.Codec.AbilityName as AbilityName
 import qualified Parun.Codec.ActivationCriteria as ActivationCriteria
 import qualified Parun.Codec.Actor as Actor
 import qualified Parun.Codec.AloneAmong as AloneAmong
@@ -248,7 +249,8 @@ codec keywordCodec =
       Arm.nullary "Stickered" Filter.Stickered,
       -- The bare tag is every activated ability, any kind and any cost.
       Arm.optionalPayload "HasActivatedAbility" hasActivatedAbility (uncurry Filter.HasActivatedAbility . Maybe.fromMaybe (Nothing, ProhibitedCost.Type.EveryCost)) (\x -> case x of Filter.HasActivatedAbility Nothing ProhibitedCost.Type.EveryCost -> Just Nothing; Filter.HasActivatedAbility k c -> Just (Just (k, c)); _ -> Nothing),
-      Arm.nullary "HasAbility" Filter.HasAbility,
+      -- The bare tag is any ability at all.
+      Arm.optionalPayload "HasAbility" AbilityName.codec Filter.HasAbility (\x -> case x of Filter.HasAbility y -> Just y; _ -> Nothing),
       Arm.payload "IsInZone" Zone.codec Filter.IsInZone (\x -> case x of Filter.IsInZone y -> Just y; _ -> Nothing),
       Arm.optionalPayload "WasCastFrom" Zone.codec Filter.WasCastFrom (\x -> case x of Filter.WasCastFrom y -> Just y; _ -> Nothing),
       Arm.payload "TagWasSpent" ProductionTag.codec Filter.TagWasSpent (\x -> case x of Filter.TagWasSpent y -> Just y; _ -> Nothing),

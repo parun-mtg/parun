@@ -150,7 +150,6 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
-import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PowerToughnessSticker as PowerToughnessSticker
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
@@ -788,15 +787,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- LoseAllAbilities' arm takes it. Parun.ActivateSpec's Synthetic
         -- Tethering Charm group proves the rule ability; the static and player
         -- ones are unproven, since no card in data/cards/ grants a named one.
-        Modification.LoseNamedAbility n ->
-          pc
-            { PC.activatedAbilities = filter ((/= Just n) . ActivatedAbility.name) (PC.activatedAbilities pc),
-              PC.triggeredAbilities = filter ((/= Just n) . TriggeredAbility.name) (PC.triggeredAbilities pc),
-              PC.replacementEffects = filter ((/= Just n) . PrintedReplacement.name) (PC.replacementEffects pc),
-              PC.grantedStaticAbilities = filter ((/= Just n) . StaticAbility.name . snd) (PC.grantedStaticAbilities pc),
-              PC.grantedPlayerAbilities = filter ((/= Just n) . PlayerStaticAbility.name . snd) (PC.grantedPlayerAbilities pc),
-              PC.grantedRuleAbilities = RuleAbilities.Engine.keepNamed (/= Just n) (PC.grantedRuleAbilities pc)
-            }
+        Modification.LoseNamedAbility n -> Count.keepNamedAbilities (/= Just n) pc
         -- CR 613.1f layer 6: the mirror of GainKeyword above. A DELETE and not a
         -- decrement: the clause takes the ABILITY away, and the CR has no
         -- removal that spends one instance of one, so every grant standing at
@@ -5495,7 +5486,7 @@ filterReads f = case f of
   Filter.Type.HasActivatedAbility _ _ -> everyAspect
   -- CR 113.1a: the atom above's reads, of which its field is a disjunct
   -- (Count.characteristicsHaveAbility).
-  Filter.Type.HasAbility -> everyAspect
+  Filter.Type.HasAbility _ -> everyAspect
   -- CR 400.1 / 109.3: a zone is not a characteristic, so no Modification writes
   -- one and no layer's ordering turns on this atom.
   Filter.Type.IsInZone _ -> Set.empty
@@ -5587,7 +5578,7 @@ filterReadsPeers f = case f of
   -- Ogre joins the Conversion's set" proves it.
   Filter.Type.HasActivatedAbility _ _ -> True
   -- The atom above's gate, its field being a disjunct of this one's.
-  Filter.Type.HasAbility -> True
+  Filter.Type.HasAbility _ -> True
   -- Over-declared, as filterReads over-declares the same two: viewOfCharacteristics
   -- answers both False outright, so no board can move them, but the subject whose
   -- characteristics CR 301.5 and CR 702.5a compare against is another object.
