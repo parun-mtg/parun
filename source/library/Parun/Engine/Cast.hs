@@ -352,7 +352,7 @@ windowedCandidates effects here timed pid oid name gs offered =
       cardWindow = ownWindow || PlayerEffect.mayCastAsThoughItHadFlash effects pid oid gs
       windowed = timed && any CandidateCost.instantSpeed candidates
       flashOnly = timed && cardWindow && not ownWindow
-      flashNames candidate = PlayerEffect.flashNamesCandidate pid oid (Cost.variableChoice (CandidateCost.cost candidate)) (proposedFor pid oid (CandidateCost.keyword candidate) gs)
+      flashNames candidate = let board = proposedFor pid oid (CandidateCost.keyword candidate) gs in PlayerEffect.flashNamesCandidate pid oid (candidateChoice pid oid board candidate) board
       inWindow candidate
         | Keyword.sneakWindowed (CandidateCost.keyword candidate) = Turn.declareBlockersWindow pid gs
         | otherwise = (timed && CandidateCost.instantSpeed candidate) || ownWindow || (cardWindow && (not flashOnly || flashNames candidate))
@@ -674,7 +674,7 @@ payableOn (MkPricedBoard board boardReads snapshot sources _) modes extra spendi
 -- Table; nobody to choose offers none.
 gateXs :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
 gateXs spell pid oid gs cost = case Game.faceOf oid gs of
-  Just face | Maybe.isJust (Face.definedX face) -> Set.toAscList (Set.fromList (Maybe.mapMaybe (\player -> Cost.spellDefinedX player pid oid face gs) (spellPlayers pid face gs)))
+  Just face | Maybe.isJust (Face.definedX face) -> Set.toAscList (definedXs pid oid face gs)
   _ -> announcedGateXs spell pid oid gs cost
 
 -- CR 601.2b: the players a face's caster may choose before X
@@ -1625,6 +1625,8 @@ proposedUnder held pid oid castFor gs =
 -- 107.3b fixes X at 0 for one that pays neither the mana cost nor an
 -- alternative cost including X: Omniscience's {0} route on Molten Disaster is
 -- an even spell however the printed {X}{R}{R} beside it might be announced.
+-- A defined X (candidateChoice) is judged at the values it can take instead,
+-- whatever the candidate pays.
 --
 -- The same rule withholds a candidate from a face printing a floor on X (CR
 -- 101.1, Face.minimumX): CR 107.3b's 0 is below it, so Mind Grind cast "without
@@ -1632,7 +1634,7 @@ proposedUnder held pid oid castFor gs =
 candidateAllowed :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> Bool
 candidateAllowed pid oid proposed candidate =
   let board = proposedFor pid oid (CandidateCost.keyword candidate) proposed
-      choice = Cost.variableChoice (CandidateCost.cost candidate)
+      choice = candidateChoice pid oid board candidate
       fixedBelowFloor = case Game.faceOf oid board of
         Just face ->
           choice == VariableChoice.FixedAtZero
@@ -1640,6 +1642,21 @@ candidateAllowed pid oid proposed candidate =
             && Cost.hasVariable (Cost.Type.MkCost (Face.manaCost face) [])
         Nothing -> False
    in not fixedBelowFloor && not (PlayerEffect.prohibitsCasting pid oid choice board)
+
+-- CR 107.3: the X a candidate's announcement leaves, on the board it produces
+-- (proposedFor). CR 107.3c's defined X comes first, whatever the candidate pays,
+-- since CR 107.3a and 107.3b each apply only where the text defines none: the
+-- values gateXs asks, one per player chosen before X. Otherwise
+-- Cost.variableChoice of the candidate's cost.
+candidateChoice :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> VariableChoice.VariableChoice
+candidateChoice pid oid board candidate = case Game.faceOf oid board of
+  Just face | Maybe.isJust (Face.definedX face) -> VariableChoice.Defined (definedXs pid oid face board)
+  _ -> Cost.variableChoice (CandidateCost.cost candidate)
+
+-- CR 107.3c: the values a face's text can define X as, one per player its
+-- caster may choose before X (spellPlayers).
+definedXs :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face card -> GameState.GameState -> Set.Set Natural.Type.Natural
+definedXs pid oid face gs = Set.fromList (Maybe.mapMaybe (\player -> Cost.spellDefinedX player pid oid face gs) (spellPlayers pid face gs))
 
 -- CR 601.2c asked of ONE candidate, on the same board rule 702.103d judges it on:
 -- a bestowed Nyxborn Rollicker is an Aura spell with enchant creature, so it is
