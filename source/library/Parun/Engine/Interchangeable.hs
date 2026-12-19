@@ -272,13 +272,15 @@ alike gs x y =
       sameClock = maybe True (any ((== Just KeywordFamily.Echo) . Keyword.Engine.familyOf) . Map.keys . Keyword.Engine.heldBy) (loneProjected x)
       -- Every View field Parun.Engine.Projection.View fills from the turn's log
       -- or the finished turns' (CR 608.2i), Game.damageBeforeThisTurn (CR 120.1) or
-      -- TurnRegisters.couldAttackThisTurn (CR 508.1).
+      -- TurnRegisters.couldAttackThisTurn (CR 508.1), but attackedInOwnLastTurns:
+      -- namedByRelation's Game.attacksInOwnLastTurn arm already parts any object
+      -- it holds (halls-of-mist's ...-a-distinct-mana-source scenario proves it).
       -- Hand-kept: a new look-back field owes a line here.
       lookBack l =
         let view = loneView l
          in ( -- Paired, and each block by its partner's snapshot (CR 608.2i): the
               -- live view laid over it differs only by what the id tells apart.
-              (Filter.Engine.declaredThisTurn view, loneBlockPartners l, Filter.Engine.attackedInOwnLastTurns view),
+              (Filter.Engine.declaredThisTurn view, loneBlockPartners l),
               Filter.Engine.couldAttackThisTurn view,
               (Filter.Engine.leftLibraryThisTurn view, Filter.Engine.castOrdinal view),
               -- Less each event's recipient, which is the viewed object itself.
@@ -795,7 +797,9 @@ affectedNames oid source gs affected = case affected of
 -- mana-source candidate, and neutering `key == oid` below leaves the whole suite
 -- green. The line stays because a row does name its key; do not read the green as
 -- coverage. The per-object budgets, notes and logs are fences too: no board in
--- the suite gives one of two otherwise identical mana sources such a row.
+-- the suite gives one of two otherwise identical mana sources such a row, but
+-- the last turn's attacks, which halls-of-mist's ...-a-distinct-mana-source
+-- scenario proves.
 -- GameState.notes' cannot: Ice Cauldron's noted mana pays only for the card it
 -- exiled, so a Cauldron whose mana any payment admits is already named by that
 -- card's exiledWith row.
