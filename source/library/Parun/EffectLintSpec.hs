@@ -2503,7 +2503,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.AddMana addition -> case ManaAddition.restriction addition of
             Just restriction ->
               null (CardSpec.restrictionFilters restriction)
-                && Maybe.isNothing (ManaRestriction.keywordActivations restriction)
+                && Maybe.isNothing (ManaRestriction.keywordAbilities restriction)
                 && null (ManaRestriction.turnUpProcedures restriction)
                 && null (ManaRestriction.paysCostsContaining restriction)
                 && not (ManaRestriction.prohibits restriction && not (ManaRestriction.paysGeneric restriction))

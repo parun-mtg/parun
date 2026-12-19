@@ -30,7 +30,7 @@ codec :: Codec.Codec ManaRestriction.ManaRestriction
 codec = Fields.object $ do
   casts <- Fields.defaulted "casts" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.casts
   activations <- Fields.defaulted "activations" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.activations
-  keywordActivations <- Fields.defaulted "keywordActivations" Nothing (Common.maybe (KeywordDesignator.codec Keyword.codec)) ManaRestriction.keywordActivations
+  keywordAbilities <- Fields.defaulted "keywordAbilities" Nothing (Common.maybe (KeywordDesignator.codec Keyword.codec)) ManaRestriction.keywordAbilities
   unlocks <- Fields.defaulted "unlocks" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.unlocks
   turnsFaceUp <- Fields.defaulted "turnsFaceUp" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.turnsFaceUp
   turnUpProcedures <- Fields.defaulted "turnUpProcedures" Set.empty (Common.set TurnUpProcedure.codec) ManaRestriction.turnUpProcedures
@@ -42,7 +42,7 @@ codec = Fields.object $ do
     ManaRestriction.MkManaRestriction
       { ManaRestriction.casts = casts,
         ManaRestriction.activations = activations,
-        ManaRestriction.keywordActivations = keywordActivations,
+        ManaRestriction.keywordAbilities = keywordAbilities,
         ManaRestriction.unlocks = unlocks,
         ManaRestriction.turnsFaceUp = turnsFaceUp,
         ManaRestriction.turnUpProcedures = turnUpProcedures,

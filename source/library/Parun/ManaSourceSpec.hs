@@ -347,7 +347,7 @@ villageRitesSpec s registry = Spec.describe s "A cost's own sacrifice and its so
     piker <- S.printingOf s registry "Goblin Piker"
     let pays victims =
           let (gs, oid) = S.handOne rites (ManaSpec.alicePermanents (tower : replicate victims piker))
-           in any (\cost -> Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) S.alice oid cost gs) (Cost.costsFor S.alice (S.printingName rites) oid gs)
+           in any (\cost -> Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) S.alice oid cost gs) (Cost.costsFor S.alice (S.printingName rites) oid gs)
     Spec.assertBool s (not (pays 1)) "one Piker is not enough"
     Spec.assertBool s (pays 2) "two are"
 
@@ -1008,7 +1008,7 @@ greenWindow = greenWindowOf S.alice
 greenWindowOf :: PlayerId.PlayerId -> GameState.GameState -> ([[ObjectId.ObjectId]], Bool, GameState.GameState)
 greenWindowOf payer board =
   let cost = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Green)]
-      ((paid, after), offers) = State.runState (Engine.runGame ManaSpec.recordingManaSources board (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced payer cost)) []
+      ((paid, after), offers) = State.runState (Engine.runGame ManaSpec.recordingManaSources board (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced payer cost)) []
    in (offers, paid, after)
 
 -- How many of these permanents are tapped.

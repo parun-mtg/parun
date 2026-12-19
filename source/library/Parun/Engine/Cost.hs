@@ -2502,7 +2502,7 @@ announcing cost narrowing = case Cost.mana cost of
 -- activation's do.
 announcingFor :: Cost.Cost Keyword.Type.Keyword -> PaymentSubject.PaymentSubject -> PaymentSubject.PaymentSubject
 announcingFor cost subject = case subject of
-  PaymentSubject.ForNeither narrowing -> PaymentSubject.ForNeither (announcing cost narrowing)
+  PaymentSubject.ForNeither stamp narrowing -> PaymentSubject.ForNeither stamp (announcing cost narrowing)
   PaymentSubject.Casting oid narrowing -> PaymentSubject.Casting oid (announcing cost narrowing)
   PaymentSubject.Activating oid kind named stamp narrowing -> PaymentSubject.Activating oid kind named stamp (announcing cost narrowing)
   PaymentSubject.Unlocking _ -> subject
@@ -4486,8 +4486,8 @@ canPayToll pid oid cost gs =
       millsFirst =
         not (null mills)
           && all (\component -> canPayComponent Map.empty pid oid component gs) mills
-          && canPay (PaymentSubject.ForNeither ManaNarrowing.none) pid oid cost {Cost.components = rest} (List.foldl' toGraveyard gs milled)
-   in canPay (PaymentSubject.ForNeither ManaNarrowing.none) pid oid cost gs || millsFirst
+          && canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid oid cost {Cost.components = rest} (List.foldl' toGraveyard gs milled)
+   in canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid oid cost gs || millsFirst
 
 -- `canPay` with a slot map its components' criteria read, which is CR 118.12's
 -- resolution-time payment: the resolving object's slots, so Calim, Djinn
@@ -7377,10 +7377,11 @@ payToll perform began held earlier pid charges =
               -- No subject (ForNeither), so mana a CR 106.6 permission restricts
               -- cannot pay a combat toll and mana a prohibition restricts can
               -- (Parun.Engine.Mana.admitsUnder). Exact: every printed restriction
-              -- names a cast, an activation, a special action or a cost containing
-              -- {C}, and CR 508.1j's toll is none of those.
+              -- names a cast, an activation, a special action, a keyword
+              -- ability's cost (cumulative upkeep) or a cost containing {C}, and
+              -- CR 508.1j's toll is none of those.
               else do
-                (paid, _, window) <- payManaWindow perform Set.empty Nothing (PaymentSubject.ForNeither ManaNarrowing.none) ManaSpending.AsProduced pid (\mc -> pure (mc, [])) pooled
+                (paid, _, window) <- payManaWindow perform Set.empty Nothing (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced pid (\mc -> pure (mc, [])) pooled
                 pure (paid, [window])
           standing <- State.gets (Set.isSubsetOf held . GameState.battlefield)
           if not (paidMana && standing)
@@ -7462,7 +7463,7 @@ announceToll pid charges = do
                 claimed = concatMap (\(t, c) -> claimsOf Map.empty pid t (Cost.components c) gs) charges
             (settled, life, _) <-
               Mana.announce
-                (PaymentSubject.ForNeither ManaNarrowing.none)
+                (PaymentSubject.ForNeither Nothing ManaNarrowing.none)
                 (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs)))
                 ManaSpending.AsProduced
                 pid

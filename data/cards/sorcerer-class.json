@@ -199,7 +199,7 @@
                                         }
                                       ]
                                     },
-                                    "keywordActivations": {
+                                    "keywordAbilities": {
                                       "type": "OfFamily",
                                       "value": "ClassLevel"
                                     }
@@ -238,7 +238,7 @@
                                         }
                                       ]
                                     },
-                                    "keywordActivations": {
+                                    "keywordAbilities": {
                                       "type": "OfFamily",
                                       "value": "ClassLevel"
                                     }

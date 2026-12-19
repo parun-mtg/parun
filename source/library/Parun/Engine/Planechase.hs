@@ -440,7 +440,7 @@ canRoll :: PlayerId.PlayerId -> GameState.GameState -> Bool
 canRoll pid gs =
   isPlanechase gs
     && Turn.sorcerySpeedWindow pid gs
-    && Cost.canPay (PaymentSubject.ForNeither ManaNarrowing.none) pid (Bookkeeping.nextObjectId (GameState.bookkeeping gs)) (rollCost pid gs) gs
+    && Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid (Bookkeeping.nextObjectId (GameState.bookkeeping gs)) (rollCost pid gs) gs
 
 -- | CR 901.3a: a six-sided die with one Planeswalker face, one chaos face and
 -- four blank ones. Which number stands for which face is parun's; anything the
@@ -460,7 +460,7 @@ roll perform pid = do
   before <- State.get
   Monad.when (canRoll pid before) $ do
     noSource <- State.state Game.freshObjectId
-    paid <- Cost.payAction perform before (PaymentSubject.ForNeither ManaNarrowing.none) 0 pid noSource (rollCost pid before)
+    paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid noSource (rollCost pid before)
     Monad.forM_ paid $ \_ -> Foldable.for_ (Settle.throwRecorded (ManaAbilityPerformer.settle perform)) $ \thrown ->
       rollFor thrown PlanarRollCause.SpecialAction pid
 

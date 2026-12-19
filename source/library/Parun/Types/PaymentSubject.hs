@@ -35,9 +35,10 @@ import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 data PaymentSubject
   = -- | None of the five arms below: a special action no printed rider names
     -- (CR 116.2k's plot), a combat toll, or CR 118.12's payment as a spell or
-    -- ability resolves, with the cost as announced
-    -- (Parun.Engine.Cost.announcingFor).
-    ForNeither ManaNarrowing.ManaNarrowing
+    -- ability resolves, with the CR 702 keyword that minted the resolving
+    -- ability (CR 702.24a's cumulative upkeep cost, which Adarkar Unicorn's
+    -- mana pays) and the cost as announced (Parun.Engine.Cost.announcingFor).
+    ForNeither (Maybe Keyword.Keyword) ManaNarrowing.ManaNarrowing
   | -- | CR 601.2h: the object being CAST, and the mana the cost cast for
     -- admits (Parun.Types.CandidateCost.spendOnly).
     Casting ObjectId.ObjectId ManaNarrowing.ManaNarrowing

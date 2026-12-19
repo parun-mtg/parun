@@ -45,15 +45,15 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
       " {\"casts\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"},\"activations\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}} "
   -- Sorcerer Class's "only to cast an instant or sorcery spell or to gain a
   -- Class level": a cast key beside CR 717.2c's ability key.
-  Spec.it s "casts and keyword activations" $
+  Spec.it s "casts and keyword abilities" $
     Common.assertCodec
       s
       ManaRestriction.codec
       ManaRestriction.none
         { ManaRestriction.casts = Just (Filter.HasCardType CardType.Instant),
-          ManaRestriction.keywordActivations = Just (KeywordDesignator.OfFamily KeywordFamily.ClassLevel)
+          ManaRestriction.keywordAbilities = Just (KeywordDesignator.OfFamily KeywordFamily.ClassLevel)
         }
-      " {\"casts\":{\"type\":\"HasCardType\",\"value\":\"Instant\"},\"keywordActivations\":{\"type\":\"OfFamily\",\"value\":\"ClassLevel\"}} "
+      " {\"casts\":{\"type\":\"HasCardType\",\"value\":\"Instant\"},\"keywordAbilities\":{\"type\":\"OfFamily\",\"value\":\"ClassLevel\"}} "
   -- Overgrown Zealot's "spend this mana only to turn permanents face up": the
   -- special-action key alone, with CR 116.2b saying nothing about WHICH
   -- permanents.

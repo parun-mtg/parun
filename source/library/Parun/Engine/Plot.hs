@@ -114,7 +114,7 @@ canPlot snapshot pid oid printed gs =
   elem printed (plotCostsOf snapshot pid oid gs)
     && Turn.sorcerySpeedWindow pid gs
     && let (adjustments, cost) = plotCost pid oid printed gs
-           payableWith manaCost = Cost.actionPayableAt (PaymentSubject.ForNeither ManaNarrowing.none) 0 pid oid cost {Cost.Type.mana = manaCost} gs
+           payableWith manaCost = Cost.actionPayableAt (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid oid cost {Cost.Type.mana = manaCost} gs
         in case Cost.Type.mana cost of
              Nothing -> payableWith Nothing
              Just manaCost -> any (payableWith . Just) (Cost.totalManas adjustments manaCost)
@@ -192,7 +192,7 @@ plot perform pid oid printed = do
     -- The payment names the card by `oid`, as `before` -- the board its X and
     -- its gates are read against -- knows it.
     announced <- Cost.announceReductions pid oid before cost adjustments
-    paid <- Cost.payAction perform before (PaymentSubject.ForNeither ManaNarrowing.none) 0 pid oid (Cost.totalWith announced cost)
+    paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid oid (Cost.totalWith announced cost)
     case paid of
       Nothing -> State.put before
       -- One stamp per arrival: the funnel answers with more than one only for a
