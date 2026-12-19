@@ -24,5 +24,11 @@ spec s = Spec.describe s "Parun.Codec.ManaInstead" $ do
       ManaInstead.codec
       ManaInstead.AnyColor
       " {\"type\":\"AnyColor\"} "
+  Spec.it s "ChosenColor" $
+    Common.assertCodec
+      s
+      ManaInstead.codec
+      ManaInstead.ChosenColor
+      " {\"type\":\"ChosenColor\"} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s ManaInstead.codec

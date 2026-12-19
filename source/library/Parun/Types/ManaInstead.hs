@@ -11,4 +11,6 @@ data ManaInstead
     OfType ManaType.ManaType
   | -- | CR 105.4: one color, chosen by the player tapping it (Pulse of Llanowar).
     AnyColor
+  | -- | CR 608.2h: the color the row's source chose, as the row began (Hall of Gemstone).
+    ChosenColor
   deriving (Eq, Ord, Show)

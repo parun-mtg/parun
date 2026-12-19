@@ -12,10 +12,12 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.payload "OfType" ManaType.codec ManaInstead.OfType (\x -> case x of ManaInstead.OfType y -> Just y; _ -> Nothing),
-      Arm.nullary "AnyColor" ManaInstead.AnyColor
+      Arm.nullary "AnyColor" ManaInstead.AnyColor,
+      Arm.nullary "ChosenColor" ManaInstead.ChosenColor
     ]
 
 tagOf :: ManaInstead.ManaInstead -> String
 tagOf x = case x of
   ManaInstead.OfType {} -> "OfType"
   ManaInstead.AnyColor {} -> "AnyColor"
+  ManaInstead.ChosenColor {} -> "ChosenColor"

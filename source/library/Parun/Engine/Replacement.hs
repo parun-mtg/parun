@@ -691,20 +691,25 @@ manaRewrites gs =
         let indexed = zip [0 :: Int ..] applying
             current amount factor = Maybe.fromMaybe (Natural.length units) amount * factor
             watching retypes row = any (ManaFilter.matches (ManaR.which row) . ManaFilter.retype retypes) units
-            open (applied, retypes, amount, factor) = filter (\(i, row) -> Set.notMember i applied && all (<= current amount factor) (ManaR.atLeast row) && watching retypes row) indexed
+            open (applied, retypes, amount, factor) = filter (\(i, (_, row)) -> Set.notMember i applied && all (<= current amount factor) (ManaR.atLeast row) && watching retypes row) indexed
             step state@(applied, retypes, amount, factor) =
               do
-                (i, row) <- open state
+                (i, (chosen, row)) <- open state
                 let (amount', factor') = scaled (ManaR.amount row) amount factor
-                retypes' <- maybe [retypes] (fmap (retyped retypes (ManaR.which row)) . instead) (ManaR.produces row)
+                retypes' <- case foldMap (instead chosen) (ManaR.produces row) of
+                  [] -> [retypes]
+                  types -> fmap (retyped retypes (ManaR.which row)) types
                 pure (Set.insert i applied, retypes', amount', factor')
             retyped retypes which manaType = case which of
               ManaFilter.Any -> [(which, manaType)]
               _ -> retypes <> [(which, manaType)]
             -- CR 105.4: one outcome per color, the player tapping choosing.
-            instead produces = case produces of
+            -- CR 608.2h: the colors the row's source chose (candidateContext);
+            -- none keeps the type.
+            instead chosen produces = case produces of
               ManaInstead.OfType manaType -> [manaType]
               ManaInstead.AnyColor -> fmap ManaType.Colored [minBound .. maxBound]
+              ManaInstead.ChosenColor -> fmap ManaType.Colored (Set.toList chosen)
             scaled by amount factor = case by of
               ManaScale.Keeps -> (amount, factor)
               ManaScale.Exactly m -> (Just m, 1)
@@ -716,7 +721,7 @@ manaRewrites gs =
               (fmap (\(_, retypes, amount, factor) -> (retypes, amount, factor)) (filter (\(applied, _, _, _) -> not (Set.null applied)) (settle [(Set.empty, [], Nothing, 1)])))
    in \activator oid tapped units ->
         outcomes
-          (fmap snd (filter (\(candidate, row) -> watches activator oid tapped candidate row && matchesFiltered viewOf gs candidate (ManaR.matching row) oid) rows))
+          (fmap (\(candidate, row) -> (Filter.sourceChosenColors (candidateContext gs candidate), row)) (filter (\(candidate, row) -> watches activator oid tapped candidate row && matchesFiltered viewOf gs candidate (ManaR.matching row) oid) rows))
           units
 
 -- CR 614.1a: a unit a spell or ability `controller` controls adds from `oid`
