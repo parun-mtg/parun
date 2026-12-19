@@ -467,11 +467,15 @@ printedRows gs =
       -- CR 113.6b: so does any other command-zone object, for an ability
       -- stating that zone; functionsIn keeps which.
       inCommand = Set.toList (GameState.command gs)
-   in concatMap fromPermanent (onBattlefield <> inCommand)
+      -- CR 113.6b: a spell whose ability states the stack (Kaervek's Torch);
+      -- functionsIn keeps which. Its kaervek-s-torch-* scenarios prove it.
+      onStack = filter (\oid -> Game.isSpell oid gs) (Game.allStacks gs)
+   in concatMap fromPermanent (onBattlefield <> inCommand <> onStack)
         <> (if Projection.grantsPlayerAbilityAnywhere gs then concatMap grantedFrom onBattlefield else [])
 
--- CR 113.6 / 113.6p: whether printedRows walks this object -- a battlefield
--- permanent, or a command-zone object whose abilities function there.
+-- CR 113.6 / 113.6p: whether an ability stating no zone functions on this
+-- object -- a battlefield permanent, or a command-zone object whose abilities
+-- function there.
 printedCarrier :: ObjectId.ObjectId -> GameState.GameState -> Bool
 printedCarrier oid gs = Set.member oid (GameState.battlefield gs) || commandCarrier oid gs
 
