@@ -328,6 +328,7 @@ damagedPartyNames asking party = case party of
   DamagedParty.Anyone -> mempty
   DamagedParty.HolderOfCandidate _ -> mempty
   DamagedParty.Another _ -> mempty
+  DamagedParty.CandidatePlayer -> mempty
 
 -- A history read of the turn a tally or an arrival count names: the turn in progress is read
 -- (CR 733.3), as is a window reaching it, and last turn's log, which no loop of

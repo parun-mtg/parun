@@ -854,6 +854,7 @@ dealtDamageToChildren children asked = case asked of
           DamagedParty.Anyone -> pure party
           DamagedParty.HolderOfCandidate _ -> pure party
           DamagedParty.Another _ -> pure party
+          DamagedParty.CandidatePlayer -> pure party
      in (\party' dealer' -> DealtDamageTo.MkDealtDamageTo party' kind window dealer') <$> partyChildren <*> actorChildren children dealer
 
 -- | A relation atom's actor's children: the slot an InSlot actor reads, at MANY

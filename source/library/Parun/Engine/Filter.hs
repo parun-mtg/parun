@@ -3581,6 +3581,10 @@ matches context view predicate = case predicate of
   -- An Another party is any object but the dealer, of the card type it had as
   -- it was dealt the damage, whatever it is now (CR 608.2i). The Wolverine,
   -- Best There Is scenarios under data/scenarios/damage prove it.
+  --
+  -- A CandidatePlayer party is the player candidate itself, so a target
+  -- filter asks whom the source hit: the Diseased Vermin scenarios under
+  -- data/scenarios/damage prove it.
   Filter.DealtDamageTo (DealtDamageTo.MkDealtDamageTo party wanted window dealer) ->
     let toParty dealerId damaged damagedTypes = case party of
           DamagedParty.Anyone -> True
@@ -3593,6 +3597,7 @@ matches context view predicate = case predicate of
             Nothing -> False
           DamagedParty.HolderOfCandidate holder -> Maybe.isJust (Recipient.playerOf damaged) && Recipient.playerOf damaged == heldBy holder view
           DamagedParty.Another cardType -> Set.member cardType damagedTypes && Recipient.objectOf damaged /= dealerId
+          DamagedParty.CandidatePlayer -> Maybe.isJust (playerIdentity view) && Recipient.playerOf damaged == playerIdentity view
         hit dealerId (damaged, dealtKind, damagedTypes) = toParty dealerId damaged damagedTypes && all (== dealtKind) wanted
         dealtBy (dealerId, thisTurn, allEarlier) = case window of
           Lookback.ThisTurn -> any (\(damaged, dealtKind, damagedTypes, _) -> hit dealerId (damaged, dealtKind, damagedTypes)) thisTurn

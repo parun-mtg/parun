@@ -24,4 +24,6 @@ spec s = Spec.describe s "Parun.Codec.DamagedParty" $ do
     Common.assertCodec s DamagedParty.codec DamagedParty.Anyone " {\"type\":\"Anyone\"} "
   Spec.it s "HolderOfCandidate" $
     Common.assertCodec s DamagedParty.codec (DamagedParty.HolderOfCandidate Holder.Controller) " {\"type\":\"HolderOfCandidate\",\"value\":\"Controller\"} "
+  Spec.it s "CandidatePlayer" $
+    Common.assertCodec s DamagedParty.codec DamagedParty.CandidatePlayer " {\"type\":\"CandidatePlayer\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s DamagedParty.codec

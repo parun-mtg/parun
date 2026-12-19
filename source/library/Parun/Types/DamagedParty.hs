@@ -26,4 +26,7 @@ data DamagedParty
   | -- | An object other than the dealer, of this card type as it was dealt the
     -- damage (CR 120.3) -- Wolverine, Best There Is's "another creature".
     Another CardType.CardType
+  | -- | The candidate itself, a player; False for an object candidate --
+    -- Diseased Vermin's "target opponent previously dealt damage by it".
+    CandidatePlayer
   deriving (Eq, Ord, Show)
