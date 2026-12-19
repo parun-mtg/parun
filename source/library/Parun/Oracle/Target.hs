@@ -252,7 +252,14 @@ amounts context q = case q of
           let replaced = Text.Extra.replace (',' :| " or ") (Text.pack ", and ") one
           Monad.guard (replaced /= one)
           [replaced]
-    fmap (\o -> MkAmount (ForEach 1 o) ms) (one : inclusive <> each' <> serial) <> fmap (\m -> MkAmount (EqualTo (Text.pack "the number of " <> m)) ms) (many : jointly <> inclusivePlural)
+        -- Free: "other" may close the head instead, "for each attacking creature
+        -- other than ~" (Marton Stromgald).
+        otherThan = case Count.filter c of
+          Filter.Type.And fs | elem (Filter.Type.Not Filter.Type.IsSource) fs -> do
+            (one', _, ms') <- counting context c {Count.filter = Filter.Type.And (filter (/= Filter.Type.Not Filter.Type.IsSource) fs)}
+            [MkAmount (ForEach 1 (one' <> otherThanSelf)) ms']
+          _ -> []
+    fmap (\o -> MkAmount (ForEach 1 o) ms) (one : inclusive <> each' <> serial) <> otherThan <> fmap (\m -> MkAmount (EqualTo (Text.pack "the number of " <> m)) ms) (many : jointly <> inclusivePlural)
   Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal f) (Quantity.Count c)))
     | f > 1 -> do
         (one, _, ms) <- counting context c
