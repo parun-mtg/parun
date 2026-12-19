@@ -1,0 +1,119 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Baki's Curse",
+      "oracleText": "Baki's Curse deals 2 damage to each creature for each Aura attached to that creature.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "DealDamage",
+                          "value": {
+                            "dealer": "creature",
+                            "parts": [
+                              {
+                                "quantity": {
+                                  "type": "Times",
+                                  "value": {
+                                    "factor": {
+                                      "type": "Literal",
+                                      "value": 2
+                                    },
+                                    "quantity": {
+                                      "type": "Count",
+                                      "value": {
+                                        "aggregation": {
+                                          "type": "Members"
+                                        },
+                                        "filter": {
+                                          "type": "And",
+                                          "value": [
+                                            {
+                                              "type": "HasSubtype",
+                                              "value": "Aura"
+                                            },
+                                            {
+                                              "type": "IsAttachedTo",
+                                              "value": {
+                                                "type": "Bound",
+                                                "value": {
+                                                  "slot": "creature"
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "scope": {
+                                          "type": "InZone",
+                                          "value": {
+                                            "player": {
+                                              "type": "Relative",
+                                              "value": "AnyPlayer"
+                                            },
+                                            "zone": "Battlefield"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "ref": {
+                                  "type": "InSlot",
+                                  "value": "creature"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        }
+                      },
+                      "slot": "creature"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

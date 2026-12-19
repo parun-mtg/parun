@@ -3174,6 +3174,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Grindstone", 1), -- its repeat's condition Count filter, Color at AnyOtherBound against its milled cards
         ("Curse of Misfortunes", 1), -- its search's filter, negated, at AnyPermanent against its bound player
         ("Seasinger", 1), -- its ability's target slot, Controller at AnyPermanent
+        ("Dwarven Sea Clan", 1), -- its ability's target slot, Controller at AnyPermanent
         ("Key to the Side-Door", 1), -- its ability's discard cost, at AnyPermanent
         ("Jaded Response", 1), -- its counter clause's "if"'s Count filter, Color at AnyPermanent
         ("Winnow", 1), -- its destroy clause's "if"'s Count filter, Name against its target
@@ -3485,6 +3486,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       attachedToBoundCounts
       [ ("Curse of Surveillance", 1), -- its draw amount
         ("Curse of Thirst", 1), -- its damage amount
+        ("Baki's Curse", 1), -- its damage amount, per creature of its loop
         ("Fiery Annihilation", 1), -- its second target slot
         ("Curse of Misfortunes", 1), -- its search's filter, at AnyPermanent
         ("Witchbane Orb", 1) -- its Destroy's EachMatching
