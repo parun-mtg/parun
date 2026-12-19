@@ -498,6 +498,7 @@ import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Search as Search
+import qualified Parun.Types.SearchPortion as SearchPortion
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
@@ -1194,7 +1195,7 @@ effectChildren c effect = case effect of
   Effect.AddMana addition -> fmap Effect.AddMana (onManaAddition c addition)
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities who filter_) -> fmap Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities <$> onPlayer c who <*> onFilter c filter_)
   Effect.MoveMana (MoveMana.MkMoveMana from to tally) -> fmap Effect.MoveMana (MoveMana.MkMoveMana <$> onPlayer c from <*> traverse (onPlayer c) to <*> traverse (onSlot c) tally)
-  Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters under subject named handSlot librarySlot differentIn exactly andOr top selection total) ->
+  Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters under subject named handSlot librarySlot differentIn exactly andOr portion selection total) ->
     fmap
       Effect.Search
       ( Search.MkSearch
@@ -1216,7 +1217,7 @@ effectChildren c effect = case effect of
           <*> pure differentIn
           <*> pure exactly
           <*> pure andOr
-          <*> traverse (onQuantity c) top
+          <*> traverse (searchPortionChildren c) portion
           <*> pure selection
           <*> traverse (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap <$> onQuantity c weight <*> onQuantity c most) total
       )
@@ -4437,6 +4438,13 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
         <*> pure noted
         <*> traverse (copyModification c) characteristics
         <*> pure admitsInstantOrSorcery
+
+-- | A search's printed portion: its count by the quantity visit, its pile by
+-- the slot visit.
+searchPortionChildren :: (Applicative f) => EffectChildren card ability f -> SearchPortion.SearchPortion -> f SearchPortion.SearchPortion
+searchPortionChildren c portion = case portion of
+  SearchPortion.Top count -> SearchPortion.Top <$> onQuantity c count
+  SearchPortion.Among named -> SearchPortion.Among <$> onSlot c named
 
 -- | Whose control an entry is under (CR 110.2a): the instructed player, by the
 -- walk's player visit. An owner is left as it is.

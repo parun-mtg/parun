@@ -715,7 +715,7 @@ searched context s =
           && Set.null (Search.differentIn s)
           && not (Search.exactly s)
           && not (Search.andOr s)
-          && Maybe.isNothing (Search.top s)
+          && Maybe.isNothing (Search.portion s)
           && Search.selection s == CardSelection.ByChoice
           && Maybe.isNothing (Search.total s)
       card f =

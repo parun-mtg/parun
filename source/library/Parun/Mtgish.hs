@@ -1569,7 +1569,7 @@ searchLibrary who steps = case steps of
               Search.differentIn = Set.empty,
               Search.exactly = False,
               Search.andOr = False,
-              Search.top = Nothing,
+              Search.portion = Nothing,
               Search.selection = CardSelection.ByChoice,
               Search.total = Nothing
             }

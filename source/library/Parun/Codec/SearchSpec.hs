@@ -24,6 +24,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
+import qualified Parun.Types.SearchPortion as SearchPortion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.Zone as Zone
@@ -57,12 +58,12 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
             Search.differentIn = Set.fromList [DifferentIn.Names, DifferentIn.Powers],
             Search.exactly = True,
             Search.andOr = True,
-            Search.top = Just (Quantity.Literal 3),
+            Search.portion = Just (SearchPortion.Top (Quantity.Literal 3)),
             Search.selection = CardSelection.ByChoice,
             Search.total = Nothing
           }
       )
-      " {\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"InSlot\",\"value\":\"player\"},\"zones\":[\"Library\",\"Graveyard\"],\"outsideTheGame\":true,\"andOr\":true,\"quantity\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"descriptions\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HasCardType\",\"value\":\"Artifact\"}],\"upTo\":true,\"destination\":\"BattlefieldTapped\",\"counters\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Literal\",\"value\":2}}],\"under\":{\"type\":\"Instructed\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}},\"slot\":\"found\",\"handSlot\":\"hand\",\"librarySlot\":\"library\",\"differentIn\":[\"Names\",\"Powers\"],\"exactly\":true,\"top\":{\"type\":\"Literal\",\"value\":3}} "
+      " {\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"InSlot\",\"value\":\"player\"},\"zones\":[\"Library\",\"Graveyard\"],\"outsideTheGame\":true,\"andOr\":true,\"quantity\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"descriptions\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HasCardType\",\"value\":\"Artifact\"}],\"upTo\":true,\"destination\":\"BattlefieldTapped\",\"counters\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Literal\",\"value\":2}}],\"under\":{\"type\":\"Instructed\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}},\"slot\":\"found\",\"handSlot\":\"hand\",\"librarySlot\":\"library\",\"differentIn\":[\"Names\",\"Powers\"],\"exactly\":true,\"portion\":{\"type\":\"Top\",\"value\":{\"type\":\"Literal\",\"value\":3}}} "
   -- The other reading of the same count: no "upTo" key means the quantity is a
   -- quota. Paired with the case above so each key's absence is asserted, not
   -- just its presence -- a required key would have made every card file
@@ -91,7 +92,7 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
             Search.differentIn = Set.empty,
             Search.exactly = False,
             Search.andOr = False,
-            Search.top = Nothing,
+            Search.portion = Nothing,
             Search.selection = CardSelection.ByChoice,
             Search.total = Nothing
           }
@@ -123,7 +124,7 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
             Search.differentIn = Set.empty,
             Search.exactly = False,
             Search.andOr = False,
-            Search.top = Nothing,
+            Search.portion = Nothing,
             Search.selection = CardSelection.ByChoice,
             Search.total = Nothing
           }
@@ -153,7 +154,7 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
             Search.differentIn = Set.empty,
             Search.exactly = False,
             Search.andOr = False,
-            Search.top = Nothing,
+            Search.portion = Nothing,
             Search.selection = CardSelection.AtRandom,
             Search.total = Nothing
           }
@@ -190,7 +191,7 @@ spec s = Spec.describe s "Parun.Codec.Search" $ do
             Search.differentIn = Set.empty,
             Search.exactly = False,
             Search.andOr = False,
-            Search.top = Nothing,
+            Search.portion = Nothing,
             Search.selection = CardSelection.ByChoice,
             Search.total = Just TotalCap.MkTotalCap {TotalCap.weight = Quantity.Measure Measure.ManaValue, TotalCap.most = Quantity.Literal 6}
           }
