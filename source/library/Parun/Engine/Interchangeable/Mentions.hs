@@ -772,8 +772,9 @@ effectNames asking onCard onAbility =
           Children.onMoveDuration = Const.Const . moveDurationNames asking,
           Children.onAimedPlayers = Const.Const . aimedPlayersNames asking,
           Children.onChosenPermanents = Const.Const . chosenPermanentsNames asking,
-          -- A subtype names no object and reads no history.
-          Children.onSubtype = const (Const.Const mempty)
+          -- A subtype or colour names no object and reads no history.
+          Children.onSubtype = const (Const.Const mempty),
+          Children.onColor = const (Const.Const mempty)
         }
 
 entryRestrictionNames :: (Monoid r) => Asking r -> EntryRestriction.EntryRestriction -> r
@@ -1268,8 +1269,9 @@ replacementEffectNames asking onCard onAbility onEffect =
           Children.replacementAbility = Const.Const . onAbility,
           Children.replacementCard = Const.Const . onCard,
           Children.replacementKeyword = Const.Const . keywordNames asking,
-          -- A subtype names no object and reads no history.
+          -- A subtype or colour names no object and reads no history.
           Children.replacementSubtype = const (Const.Const mempty),
+          Children.replacementColor = const (Const.Const mempty),
           Children.replacementCounterKind = Const.Const . counterKindNames asking (keywordNames asking),
           Children.replacementProcedureCost = Const.Const . costNames asking (keywordNames asking),
           Children.replacementWhose = Const.Const . controllerRelationNames asking,

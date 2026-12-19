@@ -2747,7 +2747,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly) False False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You))))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing) False False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You))))
       " {\"type\":\"ChooseQuality\",\"value\":{\"quality\":{\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1}}}} "
   -- Shapeshifter: a choice its static ability reads.
   Spec.it s "ChooseQuality linked" $

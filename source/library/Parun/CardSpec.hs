@@ -5940,7 +5940,7 @@ searchFramed = fmap ((,) SearchFramed)
 -- the pile as ObjectRef.EachCardInExiledPile's are.
 chosenQualityFilters :: ChosenQuality.ChosenQuality Keyword.Keyword -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 chosenQualityFilters quality = case quality of
-  ChosenQuality.Colors _ _ -> []
+  ChosenQuality.Colors {} -> []
   ChosenQuality.Subtype {} -> []
   ChosenQuality.CardType {} -> []
   ChosenQuality.Number {} -> []

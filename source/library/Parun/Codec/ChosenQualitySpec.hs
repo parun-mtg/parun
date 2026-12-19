@@ -17,6 +17,7 @@ import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChosenQuality as ChosenQuality
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
@@ -29,20 +30,26 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
     Common.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 2 2) ColorlessOption.ColorsOnly)
+      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 2 2) ColorlessOption.ColorsOnly Nothing)
       " {\"type\":\"Colors\",\"value\":{\"least\":2,\"most\":2}} "
   Spec.it s "Colors as a range (Scuttlemutt)" $
     Common.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 5) ColorlessOption.ColorsOnly)
+      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 5) ColorlessOption.ColorsOnly Nothing)
       " {\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":5}} "
   Spec.it s "Colors offering colorless (Angelic Intervention)" $
     Common.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.OrColorless)
+      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.OrColorless Nothing)
       " {\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1,\"colorless\":\"OrColorless\"}} "
+  Spec.it s "Colors among a list (Mangara's Equity)" $
+    Common.assertCodec
+      s
+      (ChosenQuality.codec Keyword.codec)
+      (ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly (Just (Color.Black :| [Color.Red])))
+      " {\"type\":\"Colors\",\"value\":{\"least\":1,\"most\":1,\"among\":[\"Black\",\"Red\"]}} "
   Spec.it s "Number (Shapeshifter)" $
     Common.assertCodec
       s

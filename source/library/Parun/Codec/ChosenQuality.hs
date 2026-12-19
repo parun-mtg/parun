@@ -9,6 +9,7 @@ import qualified Parun.Codec.CardSelection as CardSelection
 import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Codec.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.ColorlessOption as ColorlessOption
 import qualified Parun.Codec.ExiledPile as ExiledPile
 import qualified Parun.Codec.Filter as Filter
@@ -30,11 +31,12 @@ codec keywordCodec =
   let -- ChooseBetween's object, with colorless offered beside the colours where
       -- the card says so.
       colors =
-        Fields.objectWith (\(range, colorless) -> if ChooseBetween.least range > ChooseBetween.most range then Left (Text.pack "Colors: least must not exceed most") else Right (range, colorless)) $
-          (\least most colorless -> (ChooseBetween.MkChooseBetween least most, colorless))
-            <$> Fields.required "least" Common.natural (ChooseBetween.least . fst)
-            <*> Fields.required "most" Common.natural (ChooseBetween.most . fst)
-            <*> Fields.defaulted "colorless" ColorlessOption.ColorsOnly ColorlessOption.codec snd
+        Fields.objectWith (\(range, colorless, among) -> if ChooseBetween.least range > ChooseBetween.most range then Left (Text.pack "Colors: least must not exceed most") else Right (range, colorless, among)) $
+          (\least most colorless among -> (ChooseBetween.MkChooseBetween least most, colorless, among))
+            <$> Fields.required "least" Common.natural (\(r, _, _) -> ChooseBetween.least r)
+            <*> Fields.required "most" Common.natural (\(r, _, _) -> ChooseBetween.most r)
+            <*> Fields.defaulted "colorless" ColorlessOption.ColorsOnly ColorlessOption.codec (\(_, c, _) -> c)
+            <*> Fields.defaulted "among" Nothing (Common.maybe (Common.nonEmpty Color.codec)) (\(_, _, a) -> a)
       subtype =
         Fields.object $
           (,,,,)
@@ -70,7 +72,7 @@ codec keywordCodec =
             <*> Fields.required "filter" (Filter.codec keywordCodec) snd
    in Arm.tagged
         tagOf
-        [ Arm.payload "Colors" colors (uncurry ChosenQuality.Colors) (\x -> case x of ChosenQuality.Colors range colorless -> Just (range, colorless); _ -> Nothing),
+        [ Arm.payload "Colors" colors (\(range, colorless, among) -> ChosenQuality.Colors range colorless among) (\x -> case x of ChosenQuality.Colors range colorless among -> Just (range, colorless, among); _ -> Nothing),
           Arm.payload "Subtype" subtype (\(ordinal, distinct, family, except, among) -> ChosenQuality.Subtype ordinal distinct family except among) (\x -> case x of ChosenQuality.Subtype ordinal distinct family except among -> Just (ordinal, distinct, family, except, among); _ -> Nothing),
           Arm.optionalPayload "CardType" cardType ((\(ordinal, distinct, except, among) -> ChosenQuality.CardType ordinal distinct except among) . Maybe.fromMaybe (ChoiceOrdinal.First, ChoiceDistinct.MayRepeat, [], Nothing)) (\x -> case x of ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] Nothing -> Just Nothing; ChosenQuality.CardType ordinal distinct except among -> Just (Just (ordinal, distinct, except, among)); _ -> Nothing),
           Arm.payload "Number" number (\(least, most, selection) -> ChosenQuality.Number least most selection) (\x -> case x of ChosenQuality.Number least most selection -> Just (least, most, selection); _ -> Nothing),
