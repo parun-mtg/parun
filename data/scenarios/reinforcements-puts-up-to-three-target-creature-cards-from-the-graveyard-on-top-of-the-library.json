@@ -48,7 +48,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 115.1 / 701.24 Reinforcements puts the chosen creature cards, never a noncreature card or a fourth, on top of their owner's library",
+  "description": "CR 115.1 Reinforcements puts the chosen creature cards, never a noncreature card or a fourth, on top of their owner's library",
   "final": [
     {
       "Count": {

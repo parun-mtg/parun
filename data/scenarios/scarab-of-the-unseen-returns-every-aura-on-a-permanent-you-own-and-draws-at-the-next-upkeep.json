@@ -64,7 +64,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.8 / 400.3 Scarab of the Unseen returns all Auras attached to the permanent to their OWNERS' hands, and its delayed draw waits for the next turn's upkeep",
+  "description": "CR 400.3 Scarab of the Unseen returns all Auras attached to the permanent to their OWNERS' hands, and its delayed draw waits for the next turn's upkeep",
   "final": [
     {
       "Count": {

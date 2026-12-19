@@ -29,7 +29,7 @@
     ],
     "step": "DeclareAttackers"
   },
-  "description": "CR 603.2 / 506.3 Royal Decree's damage goes to that permanent's controller, not its own: a black attacker tapping hurts bob",
+  "description": "CR 603.2 / 508.1f Royal Decree's damage goes to that permanent's controller, not its own: a black attacker tapping hurts bob",
   "note": "Bob attacks alice with Walking Corpse (black, tapped as it attacks) bob goes to 19 and alice, who controls the Decree, is hit only by the 4 combat damage (16), not by the tap. The green Grizzly Bears attacking beside it taps too and triggers nothing.",
   "timeline": [
     {

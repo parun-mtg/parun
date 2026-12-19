@@ -40,7 +40,7 @@
     ],
     "step": "Upkeep"
   },
-  "description": "CR 118.12 / 602.5 Phantasmal Sphere's payment is {1} for each counter, counted after the new one: two counters cost {2}, which one Island cannot pay",
+  "description": "CR 118.12 Phantasmal Sphere's payment is {1} for each counter, counted after the new one: two counters cost {2}, which one Island cannot pay",
   "final": [
     {
       "Count": {
