@@ -2952,6 +2952,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Cranial Extraction", 1), -- Lost Legacy's search
         ("The Rise of Sozin", 1), -- its chapter II's search
         ("Predict", 1), -- its own mill tally
+        ("Foreshadow", 1), -- its own mill tally, as Predict
         ("Liar's Pendulum", 1), -- its guess's proposition
         ("Lammastide Weave", 1), -- its own mill tally
         ("Petra Sphinx", 1), -- the ObjectRef its move names
