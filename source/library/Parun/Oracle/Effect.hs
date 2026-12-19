@@ -60,6 +60,7 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.GainControl as GainControl
+import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -663,13 +664,15 @@ paid context mayYou g predicates
   | otherwise = do
       (second, third) <- Cost.paymentChoice (Target.self context) (Target.keyword context) (CostChoice.unwrap (PayGate.cost g))
       (each', counted) <- case (PayGate.perEach g, PayGate.x g) of
-        (Nothing, Just q) | Text.isInfixOf (Text.pack "{X}") second -> do
+        (Nothing, Just (GateX.Defined q)) | Text.isInfixOf (Text.pack "{X}") second -> do
           -- A defined {X} is spelled "where X is" or the card does not render:
           -- "pays {X}, where X is this creature's power" (Mausoleum Wanderer).
           a <- Target.amounts context q
           case Target.reading a of
             Target.EqualTo equal -> [(Text.pack ", where X is " <> equal, Target.names a)]
             _ -> []
+        -- A chosen X's cap is not spelled out.
+        (Nothing, Just (GateX.Chosen _ (Just _))) -> []
         (Nothing, _) -> [(Text.empty, [])]
         (Just q, _) -> do
           a <- Target.amounts context q

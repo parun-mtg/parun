@@ -133,16 +133,6 @@
                   {
                     "effects": [
                       {
-                        "type": "ChooseNumber",
-                        "value": {
-                          "slot": "x"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
-                      {
                         "type": "Reveal",
                         "value": {
                           "ref": {
@@ -176,8 +166,10 @@
                         "value": "you"
                       },
                       "x": {
-                        "type": "InSlot",
-                        "value": "x"
+                        "type": "Chosen",
+                        "value": {
+                          "slot": "x"
+                        }
                       }
                     }
                   },
@@ -219,14 +211,16 @@
                           }
                         ]
                       },
-                      "offeredAt": 1,
+                      "offeredAt": 0,
                       "payer": {
                         "type": "InSlot",
                         "value": "you"
                       },
                       "x": {
-                        "type": "InSlot",
-                        "value": "x"
+                        "type": "Chosen",
+                        "value": {
+                          "slot": "x"
+                        }
                       }
                     }
                   },
@@ -256,14 +250,16 @@
                           }
                         ]
                       },
-                      "offeredAt": 1,
+                      "offeredAt": 0,
                       "payer": {
                         "type": "InSlot",
                         "value": "you"
                       },
                       "x": {
-                        "type": "InSlot",
-                        "value": "x"
+                        "type": "Chosen",
+                        "value": {
+                          "slot": "x"
+                        }
                       }
                     }
                   }

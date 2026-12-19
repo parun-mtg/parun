@@ -92,16 +92,6 @@
                   {
                     "effects": [
                       {
-                        "type": "ChooseNumber",
-                        "value": {
-                          "slot": "x"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
-                      {
                         "type": "DealDamage",
                         "value": {
                           "parts": [
@@ -133,8 +123,10 @@
                         "value": "you"
                       },
                       "x": {
-                        "type": "InSlot",
-                        "value": "x"
+                        "type": "Chosen",
+                        "value": {
+                          "slot": "x"
+                        }
                       }
                     }
                   }

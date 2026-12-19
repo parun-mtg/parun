@@ -1775,7 +1775,8 @@ clauseIsInert bound legal clause =
 -- names the first (PayGate.offeredAt) and reuses the recorded answers, `answers`
 -- being keyed on the offering clause's ordinal. A clause naming an offer never
 -- made falls through and makes it, the named clause having failed its own CR
--- 701.46a "if" or CR 603.5 "may".
+-- 701.46a "if" or CR 603.5 "may". A chosen X is named once per offer, before
+-- it (Common.chooseGateX).
 payGateAdmits :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId Bool) -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId Bool))
 payGateAdmits runSubgame resolving source controller idx cIdx legal announced committed answers clause = case Clause.payGate clause of
   Nothing -> pure (True, answers)
@@ -1784,6 +1785,7 @@ payGateAdmits runSubgame resolving source controller idx cIdx legal announced co
     (asked, answers2) <- case Map.lookup offerAt answers of
       Just recorded -> pure (recorded, answers)
       Nothing -> do
+        Common.chooseGateX resolving source controller legal gate
         recorded <- Resolve.Effect.payGatePaid runSubgame resolving source controller (PayOffer.AtClause idx cIdx) legal announced committed gate
         pure (recorded, Map.insert offerAt recorded answers)
     let selected = Common.branchSelects (PayGate.branch gate) asked

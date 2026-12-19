@@ -2598,9 +2598,9 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.GrantCopyCast grant -> durationSlotsAreExhaustive (GrantCopyCast.duration grant) && all conditionSlotsAreExhaustive (GrantCopyCast.recopy grant)
   -- PreventNextDamage's answer for the body, plus its own ref's: a PlayerRef
   -- nested in the DEPTH is one slotsOf cannot see.
-  Effect.ForEach (ForEach.MkForEach _ _ _ body _ gate _) -> all slotsAreExhaustive body && all (\g -> all Quantity.slotsAreExhaustive (PayGate.perEach g) && all Quantity.slotsAreExhaustive (PayGate.x g)) gate
-  Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo _ body gate) -> Quantity.slotsAreExhaustive upTo && all slotsAreExhaustive body && all (\g -> all Quantity.slotsAreExhaustive (PayGate.perEach g) && all Quantity.slotsAreExhaustive (PayGate.x g)) gate
-  Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate) -> all Quantity.slotsAreExhaustive (moreTimes again) && all conditionSlotsAreExhaustive gate && all slotsAreExhaustive (body <> ifAgain) && all (\g -> all Quantity.slotsAreExhaustive (PayGate.perEach g) && all Quantity.slotsAreExhaustive (PayGate.x g)) payGate
+  Effect.ForEach (ForEach.MkForEach _ _ _ body _ gate _) -> all slotsAreExhaustive body && all (\g -> all Quantity.slotsAreExhaustive (PayGate.perEach g) && all Quantity.slotsAreExhaustive (foldMap Children.gateXQuantities (PayGate.x g))) gate
+  Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo _ body gate) -> Quantity.slotsAreExhaustive upTo && all slotsAreExhaustive body && all (\g -> all Quantity.slotsAreExhaustive (PayGate.perEach g) && all Quantity.slotsAreExhaustive (foldMap Children.gateXQuantities (PayGate.x g))) gate
+  Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate) -> all Quantity.slotsAreExhaustive (moreTimes again) && all conditionSlotsAreExhaustive gate && all slotsAreExhaustive (body <> ifAgain) && all (\g -> all Quantity.slotsAreExhaustive (PayGate.perEach g) && all Quantity.slotsAreExhaustive (foldMap Children.gateXQuantities (PayGate.x g))) payGate
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> conditionSlotsAreExhaustive condition && all slotsAreExhaustive (process <> ifHolds)
   Effect.Heal _ -> True
   Effect.ChooseNewTargets _ -> True
@@ -4127,7 +4127,7 @@ payGateSlots gate =
    in joinSlots
         [ playerRefSlots (PayGate.payer gate),
           maybe Map.empty quantitySlots (PayGate.perEach gate),
-          maybe Map.empty quantitySlots (PayGate.x gate),
+          joinSlots (fmap quantitySlots (foldMap Children.gateXQuantities (PayGate.x gate))),
           maybe Map.empty (oneSlot . CostBasis.slot) (PayGate.basis gate),
           joinSlots (fmap oneSlot (filter (/= Binding.variableX) (foldMap costSlots (CostChoice.unwrap (PayGate.cost gate))))),
           -- A cost's Filters read too: Lamplight Phoenix's "exile it" is a

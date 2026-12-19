@@ -50,17 +50,20 @@
                     }
                   },
                   "x": {
-                    "type": "Devotion",
+                    "type": "Defined",
                     "value": {
-                      "colors": {
-                        "type": "Listed",
-                        "value": [
-                          "Blue"
-                        ]
-                      },
-                      "player": {
-                        "type": "Relative",
-                        "value": "You"
+                      "type": "Devotion",
+                      "value": {
+                        "colors": {
+                          "type": "Listed",
+                          "value": [
+                            "Blue"
+                          ]
+                        },
+                        "player": {
+                          "type": "Relative",
+                          "value": "You"
+                        }
                       }
                     }
                   }

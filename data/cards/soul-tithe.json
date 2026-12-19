@@ -91,13 +91,16 @@
                               }
                             },
                             "x": {
-                              "type": "AgainstSlot",
+                              "type": "Defined",
                               "value": {
-                                "quantity": {
-                                  "type": "Measure",
-                                  "value": "ManaValue"
-                                },
-                                "slot": "host"
+                                "type": "AgainstSlot",
+                                "value": {
+                                  "quantity": {
+                                    "type": "Measure",
+                                    "value": "ManaValue"
+                                  },
+                                  "slot": "host"
+                                }
                               }
                             }
                           },

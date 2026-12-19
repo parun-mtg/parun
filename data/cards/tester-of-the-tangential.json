@@ -111,16 +111,6 @@
                   {
                     "effects": [
                       {
-                        "type": "ChooseNumber",
-                        "value": {
-                          "slot": "x"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
-                      {
                         "type": "ArmDelayedTrigger",
                         "value": {
                           "name": "move counters"
@@ -141,8 +131,10 @@
                         "value": "you"
                       },
                       "x": {
-                        "type": "InSlot",
-                        "value": "x"
+                        "type": "Chosen",
+                        "value": {
+                          "slot": "x"
+                        }
                       }
                     }
                   }

@@ -45,10 +45,13 @@
                         }
                       },
                       "x": {
-                        "type": "ObjectCounters",
+                        "type": "Defined",
                         "value": {
-                          "type": "Named",
-                          "value": "verse"
+                          "type": "ObjectCounters",
+                          "value": {
+                            "type": "Named",
+                            "value": "verse"
+                          }
                         }
                       }
                     }

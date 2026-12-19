@@ -117,16 +117,6 @@
                   {
                     "effects": [
                       {
-                        "type": "ChooseNumber",
-                        "value": {
-                          "slot": "x"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
-                      {
                         "type": "LookAt",
                         "value": {
                           "ref": {
@@ -160,8 +150,10 @@
                         "value": "You"
                       },
                       "x": {
-                        "type": "InSlot",
-                        "value": "x"
+                        "type": "Chosen",
+                        "value": {
+                          "slot": "x"
+                        }
                       }
                     }
                   },

@@ -1115,6 +1115,8 @@ library
     Parun.Codec.GameSettings
     Parun.Codec.GameSettingsSpec
     Parun.Codec.GameState
+    Parun.Codec.GateX
+    Parun.Codec.GateXSpec
     Parun.Codec.Gift
     Parun.Codec.GiftSpec
     Parun.Codec.GrantCopyCast
@@ -3299,6 +3301,7 @@ library
     Parun.Types.GameOutcome
     Parun.Types.GameSettings
     Parun.Types.GameState
+    Parun.Types.GateX
     Parun.Types.Generator
     Parun.Types.Gift
     Parun.Types.GrantCopyCast

@@ -157,8 +157,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.59b: Incinerator of the Guilty offers no collect evidence 8 out of a graveyard totalling 7, so no reflexive trigger deals damage",
-  "note": "Alice's graveyard totals 7 (Shock 1, Grizzly Bears 2, Hill Giant 4). With X = 8 she is never asked to pay; every card stays in her graveyard and bob's permanents take no damage.",
+  "description": "CR 118.3 Incinerator of the Guilty offers no collect evidence 8 out of a graveyard totalling 7",
+  "note": "Alice's graveyard totals 7 (Shock 1, Grizzly Bears 2, Hill Giant 4), so she is offered 0 to 7 for X. The runner flags her 8 unoffered and the engine takes it as 7; she declines, every card stays in her graveyard and bob's permanents take no damage.",
   "timeline": [
     {
       "do": {
@@ -212,7 +212,19 @@
       "do": {
         "Answer": {
           "prompt": "ChooseNumber",
+          "unoffered": true,
           "with": 8
+        }
+      },
+      "player": "alice",
+      "source": "$inc",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseToPay": {
+          "decision": "Declines"
         }
       },
       "player": "alice",

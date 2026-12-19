@@ -45,13 +45,16 @@
                         }
                       },
                       "x": {
-                        "type": "AgainstSlot",
+                        "type": "Defined",
                         "value": {
-                          "quantity": {
-                            "type": "Measure",
-                            "value": "Power"
-                          },
-                          "slot": "self"
+                          "type": "AgainstSlot",
+                          "value": {
+                            "quantity": {
+                              "type": "Measure",
+                              "value": "Power"
+                            },
+                            "slot": "self"
+                          }
                         }
                       }
                     }

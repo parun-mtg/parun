@@ -4,6 +4,7 @@ module Parun.Engine.Children where
 
 import qualified Control.Monad as Monad
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding.Engine
@@ -301,6 +302,7 @@ import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.FullText as FullText
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameLossR as GameLossR
+import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GrantCopyCast as GrantCopyCast
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
@@ -4607,9 +4609,21 @@ payGateChildren c (PayGate.MkPayGate payer grouping (CostChoice.MkCostChoice cos
     <*> pure branch
     <*> pure obligation
     <*> traverse (countQuantity c) perEach
-    <*> traverse (countQuantity c) x
+    <*> traverse (gateXChildren c) x
     <*> pure offeredAt
     <*> pure marks
+
+-- | The quantities a gate's X reads: a defined X's value, a chosen X's cap.
+gateXQuantities :: GateX.GateX -> [Quantity.Quantity]
+gateXQuantities gx = case gx of
+  GateX.Defined quantity -> [quantity]
+  GateX.Chosen _ upTo -> Maybe.maybeToList upTo
+
+-- | A gate's X's quantities; a chosen X's slot is a bind and is left as it is.
+gateXChildren :: (Applicative f) => CountChildren f -> GateX.GateX -> f GateX.GateX
+gateXChildren c gx = case gx of
+  GateX.Defined quantity -> GateX.Defined <$> countQuantity c quantity
+  GateX.Chosen named upTo -> GateX.Chosen named <$> traverse (countQuantity c) upTo
 
 -- | The children of the counters a move carries (CR 122.5).
 movedKindsChildren :: (Applicative f) => CountChildren f -> MovedKinds.MovedKinds -> f MovedKinds.MovedKinds
