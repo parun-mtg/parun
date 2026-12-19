@@ -2183,6 +2183,8 @@ library
     Parun.Codec.UntapRSpec
     Parun.Codec.UntapScope
     Parun.Codec.UntapScopeSpec
+    Parun.Codec.Untargetable
+    Parun.Codec.UntargetableSpec
     Parun.Codec.UntilPaid
     Parun.Codec.UntilPaidSpec
     Parun.Codec.UpToCasts
@@ -3961,6 +3963,7 @@ library
     Parun.Types.UntapRestriction
     Parun.Types.UntapRewrite
     Parun.Types.UntapScope
+    Parun.Types.Untargetable
     Parun.Types.UntilPaid
     Parun.Types.UpToCasts
     Parun.Types.Uses

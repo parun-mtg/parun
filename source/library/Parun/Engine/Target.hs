@@ -99,6 +99,7 @@ import qualified Parun.Types.Together as Together
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnRole as TurnRole
+import qualified Parun.Types.Untargetable as Untargetable
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -760,8 +761,9 @@ poolHeldLastKnown pool view =
 -- break this build rather than default to targetable.
 targetable :: StackObjectKind.StackObjectKind -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> (PlayerId.PlayerId -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)]) -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.View -> GameState.GameState -> Recipient.Recipient -> Bool
 targetable kind pcs rowsOf perspective source sourceView gs recipient =
-  let -- CR 702.11e: the AIMING player's exemptions (Detection Tower), forced
-      -- only behind a hexproof ability that would otherwise stop them.
+  let -- CR 702.11e / 702.18a: the AIMING player's exemptions (Detection Tower,
+      -- Autumn Willow), forced only behind a hexproof or shroud ability that
+      -- would otherwise stop them.
       exemptions = foldMap (PlayerEffect.hexproofExemptions . rowsOf) perspective
       restrictedObject oid =
         let keywords = Projection.keywordsGiven pcs oid gs
@@ -818,12 +820,13 @@ targetable kind pcs rowsOf perspective source sourceView gs recipient =
             -- its own controller is aiming past reads no source view, and only
             -- the last conjunct of each forces it. `any` over an empty list is
             -- False without forcing either.
+            pastFor waived = any (\you -> PlayerEffect.targetsPastOf waived exemptions you oid gs) perspective
             restricted =
-              Map.member Keyword.Shroud keywords
+              (Map.member Keyword.Shroud keywords && not (pastFor Untargetable.Shroud))
                 || ( not (null hexproofs)
                        && opponentOf (Game.teams gs) perspective controller
                        && any stops hexproofs
-                       && not (any (\you -> PlayerEffect.ignoresHexproofOf exemptions you oid gs) perspective)
+                       && not (pastFor Untargetable.Hexproof)
                    )
                 || any protects (Maybe.mapMaybe Filter.protectionQuality (Map.keys keywords))
          in not (Set.member oid (GameState.battlefield gs) && restricted)

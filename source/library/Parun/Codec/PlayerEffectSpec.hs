@@ -91,6 +91,7 @@ import qualified Parun.Types.TargetStance as TargetStance
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.Untargetable as Untargetable
 import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -422,7 +423,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.TargetPastHexproof (HexproofExemption.MkHexproofExemption (Filter.HasCardType CardType.Creature) True))
+      (PlayerEffect.TargetPastHexproof (HexproofExemption.MkHexproofExemption (Filter.HasCardType CardType.Creature) True Untargetable.Hexproof))
       " {\"type\":\"TargetPastHexproof\",\"value\":{\"permanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"players\":true}} "
   -- CR 615.12 / Spider-Punk, whose sentence names no quality of the damage: the
   -- pattern that admits everything, whose every field is its default, so the

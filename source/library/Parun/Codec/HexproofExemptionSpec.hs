@@ -9,6 +9,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.HexproofExemption as HexproofExemption
+import qualified Parun.Types.Untargetable as Untargetable
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.HexproofExemption" $ do
@@ -19,7 +20,8 @@ spec s = Spec.describe s "Parun.Codec.HexproofExemption" $ do
       HexproofExemption.codec
       ( HexproofExemption.MkHexproofExemption
           { HexproofExemption.permanents = Filter.HasCardType CardType.Creature,
-            HexproofExemption.players = True
+            HexproofExemption.players = True,
+            HexproofExemption.waives = Untargetable.Hexproof
           }
       )
       " {\"permanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"players\":true} "
@@ -28,6 +30,13 @@ spec s = Spec.describe s "Parun.Codec.HexproofExemption" $ do
     Common.assertCodec
       s
       HexproofExemption.codec
-      (HexproofExemption.MkHexproofExemption {HexproofExemption.permanents = Filter.HasCardType CardType.Creature, HexproofExemption.players = False})
+      (HexproofExemption.MkHexproofExemption {HexproofExemption.permanents = Filter.HasCardType CardType.Creature, HexproofExemption.players = False, HexproofExemption.waives = Untargetable.Hexproof})
       " {\"permanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  -- Autumn Willow's: itself, past shroud.
+  Spec.it s "an exemption waiving shroud" $
+    Common.assertCodec
+      s
+      HexproofExemption.codec
+      (HexproofExemption.MkHexproofExemption {HexproofExemption.permanents = Filter.IsSource, HexproofExemption.players = False, HexproofExemption.waives = Untargetable.Shroud})
+      " {\"permanents\":{\"type\":\"IsSource\"},\"waives\":\"Shroud\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s HexproofExemption.codec
