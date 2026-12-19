@@ -365,7 +365,8 @@ returningOf due gs =
 -- | The phased-out permanents an effect naming phased-out permanents reaches
 -- (CR 702.26b's "except"), Time and Tide's "all phased-out creatures": every
 -- row `matches` admits but an indirect one, which CR 702.26g says "won't phase
--- in by itself".
+-- in by itself". data/scenarios/phasing/time-and-tide-leaves-an-indirectly-phased-out-equipment-out-with-its-held-creature.json
+-- proves the exclusion.
 phasedOutMatching :: (ObjectId.ObjectId -> Bool) -> GameState.GameState -> Set.Set ObjectId.ObjectId
 phasedOutMatching matches gs = Set.filter matches (Map.keysSet (Map.filter (not . isIndirect) (GameState.phasedOut gs)))
 

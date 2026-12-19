@@ -1011,6 +1011,7 @@ effectPlayerRefs effect = case effect of
   Effect.Convert {} -> []
   Effect.Flip {} -> []
   Effect.Meld {} -> []
+  -- The phase-in filter's references are slotsOf's, as an EachMatching ref's are.
   Effect.PhaseOut {} -> []
   Effect.TurnFaceDown {} -> []
   Effect.TurnFaceUp {} -> []
@@ -2815,7 +2816,8 @@ hasRead wanted =
         Effect.Convert _ -> False
         Effect.Flip _ -> False
         Effect.Meld _ -> False
-        Effect.PhaseOut _ -> False
+        -- Time and Tide's phase-in filter, read as refHasRead reads a ref's.
+        Effect.PhaseOut payload -> isX && any (Map.member Binding.variableX . filterSlotsOf) (PhaseOut.phasingIn payload)
         Effect.AddPhases _ -> False
         Effect.AddStep _ -> False
         Effect.EndTurn -> False

@@ -8542,6 +8542,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       "and a literal depth fires none of the three"
       (Resolve.slotsAreExhaustive (destroying (Quantity.Type.Literal 3)), Resolve.hasRead StaticRead.ReadsX [destroying (Quantity.Type.Literal 3)], effectCounts (destroying (Quantity.Type.Literal 3)))
       (True, False, [])
+  -- CR 107.3: a phase-in filter (Time and Tide's) is read as a ref's filter is,
+  -- so one comparing against X makes the effect an X reader.
+  Spec.it s "CR 107.3 a phase-in filter reading X makes the effect an X reader" $ do
+    let phasing operand = Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing Nothing (Just (Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost operand))))
+    Spec.assertEqWith s "an X comparison reads X" (Resolve.hasRead StaticRead.ReadsX [phasing (Operand.AmountInSlot Binding.variableX)]) True
+    Spec.assertEqWith s "and a literal one does not" (Resolve.hasRead StaticRead.ReadsX [phasing (Operand.Literal 3)]) False
   Spec.it s "the lint itself catches a dangling reference" $
     let bad = Map.keysSet (Resolve.slotsOf (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "ghost"))) (Quantity.Type.Literal 3))) Nothing Nothing Nothing Nothing Nothing Nothing False)))
      in Spec.assertBool s (bad /= Map.keysSet (Map.empty :: Map.Map SlotName.SlotName TargetSlot.TargetSlot)) "misauthored card detected"
