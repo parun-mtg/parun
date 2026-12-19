@@ -431,6 +431,7 @@ import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
+import qualified Parun.Types.PlayerCostAction as PlayerCostAction
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerDesignationTally as PlayerDesignationTally
@@ -442,6 +443,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
+import qualified Parun.Types.PlayersActCost as PlayersActCost
 import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.PlaysLand as PlaysLand
 import qualified Parun.Types.PlotFromZone as PlotFromZone
@@ -569,6 +571,7 @@ import qualified Parun.Types.UntapRestriction as UntapRestriction
 import qualified Parun.Types.UntapRewrite as UntapRewrite
 import qualified Parun.Types.UntilPaid as UntilPaid
 import qualified Parun.Types.UpToCasts as UpToCasts
+import qualified Parun.Types.VanillaCreatureToken as VanillaCreatureToken
 import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.VoteChoices as VoteChoices
 import qualified Parun.Types.VoteObjects as VoteObjects
@@ -2287,8 +2290,11 @@ data CostChildren keyword f = MkCostChildren
     -- | The slot an unannounced amount is bound under (CR 107.3a, 601.2b), or
     -- that names the permanent a counter cost is on (CountersOnThis.holder).
     costSlot :: SlotName.SlotName -> f SlotName.SlotName,
-    -- | The colour of mana symbols a tally counts (CR 202.1).
+    -- | A colour word a component prints: a tally's mana symbols (CR 202.1),
+    -- a token's colour (CR 111.3).
     costColor :: Color.Color -> f Color.Color,
+    -- | A creature type a component prints: a token's (CR 111.4).
+    costSubtype :: Subtype.Subtype -> f Subtype.Subtype,
     -- | The events the engine looks back over to pay the component.
     costLooksBack :: HistoryRead.HistoryRead -> f ()
   }
@@ -2301,6 +2307,7 @@ costLeaves =
       costCounterKind = pure,
       costSlot = pure,
       costColor = pure,
+      costSubtype = pure,
       costLooksBack = const (pure ())
     }
 
@@ -2340,7 +2347,7 @@ costComponentChildren c component = case component of
   CostComponent.Blight (BlightCost.MkBlightCost amount plain) -> fmap CostComponent.Blight (BlightCost.MkBlightCost <$> costAmountChildren c amount <*> traverse (chosenCountersChildren c) plain)
   CostComponent.Forage foods -> CostComponent.Forage <$> costFilter c foods
   CostComponent.FlipCoin -> pure component
-  CostComponent.PlayersAct _ -> pure component
+  CostComponent.PlayersAct acting -> (\action -> CostComponent.PlayersAct acting {PlayersActCost.action = action}) <$> playerCostActionChildren c (PlayersActCost.action acting)
   CostComponent.AddMana _ -> pure component
   CostComponent.GainControl criterion -> CostComponent.GainControl <$> costFilter c criterion
   CostComponent.MoveThisFrom _ -> pure component
@@ -2360,8 +2367,8 @@ costComponentChildren c component = case component of
   CostComponent.DrawCard -> pure component
   CostComponent.RevealSecretChoice -> pure component
   CostComponent.ChooseOpponent _ -> pure component
-  -- Unprinted: a listed subtype, which a cost has no visitor for.
-  -- Parun.Codec.CostComponent refuses it.
+  -- Unprinted: a listed subtype, left as written rather than through
+  -- costSubtype. Parun.Codec.CostComponent refuses it.
   CostComponent.ChooseQuality quality -> CostComponent.ChooseQuality <$> chosenQualityChildren pure (costColor c) (costFilter c) quality
   CostComponent.Waterbend amount -> CostComponent.Waterbend <$> costAmountChildren c amount
   CostComponent.WaterbendInstead _ -> pure component
@@ -2373,6 +2380,16 @@ costComponentChildren c component = case component of
       ManaCostSource.OfObject _ -> pure source
       ManaCostSource.OfMovedCard -> pure source
       ManaCostSource.Amount amount -> ManaCostSource.Amount <$> costAmountChildren c amount
+
+-- | What another player does to pay: only a token holds children, its colours
+-- and creature types.
+playerCostActionChildren :: (Applicative f) => CostChildren keyword f -> PlayerCostAction.PlayerCostAction -> f PlayerCostAction.PlayerCostAction
+playerCostActionChildren c action = case action of
+  PlayerCostAction.GainLife _ -> pure action
+  PlayerCostAction.CreateToken token ->
+    (\colors subtypes -> PlayerCostAction.CreateToken token {VanillaCreatureToken.colors = Set.fromList colors, VanillaCreatureToken.subtypes = subtypes})
+      <$> traverse (costColor c) (Set.toList (VanillaCreatureToken.colors token))
+      <*> traverse (costSubtype c) (VanillaCreatureToken.subtypes token)
 
 -- | An amount a cost component names: only an announced one holds a slot.
 costAmountChildren :: (Applicative f) => CostChildren keyword f -> CostAmount.CostAmount -> f CostAmount.CostAmount

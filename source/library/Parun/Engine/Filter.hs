@@ -4045,10 +4045,13 @@ rewriteKeyword pairs =
 --
 -- Children.costChildren's descent: every Filter a component holds takes
 -- `rewrite`, and every counter kind rewriteCounterKind (CR 122.1b's keyword
--- counter). A tally's colour is the one word outside both: Baron Helmut Zemo's
+-- counter). A tally's colour is a word outside both: Baron Helmut Zemo's
 -- "black mana symbols" is a colour word used as one, devotion's reading (CR
--- 612.2). The rest name a number, or the object the cost is on, and CR 612.2
--- finds no word in them to swap.
+-- 612.2). So are a token's colour and creature type, the latter naming it (CR
+-- 612.2a): Varchild's War-Riders' "red Survivor" (its
+-- varchilds-war-riders/a-sleighted-* and an-evolved-* scenarios). The rest
+-- name a number, or the object the cost is on, and CR 612.2 finds no word in
+-- them to swap.
 --
 -- Of the Filter positions only Sacrifice has a producer: Dark Heart of the Wood
 -- on an activation cost, and Lithophage on the cost a trigger offers as it
@@ -4077,7 +4080,8 @@ costRewrites pairs =
   Children.costLeaves
     { Children.costFilter = Identity.Identity . rewrite pairs,
       Children.costCounterKind = Identity.Identity . rewriteCounterKind pairs,
-      Children.costColor = Identity.Identity . TextWord.colorAfter pairs
+      Children.costColor = Identity.Identity . TextWord.colorAfter pairs,
+      Children.costSubtype = Identity.Identity . TextWord.subtypeAfter pairs
     }
 
 -- bakeBound over every Filter a cost names, for a slot the cost is read under

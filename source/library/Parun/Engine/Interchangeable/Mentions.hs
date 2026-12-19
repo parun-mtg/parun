@@ -649,8 +649,9 @@ costVisitors asking onKeyword =
     { Children.costFilter = Const.Const . filterNames asking,
       Children.costCounterKind = Const.Const . counterKindNames asking onKeyword,
       Children.costSlot = Const.Const . slotNames asking,
-      -- A colour of mana symbols names no object and reads no history.
+      -- A colour or creature type names no object and reads no history.
       Children.costColor = const (Const.Const mempty),
+      Children.costSubtype = const (Const.Const mempty),
       Children.costLooksBack = Const.Const . history asking
     }
 
