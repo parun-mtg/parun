@@ -165,6 +165,10 @@ data View = MkView
     cardTypes :: Set.Set CardType.CardType,
     supertypes :: Set.Set Supertype.Supertype,
     colors :: Set.Set Color.Color,
+    -- | PC.damageColors: the colours the candidate's damage is read as coming
+    -- from where they differ from `colors`, which only
+    -- Parun.Engine.Replacement.damageSourceView reads.
+    damageColors :: Maybe (Set.Set Color.Color),
     subtypes :: Set.Set Subtype.Subtype,
     -- CR 702: the keyword abilities the candidate has, each with how many
     -- instances it has: HasKeyword asks membership, and Measure.TotalKeywordValue
@@ -1185,6 +1189,7 @@ nobodyView =
       cardTypes = Set.empty,
       supertypes = Set.empty,
       colors = Set.empty,
+      damageColors = Nothing,
       subtypes = Set.empty,
       -- CR 702.1: a keyword ability is an ability OF AN OBJECT, and CR 109.1's
       -- list of what an object is has no player in it.

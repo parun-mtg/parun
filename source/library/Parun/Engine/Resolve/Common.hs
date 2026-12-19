@@ -117,6 +117,7 @@ import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -433,7 +434,7 @@ defineOnToken face modification =
             Face.name = if CardName.unwrap (Face.name face) == named (TypeLine.subtypes line) then CardName.MkCardName (named subtypes) else Face.name face
           }
    in case modification of
-        Modification.Colors ChangeMode.Replace colors -> face {Face.colorIndicator = colors}
+        Modification.Colors ColorScope.AsCharacteristic ChangeMode.Replace colors -> face {Face.colorIndicator = colors}
         Modification.CreatureSubtype ChangeMode.Replace subtype -> retype (filter (Maybe.isNothing . Subtype.creatureTypeWord) (TypeLine.subtypes line) <> [subtype])
         _ -> face
 

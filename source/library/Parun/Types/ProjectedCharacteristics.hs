@@ -109,6 +109,10 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- colour-defining ability go, which a copy exception setting colours
     -- starts from. Read only at layer 1.
     strippedColors :: Set.Set Color.Color,
+    -- | The colours the object's damage is read as coming from, where an
+    -- AsDamageSource colour change reaches it (Ghostly Flame); Nothing reads
+    -- `colors`.
+    damageColors :: Maybe (Set.Set Color.Color),
     -- | CR 202.1: the object's mana cost, copiable (CR 707.2 names it outright)
     -- -- so a card that is a copy of something else is priced off what it
     -- copies. Read for a granted keyword's "[cost] equal to its mana cost"

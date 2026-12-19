@@ -2010,6 +2010,7 @@ stubView table oid =
                 Filter.cardTypes = ts,
                 Filter.supertypes = Set.empty,
                 Filter.colors = Set.empty,
+                Filter.damageColors = Nothing,
                 Filter.subtypes = ss,
                 Filter.keywords = Map.empty,
                 Filter.enchant = [],
