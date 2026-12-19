@@ -33,7 +33,6 @@ import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Quantity as Quantity
-import qualified Parun.Engine.RuleAbilities as RuleAbilities.Engine
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Star as Star
 import qualified Parun.Engine.Subtype as Subtype
@@ -83,7 +82,6 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProjectedCharacteristics as PC
@@ -417,16 +415,17 @@ printedHasAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)]
 printedHasAbility activated face = maybe (printedHasAnyAbility activated face) (\name -> printedHasNamedAbility name face)
 
 -- CR 113.1a: does one of a printed face's own abilities carry this name? A
--- REGRESSION FENCE, printedHasAbility's reason.
+-- REGRESSION FENCE, printedHasAbility's reason. The printed carriers of
+-- Count.keepNamedAbilities, the live read, since a face holds no grant.
+--
+-- Unprinted: a Filter.HasAbility read of a name a printed static, player or
+-- rule ability carries, which neither read answers; Parun.AbilitySlotLintSpec's
+-- abilityNameOffends keeps it out of card data.
 printedHasNamedAbility :: AbilityName.AbilityName -> Face.Face Card.Type.Card -> Bool
 printedHasNamedAbility name face =
-  let rules = ruleAbilitiesOfFace face
-   in elem (Just name) (fmap ActivatedAbility.name (Face.activatedAbilities face))
-        || elem (Just name) (fmap TriggeredAbility.name (Face.triggeredAbilities face))
-        || elem (Just name) (fmap PrintedReplacement.name (Face.replacementEffects face))
-        || elem (Just name) (fmap StaticAbility.name (Face.staticAbilities face))
-        || elem (Just name) (fmap PlayerStaticAbility.name (Face.playerAbilities face))
-        || RuleAbilities.Engine.keepNamed (/= Just name) rules /= rules
+  elem (Just name) (fmap ActivatedAbility.name (Face.activatedAbilities face))
+    || elem (Just name) (fmap TriggeredAbility.name (Face.triggeredAbilities face))
+    || elem (Just name) (fmap PrintedReplacement.name (Face.replacementEffects face))
 
 printedHasAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> Face.Face Card.Type.Card -> Bool
 printedHasAnyAbility activated face =
