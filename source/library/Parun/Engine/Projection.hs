@@ -2028,7 +2028,8 @@ withCharacteristicsFrom view object gs context =
       Filter.sourceDealtDamageEarlier = Count.dealtDamageEarlier object gs,
       Filter.sourceCrewed = Count.crewedThisTurn object gs,
       Filter.sourceBefore = Count.departedAs gs object,
-      Filter.sourceBlocked = foldMap Filter.blocked view
+      Filter.sourceBlocked = foldMap Filter.blocked view,
+      Filter.sourceBandmates = foldMap Filter.bandmates view
     }
 
 -- The source's measures a Filter.Measures OfSource operand reads, off its
@@ -5522,6 +5523,7 @@ filterReads f = case f of
   Filter.Type.IsPaired -> Set.empty
   Filter.Type.IsPairedWith anchor -> foldMap filterReads (Filter.anchorFilter anchor)
   Filter.Type.BlockPartnerOfSource _ -> Set.empty
+  Filter.Type.BandmateOfSource -> Set.empty
   -- Reads nothing, for that atom's reason. What CR 701.60c hangs off `Suspected`
   -- IS in layer 6, but that is what the designation WRITES, not what this reads.
   Filter.Type.HasDesignation _ -> Set.empty
@@ -5759,6 +5761,7 @@ filterReadsPeers f = case f of
   Filter.Type.IsPaired -> False
   Filter.Type.IsPairedWith anchor -> Maybe.isJust (Filter.anchorFilter anchor)
   Filter.Type.BlockPartnerOfSource _ -> False
+  Filter.Type.BandmateOfSource -> False
   Filter.Type.HasDesignation _ -> False
   Filter.Type.HasCounters _ operand _ -> operandReadsOthers operand
   Filter.Type.HasCountersOfAnyKind -> False

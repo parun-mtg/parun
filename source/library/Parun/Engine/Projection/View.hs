@@ -208,6 +208,7 @@ viewOfCardLapsed lapsed face =
           Filter.blockStatus = Nothing,
           Filter.blockers = Set.empty,
           Filter.blocked = Set.empty,
+          Filter.bandmates = Set.empty,
           Filter.blockedViews = [],
           Filter.declaredThisTurn = Set.empty,
           Filter.blocksThisTurn = [],
@@ -785,6 +786,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
                   else Nothing,
       Filter.blockers = Map.findWithDefault Set.empty oid (Combat.blockers (TurnRegisters.combat (GameState.turn gs))),
       Filter.blocked = Maybe.fromMaybe Set.empty (Game.blockingOf oid gs),
+      Filter.bandmates = Game.bandmatesOf oid (TurnRegisters.combat (GameState.turn gs)),
       -- CR 509.1g: the same attackers, each projected through `peers` at this
       -- caller's depth (attachedViews' reason).
       Filter.blockedViews = Maybe.mapMaybe peers (Set.toList (Maybe.fromMaybe Set.empty (Game.blockingOf oid gs))),

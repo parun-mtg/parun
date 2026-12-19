@@ -775,6 +775,7 @@ filterChildren children predicate = case predicate of
   Filter.IsPaired -> pure predicate
   Filter.IsPairedWith anchor -> fmap Filter.IsPairedWith (anchorChildren children anchor)
   Filter.BlockPartnerOfSource _ -> pure predicate
+  Filter.BandmateOfSource -> pure predicate
   Filter.HasDesignation _ -> pure predicate
   Filter.HasCounters comparison operand kind -> Filter.HasCounters comparison <$> operandChildren children operand <*> counterKindChildren children kind
   Filter.HasCountersOfAnyKind -> pure predicate

@@ -249,6 +249,8 @@ lastKnownFrom gs oid obj =
         (Game.isAttacking oid gs)
         (Game.attackTargetOf oid gs)
         (Game.blockingOf oid gs)
+        -- CR 702.22c, for the same reason (CR 608.2h).
+        (Game.bandmatesOf oid (TurnRegisters.combat (GameState.turn gs)))
         -- CR 310.9a: Nothing for everything that is not a battle.
         (Object.protector obj)
         -- CR 400.7d's cost record.
