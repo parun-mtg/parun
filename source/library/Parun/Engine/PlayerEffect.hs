@@ -3854,13 +3854,17 @@ playLandPiles effects pid gs =
 -- A quality (CR 702.11d) is asked of the aiming object, `source` and its view,
 -- as Target.targetable's `stops` asks it for a permanent; CR 109.5's "you" is
 -- again the protected player. Each row is its own ability (CR 702.11f).
-protectedFromTargeting :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> Bool -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.View -> PlayerId.PlayerId -> GameState.GameState -> Bool
-protectedFromTargeting rows pastHexproof caster source sourceView pid gs =
+--
+-- A row naming a kind (Peace Talks' "spells or activated abilities", one row
+-- each) stops only an aiming object of that kind, CR 115.1's road.
+protectedFromTargeting :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> Bool -> StackObjectKind.StackObjectKind -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.View -> PlayerId.PlayerId -> GameState.GameState -> Bool
+protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
   let hasQuality = maybe True (Filter.matches (Filter.contextIn gs (Just pid) (Just source)) sourceView)
       stops effect = case effect of
-        PlayerEffect.CantBeTargetedBy (PlayerScope.Related PlayerRelation.Opponent) _ | pastHexproof -> False
-        PlayerEffect.CantBeTargetedBy _ quality | not (hasQuality quality) -> False
-        PlayerEffect.CantBeTargetedBy scope _ -> case caster of
+        PlayerEffect.CantBeTargetedBy (PlayerScope.Related PlayerRelation.Opponent) _ _ | pastHexproof -> False
+        PlayerEffect.CantBeTargetedBy _ quality _ | not (hasQuality quality) -> False
+        PlayerEffect.CantBeTargetedBy _ _ (Just stopped) | stopped /= kind -> False
+        PlayerEffect.CantBeTargetedBy scope _ _ -> case caster of
           Just who -> inScope who pid gs scope
           Nothing -> case scope of
             PlayerScope.Related relation -> PlayerRelation.holdsFor (Game.teams gs) relation (Just pid) Nothing

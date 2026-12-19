@@ -13,6 +13,6 @@ import qualified Parun.Types.AfterTurn as AfterTurn
 -- beside it.
 codec :: Codec.Codec AfterTurn.AfterTurn
 codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec AfterTurn.player
+  player <- Fields.optional "player" PlayerId.codec AfterTurn.player
   turn <- Fields.required "turn" Common.natural AfterTurn.turn
   pure AfterTurn.MkAfterTurn {AfterTurn.player = player, AfterTurn.turn = turn}

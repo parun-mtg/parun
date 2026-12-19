@@ -4393,6 +4393,7 @@ durationFilters duration =
           Duration.UntilNextTurnOf _ -> []
           Duration.UntilNextStepOf _ -> []
           Duration.UntilEndOfYourNextTurn -> []
+          Duration.UntilEndOfNextTurn -> []
           Duration.UntilEndOfNextTurnOf _ -> []
           Duration.DuringNextOf _ -> []
           Duration.DuringYourNextTurn -> []
@@ -4862,7 +4863,7 @@ playerEffectFilters playerEffect = case playerEffect of
     SpendScope.Activating (ActivationScope.MkActivationScope source lentBy) -> source : Maybe.maybeToList lentBy
   -- CR 702.18a / 702.11c's scope is a PlayerScope, not a Filter: the set it names
   -- is players. CR 702.11d's quality is a Filter over the aiming object.
-  PlayerEffect.CantBeTargetedBy _ quality -> Maybe.maybeToList quality
+  PlayerEffect.CantBeTargetedBy _ quality _ -> Maybe.maybeToList quality
   -- CR 601.3b's "a spell with certain qualities", which is a Filter over the
   -- spell exactly as a cost modifier's is (Vedalken Orrery's is `And []`).
   PlayerEffect.CastAsThoughItHadFlash f _ -> [f]

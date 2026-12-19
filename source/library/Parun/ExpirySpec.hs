@@ -138,7 +138,7 @@ armSpec s = Spec.describe s "Arm" $ do
   -- it the sweep could not tell the controller's CURRENT turn from their next
   -- one, which is exactly the case the two phrasings disagree about.
   Spec.it s "CR 611.2a / 109.5 'until the end of your next turn' bakes the controller AND the turn" $
-    Spec.assertEqWith s "armed" (Expiry.arm Nothing Map.empty S.alice S.noSource Duration.UntilEndOfYourNextTurn armGs) (Just (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn S.alice 1)))
+    Spec.assertEqWith s "armed" (Expiry.arm Nothing Map.empty S.alice S.noSource Duration.UntilEndOfYourNextTurn armGs) (Just (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just S.alice) 1)))
 
 handoffSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 handoffSpec s = Spec.describe s "DropAtTurnOf" $ do
@@ -235,7 +235,7 @@ endOfNextTurnSpec s = Spec.describe s "DropAtEndOfTurnOf" $ do
   -- this more than a repeat: it must still be alive at alice's NEXT turn.
   Spec.it s "CR 611.2a created on the controller's own turn, it survives that turn's cleanup and the opponent's" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
-        armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn S.alice 1)) gs0
+        armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just S.alice) 1)) gs0
         ownCleanup = Expiry.dropAtCleanup armed
         bobsTurn = Expiry.dropAtCleanup (handoff ownCleanup)
     Spec.assertEqWith s "alice is active on turn 1, the turn it was created on" (TurnRegisters.activePlayer (GameState.turn armed), TurnRegisters.turnNumber (GameState.turn armed)) (S.alice, 1)
@@ -244,7 +244,7 @@ endOfNextTurnSpec s = Spec.describe s "DropAtEndOfTurnOf" $ do
     Spec.assertEqWith s "and bob's cleanup leaves it too" (length (StoredEffects.continuousEffects (GameState.stored bobsTurn))) 1
   Spec.it s "CR 611.2a it ends at the cleanup of the controller's next turn, not as that turn begins" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
-        armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn S.alice 1)) gs0
+        armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just S.alice) 1)) gs0
         alicesNext = handoff (handoff (Expiry.dropAtCleanup armed))
         ended = Expiry.dropAtCleanup alicesNext
     Spec.assertEqWith s "alice is active again on turn 3" (TurnRegisters.activePlayer (GameState.turn alicesNext), TurnRegisters.turnNumber (GameState.turn alicesNext)) (S.alice, 3)
@@ -257,7 +257,7 @@ endOfNextTurnSpec s = Spec.describe s "DropAtEndOfTurnOf" $ do
   -- turn number would answer the same for both and this pair pins it.
   Spec.it s "CR 611.2a created on an opponent's turn, it ends at the controller's next turn's cleanup" $ do
     let gs0 = handoff (Setup.emptyGame S.bothPlayers)
-        armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn S.alice 2)) gs0
+        armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just S.alice) 2)) gs0
         alicesNext = handoff (Expiry.dropAtCleanup armed)
         ended = Expiry.dropAtCleanup alicesNext
     Spec.assertEqWith s "bob is active on turn 2, the turn it was created on" (TurnRegisters.activePlayer (GameState.turn armed), TurnRegisters.turnNumber (GameState.turn armed)) (S.bob, 2)
@@ -266,13 +266,13 @@ endOfNextTurnSpec s = Spec.describe s "DropAtEndOfTurnOf" $ do
     Spec.assertEqWith s "and it ends at that turn's cleanup" (StoredEffects.continuousEffects (GameState.stored ended)) []
   Spec.it s "CR 611.2a another player's cleanup never ends it, whatever the turn number" $ do
     let gs0 = handoff S.threePlayerGame
-        armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn S.bob 2)) gs0
+        armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just S.bob) 2)) gs0
         carolsTurn = handoff armed
     Spec.assertEqWith s "carol is active on turn 3, past bob's turn 2 it was armed on" (TurnRegisters.activePlayer (GameState.turn carolsTurn), TurnRegisters.turnNumber (GameState.turn carolsTurn)) (S.carol, 3)
     Spec.assertEqWith s "carol's cleanup is not bob's" (length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup carolsTurn))) 1
   Spec.it s "CR 611.2a the turn handoff leaves it alone: it ends at that turn's END" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
-        armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn S.alice 1)) gs0
+        armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just S.alice) 1)) gs0
         after = Expiry.dropAtTurnOf S.alice armed
     Spec.assertEqWith s "the sweep that ends an AtTurnOf effect keeps this one" (length (StoredEffects.continuousEffects (GameState.stored after))) 1
   -- CR 800.4m, the exception to the case above: a departed player's turn never
@@ -280,7 +280,7 @@ endOfNextTurnSpec s = Spec.describe s "DropAtEndOfTurnOf" $ do
   -- at the point that turn would have begun instead.
   Spec.it s "CR 800.4m a departed controller's effect ends at the seat their turn would have begun at" $ do
     let gone = S.departs Departure.Type.Conceded S.bob S.threePlayerGame
-        armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn S.bob 1)) gone
+        armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just S.bob) 1)) gone
         after = handoff armed
     Spec.assertEqWith s "it survived bob's departure itself" (length (StoredEffects.continuousEffects (GameState.stored armed))) 1
     Spec.assertEqWith s "carol takes the turn, not bob" (TurnRegisters.activePlayer (GameState.turn after)) S.carol
@@ -297,7 +297,7 @@ windowSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 windowSpec s = Spec.describe s "DuringTurnOf" $ do
   Spec.it s "CR 611.2a the window is shut on the arming turn and on every turn before the one it names" $ do
     let gs0 = S.threePlayerGame
-        window = Expiry.Type.DuringTurnOf (AfterTurn.MkAfterTurn S.alice 1)
+        window = Expiry.Type.DuringTurnOf (AfterTurn.MkAfterTurn (Just S.alice) 1)
         armed = effectWith window gs0
         bobsTurn = handoff (Expiry.dropAtCleanup armed)
         carolsTurn = handoff (Expiry.dropAtCleanup bobsTurn)
@@ -315,7 +315,7 @@ windowSpec s = Spec.describe s "DuringTurnOf" $ do
     Spec.assertEqWith s "the row survived every cleanup in between" (length (StoredEffects.continuousEffects (GameState.stored alicesNext))) 1
   Spec.it s "CR 514.2 the window closes at the cleanup of the turn it named" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
-        window = Expiry.Type.DuringTurnOf (AfterTurn.MkAfterTurn S.alice 1)
+        window = Expiry.Type.DuringTurnOf (AfterTurn.MkAfterTurn (Just S.alice) 1)
         armed = effectWith window gs0
         alicesNext = handoff (handoff (Expiry.dropAtCleanup armed))
         ended = Expiry.dropAtCleanup alicesNext
@@ -327,14 +327,14 @@ windowSpec s = Spec.describe s "DuringTurnOf" $ do
   -- begins is a window that never opens.
   Spec.it s "CR 800.4m a departed seat's window ends at the point their turn would have begun" $ do
     let gone = S.departs Departure.Type.Conceded S.bob S.threePlayerGame
-        window = Expiry.Type.DuringTurnOf (AfterTurn.MkAfterTurn S.bob 1)
+        window = Expiry.Type.DuringTurnOf (AfterTurn.MkAfterTurn (Just S.bob) 1)
         armed = effectWith window gone
         after = handoff armed
     Spec.assertEqWith s "it survived bob's departure itself" (length (StoredEffects.continuousEffects (GameState.stored armed))) 1
     Spec.assertEqWith s "carol takes the turn, not bob" (TurnRegisters.activePlayer (GameState.turn after)) S.carol
     Spec.assertEqWith s "and bob's window ended at bob's seat" (StoredEffects.continuousEffects (GameState.stored after)) []
   Spec.it s "CR 611.2a a seat still in the game keeps their window as their turn begins" $ do
-    let window = Expiry.Type.DuringTurnOf (AfterTurn.MkAfterTurn S.bob 1)
+    let window = Expiry.Type.DuringTurnOf (AfterTurn.MkAfterTurn (Just S.bob) 1)
         armed = effectWith window S.threePlayerGame
         bobsTurn = handoff armed
     Spec.assertEqWith s "bob is active" (TurnRegisters.activePlayer (GameState.turn bobsTurn)) S.bob
@@ -618,9 +618,9 @@ cannonadeSpec s = Spec.describe s "BrazenCannonade" $ do
       s
       "armed"
       (Expiry.arm Nothing Map.empty S.alice S.noSource Duration.UntilEndOfCombatOnYourNextTurn armGs)
-      (Just (Expiry.Type.AtEndOfCombatOn (AfterTurn.MkAfterTurn S.alice 1)))
+      (Just (Expiry.Type.AtEndOfCombatOn (AfterTurn.MkAfterTurn (Just S.alice) 1)))
   Spec.it s "CR 500.5a / 500.8 only a combat PHASE of a later turn of that player ends it" $ do
-    let armed = effectWith (Expiry.Type.AtEndOfCombatOn (AfterTurn.MkAfterTurn S.alice 1)) (Setup.emptyGame S.bothPlayers)
+    let armed = effectWith (Expiry.Type.AtEndOfCombatOn (AfterTurn.MkAfterTurn (Just S.alice) 1)) (Setup.emptyGame S.bothPlayers)
         bobsTurn = handoff armed
         alicesNext = handoff bobsTurn
         combatEnds = Expiry.dropAtEndOf PhaseSelector.CombatPhase
@@ -630,14 +630,14 @@ cannonadeSpec s = Spec.describe s "BrazenCannonade" $ do
     Spec.assertEqWith s "the end of combat STEP of alice's next turn leaves it" (count (Expiry.dropAtEndOf (PhaseSelector.Step (Phase.Combat CombatStep.EndOfCombat)) alicesNext)) 1
     Spec.assertEqWith s "and that turn's combat phase takes it" (count (combatEnds alicesNext)) 0
   Spec.it s "CR 611.2a a next turn with no combat phase takes it at its cleanup" $ do
-    let armed = effectWith (Expiry.Type.AtEndOfCombatOn (AfterTurn.MkAfterTurn S.alice 1)) (Setup.emptyGame S.bothPlayers)
+    let armed = effectWith (Expiry.Type.AtEndOfCombatOn (AfterTurn.MkAfterTurn (Just S.alice) 1)) (Setup.emptyGame S.bothPlayers)
         count = length . (StoredEffects.continuousEffects . GameState.stored)
     Spec.assertEqWith s "its own turn's cleanup leaves it" (count (Expiry.dropAtCleanup armed)) 1
     Spec.assertEqWith s "bob's cleanup leaves it" (count (Expiry.dropAtCleanup (handoff armed))) 1
     Spec.assertEqWith s "alice's next cleanup takes it" (count (Expiry.dropAtCleanup (handoff (handoff armed)))) 0
   Spec.it s "CR 800.4m a departed player's duration ends where their turn would have begun" $ do
     let gone = S.departs Departure.Type.Conceded S.bob S.threePlayerGame
-        armed = effectWith (Expiry.Type.AtEndOfCombatOn (AfterTurn.MkAfterTurn S.bob 1)) gone
+        armed = effectWith (Expiry.Type.AtEndOfCombatOn (AfterTurn.MkAfterTurn (Just S.bob) 1)) gone
     Spec.assertEqWith s "it ended at bob's seat" ((StoredEffects.continuousEffects . GameState.stored) (handoff armed)) []
   -- CR 800.4m names "that player's next turn": "the next end step" (Niko,
   -- Light of Hope) names every seat, so one departing ends it only with the rest.

@@ -302,8 +302,8 @@ galvanicRelaySpec s registry =
           Spec.assertBool s (offeredTo S.alice openExiled communed) "the pair: under a duration that states only an end, the same card is offered at once"
           -- Ordered BEHIND the offers so a permission that was never stored
           -- reddens the pair rather than being absorbed here.
-          Spec.assertEqWith s "the Relay stored a window naming alice's turn after turn 1" (fmap ExilePlayPermission.expiry (permissionFor exiled relayed)) (Just (Expiry.Type.DuringTurnOf (AfterTurn.MkAfterTurn S.alice 1)))
-          Spec.assertEqWith s "and the pair a deadline off the same pair of samples" (fmap ExilePlayPermission.expiry (permissionFor openExiled communed)) (Just (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn S.alice 1)))
+          Spec.assertEqWith s "the Relay stored a window naming alice's turn after turn 1" (fmap ExilePlayPermission.expiry (permissionFor exiled relayed)) (Just (Expiry.Type.DuringTurnOf (AfterTurn.MkAfterTurn (Just S.alice) 1)))
+          Spec.assertEqWith s "and the pair a deadline off the same pair of samples" (fmap ExilePlayPermission.expiry (permissionFor openExiled communed)) (Just (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just S.alice) 1)))
 
 -- alice's precombat main phase on turn 1, eight Mountains out and one Goblin
 -- Piker as the whole of her library, with `name` in hand and cast. Returns the

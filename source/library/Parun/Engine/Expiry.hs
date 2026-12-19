@@ -157,7 +157,12 @@ arm resolution targets controller source duration gs =
         -- their own turn survives that turn's end, which is the whole difference
         -- between this arm and the one above.
         Duration.UntilEndOfYourNextTurn ->
-          Just (Expiry.AtEndOfTurnOf (AfterTurn.MkAfterTurn controller (TurnRegisters.turnNumber (GameState.turn gs))))
+          Just (Expiry.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just controller) (TurnRegisters.turnNumber (GameState.turn gs))))
+        -- CR 611.2a: the arm above with no seat sampled, so the first turn
+        -- numbered above this one ends it, whoever takes it (Peace Talks'
+        -- 2004-10-04 ruling).
+        Duration.UntilEndOfNextTurn ->
+          Just (Expiry.AtEndOfTurnOf (AfterTurn.MkAfterTurn Nothing (TurnRegisters.turnNumber (GameState.turn gs))))
         -- CR 611.2a: the arm above's window with the seat SAMPLED from a reference
         -- instead of taken from CR 109.5's "you". The turn number is sampled the same
         -- way and for the same reason, so the two arms share endsAt's reading
@@ -169,7 +174,7 @@ arm resolution targets controller source duration gs =
         -- alternative is arming against some other seat.
         Duration.UntilEndOfNextTurnOf ref ->
           fmap
-            (\pid -> Expiry.AtEndOfTurnOf (AfterTurn.MkAfterTurn pid (TurnRegisters.turnNumber (GameState.turn gs))))
+            (\pid -> Expiry.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just pid) (TurnRegisters.turnNumber (GameState.turn gs))))
             (seatOf reading targets controller gs ref)
         -- CR 611.2a: the same seat and the same turn number as the arm above, under an
         -- arm that also states a BEGINNING. Sampled through seatOf for that arm's
@@ -185,7 +190,7 @@ arm resolution targets controller source duration gs =
             Just oid -> Just (Expiry.DuringTurnOfControllerOf (AfterObjectTurn.MkAfterObjectTurn oid (TurnRegisters.turnNumber (GameState.turn gs))))
             Nothing ->
               fmap
-                (\pid -> Expiry.DuringTurnOf (AfterTurn.MkAfterTurn pid (TurnRegisters.turnNumber (GameState.turn gs))))
+                (\pid -> Expiry.DuringTurnOf (AfterTurn.MkAfterTurn (Just pid) (TurnRegisters.turnNumber (GameState.turn gs))))
                 (seatOf reading targets controller gs ref)
           -- CR 502.3: the turn's seat, sampled the same way. No turn is sampled: no
           -- player receives priority during an untap step (CR 502.4), so nothing arms
@@ -206,7 +211,7 @@ arm resolution targets controller source duration gs =
         -- as UntilNextTurnOf's Relative You takes it. Never Nothing -- a controller is
         -- always a seat, so this window always begins.
         Duration.DuringYourNextTurn ->
-          Just (Expiry.DuringTurnOf (AfterTurn.MkAfterTurn controller (TurnRegisters.turnNumber (GameState.turn gs))))
+          Just (Expiry.DuringTurnOf (AfterTurn.MkAfterTurn (Just controller) (TurnRegisters.turnNumber (GameState.turn gs))))
         -- CR 611.2a / 500.7: the extra turn this resolution created, named by its
         -- creation stamp as Onset.FromThatExtraTurn names it (Turn.thatExtraTurn).
         -- Nothing where no such turn is pending: the window cannot begin, so per CR
@@ -247,7 +252,7 @@ arm resolution targets controller source duration gs =
         -- phase that ends it is one of the controller's LATER turns and never the
         -- current one's.
         Duration.UntilEndOfCombatOnYourNextTurn ->
-          Just (Expiry.AtEndOfCombatOn (AfterTurn.MkAfterTurn controller (TurnRegisters.turnNumber (GameState.turn gs))))
+          Just (Expiry.AtEndOfCombatOn (AfterTurn.MkAfterTurn (Just controller) (TurnRegisters.turnNumber (GameState.turn gs))))
         -- CR 116.2c: nothing about the game's clock is baked in, because no window of
         -- the turn ends this -- the PRICE is carried through unchanged so the offer
         -- below can quote it and the payment charge it. The SEAT is baked, as
@@ -350,6 +355,7 @@ perSeat duration = case duration of
   Duration.UntilNextTurnOf _ -> Nothing
   Duration.UntilNextStepOf _ -> Nothing
   Duration.UntilEndOfYourNextTurn -> Nothing
+  Duration.UntilEndOfNextTurn -> Nothing
   Duration.DuringYourNextTurn -> Nothing
   Duration.DuringThatExtraTurn -> Nothing
   Duration.DuringThatCombatPhase -> Nothing
@@ -392,7 +398,7 @@ follows = (== Expiry.Perpetual)
 begun :: GameState.GameState -> Expiry.Expiry -> Bool
 begun gs expiry = case expiry of
   Expiry.DuringTurnOf afterTurn ->
-    Turn.isActive gs (AfterTurn.player afterTurn)
+    all (Turn.isActive gs) (AfterTurn.player afterTurn)
       && TurnRegisters.turnNumber (GameState.turn gs) > AfterTurn.turn afterTurn
   -- CR 502.3: open while that player's untap step is under way. A skipped untap
   -- step (CR 500.11) never is, so the window waits for the next one that runs.
@@ -507,10 +513,10 @@ endsAt gs moment source expiry =
       namedTurnEnds = namedTurn turnEnding
       namedTurn at afterTurn =
         ( at
-            && Turn.isActive gs (AfterTurn.player afterTurn)
+            && all (Turn.isActive gs) (AfterTurn.player afterTurn)
             && TurnRegisters.turnNumber (GameState.turn gs) > AfterTurn.turn afterTurn
         )
-          || departedTurnOf (AfterTurn.player afterTurn)
+          || any departedTurnOf (AfterTurn.player afterTurn)
    in case expiry of
         Expiry.AtCleanup -> moment == Cleanup
         -- CR 611.2a: lasts until the end of the game, and so does Alchemy's
@@ -887,7 +893,7 @@ pinAfterDeclareAttackers gs =
         Expiry.DuringTurnOfControllerOf afterObjectTurn
           | windowReached gs afterObjectTurn,
             Just pid <- View.controllerOf (AfterObjectTurn.object afterObjectTurn) gs ->
-              Expiry.DuringTurnOf (AfterTurn.MkAfterTurn pid (AfterObjectTurn.turn afterObjectTurn))
+              Expiry.DuringTurnOf (AfterTurn.MkAfterTurn (Just pid) (AfterObjectTurn.turn afterObjectTurn))
         _ -> expiry
    in mapExpiries pin gs
 

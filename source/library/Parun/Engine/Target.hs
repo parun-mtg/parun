@@ -268,7 +268,7 @@ legalRecipientListGiven kind reader pools perspective unannounced bindings acqui
       keep recipient =
         not (sourceOnStack && Recipient.objectOf recipient == Just source)
           && all (\you -> inRangeGiven grants you recipient gs) reach
-          && targetable pcs rowsOf perspective source sourceView gs recipient
+          && targetable kind pcs rowsOf perspective source sourceView gs recipient
           && not (any stopped (Recipient.objectOf recipient))
       -- CR 101.2's printed prohibitions (Parun.Engine.TargetRestriction), asked
       -- of `kind` rather than of `source`: Dense Foliage stops a spell and not
@@ -758,8 +758,8 @@ poolHeldLastKnown pool view =
 -- the player arm split out, an objectOf-shaped match would leave a Nothing branch
 -- no input reaches and would silently swallow a new constructor -- a new one must
 -- break this build rather than default to targetable.
-targetable :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> (PlayerId.PlayerId -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)]) -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.View -> GameState.GameState -> Recipient.Recipient -> Bool
-targetable pcs rowsOf perspective source sourceView gs recipient =
+targetable :: StackObjectKind.StackObjectKind -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> (PlayerId.PlayerId -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)]) -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.View -> GameState.GameState -> Recipient.Recipient -> Bool
+targetable kind pcs rowsOf perspective source sourceView gs recipient =
   let -- CR 702.11e: the AIMING player's exemptions (Detection Tower), forced
       -- only behind a hexproof ability that would otherwise stop them.
       exemptions = foldMap (PlayerEffect.hexproofExemptions . rowsOf) perspective
@@ -838,7 +838,7 @@ targetable pcs rowsOf perspective source sourceView gs recipient =
         -- along for rule 702.16k's targeting clause (Filter.aimingController).
         Recipient.ToPlayer pid ->
           let rows = rowsOf pid
-           in not (PlayerEffect.protectedFromTargeting rows (PlayerEffect.ignoresPlayerHexproof exemptions) perspective source sourceView pid gs)
+           in not (PlayerEffect.protectedFromTargeting rows (PlayerEffect.ignoresPlayerHexproof exemptions) kind perspective source sourceView pid gs)
                 && not (PlayerEffect.protectedFromGiven rows (Just perspective) sourceView gs)
         Recipient.ToCreature oid -> restrictedObject oid
         Recipient.ToPlaneswalker oid -> restrictedObject oid

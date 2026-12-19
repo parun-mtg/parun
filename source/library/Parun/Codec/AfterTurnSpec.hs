@@ -18,9 +18,12 @@ spec s = Spec.describe s "Parun.Codec.AfterTurn" $ do
       s
       AfterTurn.codec
       ( AfterTurn.MkAfterTurn
-          { AfterTurn.player = PlayerId.MkPlayerId 1,
+          { AfterTurn.player = Just (PlayerId.MkPlayerId 1),
             AfterTurn.turn = 7
           }
       )
       " {\"player\":1,\"turn\":7} "
+  -- Peace Talks' "next turn", whoever takes it: the seat is omitted.
+  Spec.it s "MkAfterTurn, no player" $
+    Common.assertCodec s AfterTurn.codec (AfterTurn.MkAfterTurn {AfterTurn.player = Nothing, AfterTurn.turn = 7}) " {\"turn\":7} "
   Spec.it s "has a schema" $ Common.assertHasSchema s AfterTurn.codec
