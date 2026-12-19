@@ -1,5 +1,5 @@
 {
-  "description": "CR 700.2 / 303.4 whole card: Emerald Charm's second mode cannot target an Aura",
+  "description": "CR 700.2 whole card: Emerald Charm's second mode cannot target an Aura",
   "note": "Bob's Pacifism enchants his Hill Giant; the Charm's destroy mode is refused.",
   "board": {
     "active": "alice",

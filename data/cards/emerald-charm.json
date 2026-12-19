@@ -22,14 +22,14 @@
                     "type": "Untap",
                     "value": {
                       "type": "InSlot",
-                      "value": "target"
+                      "value": "permanent"
                     }
                   }
                 ]
               }
             ],
             "targetSlots": {
-              "target": {
+              "permanent": {
                 "pool": {
                   "type": "Permanents"
                 }
@@ -45,7 +45,7 @@
                     "value": {
                       "ref": {
                         "type": "InSlot",
-                        "value": "target"
+                        "value": "enchantment"
                       },
                       "regenerability": "Regenerable"
                     }
@@ -54,7 +54,7 @@
               }
             ],
             "targetSlots": {
-              "target": {
+              "enchantment": {
                 "filter": {
                   "type": "And",
                   "value": [
@@ -95,7 +95,7 @@
                       },
                       "ref": {
                         "type": "InSlot",
-                        "value": "target"
+                        "value": "creature"
                       }
                     }
                   }
@@ -103,7 +103,7 @@
               }
             ],
             "targetSlots": {
-              "target": {
+              "creature": {
                 "pool": {
                   "type": "Creatures"
                 }

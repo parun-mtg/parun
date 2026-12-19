@@ -194,7 +194,8 @@ phraseJoining joining f named = case f of
     let blocked = Text.unwords [Text.pack "blocking", Prose.article attacker, attacker]
     [qualifier (Text.pack "that's " <> blocked) (Text.pack "that are " <> blocked)]
   Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> [qualifier (Text.pack "you control") (Text.pack "you control")]
-  Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent) -> [MkPhrase [] [] [opponentControls]]
+  -- Aku Djinn's "each creature each opponent controls", the same filter as "each creature an opponent controls" (Tolarian Contempt).
+  Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent) -> [MkPhrase [] [] [opponentControls], qualifier (Text.pack "each opponent controls") (Text.pack "each opponent controls")]
   Filter.Not (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) -> [qualifier (Text.pack "you don't control") (Text.pack "you don't control")]
   Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent) -> [noun (Text.pack "opponent") (Just (Text.pack "opponents"))]
   Filter.IsPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer) -> [noun (Text.pack "player") (Just (Text.pack "players"))]
