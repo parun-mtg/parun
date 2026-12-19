@@ -2738,7 +2738,9 @@ sharesAnchored trait anchor =
         -- the scenario named for Common Cause proves it. LatestMember asks it of
         -- the last admitted member in pool order, False over an empty group (Mana
         -- Maze's "the spell most recently cast this turn"); the scenarios named
-        -- for Mana Maze prove it.
+        -- for Mana Maze prove it. Permanents is the battlefield now, so a group
+        -- of a departed player's permanents is empty, not their last-known
+        -- ones (docs/decisions/what-call-to-arms-counts-once-its-chosen-player-leaves.md).
         --
         -- Unprinted: EachMember at any pool but BoundAt, MostCommon or
         -- CommonToEach at any but Permanents, and LatestMember at any but
@@ -3136,6 +3138,10 @@ matches context view predicate = case predicate of
   -- HeldByBound and HeldByPlayer spell instead, so both admit nobody.
   -- Parun.FilterPositionLintSpec's "CR 303.4b no card asks IsAttackingPlayer
   -- or HeldBy of a player the filter cannot read" rejects either.
+  --
+  -- A NamedBySource player who has left the game holds nothing now, CR 800.4a
+  -- having removed their permanents
+  -- (docs/decisions/what-call-to-arms-counts-once-its-chosen-player-leaves.md).
   Filter.HeldBy holder rel -> case (heldBy holder view, rel) of
     (Nothing, _) -> False
     (Just h, ControllerRelation.Related relation) -> maybe False (\p -> relationHolds context relation p h) (perspective context)
