@@ -81,7 +81,7 @@ import qualified Parun.Types.TurnUpEvent as TurnUpEvent
 removeAllDamage :: GameState.GameState -> GameState.GameState
 removeAllDamage gs =
   let kept = Set.map fst (Set.filter ((== RuleWaiver.CleanupDamage) . snd) (Map.keysSet (RulePermission.waivers (Set.toList (GameState.battlefield gs)) gs)))
-      clear oid obj = if Set.member oid kept then obj else obj {Object.damage = 0}
+      clear oid obj = if Set.member oid kept then obj else Object.removeDamage obj
    in gs {GameState.objects = Map.mapWithKey clear (GameState.objects gs)}
 
 -- CR 506.4: a permanent is removed from combat if it leaves the battlefield. The
@@ -1204,7 +1204,7 @@ processDamage settle events = do
         if DamageEvent.dealtByInfect ev || DamageEvent.dealtByWither ev
           then g
           else
-            let hurt obj = obj {Object.damage = Object.damage obj + DamageEvent.amount ev}
+            let hurt obj = obj {Object.damage = Object.damage obj + DamageEvent.amount ev, Object.damageBySource = Map.insertWith (+) (DamageEvent.source ev) (DamageEvent.amount ev) (Object.damageBySource obj)}
              in g {GameState.objects = Map.adjust hurt oid (GameState.objects g)}
       -- CR 306.8 / CR 120.3c and CR 310.6 / CR 120.3h: the loyalty or defense
       -- counters the `counterLosses` pass below settled, removed. Floored at 0

@@ -1114,7 +1114,7 @@ makeWarped resolving source controller legal ref =
 healArm :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
 healArm resolving source controller legal ref =
   State.modify' $ \gs ->
-    let heal o = o {Object.damage = 0}
+    let heal = Object.removeDamage
      in gs
           { GameState.objects =
               foldr (Map.adjust heal) (GameState.objects gs) (Slots.objectRefObjects legal resolving controller source gs ref)

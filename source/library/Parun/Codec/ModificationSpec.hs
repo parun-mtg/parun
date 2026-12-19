@@ -42,6 +42,7 @@ import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LentKeyword as LentKeyword
+import qualified Parun.Types.LethalDamage as LethalDamage
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeMemory as ModeMemory
@@ -490,12 +491,12 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       Modification.LoyaltyIsToughness
       " {\"type\":\"LoyaltyIsToughness\"} "
   -- CR 120.6: Zilortha, Strength Incarnate's lethal damage by power.
-  Spec.it s "LethalDamageByPower" $
+  Spec.it s "LethalDamage" $
     Common.assertCodec
       s
       codec
-      Modification.LethalDamageByPower
-      " {\"type\":\"LethalDamageByPower\"} "
+      (Modification.LethalDamage LethalDamage.MeasuredByPower)
+      " {\"type\":\"LethalDamage\",\"value\":\"MeasuredByPower\"} "
   -- CR 701.15b: Koloth, Tribble Hunter's "are goaded".
   Spec.it s "Goaded" $
     Common.assertCodec

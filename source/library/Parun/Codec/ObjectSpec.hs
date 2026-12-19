@@ -123,6 +123,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           Object.flipped = True,
           Object.exiledFaceDown = True,
           Object.damage = 4,
+          Object.damageBySource = Map.singleton (ObjectId.MkObjectId 44) 3,
           Object.sickness = Sickness.Settled (PlayerId.MkPlayerId 5),
           Object.controlClock = Map.singleton (PlayerId.MkPlayerId 28) ControlClock.SinceLastUpkeep,
           Object.bindings =
@@ -250,7 +251,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
       ( " {\"owner\":1,\"identity\":{\"serial\":9,\"startingOwner\":7},\"enteredUnder\":2,\"source\":{\"type\":\"OfToken\",\"value\":3}"
           <> ",\"zone\":\"Battlefield\",\"tapped\":\"Tapped\""
           <> ",\"facing\":{\"type\":\"FaceDown\",\"value\":{\"reason\":\"Morphed\",\"listed\":{}}}"
-          <> ",\"flipped\":true,\"exiledFaceDown\":true,\"damage\":4"
+          <> ",\"flipped\":true,\"exiledFaceDown\":true,\"damage\":4,\"damageBySource\":{\"44\":3}"
           <> ",\"sickness\":{\"type\":\"Settled\",\"value\":5}"
           <> ",\"controlClock\":[{\"player\":28,\"clock\":\"SinceLastUpkeep\"}]"
           <> ",\"bindings\":{\"target\":{\"targets\":[{\"type\":\"ToCreature\",\"value\":6}]}}"
