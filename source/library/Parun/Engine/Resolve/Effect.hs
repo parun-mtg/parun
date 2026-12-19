@@ -86,7 +86,6 @@ import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CoinFace as CoinFace
-import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.ControlDuration as ControlDuration
 import qualified Parun.Types.CopyChoice as CopyChoice
@@ -2705,12 +2704,12 @@ payGatePaidBy runSubgame resolving source controller offer earlier legal payer g
             Common.payAgain failed (cost, answered) paid ((,) attempts) (attempt attempts)
    in attempt Seq.empty Set.empty
 
--- CR 118.3 / 118.12: Effect.PayAny's "any amount of mana" or "of {R}"
--- (Common.manaUnitsCost) paid during resolution through payGateCost, whether it
+-- CR 118.3 / 118.12: Effect.PayAny's "any amount of mana", "of {R}" or
+-- "{1}{W} any number of times" (Common.manaUnitsCost) paid during resolution through payGateCost, whether it
 -- went through and the answers it was given (payAgain).
-payManaUnits :: Game.Type.Game Result.Result -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> Maybe Color.Color -> Natural.Type.Natural -> Game.Type.Game (Bool, [Response.Response])
-payManaUnits runSubgame legal source payer color n =
-  fmap (Bifunctor.first Maybe.isJust) (payGateCost runSubgame Seq.empty legal (PaymentSubject.ForNeither ManaNarrowing.none) payer source (Common.manaUnitsCost color n))
+payManaUnits :: Game.Type.Game Result.Result -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ManaCost.ManaCost -> Natural.Type.Natural -> Game.Type.Game (Bool, [Response.Response])
+payManaUnits runSubgame legal source payer unit n =
+  fmap (Bifunctor.first Maybe.isJust) (payGateCost runSubgame Seq.empty legal (PaymentSubject.ForNeither ManaNarrowing.none) payer source (Common.manaUnitsCost unit n))
 
 -- The payment of a cost the payer agreed to, against `source` (CR 113.7a): the
 -- slots it bound when it was paid (foldPaid), Nothing when it was not, and the

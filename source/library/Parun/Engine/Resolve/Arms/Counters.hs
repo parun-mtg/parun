@@ -97,7 +97,6 @@ import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Cloak as Cloak.Type
-import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.Counter as Counter
@@ -128,6 +127,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ManaAddition as ManaAddition
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManifestDread as ManifestDread.Type
 import qualified Parun.Types.Meld as Meld
 import qualified Parun.Types.Modification as Modification
@@ -1882,19 +1882,24 @@ removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkR
   Monad.forM_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot (sum lost))
 
 -- CR 107.14 / 119.4 / 118.3: "you may pay any amount of {E}", "of life", "of
--- {R}" or "of mana". The payer
+-- {R}" or "of mana", or "{1}{W} any number of times". The payer
 -- is the ONE seat the payload's reference names (Common.oneSeat), CR 109.5's
 -- "you" unless a loop over the players names its member, and the amount is
 -- theirs to name, capped at what they can pay (CR 118.3; CR 119.4 for life, through
 -- Event.mostLifePayable, as EntryRewrite.PayAnyLife caps it; for mana,
--- Common.mostManaPayable), so unlike CR
--- 601.2b's announcement the bound is ENFORCED, and an answer above it is
--- clamped rather than trusted. Paying 0 is how the printed "may" is declined.
+-- Common.mostManaPayable), and at a printed cap ("up to three times"), read as
+-- the offer is made (CR 608.2h), so unlike CR 601.2b's announcement the bound
+-- is ENFORCED, and an answer above it is clamped rather than trusted. A cap
+-- that cannot be evaluated offers nothing, Bolster's posture. Paying 0 is how
+-- the printed "may" is declined. The Intrepid Adversary scenario
+-- intrepid-adversary-naming-more-times-than-payable-pays-what-it-can proves
+-- the bound over a repeated cost, Tranquil Frillback's
+-- tranquil-frillback-naming-past-three-times-pays-three the cap.
 --
 -- Energy goes through Parun.Engine.Cost's own reader and writer, so CR 107.14
 -- has one meaning here and in a CostComponent.PayEnergy payment; life through
 -- Event.payLife, CR 119.4's one funnel; mana through `payMana`, the
--- dispatcher's CR 118.12 payment of {N}, or N of a colour's symbol
+-- dispatcher's CR 118.12 payment of the unit's mana cost N times
 -- (Resolve.Effect.payManaUnits). A
 -- mana payment that fails is reversed and the payer asked again (CR 734.1,
 -- Common.payAgain), keyed on the amount and the payment's answers, as
@@ -1921,18 +1926,22 @@ removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkR
 -- Effect.ChooseQuality's linked number is recorded, for Quantity.ChosenNumber
 -- to read; even at zero, so a later reading finds 0 rather than an earlier
 -- payment. Parun.VanguardSpec's Maralen of the Mornsong Avatar cases prove it.
-payAny :: Settle.Settle -> (PlayerId.PlayerId -> Maybe Color.Color -> Natural.Type.Natural -> Game.Type.Game (Bool, [Response.Response])) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayAny.PayAny -> Game.Type.Game ()
-payAny settle payMana resolving source controller legal (PayAny.MkPayAny resource slot linked payerRef) = do
+payAny :: Settle.Settle -> (PlayerId.PlayerId -> ManaCost.ManaCost -> Natural.Type.Natural -> Game.Type.Game (Bool, [Response.Response])) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayAny.PayAny -> Game.Type.Game ()
+payAny settle payMana resolving source controller legal (PayAny.MkPayAny resource slot linked payerRef upTo) = do
   gs0 <- State.get
   paid <- case Common.oneSeat legal resolving source controller gs0 payerRef of
     Nothing -> pure 0
     Just payer ->
       let offer failed = do
             gs <- State.get
-            let have = case resource of
+            let cap = flip fmap upTo $ \quantity ->
+                  let viewOf = Slots.effectViewOf resolving source legal gs
+                      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+                   in maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving source quantity)
+                have = maybe id min cap $ case resource of
                   PaidResource.Energy -> Game.energyOf payer gs
                   PaidResource.Life -> Event.mostLifePayable payer gs
-                  PaidResource.Mana color -> Common.mostManaPayable legal payer source color gs
+                  PaidResource.Mana unit -> Common.mostManaPayable legal payer source unit gs
                 ask = case resource of
                   PaidResource.Energy -> Prompt.ChoosePaidEnergy (Decide.deciderFor payer gs) payer resolving have
                   PaidResource.Life -> number
@@ -1945,8 +1954,8 @@ payAny settle payMana resolving source controller legal (PayAny.MkPayAny resourc
             case resource of
               PaidResource.Energy -> chosen <$ Cost.spendEnergy payer chosen
               PaidResource.Life -> Event.payLife settle payer chosen
-              PaidResource.Mana color -> do
-                (went, answered) <- payMana payer color chosen
+              PaidResource.Mana unit -> do
+                (went, answered) <- payMana payer unit chosen
                 Common.payAgain failed (chosen, answered) (if went then Just chosen else Nothing) (Maybe.fromMaybe 0) offer
        in offer Set.empty
   -- Bound onto this effect's SOURCE even when nothing was paid, Effect.Destroy's

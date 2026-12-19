@@ -134,8 +134,24 @@
                   {
                     "effects": [
                       {
-                        "type": "ChooseNumber",
+                        "type": "PayAny",
                         "value": {
+                          "resource": {
+                            "type": "Mana",
+                            "value": [
+                              {
+                                "type": "Generic",
+                                "value": 1
+                              },
+                              {
+                                "type": "OfType",
+                                "value": {
+                                  "type": "Colored",
+                                  "value": "Blue"
+                                }
+                              }
+                            ]
+                          },
                           "slot": "times"
                         }
                       }
@@ -163,33 +179,7 @@
                           "name": "phase out"
                         }
                       }
-                    ],
-                    "payGate": {
-                      "branch": "IfPaid",
-                      "cost": {
-                        "mana": [
-                          {
-                            "type": "Generic",
-                            "value": 1
-                          },
-                          {
-                            "type": "OfType",
-                            "value": {
-                              "type": "Colored",
-                              "value": "Blue"
-                            }
-                          }
-                        ]
-                      },
-                      "payer": {
-                        "type": "InSlot",
-                        "value": "you"
-                      },
-                      "perEach": {
-                        "type": "InSlot",
-                        "value": "times"
-                      }
-                    }
+                    ]
                   }
                 ]
               }

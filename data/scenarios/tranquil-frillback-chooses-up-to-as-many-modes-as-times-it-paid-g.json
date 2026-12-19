@@ -123,7 +123,7 @@
     "step": "PrecombatMain"
   },
   "description": "Tranquil Frillback chooses up to as many modes as times it paid {G}",
-  "note": "Alice pays {G} twice when Frillback enters, two Forests tapped and a third left untapped, after a payment naming her Island is refused: three modes are refused, and exiling bob's graveyard plus gaining 4 life is taken. Bob's graveyard is exiled while alice's Hill Giant stays in hers, alice goes to 24, and bob's Glorious Anthem, which only the unchosen first mode would destroy, survives. When she pays zero times for a second Frillback, no reflexive trigger goes on the stack.",
+  "note": "Alice pays {G} twice when Frillback enters, two Forests tapped and a third left untapped, her Island untapped: three modes are refused, and exiling bob's graveyard plus gaining 4 life is taken. Bob's graveyard is exiled while alice's Hill Giant stays in hers, alice goes to 24, and bob's Glorious Anthem, which only the unchosen first mode would destroy, survives. When she pays zero times for a second Frillback, no reflexive trigger goes on the stack.",
   "timeline": [
     {
       "do": {
@@ -177,25 +177,10 @@
       "turn": 1
     },
     {
-      "player": "alice",
-      "refuse": {
-        "ChooseToPay": {
-          "decision": "Pays",
-          "mana": [
-            "$isl",
-            "$f4",
-            null
-          ]
-        }
-      },
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "do": {
         "Answer": {
-          "prompt": "ReverseManaAbilities",
-          "with": "Exercises"
+          "prompt": "ChooseManaSource",
+          "with": "$f4"
         }
       },
       "player": "alice",
@@ -205,8 +190,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ReverseManaAbilities",
-          "with": "Exercises"
+          "prompt": "ChooseManaSource",
+          "with": "$f5"
         }
       },
       "player": "alice",
@@ -215,13 +200,9 @@
     },
     {
       "do": {
-        "ChooseToPay": {
-          "decision": "Pays",
-          "mana": [
-            "$f4",
-            "$f5",
-            null
-          ]
+        "Answer": {
+          "prompt": "ChooseExtraManaSource",
+          "with": null
         }
       },
       "player": "alice",

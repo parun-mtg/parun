@@ -1536,7 +1536,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters _ _ quantity) -> quantitySlots quantity
   Effect.RemovePlayerCounters removal -> quantitySlots (RemovePlayerCounters.quantity removal)
   -- The SlotName is a DEFINITION, not a read; it belongs to boundSlots below.
-  Effect.PayAny _ -> Map.empty
+  Effect.PayAny payload -> foldMap quantitySlots (PayAny.upTo payload)
   Effect.ChooseNumber number -> foldMap quantitySlots (ChooseNumber.upTo number)
   Effect.BindAmount payload -> quantitySlots (BindAmount.quantity payload)
   Effect.BindPlayers {} -> Map.empty
@@ -2485,7 +2485,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> all Quantity.slotsAreExhaustive (MovedKinds.quantityOf kinds)
   Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters _ _ quantity) -> Quantity.slotsAreExhaustive quantity
   Effect.RemovePlayerCounters removal -> Quantity.slotsAreExhaustive (RemovePlayerCounters.quantity removal)
-  Effect.PayAny _ -> True
+  Effect.PayAny payload -> all Quantity.slotsAreExhaustive (PayAny.upTo payload)
   Effect.ChooseNumber number -> all Quantity.slotsAreExhaustive (ChooseNumber.upTo number)
   Effect.BindAmount payload -> Quantity.slotsAreExhaustive (BindAmount.quantity payload)
   Effect.BindPlayers {} -> True
@@ -2797,7 +2797,7 @@ hasRead wanted =
         Effect.RemovePlayerCounters removal -> Quantity.hasRead wanted (RemovePlayerCounters.quantity removal)
         -- CR 107.14 / 119.4's amount is asked for as the spell resolves, never CR
         -- 601.2b's announced X.
-        Effect.PayAny _ -> False
+        Effect.PayAny payload -> any (Quantity.hasRead wanted) (PayAny.upTo payload)
         Effect.ChooseNumber number -> any (Quantity.hasRead wanted) (ChooseNumber.upTo number)
         Effect.BindAmount payload -> Quantity.hasRead wanted (BindAmount.quantity payload)
         Effect.BindPlayers {} -> False
