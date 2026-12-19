@@ -1,0 +1,141 @@
+{
+ "description": "Gorilla Shaman: X = 2 costs {2}{2}{1}, and only the mana value two noncreature artifact is a legal target",
+ "note": "Bob's artifact creature of mana value 2 and mana value 1 artifact are not legal targets, so Ankh of Mishra is the one destroyed.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Gorilla Shaman",
+      "label": "gs"
+     },
+     {
+      "card": "Mountain",
+      "label": "m0"
+     },
+     {
+      "card": "Mountain",
+      "label": "m1"
+     },
+     {
+      "card": "Mountain",
+      "label": "m2"
+     },
+     {
+      "card": "Mountain",
+      "label": "m3"
+     },
+     {
+      "card": "Mountain",
+      "label": "m4"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Ankh of Mishra"
+     },
+     {
+      "card": "Alpha Myr"
+     },
+     {
+      "card": "Pyrite Spellbomb"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "ability": 0,
+     "x": 2,
+     "mana": [
+      "$m0",
+      "$m1",
+      "$m2",
+      "$m3",
+      "$m4"
+     ],
+     "object": "$gs"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Ankh of Mishra",
+     "count": 1,
+     "player": "bob",
+     "zone": "Graveyard"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Alpha Myr",
+     "count": 1,
+     "player": "bob",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Pyrite Spellbomb",
+     "count": 1,
+     "player": "bob",
+     "zone": "Battlefield"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,69 @@
+{
+ "description": "CR 508.5 / 510.1: Keeper of Tresserhorn attacking unblocked assigns no combat damage, and only the player it attacks loses 2 life",
+ "note": "Carol ends at 18, not 12 (6 damage assigned) or 14 (both); bob, not attacked, stays at 20. Lim-Dul's Paladin's unblocked ability shares this wording.",
+ "board": {
+  "active": "alice",
+  "step": "DeclareAttackers",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Keeper of Tresserhorn",
+      "label": "k",
+      "ready": true
+     }
+    ]
+   },
+   {
+    "name": "bob"
+   },
+   {
+    "name": "carol"
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$k"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "ChooseAttackTarget": "$carol"
+   },
+   "source": "$k"
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "carol",
+     "life": 18
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 20
+    }
+   }
+  }
+ ]
+}
