@@ -29,7 +29,9 @@
 - **Site**: `Parun.Engine.Projection.phasedOutViews`, read by
   `Parun.Engine.Resolve.Arms.Counters.phaseOut`; the scenarios
   `data/scenarios/phasing/time-and-tide-reads-a-phased-out-god-through-its-own-static-ability.json`,
-  `data/scenarios/phasing/time-and-tide-phases-in-a-land-a-resolved-effect-animated-but-not-one-a-static-ability-animates.json`
+  `data/scenarios/phasing/time-and-tide-phases-in-a-land-a-resolved-effect-animated-but-not-one-a-static-ability-animates.json`,
+  `data/scenarios/phasing/time-and-tide-phases-in-a-land-another-objects-resolved-effect-animated.json`,
+  `data/scenarios/phasing/time-and-tide-leaves-a-directly-phased-out-bestowed-aura-and-attached-reconfigure-equipment-out.json`
   and
-  `data/scenarios/phasing/time-and-tide-leaves-a-directly-phased-out-bestowed-aura-and-attached-reconfigure-equipment-out.json`.
+  `data/scenarios/phasing/time-and-tide-leaves-out-a-reconfigure-equipment-that-phased-out-before-its-host.json`.
 - **Issue**: #13496.

@@ -1710,9 +1710,17 @@ viewsOf gs =
 -- stored resolution effects already on it (CR 702.26e, 702.26f).
 -- docs/decisions/which-effects-make-a-phased-out-permanent-a-creature.md has
 -- the reading. Bind the partial application outside a loop, as viewsOf's.
+--
+-- A host that phased out after it did is put back beside it, so the permanent
+-- still reads as attached (CR 702.26i): a reconfigure Equipment phased out
+-- before its creature is still not a creature (CR 702.151b).
+-- data/scenarios/phasing/time-and-tide-leaves-out-a-reconfigure-equipment-that-phased-out-before-its-host.json
+-- proves it.
 phasedOutViews :: GameState.GameState -> ObjectId.ObjectId -> Filter.View
 phasedOutViews gs oid =
-  let present = gs {GameState.battlefield = Set.insert oid (GameState.battlefield gs), GameState.phasedOut = Map.delete oid (GameState.phasedOut gs)}
+  let host = Game.lookupObject oid gs >>= Object.attachedTo >>= Recipient.objectOf
+      back = Set.fromList (oid : filter (\h -> Map.member h (GameState.phasedOut gs)) (Maybe.maybeToList host))
+      present = gs {GameState.battlefield = GameState.battlefield gs <> back, GameState.phasedOut = Map.withoutKeys (GameState.phasedOut gs) back}
       own c = gSource c == oid || Maybe.isNothing (gEffect c)
       cands = filter own (gather present)
       grants = View.controlGrants present
