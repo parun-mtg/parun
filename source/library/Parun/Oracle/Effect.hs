@@ -684,7 +684,13 @@ paid context mayYou g predicates
           Monad.guard (not mayYou)
           (_, person) <- Target.player context (PayGate.payer g)
           Monad.guard (person == Target.Second)
-          (body, ms) <- joined context predicates
+          -- Free: the imperative drops the subject, "If you do, draw a card.", or
+          -- names it, "If you do, you draw a card." (Freyalise's Charm).
+          (body, ms) <-
+            joined context predicates <> do
+              [p] <- [predicates]
+              Monad.guard (Predicate.implied p)
+              [(Prose.sentence (clauseText p) <> trailing p, allMentions p)]
           -- The source's own name keeps its capital (Furnace Scamp).
           let lowerOrName = if Target.self context == Text.pack "it" && Text.isPrefixOf (Target.ownName context) body then body else lowered context body
           [(Prose.sentence (Text.pack "you may " <> second <> each') <> Text.pack " If you do, " <> lowerOrName, ms <> counted)]
