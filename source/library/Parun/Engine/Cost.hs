@@ -214,6 +214,7 @@ import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Payment as Payment
 import qualified Parun.Types.PaymentMoment as PaymentMoment
@@ -3615,6 +3616,7 @@ printedCastCost oid component gs =
       printed face =
         Face.additionalCosts face
           <> foldMap (foldMap Cost.components . CostChoice.unwrap) (Face.additionalCostChoices face)
+          <> foldMap (Cost.components . OptionalCost.cost) (Face.optionalCosts face)
           <> foldMap (Cost.components . AlternativeCost.cost) (Face.alternativeCosts face)
           <> foldMap (foldMap Cost.components . keywordCosts) (Map.keys (Face.keywords face))
    in any (elem (blank component) . fmap blank . printed) (faceCast oid gs)

@@ -401,6 +401,7 @@ import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
 import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.OrTapped as OrTapped
@@ -3340,7 +3341,7 @@ data FaceChildren card f = MkFaceChildren
     faceCostComponent :: CostComponent.CostComponent Keyword.Keyword -> f (CostComponent.CostComponent Keyword.Keyword),
     -- | A choice among additional costs (CR 118.8), whole.
     faceCostChoice :: CostChoice.CostChoice -> f CostChoice.CostChoice,
-    -- | A mode's own cost (CR 700.2h), whole.
+    -- | A mode's own cost (CR 700.2h) or an optional cost's (CR 118.8b), whole.
     faceCost :: Cost.Cost Keyword.Keyword -> f (Cost.Cost Keyword.Keyword),
     -- | A ceiling on X (CR 107.3), whole.
     faceQuantity :: Quantity.Quantity -> f Quantity.Quantity,
@@ -3439,7 +3440,7 @@ faceLeaves =
 
 -- | A face's children. A delayed ability's name and a mode cost's index are keys, left as they are.
 faceChildren :: (Applicative f) => FaceChildren card f -> Face.Face card -> f (Face.Face card)
-faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander claimsStartingPlayer additionalHand anteOnly circlesTwo deckLimit commanderDeckRules pregameExile countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability additionalCosts additionalCostChoices modeCosts modeChooser maximumX minimumX alternativeCosts costReductions playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
+faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander claimsStartingPlayer additionalHand anteOnly circlesTwo deckLimit commanderDeckRules pregameExile countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability additionalCosts additionalCostChoices optionalCosts modeCosts modeChooser maximumX minimumX alternativeCosts costReductions playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
   Face.MkFace name oracleText manaCost typeLine
     <$> traverse (facePower c) power
     <*> traverse (faceToughness c) toughness
@@ -3476,6 +3477,7 @@ faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness lo
     <*> pure copyability
     <*> traverse (faceCostComponent c) additionalCosts
     <*> traverse (faceCostChoice c) additionalCostChoices
+    <*> traverse (\optional -> (\cost -> optional {OptionalCost.cost = cost}) <$> faceCost c (OptionalCost.cost optional)) optionalCosts
     <*> traverse (faceCost c) modeCosts
     <*> pure modeChooser
     <*> traverse (faceQuantity c) maximumX

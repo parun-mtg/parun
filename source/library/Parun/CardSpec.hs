@@ -446,6 +446,7 @@ import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
 import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PaidResource as PaidResource
@@ -702,6 +703,7 @@ vanillaFace name typeLine =
       Face.specialActions = [],
       Face.additionalCosts = [],
       Face.additionalCostChoices = [],
+      Face.optionalCosts = [],
       Face.modeCosts = Map.empty,
       Face.modeChooser = PlayerRelation.You,
       Face.maximumX = [],
@@ -1490,7 +1492,8 @@ spellCostsOf face =
     <> KeywordEngine.harmonizeCosts (Face.keywordSet face)
     -- An optional additional cost too (CR 107.3a, 601.2b): Thieving
     -- Skydiver's kicker {X} declares the X its enters trigger reads.
-    <> Maybe.mapMaybe (fmap fst . KeywordEngine.optionalCost) (Set.toList (Face.keywordSet face))
+    <> Maybe.mapMaybe (fmap OptionalCost.cost . KeywordEngine.optionalCost) (Set.toList (Face.keywordSet face))
+    <> fmap OptionalCost.cost (Face.optionalCosts face)
     <> Map.elems (Face.modeCosts face)
     -- CR 118.8's choice costs, each option on its own: they are additional costs
     -- of the same CR 601.2f total, so an X in one binds Binding.variableX as
@@ -2722,90 +2725,93 @@ modalActivated modes =
 -- declaration one and the binding one -- by being added here and nowhere else.
 reservedSlots :: Set.Set SlotName.SlotName
 reservedSlots =
-  Set.fromList
-    [ Binding.variableX,
-      Binding.chosenForOthers,
-      Binding.chosenModes,
-      Binding.modeChooser,
-      Binding.copySource,
-      Binding.ownCopySource,
-      Binding.turnedCopySource,
-      Binding.upMergeSource,
-      Binding.shownMergeSource,
-      Binding.placedSourceCopy,
-      Binding.triggerSource,
-      Binding.you,
-      Binding.triggerPlayer,
-      Binding.gatePlayers,
-      Binding.mayPlayers,
-      Binding.chosenDefendingPlayers,
-      Binding.facingPlayers,
-      Binding.became,
-      Binding.handArrival,
-      Binding.departedCard,
-      Binding.departedPermanent,
-      Binding.sparedPermanent,
-      Binding.causingSource,
-      Binding.causingController,
-      Binding.earthbentLand,
-      Binding.airbentObjects,
-      Binding.discoveredCards,
-      Binding.eventAmount,
-      Binding.paidMana,
-      Binding.preventedDamageSource,
-      Binding.sacrificedAsEntered,
-      Binding.devoured,
-      Binding.devouredThisWay,
-      Binding.sacrificedPermanent,
-      Binding.returnedPermanent,
-      Binding.exiledPermanent,
-      Binding.exiledCard,
-      Binding.craftMaterials,
-      Binding.totalledExiles,
-      Binding.discardedCard,
-      Binding.graveyardedCard,
-      Binding.milledCard,
-      Binding.tappedPermanent,
-      Binding.grantingPermanent,
-      Binding.untappedPermanent,
-      Binding.copiedObject,
-      Binding.tappedForTotalPower,
-      Binding.revealedCard,
-      Binding.revealedThisWay,
-      Binding.definingCard,
-      Binding.beheldObject,
-      Binding.collectedEvidence,
-      Binding.waterbendCost,
-      Binding.blightCost,
-      Binding.printedAlternativeCost,
-      Binding.removedCounters,
-      Binding.loyaltyRemoved,
-      Binding.crewedOrSaddled,
-      Binding.crewers,
-      Binding.manaSource,
-      Binding.castSpell,
-      Binding.playedLand,
-      Binding.castSpellTargets,
-      Binding.castSpellX,
-      Binding.thisAbility,
-      Binding.announcedTargets,
-      Binding.targetingObject,
-      Binding.thatAbility,
-      Binding.blockingCreature,
-      Binding.blockedCreature,
-      Binding.attackingCreature,
-      Binding.attackingCreatures,
-      Binding.blockCreatures,
-      Binding.attackingPlayer,
-      Binding.damagersController,
-      Binding.combatDamager,
-      Binding.combatDamagers,
-      Binding.mentoredCreature,
-      Binding.exploitedCreature,
-      Binding.attachedHost,
-      Binding.unattachedHost,
-      Binding.attachingObject
-    ]
+  -- Binding.optionalCostPaid for each index a face could print; Primitive
+  -- Justice prints the most, two.
+  Set.fromList (fmap Binding.optionalCostPaid [0 .. 3])
+    <> Set.fromList
+      [ Binding.variableX,
+        Binding.chosenForOthers,
+        Binding.chosenModes,
+        Binding.modeChooser,
+        Binding.copySource,
+        Binding.ownCopySource,
+        Binding.turnedCopySource,
+        Binding.upMergeSource,
+        Binding.shownMergeSource,
+        Binding.placedSourceCopy,
+        Binding.triggerSource,
+        Binding.you,
+        Binding.triggerPlayer,
+        Binding.gatePlayers,
+        Binding.mayPlayers,
+        Binding.chosenDefendingPlayers,
+        Binding.facingPlayers,
+        Binding.became,
+        Binding.handArrival,
+        Binding.departedCard,
+        Binding.departedPermanent,
+        Binding.sparedPermanent,
+        Binding.causingSource,
+        Binding.causingController,
+        Binding.earthbentLand,
+        Binding.airbentObjects,
+        Binding.discoveredCards,
+        Binding.eventAmount,
+        Binding.paidMana,
+        Binding.preventedDamageSource,
+        Binding.sacrificedAsEntered,
+        Binding.devoured,
+        Binding.devouredThisWay,
+        Binding.sacrificedPermanent,
+        Binding.returnedPermanent,
+        Binding.exiledPermanent,
+        Binding.exiledCard,
+        Binding.craftMaterials,
+        Binding.totalledExiles,
+        Binding.discardedCard,
+        Binding.graveyardedCard,
+        Binding.milledCard,
+        Binding.tappedPermanent,
+        Binding.grantingPermanent,
+        Binding.untappedPermanent,
+        Binding.copiedObject,
+        Binding.tappedForTotalPower,
+        Binding.revealedCard,
+        Binding.revealedThisWay,
+        Binding.definingCard,
+        Binding.beheldObject,
+        Binding.collectedEvidence,
+        Binding.waterbendCost,
+        Binding.blightCost,
+        Binding.printedAlternativeCost,
+        Binding.removedCounters,
+        Binding.loyaltyRemoved,
+        Binding.crewedOrSaddled,
+        Binding.crewers,
+        Binding.manaSource,
+        Binding.castSpell,
+        Binding.playedLand,
+        Binding.castSpellTargets,
+        Binding.castSpellX,
+        Binding.thisAbility,
+        Binding.announcedTargets,
+        Binding.targetingObject,
+        Binding.thatAbility,
+        Binding.blockingCreature,
+        Binding.blockedCreature,
+        Binding.attackingCreature,
+        Binding.attackingCreatures,
+        Binding.blockCreatures,
+        Binding.attackingPlayer,
+        Binding.damagersController,
+        Binding.combatDamager,
+        Binding.combatDamagers,
+        Binding.mentoredCreature,
+        Binding.exploitedCreature,
+        Binding.attachedHost,
+        Binding.unattachedHost,
+        Binding.attachingObject
+      ]
 
 -- The binding slots a card's power, toughness and characteristic-defining P/T
 -- READ. The available side is the reserved set alone: CR 604.1 and 604.3 make
@@ -6831,6 +6837,8 @@ activatedAbilityFilters ability =
 --   * `additionalCosts` -- CR 601.2f's sacrifice component.
 --   * `additionalCostChoices` -- the same components, one option's Cost at a
 --     time (CR 118.8).
+--   * `optionalCosts` -- the same components, one optional Cost at a time (CR
+--     118.8b).
 --   * `alternativeCosts` -- that same component, plus CR 604.2's "as long as"
 --     condition gating one.
 --   * `specialActions` -- CR 116.2d's ignore cost, a Cost like the two above.
@@ -6906,6 +6914,7 @@ cardFilters card =
         -- choice's options are paid at CR 601.2h like the components beside
         -- them, and each option is a whole Cost.
         <> concatMap (unframed . concatMap costFilters . NonEmpty.toList . CostChoice.unwrap) (Face.additionalCostChoices card)
+        <> concatMap (unframed . costFilters . OptionalCost.cost) (Face.optionalCosts card)
         <> concatMap (frame Unframed . alternativeCostFilters) (Face.alternativeCosts card)
         <> concatMap (quantityFilters . CostReduction.perEach) (Face.costReductions card)
         <> concatMap (concatMap conditionFilters . Maybe.maybeToList . CostReduction.condition) (Face.costReductions card)
@@ -7238,6 +7247,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         --     alternative cost: Parun.Engine.Cast binds it for a spell cast for
         --     one, so Baleful Mastery's "if the {1}{B} cost was paid" is an
         --     ordinary Quantity.WasBound read.
+        --   * Binding.optionalCostPaid at each index into Face.optionalCosts:
+        --     Parun.Engine.Cast binds every one, so Taste of Paradise's "for
+        --     each additional {1}{G} you paid" is an ordinary slot read.
         --   * Binding.modeChooser, and only when the face names a chooser other
         --     than its caster (Face.modeChooser): Parun.Engine.Cast stamps CR
         --     700.2e's chooser for exactly those, so Fatal Lore's "that player"
@@ -7273,7 +7285,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                 if null (Face.alternativeCosts card)
                   then Set.empty
                   else Set.singleton Binding.printedAlternativeCost
-           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, tapped, recorded, chooser, alternative, payGateBound (Face.spell card)]) (Face.spell card)
+              optional = Set.fromList (zipWith const (fmap Binding.optionalCostPaid [0 ..]) (Face.optionalCosts card))
+           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, tapped, recorded, chooser, alternative, optional, payGateBound (Face.spell card)]) (Face.spell card)
         sweeps = anyFaceOrMinted cardOffends
         offenders = fmap fst (filter (anySurveyedOrMinted cardOffends . snd) pool)
         slot = SlotName.MkSlotName (Text.pack "creature")

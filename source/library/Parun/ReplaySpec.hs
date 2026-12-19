@@ -90,6 +90,7 @@ import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.Parity as Parity
@@ -280,7 +281,7 @@ combatReplaySpec s =
                   { Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 4]),
                     Cost.Type.components = []
                   }
-              p = Prompt.ChooseKicker decider S.alice oid (Keyword.Kicker kickerCost) Nothing (Just 1)
+              p = Prompt.ChooseKicker decider S.alice oid (OptionalCostSource.OfKeyword (Keyword.Kicker kickerCost)) Nothing (Just 1)
           Spec.assertEqWith
             s
             "kicking round trips"
@@ -316,7 +317,7 @@ combatReplaySpec s =
                     decider
                     S.alice
                     oid
-                    ( Keyword.Kicker
+                    ( OptionalCostSource.OfKeyword . Keyword.Kicker $
                         Cost.Type.MkCost
                           { Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 4]),
                             Cost.Type.components = []

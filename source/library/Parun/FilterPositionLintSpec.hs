@@ -955,7 +955,7 @@ isTargetStrays value = case value of
         damaged = has "cardType" && has "matching"
         adding = any (\p -> nameOf p == Text.pack "type" && Pair.value p == Value.String (String.MkString (Text.pack "Add"))) pairs
         paid p =
-          elem (nameOf p) (fmap Text.pack ["additionalCosts", "additionalCostChoices"])
+          elem (nameOf p) (fmap Text.pack ["additionalCosts", "additionalCostChoices", "optionalCosts"])
             || (activated && nameOf p == Text.pack "cost")
             || (adding && nameOf p == Text.pack "value")
             || (damaged && nameOf p == Text.pack "matching")

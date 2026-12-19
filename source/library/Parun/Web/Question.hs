@@ -1604,7 +1604,7 @@ form naming request texts picked focused typed =
                   self = foldMap (Offer.objectName shown) (Protocol.field "source" offer)
                   what
                     | kind == "ChooseX" = Text.pack "Choose " <> Foldable.fold (Protocol.field "variable" offer >>= Offer.textOf) <> Text.pack " for " <> self
-                    -- CR 601.2b: how many times the keyword's cost is paid.
+                    -- CR 601.2b: how many times the keyword's or printed optional cost is paid.
                     | kind == "ChooseKicker" = Text.pack "How many times do you pay " <> Maybe.fromMaybe (Text.pack "its cost") (Protocol.field "keyword" offer >>= Offer.decoded Codec.Keyword.codec >>= Maybe.listToMaybe . Oracle.Keyword.printed self) <> Text.pack " for " <> self <> Text.pack "?"
                     | kind == "ChooseNumber" = Text.pack "Choose a number" <> (if Text.null self then Text.empty else Text.pack " for " <> self)
                     | otherwise = capitalized (Question.kind question) <> (if Text.null self then Text.empty else Text.pack " for " <> self)

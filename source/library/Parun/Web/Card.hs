@@ -871,6 +871,7 @@ current c face =
             Face.copyability = ProjectedCharacteristics.copyability c,
             Face.additionalCosts = kept (ProjectedCharacteristics.additionalCosts c),
             Face.additionalCostChoices = kept (ProjectedCharacteristics.additionalCostChoices c),
+            Face.optionalCosts = kept (ProjectedCharacteristics.optionalCosts c),
             Face.alternativeCosts = kept (ProjectedCharacteristics.alternativeCosts c) <> ProjectedCharacteristics.grantedAlternativeCosts c,
             Face.costReductions = kept (ProjectedCharacteristics.costReductions c) <> ProjectedCharacteristics.grantedCostReductions c,
             Face.castingRestrictions = kept (ProjectedCharacteristics.castingRestrictions c)

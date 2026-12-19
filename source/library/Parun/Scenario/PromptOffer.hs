@@ -109,6 +109,7 @@ import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.MutateSide as MutateSide
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OutsideCard as OutsideCard
@@ -220,10 +221,11 @@ offerOf namer gs prompt = case prompt of
           Just greatest <- [most]
           pure ("greatest", natural greatest)
       )
-  -- CR 601.2b / 702.33a: the keyword paid, from none to its limit where it has one.
-  Prompt.ChooseKicker _ _ source keyword _ limit ->
+  -- CR 601.2b / 702.33a / 118.8b: the keyword paid, or the index of the
+  -- face's printed optional cost, from none to its limit where it has one.
+  Prompt.ChooseKicker _ _ source offered _ limit ->
     fields
-      ( [("source", object namer source), ("keyword", Reply.encode (Reply.viaCodec Codec.Keyword.codec) namer keyword), ("least", natural 0)] <> do
+      ( [("source", object namer source), costNamed namer offered, ("least", natural 0)] <> do
           Just most <- [limit]
           pure ("greatest", natural most)
       )
@@ -964,6 +966,13 @@ requiredOf namer offered required = case filter (\oid -> Set.member oid required
 
 natural :: Natural.Type.Natural -> R.Reply
 natural = R.Number . toInteger
+
+-- | The optional cost a ChooseKicker asks about: a "keyword" field for a
+-- keyword's, a "printed" index for one the face prints.
+costNamed :: Reply.Namer -> OptionalCostSource.OptionalCostSource -> (String, R.Reply)
+costNamed namer offered = case offered of
+  OptionalCostSource.OfKeyword keyword -> ("keyword", Reply.encode (Reply.viaCodec Codec.Keyword.codec) namer keyword)
+  OptionalCostSource.Printed index -> ("printed", natural index)
 
 -- | What each candidate of a threshold prompt adds toward its total, in the
 -- order @"among"@ lists them.

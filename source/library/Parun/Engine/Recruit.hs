@@ -117,6 +117,7 @@ soldierToken =
               Face.copyability = Copyability.Copyable,
               Face.additionalCosts = [],
               Face.additionalCostChoices = [],
+              Face.optionalCosts = [],
               Face.modeCosts = Map.empty,
               Face.modeChooser = PlayerRelation.You,
               Face.maximumX = [],

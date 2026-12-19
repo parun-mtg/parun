@@ -105,6 +105,7 @@ import qualified Parun.Types.MutateSide as MutateSide
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Observer as Observer
+import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.Parity as Parity
@@ -735,7 +736,7 @@ spec s registry = Spec.describe s "Bot" $ do
   Spec.it s "picks any of a fixed set of decisions or a number up to its bound" $ do
     let free = Cost.MkCost {Cost.mana = Nothing, Cost.components = []}
         ends = Set.fromList [LibraryPosition.Top, LibraryPosition.Bottom]
-        kicks limit = drawn (Prompt.ChooseKicker decider S.alice oid (Keyword.Multikicker free) Nothing limit)
+        kicks limit = drawn (Prompt.ChooseKicker decider S.alice oid (OptionalCostSource.OfKeyword (Keyword.Multikicker free)) Nothing limit)
     Spec.assertEqWith s "buybacks" (drawn (Prompt.ChooseBuyback decider S.alice oid free)) (Set.fromList [BuybackDecision.Declines, BuybackDecision.BuysBack])
     Spec.assertEqWith s "entwines" (drawn (Prompt.ChooseEntwine decider S.alice oid free)) (Set.fromList [EntwineDecision.Declines, EntwineDecision.Entwines])
     Spec.assertEqWith s "forages" (drawn (Prompt.ChooseForage decider S.alice oid)) (Set.fromList [ForageMode.ExileCards, ForageMode.SacrificeFood])

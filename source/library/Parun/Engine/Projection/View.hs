@@ -425,6 +425,7 @@ printedHasAbility activated face =
         || not (null (Face.alternativeCosts face))
         || not (null (Face.additionalCosts face))
         || not (null (Face.additionalCostChoices face))
+        || not (null (Face.optionalCosts face))
         || not (null (Face.enchant face))
         || not (null (Face.castingPermissions face))
         || not (null (Face.castingRestrictions face))
@@ -1813,6 +1814,7 @@ wipedFace spell face
       face
         { Face.additionalCosts = [],
           Face.additionalCostChoices = [],
+          Face.optionalCosts = [],
           Face.alternativeCosts = [],
           Face.castingRestrictions = [],
           Face.maximumX = []
@@ -2239,6 +2241,7 @@ noCharacteristics =
       -- CR 601.2b / 601.2f: no card, so no printed costs either.
       PC.additionalCosts = [],
       PC.additionalCostChoices = [],
+      PC.optionalCosts = [],
       PC.alternativeCosts = [],
       PC.costReductions = [],
       PC.castingRestrictions = [],
@@ -2455,6 +2458,7 @@ baseCharacteristics printed oid gs = case printed of
               -- duplicate's values is cast with them (Game.castingFaceOf).
               PC.additionalCosts = Face.additionalCosts face,
               PC.additionalCostChoices = Face.additionalCostChoices face,
+              PC.optionalCosts = Face.optionalCosts face,
               PC.alternativeCosts = Face.alternativeCosts face,
               PC.costReductions = Face.costReductions face,
               PC.castingRestrictions = Face.castingRestrictions face,
@@ -2649,6 +2653,7 @@ withMergedAbilities donor base =
       -- of a mutated Headless Skaab" proves it.
       PC.additionalCosts = PC.additionalCosts base <> PC.additionalCosts donor,
       PC.additionalCostChoices = PC.additionalCostChoices base <> PC.additionalCostChoices donor,
+      PC.optionalCosts = PC.optionalCosts base <> PC.optionalCosts donor,
       PC.alternativeCosts = PC.alternativeCosts base <> PC.alternativeCosts donor,
       PC.costReductions = PC.costReductions base <> PC.costReductions donor,
       PC.castingRestrictions = PC.castingRestrictions base <> PC.castingRestrictions donor

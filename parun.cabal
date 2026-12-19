@@ -1489,6 +1489,8 @@ library
     Parun.Codec.OnsetSpec
     Parun.Codec.Operand
     Parun.Codec.OperandSpec
+    Parun.Codec.OptionalCost
+    Parun.Codec.OptionalCostSpec
     Parun.Codec.OptionalDecision
     Parun.Codec.OptionalDecisionSpec
     Parun.Codec.Optionality
@@ -3533,6 +3535,8 @@ library
     Parun.Types.OnePer
     Parun.Types.Onset
     Parun.Types.Operand
+    Parun.Types.OptionalCost
+    Parun.Types.OptionalCostSource
     Parun.Types.OptionalDecision
     Parun.Types.Optionality
     Parun.Types.OrElse

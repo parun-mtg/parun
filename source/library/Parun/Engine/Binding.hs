@@ -1026,6 +1026,18 @@ blightCost = SlotName.MkSlotName (Text.pack "thatBlightCost")
 printedAlternativeCost :: SlotName.SlotName
 printedAlternativeCost = SlotName.MkSlotName (Text.pack "thatAlternativeCost")
 
+-- CR 118.8b / 601.2b: the reserved slot under which Parun.Engine.Cast binds,
+-- as an amount, how many times the face's printed optional cost at this index
+-- into Face.optionalCosts was paid -- what Taste of Paradise's "for each
+-- additional {1}{G} you paid" and Undergrowth's "if this spell's additional cost
+-- was paid" read. Bound, zero included, for every cast of a face printing one,
+-- and copied with the rest of the bindings by a copy of the spell (CR 707.10).
+--
+-- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
+-- card's targetSlots may name it" sweep as the slots above.
+optionalCostPaid :: Natural.Natural -> SlotName.SlotName
+optionalCostPaid index = SlotName.MkSlotName (Text.pack ("thatOptionalCost" <> show (index + 1)))
+
 -- CR 118.1 / 601.2h: the reserved slot under which a
 -- CostComponent.RemoveCounters payment binds HOW MANY counters it took
 -- off -- Ooze Flux's "the number of +1\/+1 counters removed this way", which
