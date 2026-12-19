@@ -533,8 +533,9 @@ landTimingOk effects pid oid face board =
 -- board that announcement produces (`proposedFor` again).
 --
 -- `seed` is empty, or CR 601.2b's X alone where the gate asks at an X
--- (fillableXs): a bound reading it then narrows as at CR 601.2c. `here` is
--- the card's Projection.project on `gs`.
+-- (fillableXs): a bound reading it then narrows as at CR 601.2c. Each reading
+-- adds the face's printed optional costs (printedReadings). `here` is the
+-- card's Projection.project on `gs`.
 targetable :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe Keyword.Type.Keyword -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 targetable seed castFor here pid oid name gs = case proposedFace oid name gs of
   Nothing -> False
@@ -555,7 +556,7 @@ targetable seed castFor here pid oid name gs = case proposedFace oid name gs of
         -- judged.
         given = Map.union (Card.enchantSlotMapGiven (PC.enchant here)) (Card.mutateSlotMapGiven (maybe False Object.mutating (Game.lookupObject oid gs)))
         pools = Target.wholePools gs
-        fillableWhen chosen paid = Target.fillableModesGiven StackObjectKind.Spell Nothing pools (Just pid) seed oid given (trimModalForCandidate castFor paid (Face.spell chosen)) gs
+        fillableWhen chosen paid = Target.fillableModesGiven StackObjectKind.Spell Nothing pools (Just pid) (Map.union seed (printedReadings paid chosen)) oid given (trimModalForCandidate castFor paid (Face.spell chosen)) gs
         -- CR 700.2e: castable when SOME player the caster could have choose
         -- has a selection to make, each reading the slots as that player's
         -- "that player" bakes them. The bake is a REGRESSION FENCE: Fatal
@@ -4247,6 +4248,16 @@ candidateQuantity castFor paid q = case q of
 paidReadings :: [Integer]
 paidReadings = [0, 1]
 
+-- CR 601.2c before CR 601.2b: each printed optional cost of the face
+-- (Face.optionalCosts) bound under Binding.optionalCostPaid at one paidReadings
+-- reading, as `paid` stands for the keywords' (holdsForCandidate), so a count
+-- reading them is read: unbound, Primitive Justice's "target artifact" plus one
+-- per payment reads no number and the cast is offered with no artifact to
+-- target. Proved by
+-- data/scenarios/primitive-justice-is-not-offered-with-no-artifact-to-target.json.
+printedReadings :: Integer -> Face.Face Card.Type.Card -> Map.Map SlotName.SlotName Binding.Type.Binding
+printedReadings paid face = Map.fromList (zipWith (\index _ -> (Binding.optionalCostPaid index, Binding.toAmount (Integer.toNaturalSaturating paid))) [0 ..] (Face.optionalCosts face))
+
 -- clauseAppliesAt's pre-announcement twin: a clause applies to a CANDIDATE when
 -- its condition either names nothing, or is answerable from that candidate
 -- alone (holdsForCandidate); anything else keeps the conservative "applies"
@@ -5125,9 +5136,14 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- bound may read it (Stir the Grave's "mana value X or less"),
                   -- and the value exists by now because rule 601.2b announces the
                   -- variable before this step. That is why this binding sits HERE
-                  -- rather than beside `slots` above, where it used to. Nothing
-                  -- else is seeded: no target has been chosen yet, and the modes
-                  -- are not a target slot's to read.
+                  -- rather than beside `slots` above, where it used to. With it
+                  -- go the printed optional costs' counts (paidOptional), also
+                  -- announced at CR 601.2b, which a computed count reads:
+                  -- Primitive Justice's "for each additional {1}{R} you paid,
+                  -- destroy another target artifact", proved by its scenarios
+                  -- under data/scenarios/. Nothing else is seeded: no target has
+                  -- been chosen yet, and the modes are not a target slot's to
+                  -- read.
                   --
                   -- Binding.fromChoices is the same writer CR 601.2c's record
                   -- stamps the object with below, so the offer and the
@@ -5146,7 +5162,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- would reverse a casting rule 601.2c allows. Parun.TargetSpec's
                   -- "CR 601.2c the joint check re-derives a jointly judged slot
                   -- against the announced X" is what proves the two agree.
-                  let seed = Binding.fromChoices Map.empty mAmount Seq.empty
+                  let seed = Map.union paidOptional (Binding.fromChoices Map.empty mAmount Seq.empty)
                       sets = Target.legalSets StackObjectKind.Spell Nothing (Just pid) False seed sid slots bestowedGs
                   (chosen, drawn, seats) <- Target.chooseTargets Nothing pid sid sid seed (Maybe.fromMaybe 0 mAmount) slots sets
                   if not (Target.selectionLegal StackObjectKind.Spell Nothing (Just pid) seed sid (Maybe.fromMaybe 0 mAmount) slots sets chosen bestowedGs)
