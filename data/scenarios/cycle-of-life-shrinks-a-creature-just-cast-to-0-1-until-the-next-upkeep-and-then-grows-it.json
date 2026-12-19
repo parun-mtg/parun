@@ -11,12 +11,53 @@
           {
             "card": "Hill Giant",
             "label": "giant"
+          },
+          {
+            "card": "Swamp",
+            "label": "sw"
+          },
+          {
+            "card": "Forest",
+            "label": "f"
+          },
+          {
+            "card": "Island",
+            "label": "i1"
+          },
+          {
+            "card": "Island",
+            "label": "i2"
+          },
+          {
+            "card": "Island",
+            "label": "i3"
+          },
+          {
+            "card": "Island",
+            "label": "i4"
+          },
+          {
+            "card": "Forest",
+            "label": "f2"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Hill Giant"
           }
         ],
         "hand": [
           {
             "card": "Grizzly Bears",
             "label": "bears"
+          },
+          {
+            "card": "Zombify",
+            "label": "zombify"
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "elves"
           }
         ],
         "library": [
@@ -45,7 +86,6 @@
             "card": "Island"
           }
         ],
-        "manaPool": "GG",
         "name": "alice"
       },
       {
@@ -80,11 +120,39 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 611.2a, 603.7: Cycle of Life makes the creature just cast 0/1 until its controller's next upkeep, where it gets a +1/+1 counter",
+  "description": "CR 611.2a, 603.7: Cycle of Life makes the creature just cast 0/1 until its controller's next upkeep, where it gets a +1/+1 counter; a creature put onto the battlefield without being cast is not a legal target",
   "timeline": [
     {
       "do": {
         "Cast": {
+          "mana": [
+            "$sw",
+            "$i1",
+            "$i2",
+            "$i3",
+            null
+          ],
+          "object": "$zombify"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$f",
+            "$i4",
+            null
+          ],
           "object": "$bears"
         }
       },
@@ -100,8 +168,43 @@
     },
     {
       "do": {
+        "Cast": {
+          "mana": [
+            "$f2"
+          ],
+          "object": "$elves"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
         "Activate": {
-          "object": "$cycle"
+          "object": "$cycle",
+          "targets": [
+            "Hill Giant#2"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "object": "$cycle",
+          "targets": [
+            "Grizzly Bears"
+          ]
         }
       },
       "player": "alice",

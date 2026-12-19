@@ -70,9 +70,6 @@
                           }
                         },
                         {
-                          "type": "WasCastFrom"
-                        },
-                        {
                           "type": "EnteredThisTurn",
                           "value": {
                             "to": "Battlefield"

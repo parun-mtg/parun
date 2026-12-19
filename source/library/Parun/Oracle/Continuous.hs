@@ -473,7 +473,7 @@ static context attached enchants a =
 -- and can't be blocked except by creatures with flying." (Treetop Bracers),
 -- "Enchanted creature gets -1/-1 and can't block." (Crippling Blight), "can't
 -- attack" alike (Cagemail). The rest, and the wordings of the one read together. One granting keywords puts
--- them after the restriction (Whispersilk Cloak).
+-- them after the restriction (Whispersilk Cloak) or before it (Cloak of Invisibility).
 evasive :: Target.Context -> Maybe Text.Text -> [TargetSlot.TargetSlot] -> [StaticAbility.StaticAbility Ability] -> [CombatRestriction.CombatRestriction] -> ([StaticAbility.StaticAbility Ability], [CombatRestriction.CombatRestriction], [[Text.Text]])
 evasive context attached enchants statics rs =
   let alternatives = static context attached enchants
@@ -521,7 +521,7 @@ evasive' context attached enchants statics rs =
         restriction <- restrictions
         let before = Prose.sentence (Target.wording subject <> Text.pack " " <> verb <> Text.pack " and " <> restriction)
             after = Prose.sentence (Target.wording subject <> Text.pack " " <> restriction <> Text.pack " and " <> verb)
-        if any (Maybe.isJust . keywordOf) (StaticAbility.modifications s) then [after] else [before]
+        if any (Maybe.isJust . keywordOf) (StaticAbility.modifications s) then [after, before] else [before]
    in case ( do
                s <- statics
                r <- rs
