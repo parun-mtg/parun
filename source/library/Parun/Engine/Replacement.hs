@@ -194,6 +194,7 @@ import qualified Parun.Types.ReplacementProvenance as ReplacementProvenance
 import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
+import qualified Parun.Types.SacrificeExtent as SacrificeExtent
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
@@ -3388,7 +3389,8 @@ seeingEverything = mempty {records = records touchesEverything}
 -- Thunder-Thrash Elder beside a teammate's Frontier Mastodon), though one that
 -- can take a static ability's source adds to `Elsewhere` (CR 611.3a). Two members
 -- spending from one pool commute when one seat makes both choices
--- (Thunder-Thrash Elder beside Gorger Wurm); between two seats the first takes
+-- (Thunder-Thrash Elder beside Gorger Wurm), though not a sacrifice of
+-- "each" one, which is no choice (Sheltered Valley); between two seats the first takes
 -- its pick first from a pool both can spend from. What `first` adds to a pool
 -- `second` spends from is no candidate for it (CR 614.13a).
 entryConflicts :: (PlayerId.PlayerId, EntryAccess) -> (PlayerId.PlayerId, EntryAccess) -> Bool
@@ -3439,7 +3441,7 @@ entryAccess gs seat oid =
         EntryRewrite.ChoiceOfCounters choice -> countsFrom (Just (ChoiceOfCounters.from choice))
         EntryRewrite.EntersWith with -> countsFrom (EntersWith.counters with)
         EntryRewrite.UnderControlOf _ -> mempty
-        EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber criterion _ _ _ _) -> sacrificing criterion
+        EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber criterion _ _ _ extent) -> sacrificing criterion <> chosenBy extent
         EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ criterion PayToEnterBy.Sacrificing) -> sacrificing criterion
         -- Only the row's controller's own hand, so no other seat spends from it.
         EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ _ PayToEnterBy.MayDiscarding) -> (spending [InHands] [InGraveyards]) {shared = Set.empty}
@@ -3471,6 +3473,13 @@ entryAccess gs seat oid =
       reading pools = mempty {records = Set.fromList pools}
       spending from to = mempty {removes = Set.fromList from, adds = Set.fromList to, shared = Set.fromList from}
       sacrificing criterion = leaving InGraveyards (sacrificeCandidates (Just seat) Map.empty seat (Just oid) criterion gs)
+      -- CR 616.1: "each" chooses nothing, so its result records its
+      -- controller's battlefield, which a same-seat member spending first
+      -- changes and no later answer restores (Sheltered Valley beside
+      -- Scorched Ruins).
+      chosenBy extent = case extent of
+        SacrificeExtent.AnyNumber -> mempty
+        SacrificeExtent.EveryMatching -> mempty {ownRecords = Set.singleton OnBattlefield}
       -- The row's controller's own permanents leaving for `to`, taking any static
       -- abilities they had with them.
       leaving to candidates =
