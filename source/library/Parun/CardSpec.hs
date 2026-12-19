@@ -6374,7 +6374,7 @@ effectFilters effect = case effect of
   Effect.Convert ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Flip ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Meld (Meld.MkMeld ref card riders) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters Unframed riders) <> overFaces cardFilters card
-  Effect.PhaseOut (PhaseOut.MkPhaseOut ref _duration _slot _phasesIn phasingIn) -> frame SourceHostFramed (objectRefFilters ref <> unframed (Maybe.maybeToList phasingIn))
+  Effect.PhaseOut (PhaseOut.MkPhaseOut ref _duration _slot _phasesIn phasingIn) -> frame SourceHostFramed (objectRefFilters ref) <> unframed (Maybe.maybeToList phasingIn)
   Effect.AddPhases _ -> []
   Effect.AddStep _ -> []
   Effect.EndTurn -> []
