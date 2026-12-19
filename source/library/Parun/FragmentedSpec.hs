@@ -53,6 +53,7 @@ import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Fragmented as Fragmented
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -66,6 +67,7 @@ import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterLink as CounterLink
 import qualified Parun.Types.CounterLinked as CounterLinked
@@ -96,6 +98,7 @@ import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.StateDigest as StateDigest
+import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -184,6 +187,27 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
            in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.SpellCountered countering] gs2)
     Spec.assertEqWith s "CR 733.3 Summoning Trap reads the lap's countering" (lap (Just trap)) True
     Spec.assertEqWith s "CR 733.3 with no reader the lap's countering is unread" (lap Nothing) False
+
+  Spec.it s "an after-combat casting restriction reads the step beginnings a lap appends" $ do
+    influence <- S.printingOf s registry "Jabari's Influence"
+    -- alice is in her first combat's declare attackers step, and a lap ends
+    -- that combat and reaches a second one's (CR 500.8), declaring no
+    -- attackers: the same digest, but Jabari's Influence, in her hand, is
+    -- castable only after the lap (CR 506.8d). It asks the step beginnings the
+    -- lap appends, so the lap is read; without it, nothing reads them.
+    let began step = GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Combat step) S.alice)
+        board reader =
+          let gs = Setup.emptyGame S.bothPlayers
+              placed = maybe gs (\printing -> snd (S.addHandCard printing S.alice gs)) reader
+           in placed {GameState.turn = (GameState.turn (inMain placed)) {TurnRegisters.phase = Phase.Combat CombatStep.DeclareAttackers}}
+        first = S.withEvents (fmap began [CombatStep.BeginningOfCombat, CombatStep.DeclareAttackers])
+        second = S.withEvents (fmap began [CombatStep.BeginningOfCombat, CombatStep.DeclareAttackers, CombatStep.EndOfCombat, CombatStep.BeginningOfCombat, CombatStep.DeclareAttackers])
+        lap reader = Fragmented.lapIsRead (Fragmented.digest (first (board reader))) (second (board reader))
+    Spec.assertEqWith s "CR 733.3 the lap returns to the same digest" (Fragmented.digest (second (board (Just influence))) == Fragmented.digest (first (board (Just influence)))) True
+    Spec.assertEqWith s "CR 506.8d the first combat has not ended before the lap" (Turn.afterCombat (first (board (Just influence)))) False
+    Spec.assertEqWith s "CR 506.8d the first combat has ended after the lap" (Turn.afterCombat (second (board (Just influence)))) True
+    Spec.assertEqWith s "CR 733.3 Jabari's Influence reads the lap's step beginnings" (lap (Just influence)) True
+    Spec.assertEqWith s "CR 733.3 with no reader the lap's step beginnings are unread" (lap Nothing) False
 
   Spec.it s "the game's first object is the same state under a later id" $ do
     island <- S.printingOf s registry "Island"
