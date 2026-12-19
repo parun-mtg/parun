@@ -112,6 +112,7 @@ codec keywordCodec =
       Arm.payload "BeholdAndExile" (Filter.codec keywordCodec) CostComponent.BeholdAndExile (\x -> case x of CostComponent.BeholdAndExile y -> Just y; _ -> Nothing),
       Arm.payload "MoveTopOfLibrary" MoveTopOfLibrary.codec CostComponent.MoveTopOfLibrary (\x -> case x of CostComponent.MoveTopOfLibrary y -> Just y; _ -> Nothing),
       Arm.payload "RevealTopOfLibrary" Common.natural CostComponent.RevealTopOfLibrary (\x -> case x of CostComponent.RevealTopOfLibrary y -> Just y; _ -> Nothing),
+      Arm.nullary "DrawCard" CostComponent.DrawCard,
       Arm.nullary "RevealSecretChoice" CostComponent.RevealSecretChoice,
       Arm.payload "ChooseOpponent" Gift.codec CostComponent.ChooseOpponent (\x -> case x of CostComponent.ChooseOpponent y -> Just y; _ -> Nothing),
       Arm.payload "ChooseQuality" (chosenQuality keywordCodec) CostComponent.ChooseQuality (\x -> case x of CostComponent.ChooseQuality y -> Just y; _ -> Nothing),
@@ -168,6 +169,7 @@ tagOf x = case x of
   CostComponent.BeholdAndExile {} -> "BeholdAndExile"
   CostComponent.MoveTopOfLibrary {} -> "MoveTopOfLibrary"
   CostComponent.RevealTopOfLibrary {} -> "RevealTopOfLibrary"
+  CostComponent.DrawCard {} -> "DrawCard"
   CostComponent.RevealSecretChoice {} -> "RevealSecretChoice"
   CostComponent.ChooseOpponent {} -> "ChooseOpponent"
   CostComponent.ChooseQuality {} -> "ChooseQuality"

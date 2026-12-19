@@ -137,6 +137,7 @@ traverseAmount f component = case component of
   CostComponent.BeholdAndExile _ -> pure component
   CostComponent.MoveTopOfLibrary _ -> pure component
   CostComponent.RevealTopOfLibrary _ -> pure component
+  CostComponent.DrawCard -> pure component
   CostComponent.RevealSecretChoice -> pure component
 
 -- `traverseAmount` into an ObjectCount: Every names no amount to announce.

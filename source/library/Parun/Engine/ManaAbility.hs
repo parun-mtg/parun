@@ -266,6 +266,8 @@ costMovesLibraryCard component = case component of
   CostComponent.MoveTopOfLibrary _ -> True
   -- CR 701.20a shows the cards and CR 701.20b leaves them in the library.
   CostComponent.RevealTopOfLibrary _ -> False
+  -- CR 121.1 moves the top card out of the library into the hand.
+  CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
   -- CR 701.20b leaves the card in the hand.
   CostComponent.RevealThis -> False
@@ -367,6 +369,8 @@ costFillsGraveyard component = case component of
   -- These move no card.
   CostComponent.Unattach _ -> False
   CostComponent.RevealTopOfLibrary _ -> False
+  -- CR 121.1 puts the card into the hand.
+  CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
   CostComponent.RevealThis -> False
   CostComponent.RevealCardsFromHand _ -> False

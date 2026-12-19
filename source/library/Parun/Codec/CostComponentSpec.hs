@@ -502,6 +502,13 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       (CostComponent.RevealTopOfLibrary 2)
       " {\"type\":\"RevealTopOfLibrary\",\"value\":2} "
+  -- CR 121.1 as a cost, nullary: Psychic Vortex's "Draw a card".
+  Spec.it s "DrawCard" $
+    Common.assertCodec
+      s
+      codec
+      CostComponent.DrawCard
+      " {\"type\":\"DrawCard\"} "
   -- CR 702.174a as a cost: the gift whose promise it is -- Scrapshooter's.
   Spec.it s "ChooseOpponent" $
     Common.assertCodec

@@ -225,6 +225,7 @@ zoneOfComponent component = case component of
   -- is not in the library it mills.
   CostComponent.MoveTopOfLibrary _ -> Nothing
   CostComponent.RevealTopOfLibrary _ -> Nothing
+  CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.PayEnergy _ -> Nothing
   CostComponent.AddLoyaltyToThis _ -> Nothing

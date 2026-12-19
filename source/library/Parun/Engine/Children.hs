@@ -2339,6 +2339,7 @@ costComponentChildren c component = case component of
   CostComponent.BeholdAndExile criterion -> CostComponent.BeholdAndExile <$> costFilter c criterion
   CostComponent.MoveTopOfLibrary _ -> pure component
   CostComponent.RevealTopOfLibrary _ -> pure component
+  CostComponent.DrawCard -> pure component
   CostComponent.RevealSecretChoice -> pure component
   CostComponent.ChooseOpponent _ -> pure component
   -- Unprinted: a listed subtype, which a cost has no visitor for.

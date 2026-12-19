@@ -183,6 +183,7 @@ import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeGainCost as LifeGainCost
+import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.Mana as Mana.Type
@@ -2633,6 +2634,7 @@ componentDemandGrowsWith slot component =
         CostComponent.BeholdAndExile _ -> False
         CostComponent.MoveTopOfLibrary _ -> False
         CostComponent.RevealTopOfLibrary _ -> False
+        CostComponent.DrawCard -> False
         CostComponent.RevealSecretChoice -> False
 
 -- CR 101.1: the ceiling this face's own words put on CR 601.2b's announced X --
@@ -2980,6 +2982,7 @@ causedActOf component = case component of
   CostComponent.BeholdAndExile _ -> Nothing
   CostComponent.MoveTopOfLibrary _ -> Nothing
   CostComponent.RevealTopOfLibrary _ -> Nothing
+  CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersGainLife _ -> Nothing
@@ -3102,6 +3105,7 @@ componentStatesHiddenQuality component = case component of
   -- zone", and this component can never state one, having no Filter at all.
   CostComponent.MoveTopOfLibrary _ -> False
   CostComponent.RevealTopOfLibrary _ -> False
+  CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
 
 -- CR 701.9a's discards of a DiscardCards cost, as ONE event group, binding
@@ -4183,6 +4187,7 @@ claimOfGiven board slots pid oid component gs =
           claim (ClaimAxis.Removal Zone.Library) (Set.fromList (Game.zoneMembers Zone.Library pid gs)) (MoveTopOfLibrary.count move)
         -- CR 701.20b removes nothing: the cards stay where they were.
         CostComponent.RevealTopOfLibrary _ -> Nothing
+        CostComponent.DrawCard -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
         -- CR 107.5: {T} spends exactly the untapped-ness the TapPermanents arm below
         -- claims, so it is the same axis, on a pool of one.
@@ -4337,8 +4342,15 @@ jointlyPayable :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Pla
 jointlyPayable slots pid oid components gs = jointlyPayableGiven (Snapshot.onDemand gs) slots pid oid components gs
 
 -- The same question read off a snapshot of `gs` the caller already took.
+--
+-- The draws are weighed together too: CR 121.2b's limit applies to individual
+-- draws, and CR 601.2h allows no partial payment, so a player who may draw one
+-- more card this turn can't pay Psychic Vortex's upkeep for two age counters.
 jointlyPayableGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> Bool
-jointlyPayableGiven board slots pid oid components gs = Claim.satisfiable (claimsOfGiven board slots pid oid components gs)
+jointlyPayableGiven board slots pid oid components gs =
+  let draws = Natural.length (filter (== CostComponent.DrawCard) components)
+   in Claim.satisfiable (claimsOfGiven board slots pid oid components gs)
+        && (draws == 0 || not (PlayerEffect.prohibitsMore LimitedAct.Draw draws pid gs))
 
 -- Everything these components will spend out of a pool of objects, on whichever
 -- axis each spends it (Parun.Types.ClaimAxis) -- what `jointlyPayable` asks
@@ -4801,6 +4813,7 @@ uncountedCeiling pid oid claims gs component =
         -- Counted by `objectCeiling` too, the library being this claim's pool.
         CostComponent.MoveTopOfLibrary _ -> Nothing
         CostComponent.RevealTopOfLibrary _ -> Nothing
+        CostComponent.DrawCard -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
         -- Counted by `lifeCeiling`, CR 119.4.
         CostComponent.PayLife _ -> Nothing
@@ -5113,6 +5126,7 @@ drawsOnCards component = case component of
   CostComponent.BeholdAndExile _ -> True
   CostComponent.MoveTopOfLibrary _ -> True
   CostComponent.RevealTopOfLibrary _ -> True
+  CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersGainLife _ -> False
@@ -5296,6 +5310,7 @@ costReadsGraveyard component = case component of
   CostComponent.PutCardFromHandOntoBattlefield _ -> False
   CostComponent.Unattach _ -> False
   CostComponent.RevealTopOfLibrary _ -> False
+  CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
   CostComponent.RevealThis -> False
   CostComponent.RevealCardsFromHand _ -> False
@@ -5480,6 +5495,7 @@ targetComputed component = case component of
   CostComponent.BeholdAndExile _ -> False
   CostComponent.MoveTopOfLibrary _ -> False
   CostComponent.RevealTopOfLibrary _ -> False
+  CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersGainLife _ -> False
@@ -5547,6 +5563,7 @@ announcedRecord component = case component of
   CostComponent.BeholdAndExile _ -> Nothing
   CostComponent.MoveTopOfLibrary _ -> Nothing
   CostComponent.RevealTopOfLibrary _ -> Nothing
+  CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersGainLife _ -> Nothing
@@ -5630,6 +5647,7 @@ lifeOwedByComponent pid gs component = case component of
   CostComponent.BeholdAndExile _ -> 0
   CostComponent.MoveTopOfLibrary _ -> 0
   CostComponent.RevealTopOfLibrary _ -> 0
+  CostComponent.DrawCard -> 0
   CostComponent.RevealSecretChoice -> 0
 
 -- CR 107.14's payments a cost owes outside its mana part, added up --
@@ -5694,6 +5712,7 @@ energyOwedByComponent component = case component of
   CostComponent.BeholdAndExile _ -> 0
   CostComponent.MoveTopOfLibrary _ -> 0
   CostComponent.RevealTopOfLibrary _ -> 0
+  CostComponent.DrawCard -> 0
   CostComponent.RevealSecretChoice -> 0
 
 -- The counters a cost takes OFF the object it is on, added up per kind --
@@ -5775,6 +5794,7 @@ countersOwedByComponent component = case component of
   CostComponent.BeholdAndExile _ -> []
   CostComponent.MoveTopOfLibrary _ -> []
   CostComponent.RevealTopOfLibrary _ -> []
+  CostComponent.DrawCard -> []
   CostComponent.RevealSecretChoice -> []
 
 -- CR 118.3 for ONE component. `slots` is what CR 601.2c has bound, or would bind
@@ -6176,6 +6196,10 @@ canPayComponentGiven board slots pid oid component gs = case component of
   CostComponent.MoveTopOfLibrary move -> Natural.length (Game.zoneMembers Zone.Library pid gs) >= MoveTopOfLibrary.count move
   -- CR 118.3: there must be that many cards to show.
   CostComponent.RevealTopOfLibrary n -> Natural.length (Game.zoneMembers Zone.Library pid gs) >= n
+  -- CR 121.3: a draw from an empty library is still a draw the payer may choose,
+  -- unless an effect says they can't draw (CR 121.2b's limit, counted across the
+  -- whole cost by `jointlyPayableGiven`).
+  CostComponent.DrawCard -> not (PlayerEffect.prohibitsDrawing pid gs)
   -- The card's ruling: only the player who secretly chose can reveal the
   -- choice, so a new controller can't pay, nor anyone where none was made.
   CostComponent.RevealSecretChoice -> Maybe.isJust (secretChoiceOf pid oid gs)
@@ -6451,6 +6475,7 @@ criteriaOf component = case component of
   CostComponent.MoveThisFrom _ -> []
   CostComponent.MoveTopOfLibrary _ -> []
   CostComponent.RevealTopOfLibrary _ -> []
+  CostComponent.DrawCard -> []
   CostComponent.RevealSecretChoice -> []
 
 -- CR 734.1: put back what an action the player could not legally complete did.
@@ -6919,13 +6944,17 @@ substitutesOfferedReading slots substituting pid oid cost gs = case Cost.mana co
 -- disqualifies an ACTIVATED ability whose cost or effect moves a card to or from
 -- a library (Parun.Engine.ManaAbility.costMovesLibraryCard is the cost half), but
 -- a triggered mana ability may draw, and `reverseIllegal` leaves a window that
--- moved one standing. The components can -- MoveTopOfLibrary is the one that
--- does -- but CR 601.2h pays those in a SECOND pass (paidInSecondPass below),
--- and `payComponent` refuses a MoveTopOfLibrary only short of cards, which the gate
--- measured and the window cannot change, so no failure can follow one within
--- this payment. A random discard shares that pass and a window can empty its
--- hand, but no printing holds both (AtomicCards' "at random" costs, 2026-11-04;
--- a cost discarding at random and milling would refute this).
+-- moved one standing. The components can -- MoveTopOfLibrary and DrawCard are
+-- the ones that do. CR 601.2h pays a MoveTopOfLibrary in a SECOND pass
+-- (paidInSecondPass below), and `payComponent` refuses one only short of cards,
+-- which the gate measured and the window cannot change, so no failure can follow
+-- one within this payment. A random discard shares that pass and a window can
+-- empty its hand, but no printing holds both (AtomicCards' "at random" costs,
+-- 2026-11-04; a cost discarding at random and milling would refute this). A
+-- DrawCard is paid in the first pass, refused only under a draw prohibition the
+-- gate measured over the whole cost, and no printing pays one beside mana, so no
+-- window opens ahead of it (AtomicCards' costs drawing a card, 2026-12-18: Psychic Vortex
+-- alone; a mana cost beside "draw a card" would refute this).
 --
 -- Rule 734.1's SHUFFLE and REVEAL clauses, which CR 605.1a does NOT exclude --
 -- Parun.Engine.ManaAbility.movesLibraryCard answers False of Effect.Shuffle and
@@ -7072,9 +7101,10 @@ payReadingThen slots perform began moment subject spending pid oid cost = fmap (
 -- The cost's own components and the substitutes (split again by `convokes`) go
 -- through payComponents SEPARATELY, so each group makes CR 601.2h's
 -- two passes of its own. That is not the rule: CR 601.2h wants ONE first pass
--- over everything that moves no card out of a library, then one second pass over
--- the rest -- so a cost carrying a MoveTopOfLibrary component of its own would have it
--- paid before the substitutes' first pass, which inverts the rule's order.
+-- over everything that moves no card from a library to a public zone, then one
+-- second pass over the rest -- so a cost carrying a MoveTopOfLibrary component
+-- of its own would have it paid before the substitutes' first pass, which
+-- inverts the rule's order.
 -- Nothing in `data/cards/` observes it, which is why no issue is filed: no
 -- printing there that states convoke, delve or improvise carries a cost
 -- component at all (checked 2026-09-13), and one that did would refute this.
@@ -7576,6 +7606,9 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.MoveTopOfLibrary _ -> True
   -- CR 701.20a shows the cards and CR 701.20b moves none, so the first pass holds it.
   CostComponent.RevealTopOfLibrary _ -> False
+  -- CR 121.1 moves the card into the hand, a hidden zone (CR 400.2), so the
+  -- first pass holds it.
+  CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
   CostComponent.RevealThis -> False
   -- CR 601.2h's RANDOM half reaches a discard only at random; Parun.CostSpec's
@@ -7781,6 +7814,7 @@ sourceOnly component = case component of
   CostComponent.PayManaCostOf _ -> Nothing
   CostComponent.MoveTopOfLibrary _ -> Nothing
   CostComponent.RevealTopOfLibrary _ -> Nothing
+  CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Just False -- the source alone, left where it is
   CostComponent.PayLife _ -> Nothing
   CostComponent.PayComputedLife _ -> Nothing
@@ -7897,6 +7931,9 @@ orderSensitive component = case component of
   CostComponent.MoveTopOfLibrary _ -> True
   -- CR 701.20b leaves the cards where they were, so no other part's pool changes.
   CostComponent.RevealTopOfLibrary _ -> False
+  -- CR 121.1 takes the top card out of the library and puts it in the hand,
+  -- both pools another part could spend.
+  CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
   CostComponent.PayLife _ -> False
   CostComponent.PayComputedLife _ -> False
@@ -9036,6 +9073,13 @@ payPayable perform moment paidFor slots pid oid component = case component of
         let cards = List.genericTake (MoveTopOfLibrary.count move) (Game.cardsIn Zone.Library pid gs)
         Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\card -> (card, MoveTopOfLibrary.destination move)) cards))
         pure bindsNothing
+  -- CR 121.1 through the one draw funnel, so replacement effects and draw
+  -- triggers see it. Paid even where a replacement takes the draw (Psychic
+  -- Vortex's ruling of 2008-04-01), and an empty library's draw loses only
+  -- by CR 704.5b. Binds no slot: no card that prints this reads back the card.
+  CostComponent.DrawCard -> do
+    Event.drawCard (ManaAbilityPerformer.settle perform) pid
+    pure bindsNothing
   -- CR 701.20a: one Revealed per card, top first. Binds no slot: no card that
   -- prints this reads back what it showed.
   CostComponent.RevealTopOfLibrary n -> do
