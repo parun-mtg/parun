@@ -126,6 +126,14 @@ cost self named c = do
           (front, _ : other : back) <- [splitAt i components]
           Just rest <- [Text.stripPrefix (Text.pack "Sacrifice ") other]
           pure (front <> [Text.pack "Sacrifice " <> self <> Text.pack " and " <> rest] <> back)
+        -- Free: two sacrifices side by side join as one, "Sacrifice a creature
+        -- and a Swamp" (Viscerid Drone).
+        <> do
+          (i, (CostComponent.Sacrifice _, CostComponent.Sacrifice _)) <- zip [0 :: Int ..] (zip (Cost.components c) (drop 1 (Cost.components c)))
+          Monad.guard (length components == length (Cost.components c))
+          (front, first : second : back) <- [splitAt i components]
+          Just rest <- [Text.stripPrefix (Text.pack "Sacrifice ") second]
+          pure (front <> [first <> Text.pack " and " <> rest] <> back)
         -- Free: the source sacrificed or exiled last joins a component doing
         -- the same, "Sacrifice two lands and this artifact" (Sandstone
         -- Deadfall), "Exile two cards from your graveyard and this creature"
