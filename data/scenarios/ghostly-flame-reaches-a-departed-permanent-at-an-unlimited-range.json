@@ -1,0 +1,85 @@
+{
+  "board": {
+    "active": "carol",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ghostly Flame"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Mogg Fanatic",
+            "label": "fanatic",
+            "ready": true
+          }
+        ],
+        "name": "carol"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Sphere of Law"
+          }
+        ],
+        "name": "dave"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Ghostly Flame reaches a departed permanent at an unlimited range",
+  "note": "The out-of-range twin's board with no range of influence: alice's Ghostly Flame makes carol's departed Mogg Fanatic's damage colourless, so dave's Sphere of Law prevents none of it.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$fanatic",
+          "targets": [
+            "$dave"
+          ]
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Mogg Fanatic",
+          "count": 1,
+          "player": "carol",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "dave"
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

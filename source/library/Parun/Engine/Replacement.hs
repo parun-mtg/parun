@@ -1931,7 +1931,7 @@ damageSourceView viewOf gs de =
       view = Maybe.fromMaybe (viewOf oid) (Projection.viewWithLastKnownAnywhere gs oid)
       zoned = Count.lastZoned gs oid view
       colors = case Game.lastKnownOf oid gs of
-        Just _ -> Projection.departedDamageColors gs zoned
+        Just _ -> Projection.departedDamageColors gs oid zoned
         Nothing -> Maybe.fromMaybe (Filter.colors zoned) (Filter.damageColors zoned)
    in zoned {Filter.colors = colors}
 

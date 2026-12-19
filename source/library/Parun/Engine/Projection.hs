@@ -1820,20 +1820,25 @@ viewWithLastKnownAnywhere gs = Count.orLastKnown (fullView gs) gs
 -- and ghostly-flame-arriving-after-a-red-permanent-departs-makes-its-damage-colorless.json.
 --
 -- Each arm reads the record as affectsFramed reads a live object, CR 801.10's
--- range aside. Unprinted: only Ghostly Flame writes an AsDamageSource change,
--- under MatchingAnywhere; an nth-cast clause on one admits nothing here.
-departedDamageColors :: GameState.GameState -> Filter.View -> Set.Set Color.Color
-departedDamageColors gs record =
-  let admits c = Filter.matches (affectedContext (fullView gs) (gSource c) (View.controllerOf (gSource c) gs) gs) record
+-- range included, judged by the controller the record had (CR 113.7a); proved
+-- by data/scenarios/ghostly-flame-does-not-reach-a-departed-permanent-outside-its-controllers-range.json
+-- and ghostly-flame-reaches-a-departed-permanent-inside-its-controllers-range.json.
+-- Unprinted: only Ghostly Flame writes an AsDamageSource change, under
+-- MatchingAnywhere; an nth-cast clause on one admits nothing here.
+departedDamageColors :: GameState.GameState -> ObjectId.ObjectId -> Filter.View -> Set.Set Color.Color
+departedDamageColors gs oid record =
+  let ctrl o = if o == oid then Filter.controller record else View.controllerOf o gs
+      admits c = Filter.matches (affectedContext (fullView gs) (gSource c) (View.controllerOf (gSource c) gs) gs) record
       onBattlefield = Filter.zone record == Just Zone.Battlefield
-      admitted c = case gAffected c of
-        Affected.TheseObjects s -> any (\oid -> Set.member oid s) (Filter.identity record)
-        Affected.Attached -> False
-        Affected.Matching f -> onBattlefield && admits c f
-        Affected.MatchingAnywhere f -> admits c f
-        Affected.MatchingOffBattlefield f onlyNth -> not onBattlefield && Maybe.isNothing onlyNth && admits c f
-        Affected.AttachedPlayerControls _ -> False
-        Affected.PlayedThisWay _ -> False
+      admitted c =
+        View.inSourceRangeUnder ctrl (gSource c) oid gs && case gAffected c of
+          Affected.TheseObjects s -> Set.member oid s
+          Affected.Attached -> False
+          Affected.Matching f -> onBattlefield && admits c f
+          Affected.MatchingAnywhere f -> admits c f
+          Affected.MatchingOffBattlefield f onlyNth -> not onBattlefield && Maybe.isNothing onlyNth && admits c f
+          Affected.AttachedPlayerControls _ -> False
+          Affected.PlayedThisWay _ -> False
       step cs c = case gModification c of
         Modification.Colors ColorScope.AsDamageSource mode new | admitted c -> withColors mode new cs
         _ -> cs
