@@ -226,6 +226,9 @@ import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Scope as Scope
+import qualified Parun.Types.Search as Search
+import qualified Parun.Types.SearchDestination as SearchDestination
+import qualified Parun.Types.SearchPortion as SearchPortion
 import qualified Parun.Types.SlotArity as SlotArity
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
@@ -2430,6 +2433,9 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         tapGhost = Effect.Tap (Tap.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "ghost"))))
         -- CR 601.2b's announced value, read as a slot rather than as Quantity.X.
         drawX = Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.InSlot Binding.variableX) Nothing Nothing)
+        -- CR 700.3c: a search over a pile the ability never binds (Phyrexian
+        -- Portal's portion), its slot read through Resolve.slotsOf.
+        searchGhostPile = Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = Filter.Type.And [], Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.Hand, Search.counters = Map.empty, Search.under = Nothing, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.portion = Just (SearchPortion.Among (SlotName.MkSlotName (Text.pack "ghost"))), Search.selection = CardSelection.ByChoice, Search.total = Nothing}
     Spec.assertBool
       s
       (not (activatedAbilityOffends (CardSpec.oneEffectActivated free youDiscards)))
@@ -2450,6 +2456,10 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       (activatedAbilityOffends (CardSpec.oneEffectActivated free tapGhost))
       "and so is an ordinary slot the ability never declares"
+    Spec.assertBool
+      s
+      (activatedAbilityOffends (CardSpec.oneEffectActivated free searchGhostPile))
+      "and so is a pile a search is printed over"
     Spec.assertBool
       s
       (not (activatedAbilityOffends (CardSpec.oneEffectActivated free tapSelf)))

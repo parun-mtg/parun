@@ -1859,7 +1859,7 @@ cycling cost searchFor =
                 Search.differentIn = Set.empty,
                 Search.exactly = False,
                 Search.andOr = False,
-                Search.top = Nothing,
+                Search.portion = Nothing,
                 Search.selection = CardSelection.ByChoice,
                 Search.total = Nothing
               }
@@ -2061,7 +2061,7 @@ searchForSameManaValue cost filter_ destination =
               Search.differentIn = Set.empty,
               Search.exactly = False,
               Search.andOr = False,
-              Search.top = Nothing,
+              Search.portion = Nothing,
               Search.selection = CardSelection.ByChoice,
               Search.total = Nothing
             }
@@ -8156,7 +8156,7 @@ partnerWith name =
               Search.differentIn = Set.empty,
               Search.exactly = False,
               Search.andOr = False,
-              Search.top = Nothing,
+              Search.portion = Nothing,
               Search.selection = CardSelection.ByChoice,
               Search.total = Nothing
             }

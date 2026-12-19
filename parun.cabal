@@ -1910,6 +1910,8 @@ library
     Parun.Codec.Search
     Parun.Codec.SearchDestination
     Parun.Codec.SearchDestinationSpec
+    Parun.Codec.SearchPortion
+    Parun.Codec.SearchPortionSpec
     Parun.Codec.SearchSpec
     Parun.Codec.Seat
     Parun.Codec.SeatSpec
@@ -3789,6 +3791,7 @@ library
     Parun.Types.SearchDestination
     Parun.Types.SearchMethod
     Parun.Types.SearchPlace
+    Parun.Types.SearchPortion
     Parun.Types.Seat
     Parun.Types.SeatView
     Parun.Types.SecretChoice

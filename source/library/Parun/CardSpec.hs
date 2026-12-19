@@ -6125,12 +6125,12 @@ effectFilters effect = case effect of
   -- THE one search-framed position. CR 701.3a from the candidate's side:
   -- Auratouched Mage's "an Aura card that could enchant it", where the host is
   -- fixed for the whole evaluation and the Aura varies per candidate.
-  Effect.Search (Search.MkSearch _ _ _ _ _ f descriptions _ _ counters _ _ _ _ _ _ _ _ top _ total) ->
+  Effect.Search (Search.MkSearch _ _ _ _ _ f descriptions _ _ counters _ _ _ _ _ _ _ _ portion _ total) ->
     searchFramed (f : Foldable.toList descriptions)
       -- The entry counters' kinds and counts, riderFilters' first two halves.
       <> concatMap counterKindFilters (Map.keys counters)
       <> concatMap quantityFilters (Map.elems counters)
-      <> foldMap quantityFilters top
+      <> concatMap quantityFilters (Resolve.searchPortionQuantities portion)
       <> concatMap quantityFilters (Resolve.totalCapQuantities total)
   Effect.ExileAllGraveyards -> []
   Effect.Proliferate _ -> []

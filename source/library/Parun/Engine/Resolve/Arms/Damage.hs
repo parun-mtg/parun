@@ -154,6 +154,7 @@ import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchPlace as SearchPlace
+import qualified Parun.Types.SearchPortion as SearchPortion
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.SlotName as SlotName
@@ -799,7 +800,7 @@ moveMana settle resolving source controller legal (MoveMana.MkMoveMana fromRef t
   Monad.forM_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot lost)
 
 search :: Settle.Settle -> (Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Search.Search -> Game.Type.Game ()
-search settle performManaAbility runSubgame resolving source controller legal (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr top selection total) =
+search settle performManaAbility runSubgame resolving source controller legal (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr printedPortion selection total) =
   -- CR 701.23a: match each candidate through its own CR 613 projection --
   -- rule 613.1 names no zone, so a card in any of the searched zones is folded
   -- exactly as a permanent is, and CR 208.2a's characteristic-defining power
@@ -946,12 +947,21 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             -- by what the searched zones hold, which is CR 701.23a's "all cards
             -- in that zone".
             cap = fmap evaluateCap quantity
-            -- Search.top: how many of the library's top cards the card itself
-            -- names (Assemble the Team), read once on the same board (CR
-            -- 608.2h). It narrows the look and nothing else:
+            -- Search.portion: the cards of the library the card itself names,
+            -- a top count (Assemble the Team) read once on the same board (CR
+            -- 608.2h), or the library cards a slot names (Phyrexian Portal's
+            -- pile). It narrows the look and nothing else:
             -- docs/decisions/whether-a-search-printed-over-a-portion-of-a-library-searches-that-library.md.
-            -- The scenarios assemble-the-team-* are the proof.
-            printedTop = fmap evaluateCap top
+            -- The scenarios assemble-the-team-* and phyrexian-portal-* are the
+            -- proof.
+            printedTop = case printedPortion of
+              Just (SearchPortion.Top count) -> Just (evaluateCap count)
+              Just (SearchPortion.Among _) -> Nothing
+              Nothing -> Nothing
+            printedAmong g = case printedPortion of
+              Just (SearchPortion.Among slot) -> Just (Map.findWithDefault Set.empty slot (Filter.slotObjects (searchContext g)))
+              Just (SearchPortion.Top _) -> Nothing
+              Nothing -> Nothing
             -- CR 608.2h: what a found card enters with (Search.counters, CR
             -- 122.6) is determined once, on the board the cap reads.
             entering = Common.freezeCounters (Slots.effectViewOf resolving source legal gs0) (Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)) gs0 resolving source counters
@@ -991,12 +1001,15 @@ search settle performManaAbility runSubgame resolving source controller legal (S
           -- narrowed, and the shuffle below is still of all of it. The
           -- scenarios aven-mindcensor-* are the proof.
           --
-          -- A printed portion (Search.top) is a second source for the same
-          -- cards, and the lesser of the two is searched:
+          -- A printed portion (Search.portion) is a second source for the
+          -- same cards, and only the cards both reach are searched -- the
+          -- lesser of two tops:
           -- docs/decisions/what-a-replaced-search-leaves-of-a-search-printed-over-a-portion.md.
           portion <- State.gets $ \g ->
-            let counts = Maybe.maybeToList printedTop <> Maybe.maybeToList (PlayerEffect.searchPortion searcher g)
-             in if null counts then Nothing else Just (Set.fromList (List.genericTake (minimum counts) (Game.zoneMembers Zone.Library owner g)))
+            let library = Game.zoneMembers Zone.Library owner g
+                topOf n = Set.fromList (List.genericTake n library)
+                parts = fmap topOf (Maybe.maybeToList printedTop <> Maybe.maybeToList (PlayerEffect.searchPortion searcher g)) <> fmap (Set.intersection (Set.fromList library)) (Maybe.maybeToList (printedAmong g))
+             in if null parts then Nothing else Just (List.foldl1' Set.intersection parts)
           let inPortion zone oid = zone /= Zone.Library || maybe True (Set.member oid) portion
           -- The printed "and/or": the searcher picks which of the zones the
           -- card names to look through -- Delivery Moogle's "your library
