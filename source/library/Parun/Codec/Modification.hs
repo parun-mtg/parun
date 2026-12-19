@@ -24,6 +24,7 @@ import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator
 import qualified Parun.Codec.KeywordFamily as KeywordFamily
 import qualified Parun.Codec.LentKeyword as LentKeyword
+import qualified Parun.Codec.LethalDamage as LethalDamage
 import qualified Parun.Codec.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Codec.NameInsertion as NameInsertion
 import qualified Parun.Codec.PlayerId as PlayerId
@@ -147,7 +148,7 @@ codec abilityCodec =
           Arm.payload "TapsCounting" tapsCounting (uncurry Modification.TapsCounting) (\x -> case x of Modification.TapsCounting k n -> Just (k, n); _ -> Nothing),
           Arm.payload "Intensify" Quantity.codec Modification.Intensify (\x -> case x of Modification.Intensify y -> Just y; _ -> Nothing),
           Arm.nullary "LoyaltyIsToughness" Modification.LoyaltyIsToughness,
-          Arm.nullary "LethalDamageByPower" Modification.LethalDamageByPower,
+          Arm.payload "LethalDamage" LethalDamage.codec Modification.LethalDamage (\x -> case x of Modification.LethalDamage y -> Just y; _ -> Nothing),
           Arm.optionalPayload "Goaded" PlayerId.codec Modification.Goaded (\x -> case x of Modification.Goaded y -> Just y; _ -> Nothing)
         ]
 
@@ -201,5 +202,5 @@ tagOf x = case x of
   Modification.TapsCounting {} -> "TapsCounting"
   Modification.Intensify {} -> "Intensify"
   Modification.LoyaltyIsToughness {} -> "LoyaltyIsToughness"
-  Modification.LethalDamageByPower {} -> "LethalDamageByPower"
+  Modification.LethalDamage {} -> "LethalDamage"
   Modification.Goaded {} -> "Goaded"

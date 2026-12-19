@@ -34,6 +34,7 @@ import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator
 import qualified Parun.Codec.LentKeyword as LentKeyword
+import qualified Parun.Codec.LethalDamage as LethalDamage
 import qualified Parun.Codec.Loyalty as Loyalty
 import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.Modal as Modal
@@ -108,7 +109,7 @@ codec = Fields.object $ do
   goadedBy <- Fields.defaulted "goadedBy" Set.empty (Common.set PlayerId.codec) PC.goadedBy
   tapCounts <- Fields.defaulted "tapCounts" Map.empty (Common.keyedList (Common.keyValue TapKeyword.codec (Common.list (Common.keyValue (Filter.codec Keyword.codec) TapCount.codec)))) PC.tapCounts
   loyaltyIsToughness <- Fields.defaulted "loyaltyIsToughness" False Common.boolean PC.loyaltyIsToughness
-  lethalDamageByPower <- Fields.defaulted "lethalDamageByPower" False Common.boolean PC.lethalDamageByPower
+  lethalDamage <- Fields.defaulted "lethalDamage" Set.empty (Common.set LethalDamage.codec) PC.lethalDamage
   additionalCosts <- Fields.defaulted "additionalCosts" [] (Common.list (CostComponent.codec Keyword.codec)) PC.additionalCosts
   additionalCostChoices <- Fields.defaulted "additionalCostChoices" [] (Common.list CostChoice.codec) PC.additionalCostChoices
   alternativeCosts <- Fields.defaulted "alternativeCosts" [] (Common.list AlternativeCost.codec) PC.alternativeCosts
@@ -175,7 +176,7 @@ codec = Fields.object $ do
         PC.goadedBy = goadedBy,
         PC.tapCounts = tapCounts,
         PC.loyaltyIsToughness = loyaltyIsToughness,
-        PC.lethalDamageByPower = lethalDamageByPower,
+        PC.lethalDamage = lethalDamage,
         PC.additionalCosts = additionalCosts,
         PC.additionalCostChoices = additionalCostChoices,
         PC.alternativeCosts = alternativeCosts,

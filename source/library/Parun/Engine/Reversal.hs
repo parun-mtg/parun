@@ -578,6 +578,7 @@ objectWith before entry between closed =
         revealed <- field Object.revealed
         exposed <- field Object.exposed
         damage <- field Object.damage
+        damageBySource <- field Object.damageBySource
         sickness <- field Object.sickness
         controlClock <- field Object.controlClock
         bindings <- field Object.bindings
@@ -660,6 +661,7 @@ objectWith before entry between closed =
               Object.revealed = revealed,
               Object.exposed = exposed,
               Object.damage = damage,
+              Object.damageBySource = damageBySource,
               Object.sickness = sickness,
               Object.controlClock = controlClock,
               Object.bindings = bindings,

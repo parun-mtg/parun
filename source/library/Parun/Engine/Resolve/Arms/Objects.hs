@@ -1004,6 +1004,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                         Object.enteredUnder = Just copier,
                         Object.timestamp = ts,
                         Object.damage = 0,
+                        Object.damageBySource = Map.empty,
                         Object.counters = Map.empty,
                         Object.counterTimestamps = Map.empty,
                         Object.designations = Set.empty,

@@ -2233,7 +2233,7 @@ noCharacteristics =
       PC.goadedBy = Set.empty,
       PC.tapCounts = Map.empty,
       PC.loyaltyIsToughness = False,
-      PC.lethalDamageByPower = False,
+      PC.lethalDamage = Set.empty,
       -- CR 601.2b / 601.2f: no card, so no printed costs either.
       PC.additionalCosts = [],
       PC.additionalCostChoices = [],
@@ -2447,7 +2447,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.goadedBy = Set.empty,
               PC.tapCounts = Map.empty,
               PC.loyaltyIsToughness = False,
-              PC.lethalDamageByPower = False,
+              PC.lethalDamage = Set.empty,
               -- CR 707.2: the cast-time costs printed in the rules text, copiable
               -- with it, so a card carrying a copy stamp or a conjured
               -- duplicate's values is cast with them (Game.castingFaceOf).

@@ -185,12 +185,16 @@ data Object = MkObject
     -- Per-incarnation: reset by newIncarnation (CR 400.7), the new object's id
     -- having reached no one.
     exposed :: Bool,
-    -- | CR 120.3e: damage dealt to a creature is MARKED on it. A count and not a
-    -- list of tagged units, every damage rider being consumed at deal time and CR
-    -- 704.5g reading only the total. Removed at cleanup (CR 514.2), by a
+    -- | CR 120.3e: damage dealt to a creature is MARKED on it: the total, which
+    -- CR 704.5g reads, every damage rider being consumed at deal time. Removed
+    -- with damageBySource (removeDamage) at cleanup (CR 514.2), by a
     -- regeneration (CR 701.19a) and by a heal (CR 701.69a), and
     -- per-incarnation: reset by newIncarnation.
     damage :: Natural.Natural,
+    -- | CR 120.3e: the marked damage by the source that dealt it, which
+    -- LethalDamage.DealtByOneSource reads (Ogre Enforcer). Sums to at most
+    -- damage: a scenario's placed damage has no source.
+    damageBySource :: Map.Map ObjectId.ObjectId Natural.Natural,
     -- | CR 302.6, carrying WHICH player the permanent settled under -- the rule's
     -- subject is a player, not the object. Per-incarnation state: reset by
     -- newIncarnation. Not purely stored: Engine.checkControlContinuity drops the
@@ -1101,6 +1105,7 @@ new o s z t =
       revealed = Set.empty,
       exposed = False,
       damage = 0,
+      damageBySource = Map.empty,
       sickness = Sickness.Sick,
       -- CR 702.30a read straight: the object that comes back came under its
       -- controller's control on that move, so the clock starts over.
@@ -1224,6 +1229,10 @@ new o s z t =
 -- is battlefield-gated.
 newSettled :: PlayerId.PlayerId -> Source.Source -> Zone.Zone -> Timestamp.Timestamp -> Object
 newSettled o s z t = (new o s z t) {sickness = Sickness.Settled o}
+
+-- | CR 514.2 / 701.19a / 701.69a: the object with no damage marked on it.
+removeDamage :: Object -> Object
+removeDamage object = object {damage = 0, damageBySource = Map.empty}
 
 -- | CR 400.7: "an object that moves from one zone to another becomes a new
 -- object with no memory of, or relation to, its previous existence" -- the

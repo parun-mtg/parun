@@ -1232,6 +1232,8 @@ library
     Parun.Codec.LentCards
     Parun.Codec.LentKeyword
     Parun.Codec.LentKeywordSpec
+    Parun.Codec.LethalDamage
+    Parun.Codec.LethalDamageSpec
     Parun.Codec.LetterCount
     Parun.Codec.LibraryDeparture
     Parun.Codec.LibraryDepartureSpec
@@ -3372,6 +3374,7 @@ library
     Parun.Types.LegalityTable
     Parun.Types.LentCards
     Parun.Types.LentKeyword
+    Parun.Types.LethalDamage
     Parun.Types.LetterCount
     Parun.Types.LibraryDeparture
     Parun.Types.LibraryDepth

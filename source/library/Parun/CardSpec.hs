@@ -4505,7 +4505,7 @@ modificationFilters amounts modification = case modification of
   Modification.AssignCombatDamage _ -> []
   Modification.GrantsController _ -> []
   Modification.LoyaltyIsToughness -> []
-  Modification.LethalDamageByPower -> []
+  Modification.LethalDamage _ -> []
   Modification.Goaded _ -> []
   -- The permanent each keyword's cost sits on, card text like any other.
   Modification.TapsCounting keywords _ -> unframed (Map.elems keywords)

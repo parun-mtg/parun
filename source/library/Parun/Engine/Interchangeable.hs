@@ -991,7 +991,8 @@ attackedLastTurnNames oid entry = case entry of
 
 -- Whether any OTHER object names this one: an Aura or Equipment attached to it,
 -- which Object.attachedTo stores on the rider rather than on the host, an emblem
--- it created (CR 607.1d, Object.creator), an object whose text names it as a
+-- it created (CR 607.1d, Object.creator), a creature it marked damage on (CR
+-- 120.3e, Object.damageBySource), an object whose text names it as a
 -- token's creator (CR 201.5a, textNames), a spell or ability on the stack that
 -- took it as a target (CR 601.2c) or that named it as something an instruction
 -- produced, and a spell whose gift promise is for the instance it grants (CR
@@ -1004,7 +1005,8 @@ attackedLastTurnNames oid entry = case entry of
 -- source's (Cost.chooseSource), and no board in the suite taps one of two
 -- granters of a promised gift for mana, so dropping it leaves the suite green.
 -- So is the creator arm: no board in the suite chooses between two mana
--- sources one of which created an emblem.
+-- sources one of which created an emblem. So is the damage arm: no board
+-- chooses between two sources one of which damaged an Ogre Enforcer.
 --
 -- A spell's targets reach Object.bindings at CR 601.2c (Cast.castProposed), so
 -- the window CR 601.2g opens for that same cast sees them, as it does every
@@ -1033,6 +1035,7 @@ namedByAnother oid gs =
                  || any (Monoid.getAny . Mentions.playerChoiceNames (unread oid)) (foldMap Map.keys (Object.chosenPlayers obj))
                  || any (Set.member oid) (Object.chosenObjects obj)
                  || Object.creator obj == Just oid
+                 || Map.member oid (Object.damageBySource obj)
                  || textNames oid gs obj
              )
    in any names (Map.toList (GameState.objects gs))
