@@ -1,0 +1,173 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Snow-Covered Forest",
+            "label": "as0",
+            "tapped": true
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "as1",
+            "tapped": true
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "as2",
+            "tapped": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Disfigure",
+            "label": "disfigure"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "a0"
+          },
+          {
+            "card": "Island",
+            "label": "a1"
+          },
+          {
+            "card": "Island",
+            "label": "a2"
+          },
+          {
+            "card": "Island",
+            "label": "a3"
+          },
+          {
+            "card": "Island",
+            "label": "a4"
+          },
+          {
+            "card": "Island",
+            "label": "a5"
+          }
+        ],
+        "manaPool": "B",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Snow-Covered Forest",
+            "label": "bs0"
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "bs1"
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "bs2"
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "bs3"
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "bs4"
+          },
+          {
+            "attached": "bears",
+            "card": "Snowblind",
+            "label": "aura"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "b0"
+          },
+          {
+            "card": "Island",
+            "label": "b1"
+          },
+          {
+            "card": "Island",
+            "label": "b2"
+          },
+          {
+            "card": "Island",
+            "label": "b3"
+          },
+          {
+            "card": "Island",
+            "label": "b4"
+          },
+          {
+            "card": "Island",
+            "label": "b5"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 107.1b / 613.8a: Snowblind's Y is zero, not negative, once a later -2/-2 leaves the enchanted creature at toughness 0",
+  "note": "Alice controls three snow lands. The 2/2 Bears get -3/-1. Disfigure changes what Snowblind does, so it applies first: the Bears are 0/0, Y is min(3, 0 - 1) floored at 0, and the -3/0 Bears die. Y of -1 would leave them -3/1.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bears",
+          "power": -1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$disfigure",
+          "targets": [
+            "$bears"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

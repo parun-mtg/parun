@@ -51,6 +51,11 @@
           {
             "card": "Snow-Covered Forest",
             "label": "bs1"
+          },
+          {
+            "attached": "wurm",
+            "card": "Snowblind",
+            "label": "aura"
           }
         ],
         "library": [
@@ -94,11 +99,6 @@
           {
             "card": "Snow-Covered Forest",
             "label": "cs2"
-          },
-          {
-            "attached": "wurm",
-            "card": "Snowblind",
-            "label": "aura"
           }
         ],
         "library": [
@@ -133,7 +133,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 508.5: Snowblind's X counts the snow lands of the enchanted creature's defending player while it attacks, and of its controller otherwise",
-  "note": "Alice controls one snow land, Bob two, Carol (the Aura's controller) three. Craw Wurm is 6/4: unattacking, X is 1 and Y 1; attacking Bob, X is 2 and Y 2.",
+  "note": "Alice controls one snow land, Bob (the Aura's controller and the first defending player) two, Carol three. Craw Wurm is 6/4: unattacking, X is 1 and Y 1; attacking Carol, X is 3 and Y 3.",
   "timeline": [
     {
       "check": {
@@ -159,7 +159,7 @@
     },
     {
       "do": {
-        "ChooseAttackTarget": "$bob"
+        "ChooseAttackTarget": "$carol"
       },
       "player": "alice",
       "source": "$wurm",
@@ -170,8 +170,8 @@
       "check": {
         "PowerToughness": {
           "object": "$wurm",
-          "power": 4,
-          "toughness": 2
+          "power": 3,
+          "toughness": 1
         }
       },
       "player": "alice",
