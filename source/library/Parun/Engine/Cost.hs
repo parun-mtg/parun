@@ -157,6 +157,7 @@ import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DifferingValue as DifferingValue
 import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.DiscardCause as DiscardCause
+import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Types.ExileLink as ExileLink
@@ -9076,12 +9077,16 @@ payPayable perform moment paidFor slots pid oid component = case component of
         let cards = List.genericTake (MoveTopOfLibrary.count move) (Game.cardsIn Zone.Library pid gs)
         Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\card -> (card, MoveTopOfLibrary.destination move)) cards))
         pure bindsNothing
-  -- CR 121.1 through the one draw funnel, so replacement effects and draw
-  -- triggers see it. Paid even where a replacement takes the draw (Psychic
-  -- Vortex's ruling of 2008-04-01), and an empty library's draw loses only
-  -- by CR 704.5b. Binds no slot: no card that prints this reads back the card.
+  -- CR 121.2a: an instruction to draw one card, Effect.Draw's funnel, so a
+  -- replacement of the instruction (Quantum Riddler) sees it and what a draw's
+  -- replacement queued is done before the next age counter's draw (CR
+  -- 614.11a). One instruction per age counter, not one of N
+  -- (docs/decisions/each-age-counters-payment-of-a-cumulative-upkeep-is-its-own-event.md).
+  -- Paid even where a replacement takes the draw (Psychic Vortex's ruling of
+  -- 2008-04-01), and an empty library's draw loses only by CR 704.5b. Binds no
+  -- slot: no card that prints this reads back the card.
   CostComponent.DrawCard -> do
-    Event.drawCard (ManaAbilityPerformer.settle perform) pid
+    Event.drawInstruction (ManaAbilityPerformer.settle perform) DrawKind.Other Set.empty pid 1
     pure bindsNothing
   -- CR 701.20a: one Revealed per card, top first. Binds no slot: no card that
   -- prints this reads back what it showed.
