@@ -171,8 +171,17 @@
                   {
                     "effects": [
                       {
-                        "type": "ChooseNumber",
+                        "type": "PayAny",
                         "value": {
+                          "resource": {
+                            "type": "Mana",
+                            "value": [
+                              {
+                                "type": "Generic",
+                                "value": 1
+                              }
+                            ]
+                          },
                           "slot": "times",
                           "upTo": {
                             "type": "Literal",
@@ -204,26 +213,7 @@
                           "name": "trick arrows"
                         }
                       }
-                    ],
-                    "payGate": {
-                      "branch": "IfPaid",
-                      "cost": {
-                        "mana": [
-                          {
-                            "type": "Generic",
-                            "value": 1
-                          }
-                        ]
-                      },
-                      "payer": {
-                        "type": "InSlot",
-                        "value": "you"
-                      },
-                      "perEach": {
-                        "type": "InSlot",
-                        "value": "times"
-                      }
-                    }
+                    ]
                   }
                 ]
               }

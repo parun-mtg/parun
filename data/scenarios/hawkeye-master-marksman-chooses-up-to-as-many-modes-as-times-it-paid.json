@@ -119,13 +119,33 @@
     },
     {
       "do": {
-        "ChooseToPay": {
-          "decision": "Pays",
-          "mana": [
-            "$m1",
-            "$m2",
-            null
-          ]
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$m1"
+        }
+      },
+      "player": "alice",
+      "source": "$hawkeye",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$m2"
+        }
+      },
+      "player": "alice",
+      "source": "$hawkeye",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseExtraManaSource",
+          "with": null
         }
       },
       "player": "alice",

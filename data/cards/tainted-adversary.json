@@ -126,8 +126,24 @@
                   {
                     "effects": [
                       {
-                        "type": "ChooseNumber",
+                        "type": "PayAny",
                         "value": {
+                          "resource": {
+                            "type": "Mana",
+                            "value": [
+                              {
+                                "type": "Generic",
+                                "value": 2
+                              },
+                              {
+                                "type": "OfType",
+                                "value": {
+                                  "type": "Colored",
+                                  "value": "Black"
+                                }
+                              }
+                            ]
+                          },
                           "slot": "times"
                         }
                       }
@@ -155,33 +171,7 @@
                           "name": "counters and zombies"
                         }
                       }
-                    ],
-                    "payGate": {
-                      "branch": "IfPaid",
-                      "cost": {
-                        "mana": [
-                          {
-                            "type": "Generic",
-                            "value": 2
-                          },
-                          {
-                            "type": "OfType",
-                            "value": {
-                              "type": "Colored",
-                              "value": "Black"
-                            }
-                          }
-                        ]
-                      },
-                      "payer": {
-                        "type": "InSlot",
-                        "value": "you"
-                      },
-                      "perEach": {
-                        "type": "InSlot",
-                        "value": "times"
-                      }
-                    }
+                    ]
                   }
                 ]
               }

@@ -61,7 +61,13 @@
                                   "value": "player"
                                 },
                                 "resource": {
-                                  "type": "Mana"
+                                  "type": "Mana",
+                                  "value": [
+                                    {
+                                      "type": "Generic",
+                                      "value": 1
+                                    }
+                                  ]
                                 },
                                 "slot": "paid"
                               }

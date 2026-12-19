@@ -1350,7 +1350,7 @@ effectChildren c effect = case effect of
     fmap Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters <$> onPlayer c who <*> pure kind <*> onQuantity c quantity)
   Effect.RemovePlayerCounters (RemovePlayerCounters.MkRemovePlayerCounters who kind quantity tally) ->
     fmap Effect.RemovePlayerCounters (RemovePlayerCounters.MkRemovePlayerCounters <$> onPlayer c who <*> pure kind <*> onQuantity c quantity <*> traverse (onSlot c) tally)
-  Effect.PayAny (PayAny.MkPayAny resource named linked payer) -> fmap Effect.PayAny (PayAny.MkPayAny resource <$> onSlot c named <*> pure linked <*> onPlayer c payer)
+  Effect.PayAny (PayAny.MkPayAny resource named linked payer upTo) -> fmap Effect.PayAny (PayAny.MkPayAny resource <$> onSlot c named <*> pure linked <*> onPlayer c payer <*> traverse (onQuantity c) upTo)
   Effect.ChooseNumber (ChooseNumber.MkChooseNumber named least upTo chooser selection) ->
     fmap Effect.ChooseNumber (ChooseNumber.MkChooseNumber <$> onSlot c named <*> pure least <*> traverse (onQuantity c) upTo <*> onPlayer c chooser <*> pure selection)
   Effect.BindAmount (BindAmount.MkBindAmount quantity named) -> fmap Effect.BindAmount (BindAmount.MkBindAmount <$> onQuantity c quantity <*> onSlot c named)

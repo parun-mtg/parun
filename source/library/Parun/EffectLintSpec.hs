@@ -225,8 +225,10 @@ import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Meld as Meld
@@ -3637,7 +3639,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     cleansing <- loopsOf . concatMap CardSpec.cardAuthoredEffects . Card.Type.faces . Printing.card <$> S.printingOf s registry "Cleansing"
     let paid = SlotName.MkSlotName (Text.pack "paid")
         payingFirst loop =
-          [ Effect.ForEach loop {ForEach.payGate = Nothing, ForEach.body = Seq.singleton (Effect.PayAny (PayAny.MkPayAny (PaidResource.Mana Nothing) paid False (PlayerRef.Relative PlayerRelation.You)))},
+          [ Effect.ForEach loop {ForEach.payGate = Nothing, ForEach.body = Seq.singleton (Effect.PayAny (PayAny.MkPayAny (PaidResource.Mana (ManaCost.MkManaCost [ManaSymbol.Generic 1])) paid False (PlayerRef.Relative PlayerRelation.You) Nothing))},
             Effect.ForEach loop {ForEach.payGate = fmap (\gate -> gate {PayGate.perEach = Just (Quantity.Type.InSlot paid)}) (ForEach.payGate loop)}
           ]
     Spec.assertEqWith

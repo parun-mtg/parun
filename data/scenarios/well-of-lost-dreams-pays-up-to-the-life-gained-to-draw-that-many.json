@@ -31,6 +31,30 @@
           {
             "card": "Plains",
             "label": "w5"
+          },
+          {
+            "card": "Plains",
+            "label": "w6"
+          },
+          {
+            "card": "Plains",
+            "label": "w7"
+          },
+          {
+            "card": "Plains",
+            "label": "w8"
+          },
+          {
+            "card": "Plains",
+            "label": "w9"
+          },
+          {
+            "card": "Plains",
+            "label": "w10"
+          },
+          {
+            "card": "Plains",
+            "label": "w11"
           }
         ],
         "hand": [
@@ -88,7 +112,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 118.12, 107.1c, 603.2, 119.9: whenever its controller gains life, Well of Lost Dreams lets them pay X, at most the life gained, and draw X cards",
-  "note": "Alice gains 7 from Angel's Mercy and is offered X up to 7 (8 is refused): she names 2, pays {2} (the two Plains left untapped stay untapped), and draws the top two Mountains but not the third card.",
+  "note": "Alice gains 7 from Angel's Mercy and is offered X up to 7, the life gained, though her eight untapped Plains could pay 8 (8 is refused): she names 2, pays {2} with two Plains (the rest stay untapped), and draws the top two Mountains but not the third card.",
   "timeline": [
     {
       "do": {
@@ -155,12 +179,42 @@
     },
     {
       "do": {
-        "ChooseToPay": {
-          "decision": "Pays",
-          "mana": [
-            "$w4",
-            "$w5"
-          ]
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$w4"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$w5"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseExtraManaSource",
+          "with": null
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$w6",
+          "tapped": false
         }
       },
       "player": "alice",

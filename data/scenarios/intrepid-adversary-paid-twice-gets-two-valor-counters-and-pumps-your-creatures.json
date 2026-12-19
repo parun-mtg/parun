@@ -160,14 +160,42 @@
     },
     {
       "do": {
-        "ChooseToPay": {
-          "decision": "Pays",
-          "mana": [
-            "$p3",
-            "$p4",
-            "$p5",
-            "$p6"
-          ]
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$p3"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$p4"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$p5"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$p6"
         }
       },
       "player": "alice",

@@ -148,8 +148,20 @@
                   {
                     "effects": [
                       {
-                        "type": "ChooseNumber",
+                        "type": "PayAny",
                         "value": {
+                          "resource": {
+                            "type": "Mana",
+                            "value": [
+                              {
+                                "type": "OfType",
+                                "value": {
+                                  "type": "Colored",
+                                  "value": "Green"
+                                }
+                              }
+                            ]
+                          },
                           "slot": "times",
                           "upTo": {
                             "type": "Literal",
@@ -181,29 +193,7 @@
                           "name": "frillback modes"
                         }
                       }
-                    ],
-                    "payGate": {
-                      "branch": "IfPaid",
-                      "cost": {
-                        "mana": [
-                          {
-                            "type": "OfType",
-                            "value": {
-                              "type": "Colored",
-                              "value": "Green"
-                            }
-                          }
-                        ]
-                      },
-                      "payer": {
-                        "type": "InSlot",
-                        "value": "you"
-                      },
-                      "perEach": {
-                        "type": "InSlot",
-                        "value": "times"
-                      }
-                    }
+                    ]
                   }
                 ]
               }

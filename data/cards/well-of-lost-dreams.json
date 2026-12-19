@@ -25,8 +25,17 @@
                   {
                     "effects": [
                       {
-                        "type": "ChooseNumber",
+                        "type": "PayAny",
                         "value": {
+                          "resource": {
+                            "type": "Mana",
+                            "value": [
+                              {
+                                "type": "Generic",
+                                "value": 1
+                              }
+                            ]
+                          },
                           "slot": "x",
                           "upTo": {
                             "type": "InSlot",
@@ -51,26 +60,7 @@
                           }
                         }
                       }
-                    ],
-                    "payGate": {
-                      "branch": "IfPaid",
-                      "cost": {
-                        "mana": [
-                          {
-                            "type": "Generic",
-                            "value": 1
-                          }
-                        ]
-                      },
-                      "payer": {
-                        "type": "InSlot",
-                        "value": "you"
-                      },
-                      "perEach": {
-                        "type": "InSlot",
-                        "value": "x"
-                      }
-                    }
+                    ]
                   }
                 ]
               }

@@ -121,7 +121,15 @@
                         "value": {
                           "resource": {
                             "type": "Mana",
-                            "value": "Red"
+                            "value": [
+                              {
+                                "type": "OfType",
+                                "value": {
+                                  "type": "Colored",
+                                  "value": "Red"
+                                }
+                              }
+                            ]
                           },
                           "slot": "x"
                         }

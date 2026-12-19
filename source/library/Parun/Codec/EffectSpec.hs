@@ -517,29 +517,29 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.PayAny (PayAny.MkPayAny PaidResource.Energy (SlotName.MkSlotName (Text.pack "paid")) False (PlayerRef.Relative PlayerRelation.You)))
+      (Effect.PayAny (PayAny.MkPayAny PaidResource.Energy (SlotName.MkSlotName (Text.pack "paid")) False (PlayerRef.Relative PlayerRelation.You) Nothing))
       " {\"type\":\"PayAny\",\"value\":{\"resource\":{\"type\":\"Energy\"},\"slot\":\"paid\"}} "
   Spec.it s "PayAny linked" $
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "paid")) True (PlayerRef.Relative PlayerRelation.You)))
+      (Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "paid")) True (PlayerRef.Relative PlayerRelation.You) Nothing))
       " {\"type\":\"PayAny\",\"value\":{\"resource\":{\"type\":\"Life\"},\"slot\":\"paid\",\"linked\":true}} "
   Spec.it s "PayAny payer" $
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "paid")) False (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "payer")))))
+      (Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "paid")) False (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "payer"))) Nothing))
       " {\"type\":\"PayAny\",\"value\":{\"resource\":{\"type\":\"Life\"},\"slot\":\"paid\",\"payer\":{\"type\":\"InSlot\",\"value\":\"payer\"}}} "
-  Spec.it s "PayAny mana of a colour" $
+  Spec.it s "PayAny mana, a cost per unit, up to a cap" $
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.PayAny (PayAny.MkPayAny (PaidResource.Mana (Just Color.Red)) (SlotName.MkSlotName (Text.pack "paid")) False (PlayerRef.Relative PlayerRelation.You)))
-      " {\"type\":\"PayAny\",\"value\":{\"resource\":{\"type\":\"Mana\",\"value\":\"Red\"},\"slot\":\"paid\"}} "
+      (Effect.PayAny (PayAny.MkPayAny (PaidResource.Mana (ManaCost.MkManaCost [ManaSymbol.Generic 1, ManaSymbol.OfType (ManaType.Colored Color.White)])) (SlotName.MkSlotName (Text.pack "times")) False (PlayerRef.Relative PlayerRelation.You) (Just (Quantity.Literal 3))))
+      " {\"type\":\"PayAny\",\"value\":{\"resource\":{\"type\":\"Mana\",\"value\":[{\"type\":\"Generic\",\"value\":1},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}}]},\"slot\":\"times\",\"upTo\":{\"type\":\"Literal\",\"value\":3}}} "
   Spec.it s "ChooseNumber" $
     Common.assertJsonCodec
       s

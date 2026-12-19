@@ -480,9 +480,10 @@ data Effect card ability
     -- player-counter kind (CR 729.1); removing more than they have removes what
     -- they have.
     RemovePlayerCounters RemovePlayerCounters.RemovePlayerCounters
-  | -- | CR 107.14 / 119.4: "you may pay any amount of {E}" or "of life", the
-    -- payload's payer naming the amount (Harnessed Lightning, Maralen of the
-    -- Mornsong Avatar, Plague of Vermin). Not a cost.
+  | -- | CR 107.14 / 119.4 / 118.3: "you may pay any amount of {E}", "of life"
+    -- or "of mana", or a mana cost "any number of times", the payload's payer
+    -- naming the amount (Harnessed Lightning, Plague of Vermin, Intrepid
+    -- Adversary). Not a cost.
     --
     -- Parun.VariableEffectSpec's "CR 118.12 paying nothing declines the offer" is
     -- what proves paying zero does not take a gate hung off this opcode.
