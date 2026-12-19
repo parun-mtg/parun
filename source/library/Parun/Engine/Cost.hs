@@ -9107,8 +9107,10 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Pendant's "the milled card" (CR 701.17c).
   --
   -- CR 406.2: an exile instead is no mill, so it goes around that funnel as ONE
-  -- move of the top `n`, millFrom's batch. Binds no slot: no card in
-  -- `data/cards/` that prints it reads back what it exiled.
+  -- move of the top `n`, millFrom's batch. Binds Binding.exiledCard off what
+  -- arrived (CR 400.7j), MoveCardsFromHand's exile: Storm Elemental's and
+  -- Phyrexian Devourer's "the exiled card". The scenarios under
+  -- data/scenarios/cost named for them are the proof.
   CostComponent.MoveTopOfLibrary move
     | MoveTopOfLibrary.destination move == Zone.Graveyard -> do
         arrived <- Event.millFrom (ManaAbilityPerformer.settle perform) pid (MoveTopOfLibrary.count move)
@@ -9116,8 +9118,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
     | otherwise -> do
         gs <- State.get
         let cards = List.genericTake (MoveTopOfLibrary.count move) (Game.cardsIn Zone.Library pid gs)
-        Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\card -> (card, MoveTopOfLibrary.destination move)) cards))
-        pure bindsNothing
+        arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\card -> (card, MoveTopOfLibrary.destination move)) cards)
+        State.gets (\after -> bindFindable Binding.exiledCard after (foldMap Foldable.toList arrived))
   -- CR 121.2a: an instruction to draw one card, Effect.Draw's funnel, so a
   -- replacement of the instruction (Quantum Riddler) sees it and what a draw's
   -- replacement queued is done before the next age counter's draw (CR
