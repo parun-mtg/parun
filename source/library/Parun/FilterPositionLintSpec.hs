@@ -3456,7 +3456,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Searing Blaze", 1), -- its second target slot, Huntmaster of the Fells's shape
         ("Weight of Spires", 1), -- its damage amount's Count filter, relative to the target's controller
         ("Goblin Welder", 1), -- its graveyard card's target slot, Bioshift's shape over a card's owner (CR 108.4a)
-        ("Heart of Bogardan", 1) -- its trigger's damage object, Chandra's Fury's sentence
+        ("Heart of Bogardan", 1), -- its trigger's damage object, Chandra's Fury's sentence
+        ("Goblin Lyre", 1) -- its losing flip's damage amount's Count filter, Weight of Spires's shape
       ]
     -- The REJECTING direction, hand-built for the reason every sibling lint's is:
     -- a card that offends must not be loadable, so no file can carry one. Buried
