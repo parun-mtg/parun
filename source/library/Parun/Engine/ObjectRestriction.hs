@@ -2,8 +2,8 @@
 
 -- CR 101.2 / 613.11: the continuous effects that FORBID a permanent one game
 -- action -- a sacrifice (CR 701.21a), being turned face up (CR 708), phasing
--- in (CR 702.26c), transforming (CR 701.27a) or gaining a designation (CR
--- 701.60a).
+-- in (CR 702.26c), transforming (CR 701.27a), gaining a designation (CR
+-- 701.60a) or being regenerated (CR 701.19c).
 -- One of the modules on the axis CR 613.11 reaches past the layer system
 -- (alongside Parun.Engine.PlayerEffect, Parun.Engine.BlockRequirement,
 -- Parun.Engine.AttackRequirement, Parun.Engine.CombatRestriction and
@@ -29,6 +29,9 @@
 -- (Parun.Engine.Resolve.Arms.Objects.designate). Transforming is never
 -- offered either; Parun.Engine.Event.Status.restrictsTransform gates every
 -- instruction, and Parun.Engine.Daytime.dueToTurn the CR 702.145c/f sweep.
+-- Regeneration is a replacement, not an offer, so its one place is the
+-- destruction funnel's Parun.Engine.Event.Damage.strengthen, beside the
+-- stored Prohibition.Regenerate.
 module Parun.Engine.ObjectRestriction where
 
 import qualified Data.Set as Set

@@ -41,5 +41,11 @@ spec s = Spec.describe s "Parun.Codec.RestrictedAction" $ do
       RestrictedAction.codec
       (RestrictedAction.BecomeDesignated Designation.Suspected)
       " {\"type\":\"BecomeDesignated\",\"value\":\"Suspected\"} "
+  Spec.it s "Regenerate" $
+    Common.assertCodec
+      s
+      RestrictedAction.codec
+      RestrictedAction.Regenerate
+      " {\"type\":\"Regenerate\"} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s RestrictedAction.codec

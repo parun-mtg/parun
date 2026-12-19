@@ -13,6 +13,7 @@ import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
+import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replacement as Replacement
@@ -40,6 +41,7 @@ import qualified Parun.Types.RedirectDestination as RedirectDestination
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
+import qualified Parun.Types.RestrictedAction as RestrictedAction
 
 -- One damage event, with its deal-time riders read off the projection HERE
 -- rather than re-derived when they are consumed: each is a fact about the source
@@ -423,9 +425,11 @@ landsFor gs pid de row =
   any ((== Just pid) . Replacement.chooserOf gs . ProposedEvent.WouldDealDamage) (alsoDealt gs row de)
     || any Replacement.redirects (Replacement.damageRewriteOf row)
 
--- CR 701.19c: a standing prohibition (Hurr Jackal) forbids regeneration of the
--- permanent it names, so the destruction this funnel is about to propose is one
--- that can't be regenerated whatever its cause supplied. The rule's own reading
+-- CR 701.19c: a standing prohibition (Hurr Jackal) or a printed static one
+-- (RestrictedAction.Regenerate, Bone Shaman's granted "can't be regenerated
+-- this turn") forbids regeneration of the permanent it names, so the
+-- destruction this funnel is about to propose is one that can't be
+-- regenerated whatever its cause supplied. The rule's own reading
 -- -- the shield is still created and simply "not applied" -- is what makes this
 -- the right seam: Replacement.admits refuses the candidate, so CR 616.1 never
 -- offers it and the shield is never spent.
@@ -441,5 +445,6 @@ landsFor gs pid de row =
 strengthen :: GameState.GameState -> ObjectId.ObjectId -> Regenerability.Regenerability -> Regenerability.Regenerability
 strengthen gs oid regenerability =
   if Set.member oid (RestrictedCreatures.prohibited Prohibition.Regenerate [oid] gs)
+    || ObjectRestriction.prohibited RestrictedAction.Regenerate oid gs
     then Regenerability.CantBeRegenerated
     else regenerability

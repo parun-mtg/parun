@@ -1,0 +1,184 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bone Shaman",
+            "label": "shaman",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "a-swamp"
+          },
+          {
+            "card": "Mountain",
+            "label": "a-mountain"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Lightning Bolt",
+            "label": "bolt"
+          }
+        ],
+        "library": [
+          {
+            "card": "Mountain"
+          },
+          {
+            "card": "Mountain"
+          },
+          {
+            "card": "Mountain"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Uthden Troll",
+            "label": "troll"
+          },
+          {
+            "card": "Drudge Skeletons",
+            "label": "skeletons"
+          },
+          {
+            "card": "Mountain",
+            "label": "b-mountain"
+          },
+          {
+            "card": "Swamp",
+            "label": "b-swamp"
+          }
+        ],
+        "library": [
+          {
+            "card": "Mountain"
+          },
+          {
+            "card": "Mountain"
+          },
+          {
+            "card": "Mountain"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.19c: Bone Shaman's granted static makes the regeneration shield of a creature it dealt damage to this turn not apply, and leaves one on a creature another source damaged.",
+  "note": "bob shields both his Uthden Troll, which blocks the Shaman, and his Drudge Skeletons, which alice's Lightning Bolt kills after combat. Only the Troll was dealt damage by the Shaman, so only it dies; two different cards so a filter matching the wrong one cannot pass by count.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "mana": [
+            "$a-swamp",
+            null
+          ],
+          "object": "$shaman"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": [
+          "$shaman"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$troll": [
+            "$shaman"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "mana": [
+            "$b-mountain",
+            null
+          ],
+          "object": "$troll"
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "mana": [
+            "$b-swamp"
+          ],
+          "object": "$skeletons"
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$a-mountain"
+          ],
+          "object": "$bolt",
+          "targets": [
+            "$skeletons"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Uthden Troll",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Drudge Skeletons",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    }
+  ]
+}
