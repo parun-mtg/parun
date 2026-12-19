@@ -77,6 +77,7 @@ import qualified Parun.Codec.UntapRSpec
 import qualified Parun.Codec.UntapRestrictionSpec
 import qualified Parun.Codec.UntapRewriteSpec
 import qualified Parun.Codec.UntapScopeSpec
+import qualified Parun.Codec.UntargetableSpec
 import qualified Parun.Codec.UntilPaidSpec
 import qualified Parun.Codec.UpToCastsSpec
 import qualified Parun.Codec.UsesSpec
@@ -184,6 +185,7 @@ spec s = do
   Parun.Codec.UntapRestrictionSpec.spec s
   Parun.Codec.UntapRewriteSpec.spec s
   Parun.Codec.UntapScopeSpec.spec s
+  Parun.Codec.UntargetableSpec.spec s
   Parun.Codec.UntapRSpec.spec s
   Parun.Codec.UsesSpec.spec s
   Parun.Codec.VanguardSpec.spec s

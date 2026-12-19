@@ -178,6 +178,7 @@ import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.Untargetable as Untargetable
 import qualified Parun.Types.VariableChoice as VariableChoice
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
 import qualified Parun.Types.Zone as Zone
@@ -5724,9 +5725,10 @@ forbidsTargeting restrictions pid kind aimerView candidate gs =
     )
     restrictions
 
--- CR 702.11e: the hexproof exemptions among the AIMING player's rows (Detection
--- Tower), each with its row's source. Parun.Engine.Target reads them where it
--- asks about hexproof, so that module never sees a PlayerEffect constructor.
+-- CR 702.11e / 702.18a: the hexproof and shroud exemptions among the AIMING
+-- player's rows (Detection Tower, Autumn Willow), each with its row's source.
+-- Parun.Engine.Target reads them where it asks about either, so that module
+-- never sees a PlayerEffect constructor.
 hexproofExemptions :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> [(RowSource.RowSource, HexproofExemption.HexproofExemption)]
 hexproofExemptions =
   let exemption (source, effect) = fmap ((,) source) $ case effect of
@@ -5798,22 +5800,28 @@ hexproofExemptions =
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
    in Maybe.mapMaybe exemption
 
--- CR 702.11e: may `aimer` target `candidate` as though it didn't have hexproof?
--- CR 109.5's "you" in the filter is the effect's controller (RowSource.controller),
+-- CR 702.11e / 702.18a: may `aimer` target `candidate` as though it didn't
+-- have the ability `waived` names? CR 109.5's "you" in the filter is the effect's controller (RowSource.controller),
 -- the aimer only where the row has none: Nowhere to Run's "creatures your
 -- opponents control" are its controller's opponents' whoever aims, which
 -- data/scenarios/nowhere-to-run-lifts-hexproof-only-from-its-controllers-opponents-creatures.json
 -- proves. Read live, so a creature an
 -- opponent gains control of later in the turn is covered (Detection Tower's
 -- third ruling; CR 611.2c).
-ignoresHexproofOf :: [(RowSource.RowSource, HexproofExemption.HexproofExemption)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-ignoresHexproofOf exemptions aimer candidate gs =
-  any (\(source, e) -> matchesObjectFor (Maybe.fromMaybe aimer (RowSource.controller source)) source (HexproofExemption.permanents e) candidate gs) exemptions
+targetsPastOf :: Untargetable.Untargetable -> [(RowSource.RowSource, HexproofExemption.HexproofExemption)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+targetsPastOf waived exemptions aimer candidate gs =
+  any
+    ( \(source, e) ->
+        HexproofExemption.waives e == waived
+          && matchesObjectFor (Maybe.fromMaybe aimer (RowSource.controller source)) source (HexproofExemption.permanents e) candidate gs
+    )
+    exemptions
 
 -- CR 702.11e: may the aiming player target players as though they didn't have
--- hexproof? protectedFromTargeting's `pastHexproof`.
+-- hexproof? protectedFromTargeting's `pastHexproof`. A shroud waiver's
+-- `players` is dropped: Parun.CardSpec's "no card waives shroud for players".
 ignoresPlayerHexproof :: [(RowSource.RowSource, HexproofExemption.HexproofExemption)] -> Bool
-ignoresPlayerHexproof = any (HexproofExemption.players . snd)
+ignoresPlayerHexproof = any (\(_, e) -> HexproofExemption.players e && HexproofExemption.waives e == Untargetable.Hexproof)
 
 -- CR 615.12 / 613.11: every "damage can't be prevented" effect standing right
 -- now (Spider-Punk, Excruciator), each paired with the SOURCE of the ability

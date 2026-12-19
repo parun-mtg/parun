@@ -2542,8 +2542,8 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.AdaptIgnoringCounters filter_ -> PlayerEffect.AdaptIgnoringCounters <$> playerFilter c filter_
   PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction affected kind aimers stance) ->
     fmap PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction <$> playerFilter c affected <*> pure kind <*> playerFilter c aimers <*> pure stance)
-  PlayerEffect.TargetPastHexproof (HexproofExemption.MkHexproofExemption permanents players) ->
-    fmap PlayerEffect.TargetPastHexproof (HexproofExemption.MkHexproofExemption <$> playerFilter c permanents <*> pure players)
+  PlayerEffect.TargetPastHexproof (HexproofExemption.MkHexproofExemption permanents players waives) ->
+    fmap PlayerEffect.TargetPastHexproof (HexproofExemption.MkHexproofExemption <$> playerFilter c permanents <*> pure players <*> pure waives)
   PlayerEffect.DamageCantBePrevented damage -> PlayerEffect.DamageCantBePrevented <$> playerDamage c damage
   PlayerEffect.DamageCantBeRedirected damage -> PlayerEffect.DamageCantBeRedirected <$> playerDamage c damage
   PlayerEffect.DamageAsThoughSourceHad damage lent -> PlayerEffect.DamageAsThoughSourceHad <$> playerDamage c damage <*> playerKeyword c lent

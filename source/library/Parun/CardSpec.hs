@@ -620,6 +620,7 @@ import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRestriction as UntapRestriction
 import qualified Parun.Types.UntapRewrite as UntapRewrite
+import qualified Parun.Types.Untargetable as Untargetable
 import qualified Parun.Types.UntilPaid as UntilPaid
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Vote as Vote
@@ -7616,6 +7617,24 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           pure restriction
     Spec.assertBool s (not (null restrictions) && not (offends face)) "the real Autumn's Veil is accepted"
     Spec.assertBool s (all (\restriction -> demanding (PlayerEffect.RestrictTargeting restriction {TargetRestriction.stance = TargetStance.OneMustBeChosen})) restrictions) "its prohibition doctored to a requirement is rejected"
+  -- Unprinted: a shroud waiver reaching players, which
+  -- Parun.Engine.PlayerEffect.ignoresPlayerHexproof would drop. Scryfall
+  -- o:"as though it didn't have shroud" and o:"as though they didn't have
+  -- shroud", 2026-12-19, find Autumn Willow alone, which waives its own; a
+  -- card letting a player target players past shroud would refute it.
+  Spec.it s "no card waives shroud for players" $ do
+    let playersPastShroud effect = case effect of
+          PlayerEffect.TargetPastHexproof e -> HexproofExemption.players e && HexproofExemption.waives e == Untargetable.Shroud
+          _ -> False
+        offends = cardWritesPlayerEffect playersPastShroud
+    Spec.assertEqWith s "no card waives shroud for players" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted offends . snd) pool)) []
+    willow <- S.printingOf s registry "Autumn Willow"
+    let face = S.combinedFace willow
+        exemptions = do
+          Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ (PlayerEffect.TargetPastHexproof e)) <- cardAuthoredEffects face
+          pure e
+    Spec.assertBool s (not (null exemptions) && not (offends face)) "the real Autumn Willow is accepted"
+    Spec.assertBool s (all (\e -> playersPastShroud (PlayerEffect.TargetPastHexproof e {HexproofExemption.players = True})) exemptions) "its waiver doctored to reach players is rejected"
   Spec.it s "the lint itself catches a hand action naming a slot nothing binds" $ do
     leyline <- S.printingOf s registry "Leyline of the Void"
     let face = S.combinedFace leyline
