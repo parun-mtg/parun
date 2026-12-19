@@ -139,6 +139,7 @@ import qualified Parun.Types.CompanionCondition as CompanionCondition
 import qualified Parun.Types.ComparedTo as ComparedTo
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.CompletedDungeon as CompletedDungeon
+import qualified Parun.Types.ComputedLife as ComputedLife
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
@@ -342,6 +343,7 @@ import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossPattern as LifeLossPattern
 import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
+import qualified Parun.Types.LifePerCounter as LifePerCounter
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.LimitUnless as LimitUnless
@@ -2325,7 +2327,12 @@ costComponentChildren c component = case component of
   CostComponent.SacrificeThis -> pure component
   CostComponent.ReturnThis -> pure component
   CostComponent.PayLife amount -> CostComponent.PayLife <$> costAmountChildren c amount
-  CostComponent.PayComputedLife _ -> pure component
+  CostComponent.PayComputedLife computed ->
+    CostComponent.PayComputedLife <$> case computed of
+      ComputedLife.PerCounterOnThis (LifePerCounter.MkLifePerCounter life kind) -> ComputedLife.PerCounterOnThis . LifePerCounter.MkLifePerCounter life <$> costCounterKind c kind
+      ComputedLife.HalfLife _ -> pure computed
+      ComputedLife.CommanderColorCount -> pure computed
+      ComputedLife.CardsInHand -> pure computed
   CostComponent.Sacrifice (Sacrifice.MkSacrifice n criterion apart) -> fmap CostComponent.Sacrifice (Sacrifice.MkSacrifice <$> objectCountChildren c n <*> costFilter c criterion <*> pure apart)
   CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower power criterion family act) -> fmap CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower power <$> costFilter c criterion <*> pure family <*> pure act)
   CostComponent.TapPermanents (TapPermanents.MkTapPermanents n criterion sharing becoming) -> fmap CostComponent.TapPermanents (TapPermanents.MkTapPermanents <$> costAmountChildren c n <*> costFilter c criterion <*> pure sharing <*> pure becoming)

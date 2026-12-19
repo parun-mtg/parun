@@ -60,7 +60,7 @@ codec keywordCodec =
       Arm.nullary "SacrificeThis" CostComponent.SacrificeThis,
       Arm.nullary "ReturnThis" CostComponent.ReturnThis,
       Arm.payload "PayLife" CostAmount.codec CostComponent.PayLife (\x -> case x of CostComponent.PayLife y -> Just y; _ -> Nothing),
-      Arm.payload "PayComputedLife" ComputedLife.codec CostComponent.PayComputedLife (\x -> case x of CostComponent.PayComputedLife y -> Just y; _ -> Nothing),
+      Arm.payload "PayComputedLife" (ComputedLife.codec keywordCodec) CostComponent.PayComputedLife (\x -> case x of CostComponent.PayComputedLife y -> Just y; _ -> Nothing),
       Arm.payload "Sacrifice" (Sacrifice.codec keywordCodec) CostComponent.Sacrifice (\x -> case x of CostComponent.Sacrifice y -> Just y; _ -> Nothing),
       Arm.payload "TapForTotalPower" (TapForTotalPower.codec keywordCodec) CostComponent.TapForTotalPower (\x -> case x of CostComponent.TapForTotalPower y -> Just y; _ -> Nothing),
       Arm.payload "TapPermanents" (TapPermanents.codec keywordCodec) CostComponent.TapPermanents (\x -> case x of CostComponent.TapPermanents y -> Just y; _ -> Nothing),

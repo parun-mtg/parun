@@ -184,6 +184,7 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LifePerCounter as LifePerCounter
 import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
@@ -2781,14 +2782,14 @@ xValueIn context oid gs quantity =
 announce :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, Natural.Type.Natural)
 announce subject spending pid oid total_ printed = do
   gs <- State.get
-  let cost = fixComputedLife pid gs printed
+  let cost = fixComputedLife pid oid gs printed
   case Cost.mana cost of
     -- CR 118.6: an object with no mana cost has no mana symbols to announce.
     Nothing -> pure (cost, 0)
     Just manaCost -> do
       -- The claims are read here rather than inside Mana.announce, which cannot
       -- reach claimOf -- this module imports that one, not the other way about.
-      (announced, life, paidWithLife) <- Mana.announce subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid oid total_ (lifeOwedBy pid gs (Cost.components cost)) (energyOwedBy (Cost.components cost)) (claimsOf Map.empty pid oid (Cost.components cost) gs) manaCost
+      (announced, life, paidWithLife) <- Mana.announce subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid oid total_ (lifeOwedBy pid oid gs (Cost.components cost)) (energyOwedBy (Cost.components cost)) (claimsOf Map.empty pid oid (Cost.components cost) gs) manaCost
       pure
         ( cost
             { Cost.mana = Just announced,
@@ -4497,7 +4498,7 @@ canPayReading slots subject pid oid cost gs = case Cost.mana cost of
               --
               -- The energy committed is a fence: no special action or CR 118.12
               -- cost in data/cards/ pays energy.
-              Mana.canPayCommitting subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) ManaSpending.AsProduced pid (lifeOwedBy pid gs components) (energyOwedBy components) (claimsOf slots pid oid components gs) residual gs
+              Mana.canPayCommitting subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) ManaSpending.AsProduced pid (lifeOwedBy pid oid gs components) (energyOwedBy components) (claimsOf slots pid oid components gs) residual gs
                 && all (\component -> canPayComponent slots pid oid component gs) components
                 && jointlyPayable slots pid oid components gs
      in any payableWith (statedSubstitutions (Cost.components cost) slots pid oid gs manaCost)
@@ -4665,7 +4666,7 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
               -- Stalker's once each turn, whatever its life cost allows).
               Activations.times = maybe id min (ActivationRestriction.activationsLeft oid ability restrictions riderGrants gs) (repeatsOf pid oid cost gs),
               Activations.claims = claimsOf Map.empty pid oid (Cost.components cost) gs,
-              Activations.life = lifeOwedBy pid gs (Cost.components cost),
+              Activations.life = lifeOwedBy pid oid gs (Cost.components cost),
               Activations.energy = energyOwedBy (Cost.components cost)
             }
         else Activations.MkActivations {Activations.times = 0, Activations.claims = [], Activations.life = 0, Activations.energy = 0}
@@ -4745,7 +4746,7 @@ manaPartPayable sources pcs adjustments pid oid named narrowing cost gs = case C
                 sources
                 pcs
                 pid
-                (lifeOwedBy pid gs (Cost.components cost))
+                (lifeOwedBy pid oid gs (Cost.components cost))
                 (energyOwedBy (Cost.components cost))
                 (claimsOf Map.empty pid oid (Cost.components cost) gs)
                 totalled
@@ -4797,7 +4798,7 @@ repeatsOf pid oid cost gs =
   let components = Cost.components cost
       claims = claimsOf Map.empty pid oid components gs
       objectCeiling = if null claims then [] else [Claim.repeats claims]
-      lifeCeiling = case lifeOwedBy pid gs components of
+      lifeCeiling = case lifeOwedBy pid oid gs components of
         0 -> []
         owed -> [div (lifeTotalOf pid gs) owed]
       energyCeiling = case energyOwedBy components of
@@ -5304,7 +5305,7 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board pid o
         discardsAnyCards component = case component of
           CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) criterion _ sharing) -> not (Filter.statesAQuality criterion) && Maybe.isNothing sharing
           _ -> False
-        outside = lifeOwedBy pid gs (Cost.components cost)
+        outside = lifeOwedBy pid oid gs (Cost.components cost)
         outsideEnergy = energyOwedBy (Cost.components cost)
         claimed = claimsOfGiven board slots pid oid (Cost.components cost) gs
         -- CR 702.51b's and CR 702.66b's substitutes come with components of
@@ -5407,14 +5408,20 @@ costReadsGraveyard component = case component of
 --
 -- CR 402.1: the cards in the payer's hand, 0 from an empty one, which CR 119.4b
 -- lets any player pay.
-computedLifeOf :: ComputedLife.ComputedLife -> PlayerId.PlayerId -> GameState.GameState -> Maybe Natural.Type.Natural
-computedLifeOf computed pid gs = case computed of
+--
+-- CR 122.1: the counters of one kind on `oid`, the permanent the cost is on,
+-- times the life each asks; 0 with none on it, which CR 119.4b lets any player
+-- pay (Tornado's first activation).
+computedLifeOf :: ComputedLife.ComputedLife Keyword.Type.Keyword -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Maybe Natural.Type.Natural
+computedLifeOf computed pid oid gs = case computed of
   ComputedLife.HalfLife rounding ->
     Just (maybe 0 (Integer.toNaturalSaturating . (\life -> Quantity.divide rounding life 2) . Player.life) (Map.lookup pid (GameState.players gs)))
   ComputedLife.CommanderColorCount ->
     fmap Natural.length (Commander.commanderColorIdentity pid gs)
   ComputedLife.CardsInHand ->
     Just (Natural.length (Game.cardsIn Zone.Hand pid gs))
+  ComputedLife.PerCounterOnThis (LifePerCounter.MkLifePerCounter life kind) ->
+    Just (life * Projection.counterCount kind oid gs)
 
 -- CR 101.2 / 601.2h / 602.2b: the cost as `pid` may pay it toward `subject`
 -- under the effects saying they can't make some payment toward it (Karn's
@@ -5437,7 +5444,7 @@ withoutForbiddenPayments slots subject pid oid gs cost =
         CostComponent.Forage _ -> True
         CostComponent.TapForTotalPower payload -> TapForTotalPower.act payload == TotalPowerAct.Sacrifice
         _ -> False
-   in if lifeOwedBy pid gs components > 0 && PlayerEffect.prohibitsPayingLife subject pid gs
+   in if lifeOwedBy pid oid gs components > 0 && PlayerEffect.prohibitsPayingLife subject pid gs
         then Nothing
         else
           if not (any sacrifices components)
@@ -5477,10 +5484,10 @@ admitsFood pid oid foods gs candidate = Filter.matches (Projection.sourceContext
 -- CR 118.12 payment each pass before paying; Parun.CostSpec's Murderous
 -- Betrayal case is the proof. An undefined amount stays unfixed, which
 -- `canPayComponent` refuses (CR 903.4f).
-fixComputedLife :: PlayerId.PlayerId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
-fixComputedLife pid gs cost =
+fixComputedLife :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
+fixComputedLife pid oid gs cost =
   let fixed component = case component of
-        CostComponent.PayComputedLife computed | Just n <- computedLifeOf computed pid gs -> CostComponent.PayLife (CostAmount.Fixed n)
+        CostComponent.PayComputedLife computed | Just n <- computedLifeOf computed pid oid gs -> CostComponent.PayLife (CostAmount.Fixed n)
         _ -> component
    in cost {Cost.components = fmap fixed (Cost.components cost)}
 
@@ -5639,11 +5646,11 @@ announcedRecords = Set.fromList . Maybe.mapMaybe announcedRecord . Cost.componen
 -- 118.3 makes the mana part's own life share a total with. Total, so a new
 -- life-spending component cannot be added without answering here. The payer and
 -- the board are PayComputedLife's, whose amount is measured against them.
-lifeOwedBy :: PlayerId.PlayerId -> GameState.GameState -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Natural.Type.Natural
-lifeOwedBy pid gs = sum . fmap (lifeOwedByComponent pid gs)
+lifeOwedBy :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Natural.Type.Natural
+lifeOwedBy pid oid gs = sum . fmap (lifeOwedByComponent pid oid gs)
 
-lifeOwedByComponent :: PlayerId.PlayerId -> GameState.GameState -> CostComponent.CostComponent Keyword.Type.Keyword -> Natural.Type.Natural
-lifeOwedByComponent pid gs component = case component of
+lifeOwedByComponent :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostComponent.CostComponent Keyword.Type.Keyword -> Natural.Type.Natural
+lifeOwedByComponent pid oid gs component = case component of
   CostComponent.PayLife (CostAmount.Fixed n) -> n
   -- 0, an unannounced X naming no amount to owe. Not a claim that this component
   -- is free: `canPayComponent` refuses it outright.
@@ -5652,7 +5659,7 @@ lifeOwedByComponent pid gs component = case component of
   -- "CR 118.3 Murderous Betrayal's half and Mana Confluence's life are weighed
   -- together" is the proof.
   -- 0 where undefined, which `canPayComponent` refuses outright.
-  CostComponent.PayComputedLife computed -> Maybe.fromMaybe 0 (computedLifeOf computed pid gs)
+  CostComponent.PayComputedLife computed -> Maybe.fromMaybe 0 (computedLifeOf computed pid oid gs)
   CostComponent.TapThis -> 0
   CostComponent.UntapThis -> 0
   CostComponent.ExertThis -> 0
@@ -5908,7 +5915,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   CostComponent.PayLife amount -> payableAnnounced amount (\n -> Event.canPayLife pid n gs)
   -- CR 119.4 over the amount `computedLifeOf` measures; CR 903.4f makes an
   -- undefined one unpayable.
-  CostComponent.PayComputedLife computed -> maybe False (\n -> Event.canPayLife pid n gs) (computedLifeOf computed pid gs)
+  CostComponent.PayComputedLife computed -> maybe False (\n -> Event.canPayLife pid n gs) (computedLifeOf computed pid oid gs)
   -- CR 701.21a: this player must control at least `n` matching permanents. This
   -- component ALONE, PayLife's caveat -- two Sacrifice components of one cost can
   -- each find the same permanent here, and `jointlyPayable` asks them together.
@@ -7418,7 +7425,7 @@ announceToll pid charges = do
   let symbolsOf = foldMap ManaCost.unwrap . Cost.mana . snd
       -- CR 118.3 makes the whole toll one demand on one life total, so every
       -- charge's own CR 119.4 payments ride on every route offered for any of them.
-      outside = sum (fmap (lifeOwedBy pid start . Cost.components . snd) charges)
+      outside = sum (fmap (\(charged, charge) -> lifeOwedBy pid charged start (Cost.components charge)) charges)
       outsideEnergy = sum (fmap (energyOwedBy . Cost.components . snd) charges)
       go done committed remaining = case remaining of
         [] -> pure (reverse done)
@@ -9105,7 +9112,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Unpaid, `paidAnnounced`'s reading (CR 903.4f).
   CostComponent.PayComputedLife computed -> do
     gs <- State.get
-    maybe (pure Payment.Unpaid) (payPayable perform moment paidFor slots pid oid . CostComponent.PayLife . CostAmount.Fixed) (computedLifeOf computed pid gs)
+    maybe (pure Payment.Unpaid) (payPayable perform moment paidFor slots pid oid . CostComponent.PayLife . CostAmount.Fixed) (computedLifeOf computed pid oid gs)
   -- CR 701.17a: the top `n` cards of the PAYING player's own library (CR 400.3),
   -- moved to their graveyard. `canPayComponent` above has already refused a cost
   -- milling more than the library holds (CR 701.17b); an InstructionR row resizing
