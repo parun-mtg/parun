@@ -102,6 +102,7 @@ import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaActivation as ManaActivation
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -128,6 +129,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
+import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Seat as Seat
@@ -977,6 +979,13 @@ hatredSpec s registry =
           exile = CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Announced slot) Comparison.AtLeast 0 (CardTally.ManaSymbolsOf Color.Black) (Filter.Type.HasColor Color.Black) Zone.Graveyard)
           visited = Functor.getConst (Children.costComponentChildren Children.costLeaves {Children.costSlot = \named -> Functor.Const [named]} exile)
       Spec.assertEqWith s "the walk visits the announced slot" visited [slot]
+    -- Infernal Harvest's "return X Swamps" and Chorus of the Conclave's "any
+    -- amount of mana" announce their counts the same way.
+    Spec.it s "a return cost's and a mana-amount cost's announced counts are slots the Children walk visits" $ do
+      let slot = SlotName.MkSlotName (Text.pack "N")
+          visit = Functor.getConst . Children.costComponentChildren Children.costLeaves {Children.costSlot = \named -> Functor.Const [named]}
+      Spec.assertEqWith s "the walk visits a return's announced count" (visit (CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Announced slot) (Filter.Type.HasSubtype Subtype.Swamp)))) [slot]
+      Spec.assertEqWith s "the walk visits a mana amount's announced count" (visit (CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced slot)))) [slot]
 
 -- Which of CR 118.8's two payments the caster announces at CR 601.2b, FILTERED
 -- out of the candidates the engine offered rather than hand-built: the two are
