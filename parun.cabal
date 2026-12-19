@@ -837,6 +837,7 @@ library
     Parun.Codec.Designation
     Parun.Codec.DesignationSpec
     Parun.Codec.Destroy
+    Parun.Codec.DestroyedPermanents
     Parun.Codec.DestroySpec
     Parun.Codec.DestructionCause
     Parun.Codec.DestructionCauseSpec
@@ -3143,6 +3144,7 @@ library
     Parun.Types.Designate
     Parun.Types.Designation
     Parun.Types.Destroy
+    Parun.Types.DestroyedPermanents
     Parun.Types.DestructionCause
     Parun.Types.DestructionR
     Parun.Types.DestructionRewrite

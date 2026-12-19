@@ -32,7 +32,10 @@
                   {
                     "type": "Destroy",
                     "value": {
-                      "permanents": "destroyed",
+                      "permanents": {
+                        "type": "Destroyed",
+                        "value": "destroyed"
+                      },
                       "ref": {
                         "type": "InSlot",
                         "value": "targets"

@@ -138,6 +138,7 @@ import qualified Parun.Types.DamageSources as DamageSources
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Destroy as Destroy
+import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
 import qualified Parun.Types.DieRollR as DieRollR
@@ -2909,6 +2910,12 @@ hasRead wanted =
         Effect.ChangeTargets _ -> False
    in any effectHasRead
 
+-- | The slot a Destroy's `permanents` writes, whichever reading it keeps.
+destroyedPermanentsSlot :: DestroyedPermanents.DestroyedPermanents -> SlotName.SlotName
+destroyedPermanentsSlot permanents = case permanents of
+  DestroyedPermanents.Destroyed slot -> slot
+  DestroyedPermanents.Died slot -> slot
+
 -- slotsOf's mirror for ONE effect: the slots it BINDS rather than reads, which
 -- is also the set Parun.CardSpec's reserved-name sweep ranges over. Exhaustive
 -- deliberately: a wildcard would file a new bind position under "binds nothing"
@@ -2963,7 +2970,7 @@ boundSlots effect = case effect of
   -- it put into a graveyard, for a later clause that NAMES them (CR 400.7's
   -- incarnations); and the PERMANENTS it destroyed, for a later clause that
   -- walks them one at a time.
-  Effect.Destroy (Destroy.MkDestroy _ _ mSlot mBuried mPermanents) -> foldMap Set.singleton mSlot <> foldMap Set.singleton mBuried <> foldMap Set.singleton mPermanents
+  Effect.Destroy (Destroy.MkDestroy _ _ mSlot mBuried mPermanents) -> foldMap Set.singleton mSlot <> foldMap Set.singleton mBuried <> foldMap (Set.singleton . destroyedPermanentsSlot) mPermanents
   -- How many permanents CR 701.21a actually sacrificed, Destroy's `slot`, and
   -- WHICH, Destroy's `permanents`.
   Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect _ _ mSacrificed mPermanents) -> foldMap Set.singleton mSacrificed <> foldMap Set.singleton mPermanents

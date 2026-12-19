@@ -161,6 +161,7 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Destroy as Destroy
+import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
 import qualified Parun.Types.Discard as Discard
@@ -2765,7 +2766,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         destroyedSlot = SlotName.MkSlotName (Text.pack "destroyed")
         elsewhereSlot = SlotName.MkSlotName (Text.pack "elsewhere")
         giving slot = Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom slot Nothing (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)))
-        destruction = Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Regenerability.Regenerable Nothing Nothing (Just destroyedSlot))
+        destruction = Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Regenerability.Regenerable Nothing Nothing (Just (DestroyedPermanents.Destroyed destroyedSlot)))
         -- An opcode whose ObjectRef carries a Filter, so effectFilters reports it
         -- (its Tap arm is `frame SourceHostFramed (objectRefFilters ref)`).
         -- Nothing about the opcode matters here: what is on trial is the atom
@@ -5885,7 +5886,7 @@ boundPlurally effect = case effect of
   -- bindObjectsSlot however few permanents it destroyed, so neither is
   -- ever the singular shape -- not even for "destroy target creature".
   Effect.Destroy (Destroy.MkDestroy _ _ _ mBuried mPermanents) ->
-    Maybe.maybeToList mBuried <> Maybe.maybeToList mPermanents
+    Maybe.maybeToList mBuried <> foldMap (pure . Resolve.destroyedPermanentsSlot) mPermanents
   -- CR 705's per-object coins: Parun.Engine.Resolve's FlipCoin arm binds
   -- either side's objects as a group however few, the destruction's shape.
   Effect.FlipCoin flipCoin | Maybe.isJust (FlipCoin.each flipCoin) -> FlipCoin.slot flipCoin : Maybe.maybeToList (FlipCoin.misses flipCoin)

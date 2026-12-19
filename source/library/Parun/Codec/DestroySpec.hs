@@ -9,6 +9,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Destroy as Destroy
+import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Regenerability as Regenerability
@@ -46,6 +47,13 @@ spec s = Spec.describe s "Parun.Codec.Destroy" $ do
     Common.assertCodec
       s
       Destroy.codec
-      (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.HasCardType CardType.Artifact)) Regenerability.Regenerable Nothing Nothing (Just (SlotName.MkSlotName (Text.pack "swept"))))
-      " {\"permanents\":\"swept\",\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}},\"regenerability\":\"Regenerable\"} "
+      (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.HasCardType CardType.Artifact)) Regenerability.Regenerable Nothing Nothing (Just (DestroyedPermanents.Destroyed (SlotName.MkSlotName (Text.pack "swept")))))
+      " {\"permanents\":{\"type\":\"Destroyed\",\"value\":\"swept\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}},\"regenerability\":\"Regenerable\"} "
+  -- Its other reading: only the permanents a graveyard received (CR 700.4).
+  Spec.it s "MkDestroy, a permanents slot read as died: the reading is written" $
+    Common.assertCodec
+      s
+      Destroy.codec
+      (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) Regenerability.Regenerable Nothing Nothing (Just (DestroyedPermanents.Died (SlotName.MkSlotName (Text.pack "died")))))
+      " {\"permanents\":{\"type\":\"Died\",\"value\":\"died\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"regenerability\":\"Regenerable\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s Destroy.codec

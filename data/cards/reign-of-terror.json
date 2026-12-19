@@ -48,7 +48,10 @@
                   {
                     "type": "Destroy",
                     "value": {
-                      "buried": "buried",
+                      "permanents": {
+                        "type": "Died",
+                        "value": "died"
+                      },
                       "ref": {
                         "type": "EachMatching",
                         "value": {
@@ -93,7 +96,7 @@
                               },
                               "scope": {
                                 "type": "OverBound",
-                                "value": "buried"
+                                "value": "died"
                               }
                             }
                           }

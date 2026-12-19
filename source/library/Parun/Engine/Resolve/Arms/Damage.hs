@@ -92,6 +92,7 @@ import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Destroy as Destroy
+import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.DiceReading as DiceReading
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.EntryController as EntryController
@@ -2328,16 +2329,29 @@ destroy settle resolving source controller legal chosen (Destroy.MkDestroy ref r
   --
   -- The funnel's own answer and not the sweep (CR 701.8b): an indestructible
   -- permanent (CR 702.12b) and a regenerated one (CR 701.8c) were not
-  -- destroyed, so neither is walked. No board filter of `buried`'s kind: what
-  -- the rider asks about is the destruction, not where the remains landed, so a
-  -- CR 614 replacement sending the card to exile changes nothing here.
+  -- destroyed, so neither is walked. The Destroyed reading has no board filter
+  -- of `buried`'s kind: what its rider asks about is the destruction, not where
+  -- the remains landed, so a CR 614 replacement sending the card to exile
+  -- changes nothing there.
+  --
+  -- The Died reading is the exception: "died this way" asks where the remains
+  -- landed (CR 700.4), so it keeps a permanent only when at least one of its
+  -- arrivals is in a graveyard, and once however many cards it was -- a melded
+  -- permanent is one object that died (CR 713.8e), where `buried` holds both
+  -- cards. Scenarios reign-of-terror-counts-a-destroyed-melded-creature-as-one-death
+  -- and its exiled-instead pair prove it.
   --
   -- Bound onto `resolving` as a GROUP, `buried`'s shape and for its reason:
   -- slotGroup reads live GameState unconditionally. Nothing is bound when
-  -- nothing was destroyed, so the loop finds an unbound slot and runs no
+  -- nothing qualifies, so the loop finds an unbound slot and runs no
   -- iterations (CR 101.3).
-  Monad.forM_ mPermanents $ \slot ->
-    Monad.unless (null destroyed) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList (fmap fst destroyed))))
+  Monad.forM_ mPermanents $ \permanents -> do
+    after <- State.get
+    let died (_, arrivals) = any (\oid -> Common.isInAGraveyard oid after) arrivals
+        (slot, kept) = case permanents of
+          DestroyedPermanents.Destroyed named -> (named, destroyed)
+          DestroyedPermanents.Died named -> (named, filter died destroyed)
+    Monad.unless (null kept) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList (fmap fst kept))))
 
 sacrifice :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SacrificeEffect.SacrificeEffect -> Game.Type.Game ()
 sacrifice settle resolving source controller legal chosen (SacrificeEffect.MkSacrificeEffect ref sacrificer mSacrificed mPermanents) = do
