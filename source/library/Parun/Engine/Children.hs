@@ -2304,7 +2304,7 @@ costComponentChildren c component = case component of
   CostComponent.Sacrifice (Sacrifice.MkSacrifice n criterion apart) -> fmap CostComponent.Sacrifice (Sacrifice.MkSacrifice <$> objectCountChildren c n <*> costFilter c criterion <*> pure apart)
   CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower power criterion family) -> fmap CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower power <$> costFilter c criterion <*> pure family)
   CostComponent.TapPermanents (TapPermanents.MkTapPermanents n criterion sharing becoming) -> fmap CostComponent.TapPermanents (TapPermanents.MkTapPermanents <$> costAmountChildren c n <*> costFilter c criterion <*> pure sharing <*> pure becoming)
-  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents n criterion) -> fmap CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents n <$> costFilter c criterion)
+  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents n criterion) -> fmap CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents <$> costAmountChildren c n <*> costFilter c criterion)
   CostComponent.ExilePermanents (ExilePermanents.MkExilePermanents n criterion zone) -> fmap CostComponent.ExilePermanents ((\criterion' -> ExilePermanents.MkExilePermanents n criterion' zone) <$> costFilter c criterion)
   CostComponent.Unattach criterion -> CostComponent.Unattach <$> costFilter c criterion
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards n criterion selection sharing) -> fmap CostComponent.DiscardCards (DiscardCards.MkDiscardCards <$> objectCountChildren c n <*> costFilter c criterion <*> pure selection <*> pure sharing)
@@ -2354,7 +2354,7 @@ costComponentChildren c component = case component of
       ManaCostSource.PerCounterOnThis kind -> ManaCostSource.PerCounterOnThis <$> costCounterKind c kind
       ManaCostSource.OfObject _ -> pure source
       ManaCostSource.OfMovedCard -> pure source
-      ManaCostSource.Amount _ -> pure source
+      ManaCostSource.Amount amount -> ManaCostSource.Amount <$> costAmountChildren c amount
 
 -- | An amount a cost component names: only an announced one holds a slot.
 costAmountChildren :: (Applicative f) => CostChildren keyword f -> CostAmount.CostAmount -> f CostAmount.CostAmount

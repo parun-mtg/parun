@@ -2860,8 +2860,8 @@ staticEffectReads ability = Mentions.staticAbilityNames slotReads (const Set.emp
 --     with the announcement's targets under Binding.announcedTargets
 --     (Cast.castProposed, Activate.activateAbility); Cast bakes the played
 --     card's colours into PlayAsCopy's original under Binding.playedLand.
---     And an optional addition's entersWith reads the counts its own
---     components announce, bound on the spell (Cast.bindAnnounced) and read
+--     And an optional addition's components and entersWith read the counts
+--     those components announce, bound on the spell (Cast.bindAnnounced) and read
 --     there by Cast.installAdditionEntries.
 --
 -- A granted player ability is read on the permanent that has it, so it takes
@@ -2883,7 +2883,7 @@ playerEffectStrays effect =
             Just _ <- CostAddition.entersWith addition ->
               let payoff = PlayerEffect.ModifyCost modifier {CostModifier.matching = Filter.Type.And [], CostModifier.change = CostChange.Add (CostAddition.MkCostAddition [] CostScale.Once Nothing (CostAddition.entersWith addition))}
                   announced = Set.fromList (Cost.announcedCounts (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) (CostAddition.components addition)))
-               in Set.union (playerEffectStrays (PlayerEffect.ModifyCost modifier {CostModifier.change = CostChange.Add addition {CostAddition.entersWith = Nothing}})) (Set.difference (playerEffectReads payoff) announced)
+               in Set.difference (Set.union (playerEffectStrays (PlayerEffect.ModifyCost modifier {CostModifier.change = CostChange.Add addition {CostAddition.entersWith = Nothing}})) (playerEffectReads payoff)) announced
         PlayerEffect.ModifyCost modifier -> seededAt Binding.announcedTargets (PlayerEffect.ModifyCost modifier {CostModifier.change = CostChange.Increase (ManaCost.MkManaCost [])})
         PlayerEffect.PlayAsCopy copy -> seededAt Binding.playedLand (PlayerEffect.PlayAsCopy copy {PlayAsCopy.original = Filter.Type.And []})
         _ -> playerEffectReads effect

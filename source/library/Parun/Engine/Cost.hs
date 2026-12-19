@@ -4251,10 +4251,11 @@ claimOfGiven board slots pid oid component gs =
         -- battlefield as one sacrificed, so a cost that returns and a cost that
         -- sacrifices compete for the same objects.
         --
-        -- A FENCE and not proven behaviour, ReturnThis' above and for its reason:
-        -- Meloku the Clouded Mirror's cost states one object-claiming component, so
-        -- Hall's condition groups a single claim and keying it ClaimAxis.Tapping
-        -- instead leaves the suite green.
+        -- Proven against the mana half, which taps: keying it ClaimAxis.Tapping
+        -- reddens the scenario
+        -- cr-601-2b-infernal-harvest-pays-with-three-untapped-swamps-then-returns-them-all,
+        -- offering X up to 1 where the Swamps that pay {1}{B} are still there to
+        -- return (CR 601.2g precedes 601.2h).
         CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed n) criterion) ->
           claim (ClaimAxis.Removal Zone.Battlefield) (Set.fromList (returnCandidatesGiven board slots pid oid criterion gs)) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
