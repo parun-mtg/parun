@@ -26,6 +26,7 @@ codec keywordCodec =
       Arm.payload "OverBoundBeforeMove" SlotName.codec (Scope.OverBound BoundReading.BeforeMove) (\x -> case x of Scope.OverBound BoundReading.BeforeMove y -> Just y; _ -> Nothing),
       Arm.payload "TopOf" InZone.codec (Scope.InPosition ZonePosition.Top) (\x -> case x of Scope.InPosition ZonePosition.Top y -> Just y; _ -> Nothing),
       Arm.payload "AboveSource" InZone.codec (Scope.InPosition ZonePosition.AboveSource) (\x -> case x of Scope.InPosition ZonePosition.AboveSource y -> Just y; _ -> Nothing),
+      Arm.payload "DirectlyAboveSource" InZone.codec (Scope.InPosition ZonePosition.DirectlyAboveSource) (\x -> case x of Scope.InPosition ZonePosition.DirectlyAboveSource y -> Just y; _ -> Nothing),
       Arm.payload "AsTurnBegan" InZone.codec Scope.AsTurnBegan (\x -> case x of Scope.AsTurnBegan y -> Just y; _ -> Nothing),
       Arm.nullary "Anywhere" Scope.Anywhere
     ]
@@ -39,5 +40,6 @@ tagOf x = case x of
   Scope.OverBound BoundReading.BeforeMove _ -> "OverBoundBeforeMove"
   Scope.InPosition ZonePosition.Top _ -> "TopOf"
   Scope.InPosition ZonePosition.AboveSource _ -> "AboveSource"
+  Scope.InPosition ZonePosition.DirectlyAboveSource _ -> "DirectlyAboveSource"
   Scope.AsTurnBegan {} -> "AsTurnBegan"
   Scope.Anywhere -> "Anywhere"

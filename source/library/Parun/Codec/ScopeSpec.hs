@@ -71,6 +71,13 @@ spec s = Spec.describe s "Parun.Codec.Scope" $ do
       (Scope.codec Keyword.codec)
       (Scope.InPosition ZonePosition.AboveSource (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"AboveSource\",\"value\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
+  -- CR 404.1: the one card of that pile next above the source.
+  Spec.it s "DirectlyAboveSource" $
+    Common.assertCodec
+      s
+      (Scope.codec Keyword.codec)
+      (Scope.InPosition ZonePosition.DirectlyAboveSource (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You)))
+      " {\"type\":\"DirectlyAboveSource\",\"value\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- CR 500.12: a zone as the turn began.
   Spec.it s "AsTurnBegan" $
     Common.assertCodec

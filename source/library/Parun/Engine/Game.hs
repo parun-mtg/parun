@@ -1001,6 +1001,9 @@ atPosition position source zone pid gs =
         ZonePosition.AboveSource -> case source of
           Just oid | elem oid pile -> takeWhile (/= oid) pile
           _ -> []
+        ZonePosition.DirectlyAboveSource -> case source of
+          Just oid | elem oid pile -> take 1 (reverse (takeWhile (/= oid) pile))
+          _ -> []
 
 -- Each library's top card, by its player; a player with an empty library is
 -- absent.

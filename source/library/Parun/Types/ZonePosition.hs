@@ -9,4 +9,6 @@ data ZonePosition
   | -- | CR 404.1: the cards above the source, none if it isn't in that pile (Nether
     -- Shadow).
     AboveSource
+  | -- | CR 404.1: the card directly above the source, if any (Death Spark).
+    DirectlyAboveSource
   deriving (Bounded, Enum, Eq, Ord, Show)
