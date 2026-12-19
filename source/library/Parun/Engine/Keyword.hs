@@ -294,6 +294,7 @@ import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Uses as Uses
+import qualified Parun.Types.VanillaCreatureToken as VanillaCreatureToken
 import qualified Parun.Types.Ward as Ward
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WhileLimit as WhileLimit
@@ -7813,6 +7814,17 @@ heroToken = creatureToken (Text.pack "Hero Token") [Subtype.Hero] Set.empty 1 1
 creatureToken :: Text.Text -> [Subtype.Subtype] -> Set.Set Color.Color -> Integer -> Integer -> Card.Card
 creatureToken name subtypes colors power toughness =
   tokenCard name (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) subtypes) colors (Just (power, toughness)) []
+
+-- | A card data VanillaCreatureToken as the token card it describes, named for
+-- its subtypes plus "Token" (CR 111.4).
+vanillaCreatureToken :: VanillaCreatureToken.VanillaCreatureToken -> Card.Card
+vanillaCreatureToken token =
+  creatureToken
+    (Text.unwords (fmap Subtype.subtypeWord (VanillaCreatureToken.subtypes token) <> [Text.pack "Token"]))
+    (VanillaCreatureToken.subtypes token)
+    (VanillaCreatureToken.colors token)
+    (toInteger (VanillaCreatureToken.power token))
+    (toInteger (VanillaCreatureToken.toughness token))
 
 -- | CR 111.10b's Food: a colorless Food artifact token with "{2}, {T}, Sacrifice
 -- this token: You gain 3 life."

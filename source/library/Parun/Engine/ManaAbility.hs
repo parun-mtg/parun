@@ -326,7 +326,7 @@ costMovesLibraryCard component = case component of
   CostComponent.FlipCoin -> False
   -- CR 702.174a names a player and no card, the arm above's answer.
   CostComponent.ChooseOpponent _ -> False
-  CostComponent.PlayersGainLife _ -> False
+  CostComponent.PlayersAct _ -> False
   CostComponent.AddMana _ -> False
   CostComponent.GainControl _ -> False
   CostComponent.ChooseQuality _ -> False
@@ -397,7 +397,7 @@ costFillsGraveyard component = case component of
   CostComponent.Blight _ -> False
   CostComponent.FlipCoin -> False
   CostComponent.ChooseOpponent _ -> False
-  CostComponent.PlayersGainLife _ -> False
+  CostComponent.PlayersAct _ -> False
   CostComponent.AddMana _ -> False
   CostComponent.GainControl _ -> False
   CostComponent.ChooseQuality _ -> False

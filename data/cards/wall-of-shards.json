@@ -13,10 +13,13 @@
           "value": {
             "components": [
               {
-                "type": "PlayersGainLife",
+                "type": "PlayersAct",
                 "value": {
-                  "amount": 1,
-                  "gainers": "Opponent",
+                  "action": {
+                    "type": "GainLife",
+                    "value": 1
+                  },
+                  "players": "Opponent",
                   "quantifier": "AnyMember"
                 }
               }

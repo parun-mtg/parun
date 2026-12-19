@@ -50,10 +50,13 @@
           "cost": {
             "components": [
               {
-                "type": "PlayersGainLife",
+                "type": "PlayersAct",
                 "value": {
-                  "amount": 3,
-                  "gainers": "Opponent",
+                  "action": {
+                    "type": "GainLife",
+                    "value": 3
+                  },
+                  "players": "Opponent",
                   "quantifier": "AnyMember"
                 }
               }
