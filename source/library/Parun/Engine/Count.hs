@@ -1693,13 +1693,15 @@ lastKnownView peers oid gs lastKnown =
 -- AttackerDeclared (CR 508.3a), and GameEvent.BlocksDeclared leaves out a
 -- creature put onto the battlefield blocking (CR 509.3a), so neither CR 508.4's
 -- arrival attacking nor its blocking twin counts. An attack answers its CR
--- 508.1b announcement's kind as declared, whatever became of the thing attacked
--- (War Historian's ruling of 2023-04-14). Each role rides beside its
--- narrowest window (`windowedEventsThisTurn`).
-declaredThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (AttackWindow.AttackWindow, DeclaredRole.DeclaredRole Void.Void)
+-- 508.1b announcement's kind and CR 506.2 defending player as declared,
+-- whatever became of the thing attacked (War Historian's ruling of
+-- 2023-04-14). Each role rides beside its narrowest window
+-- (`windowedEventsThisTurn`).
+declaredThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (AttackWindow.AttackWindow, DeclaredRole.DeclaredRole PlayerId.PlayerId Void.Void)
 declaredThisTurn oid gs =
   let rolesOf event = case event of
-        GameEvent.AttackerDeclared (AttackerDeclared.MkAttackerDeclared declared _ target _ _ _) | declared == oid -> [DeclaredRole.Attacked Nothing, DeclaredRole.Attacked (Just (Game.attackTargetKind target))]
+        GameEvent.AttackerDeclared (AttackerDeclared.MkAttackerDeclared declared defender target _ _ _)
+          | declared == oid -> DeclaredRole.Attacked <$> [Nothing, Just (Game.attackTargetKind target)] <*> [Nothing, Just defender]
         GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker _) | blocker == oid -> [DeclaredRole.Blocked Nothing]
         _ -> []
    in Set.fromList (foldMap (\(window, event) -> fmap ((,) window) (rolesOf event)) (windowedEventsThisTurn gs))

@@ -101,6 +101,13 @@ spec s = Spec.describe s "Parun.Codec.CastingRestriction" $ do
       CastingRestriction.codec
       CastingRestriction.AfterBlockersDeclared
       " {\"type\":\"AfterBlockersDeclared\"} "
+  -- Jabari's Influence's "only after combat" (CR 506.8, 506.8d).
+  Spec.it s "AfterCombat" $
+    Common.assertCodec
+      s
+      CastingRestriction.codec
+      CastingRestriction.AfterCombat
+      " {\"type\":\"AfterCombat\"} "
   -- Blood Frenzy's "only before the combat damage step" (CR 506.8, 506.8d).
   Spec.it s "BeforeStep" $
     Common.assertCodec

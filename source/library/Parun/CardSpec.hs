@@ -1158,6 +1158,7 @@ castingRestrictionConditions restriction = case restriction of
   CastingRestriction.DuringPhase _ -> []
   CastingRestriction.AttackedThisStep -> []
   CastingRestriction.AfterBlockersDeclared -> []
+  CastingRestriction.AfterCombat -> []
   CastingRestriction.BeforeStep _ -> []
   CastingRestriction.DuringCombatBefore _ -> []
   CastingRestriction.DuringTurn _ -> []
