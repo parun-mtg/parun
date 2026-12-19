@@ -148,8 +148,7 @@
                         "type": "AddMana",
                         "value": {
                           "production": {
-                            "type": "Noted",
-                            "value": "WholeRun"
+                            "type": "Noted"
                           },
                           "restriction": {
                             "casts": {

@@ -129,7 +129,6 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Noted as Noted
-import qualified Parun.Types.NotedYield as NotedYield
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
@@ -376,12 +375,14 @@ producedVisiting bound visited acquisition oid gs poolBoard production =
         ManaProduction.Chosen ->
           among (fmap ManaType.Colored (Set.toList (Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition oid gs))))
         ManaProduction.SnowSymbol -> Settles [ManaType.Colorless]
-        ManaProduction.Noted yield ->
+        ManaProduction.Noted spread ->
           let run = case Map.lookup oid (GameState.notes gs) of Just (Noted.NotedMana noted) -> Foldable.toList noted; _ -> []
-           in case yield of
-                NotedYield.WholeRun -> Settles run
-                -- docs/decisions/which-type-jeweled-amulet-adds-after-a-payment-of-several-types.md
-                NotedYield.OneOfType -> among (Set.toList (Set.fromList run))
+           in -- docs/decisions/which-type-jeweled-amulet-adds-after-a-payment-of-several-types.md
+              -- A type noted twice is offered twice; manaOptionsVisiting and
+              -- Cost.tapForManaWith each collapse alike options, so a run of
+              -- one type asks nothing, proved by the scenario
+              -- cr-607-2e-jeweled-amulet-taxed-by-suppression-field-paid-in-one-type-adds-it-unasked.
+              maybe (Settles run) (\x -> amongSpread x run) spread
         ManaProduction.CouldProduce could ->
           let visiting = Set.insert oid visited
               context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Projection.controllerOf oid gs) oid)

@@ -1,0 +1,430 @@
+{
+  "description": "CR 607.2e: a Sigarda's Splendor is a mana source of its own by the life total it noted",
+  "note": "Opalescence, Cryptolith Rite and Fires of Yavimaya make each Splendor a hasty creature that taps for mana; Show and Tell puts one in at 20 life and, after a Lightning Bolt, another at 17. Only GameState.notes tells them apart, so paying Sol Ring's {1} offers both rather than one standing for the other.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "CCU",
+        "hand": [
+          {
+            "card": "Show and Tell",
+            "label": "tell1"
+          },
+          {
+            "card": "Show and Tell",
+            "label": "tell2"
+          },
+          {
+            "card": "Lightning Bolt",
+            "label": "bolt"
+          },
+          {
+            "card": "Sigarda's Splendor",
+            "label": "first"
+          },
+          {
+            "card": "Sigarda's Splendor",
+            "label": "second"
+          },
+          {
+            "card": "Sol Ring",
+            "label": "ring"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Opalescence",
+            "label": "opalescence"
+          },
+          {
+            "card": "Cryptolith Rite",
+            "label": "rite"
+          },
+          {
+            "card": "Fires of Yavimaya",
+            "label": "fires"
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i3",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$tell1",
+          "mana": [
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardsInHand",
+          "with": [
+            "$first"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$bolt",
+          "targets": [
+            "$alice"
+          ],
+          "mana": [
+            "$mountain",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$tell2",
+          "mana": [
+            "$i1",
+            "$i2",
+            "$i3",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardsInHand",
+          "with": [
+            "$second"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$ring",
+          "mana": [
+            "Sigarda's Splendor#2",
+            null
+          ],
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "White"
+                },
+                "tags": [
+                  {
+                    "CardType": "Creature"
+                  }
+                ],
+                "retention": "Ordinary",
+                "restriction": null,
+                "rider": null,
+                "sourceChoices": null
+              }
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseManaSource",
+            "offer": {
+              "payer": "alice",
+              "cost": [
+                {
+                  "type": "Generic",
+                  "value": 1
+                }
+              ],
+              "sources": [
+                {
+                  "source": "$rite",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "White"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Blue"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Red"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Green"
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "source": "$fires",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "White"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Blue"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Red"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Green"
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "source": "Sigarda's Splendor",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "White"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Blue"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Red"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Green"
+                      }
+                    ]
+                  ]
+                },
+                {
+                  "source": "Sigarda's Splendor#2",
+                  "makes": [
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "White"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Blue"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Black"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Red"
+                      }
+                    ],
+                    [
+                      {
+                        "type": "Colored",
+                        "value": "Green"
+                      }
+                    ]
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    }
+  ]
+}

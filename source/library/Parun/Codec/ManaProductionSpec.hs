@@ -20,7 +20,6 @@ import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaType as ManaType
-import qualified Parun.Types.NotedYield as NotedYield
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
@@ -62,12 +61,18 @@ spec s = Spec.describe s "Parun.Codec.ManaProduction" $ do
       ManaProduction.codec
       ManaProduction.SnowSymbol
       " {\"type\":\"SnowSymbol\"} "
-  Spec.it s "Noted" $
+  Spec.it s "Noted whole" $
     Common.assertCodec
       s
       ManaProduction.codec
-      (ManaProduction.Noted NotedYield.OneOfType)
-      " {\"type\":\"Noted\",\"value\":\"OneOfType\"} "
+      (ManaProduction.Noted Nothing)
+      " {\"type\":\"Noted\"} "
+  Spec.it s "Noted one of a type" $
+    Common.assertCodec
+      s
+      ManaProduction.codec
+      (ManaProduction.Noted (Just ColorSpread.OneColor))
+      " {\"type\":\"Noted\",\"value\":\"OneColor\"} "
   Spec.it s "CouldProduce" $
     Common.assertCodec
       s

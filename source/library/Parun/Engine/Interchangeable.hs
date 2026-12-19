@@ -796,13 +796,16 @@ affectedNames oid source gs affected = case affected of
 -- GameState.battlefield excludes (CR 702.26b) -- so no such key can ever be a
 -- mana-source candidate, and neutering `key == oid` below leaves the whole suite
 -- green. The line stays because a row does name its key; do not read the green as
--- coverage. The per-object budgets, notes and logs are fences too: no board in
--- the suite gives one of two otherwise identical mana sources such a row, but
--- the last turn's attacks, which halls-of-mist's ...-a-distinct-mana-source
--- scenario proves.
--- GameState.notes' cannot: Ice Cauldron's noted mana pays only for the card it
--- exiled, so a Cauldron whose mana any payment admits is already named by that
--- card's exiledWith row.
+-- coverage. The per-object budgets, the other notes and logs are fences too: no
+-- board in the suite gives one of two otherwise identical mana sources such a
+-- row, but the last turn's attacks, which halls-of-mist's
+-- ...-a-distinct-mana-source scenario proves. GameState.notes' is proved by the
+-- scenario
+-- cr-607-2e-a-sigardas-splendor-is-a-mana-source-of-its-own-by-the-life-total-it-noted
+-- (data/scenarios/mana-source/). A note a mana source's own activation makes
+-- (Ice Cauldron, Jeweled Amulet) never decides this line: the charge counter
+-- put beside the note carries a fresh timestamp (Object.counterTimestamps, CR
+-- 613.7c).
 namedByRelation :: ObjectId.ObjectId -> GameState.GameState -> Bool
 namedByRelation oid gs =
   let relates :: (v -> Set.Set ObjectId.ObjectId) -> Map.Map ObjectId.ObjectId v -> Bool

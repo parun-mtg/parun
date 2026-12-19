@@ -14,7 +14,8 @@
   be the engine making the player's choice, and noting nothing turns the tax
   into a loss the card does not print. Adding every type spent contradicts
   "one mana".
-- **Site**: `Parun.Engine.Mana`'s `producedVisiting`, its `NotedYield.OneOfType`
-  arm, proved by the scenario
-  `cr-607-2e-jeweled-amulet-taxed-by-suppression-field-adds-one-mana-of-a-type-spent`.
+- **Site**: `Parun.Engine.Mana`'s `producedVisiting`, its `ManaProduction.Noted`
+  arm given a spread, proved by the scenarios
+  `cr-607-2e-jeweled-amulet-taxed-by-suppression-field-adds-one-mana-of-a-type-spent`
+  and `cr-607-2e-jeweled-amulet-taxed-by-suppression-field-paid-in-one-type-adds-it-unasked`.
 - **Issue**: #13637.

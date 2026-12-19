@@ -10,7 +10,6 @@ import qualified Parun.Types.ManaAmong as ManaAmong
 import qualified Parun.Types.ManaCostOf as ManaCostOf
 import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaType as ManaType
-import qualified Parun.Types.NotedYield as NotedYield
 
 -- | CR 106.3: how an AddMana effect decides WHICH mana it puts into the pool.
 -- One fixed type -- Llanowar Elves' "Add {G}"; one mana of a colour the producing
@@ -66,8 +65,8 @@ data ManaProduction
     -- other production -- and a nonsnow permanent that adds {S} adds mana that
     -- cannot pay {S}.
     SnowSymbol
-  | -- | CR 607.2e: mana of the run a linked ability noted for the source (GameState.notes), as much as the yield says.
-    Noted NotedYield.NotedYield
+  | -- | CR 607.2e: the run of mana a linked ability noted for the source (GameState.notes), settled whole (Ice Cauldron) or chosen among its types, spread as given (Jeweled Amulet).
+    Noted (Maybe ColorSpread.ColorSpread)
   | -- | CR 106.7: a type other permanents could produce (Star Compass).
     CouldProduce CouldProduce.CouldProduce
   | -- | CR 701.10f: as much of each type as the counted pool holds, doubling
