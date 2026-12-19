@@ -341,11 +341,15 @@ disjunction joining ps
       -- Free for colours: "creature or planeswalker that's black or red"
       -- (Devout Decree); and for attacking or blocking: "black or red
       -- creature that's attacking or blocking" (Surge of Righteousness).
-      MkPhrase [MkQualifier ones manys] [] []
-        : ( do
-              Monad.guard (colours || fmap one adjs == [Text.pack "attacking", Text.pack "blocking"])
-              [qualifier (Text.pack "that's " <> ones) (Text.pack "that are " <> manys)]
-          )
+      -- Free for colours: the singular reads "and/or" too (Evaporate's "each
+      -- white and/or blue creature").
+      fmap
+        (\reading -> MkPhrase [MkQualifier reading manys] [] [])
+        (ones : (if colours then [Prose.listing "and/or" (fmap one adjs)] else []))
+        <> ( do
+               Monad.guard (colours || fmap one adjs == [Text.pack "attacking", Text.pack "blocking"])
+               [qualifier (Text.pack "that's " <> ones) (Text.pack "that are " <> manys)]
+           )
   | not (any (null . nouns) ps) = do
       let (one', many') = case joining of
             Plain -> ("or", "and")
