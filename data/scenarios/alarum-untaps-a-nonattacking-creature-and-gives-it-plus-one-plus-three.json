@@ -72,7 +72,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.26a: Alarum untaps target nonattacking creature, which gets +1/+3 until end of turn",
+  "description": "CR 701.26b: Alarum untaps target nonattacking creature, which gets +1/+3 until end of turn",
   "note": "The tapped Bears is a nonattacking creature; before combat nothing attacks.",
   "timeline": [
     {

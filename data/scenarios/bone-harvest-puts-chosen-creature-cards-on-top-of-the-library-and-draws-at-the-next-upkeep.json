@@ -76,7 +76,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.24a: Bone Harvest puts any number of target creature cards from your graveyard on top of your library, then draws at the next turn's upkeep",
+  "description": "CR 603.7a: Bone Harvest puts any number of target creature cards from your graveyard on top of your library, then draws at the next turn's upkeep",
   "note": "Two of the three creature cards are chosen; the Island in the graveyard is no creature card. The library starts with Islands, so the first card drawn at turn 2's upkeep is a chosen creature card.",
   "timeline": [
     {

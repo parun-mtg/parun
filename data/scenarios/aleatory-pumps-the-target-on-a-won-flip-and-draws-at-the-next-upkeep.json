@@ -62,7 +62,7 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "CR 701.24a: Aleatory pumps the target on a won flip and draws a card at the next turn's upkeep",
+  "description": "CR 705.1: Aleatory pumps the target on a won flip and draws a card at the next turn's upkeep",
   "note": "The draw waits for turn 2's upkeep, so no card is drawn at the declare-blockers step the spell resolves in.",
   "timeline": [
     {

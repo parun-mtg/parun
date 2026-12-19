@@ -73,7 +73,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 704.5a: Afiya Grove moves a +1/+1 counter onto target creature at your upkeep and, with none left, is sacrificed",
+  "description": "CR 603.8: Afiya Grove moves a +1/+1 counter onto target creature at your upkeep and, with none left, is sacrificed",
   "note": "Bob's turn passes first; at alice's turn-2 upkeep the Grove's last counter goes onto the chosen creature. Hill Giant makes the target a real choice.",
   "timeline": [
     {
