@@ -1,0 +1,335 @@
+1 Abyssal Hunter
+1 Acidic Dagger
+1 Afiya Grove
+1 Afterlife
+1 Agility
+1 Alarum
+1 Aleatory
+1 Amber Prison
+1 Amulet of Unmaking
+1 Ancestral Memories
+1 Armor of Thorns
+1 Armorer Guildmage
+1 Ashen Powder
+1 Asmira, Holy Avenger
+1 Auspicious Ancestor
+1 Azimaet Drake
+1 Bad River
+1 Barbed Foliage
+1 Barbed-Back Wurm
+1 Barreling Attack
+1 Basalt Golem
+1 Bay Falcon
+1 Bazaar of Wonders
+1 Benevolent Unicorn
+1 Benthic Djinn
+1 Binding Agony
+1 Blighted Shaman
+1 Blind Fury
+1 Blinding Light
+1 Blistering Barrier
+1 Bone Harvest
+1 Bone Mask
+1 Boomerang
+1 Breathstealer
+1 Brushwagg
+1 Builder's Bane
+1 Burning Palm Efreet
+1 Burning Shield Askari
+1 Cadaverous Bloom
+1 Cadaverous Knight
+1 Canopy Dragon
+1 Carrion
+1 Catacomb Dragon
+1 Celestial Dawn
+1 Cerulean Wyvern
+1 Chaos Charm
+1 Chaosphere
+1 Charcoal Diamond
+1 Chariot of the Sun
+1 Choking Sands
+1 Cinder Cloud
+1 Circle of Despair
+1 Civic Guildmage
+1 Cloak of Invisibility
+1 Consuming Ferocity
+1 Coral Fighters
+1 Crash of Rhinos
+1 Crimson Hellkite
+1 Crimson Roc
+1 Crypt Cobra
+1 Crystal Golem
+1 Crystal Vein
+1 Cursed Totem
+1 Cycle of Life
+1 Daring Apprentice
+1 Dark Banishing
+1 Dark Ritual
+1 Dazzling Beauty
+1 Decomposition
+1 Delirium
+1 Dirtwater Wraith
+1 Discordant Spirit
+1 Disempower
+1 Disenchant
+1 Dissipate
+1 Divine Offering
+1 Divine Retribution
+1 Drain Life
+1 Dread Specter
+1 Dream Cache
+1 Dream Fighter
+1 Dwarven Miner
+1 Dwarven Nomad
+1 Early Harvest
+1 Ebony Charm
+1 Ekundu Cyclops
+1 Ekundu Griffin
+1 Elixir of Vitality
+1 Emberwilde Caliph
+1 Emberwilde Djinn
+1 Energy Bolt
+1 Energy Vortex
+1 Enfeeblement
+1 Enlightened Tutor
+1 Ersatz Gnomes
+1 Ether Well
+1 Ethereal Champion
+1 Fallow Earth
+1 Favorable Destiny
+1 Femeref Archers
+1 Femeref Healer
+1 Femeref Knight
+1 Femeref Scouts
+1 Feral Shadow
+1 Fetid Horror
+1 Final Fortune
+1 Fire Diamond
+1 Firebreathing
+1 Flame Elemental
+1 Flare
+1 Flash
+1 Flood Plain
+1 Floodgate
+1 Fog
+1 Foratog
+1 Forbidden Crypt
+1 Forest
+1 Forsaken Wastes
+1 Frenetic Efreet
+1 Giant Mantis
+1 Gibbering Hyenas
+1 Goblin Elite Infantry
+1 Goblin Scouts
+1 Goblin Soothsayer
+1 Goblin Tinkerer
+1 Granger Guildmage
+1 Grasslands
+1 Grave Servitude
+1 Gravebane Zombie
+1 Grim Feast
+1 Grinning Totem
+1 Hakim, Loreweaver
+1 Hall of Gemstone
+1 Hammer of Bogardan
+1 Harbinger of Night
+1 Harbor Guardian
+1 Harmattan Efreet
+1 Haunting Apparition
+1 Hazerider Drake
+1 Healing Salve
+1 Hivis of the Scale
+1 Horrible Hordes
+1 Igneous Golem
+1 Illicit Auction
+1 Illumination
+1 Incinerate
+1 Infernal Contract
+1 Iron Tusk Elephant
+1 Island
+1 Ivory Charm
+1 Jabari's Influence
+1 Jolrael's Centaur
+1 Jolt
+1 Jungle Patrol
+1 Jungle Troll
+1 Jungle Wurm
+1 Kaervek's Hex
+1 Kaervek's Purge
+1 Kaervek's Torch
+1 Karoo Meerkat
+1 Kukemssa Pirates
+1 Kukemssa Serpent
+1 Lead Golem
+1 Leering Gargoyle
+1 Lightning Reflexes
+1 Lion's Eye Diamond
+1 Locust Swarm
+1 Lure of Prey
+1 Malignant Growth
+1 Mana Prism
+1 Mangara's Blessing
+1 Mangara's Equity
+1 Mangara's Tome
+1 Marble Diamond
+1 Maro
+1 Meddle
+1 Melesse Spirit
+1 Memory Lapse
+1 Merfolk Raiders
+1 Merfolk Seer
+1 Mind Bend
+1 Mind Harness
+1 Mindbender Spores
+1 Mire Shade
+1 Misers' Cage
+1 Mist Dragon
+1 Moss Diamond
+1 Mountain
+1 Mountain Valley
+1 Mtenda Griffin
+1 Mtenda Herder
+1 Mtenda Lion
+1 Mystical Tutor
+1 Natural Balance
+1 Nettletooth Djinn
+1 Noble Elephant
+1 Nocturnal Raid
+1 Null Chamber
+1 Pacifism
+1 Painful Memories
+1 Patagia Golem
+1 Paupers' Cage
+1 Pearl Dragon
+1 Phyrexian Dreadnought
+1 Phyrexian Purge
+1 Phyrexian Tribute
+1 Phyrexian Vault
+1 Plains
+1 Political Trickery
+1 Polymorph
+1 Power Sink
+1 Preferred Selection
+1 Prismatic Boon
+1 Prismatic Circle
+1 Prismatic Lace
+1 Psychic Transfer
+1 Purgatory
+1 Purraj of Urborg
+1 Pyric Salamander
+1 Quirion Elves
+1 Radiant Essence
+1 Raging Spirit
+1 Rampant Growth
+1 Rashida Scalebane
+1 Ravenous Vampire
+1 Ray of Command
+1 Razor Pendulum
+1 Reality Ripple
+1 Reckless Embermage
+1 Reflect Damage
+1 Regeneration
+1 Reign of Chaos
+1 Reign of Terror
+1 Reparations
+1 Restless Dead
+1 Ritual of Steel
+1 Rock Basilisk
+1 Rocky Tar Pit
+1 Roots of Life
+1 Sabertooth Cobra
+1 Sacred Mesa
+1 Sand Golem
+1 Sandbar Crocodile
+1 Sandstorm
+1 Sapphire Charm
+1 Savage Twister
+1 Sawback Manticore
+1 Sea Scryer
+1 Sealed Fate
+1 Searing Spear Askari
+1 Seedling Charm
+1 Seeds of Innocence
+1 Serene Heart
+1 Sewer Rats
+1 Shadow Guildmage
+1 Shadowbane
+1 Shallow Grave
+1 Shaper Guildmage
+1 Shauku's Minion
+1 Shauku, Endbringer
+1 Shimmer
+1 Sidar Jabari
+1 Sirocco
+1 Skulking Ghost
+1 Sky Diamond
+1 Soar
+1 Soul Echo
+1 Soul Rend
+1 Soulshriek
+1 Spatial Binding
+1 Spectral Guardian
+1 Spirit of the Night
+1 Spitting Earth
+1 Stalking Tiger
+1 Stone Rain
+1 Stupor
+1 Subterranean Spirit
+1 Sunweb
+1 Superior Numbers
+1 Suq'Ata Firewalker
+1 Swamp
+1 Tainted Specter
+1 Talruum Minotaur
+1 Taniwha
+1 Teeka's Dragon
+1 Teferi's Curse
+1 Teferi's Drake
+1 Teferi's Imp
+1 Teferi's Isle
+1 Telim'Tor
+1 Telim'Tor's Darts
+1 Telim'Tor's Edict
+1 Teremko Griffin
+1 Thirst
+1 Tidal Wave
+1 Tombstone Stairwell
+1 Torrent of Lava
+1 Tranquil Domain
+1 Tropical Storm
+1 Uktabi Faerie
+1 Uktabi Wildcats
+1 Unerring Sling
+1 Unfulfilled Desires
+1 Unseen Walker
+1 Unyaro Bee Sting
+1 Unyaro Griffin
+1 Urborg Panther
+1 Vaporous Djinn
+1 Ventifact Bottle
+1 Viashino Warrior
+1 Vigilant Martyr
+1 Village Elder
+1 Vitalizing Cascade
+1 Volcanic Dragon
+1 Volcanic Geyser
+1 Waiting in the Weeds
+1 Wall of Corpses
+1 Wall of Resistance
+1 Wall of Roots
+1 Ward of Lights
+1 Warping Wurm
+1 Wave Elemental
+1 Wellspring
+1 Wild Elephant
+1 Wildfire Emissary
+1 Windreaper Falcon
+1 Withering Boon
+1 Worldly Tutor
+1 Yare
+1 Zebra Unicorn
+1 Zhalfirin Commander
+1 Zhalfirin Knight
+1 Zirilan of the Claw
+1 Zombie Mob
+1 Zuberi, Golden Feather
