@@ -1271,6 +1271,8 @@ library
     Parun.Codec.LifeLossRewriteSpec
     Parun.Codec.LifeLossRSpec
     Parun.Codec.LifeLossSpec
+    Parun.Codec.LifePerCounter
+    Parun.Codec.LifePerCounterSpec
     Parun.Codec.LifeTally
     Parun.Codec.LifeTallySpec
     Parun.Codec.LifeTrigger
@@ -3400,6 +3402,7 @@ library
     Parun.Types.LifeLossPattern
     Parun.Types.LifeLossR
     Parun.Types.LifeLossRewrite
+    Parun.Types.LifePerCounter
     Parun.Types.LifeTally
     Parun.Types.LifeTrigger
     Parun.Types.LimitedAct

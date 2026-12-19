@@ -110,6 +110,7 @@ import qualified Parun.Codec.LifeLossPatternSpec
 import qualified Parun.Codec.LifeLossRSpec
 import qualified Parun.Codec.LifeLossRewriteSpec
 import qualified Parun.Codec.LifeLossSpec
+import qualified Parun.Codec.LifePerCounterSpec
 import qualified Parun.Codec.LifeTallySpec
 import qualified Parun.Codec.LifeTriggerSpec
 import qualified Parun.Codec.LimitUnlessSpec
@@ -229,6 +230,7 @@ spec s = do
   Parun.Codec.LifeLossRSpec.spec s
   Parun.Codec.LifeExchangeSpec.spec s
   Parun.Codec.LifeLossSpec.spec s
+  Parun.Codec.LifePerCounterSpec.spec s
   Parun.Codec.LimitUnlessSpec.spec s
   Parun.Codec.LoggedEventSpec.spec s
   Parun.Codec.LookAtSpec.spec s

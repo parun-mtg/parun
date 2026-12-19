@@ -67,7 +67,7 @@ data CostComponent keyword
     PayLife CostAmount.CostAmount
   | -- | CR 119.4: pay the life the payload computes, fixed to a PayLife by
     -- Parun.Engine.Cost.announce, and unpayable while it is undefined (CR 903.4f).
-    PayComputedLife ComputedLife.ComputedLife
+    PayComputedLife (ComputedLife.ComputedLife keyword)
   | -- | CR 701.21a / Village Rites, Fireblast, Grim Hireling: sacrifice this many
     -- permanents matching the Filter, which the payer chooses.
     Sacrifice (Sacrifice.Sacrifice keyword)
