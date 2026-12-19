@@ -1888,6 +1888,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
           /= toJson (Effect.Tap (Tap.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
       )
       "DoesNotUntapNext and Tap of the same slot encode differently"
+  Spec.it s "ReturnDuringNextUntap round-trips" $
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ReturnDuringNextUntap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
+      " {\"type\":\"ReturnDuringNextUntap\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}} "
   -- CR 701.27a. Both ObjectRef arms, since the pool prints one of each shape's
   -- twin: Thraben Gargoyle's "transform this creature" is the slot, and a
   -- "transform all X" sweep is the filter.

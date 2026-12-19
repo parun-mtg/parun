@@ -956,6 +956,7 @@ objectRefPositions =
         ("set-in-motion", Effect.SetInMotion (plantedRef "sm"), [plantedRef "sm"]),
         ("goad", Effect.Goad (plantedRef "go"), [plantedRef "go"]),
         ("does-not-untap-next", Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext (plantedRef "du") 1), [plantedRef "du"]),
+        ("return-during-next-untap", Effect.ReturnDuringNextUntap (plantedRef "ru"), [plantedRef "ru"]),
         ("transform", Effect.Transform (plantedRef "tr"), [plantedRef "tr"]),
         ("convert", Effect.Convert (plantedRef "cv"), [plantedRef "cv"]),
         ("meld", Effect.Meld (Meld.MkMeld (plantedRef "me") () EntryRiders.defaultValue), [plantedRef "me"]),
@@ -6370,6 +6371,7 @@ effectFilters effect = case effect of
   Effect.MakeForetold x -> frame SourceHostFramed (objectRefFilters (MakeForetold.cards x))
   Effect.MakeWarped ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.DoesNotUntapNext payload -> frame SourceHostFramed (objectRefFilters (DoesNotUntapNext.ref payload))
+  Effect.ReturnDuringNextUntap ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Transform ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Convert ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Flip ref -> frame SourceHostFramed (objectRefFilters ref)

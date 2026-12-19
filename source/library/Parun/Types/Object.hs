@@ -1002,6 +1002,12 @@ data Object = MkObject
     --
     -- Per-incarnation (CR 400.7), and CR 701.43c is why nothing writes it back.
     exertedBy :: Set.Set PlayerId.PlayerId,
+    -- | CR 502.3 / 611.2a: whether this permanent returns to its owner's hand
+    -- during its controller's next untap step (Undiscovered Paradise). Written
+    -- by Effect.ReturnDuringNextUntap, read and spent by
+    -- Parun.Engine.Engine.untapAll; doesNotUntapFor's posture, its controller
+    -- read live at the step (the card's ruling of 2004-10-04).
+    returnsDuringUntap :: Bool,
     -- | CR 602.5b: the abilities of this object carrying CR 602.5's once-only
     -- rider (ActivationRestriction.TimesEver) that have already been activated --
     -- what CR 702.177a's "Activate only once" remembers. Empty for every object
@@ -1203,6 +1209,9 @@ new o s z t =
       doesNotUntapFor = 0,
       -- CR 701.43c: nobody exerted the object that comes back.
       exertedBy = Set.empty,
+      -- Nothing writes it back: the effect named a permanent, and the object
+      -- that returns is not that permanent.
+      returnsDuringUntap = False,
       -- CR 400.7 over CR 602.5b: the object that comes back has activated
       -- nothing, so its once-only abilities are available again.
       activatedOnce = Map.empty,

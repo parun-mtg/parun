@@ -524,6 +524,10 @@ data Effect card ability
     -- controller's next untap step or steps (Elvish Hunter, Telekinesis). CR
     -- 701.43a's exert is a different clause, riding Object.exertedBy.
     DoesNotUntapNext DoesNotUntapNext.DoesNotUntapNext
+  | -- | CR 502.3 / 611.2a: return the permanents named to their owners' hands
+    -- during their controller's next untap step, as it untaps its permanents
+    -- (Undiscovered Paradise).
+    ReturnDuringNextUntap ObjectRef.ObjectRef
   | -- | CR 701.27a: turn the permanents the ObjectRef names over, so each shows
     -- its other face. The transform wording only; CR 701.28's convert is Convert
     -- below.
