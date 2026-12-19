@@ -3185,6 +3185,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Search the City", 2), -- its intervening "if"'s Count filter and its choice's filter
         ("Guardian Project", 2), -- its intervening "if"'s two Count filters
         ("Jester's Scepter", 1), -- its counter clause's "if"'s Count filter
+        ("Bazaar of Wonders", 2), -- its two counter clauses' "if"'s Count filters, against its trigger's spell
         ("Deadly Cover-Up", 1), -- its search's filter, against its exiled card
         ("Pick the Brain", 1), -- its search's filter, against its exiled card
         ("The Apprentice's Folly", 2), -- its chapters' target slots, negated, at AnyPermanent
