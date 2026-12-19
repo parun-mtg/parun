@@ -1190,7 +1190,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage Duration.UntilEndOfTurn Nothing (Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))) Nothing Nothing Nothing (Quantity.Literal 4) Seq.empty))
+      (Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage Duration.UntilEndOfTurn Nothing (Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))) Nothing Nothing Nothing (Filter.And []) (Quantity.Literal 4) Seq.empty))
       " {\"type\":\"PreventNextDamage\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":4}}} "
   -- CR 615.5's additional effect (Test of Faith) and CR 510.2's kind (Decorated
   -- Griffin's "the next 1 COMBAT damage"). Both elided above; written here, so
@@ -1209,6 +1209,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               PreventNextDamage.whatRecipient = Nothing,
               PreventNextDamage.whoRecipient = Nothing,
               PreventNextDamage.chosenSource = Nothing,
+              PreventNextDamage.whatSource = Filter.And [],
               PreventNextDamage.quantity = Quantity.Literal 3,
               PreventNextDamage.riders =
                 Seq.singleton (Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.InSlot (SlotName.MkSlotName (Text.pack "thatMuch"))) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing Nothing Nothing))

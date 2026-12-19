@@ -256,6 +256,7 @@ preventedAll context shields = case shields of
       Maybe.isNothing (PreventNextDamage.whatRecipient p),
       Maybe.isNothing (PreventNextDamage.whoRecipient p),
       Maybe.isNothing (PreventNextDamage.chosenSource p),
+      PreventNextDamage.whatSource p == Filter.Type.And [],
       null (PreventNextDamage.riders p),
       Just refs <- traverse PreventNextDamage.ref shields -> do
         whos <- traverse (Target.object context Target.Each) refs

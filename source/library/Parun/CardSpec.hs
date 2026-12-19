@@ -934,8 +934,8 @@ objectRefPositions =
         ("copy-spell-for-each", Effect.CopyStackObject (CopyStackObject.MkCopyStackObject (plantedRef "cs-ref") (CopyTargets.ForEach (plantedRef "cs-each")) CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing Nothing), [plantedRef "cs-ref", plantedRef "cs-each"]),
         -- The carrier is a third read (Ertai's Meddling's "puts it onto the stack").
         ("copy-spell-carried", Effect.CopyStackObject (CopyStackObject.MkCopyStackObject (plantedRef "cs-spell") CopyTargets.Copied CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing (Just (plantedRef "cs-card"))), [plantedRef "cs-spell", plantedRef "cs-card"]),
-        ("later-payment", Effect.LaterPayment (LaterPayment.MkLaterPayment Duration.UntilEndOfTurn (Cost.Type.MkCost Nothing []) (Seq.singleton (Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage Duration.UntilEndOfTurn Nothing (Just (plantedRef "lp")) Nothing Nothing Nothing (Quantity.Type.Literal 1) Seq.empty)))), [plantedRef "lp"]),
-        ("prevent-next-damage", Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage Duration.UntilEndOfTurn Nothing (Just (plantedRef "pn")) Nothing Nothing Nothing (Quantity.Type.Literal 1) Seq.empty), [plantedRef "pn"]),
+        ("later-payment", Effect.LaterPayment (LaterPayment.MkLaterPayment Duration.UntilEndOfTurn (Cost.Type.MkCost Nothing []) (Seq.singleton (Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage Duration.UntilEndOfTurn Nothing (Just (plantedRef "lp")) Nothing Nothing Nothing (Filter.Type.And []) (Quantity.Type.Literal 1) Seq.empty)))), [plantedRef "lp"]),
+        ("prevent-next-damage", Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage Duration.UntilEndOfTurn Nothing (Just (plantedRef "pn")) Nothing Nothing Nothing (Filter.Type.And []) (Quantity.Type.Literal 1) Seq.empty), [plantedRef "pn"]),
         ("prevent-all-damage", Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage Duration.UntilEndOfTurn Nothing (Just (plantedRef "pa")) Nothing Nothing DamageDirection.DealtTo Nothing (Filter.Type.And []) Seq.empty RiderObligation.Mandatory), [plantedRef "pa"]),
         ("redirect-damage", Effect.RedirectDamage (RedirectDamage.MkRedirectDamage Duration.UntilEndOfTurn Nothing Nothing (Just (plantedRef "rd-from")) Nothing Nothing (RedirectDestination.Fixed (plantedRef "rd-to")) Nothing Uses.Unlimited (Filter.Type.And []) DamageDirection.DealtTo), [plantedRef "rd-from", plantedRef "rd-to"]),
         ("counter", Effect.Counter (Counter.MkCounter (plantedRef "co") Nothing Nothing Nothing), [plantedRef "co"]),
@@ -6294,12 +6294,13 @@ effectFilters effect = case effect of
   -- recipient description is UNFRAMED: Parun.Engine.Replacement evaluates it
   -- against the damage's own recipient, not against this card's frame.
   Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ effects) -> frame Unframed (durationFilters duration) <> concatMap effectFilters effects
-  Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage duration _ ref whatRecipient _ chosenSource quantity rider) ->
-    frame Unframed (durationFilters duration) <> frame Unframed (quantityFilters quantity) <> fmap ((,) ChosenSourceFramed) (Maybe.maybeToList chosenSource) <> unframed (Maybe.maybeToList whatRecipient) <> frame SourceHostFramed (foldMap objectRefFilters ref) <> concatMap effectFilters rider
+  --
   -- CR 609.7b's property-named source is ReplacementRowFramed: it becomes the
   -- row's DamagePattern.whatSource, matched in the row's
   -- Parun.Engine.Replacement.candidateContext, which fills the source's CR
   -- 607.2d choices as the row baked them (Avacyn, Guardian Angel).
+  Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage duration _ ref whatRecipient _ chosenSource whatSource quantity rider) ->
+    frame Unframed (durationFilters duration) <> frame Unframed (quantityFilters quantity) <> fmap ((,) ChosenSourceFramed) (Maybe.maybeToList chosenSource) <> unframed (Maybe.maybeToList whatRecipient) <> [(ReplacementRowFramed, whatSource)] <> frame SourceHostFramed (foldMap objectRefFilters ref) <> concatMap effectFilters rider
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration _ ref whatRecipient _ _ chosenSource whatSource rider _) ->
     frame Unframed (durationFilters duration) <> fmap ((,) ChosenSourceFramed) (Maybe.maybeToList chosenSource) <> unframed (Maybe.maybeToList whatRecipient) <> [(ReplacementRowFramed, whatSource)] <> frame SourceHostFramed (foldMap objectRefFilters ref) <> concatMap effectFilters rider
   -- The arm above's reads over the fields CR 615.8's shield carries.

@@ -1270,7 +1270,7 @@ shieldNamingNothingOffends effect = case effect of
   -- that name one -- Pilgrim of Justice, Penance, Deflecting Palm -- are CR
   -- 615.8's "the next time ... would deal damage", which is
   -- Effect.NextDamageInstance's arm below and not this one.
-  Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ ref whatRecipient whoRecipient _ _ _) ->
+  Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ ref whatRecipient whoRecipient _ _ _ _) ->
     Maybe.isNothing ref && Maybe.isNothing whatRecipient && Maybe.isNothing whoRecipient
   -- `direction` IS read here, because it decides whether `whatRecipient` can
   -- stand in for `ref`. Beside DealtTo the two are alternative spellings of the
@@ -1957,7 +1957,7 @@ effectObjectRefs effect =
         Effect.Replace {} -> []
         Effect.SkipPhase {} -> []
         Effect.LaterPayment {} -> []
-        Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ ref _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
+        Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ ref _ _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
         Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ ref _ _ _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
         Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ ref _ _ _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
         Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ _ srcRef _ _ destRef _ _ _ _) -> read_ (Maybe.maybeToList srcRef <> Foldable.toList destRef)

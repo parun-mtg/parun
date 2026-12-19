@@ -15,6 +15,7 @@ import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.Filter as FilterType
 import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 
 -- | A bare object keyed by the record's field names, replacing the
@@ -34,6 +35,7 @@ codec effectCodec = Fields.object $ do
   whatRecipient <- Fields.defaulted "whatRecipient" Nothing (Common.maybe (Filter.codec Keyword.codec)) PreventNextDamage.whatRecipient
   whoRecipient <- Fields.defaulted "whoRecipient" Nothing (Common.maybe PlayerRelation.codec) PreventNextDamage.whoRecipient
   chosenSource <- Fields.defaulted "chosenSource" Nothing (Common.maybe (Filter.codec Keyword.codec)) PreventNextDamage.chosenSource
+  whatSource <- Fields.defaulted "whatSource" (FilterType.And []) (Filter.codec Keyword.codec) PreventNextDamage.whatSource
   quantity <- Fields.required "quantity" Quantity.codec PreventNextDamage.quantity
   riders <- Fields.defaulted "riders" Seq.empty (Common.seq effectCodec) PreventNextDamage.riders
   pure
@@ -44,6 +46,7 @@ codec effectCodec = Fields.object $ do
         PreventNextDamage.whatRecipient = whatRecipient,
         PreventNextDamage.whoRecipient = whoRecipient,
         PreventNextDamage.chosenSource = chosenSource,
+        PreventNextDamage.whatSource = whatSource,
         PreventNextDamage.quantity = quantity,
         PreventNextDamage.riders = riders
       }

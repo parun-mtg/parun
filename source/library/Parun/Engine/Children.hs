@@ -1271,7 +1271,7 @@ effectChildren c effect = case effect of
     fmap Effect.Replace (Replace.MkReplace <$> onDuration c duration <*> pure uses <*> pure origin <*> traverse (onCondition c) condition <*> onReplacement c replacement)
   Effect.SkipPhase (SkipPhase.MkSkipPhase who selector uses duration count) ->
     fmap Effect.SkipPhase (SkipPhase.MkSkipPhase <$> onPlayer c who <*> pure selector <*> pure uses <*> onDuration c duration <*> onQuantity c count)
-  Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage duration kind ref whatRecipient whoRecipient chosenSource quantity riders) ->
+  Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage duration kind ref whatRecipient whoRecipient chosenSource whatSource quantity riders) ->
     fmap
       Effect.PreventNextDamage
       ( PreventNextDamage.MkPreventNextDamage
@@ -1281,6 +1281,7 @@ effectChildren c effect = case effect of
           <*> traverse (onFilter c) whatRecipient
           <*> pure whoRecipient
           <*> traverse (onFilter c) chosenSource
+          <*> onFilter c whatSource
           <*> onQuantity c quantity
           <*> traverse (onEffect c) riders
       )
