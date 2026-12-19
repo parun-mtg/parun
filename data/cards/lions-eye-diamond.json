@@ -46,7 +46,12 @@
                 ]
               }
             ]
-          }
+          },
+          "restrictions": [
+            {
+              "type": "InstantSpeed"
+            }
+          ]
         }
       ],
       "manaCost": [],
