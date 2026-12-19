@@ -4181,6 +4181,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Infinite Coursework", 2), -- Claustrophobia's tap, and the Effect.Undesignate beside it
         ("Artificer's Hex", 2), -- its intervening "if" and the destruction it gates
         ("Armor of Faith", 1), -- an activated ability pumping the Aura's host
+        ("Vanishing", 1), -- Armor of Faith's activated ability, a phase-out of the Aura's host
         ("Holy Armor", 1), -- the same, with +0/+1
         ("Torture", 1), -- an activated ability putting a counter on it
         ("Daily Regimen", 1), -- Torture's shape, a +1/+1 counter
