@@ -1586,9 +1586,11 @@ data Context = MkContext
     -- source, then by Parun.Engine.Target.admittedGiven for a target slot, by
     -- Parun.Engine.CombatRestriction.inForce for a CR 508.1c gate, by
     -- Parun.Engine.Projection.framedBySlots for a resolving ability, off the
-    -- creature it bound or the player its controller chose (CR 802.2a), and by
+    -- creature it bound or the player its controller chose (CR 802.2a), by
     -- Parun.Engine.Projection.applyModification for a static ability, off the
-    -- attacking creature it applies to (CR 508.5a).
+    -- attacking creature it applies to (CR 508.5a), and by
+    -- Parun.Engine.ActivationRestriction.onlyIfHolds for an activation
+    -- restriction, one defending player at a time (CR 506.2).
     --
     -- LAZY like sourceMeasures, and load-bearingly so: filling it costs a
     -- control-grant walk, and no filter that omits the atom ever forces it.

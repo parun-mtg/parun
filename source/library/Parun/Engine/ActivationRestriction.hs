@@ -32,6 +32,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Count as Count
+import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Projection as Projection
@@ -56,6 +57,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RiderClause as RiderClause
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.TurnRole as TurnRole
 
 -- CR 602.5: does every clause of this ability's printed "activate only ..."
 -- rider permit activating it right now?
@@ -232,13 +234,22 @@ restrictionMet pid srcId ability gs restriction =
 -- activation arm above the board after CR 601.2a's move, Parun.Engine.Cast's
 -- CastingRestriction.OnlyIf the board before it. One evaluation, the board its
 -- parameter.
+--
+-- CR 506.2: during combat a source that is not attacking still has a defending
+-- player, and CR 508.5a has its controller choose one when several defend, so
+-- the condition holds if it holds for any one of them (Kjeldoran Guard,
+-- Arcum's Sleigh). An attacking source keeps its own (CR 508.5).
+-- The scenarios data/scenarios/kjeldoran-guard-* and arcums-sleigh-* prove it.
+--
+-- Implementation-defined: with no defending player at all, the role names
+-- nobody.
 onlyIfHolds :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Condition.Type.Condition -> Bool
-onlyIfHolds pid srcId board =
-  Condition.holds
-    (Projection.fullView board)
-    (Projection.sourceContext board (Just pid) srcId)
-    board
-    srcId
+onlyIfHolds pid srcId board condition =
+  let framed = Projection.sourceContext board (Just pid) srcId
+      holdsIn context = Condition.holds (Projection.fullView board) context board srcId condition
+   in case Turn.roleHolders TurnRole.Defending board of
+        designated@(_ : _) | null (Filter.defendingPlayers framed) -> any (\one -> holdsIn framed {Filter.defendingPlayers = [one]}) designated
+        _ -> holdsIn framed
 
 -- CR 602.5 under a grant relaxing one clause of a keyword's rider, every other
 -- clause standing -- "You're still subject to any other restrictions", per

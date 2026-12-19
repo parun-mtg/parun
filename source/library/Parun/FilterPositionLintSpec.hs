@@ -5287,7 +5287,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
     Spec.assertEqWith s "a planted atom is seen" (atoms planted) 1
   -- CR 508.5's atom is answerable only where the CONTEXT supplies a defending
-  -- player, and four callers fill Filter.Context.defendingPlayers:
+  -- player, and these callers fill Filter.Context.defendingPlayers:
   -- Parun.Engine.Target.admittedGiven for a target slot (CR 702.39a's provoke,
   -- Sensational Spider-Man, Yare), Parun.Engine.CombatRestriction.inForce for a
   -- CR 508.1c gate (Armored Galleon) and Parun.Engine.SourceContext.framedWith,
@@ -5303,13 +5303,16 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- defending player its controller chose as it resolved (Parun.Engine.Resolve's
   -- chooseDefendingPlayer). A
   -- combat restriction GRANTED as a Rules ability is inForce's too, through
-  -- Projection.grantedRuleAbilities (Veiled Serpent). Any OTHER position -- an
+  -- Projection.grantedRuleAbilities (Veiled Serpent).
+  -- Parun.Engine.ActivationRestriction.onlyIfHolds answers for an activation
+  -- restriction of a source with no attack from CR 506.2's defending players
+  -- (Kjeldoran Guard). Any OTHER position -- an
   -- Aura's or anthem's static, a search filter, another triggered ability -- goes
   -- unproved and may be a silent False. This is the lint that keeps that true:
   -- what it sweeps is the atom outside a combat restriction and those abilities,
   -- by re-encoding each face with those dropped, and outside a mode's target slot
   -- or a granted combat restriction, by subtracting what each holds.
-  Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source or its source's host, a damage trigger or a target slot" $ do
+  Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source or its source's host, a damage trigger, an activation restriction or a target slot" $ do
     let needle = atomJson (Filter.Type.ControlledByRole TurnRole.Defending)
         atoms c = occurrences needle (CardSpec.encodeFace c)
         inSlots c =
@@ -5329,11 +5332,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> False
         granted = occurrences needle . Codec.encode (GrantedAbility.Codec.codec Card.codec) . GrantedAbility.Rules
         inGrantedGates c = sum (fmap (\rules -> granted rules - granted rules {RuleAbilities.combatRestrictions = []}) (CardSpec.grantedRuleAbilities c))
-        elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (not . onItsSource) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . framedTrigger) (Face.triggeredAbilities c)} in atoms bare - inSlots bare - inGrantedGates bare
+        gated restriction = case restriction of
+          ActivationRestriction.OnlyIf _ -> True
+          _ -> False
+        ungated ability = ability {ActivatedAbility.restrictions = filter (not . gated) (ActivatedAbility.restrictions ability)}
+        elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (not . onItsSource) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . framedTrigger) (Face.triggeredAbilities c), Face.activatedAbilities = fmap ungated (Face.activatedAbilities c)} in atoms bare - inSlots bare - inGrantedGates bare
         -- Only a face whose encoding holds the atom can hold it elsewhere.
         offenders = fmap fst (filter (any (\c -> CardSpec.surveyedMayHold needle c && occurrences needle (CardSpec.surveyedEncoding c) /= 0 && elsewhere (CardSpec.surveyedFace c) /= 0) . snd) pool)
     Spec.assertEqWith s "the atom is the engine's alone outside a gate" (fmap (S.nameOf . Printing.card) offenders) []
-    -- Four legs of anti-vacuity, because the narrowing above could hide a real
+    -- Legs of anti-vacuity, because the narrowing above could hide a real
     -- offender by blinding the counter rather than by being true.
     --
     -- One: the pool DOES write the atom, in the position the narrowing accepts.
@@ -5406,6 +5413,17 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Kusari-Gama's trigger carries the atom" (atoms gamaFace) 1
     Spec.assertEqWith s "and on a one-damager trigger it is accepted" (elsewhere gamaFace) 0
     Spec.assertEqWith s "and on a batched one it is not" (elsewhere batched) 1
+    -- Eight: Kjeldoran Guard's activation restriction carries the atom and is
+    -- accepted, and the same condition as the ability's "as long as" gate is not.
+    guard <- S.printingOf s registry "Kjeldoran Guard"
+    let guardFace = S.combinedFace guard
+        asLongAs ability = case ActivatedAbility.restrictions ability of
+          [window, ActivationRestriction.OnlyIf condition] -> ability {ActivatedAbility.restrictions = [window], ActivatedAbility.condition = Just condition}
+          _ -> ability
+        ungranted = guardFace {Face.activatedAbilities = fmap asLongAs (Face.activatedAbilities guardFace)}
+    Spec.assertEqWith s "the Guard's restriction carries the atom" (atoms guardFace) 1
+    Spec.assertEqWith s "and as an activation restriction it is accepted" (elsewhere guardFace) 0
+    Spec.assertEqWith s "and as an as-long-as gate it is not" (elsewhere ungranted) 1
   -- CR 802.2a: a source with no attack chooses its defending player through
   -- the targets (Parun.Engine.Target.targetsChoseDefending), which settles the
   -- choice only where a slot's filter conjoins the atom. Anywhere else in a
