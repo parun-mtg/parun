@@ -1,0 +1,172 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Snow-Covered Forest",
+            "label": "as0",
+            "tapped": true
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "as1",
+            "tapped": true
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "as2",
+            "tapped": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Giant Growth",
+            "label": "growth"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "a0"
+          },
+          {
+            "card": "Island",
+            "label": "a1"
+          },
+          {
+            "card": "Island",
+            "label": "a2"
+          },
+          {
+            "card": "Island",
+            "label": "a3"
+          },
+          {
+            "card": "Island",
+            "label": "a4"
+          },
+          {
+            "card": "Island",
+            "label": "a5"
+          }
+        ],
+        "manaPool": "G",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Snow-Covered Forest",
+            "label": "bs0"
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "bs1"
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "bs2"
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "bs3"
+          },
+          {
+            "card": "Snow-Covered Forest",
+            "label": "bs4"
+          },
+          {
+            "attached": "bears",
+            "card": "Snowblind",
+            "label": "aura"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "b0"
+          },
+          {
+            "card": "Island",
+            "label": "b1"
+          },
+          {
+            "card": "Island",
+            "label": "b2"
+          },
+          {
+            "card": "Island",
+            "label": "b3"
+          },
+          {
+            "card": "Island",
+            "label": "b4"
+          },
+          {
+            "card": "Island",
+            "label": "b5"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.4c / 613.8a: Snowblind's Y is capped at the enchanted creature's toughness minus 1, read after a later-timestamped Giant Growth applies",
+  "note": "Alice controls three snow lands, Bob five. The 2/2 Bears get -3/-1 (Y capped at 1). Giant Growth changes what Snowblind does, so it applies first: Y is min(3, 5 - 1) and the Bears are 2/2, not the 2/4 timestamp order gives.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bears",
+          "power": -1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$growth",
+          "targets": [
+            "$bears"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bears",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

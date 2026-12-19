@@ -5293,6 +5293,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- which answers only for a source that is itself attacking or was removed from
   -- combat, so a static ability affecting just its source (Gaea's Liege) and the
   -- source's own "whenever this creature attacks" ability (Swathcutter Giant).
+  -- Parun.Engine.Projection.applyModification answers for a static ability of
+  -- a source with no attack from each attacking creature it applies to (CR
+  -- 508.5a), so one affecting its source's host (Snowblind).
   -- Parun.Engine.Projection.framedBySlots answers for a source with no attack
   -- from the attacking creature its ability bound, so a damage trigger binding
   -- one damager (Batching.EachOccurrence; Kusari-Gama), and otherwise from the
@@ -5305,7 +5308,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- what it sweeps is the atom outside a combat restriction and those abilities,
   -- by re-encoding each face with those dropped, and outside a mode's target slot
   -- or a granted combat restriction, by subtracting what each holds.
-  Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source, a damage trigger or a target slot" $ do
+  Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source or its source's host, a damage trigger or a target slot" $ do
     let needle = atomJson (Filter.Type.ControlledByRole TurnRole.Defending)
         atoms c = occurrences needle (CardSpec.encodeFace c)
         inSlots c =
@@ -5314,7 +5317,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 (CardSpec.InTargetSlot, f) <- CardSpec.cardFilters c
                 pure (occurrences needle (atomJson f))
             )
-        onItsSource ability = StaticAbility.affected ability == Affected.Matching Filter.Type.IsSource
+        onItsSource ability = case StaticAbility.affected ability of
+          Affected.Matching Filter.Type.IsSource -> True
+          Affected.Attached -> True
+          Affected.Matching (Filter.Type.And conjuncts) -> elem (Filter.Type.HasAttached Filter.Type.IsSource) conjuncts
+          _ -> False
         framedTrigger ability = case TriggeredAbility.condition ability of
           TriggerCondition.Attacks (AttackTrigger.Attacker trigger) -> AttackerTrigger.creature trigger == Filter.Type.IsSource
           TriggerCondition.DealsDamage trigger -> DamageTrigger.batching trigger == Batching.EachOccurrence
@@ -5370,6 +5377,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (atoms giantFace /= 0) "the Giant's trigger carries the atom"
     Spec.assertEqWith s "and on its own attack it is accepted" (elsewhere giantFace) 0
     Spec.assertEqWith s "and on any creature's attack it is not" (elsewhere watcher) (atoms giantFace)
+    -- And Snowblind's statics on its host carry the atom and are
+    -- accepted, and the same abilities as an anthem are not.
+    snowblind <- S.printingOf s registry "Snowblind"
+    let snowblindFace = S.combinedFace snowblind
+        unhosted = snowblindFace {Face.staticAbilities = fmap (\ability -> ability {StaticAbility.affected = Affected.Matching (Filter.Type.HasCardType CardType.Creature)}) (Face.staticAbilities snowblindFace)}
+    Spec.assertBool s (atoms snowblindFace /= 0) "Snowblind's statics carry the atom"
+    Spec.assertEqWith s "and on its host they are accepted" (elsewhere snowblindFace) 0
+    Spec.assertEqWith s "and as an anthem they are not" (elsewhere unhosted) (atoms snowblindFace)
     -- Six: Veiled Serpent's granted gate carries the atom and is accepted, and the
     -- same atom in a granted counter restriction is not.
     serpent <- S.printingOf s registry "Veiled Serpent"
