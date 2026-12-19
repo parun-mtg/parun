@@ -3440,7 +3440,7 @@ clauseReadsThrough condition =
         Condition.Type.Any cs -> highest (fmap clauseReadsThrough cs)
         Condition.Type.All cs -> highest (fmap clauseReadsThrough cs)
         Condition.Type.During _ -> Just Layer.Copy
-        Condition.Type.IsPrime q -> quantity q
+        Condition.Type.IsNumber _ q -> quantity q
 
 -- The modifications of every part of `c`'s effect (CR 613.6), `c`'s own first.
 effectModifications :: [Gathered] -> Gathered -> NonEmpty.NonEmpty Rewrite.Modification

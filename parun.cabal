@@ -1461,6 +1461,8 @@ library
     Parun.Codec.NoteFoldSpec
     Parun.Codec.NoteKind
     Parun.Codec.NoteKindSpec
+    Parun.Codec.NumberClass
+    Parun.Codec.NumberClassSpec
     Parun.Codec.NumberFloor
     Parun.Codec.NumberFloorSpec
     Parun.Codec.Object
@@ -3528,6 +3530,7 @@ library
     Parun.Types.Noted
     Parun.Types.NoteFold
     Parun.Types.NoteKind
+    Parun.Types.NumberClass
     Parun.Types.NumberFloor
     Parun.Types.Object
     Parun.Types.ObjectCount

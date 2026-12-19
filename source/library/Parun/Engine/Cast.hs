@@ -4152,7 +4152,7 @@ isCastAnnouncementCondition condition = case condition of
   Condition.Type.Any conditions -> all isCastAnnouncementCondition conditions
   Condition.Type.All conditions -> all isCastAnnouncementCondition conditions
   Condition.Type.During _ -> True
-  Condition.Type.IsPrime measured -> isCastAnnouncementQuantity measured
+  Condition.Type.IsNumber _ measured -> isCastAnnouncementQuantity measured
 
 -- CR 702.33g/702.113b: does a clause's printed "if" hold ALREADY, at CR
 -- 601.2c's step -- the same question Resolve.gateHolds asks a clause when it is
@@ -4227,7 +4227,7 @@ holdsForCandidate castFor paid condition = case condition of
     _ -> False
   Condition.Type.Any conditions -> any (holdsForCandidate castFor paid) conditions
   Condition.Type.All conditions -> all (holdsForCandidate castFor paid) conditions
-  Condition.Type.IsPrime measured -> maybe False Condition.prime (candidateQuantity castFor paid measured)
+  Condition.Type.IsNumber kind measured -> maybe False (Condition.isNumber kind) (candidateQuantity castFor paid measured)
   Condition.Type.During _ -> True
 
 -- holdsForCandidate's per-Quantity read, total only over
