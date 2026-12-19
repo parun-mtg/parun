@@ -42,6 +42,7 @@ spec s = Spec.describe s "Parun.Codec.PreventNextDamage" $ do
             PreventNextDamage.whatRecipient = Nothing,
             PreventNextDamage.whoRecipient = Nothing,
             PreventNextDamage.chosenSource = Nothing,
+            PreventNextDamage.whatSource = Filter.And [],
             PreventNextDamage.quantity = Quantity.Literal 4,
             PreventNextDamage.riders = Seq.empty
           }
@@ -60,6 +61,7 @@ spec s = Spec.describe s "Parun.Codec.PreventNextDamage" $ do
             PreventNextDamage.whatRecipient = Nothing,
             PreventNextDamage.whoRecipient = Nothing,
             PreventNextDamage.chosenSource = Nothing,
+            PreventNextDamage.whatSource = Filter.And [],
             PreventNextDamage.quantity = Quantity.Literal 3,
             PreventNextDamage.riders = Seq.singleton (Text.pack "a rider")
           }
@@ -80,6 +82,7 @@ spec s = Spec.describe s "Parun.Codec.PreventNextDamage" $ do
             PreventNextDamage.whatRecipient = Nothing,
             PreventNextDamage.whoRecipient = Nothing,
             PreventNextDamage.chosenSource = Just (Filter.And []),
+            PreventNextDamage.whatSource = Filter.And [],
             PreventNextDamage.quantity = Quantity.Literal 3,
             PreventNextDamage.riders = Seq.empty
           }
@@ -100,6 +103,7 @@ spec s = Spec.describe s "Parun.Codec.PreventNextDamage" $ do
             PreventNextDamage.whatRecipient = Just (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)),
             PreventNextDamage.whoRecipient = Just PlayerRelation.You,
             PreventNextDamage.chosenSource = Nothing,
+            PreventNextDamage.whatSource = Filter.And [],
             PreventNextDamage.quantity = Quantity.Literal 3,
             PreventNextDamage.riders = Seq.empty
           }

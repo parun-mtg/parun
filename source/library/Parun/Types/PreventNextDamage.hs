@@ -63,6 +63,12 @@ data PreventNextDamage effect = MkPreventNextDamage
     -- only "a source", so its Filter is the trivial `And []` -- present, not
     -- absent, because "any source of your choice" is still a choice.
     chosenSource :: Maybe (Filter.Filter Keyword.Keyword),
+    -- | CR 609.7b's property-named source, which nobody chooses:
+    -- Parun.Types.PreventAllDamage.whatSource, written into the row's
+    -- DamagePattern.whatSource alike. Torrent of Lava's granted "by Torrent of
+    -- Lava" names its granter (Binding.grantingPermanent), baked to its id.
+    -- `And []` watches every source and is elided.
+    whatSource :: Filter.Filter Keyword.Keyword,
     quantity :: Quantity.Quantity,
     -- | CR 615.5's additional effect -- Test of Faith's "for each 1 damage
     -- prevented this way, put a +1/+1 counter on that creature". Empty for a
