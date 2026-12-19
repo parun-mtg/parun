@@ -1,0 +1,107 @@
+{
+ "description": "CR 118.12: Lat-Nam's Legacy with no other card in hand shuffles nothing, so alice draws nothing at the next upkeep",
+ "note": "The Legacy has left her hand as it resolves, so her hand is empty: nothing is shuffled and 'if you do' fails.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Island",
+      "label": "i1"
+     },
+     {
+      "card": "Island",
+      "label": "i2"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Lat-Nam's Legacy",
+      "label": "leg"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island",
+      "label": "l1"
+     },
+     {
+      "card": "Island",
+      "label": "l2"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$leg",
+     "mana": [
+      "$i1",
+      "$i2"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 2,
+   "step": "DrawStep",
+   "player": "bob",
+   "check": {
+    "Count": {
+     "card": "Island",
+     "count": 0,
+     "player": "alice",
+     "zone": "Hand"
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "DrawStep",
+   "player": "bob",
+   "check": {
+    "Count": {
+     "card": "Lat-Nam's Legacy",
+     "count": 1,
+     "player": "alice",
+     "zone": "Graveyard"
+    }
+   }
+  }
+ ]
+}
