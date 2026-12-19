@@ -1120,7 +1120,9 @@ data EffectChildren card ability f = MkEffectChildren
     -- | A choice of permanents (CR 608.2d), whole.
     onChosenPermanents :: ChosenPermanents.ChosenPermanents -> f ChosenPermanents.ChosenPermanents,
     -- | A subtype a choice of a quality lists (CR 205.3).
-    onSubtype :: Subtype.Subtype -> f Subtype.Subtype
+    onSubtype :: Subtype.Subtype -> f Subtype.Subtype,
+    -- | A colour a choice of a quality lists (CR 105.1).
+    onColor :: Color.Color -> f Color.Color
   }
 
 -- | The player an AffectedPlayers names, through a visitor; Scoped names none.
@@ -1165,7 +1167,8 @@ effectLeaves =
       onMoveDuration = pure,
       onAimedPlayers = pure,
       onChosenPermanents = pure,
-      onSubtype = pure
+      onSubtype = pure,
+      onColor = pure
     }
 
 -- | An Effect's immediate children, each through its visitor. A nested
@@ -1455,7 +1458,7 @@ effectChildren c effect = case effect of
      in fmap Effect.Proliferate (traverse anotherCounter targeted)
   Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection) ->
     fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection)
-  Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality linked secret chooser) -> fmap Effect.ChooseQuality (ChooseQuality.MkChooseQuality <$> chosenQualityChildren (onSubtype c) (onFilter c) quality <*> pure linked <*> pure secret <*> qualityChooserChildren (onPlayer c) chooser)
+  Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality linked secret chooser) -> fmap Effect.ChooseQuality (ChooseQuality.MkChooseQuality <$> chosenQualityChildren (onSubtype c) (onColor c) (onFilter c) quality <*> pure linked <*> pure secret <*> qualityChooserChildren (onPlayer c) chooser)
   Effect.Bolster quantity -> fmap Effect.Bolster (onQuantity c quantity)
   Effect.Adapt quantity -> fmap Effect.Adapt (onQuantity c quantity)
   Effect.Amass (Amass.MkAmass who quantity kind named) -> fmap Effect.Amass (Amass.MkAmass <$> onPlayer c who <*> onQuantity c quantity <*> pure kind <*> traverse (onSlot c) named)
@@ -2344,7 +2347,7 @@ costComponentChildren c component = case component of
   CostComponent.ChooseOpponent _ -> pure component
   -- Unprinted: a listed subtype, which a cost has no visitor for.
   -- Parun.Codec.CostComponent refuses it.
-  CostComponent.ChooseQuality quality -> CostComponent.ChooseQuality <$> chosenQualityChildren pure (costFilter c) quality
+  CostComponent.ChooseQuality quality -> CostComponent.ChooseQuality <$> chosenQualityChildren pure (costColor c) (costFilter c) quality
   CostComponent.Waterbend amount -> CostComponent.Waterbend <$> costAmountChildren c amount
   CostComponent.WaterbendInstead _ -> pure component
   CostComponent.TapInsteadOfMana criterion -> CostComponent.TapInsteadOfMana <$> costFilter c criterion
@@ -2641,6 +2644,8 @@ data ReplacementChildren card ability effect f = MkReplacementChildren
     replacementKeyword :: Keyword.Keyword -> f Keyword.Keyword,
     -- | A subtype an entry option adds (CR 208.2b) or a choice of a quality lists (CR 205.3).
     replacementSubtype :: Subtype.Subtype -> f Subtype.Subtype,
+    -- | A colour a choice of a quality lists (CR 105.1).
+    replacementColor :: Color.Color -> f Color.Color,
     -- | A counter kind (CR 122.1), whole.
     replacementCounterKind :: CounterKind.CounterKind Keyword.Keyword -> f (CounterKind.CounterKind Keyword.Keyword),
     -- | The cost a turn-up procedure must have paid (CR 702.37b), whole: engine-baked.
@@ -2672,6 +2677,7 @@ replacementLeaves =
       replacementCard = pure,
       replacementKeyword = pure,
       replacementSubtype = pure,
+      replacementColor = pure,
       replacementCounterKind = pure,
       replacementProcedureCost = pure,
       replacementWhose = pure,
@@ -2730,7 +2736,7 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.AsCopy copy -> EntryRewrite.AsCopy <$> replacementCopy c copy
   EntryRewrite.ChoiceOf options -> EntryRewrite.ChoiceOf <$> traverse (entryOptionChildren c) options
   EntryRewrite.ChoiceByCoinFlip (EntryFlip.MkEntryFlip heads tails) -> fmap EntryRewrite.ChoiceByCoinFlip (EntryFlip.MkEntryFlip <$> entryOptionChildren c heads <*> entryOptionChildren c tails)
-  EntryRewrite.ChooseQuality chooser quality -> EntryRewrite.ChooseQuality chooser <$> chosenQualityChildren (replacementSubtype c) (replacementFilter c) quality
+  EntryRewrite.ChooseQuality chooser quality -> EntryRewrite.ChooseQuality chooser <$> chosenQualityChildren (replacementSubtype c) (replacementColor c) (replacementFilter c) quality
   EntryRewrite.ChoosePlayer _ -> pure rewrite
   EntryRewrite.ChooseCardNames names -> EntryRewrite.ChooseCardNames <$> replacementFilter c names
   EntryRewrite.ChooseCardName names -> EntryRewrite.ChooseCardName <$> replacementFilter c names
@@ -2770,12 +2776,12 @@ qualityChooserChildren onSeat chooser = case chooser of
   QualityChooser.Player ref -> QualityChooser.Player <$> onSeat ref
   QualityChooser.EachPlayer distinct -> pure (QualityChooser.EachPlayer distinct)
 
--- | The subtypes a choice of a quality lists or excludes (CR 205.3) and the Filter a
--- choice of an exiled card states: its children, as a colour, a card type, a
--- number and a CR 614.12c anchor word hold none.
-chosenQualityChildren :: (Applicative f) => (Subtype.Subtype -> f Subtype.Subtype) -> (Filter.Filter keyword -> f (Filter.Filter keyword)) -> ChosenQuality.ChosenQuality keyword -> f (ChosenQuality.ChosenQuality keyword)
-chosenQualityChildren onListed onCards quality = case quality of
-  ChosenQuality.Colors _ _ -> pure quality
+-- | The subtypes a choice of a quality lists or excludes (CR 205.3), the colours
+-- it lists (CR 105.1) and the Filter a choice of an exiled card states: its
+-- children, as a card type, a number and a CR 614.12c anchor word hold none.
+chosenQualityChildren :: (Applicative f) => (Subtype.Subtype -> f Subtype.Subtype) -> (Color.Color -> f Color.Color) -> (Filter.Filter keyword -> f (Filter.Filter keyword)) -> ChosenQuality.ChosenQuality keyword -> f (ChosenQuality.ChosenQuality keyword)
+chosenQualityChildren onListed onListedColor onCards quality = case quality of
+  ChosenQuality.Colors range colorless among -> ChosenQuality.Colors range colorless <$> traverse (traverse onListedColor) among
   ChosenQuality.Subtype ordinal distinct family except among -> ChosenQuality.Subtype ordinal distinct family <$> traverse onListed except <*> traverse (traverse onListed) among
   ChosenQuality.CardType {} -> pure quality
   ChosenQuality.Number {} -> pure quality
@@ -2845,7 +2851,7 @@ turnUpRewriteChildren c rewrite = case rewrite of
 attachRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> AttachRewrite.AttachRewrite ability effect -> f (AttachRewrite.AttachRewrite ability effect)
 attachRewriteChildren c rewrite = case rewrite of
   AttachRewrite.AsCopy copy -> AttachRewrite.AsCopy <$> replacementCopy c copy
-  AttachRewrite.ChooseQuality quality -> AttachRewrite.ChooseQuality <$> chosenQualityChildren (replacementSubtype c) (replacementFilter c) quality
+  AttachRewrite.ChooseQuality quality -> AttachRewrite.ChooseQuality <$> chosenQualityChildren (replacementSubtype c) (replacementColor c) (replacementFilter c) quality
 
 -- | What an as-transforms ability does (CR 701.27i).
 transformRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> TransformRewrite.TransformRewrite effect -> f (TransformRewrite.TransformRewrite effect)

@@ -1551,7 +1551,7 @@ afterChoice answers modal =
 -- Parun.Engine.Event.Choice.chooseQuality writes.
 writesColors :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
 writesColors quality = case quality of
-  ChosenQuality.Colors _ _ -> True
+  ChosenQuality.Colors {} -> True
   ChosenQuality.Subtype {} -> False
   ChosenQuality.CardType {} -> False
   ChosenQuality.Number {} -> False
@@ -1563,7 +1563,7 @@ writesColors quality = case quality of
 -- Whether a choice of this quality answers HasChosenSubtype, writesColors' twin.
 writesSubtype :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
 writesSubtype quality = case quality of
-  ChosenQuality.Colors _ _ -> False
+  ChosenQuality.Colors {} -> False
   ChosenQuality.Subtype {} -> True
   ChosenQuality.CardType {} -> False
   ChosenQuality.Number {} -> False
@@ -1575,7 +1575,7 @@ writesSubtype quality = case quality of
 -- Whether a choice of this quality answers HasChosenCardType, writesColors' twin.
 writesCardType :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
 writesCardType quality = case quality of
-  ChosenQuality.Colors _ _ -> False
+  ChosenQuality.Colors {} -> False
   ChosenQuality.Subtype {} -> False
   ChosenQuality.CardType {} -> True
   ChosenQuality.Number {} -> False
@@ -6472,7 +6472,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         drawing f = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) Nothing Nothing)
         scrying f = Effect.Scry (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)))
     Monad.forM_
-      [ (Filter.Type.HasChosenColor, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly, hasChosenColorCounts, hasChosenColorTag),
+      [ (Filter.Type.HasChosenColor, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.BasicLandType [] Nothing, hasChosenSubtypeCounts, hasChosenSubtypeTag),
         (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] Nothing, hasChosenCardTypeCounts, hasChosenCardTypeTag)
       ]

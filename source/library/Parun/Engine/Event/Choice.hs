@@ -135,7 +135,8 @@ chooseEntryOptionAs candidate options oid = do
 -- was chosen, for the caller to `announce` or keep secret.
 --
 -- Colours go one prompt per colour, each offering the CR 105.1 colours not yet
--- chosen ("two colors" are two different ones), so only a fifth is forced; a
+-- chosen ("two colors" are two different ones) and, where the card lists them
+-- (Mangara's Equity), only those, so a colour is forced only as the last one left; a
 -- range ("the color or colors of your choice") first asks how many, as a
 -- Prompt.ChooseNumber, and a fixed count asks nothing. Where colorless is
 -- offered too (CR 105.2c, Angelic Intervention), a prompt not yet answered
@@ -171,7 +172,7 @@ chooseEntryOptionAs candidate options oid = do
 -- data/scenarios/koh-the-face-stealer-has-the-triggered-ability-of-the-last-chosen-card.json.
 chooseQuality :: ChosenQuality.ChosenQuality Keyword.Type.Keyword -> PlayerId.PlayerId -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game [AnnouncedChoice.AnnouncedChoice]
 chooseQuality quality chooser reader acquisition oid = case quality of
-  ChosenQuality.Colors range offered -> do
+  ChosenQuality.Colors range offered among -> do
     let least = ChooseBetween.least range
         most = ChooseBetween.most range
     count <-
@@ -182,7 +183,8 @@ chooseQuality quality chooser reader acquisition oid = case quality of
           answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser gs) chooser oid least NumberFloor.Least (Just most))
           pure (max least (min most answer))
     let pick (chosen, colorless) _ = do
-          let remaining = filter (\x -> Set.notMember x chosen) [minBound .. maxBound :: Color.Color]
+          -- CR 612.1: a text change can leave the list naming one colour twice, which is one option.
+          let remaining = filter (\x -> Set.notMember x chosen && maybe True (elem x) among) [minBound .. maxBound :: Color.Color]
           case (offered, colorless) of
             (ColorlessOption.OrColorless, Nothing) -> do
               picked <- Game.chooseAmong (\decider who -> Prompt.ChooseManaType decider who oid) chooser (ManaType.Colorless : fmap ManaType.Colored remaining)
@@ -347,7 +349,7 @@ announce chooser oid choices = Foldable.for_ choices $ \choice ->
 -- `before` held it (Game.restoreChoice).
 restoreQuality :: ChosenQuality.ChosenQuality Keyword.Type.Keyword -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> GameState.GameState
 restoreQuality quality acquisition oid before = case quality of
-  ChosenQuality.Colors _ _ -> Game.restoreChoice Chosen.Colors acquisition oid before . Game.restoreChoice Chosen.Colorless acquisition oid before
+  ChosenQuality.Colors {} -> Game.restoreChoice Chosen.Colors acquisition oid before . Game.restoreChoice Chosen.Colorless acquisition oid before
   ChosenQuality.Subtype {} -> Game.restoreChoice Chosen.Subtype acquisition oid before
   ChosenQuality.CardType {} -> Game.restoreChoice Chosen.CardType acquisition oid before
   ChosenQuality.Number {} -> Game.restoreChoice Chosen.Number acquisition oid before . Game.restoreChoice Chosen.NumberBy acquisition oid before

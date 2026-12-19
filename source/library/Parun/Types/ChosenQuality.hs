@@ -10,6 +10,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
@@ -25,8 +26,8 @@ import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 --
 -- PARAMETRIC in the keyword for the Filter it carries, Parun.Types.CostComponent's reason.
 data ChosenQuality keyword
-  = -- | CR 105.4 / 105.2c: between least and most different colours, the chooser picking how many, or colorless where offered, written to Object.chosenColors and Object.chosenColorless (Painter's Servant, Scuttlemutt, Angelic Intervention).
-    Colors ChooseBetween.ChooseBetween ColorlessOption.ColorlessOption
+  = -- | CR 105.4 / 105.2c: between least and most different colours, of the list's where the card lists them, the chooser picking how many, or colorless where offered, written to Object.chosenColors and Object.chosenColorless (Painter's Servant, Scuttlemutt, Angelic Intervention, Mangara's Equity).
+    Colors ChooseBetween.ChooseBetween ColorlessOption.ColorlessOption (Maybe (NonEmpty.NonEmpty Color.Color))
   | -- | CR 205.3: one subtype of the family other than the first list's, of the second's where the card lists them, other than the earlier choices' where Distinct, written to Object.chosenSubtype at the ordinal, replacing it and every later one (Convincing Mirage, Illusionary Terrain, Vision Charm, Imagecrafter).
     Subtype ChoiceOrdinal.ChoiceOrdinal ChoiceDistinct.ChoiceDistinct SubtypeFamily.SubtypeFamily [Subtype.Subtype] (Maybe (NonEmpty.NonEmpty Subtype.Subtype))
   | -- | CR 205.2a: one card type other than the first list's, of the second's where the card lists them, other than the earlier choices' where Distinct, written to Object.chosenCardType at the ordinal, replacing it and every later one (Umori, the Collector; Season of Gathering; Rite of Ruin).

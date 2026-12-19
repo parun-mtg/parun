@@ -299,8 +299,10 @@ rewriteEffect pairs effect = case effect of
               Children.onFaceDown = Identity.Identity . rewriteListing pairs,
               Children.onManaAddition = Identity.Identity . rewriteManaAddition pairs,
               Children.onChosenPermanents = Identity.Identity . rewriteChosenPermanents pairs,
-              -- CR 612.2: a listed type is a subtype word used as one; no card in data/cards/ lists any in an Effect.ChooseQuality.
-              Children.onSubtype = Identity.Identity . TextWord.Engine.subtypeAfter pairs
+              -- CR 612.2: a listed type is a subtype word used as one (Tundra Kavu's "Plains or an Island").
+              Children.onSubtype = Identity.Identity . TextWord.Engine.subtypeAfter pairs,
+              -- CR 612.2: a listed colour is a colour word used as one (Reign of Terror's "green").
+              Children.onColor = Identity.Identity . TextWord.Engine.colorAfter pairs
             }
           effect
       )
@@ -652,6 +654,7 @@ rewriteReplacementEffect pairs =
           Children.replacementCard = Identity.Identity . rewriteCard pairs,
           Children.replacementKeyword = Identity.Identity . Filter.rewriteKeyword pairs,
           Children.replacementSubtype = Identity.Identity . TextWord.Engine.subtypeAfter pairs,
+          Children.replacementColor = Identity.Identity . TextWord.Engine.colorAfter pairs,
           Children.replacementCounterKind = Identity.Identity . Filter.rewriteCounterKind pairs,
           Children.replacementDamage = Identity.Identity . rewriteDamagePattern pairs,
           Children.replacementCounters = Identity.Identity . rewriteWithCounters pairs,
