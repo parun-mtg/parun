@@ -2404,6 +2404,10 @@ keepNamedAbilities admits pc =
 -- | CR 113.1a: does one of the object's abilities carry this name as written
 -- (Binding.asWritten), on a carrier keepNamedAbilities reaches? As written, so
 -- the ability a second Musician quotes is the one the first granted.
+--
+-- Unprinted: a read of a name a printed static, player or rule ability carries,
+-- whose layer-6 removal the gather decides and this record does not show;
+-- Parun.AbilitySlotLintSpec's abilityNameOffends keeps it out of card data.
 characteristicsHaveNamedAbility :: AbilityName.AbilityName -> PC.ProjectedCharacteristics -> Bool
 characteristicsHaveNamedAbility name pc = keepNamedAbilities ((/= Just name) . Binding.asWritten) pc /= pc
 

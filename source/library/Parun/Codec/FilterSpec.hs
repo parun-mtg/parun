@@ -723,6 +723,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       Filter.ControlledSinceTurnBegan
       " {\"type\":\"ControlledSinceTurnBegan\"} "
+  Spec.it s "AttackedInControllersLastTurn" $
+    Common.assertCodec
+      s
+      codec
+      Filter.AttackedInControllersLastTurn
+      " {\"type\":\"AttackedInControllersLastTurn\"} "
   Spec.it s "AttachedTo" $
     Common.assertCodec
       s

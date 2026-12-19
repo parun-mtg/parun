@@ -272,13 +272,15 @@ alike gs x y =
       sameClock = maybe True (any ((== Just KeywordFamily.Echo) . Keyword.Engine.familyOf) . Map.keys . Keyword.Engine.heldBy) (loneProjected x)
       -- Every View field Parun.Engine.Projection.View fills from the turn's log
       -- or the finished turns' (CR 608.2i), Game.damageBeforeThisTurn (CR 120.1) or
-      -- TurnRegisters.couldAttackThisTurn (CR 508.1).
+      -- TurnRegisters.couldAttackThisTurn (CR 508.1), but attackedInOwnLastTurns:
+      -- namedByRelation's Game.attacksInOwnLastTurn arm already parts any object
+      -- it holds (halls-of-mist's ...-a-distinct-mana-source scenario proves it).
       -- Hand-kept: a new look-back field owes a line here.
       lookBack l =
         let view = loneView l
          in ( -- Paired, and each block by its partner's snapshot (CR 608.2i): the
               -- live view laid over it differs only by what the id tells apart.
-              (Filter.Engine.declaredThisTurn view, loneBlockPartners l, Filter.Engine.attackedInOwnLastTurns view),
+              (Filter.Engine.declaredThisTurn view, loneBlockPartners l),
               Filter.Engine.couldAttackThisTurn view,
               (Filter.Engine.leftLibraryThisTurn view, Filter.Engine.castOrdinal view),
               -- Less each event's recipient, which is the viewed object itself.
@@ -796,7 +798,9 @@ affectedNames oid source gs affected = case affected of
 -- green. The line stays because a row does name its key; do not read the green as
 -- coverage. The per-object budgets, the other notes and logs are fences too: no
 -- board in the suite gives one of two otherwise identical mana sources such a
--- row. GameState.notes' is proved by the scenario
+-- row, but the last turn's attacks, which halls-of-mist's
+-- ...-a-distinct-mana-source scenario proves. GameState.notes' is proved by the
+-- scenario
 -- cr-607-2e-a-sigardas-splendor-is-a-mana-source-of-its-own-by-the-life-total-it-noted
 -- (data/scenarios/mana-source/). A note a mana source's own activation makes
 -- (Ice Cauldron, Jeweled Amulet) never decides this line: the charge counter
