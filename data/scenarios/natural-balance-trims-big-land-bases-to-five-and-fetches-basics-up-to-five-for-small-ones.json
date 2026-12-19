@@ -122,28 +122,12 @@
         "name": "carol",
         "library": [
           {
-            "card": "Island"
+            "card": "Forest",
+            "label": "cf1"
           },
           {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
+            "card": "Forest",
+            "label": "cf2"
           }
         ],
         "battlefield": [
@@ -162,10 +146,6 @@
           {
             "card": "Swamp",
             "label": "s4"
-          },
-          {
-            "card": "Swamp",
-            "label": "s5"
           }
         ]
       }
@@ -173,7 +153,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 701.21a, 701.23: Natural Balance makes a player with six or more lands keep five and sacrifice the rest, and a player with four or fewer search for up to five minus their lands",
-  "note": "Alice has eleven lands and keeps five; bob has two and fetches three Forests; carol has five and is untouched by both halves.",
+  "note": "Alice has eleven lands and keeps five; bob has two and fetches three Forests; carol has four and fetches one Forest, so a bound of three or fewer would miss her.",
   "timeline": [
     {
       "turn": 1,
@@ -362,11 +342,50 @@
     {
       "turn": 1,
       "step": "PrecombatMain",
+      "player": "carol",
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "$cf1"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$cf2"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
       "player": "alice",
       "check": {
         "Count": {
           "card": "Swamp",
-          "count": 5,
+          "count": 4,
+          "player": "carol",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Forest",
+          "count": 1,
           "player": "carol",
           "zone": "Battlefield"
         }

@@ -99,7 +99,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 700.4, 603.7, 118.12: Purgatory exiles a nontoken creature put into its controller's graveyard, and at upkeep its controller may pay {4} and 2 life to return a card exiled with it",
+  "description": "CR 700.4, 118.12: Purgatory exiles a nontoken creature put into its controller's graveyard, and at upkeep its controller may pay {4} and 2 life to return a card exiled with it",
   "note": "Alice's own Grizzly Bears dies to her Shock and is exiled by Purgatory; at alice's turn-3 upkeep she pays four Forests and 2 life and the exiled bears returns.",
   "timeline": [
     {

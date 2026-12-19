@@ -111,7 +111,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.3, 603.4: Lure of Prey is cast only after an opponent cast a creature spell this turn, and puts a green creature card from hand onto the battlefield",
+  "description": "CR 601.3: Lure of Prey is cast only after an opponent cast a creature spell this turn, and puts a green creature card from hand onto the battlefield",
   "note": "Refused before bob casts anything; allowed in response to his Grizzly Bears. Hill Giant (red) is in hand to show the colour filter.",
   "timeline": [
     {

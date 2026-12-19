@@ -89,7 +89,7 @@
     ],
     "step": "Upkeep"
   },
-  "description": "CR 603.1, 118.12, 701.19: Preferred Selection looks at the top two cards; if its controller declines, one goes to the bottom, and if they sacrifice it and pay {2}{G}{G}, one goes to their hand",
+  "description": "CR 603.1, 118.12: Preferred Selection looks at the top two cards; if its controller declines, one goes to the bottom, and if they sacrifice it and pay {2}{G}{G}, one goes to their hand",
   "note": "Turn 1 declines and bottoms the Mountain; turn 3 pays with four Forests, sacrificing the enchantment and taking the Plains while the Swamp stays on top for the draw step.",
   "timeline": [
     {
