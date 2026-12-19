@@ -19,7 +19,8 @@ codec =
       Arm.payload "InSlot" SlotName.codec DamagedParty.InSlot (\x -> case x of DamagedParty.InSlot y -> Just y; _ -> Nothing),
       Arm.nullary "Anyone" DamagedParty.Anyone,
       Arm.payload "HolderOfCandidate" Holder.codec DamagedParty.HolderOfCandidate (\x -> case x of DamagedParty.HolderOfCandidate y -> Just y; _ -> Nothing),
-      Arm.payload "Another" CardType.codec DamagedParty.Another (\x -> case x of DamagedParty.Another y -> Just y; _ -> Nothing)
+      Arm.payload "Another" CardType.codec DamagedParty.Another (\x -> case x of DamagedParty.Another y -> Just y; _ -> Nothing),
+      Arm.nullary "CandidatePlayer" DamagedParty.CandidatePlayer
     ]
 
 tagOf :: DamagedParty.DamagedParty -> String
@@ -30,3 +31,4 @@ tagOf x = case x of
   DamagedParty.Anyone -> "Anyone"
   DamagedParty.HolderOfCandidate {} -> "HolderOfCandidate"
   DamagedParty.Another {} -> "Another"
+  DamagedParty.CandidatePlayer -> "CandidatePlayer"
