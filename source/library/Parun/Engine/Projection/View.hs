@@ -3126,10 +3126,15 @@ objectWasInRangeGiven grants you oid gs = Game.objectInRangeBy Game.wasInRangeOf
 -- fold; a source with no controller cuts nothing, and nor does a planar card
 -- (CR 801.18, Plane.exemptFromRange).
 inSourceRangeGiven :: [ControlGrant] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-inSourceRangeGiven grants source oid gs =
+inSourceRangeGiven grants source oid gs = inSourceRangeUnder (\o -> controllerOfGiven grants o gs) source oid gs
+
+-- inSourceRangeGiven with the controllers supplied: a departed candidate's is
+-- its record's (Parun.Engine.Projection.departedDamageColors).
+inSourceRangeUnder :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+inSourceRangeUnder ctrl source oid gs =
   Map.null (RangeOfInfluence.unwrap (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))))
     || Plane.exemptFromRange source gs
-    || all (\you -> objectInRangeGiven grants you oid gs) (controllerOfGiven grants source gs)
+    || all (\you -> objectInRangeUnder ctrl you oid gs) (ctrl source)
 
 -- Which objects an affected set NAMES, for the CR 613.1b layer-2 control fold,
 -- with every controller it needs read off `ctrl` -- the fold's running table.
