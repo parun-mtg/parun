@@ -291,10 +291,12 @@ data Filter keyword
     Noted CardName.CardName
   | -- | CR 105.2: the candidate's colours include the one the SOURCE chose as it
     -- entered (CR 614.1c), the two abilities linked by CR 607.2d -- Gauntlet of
-    -- Power's "creatures of the chosen color". HasColor above with the colour
-    -- read off the source instead of written on the card, and vacuously False
-    -- where the source has chosen none.
-    HasChosenColor
+    -- Power's "creatures of the chosen color" -- or, given an anchor, the colours
+    -- Shares reads off it do (Call to Arms' "the chosen color is the most common
+    -- color among nontoken permanents the chosen player controls"). HasColor
+    -- above with the colour read off the source instead of written on the card,
+    -- and vacuously False where the source has chosen none.
+    HasChosenColor (Maybe (Anchor.Anchor (Filter keyword)))
   | -- | CR 205.3: the candidate's subtypes include one the SOURCE chose,
     -- the reading saying which of its choices, as it entered (CR 614.1c), the
     -- two abilities linked by CR 607.2d -- Obelisk of

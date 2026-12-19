@@ -159,7 +159,8 @@ codec keywordCodec =
       Arm.payload "CouldBeTargetedBy" SlotName.codec Filter.CouldBeTargetedBy (\x -> case x of Filter.CouldBeTargetedBy y -> Just y; _ -> Nothing),
       Arm.payload "ControllerRelatesToBound" relatesToBound (\(r, h, y) -> Filter.ControllerRelatesToBound r h y) (\x -> case x of Filter.ControllerRelatesToBound r h y -> Just (r, h, y); _ -> Nothing),
       Arm.payload "HasChosenName" NameChooser.codec Filter.HasChosenName (\x -> case x of Filter.HasChosenName y -> Just y; _ -> Nothing),
-      Arm.nullary "HasChosenColor" Filter.HasChosenColor,
+      -- A bare tag reads the candidate's colours, a card's usual reading.
+      Arm.optionalPayload "HasChosenColor" (Anchor.codec (codec keywordCodec)) Filter.HasChosenColor (\x -> case x of Filter.HasChosenColor y -> Just y; _ -> Nothing),
       Arm.payload "Noted" CardName.codec Filter.Noted (\x -> case x of Filter.Noted y -> Just y; _ -> Nothing),
       -- A bare tag is the first choice, a card's only one.
       Arm.optionalPayload "HasChosenSubtype" ChoiceReading.codec (Filter.HasChosenSubtype . Maybe.fromMaybe (ChoiceReading.Type.At ChoiceOrdinal.First)) (\x -> case x of Filter.HasChosenSubtype (ChoiceReading.Type.At ChoiceOrdinal.First) -> Just Nothing; Filter.HasChosenSubtype reading -> Just (Just reading); _ -> Nothing),

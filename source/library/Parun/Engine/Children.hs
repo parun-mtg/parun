@@ -696,7 +696,7 @@ filterChildren children predicate = case predicate of
   -- controller.
   Filter.ControllerRelatesToBound relation hop name -> fmap (Filter.ControllerRelatesToBound relation hop) (slot children SlotArity.Many name)
   Filter.HasChosenName _ -> pure predicate
-  Filter.HasChosenColor -> pure predicate
+  Filter.HasChosenColor anchor -> fmap Filter.HasChosenColor (traverse (anchorChildren children) anchor)
   Filter.Noted _ -> pure predicate
   Filter.HasChosenSubtype _ -> pure predicate
   Filter.HasChosenCardType _ -> pure predicate
