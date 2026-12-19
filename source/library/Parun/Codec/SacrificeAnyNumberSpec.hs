@@ -13,6 +13,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
+import qualified Parun.Types.SacrificeExtent as SacrificeExtent
 import qualified Parun.Types.SlotName as SlotName
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -25,7 +26,8 @@ spec s = Spec.describe s "Parun.Codec.SacrificeAnyNumber" $ do
           { SacrificeAnyNumber.each = Quantity.Literal 1,
             SacrificeAnyNumber.filter = Filter.HasCardType CardType.Creature,
             SacrificeAnyNumber.kind = Just CounterKind.PlusOnePlusOne,
-            SacrificeAnyNumber.cause = SacrificeCause.Ordinary
+            SacrificeAnyNumber.cause = SacrificeCause.Ordinary,
+            SacrificeAnyNumber.extent = SacrificeExtent.AnyNumber
           }
       )
       " {\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"kind\":{\"type\":\"PlusOnePlusOne\"}} "
@@ -39,7 +41,8 @@ spec s = Spec.describe s "Parun.Codec.SacrificeAnyNumber" $ do
           { SacrificeAnyNumber.each = Quantity.Literal 1,
             SacrificeAnyNumber.filter = Filter.HasCardType CardType.Creature,
             SacrificeAnyNumber.kind = Nothing,
-            SacrificeAnyNumber.cause = SacrificeCause.Ordinary
+            SacrificeAnyNumber.cause = SacrificeCause.Ordinary,
+            SacrificeAnyNumber.extent = SacrificeExtent.AnyNumber
           }
       )
       " {\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"kind\":null} "
@@ -53,7 +56,8 @@ spec s = Spec.describe s "Parun.Codec.SacrificeAnyNumber" $ do
           { SacrificeAnyNumber.each = Quantity.Literal 3,
             SacrificeAnyNumber.filter = Filter.HasCardType CardType.Creature,
             SacrificeAnyNumber.kind = Just CounterKind.PlusOnePlusOne,
-            SacrificeAnyNumber.cause = SacrificeCause.Ordinary
+            SacrificeAnyNumber.cause = SacrificeCause.Ordinary,
+            SacrificeAnyNumber.extent = SacrificeExtent.AnyNumber
           }
       )
       " {\"each\":{\"type\":\"Literal\",\"value\":3},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"kind\":{\"type\":\"PlusOnePlusOne\"}} "
@@ -67,7 +71,8 @@ spec s = Spec.describe s "Parun.Codec.SacrificeAnyNumber" $ do
           { SacrificeAnyNumber.each = Quantity.InSlot (SlotName.MkSlotName (Text.pack "thatMany")),
             SacrificeAnyNumber.filter = Filter.HasCardType CardType.Creature,
             SacrificeAnyNumber.kind = Just CounterKind.PlusOnePlusOne,
-            SacrificeAnyNumber.cause = SacrificeCause.Ordinary
+            SacrificeAnyNumber.cause = SacrificeCause.Ordinary,
+            SacrificeAnyNumber.extent = SacrificeExtent.AnyNumber
           }
       )
       " {\"each\":{\"type\":\"InSlot\",\"value\":\"thatMany\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"kind\":{\"type\":\"PlusOnePlusOne\"}} "
@@ -80,8 +85,23 @@ spec s = Spec.describe s "Parun.Codec.SacrificeAnyNumber" $ do
           { SacrificeAnyNumber.each = Quantity.Literal 1,
             SacrificeAnyNumber.filter = Filter.HasCardType CardType.Creature,
             SacrificeAnyNumber.kind = Just CounterKind.PlusOnePlusOne,
-            SacrificeAnyNumber.cause = SacrificeCause.Devour
+            SacrificeAnyNumber.cause = SacrificeCause.Devour,
+            SacrificeAnyNumber.extent = SacrificeExtent.AnyNumber
           }
       )
       " {\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"kind\":{\"type\":\"PlusOnePlusOne\"},\"cause\":\"Devour\"} "
+  -- CR 614.1a: Sheltered Valley's row, every matching permanent and no choice.
+  Spec.it s "MkSacrificeAnyNumber, every matching permanent" $
+    Common.assertCodec
+      s
+      SacrificeAnyNumber.codec
+      ( SacrificeAnyNumber.MkSacrificeAnyNumber
+          { SacrificeAnyNumber.each = Quantity.Literal 1,
+            SacrificeAnyNumber.filter = Filter.HasCardType CardType.Land,
+            SacrificeAnyNumber.kind = Nothing,
+            SacrificeAnyNumber.cause = SacrificeCause.Ordinary,
+            SacrificeAnyNumber.extent = SacrificeExtent.EveryMatching
+          }
+      )
+      " {\"each\":{\"type\":\"Literal\",\"value\":1},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"kind\":null,\"extent\":\"EveryMatching\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s SacrificeAnyNumber.codec

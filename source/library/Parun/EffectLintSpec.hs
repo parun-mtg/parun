@@ -325,6 +325,7 @@ import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
+import qualified Parun.Types.SacrificeExtent as SacrificeExtent
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
@@ -3121,7 +3122,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let creature = CardSpec.spellLine CardType.Creature Set.empty []
         sacrificed cause = TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.HasCardType CardType.Creature)) Batching.EachOccurrence cause Nothing)
         triggering condition = (CardSpec.vanillaFace "Watcher" creature) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger condition (CardSpec.youDraw 1)]}
-        entering cause = (CardSpec.vanillaFace "Eater" creature) {Face.replacementEffects = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber (Filter.Type.HasCardType CardType.Creature) (Just CounterKind.PlusOnePlusOne) (Quantity.Type.Literal 1) cause)))) Set.empty Nothing]}
+        entering cause = (CardSpec.vanillaFace "Eater" creature) {Face.replacementEffects = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber (Filter.Type.HasCardType CardType.Creature) (Just CounterKind.PlusOnePlusOne) (Quantity.Type.Literal 1) cause SacrificeExtent.AnyNumber)))) Set.empty Nothing]}
         ordinaryOnly = sacrificeTriggerCaused (== Just SacrificeCause.Ordinary)
         devouring = sacrificeAnyNumberCaused (== SacrificeCause.Devour)
     Spec.assertBool s (ordinaryOnly (triggering (sacrificed (Just SacrificeCause.Ordinary)))) "an ordinary-only sacrifice trigger is rejected"
