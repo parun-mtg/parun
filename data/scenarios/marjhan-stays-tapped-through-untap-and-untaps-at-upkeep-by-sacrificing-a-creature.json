@@ -53,7 +53,7 @@
     "step": "Untap",
     "turn": 1
   },
-  "description": "CR 502.3 / 602.5d: Marjhan skips its untap step but untaps at its controller's upkeep for {U}{U} and a sacrificed creature",
+  "description": "CR 502.3 / 602.5: Marjhan skips its untap step but untaps at its controller's upkeep for {U}{U} and a sacrificed creature",
   "note": "Alice's tapped Marjhan stays tapped through her untap step; at upkeep she pays UU and sacrifices the Grizzly Bears to untap it.",
   "timeline": [
     {

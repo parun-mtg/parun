@@ -60,7 +60,7 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "CR 508.1m / 603.4 / 510.1: an unblocked Rysorian Badger exiles up to two creature cards from the defending player's graveyard, gains 1 life each and assigns no combat damage",
+  "description": "CR 603.2 / 510.1: an unblocked Rysorian Badger exiles up to two creature cards from the defending player's graveyard, gains 1 life each and assigns no combat damage",
   "note": "Bob's graveyard holds two creature cards and a Lightning Bolt; alice exiles both creatures, gains 2, and bob keeps 20 life.",
   "timeline": [
     {

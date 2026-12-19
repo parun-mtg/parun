@@ -70,7 +70,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 601.2b / 701.19 / 603.7: Renewal sacrifices a land as an additional cost, fetches a basic land onto the battlefield and draws a card at the next turn's upkeep",
+  "description": "CR 601.2b / 701.23 / 603.7: Renewal sacrifices a land as an additional cost, fetches a basic land onto the battlefield and draws a card at the next turn's upkeep",
   "note": "Alice sacrifices her tapped Forest, fetches the Swamp, shuffles the Plains to the top, and draws it at bob's turn 2 upkeep, not before.",
   "timeline": [
     {

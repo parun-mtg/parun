@@ -65,7 +65,7 @@
     "step": "Upkeep",
     "turn": 2
   },
-  "description": "CR 602.5d / 118.12: Trade Caravan's two currency counters untap a target basic land during an opponent's upkeep",
+  "description": "CR 602.5 / 118.12: Trade Caravan's two currency counters untap a target basic land during an opponent's upkeep",
   "note": "With two counters on alice's Caravan at bob's upkeep, alice removes both and untaps her tapped Forest; an untapped Island is the other candidate.",
   "timeline": [
     {

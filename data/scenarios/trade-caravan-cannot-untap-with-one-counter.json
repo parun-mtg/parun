@@ -65,7 +65,7 @@
     "step": "Upkeep",
     "turn": 2
   },
-  "description": "CR 602.5d: Trade Caravan's untap needs two currency counters and an opponent's upkeep",
+  "description": "CR 602.5: Trade Caravan's untap needs two currency counters and an opponent's upkeep",
   "note": "One counter at bob's upkeep refuses the activation.",
   "timeline": [
     {
