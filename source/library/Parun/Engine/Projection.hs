@@ -27,6 +27,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.AbilityZone as AbilityZone
+import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.ChoiceOrdinal as ChoiceOrdinal
@@ -1585,14 +1586,35 @@ affectsWith = affectsFramed id
 -- (Parun.Types.AffectedUnless's `amount`, read by the EnclosingAmount operand).
 affectsFramed :: (Filter.Context -> Filter.Context) -> [View.ControlGrant] -> Count.ViewOf -> ObjectId.ObjectId -> ObjectId.ObjectId -> Affected.Affected -> PC.ProjectedCharacteristics -> GameState.GameState -> Bool
 affectsFramed frame grants peers source oid a partial gs =
+  affectsCandidate
+    frame
+    grants
+    peers
+    source
+    oid
+    a
+    (View.viewOfCharacteristics peers oid partial (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs)
+    (Set.member oid (GameState.battlefield gs))
+    -- CR 801.10: a static ability's effect reaches only objects within its
+    -- controller's range of influence. Parun.RangeOfInfluenceSpec's "CR 801.10 a
+    -- static ability does not reach a permanent outside its controller's range"
+    -- proves it.
+    (View.inSourceRangeGiven grants source oid gs)
+    gs
+
+-- affectsFramed with the candidate's reads supplied: its characteristics view
+-- (the controller inside it), whether it is on the battlefield, and whether it
+-- is within CR 801.10's reach. affectsFramed supplies the live object's;
+-- departedDamageColors a departed one's last known information (CR 113.7a), so
+-- the one set of arms answers both.
+affectsCandidate :: (Filter.Context -> Filter.Context) -> [View.ControlGrant] -> Count.ViewOf -> ObjectId.ObjectId -> ObjectId.ObjectId -> Affected.Affected -> Filter.View -> Bool -> Bool -> GameState.GameState -> Bool
+affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
   let -- CR 109.5: "you" is the SOURCE's controller, read as the planar team
       -- under CR 901.12c by the framed context (Filter.youIsTeam). Safe to
       -- force: controlGrants consults no liveness gate and so cannot re-enter
       -- this function.
       perspective = View.controllerOfGiven grants source gs
-      matchesForSome f =
-        let view = View.viewOfCharacteristics peers oid partial (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs
-         in Filter.matches (frame (affectedContext peers source perspective gs)) view f
+      matchesForSome = Filter.matches (frame (affectedContext peers source perspective gs)) view
       -- CR 611.3a: an OfEachOtherCandidate operand compares against
       -- the other permanents the set would hold were the comparison absent,
       -- read through `peers` at the candidate's depth, as
@@ -1600,8 +1622,7 @@ affectsFramed frame grants peers source oid a partial gs =
       -- data/scenarios/favor-of-the-mighty-* prove it.
       matchesOnBattlefield f
         | Filter.comparesCandidates f =
-            let view = View.viewOfCharacteristics peers oid partial (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs
-                context = frame (affectedContext peers source perspective gs)
+            let context = frame (affectedContext peers source perspective gs)
                 admitted = context {Filter.candidateMeasures = Just Map.empty}
                 pool = Map.fromList $ do
                   other <- Set.toList (GameState.battlefield gs)
@@ -1623,19 +1644,13 @@ affectsFramed frame grants peers source oid a partial gs =
       nthCastFor f (TurnOrdinal.MkTurnOrdinal scope n) = case Game.castsBefore oid gs of
         Nothing -> False
         Just earlier ->
-          let view = View.viewOfCharacteristics peers oid partial (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs
-              active = TurnRegisters.activePlayer (GameState.turn gs)
+          let active = TurnRegisters.activePlayer (GameState.turn gs)
               admits context = maybe False (Turn.turnScopeAdmits (Count.scopePlayers peers context gs) gs scope active) (Filter.perspective context)
               -- CR 601.2a: the snapshot records no zone, and the cast put it on the stack.
               onStack cast' = cast' {Filter.zone = Just Zone.Stack}
               castMatches context cast = maybe False (\cast' -> Filter.matches context (onStack cast') f) (Count.snapshotView peers context gs (EventShape.SpellCast CastWindow.ThisTurn) (GameEvent.SpellCast cast))
               framed = frame (affectedContext peers source perspective gs)
            in admits framed && Filter.matches framed view f && Natural.length (filter (castMatches framed) earlier) + 1 == n
-      -- CR 801.10: a static ability's effect reaches only objects within its
-      -- controller's range of influence. Parun.RangeOfInfluenceSpec's "CR 801.10 a
-      -- static ability does not reach a permanent outside its controller's range"
-      -- proves it.
-      inReach = View.inSourceRangeGiven grants source oid gs
    in case a of
         -- CR 801.10 is asked of this stored set as the resolution fixes it (CR
         -- 611.2c), by Parun.Engine.Resolve.Slots.battlefieldMatching.
@@ -1645,20 +1660,19 @@ affectsFramed frame grants peers source oid a partial gs =
         -- enchant-player Auras go through AttachedPlayerControls below).
         Affected.Attached -> Game.hostOf source gs == Just oid && inReach
         Affected.Matching f ->
-          Set.member oid (GameState.battlefield gs)
+          onBattlefield
             && inReach
             && matchesOnBattlefield f
         -- Matching's body without the battlefield conjunct.
         Affected.MatchingAnywhere f -> inReach && matchesForSome f
         -- Matching's body with that conjunct NEGATED rather than dropped.
         Affected.MatchingOffBattlefield f onlyNth ->
-          not (Set.member oid (GameState.battlefield gs))
+          not onBattlefield
             && inReach
             && maybe (matchesForSome f) (nthCastFor f) onlyNth
         -- CR 303.4b / 303.4m: the source's attachment again, read for the PLAYER it
         -- names. The Filter's perspective stays the source's controller (CR 109.5), not
-        -- the enchanted player's. The candidate's controller is bound once and used
-        -- twice.
+        -- the enchanted player's.
         --
         -- The FINISHED control answer, layer 2 included -- which is not what
         -- Projection.View.controlNames' arm reads, and deliberately so. This one
@@ -1669,11 +1683,10 @@ affectsFramed frame grants peers source oid a partial gs =
         -- a candidate this source itself takes, and neither is the other's bug.
         Affected.AttachedPlayerControls f -> case Game.enchantedPlayerOf source gs of
           Just pid ->
-            let controller = View.controllerOfGiven grants oid gs
-             in Set.member oid (GameState.battlefield gs)
-                  && controller == Just pid
-                  && inReach
-                  && Filter.matches (frame (affectedContext peers source (View.controllerOfGiven grants source gs) gs)) (View.viewOfCharacteristics peers oid partial controller (View.countersOf oid gs) gs) f
+            onBattlefield
+              && Filter.controller view == Just pid
+              && inReach
+              && Filter.matches (frame (affectedContext peers source perspective gs)) view f
           Nothing -> False
         -- CR 611.3d: a rider, applied by storing it (Event.permissionRiders) and never
         -- derived, so a projection's own read of the template names nothing.
@@ -1818,31 +1831,39 @@ viewWithLastKnownAnywhere gs = Count.orLastKnown (fullView gs) gs
 -- timestamp order (CR 613.7). Ghostly Flame's ruling (2004-10-04): the effect
 -- applies whenever the damage is looked at, and once the Flame has left the
 -- damage is its normal colour. So a record keeps no damage colour of its own
--- (Count.viewOfSnapshot). Proved by
+-- (Count.viewOfSnapshot). Proved for a permanent by
 -- data/scenarios/ghostly-flame-gone-before-a-departed-black-permanents-damage-leaves-it-black.json
--- and ghostly-flame-arriving-after-a-red-permanent-departs-makes-its-damage-colorless.json.
+-- and ghostly-flame-arriving-after-a-red-permanent-departs-makes-its-damage-colorless.json,
+-- and for a spell by ghostly-flame-makes-a-departed-red-spells-delayed-damage-colorless.json
+-- and ghostly-flame-gone-before-a-departed-red-spells-delayed-damage-leaves-it-red.json.
 --
--- Each arm reads the record as affectsFramed reads a live object, CR 801.10's
--- range included, judged by the controller the record had (CR 113.7a); proved
--- by data/scenarios/ghostly-flame-does-not-reach-a-departed-permanent-outside-its-controllers-range.json
--- and ghostly-flame-reaches-a-departed-permanent-inside-its-controllers-range.json.
--- Unprinted: an AsDamageSource change over an nth-cast set, which admits
--- nothing here; Parun.CardSpec's "no card writes an AsDamageSource colour
--- change over an nth-cast affected set" keeps it out of card data.
+-- The record goes through affectsCandidate, the arms affectsFramed asks of a
+-- live object, with CR 801.10's range judged by the controller and the
+-- protector (CR 801.2d) the record had (CR 113.7a); proved by
+-- data/scenarios/ghostly-flame-does-not-reach-a-departed-permanent-outside-its-controllers-range.json,
+-- ghostly-flame-reaches-a-departed-permanent-inside-its-controllers-range.json
+-- and ghostly-flame-reaches-a-departed-battle-through-its-protector.json.
+-- Unprinted: an AsDamageSource change over an nth-cast set, whose departed
+-- spell's ordinal no card reads; Parun.CardSpec's "no card writes an
+-- AsDamageSource colour change over an nth-cast affected set" keeps it out of
+-- card data.
 departedDamageColors :: GameState.GameState -> ObjectId.ObjectId -> Filter.View -> Set.Set Color.Color
 departedDamageColors gs oid record =
-  let ctrl o = if o == oid then Filter.controller record else View.controllerOf o gs
-      admits c = Filter.matches (affectedContext (fullView gs) (gSource c) (View.controllerOf (gSource c) gs) gs) record
-      onBattlefield = Filter.zone record == Just Zone.Battlefield
+  let grants = View.controlGrants gs
+      ctrl o = if o == oid then Filter.controller record else View.controllerOfGiven grants o gs
+      protector o = if o == oid then Filter.protector record else Battle.protectorOf o gs
       admitted c =
-        View.inSourceRangeUnder ctrl (gSource c) oid gs && case gAffected c of
-          Affected.TheseObjects s -> Set.member oid s
-          Affected.Attached -> False
-          Affected.Matching f -> onBattlefield && admits c f
-          Affected.MatchingAnywhere f -> admits c f
-          Affected.MatchingOffBattlefield f onlyNth -> not onBattlefield && Maybe.isNothing onlyNth && admits c f
-          Affected.AttachedPlayerControls _ -> False
-          Affected.PlayedThisWay _ -> False
+        affectsCandidate
+          id
+          grants
+          (fullView gs)
+          (gSource c)
+          oid
+          (gAffected c)
+          record
+          (Filter.zone record == Just Zone.Battlefield)
+          (View.inSourceRangeUnder ctrl protector (gSource c) oid gs)
+          gs
       step cs c = case gModification c of
         Modification.Colors ColorScope.AsDamageSource mode new | admitted c -> withColors mode new cs
         _ -> cs

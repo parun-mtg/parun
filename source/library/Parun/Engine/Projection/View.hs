@@ -3105,11 +3105,11 @@ layerTwo grants gs =
 -- never takes the control fold. An object's controller is CR 108.4a's owner off
 -- the battlefield and the stack, which controllerOfGiven already answers.
 objectInRangeGiven :: [ControlGrant] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-objectInRangeGiven grants you oid gs = objectInRangeUnder (\o -> controllerOfGiven grants o gs) you oid gs
+objectInRangeGiven grants you oid gs = objectInRangeUnder (\o -> controllerOfGiven grants o gs) (\o -> Battle.protectorOf o gs) you oid gs
 
--- objectInRangeGiven with the controllers supplied: layer 2's running table
--- inside the fold, the finished fold outside it.
-objectInRangeUnder :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+-- objectInRangeGiven with the controllers and protectors supplied: layer 2's
+-- running table inside the fold, the finished fold outside it.
+objectInRangeUnder :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 objectInRangeUnder = Game.objectInRangeBy Game.inRangeOf
 
 -- CR 801.2c: objectInRangeGiven with the seats fixed as this turn began
@@ -3118,7 +3118,7 @@ objectInRangeUnder = Game.objectInRangeBy Game.inRangeOf
 -- 800.4a's fourth clause and CR 800.4c's exile, which is where
 -- Parun.Engine.Replacement.reaches asks it.
 objectWasInRangeGiven :: [ControlGrant] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-objectWasInRangeGiven grants you oid gs = Game.objectInRangeBy Game.wasInRangeOf (\o -> controllerOfGiven grants o gs) you oid gs
+objectWasInRangeGiven grants you oid gs = Game.objectInRangeBy Game.wasInRangeOf (\o -> controllerOfGiven grants o gs) (\o -> Battle.protectorOf o gs) you oid gs
 
 -- CR 801.10: is @oid@ within the range of influence of @source@'s controller?
 -- Parun.Engine.Projection.affectsWith's cut on a static ability's dynamic set.
@@ -3126,15 +3126,15 @@ objectWasInRangeGiven grants you oid gs = Game.objectInRangeBy Game.wasInRangeOf
 -- fold; a source with no controller cuts nothing, and nor does a planar card
 -- (CR 801.18, Plane.exemptFromRange).
 inSourceRangeGiven :: [ControlGrant] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-inSourceRangeGiven grants source oid gs = inSourceRangeUnder (\o -> controllerOfGiven grants o gs) source oid gs
+inSourceRangeGiven grants source oid gs = inSourceRangeUnder (\o -> controllerOfGiven grants o gs) (\o -> Battle.protectorOf o gs) source oid gs
 
--- inSourceRangeGiven with the controllers supplied: a departed candidate's is
--- its record's (Parun.Engine.Projection.departedDamageColors).
-inSourceRangeUnder :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-inSourceRangeUnder ctrl source oid gs =
+-- inSourceRangeGiven with the controllers and protectors supplied: a departed
+-- candidate's are its record's (Parun.Engine.Projection.departedDamageColors).
+inSourceRangeUnder :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+inSourceRangeUnder ctrl protector source oid gs =
   Map.null (RangeOfInfluence.unwrap (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))))
     || Plane.exemptFromRange source gs
-    || all (\you -> objectInRangeUnder ctrl you oid gs) (ctrl source)
+    || all (\you -> objectInRangeUnder ctrl protector you oid gs) (ctrl source)
 
 -- Which objects an affected set NAMES, for the CR 613.1b layer-2 control fold,
 -- with every controller it needs read off `ctrl` -- the fold's running table.
@@ -3200,7 +3200,7 @@ controlReaches :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> GameState.Ga
 controlReaches ctrl gs source oid =
   Map.null (RangeOfInfluence.unwrap (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))))
     || Plane.exemptFromRange source gs
-    || all (\you -> objectInRangeUnder ctrl you oid gs) (ctrl source)
+    || all (\you -> objectInRangeUnder ctrl (\o -> Battle.protectorOf o gs) you oid gs) (ctrl source)
 
 -- Does `oid` match a layer-2 affected set's Filter, read at the copiable values
 -- controlNames explains and with CR 109.5's "you" bound to the SOURCE's
