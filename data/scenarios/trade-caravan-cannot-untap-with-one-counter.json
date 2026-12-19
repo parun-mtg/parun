@@ -1,0 +1,85 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Trade Caravan",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "currency"
+                },
+                "value": 1
+              }
+            ],
+            "label": "tc",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f",
+            "tapped": true
+          },
+          {
+            "card": "Island",
+            "label": "i"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "Upkeep",
+    "turn": 2
+  },
+  "description": "CR 602.5: Trade Caravan's untap needs two currency counters and an opponent's upkeep",
+  "note": "One counter at bob's upkeep refuses the activation.",
+  "timeline": [
+    {
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "object": "$tc",
+          "targets": [
+            "$f"
+          ]
+        }
+      },
+      "step": "Upkeep",
+      "turn": 2
+    }
+  ]
+}

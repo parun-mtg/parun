@@ -3194,6 +3194,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Wasp"),
       -- CR 111.10q's Wicked Role (Witch's Mark, Twisted Fealty).
       CardName.MkCardName (Text.pack "Wicked"),
+      -- Wall of Kelp's "a 0/1 blue Plant Wall creature token with defender named
+      -- Kelp".
+      CardName.MkCardName (Text.pack "Kelp"),
       -- Wirefly Hive's "a 2/2 colorless Insect artifact creature token with
       -- flying named Wirefly".
       CardName.MkCardName (Text.pack "Wirefly"),
