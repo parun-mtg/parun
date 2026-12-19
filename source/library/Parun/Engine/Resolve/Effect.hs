@@ -838,6 +838,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.Goad payload -> Counters.goad resolving source controller legal payload
   Effect.Pair payload -> Counters.pair resolving source controller legal chosen payload
   Effect.DoesNotUntapNext payload -> Counters.doesNotUntapNext resolving source controller legal payload
+  Effect.ReturnDuringNextUntap ref -> Counters.returnDuringNextUntap resolving source controller legal ref
   Effect.Transform payload -> Counters.transform resolving source controller legal chosen payload
   Effect.Convert payload -> Counters.convert resolving source controller legal chosen payload
   Effect.Flip payload -> Counters.flipArm resolving source controller legal payload
@@ -2704,10 +2705,11 @@ payGatePaidBy runSubgame resolving source controller offer earlier legal payer g
    in attempt Seq.empty Set.empty
 
 -- CR 118.3 / 118.12: Effect.PayAny's "any amount of mana", {N} paid during
--- resolution through payGateCost, whether it went through.
-payGenericMana :: Game.Type.Game Result.Result -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game Bool
+-- resolution through payGateCost, whether it went through and the answers it
+-- was given (payAgain).
+payGenericMana :: Game.Type.Game Result.Result -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game (Bool, [Response.Response])
 payGenericMana runSubgame legal source payer n =
-  fmap (Maybe.isJust . fst) (payGateCost runSubgame Seq.empty legal (PaymentSubject.ForNeither ManaNarrowing.none) payer source (Common.genericCost n))
+  fmap (Bifunctor.first Maybe.isJust) (payGateCost runSubgame Seq.empty legal (PaymentSubject.ForNeither ManaNarrowing.none) payer source (Common.genericCost n))
 
 -- The payment of a cost the payer agreed to, against `source` (CR 113.7a): the
 -- slots it bound when it was paid (foldPaid), Nothing when it was not, and the

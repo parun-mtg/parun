@@ -102,7 +102,7 @@ spec s = Spec.describe s "Parun.Codec.Expiry" $ do
       Expiry.codec
       ( Expiry.AtEndOfTurnOf
           AfterTurn.MkAfterTurn
-            { AfterTurn.player = PlayerId.MkPlayerId 1,
+            { AfterTurn.player = Just (PlayerId.MkPlayerId 1),
               AfterTurn.turn = 3
             }
       )
@@ -116,7 +116,7 @@ spec s = Spec.describe s "Parun.Codec.Expiry" $ do
       Expiry.codec
       ( Expiry.DuringTurnOf
           AfterTurn.MkAfterTurn
-            { AfterTurn.player = PlayerId.MkPlayerId 1,
+            { AfterTurn.player = Just (PlayerId.MkPlayerId 1),
               AfterTurn.turn = 3
             }
       )
@@ -196,7 +196,7 @@ spec s = Spec.describe s "Parun.Codec.Expiry" $ do
       Expiry.codec
       ( Expiry.AtEndOfCombatOn
           AfterTurn.MkAfterTurn
-            { AfterTurn.player = PlayerId.MkPlayerId 1,
+            { AfterTurn.player = Just (PlayerId.MkPlayerId 1),
               AfterTurn.turn = 3
             }
       )

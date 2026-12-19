@@ -366,6 +366,9 @@ import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRewrite as UntapRewrite
 import qualified Parun.Types.Uses as Uses
+import qualified Parun.Types.Vote as Vote
+import qualified Parun.Types.VoteChoices as VoteChoices
+import qualified Parun.Types.VoteObjects as VoteObjects
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
@@ -2016,6 +2019,7 @@ effectObjectRefs effect =
         Effect.MakeForetold x -> read_ [MakeForetold.cards x]
         Effect.MakeWarped ref -> read_ [ref]
         Effect.DoesNotUntapNext payload -> read_ [DoesNotUntapNext.ref payload]
+        Effect.ReturnDuringNextUntap ref -> read_ [ref]
         Effect.Transform ref -> [(permanentQuestions, ref)]
         -- The SAME gather, CR 701.28a routing a convert through CR 701.27a-g and
         -- Parun.Engine.Resolve applying both opcodes through one turnPermanentsOver.
@@ -2025,7 +2029,7 @@ effectObjectRefs effect =
         Effect.Flip ref -> read_ [ref]
         -- A plain READ: Parun.Engine.Resolve's Meld arm sweeps the ref and asks nothing.
         Effect.Meld (Meld.MkMeld ref _ _) -> read_ [ref]
-        Effect.PhaseOut (PhaseOut.MkPhaseOut ref _duration _slot _phasesIn) -> read_ [ref]
+        Effect.PhaseOut (PhaseOut.MkPhaseOut ref _duration _slot _phasesIn _phasingIn) -> read_ [ref]
         Effect.AddPhases {} -> []
         Effect.AddStep {} -> []
         Effect.EndTurn -> []
@@ -3607,20 +3611,29 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "Delaying Shield's ForEachNumber is refused exactly when doctored with a cost per its number"
       (fmap (\doctor -> fmap (offends . Effect.ForEachNumber . doctor) shield) [id, perNumber])
       [[False], [True]]
-  -- Unprinted: a pay-gated ForEach whose gate reads what an earlier loop bound
-  -- for its member (Parun.Engine.Resolve.Effect.loopOffers puts no such amount
-  -- in scope). Cleansing keeps the sweep from being vacuous and, doctored behind
-  -- a loop paying an amount per player, is the rejecting side.
-  Spec.it s "no pay-gated ForEach's gate reads an earlier loop's per-member amount" $ do
+  -- Unprinted: a pay-gated ForEach whose gate reads what an earlier loop or
+  -- vote bound for its member (Parun.Engine.Resolve.Effect.loopOffers puts no
+  -- such amount in scope). Cleansing keeps the sweep from being vacuous and,
+  -- doctored behind a loop paying an amount per player or behind Elrond of the
+  -- White Council's vote, is the rejecting side.
+  Spec.it s "no pay-gated ForEach's gate reads an earlier loop's or vote's per-member amount" $ do
     let loopsOf = Maybe.mapMaybe (\effect -> case effect of Effect.ForEach loop -> Just loop; _ -> Nothing)
-        perMember effects = foldMap (foldMap Resolve.boundSlots . ForEach.body) (loopsOf effects)
+        -- The vote arms keeping a tally per member (Binding.perMember):
+        -- Parun.Engine.Resolve.Arms.Zones.vote's objects and words, not its players.
+        tallied effect = case effect of
+          Effect.Vote vote -> case Vote.choices vote of
+            VoteChoices.Objects objects -> Set.singleton (VoteObjects.slot objects)
+            VoteChoices.Words voteWords -> Set.fromList (NonEmpty.toList voteWords)
+            VoteChoices.Players _ -> Set.empty
+          _ -> Set.empty
+        perMember effects = foldMap (foldMap Resolve.boundSlots . ForEach.body) (loopsOf effects) <> foldMap tallied effects
         -- The gate's own member is in scope (Tariff's nested loop binds it,
         -- and its enclosing loop's body is that nested loop).
         offendsIn effects = any (\loop -> any (\gate -> not (Set.disjoint (Map.keysSet (Map.delete (ForEach.slot loop) (Resolve.payGateSlots gate))) (perMember effects))) (ForEach.payGate loop)) (loopsOf effects)
         gated = any (Maybe.isJust . ForEach.payGate) . loopsOf
         offenders = fmap fst (filter (any (offendsIn . CardSpec.surveyedResolutionEffects) . snd) pool)
     Spec.assertBool s (any (any (gated . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a pay-gated ForEach"
-    Spec.assertEqWith s "no pay-gated ForEach's gate reads an earlier loop's per-member amount" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "no pay-gated ForEach's gate reads an earlier loop's or vote's per-member amount" (fmap (S.nameOf . Printing.card) offenders) []
     cleansing <- loopsOf . concatMap CardSpec.cardAuthoredEffects . Card.Type.faces . Printing.card <$> S.printingOf s registry "Cleansing"
     let paid = SlotName.MkSlotName (Text.pack "paid")
         payingFirst loop =
@@ -3632,6 +3645,16 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "Cleansing's ForEach is refused exactly when doctored to read an amount an earlier loop paid"
       (fmap (\doctor -> fmap (offendsIn . doctor) cleansing) [pure . Effect.ForEach, payingFirst])
       [[False], [True]]
+    elrond <- concatMap CardSpec.cardAuthoredEffects . Card.Type.faces . Printing.card <$> S.printingOf s registry "Elrond of the White Council"
+    let votes = filter (\effect -> case effect of Effect.Vote _ -> True; _ -> False) elrond
+        votingFirst word loop = votes <> [Effect.ForEach loop {ForEach.payGate = fmap (\gate -> gate {PayGate.perEach = Just (Quantity.Type.InSlot word)}) (ForEach.payGate loop)}]
+        voteWords = foldMap tallied votes
+    Spec.assertBool s (not (Set.null voteWords)) "Elrond of the White Council votes on words"
+    Spec.assertEqWith
+      s
+      "Cleansing's ForEach is refused exactly when doctored to read a word Elrond of the White Council's vote tallied"
+      (fmap (\doctor -> fmap (offendsIn . doctor) cleansing) (pure . Effect.ForEach : fmap votingFirst (Set.toList voteWords)))
+      ([False] : fmap (const [True]) (Set.toList voteWords))
   -- Unprinted: a pay-gated Repeat whose chooser is not its payer.
   -- Parun.Engine.Resolve.Arms.Zones.repeatArm lets the gate's payer answer, the
   -- chooser deciding only whether anybody is asked, so a different chooser

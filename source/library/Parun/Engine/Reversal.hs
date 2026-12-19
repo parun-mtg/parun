@@ -578,6 +578,7 @@ objectWith before entry between closed =
         revealed <- field Object.revealed
         exposed <- field Object.exposed
         damage <- field Object.damage
+        damageBySource <- field Object.damageBySource
         sickness <- field Object.sickness
         controlClock <- field Object.controlClock
         bindings <- field Object.bindings
@@ -639,6 +640,7 @@ objectWith before entry between closed =
         goadedBy <- field Object.goadedBy
         doesNotUntapFor <- field Object.doesNotUntapFor
         exertedBy <- field Object.exertedBy
+        returnsDuringUntap <- field Object.returnsDuringUntap
         activatedOnce <- field Object.activatedOnce
         chosenModes <- field Object.chosenModes
         paired <- field Object.paired
@@ -660,6 +662,7 @@ objectWith before entry between closed =
               Object.revealed = revealed,
               Object.exposed = exposed,
               Object.damage = damage,
+              Object.damageBySource = damageBySource,
               Object.sickness = sickness,
               Object.controlClock = controlClock,
               Object.bindings = bindings,
@@ -721,6 +724,7 @@ objectWith before entry between closed =
               Object.goadedBy = goadedBy,
               Object.doesNotUntapFor = doesNotUntapFor,
               Object.exertedBy = exertedBy,
+              Object.returnsDuringUntap = returnsDuringUntap,
               Object.activatedOnce = activatedOnce,
               Object.chosenModes = chosenModes,
               Object.paired = paired,

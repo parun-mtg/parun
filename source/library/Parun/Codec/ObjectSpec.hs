@@ -123,6 +123,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           Object.flipped = True,
           Object.exiledFaceDown = True,
           Object.damage = 4,
+          Object.damageBySource = Map.singleton (ObjectId.MkObjectId 44) 3,
           Object.sickness = Sickness.Settled (PlayerId.MkPlayerId 5),
           Object.controlClock = Map.singleton (PlayerId.MkPlayerId 28) ControlClock.SinceLastUpkeep,
           Object.bindings =
@@ -243,13 +244,14 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           Object.goadedBy = Set.singleton (PlayerId.MkPlayerId 22),
           Object.doesNotUntapFor = 2,
           Object.exertedBy = Set.singleton (PlayerId.MkPlayerId 23),
+          Object.returnsDuringUntap = Set.singleton (PlayerId.MkPlayerId 24),
           Object.activatedOnce = Map.singleton ActivatedAbilitySourceSpec.ability 1,
           Object.chosenModes = Map.fromList [(StackedAbility.Activated ActivatedAbilitySourceSpec.ability, Map.singleton (ModeIndex.MkModeIndex 0) 1), (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability, Map.singleton (ModeIndex.MkModeIndex 2) 3)]
         }
       ( " {\"owner\":1,\"identity\":{\"serial\":9,\"startingOwner\":7},\"enteredUnder\":2,\"source\":{\"type\":\"OfToken\",\"value\":3}"
           <> ",\"zone\":\"Battlefield\",\"tapped\":\"Tapped\""
           <> ",\"facing\":{\"type\":\"FaceDown\",\"value\":{\"reason\":\"Morphed\",\"listed\":{}}}"
-          <> ",\"flipped\":true,\"exiledFaceDown\":true,\"damage\":4"
+          <> ",\"flipped\":true,\"exiledFaceDown\":true,\"damage\":4,\"damageBySource\":{\"44\":3}"
           <> ",\"sickness\":{\"type\":\"Settled\",\"value\":5}"
           <> ",\"controlClock\":[{\"player\":28,\"clock\":\"SinceLastUpkeep\"}]"
           <> ",\"bindings\":{\"target\":{\"targets\":[{\"type\":\"ToCreature\",\"value\":6}]}}"
@@ -298,7 +300,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           <> ",\"revealed\":[{\"type\":\"WhileOnStack\",\"value\":32},{\"type\":\"UntilFirstTurn\"}]"
           <> ",\"exposed\":true"
           <> ",\"detainedUntil\":[21],\"goadedBy\":[22]"
-          <> ",\"doesNotUntapFor\":2,\"exertedBy\":[23]"
+          <> ",\"doesNotUntapFor\":2,\"exertedBy\":[23],\"returnsDuringUntap\":[24]"
           <> ",\"activatedOnce\":[{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}"
           <> ",\"modal\":{\"modes\":[{}]}}]"
           <> ",\"chosenModes\":[{\"key\":{\"type\":\"Activated\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"modal\":{\"modes\":[{}]}}},\"value\":{\"0\":1}}"

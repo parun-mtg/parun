@@ -185,12 +185,16 @@ data Object = MkObject
     -- Per-incarnation: reset by newIncarnation (CR 400.7), the new object's id
     -- having reached no one.
     exposed :: Bool,
-    -- | CR 120.3e: damage dealt to a creature is MARKED on it. A count and not a
-    -- list of tagged units, every damage rider being consumed at deal time and CR
-    -- 704.5g reading only the total. Removed at cleanup (CR 514.2), by a
+    -- | CR 120.3e: damage dealt to a creature is MARKED on it: the total, which
+    -- CR 704.5g reads, every damage rider being consumed at deal time. Removed
+    -- with damageBySource (removeDamage) at cleanup (CR 514.2), by a
     -- regeneration (CR 701.19a) and by a heal (CR 701.69a), and
     -- per-incarnation: reset by newIncarnation.
     damage :: Natural.Natural,
+    -- | CR 120.3e: the marked damage by the source that dealt it, which
+    -- LethalDamage.DealtByOneSource reads (Ogre Enforcer). Sums to at most
+    -- damage: a scenario's placed damage has no source.
+    damageBySource :: Map.Map ObjectId.ObjectId Natural.Natural,
     -- | CR 302.6, carrying WHICH player the permanent settled under -- the rule's
     -- subject is a player, not the object. Per-incarnation state: reset by
     -- newIncarnation. Not purely stored: Engine.checkControlContinuity drops the
@@ -1002,6 +1006,16 @@ data Object = MkObject
     --
     -- Per-incarnation (CR 400.7), and CR 701.43c is why nothing writes it back.
     exertedBy :: Set.Set PlayerId.PlayerId,
+    -- | CR 502.3 / 611.2a: the players during whose next untap step this
+    -- permanent returns to its owner's hand (Undiscovered Paradise), whoever
+    -- controls it then. Written by Effect.ReturnDuringNextUntap, read and
+    -- emptied of a seat by Parun.Engine.Engine.untapAll at that seat's untap
+    -- step.
+    --
+    -- exertedBy's shape and reason: "your" in an activated ability is its
+    -- activator (CR 109.5), so the step is keyed to a player and survives a
+    -- control change.
+    returnsDuringUntap :: Set.Set PlayerId.PlayerId,
     -- | CR 602.5b: the abilities of this object carrying CR 602.5's once-only
     -- rider (ActivationRestriction.TimesEver) that have already been activated --
     -- what CR 702.177a's "Activate only once" remembers. Empty for every object
@@ -1101,6 +1115,7 @@ new o s z t =
       revealed = Set.empty,
       exposed = False,
       damage = 0,
+      damageBySource = Map.empty,
       sickness = Sickness.Sick,
       -- CR 702.30a read straight: the object that comes back came under its
       -- controller's control on that move, so the clock starts over.
@@ -1203,6 +1218,9 @@ new o s z t =
       doesNotUntapFor = 0,
       -- CR 701.43c: nobody exerted the object that comes back.
       exertedBy = Set.empty,
+      -- Nothing writes it back: the effect named a permanent, and the object
+      -- that returns is not that permanent.
+      returnsDuringUntap = Set.empty,
       -- CR 400.7 over CR 602.5b: the object that comes back has activated
       -- nothing, so its once-only abilities are available again.
       activatedOnce = Map.empty,
@@ -1224,6 +1242,10 @@ new o s z t =
 -- is battlefield-gated.
 newSettled :: PlayerId.PlayerId -> Source.Source -> Zone.Zone -> Timestamp.Timestamp -> Object
 newSettled o s z t = (new o s z t) {sickness = Sickness.Settled o}
+
+-- | CR 514.2 / 701.19a / 701.69a: the object with no damage marked on it.
+removeDamage :: Object -> Object
+removeDamage object = object {damage = 0, damageBySource = Map.empty}
 
 -- | CR 400.7: "an object that moves from one zone to another becomes a new
 -- object with no memory of, or relation to, its previous existence" -- the

@@ -61,6 +61,7 @@ import qualified Parun.Types.GameOutcome as GameOutcome
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LethalDamage as LethalDamage
 import qualified Parun.Types.LossCause as LossCause
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
@@ -225,7 +226,11 @@ zeroLoyalty gs pc oid =
 --
 -- The marked damage is measured by Projection.lethalDamageMeasure, so under
 -- Zilortha, Strength Incarnate a creature of power 0 or less dies once any
--- damage is marked on it, and not before (its rulings).
+-- damage is marked on it, and not before (its rulings). Under
+-- LethalDamage.DealtByOneSource only one source's share counts (Ogre Enforcer,
+-- whose rulings forbid sources teaming up); a deathtouch source's damage is CR
+-- 704.5h's and not lethal damage, so it still destroys. Scenarios
+-- data/scenarios/ogre-enforcer prove it.
 destroyedBySba :: GameState.GameState -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> Bool
 destroyedBySba gs pc oid =
   let isCreature = Set.member CardType.Creature (PC.cardTypes pc)
@@ -235,7 +240,11 @@ destroyedBySba gs pc oid =
         Just toughness ->
           toughness > 0
             && ( ( case (Game.lookupObject oid gs, Projection.lethalDamageMeasure pc) of
-                     (Just obj, Just measure) -> Object.damage obj > 0 && toInteger (Object.damage obj) >= measure
+                     (Just obj, Just measure) ->
+                       let lethal n = n > 0 && toInteger n >= measure
+                        in if Set.member LethalDamage.DealtByOneSource (PC.lethalDamage pc)
+                             then any lethal (Object.damageBySource obj)
+                             else lethal (Object.damage obj)
                      _ -> False
                  )
                    || woundedByDeathtouch gs oid

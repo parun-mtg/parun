@@ -39,6 +39,7 @@ import qualified Parun.Types.PlotFromZone as PlotFromZone
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
+import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StateBasedAction as StateBasedAction
 import qualified Parun.Types.StatedFlip as StatedFlip
 import qualified Parun.Types.TapForMana as TapForMana
@@ -130,8 +131,8 @@ data PlayerEffect
   | -- | CR 702.18a / 702.11c / 702.11d / Ivory Mask, Leyline of Sanctity, Veil of
     -- Summer: this player can't be the target of spells or abilities controlled
     -- by the players the scope names and, given a quality, only those whose
-    -- source has it.
-    CantBeTargetedBy PlayerScope.PlayerScope (Maybe (Filter.Filter Keyword.Keyword))
+    -- source has it; given a kind, only that kind (Peace Talks, CR 115.1).
+    CantBeTargetedBy PlayerScope.PlayerScope (Maybe (Filter.Filter Keyword.Keyword)) (Maybe StackObjectKind.StackObjectKind)
   | -- | CR 702.16a / 702.16j / The Stasis Coffin, Runed Halo, Absolute Virtue:
     -- this player has protection from the quality the Filter states. Rule
     -- 702.16e's prevention

@@ -1104,8 +1104,9 @@ enclosingAmountOffends :: CardSpec.Surveyed -> Bool
 enclosingAmountOffends card = snd (enclosingAmountCounts card) /= 0
 
 -- How many Filter.HasCounters atoms a face's encoding carries whose operand is
--- neither a printed number nor the enclosing amount, the only two the pool
--- writes. The Measure-taking arms are answered off some object's Measure
+-- none of a printed number, the enclosing amount and the candidate's own
+-- measure (Corrosion), the only three the pool writes. The other
+-- Measure-taking arms are answered off another object's Measure
 -- (Parun.Engine.Filter.relatesTo), so a counter-to-counter comparison ("the
 -- most +1/+1 counters") written with one would compare counters against power
 -- or mana value without error.
@@ -1116,7 +1117,7 @@ measuredCounterAtoms =
         Value.String t -> String.unwrap t == Text.pack tag
         _ -> False
       plain operand = case operand of
-        Value.Object x -> any (\v -> tagged "Literal" v || tagged "EnclosingAmount" v) (named "type" (Object.unwrap x))
+        Value.Object x -> any (\v -> tagged "Literal" v || tagged "EnclosingAmount" v || tagged "Own" v) (named "type" (Object.unwrap x))
         _ -> False
       walk value = case value of
         Value.Array a -> sum (fmap walk (Array.unwrap a))
@@ -2951,6 +2952,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Cranial Extraction", 1), -- Lost Legacy's search
         ("The Rise of Sozin", 1), -- its chapter II's search
         ("Predict", 1), -- its own mill tally
+        ("Foreshadow", 1), -- its own mill tally, as Predict
         ("Liar's Pendulum", 1), -- its guess's proposition
         ("Lammastide Weave", 1), -- its own mill tally
         ("Petra Sphinx", 1), -- the ObjectRef its move names
@@ -4196,6 +4198,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Stamina", 1), -- the same as Carapace
         ("Briar Shield", 1), -- Carapace's sacrifice cost, its pump's ref the host
         ("Kithkin Armor", 1), -- Carapace's sacrifice cost, its damage prevention's ref the host
+        ("Dark Privilege", 1), -- The Brute's regenerate, paid by sacrificing a creature, its ForEach's ref the host
+        ("Sun Clasp", 1), -- an activated return of it to its owner's hand
         ("Soul Channeling", 1), -- Strands of Undeath's regenerate, paid with life
         ("Keldon Mantle", 3), -- Strands of Undeath's regenerate, Armor of Faith's pump, and the pump's keyword sibling
         ("Crown of Flames", 1), -- Armor of Faith's pump, with +1/+0
@@ -4545,7 +4549,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ending = base {Face.spell = spellOf [Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilPaid (UntilPaid.MkUntilPaid (PlayerRef.Relative PlayerRelation.You) sacrificeCost)) (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) PlayerEffect.CantCastSpells)]}
         -- CR 508.1h and CR 509.1d: a declaration announces no target.
         attacking = base {Face.attackCosts = [AttackCost.MkAttackCost (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) (PerCreature.Fixed sacrificeCost) AttackCostScope.Controller Nothing]}
-        blocking = base {Face.blockCosts = [BlockCost.MkBlockCost (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) (PerCreature.Fixed sacrificeCost) Nothing Nothing]}
+        blocking = base {Face.blockCosts = [BlockCost.MkBlockCost (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) (PerCreature.Fixed sacrificeCost) Nothing PairwiseFrame.Counterpart Nothing]}
     -- Ordered FIRST: the positions an announcement pays are accepted, which is
     -- what #2924 changed -- Parun.Engine.Cost.pay reads CR 601.2c's targets off
     -- the stack object, so the atom is answered there.
@@ -5405,14 +5409,18 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted atom is seen" (elsewhere planted) 1
     Spec.assertEqWith s "and the Active one is not" (atoms (S.combinedFace troi)) 0
   -- CR 122.1: no printed card compares an object's counters against another
-  -- object's, or against a measure of its own (MTGJSON AtomicCards, 2026-11-24,
-  -- "most ... counters", "more ... counters than", no object hit), so card data
-  -- keeps HasCounters to a number. See measuredCounterAtoms.
-  Spec.it s "CR 122.1 no card writes HasCounters against a measure" $ do
+  -- object's (MTGJSON AtomicCards, 2026-11-24, "most ... counters", "more ...
+  -- counters than", no object hit), so card data keeps HasCounters to a number
+  -- or the candidate's own measure. See measuredCounterAtoms.
+  Spec.it s "CR 122.1 no card writes HasCounters against another object's measure" $ do
     let offenders = fmap fst (filter (any ((/= 0) . measuredCounterAtoms) . snd) pool)
-    Spec.assertEqWith s "every HasCounters operand is a number" (fmap (S.nameOf . Printing.card) offenders) []
-    -- Not vacuous: Figure of Destiny Avatar's EnclosingAmount operand is read and
-    -- accepted, and a planted other-candidates or Own operand is seen.
+    Spec.assertEqWith s "every HasCounters operand is a number or the candidate's own" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: Figure of Destiny Avatar's EnclosingAmount operand and
+    -- Corrosion's Own one are read and accepted, and a planted other-candidates
+    -- or source operand is seen.
+    corrosion <- S.printingOf s registry "Corrosion"
+    Spec.assertBool s (jsonAtoms (Text.pack "Own") (CardSpec.encodeFace (S.combinedFace corrosion)) /= 0) "Corrosion carries an Own operand"
+    Spec.assertEqWith s "and it is accepted" (measuredCounterAtoms (CardSpec.survey (S.combinedFace corrosion))) 0
     avatar <- S.printingOf s registry "Figure of Destiny Avatar"
     piker <- S.printingOf s registry "Goblin Piker"
     let avatarFace = S.combinedFace avatar
@@ -5425,7 +5433,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "and its EnclosingAmount operand is accepted" (measuredCounterAtoms (CardSpec.survey avatarFace)) 0
     Spec.assertEqWith s "a literal operand is accepted" (measuredCounterAtoms (CardSpec.survey (planted (Operand.Literal 3)))) 0
     Spec.assertEqWith s "an other-candidates operand is seen" (measuredCounterAtoms (CardSpec.survey (planted (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.EveryCandidate))))) 1
-    Spec.assertEqWith s "and an Own one" (measuredCounterAtoms (CardSpec.survey (planted (Operand.Own Measure.ManaValue)))) 1
+    Spec.assertEqWith s "and a source one" (measuredCounterAtoms (CardSpec.survey (planted (Operand.OfSource Measure.ManaValue)))) 1
   Spec.it s "CR 603.2 no card writes HeldByPlayer" $ do
     let atomsIn = jsonAtoms (Text.pack "HeldByPlayer")
         atoms = atomsIn . CardSpec.encodeFace
@@ -5874,10 +5882,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 }
             ),
             ( "CR 509.1d's cost to block",
-              base {Face.blockCosts = [BlockCost.MkBlockCost (Affected.Matching buried) (PerCreature.Fixed (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) [])) Nothing Nothing]}
+              base {Face.blockCosts = [BlockCost.MkBlockCost (Affected.Matching buried) (PerCreature.Fixed (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) [])) Nothing PairwiseFrame.Counterpart Nothing]}
             ),
             ( "CR 509.1b's block-cost attacker filter",
-              base {Face.blockCosts = [BlockCost.MkBlockCost (Affected.Matching Filter.Type.IsSource) (PerCreature.Fixed (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) [])) (Just buried) Nothing]}
+              base {Face.blockCosts = [BlockCost.MkBlockCost (Affected.Matching Filter.Type.IsSource) (PerCreature.Fixed (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) [])) (Just buried) PairwiseFrame.Counterpart Nothing]}
             ),
             ( "CR 509.1d's counted share",
               base
@@ -5890,6 +5898,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                             )
                         )
                         Nothing
+                        PairwiseFrame.Counterpart
                         Nothing
                     ]
                 }

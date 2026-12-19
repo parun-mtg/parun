@@ -956,10 +956,11 @@ objectRefPositions =
         ("set-in-motion", Effect.SetInMotion (plantedRef "sm"), [plantedRef "sm"]),
         ("goad", Effect.Goad (plantedRef "go"), [plantedRef "go"]),
         ("does-not-untap-next", Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext (plantedRef "du") 1), [plantedRef "du"]),
+        ("return-during-next-untap", Effect.ReturnDuringNextUntap (plantedRef "ru"), [plantedRef "ru"]),
         ("transform", Effect.Transform (plantedRef "tr"), [plantedRef "tr"]),
         ("convert", Effect.Convert (plantedRef "cv"), [plantedRef "cv"]),
         ("meld", Effect.Meld (Meld.MkMeld (plantedRef "me") () EntryRiders.defaultValue), [plantedRef "me"]),
-        ("phase-out", Effect.PhaseOut (PhaseOut.MkPhaseOut (plantedRef "po") Nothing Nothing Nothing), [plantedRef "po"]),
+        ("phase-out", Effect.PhaseOut (PhaseOut.MkPhaseOut (plantedRef "po") Nothing Nothing Nothing Nothing), [plantedRef "po"]),
         ("turn-face-down", Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown (plantedRef "tf") FaceDownCharacteristics.defaultValue), [plantedRef "tf"]),
         ("turn-face-up", Effect.TurnFaceUp (plantedRef "tu"), [plantedRef "tu"]),
         ("remove-from-combat", Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat (plantedRef "rc") Unblocking.StayBlocked), [plantedRef "rc"]),
@@ -4394,6 +4395,7 @@ durationFilters duration =
           Duration.UntilNextTurnOf _ -> []
           Duration.UntilNextStepOf _ -> []
           Duration.UntilEndOfYourNextTurn -> []
+          Duration.UntilEndOfNextTurn -> []
           Duration.UntilEndOfNextTurnOf _ -> []
           Duration.DuringNextOf _ -> []
           Duration.DuringYourNextTurn -> []
@@ -4506,7 +4508,7 @@ modificationFilters amounts modification = case modification of
   Modification.AssignCombatDamage _ -> []
   Modification.GrantsController _ -> []
   Modification.LoyaltyIsToughness -> []
-  Modification.LethalDamageByPower -> []
+  Modification.LethalDamage _ -> []
   Modification.Goaded _ -> []
   -- The permanent each keyword's cost sits on, card text like any other.
   Modification.TapsCounting keywords _ -> unframed (Map.elems keywords)
@@ -4863,7 +4865,7 @@ playerEffectFilters playerEffect = case playerEffect of
     SpendScope.Activating (ActivationScope.MkActivationScope source lentBy) -> source : Maybe.maybeToList lentBy
   -- CR 702.18a / 702.11c's scope is a PlayerScope, not a Filter: the set it names
   -- is players. CR 702.11d's quality is a Filter over the aiming object.
-  PlayerEffect.CantBeTargetedBy _ quality -> Maybe.maybeToList quality
+  PlayerEffect.CantBeTargetedBy _ quality _ -> Maybe.maybeToList quality
   -- CR 601.3b's "a spell with certain qualities", which is a Filter over the
   -- spell exactly as a cost modifier's is (Vedalken Orrery's is `And []`).
   PlayerEffect.CastAsThoughItHadFlash f _ -> [f]
@@ -6371,11 +6373,12 @@ effectFilters effect = case effect of
   Effect.MakeForetold x -> frame SourceHostFramed (objectRefFilters (MakeForetold.cards x))
   Effect.MakeWarped ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.DoesNotUntapNext payload -> frame SourceHostFramed (objectRefFilters (DoesNotUntapNext.ref payload))
+  Effect.ReturnDuringNextUntap ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Transform ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Convert ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Flip ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Meld (Meld.MkMeld ref card riders) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters Unframed riders) <> overFaces cardFilters card
-  Effect.PhaseOut (PhaseOut.MkPhaseOut ref _duration _slot _phasesIn) -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.PhaseOut (PhaseOut.MkPhaseOut ref _duration _slot _phasesIn phasingIn) -> frame SourceHostFramed (objectRefFilters ref) <> unframed (Maybe.maybeToList phasingIn)
   Effect.AddPhases _ -> []
   Effect.AddStep _ -> []
   Effect.EndTurn -> []
@@ -8541,6 +8544,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       "and a literal depth fires none of the three"
       (Resolve.slotsAreExhaustive (destroying (Quantity.Type.Literal 3)), Resolve.hasRead StaticRead.ReadsX [destroying (Quantity.Type.Literal 3)], effectCounts (destroying (Quantity.Type.Literal 3)))
       (True, False, [])
+  -- CR 107.3: a phase-in filter (Time and Tide's) is read as a ref's filter is,
+  -- so one comparing against X makes the effect an X reader.
+  Spec.it s "CR 107.3 a phase-in filter reading X makes the effect an X reader" $ do
+    let phasing operand = Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing Nothing (Just (Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost operand))))
+    Spec.assertEqWith s "an X comparison reads X" (Resolve.hasRead StaticRead.ReadsX [phasing (Operand.AmountInSlot Binding.variableX)]) True
+    Spec.assertEqWith s "and a literal one does not" (Resolve.hasRead StaticRead.ReadsX [phasing (Operand.Literal 3)]) False
   Spec.it s "the lint itself catches a dangling reference" $
     let bad = Map.keysSet (Resolve.slotsOf (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "ghost"))) (Quantity.Type.Literal 3))) Nothing Nothing Nothing Nothing Nothing Nothing False)))
      in Spec.assertBool s (bad /= Map.keysSet (Map.empty :: Map.Map SlotName.SlotName TargetSlot.TargetSlot)) "misauthored card detected"

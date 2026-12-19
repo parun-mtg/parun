@@ -58,7 +58,8 @@ data Expiry
     AtStepOfControllerOf StepOfControllerOf.StepOfControllerOf
   | -- | CR 611.2a: "until the end of your next turn", as a concrete player and
     -- the turn the duration began on. Ends as that player's next turn ends
-    -- (Parun.Engine.Expiry.endsAt) -- a whole turn later than AtTurnOf above.
+    -- (Parun.Engine.Expiry.endsAt) -- a whole turn later than AtTurnOf above --
+    -- or, with no player, as the next turn ends (Peace Talks).
     --
     -- Carries the turn NUMBER as well as the player because the two readings
     -- differ only when the duration begins during that player's own turn: the

@@ -83,6 +83,9 @@ spec s = Spec.describe s "Parun.Codec.Duration" $ do
       Duration.codec
       Duration.UntilEndOfYourNextTurn
       " {\"type\":\"UntilEndOfYourNextTurn\"} "
+  -- CR 611.2a: the next turn whoever takes it (Peace Talks).
+  Spec.it s "UntilEndOfNextTurn" $
+    Common.assertCodec s Duration.codec Duration.UntilEndOfNextTurn " {\"type\":\"UntilEndOfNextTurn\"} "
   -- CR 611.2a: the arm above's window against a seat a reference names, carrying
   -- that reference (Suspend Aggression's "their next turn").
   Spec.it s "UntilEndOfNextTurnOf carries its reference" $

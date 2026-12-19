@@ -6,6 +6,7 @@ import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PerCreature as PerCreature
 
 -- | CR 509.1b / CR 509.1d: one printed COST TO BLOCK (Oppressive Rays). CR 509.1b
@@ -65,6 +66,10 @@ data BlockCost = MkBlockCost
     -- `perBlocker`'s unit, when any attacker the creature is chosen to block
     -- matches.
     attackers :: Maybe (Filter.Filter Keyword.Keyword),
+    -- | CR 109.5: the object `attackers` is read from -- the blocker
+    -- (Counterpart, Hipparion) or the stating permanent (Source, Heat Wave's
+    -- "creatures you control").
+    frame :: PairwiseFrame.PairwiseFrame,
     -- | CR 611.3a's "as long as" -- Archangel of Tithes' "as long as this
     -- creature is attacking". Parun.Types.AttackCost's `while`.
     while :: Maybe Condition.Condition

@@ -302,6 +302,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.MakeForetold _ -> Set.empty
         Effect.MakeWarped _ -> Set.empty
         Effect.DoesNotUntapNext _ -> Set.empty
+        Effect.ReturnDuringNextUntap _ -> Set.empty
         Effect.Transform _ -> Set.empty
         Effect.Convert _ -> Set.empty
         Effect.Flip _ -> Set.empty

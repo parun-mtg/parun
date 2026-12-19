@@ -1,0 +1,117 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Lotus Petal",
+            "label": "petal",
+            "token": true
+          },
+          {
+            "card": "Drudge Skeletons",
+            "label": "skeletons"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Necratog"
+          },
+          {
+            "card": "Vampire Bats"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Spinning Darkness",
+            "label": "darkness"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Thalia, Guardian of Thraben",
+            "label": "thalia"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2g Spinning Darkness exiles a creature Ashnod's Altar sacrificed (token control)",
+  "note": "The first file's board with a Lotus Petal token for Ashnod's Altar: sacrificing a token puts no card into a graveyard (CR 111.1), so two black cards still refuse the cast.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $skeletons",
+            "ActivateManaAbility $petal"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$darkness"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Necratog",
+            "Vampire Bats"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

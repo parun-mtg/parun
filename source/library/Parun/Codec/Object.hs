@@ -112,6 +112,7 @@ codec = Fields.object $ do
   flipped <- Fields.defaulted "flipped" (Object.flipped defaults) Common.boolean Object.flipped
   exiledFaceDown <- Fields.defaulted "exiledFaceDown" (Object.exiledFaceDown defaults) Common.boolean Object.exiledFaceDown
   damage <- Fields.defaulted "damage" (Object.damage defaults) Common.natural Object.damage
+  damageBySource <- Fields.defaulted "damageBySource" (Object.damageBySource defaults) (Common.naturalMap ObjectId.codec Common.natural) Object.damageBySource
   sickness <- Fields.required "sickness" Sickness.codec Object.sickness
   controlClock <- Fields.defaulted "controlClock" (Object.controlClock defaults) (Common.keyedList ControlClock.entry) Object.controlClock
   bindings <- Fields.defaulted "bindings" (Object.bindings defaults) Binding.codecMap Object.bindings
@@ -180,6 +181,7 @@ codec = Fields.object $ do
   goadedBy <- Fields.defaulted "goadedBy" (Object.goadedBy defaults) (Common.set PlayerId.codec) Object.goadedBy
   doesNotUntapFor <- Fields.defaulted "doesNotUntapFor" (Object.doesNotUntapFor defaults) Common.natural Object.doesNotUntapFor
   exertedBy <- Fields.defaulted "exertedBy" (Object.exertedBy defaults) (Common.set PlayerId.codec) Object.exertedBy
+  returnsDuringUntap <- Fields.defaulted "returnsDuringUntap" (Object.returnsDuringUntap defaults) (Common.set PlayerId.codec) Object.returnsDuringUntap
   -- Common.repeats rather than multiset: a spend count never falls to zero,
   -- and one entry per spend is the array this field was before it counted.
   activatedOnce <- Fields.defaulted "activatedOnce" (Object.activatedOnce defaults) (Common.repeats (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec))) Object.activatedOnce
@@ -196,6 +198,7 @@ codec = Fields.object $ do
         Object.flipped = flipped,
         Object.exiledFaceDown = exiledFaceDown,
         Object.damage = damage,
+        Object.damageBySource = damageBySource,
         Object.sickness = sickness,
         Object.controlClock = controlClock,
         Object.bindings = bindings,
@@ -264,6 +267,7 @@ codec = Fields.object $ do
         Object.goadedBy = goadedBy,
         Object.doesNotUntapFor = doesNotUntapFor,
         Object.exertedBy = exertedBy,
+        Object.returnsDuringUntap = returnsDuringUntap,
         Object.activatedOnce = activatedOnce,
         Object.chosenModes = chosenModes
       }

@@ -35,6 +35,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.LentKeyword as LentKeyword
+import qualified Parun.Types.LethalDamage as LethalDamage
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Modal as Modal
@@ -391,9 +392,9 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     tapCounts :: Map.Map TapKeyword.TapKeyword [(Filter.Filter Keyword.Keyword, TapCount.TapCount)],
     -- | Is this object's loyalty its toughness (Modification.LoyaltyIsToughness)?
     loyaltyIsToughness :: Bool,
-    -- | CR 120.6 / 704.5g: is lethal damage to this creature measured against its
-    -- power (Modification.LethalDamageByPower)? Not copiable (CR 707.2).
-    lethalDamageByPower :: Bool,
+    -- | CR 120.6 / 704.5g: how lethal damage to this creature is read
+    -- (Modification.LethalDamage). Not copiable (CR 707.2).
+    lethalDamage :: Set.Set LethalDamage.LethalDamage,
     -- | CR 707.2 / 601.2b: the printed additional costs the copiable face
     -- carries (Face.additionalCosts), read by Game.castingFaceOf.
     additionalCosts :: [CostComponent.CostComponent Keyword.Keyword],

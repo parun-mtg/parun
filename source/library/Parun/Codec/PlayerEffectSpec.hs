@@ -57,6 +57,7 @@ import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
+import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionLimit as PermissionLimit
@@ -279,7 +280,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.CantBeTargetedBy (PlayerScope.Related PlayerRelation.AnyPlayer) Nothing)
+      (PlayerEffect.CantBeTargetedBy (PlayerScope.Related PlayerRelation.AnyPlayer) Nothing Nothing)
       " {\"type\":\"CantBeTargetedBy\",\"value\":{\"scope\":{\"type\":\"AnyPlayer\"}}} "
   -- CR 702.11c: the OTHER scope, so a codec that dropped the payload would
   -- round-trip one of these and not both.
@@ -287,7 +288,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.CantBeTargetedBy (PlayerScope.Related PlayerRelation.Opponent) Nothing)
+      (PlayerEffect.CantBeTargetedBy (PlayerScope.Related PlayerRelation.Opponent) Nothing Nothing)
       " {\"type\":\"CantBeTargetedBy\",\"value\":{\"scope\":{\"type\":\"Opponent\"}}} "
   -- CR 702.11d: the optional quality, so a codec that dropped it would round-trip
   -- the two above and not this.
@@ -295,8 +296,16 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.CantBeTargetedBy (PlayerScope.Related PlayerRelation.Opponent) (Just (Filter.And [])))
+      (PlayerEffect.CantBeTargetedBy (PlayerScope.Related PlayerRelation.Opponent) (Just (Filter.And [])) Nothing)
       " {\"type\":\"CantBeTargetedBy\",\"value\":{\"quality\":{\"type\":\"And\",\"value\":[]},\"scope\":{\"type\":\"Opponent\"}}} "
+  -- CR 115.1 / Peace Talks: the optional kind, so a codec that dropped it would
+  -- round-trip the three above and not this.
+  Spec.it s "CantBeTargetedBy, one kind of spell or ability" $
+    Common.assertCodec
+      s
+      PlayerEffect.codec
+      (PlayerEffect.CantBeTargetedBy (PlayerScope.Related PlayerRelation.AnyPlayer) Nothing (Just StackObjectKind.ActivatedAbility))
+      " {\"type\":\"CantBeTargetedBy\",\"value\":{\"kind\":\"ActivatedAbility\",\"scope\":{\"type\":\"AnyPlayer\"}}} "
   -- CR 601.3b / Vedalken Orrery: "spells" names no quality, so the filter is the
   -- trivial predicate. This is the shape data/cards/vedalken-orrery.json carries.
   Spec.it s "CastAsThoughItHadFlash, Vedalken Orrery's unqualified spells" $
@@ -591,7 +600,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.CostToBlock (BlockCost.MkBlockCost (Affected.Matching (Filter.HasCardType CardType.Creature)) (PerCreature.Fixed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) Nothing Nothing))
+      (PlayerEffect.CostToBlock (BlockCost.MkBlockCost (Affected.Matching (Filter.HasCardType CardType.Creature)) (PerCreature.Fixed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) Nothing PairwiseFrame.Counterpart Nothing))
       " {\"type\":\"CostToBlock\",\"value\":{\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"perBlocker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}}}} "
   -- CR 601.3a / Damping Engine's cast half.
   Spec.it s "CantCastMatching" $

@@ -44,6 +44,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.LentKeyword as LentKeyword
+import qualified Parun.Types.LethalDamage as LethalDamage
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -136,7 +137,7 @@ testCharacteristics =
       PC.goadedBy = Set.singleton (PlayerId.MkPlayerId 2),
       PC.tapCounts = Map.fromList [(TapKeyword.Crew, [(Filter.HasSubtype Subtype.Vehicle, TapCount.GreaterBy 2), (Filter.HasSubtype Subtype.Vehicle, TapCount.Multiplied 3)]), (TapKeyword.Station, [(Filter.HasSubtype Subtype.Spacecraft, TapCount.UsingToughness)])],
       PC.loyaltyIsToughness = True,
-      PC.lethalDamageByPower = True,
+      PC.lethalDamage = Set.fromList [LethalDamage.MeasuredByPower, LethalDamage.DealtByOneSource],
       -- Parun.Codec.FaceSpec's own values for the four cost fields.
       PC.additionalCosts = [CostComponent.TapThis],
       PC.additionalCostChoices = [CostChoice.MkCostChoice (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.TapThis] :| [Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []])],
@@ -213,7 +214,7 @@ testCharacteristicsJson =
     <> "\"goadedBy\":[2],"
     <> "\"tapCounts\":[{\"key\":\"Crew\",\"value\":[{\"key\":{\"type\":\"HasSubtype\",\"value\":\"Vehicle\"},\"value\":{\"type\":\"GreaterBy\",\"value\":2}},{\"key\":{\"type\":\"HasSubtype\",\"value\":\"Vehicle\"},\"value\":{\"type\":\"Multiplied\",\"value\":3}}]},{\"key\":\"Station\",\"value\":[{\"key\":{\"type\":\"HasSubtype\",\"value\":\"Spacecraft\"},\"value\":{\"type\":\"UsingToughness\"}}]}],"
     <> "\"loyaltyIsToughness\":true,"
-    <> "\"lethalDamageByPower\":true,"
+    <> "\"lethalDamage\":[\"MeasuredByPower\",\"DealtByOneSource\"],"
     <> "\"additionalCosts\":[{\"type\":\"TapThis\"}],"
     <> "\"additionalCostChoices\":[[{\"components\":[{\"type\":\"TapThis\"}],\"mana\":[]},{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}]],"
     <> "\"alternativeCosts\":[{\"cost\":{\"mana\":[]}}],"
@@ -283,7 +284,7 @@ minimalCharacteristics =
       PC.goadedBy = Set.empty,
       PC.tapCounts = Map.empty,
       PC.loyaltyIsToughness = False,
-      PC.lethalDamageByPower = False,
+      PC.lethalDamage = Set.empty,
       PC.additionalCosts = [],
       PC.additionalCostChoices = [],
       PC.alternativeCosts = [],

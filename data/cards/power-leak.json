@@ -56,12 +56,13 @@
                   {
                     "effects": [
                       {
-                        "type": "ChooseNumber",
+                        "type": "PayAny",
                         "value": {
-                          "chooser": {
+                          "payer": {
                             "type": "InSlot",
                             "value": "thatPlayer"
                           },
+                          "resource": "Mana",
                           "slot": "x"
                         }
                       }
@@ -98,25 +99,7 @@
                           "uses": "Once"
                         }
                       }
-                    ],
-                    "payGate": {
-                      "branch": "IfPaid",
-                      "cost": {
-                        "mana": [
-                          {
-                            "type": "Variable"
-                          }
-                        ]
-                      },
-                      "payer": {
-                        "type": "InSlot",
-                        "value": "thatPlayer"
-                      },
-                      "x": {
-                        "type": "InSlot",
-                        "value": "x"
-                      }
-                    }
+                    ]
                   },
                   {
                     "effects": [

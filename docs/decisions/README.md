@@ -236,6 +236,7 @@ exist and on an entry the index misses.
 - [Whether a vanguard's draw prohibition reaches the opening hand](whether-a-vanguards-draw-prohibition-reaches-the-opening-hand.md)
 - [Maelstrom Archangel Avatar and no mana cost](maelstrom-archangel-avatar-and-no-mana-cost.md)
 - [Whether a permanent that can't become tapped phases in tapped from Oubliette](whether-a-permanent-that-cant-become-tapped-phases-in-tapped-from-oubliette.md)
+- [Which effects make a phased-out permanent a creature](which-effects-make-a-phased-out-permanent-a-creature.md)
 - [Whether Chaotic Aether's chaos roll is still a blank roll](whether-chaotic-aethers-chaos-roll-is-still-a-blank-roll.md)
 - [Which of Mirror March's flips Edgar's statement reaches](which-of-mirror-marchs-flips-edgars-statement-reaches.md)
 - [A resolution-time draw out of a face-down pile](a-resolution-time-draw-out-of-a-face-down-pile.md)

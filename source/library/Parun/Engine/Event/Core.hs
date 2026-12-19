@@ -2810,7 +2810,7 @@ apply settle batch applied batchPrevented candidate event =
           -- wolverine-fierce-fighter-keeps-both-simultaneous-blockers-damage).
           DamageRewrite.HealSourceFirst -> do
             Replacement.consume (ReplacementCandidate.identity candidate)
-            State.modify' (\gs -> gs {GameState.objects = Map.adjust (\obj -> obj {Object.damage = 0}) (ReplacementCandidate.source candidate) (GameState.objects gs)})
+            State.modify' (\gs -> gs {GameState.objects = Map.adjust Object.removeDamage (ReplacementCandidate.source candidate) (GameState.objects gs)})
             pure (Just event)
     -- Unreachable: `applies` admits DamageR only against WouldDealDamage.
     (ReplacementEffect.DamageR {}, _) -> pure (Just event)
@@ -2837,7 +2837,7 @@ apply settle batch applied batchPrevented candidate event =
         -- other route.
         --
         -- Rule 701.19a's "its controller taps it" names the tapper.
-        State.modify' (\gs -> gs {GameState.objects = Map.adjust (\obj -> obj {Object.damage = 0}) oid (GameState.objects gs)})
+        State.modify' (\gs -> gs {GameState.objects = Map.adjust Object.removeDamage oid (GameState.objects gs)})
         tapper <- State.gets (Projection.controllerOf oid)
         Monad.forM_ tapper (\who -> tap TapCause.OtherTap who oid)
         State.modify' (Game.removeFromCombat oid)
@@ -2899,7 +2899,7 @@ apply settle batch applied batchPrevented candidate event =
       -- own static ability, which CandidateId.OfPermanent makes a no-op, and the
       -- Aura leaving the battlefield is what takes the row away.
       DestructionRewrite.UmbraArmor -> do
-        State.modify' (\gs -> gs {GameState.objects = Map.adjust (\obj -> obj {Object.damage = 0}) oid (GameState.objects gs)})
+        State.modify' (\gs -> gs {GameState.objects = Map.adjust Object.removeDamage oid (GameState.objects gs)})
         Entry.queueInstead PendingOrigin.UmbraArmor applied candidate oid Seq.empty
         pure Nothing
       -- CR 614.1a / 701.69a: Pyramids' "remove all damage marked on it
@@ -2915,7 +2915,7 @@ apply settle batch applied batchPrevented candidate event =
         Monad.forM_ kind $ \k -> do
           held <- State.gets (maybe 0 (Map.findWithDefault 0 k . Object.counters) . Game.lookupObject oid)
           Counters.removeCounters oid k held
-        State.modify' (\gs -> gs {GameState.objects = Map.adjust (\obj -> obj {Object.damage = 0}) oid (GameState.objects gs)})
+        State.modify' (\gs -> gs {GameState.objects = Map.adjust Object.removeDamage oid (GameState.objects gs)})
         pure Nothing
       -- CR 614.1a / 614.6: Crackling Emergence's "instead sacrifice this Aura
       -- and that land gains indestructible until end of turn". QUEUED for

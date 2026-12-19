@@ -1180,7 +1180,7 @@ effectChildren c effect = case effect of
   Effect.ChangeText (ChangeText.MkChangeText families forbidden named duration) -> fmap Effect.ChangeText (ChangeText.MkChangeText families forbidden <$> onSlot c named <*> onDuration c duration)
   Effect.AddMana addition -> fmap Effect.AddMana (onManaAddition c addition)
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities who filter_) -> fmap Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities <$> onPlayer c who <*> onFilter c filter_)
-  Effect.MoveMana (MoveMana.MkMoveMana from to) -> fmap Effect.MoveMana (MoveMana.MkMoveMana <$> onPlayer c from <*> traverse (onPlayer c) to)
+  Effect.MoveMana (MoveMana.MkMoveMana from to tally) -> fmap Effect.MoveMana (MoveMana.MkMoveMana <$> onPlayer c from <*> traverse (onPlayer c) to <*> traverse (onSlot c) tally)
   Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters under subject named handSlot librarySlot differentIn exactly andOr top selection total) ->
     fmap
       Effect.Search
@@ -1363,11 +1363,12 @@ effectChildren c effect = case effect of
   Effect.Goad ref -> fmap Effect.Goad (onObjectRef c ref)
   Effect.Pair ref -> fmap Effect.Pair (onObjectRef c ref)
   Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext ref steps) -> fmap (\rewritten -> Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext rewritten steps)) (onObjectRef c ref)
+  Effect.ReturnDuringNextUntap ref -> fmap Effect.ReturnDuringNextUntap (onObjectRef c ref)
   Effect.Transform ref -> fmap Effect.Transform (onObjectRef c ref)
   Effect.Convert ref -> fmap Effect.Convert (onObjectRef c ref)
   Effect.Flip ref -> fmap Effect.Flip (onObjectRef c ref)
   Effect.Meld (Meld.MkMeld objects result riders) -> fmap Effect.Meld (Meld.MkMeld <$> onObjectRef c objects <*> onMelded c result <*> onEntryRiders c riders)
-  Effect.PhaseOut (PhaseOut.MkPhaseOut ref duration phased phasesIn) -> fmap Effect.PhaseOut (PhaseOut.MkPhaseOut <$> onObjectRef c ref <*> traverse (onMoveDuration c) duration <*> traverse (onSlot c) phased <*> pure phasesIn)
+  Effect.PhaseOut (PhaseOut.MkPhaseOut ref duration phased phasesIn phasingIn) -> fmap Effect.PhaseOut (PhaseOut.MkPhaseOut <$> onObjectRef c ref <*> traverse (onMoveDuration c) duration <*> traverse (onSlot c) phased <*> pure phasesIn <*> traverse (onFilter c) phasingIn)
   Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown ref characteristics) -> fmap Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown <$> onObjectRef c ref <*> onFaceDown c characteristics)
   Effect.TurnFaceUp ref -> fmap Effect.TurnFaceUp (onObjectRef c ref)
   Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat removed unblocking) -> fmap (\rewritten -> Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat rewritten unblocking)) (onObjectRef c removed)
@@ -2478,7 +2479,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.LoseLifeForUnspentMana -> pure effect
   PlayerEffect.MayPayLifeForMana _ _ -> pure effect
   PlayerEffect.SpendManaAsThough clause -> PlayerEffect.SpendManaAsThough <$> playerSpending c clause
-  PlayerEffect.CantBeTargetedBy players quality -> PlayerEffect.CantBeTargetedBy players <$> traverse (playerFilter c) quality
+  PlayerEffect.CantBeTargetedBy players quality kind -> (\q -> PlayerEffect.CantBeTargetedBy players q kind) <$> traverse (playerFilter c) quality
   PlayerEffect.HasProtectionFrom quality -> PlayerEffect.HasProtectionFrom <$> playerFilter c quality
   PlayerEffect.CastAsThoughItHadFlash filter_ onlyFirst -> PlayerEffect.CastAsThoughItHadFlash <$> playerFilter c filter_ <*> traverse (onlyFirstChildren c HistoryRead.Casts) onlyFirst
   PlayerEffect.MayPlayAsThoughItHadFlash filter_ -> PlayerEffect.MayPlayAsThoughItHadFlash <$> playerFilter c filter_
@@ -3003,6 +3004,7 @@ durationChildren c duration = case duration of
   Duration.UntilNextTurnOf whose -> Duration.UntilNextTurnOf <$> durationPlayer c whose
   Duration.UntilNextStepOf (NextStepOf.MkNextStepOf step whose) -> fmap Duration.UntilNextStepOf (NextStepOf.MkNextStepOf step <$> durationPlayer c whose)
   Duration.UntilEndOfYourNextTurn -> pure duration
+  Duration.UntilEndOfNextTurn -> pure duration
   Duration.UntilEndOfNextTurnOf whose -> Duration.UntilEndOfNextTurnOf <$> durationPlayer c whose
   Duration.DuringNextOf (NextWindowOf.MkNextWindowOf window whose) -> fmap Duration.DuringNextOf (NextWindowOf.MkNextWindowOf window <$> durationPlayer c whose)
   Duration.DuringYourNextTurn -> pure duration
@@ -4059,7 +4061,7 @@ modificationChildren c modification = case modification of
   Modification.GrantsController _ -> pure modification
   Modification.TapsCounting keywords count -> (\x -> Modification.TapsCounting x count) <$> traverse (modificationFilter c) keywords
   Modification.LoyaltyIsToughness -> pure modification
-  Modification.LethalDamageByPower -> pure modification
+  Modification.LethalDamage _ -> pure modification
   Modification.Goaded _ -> pure modification
   Modification.Intensify quantity -> Modification.Intensify <$> modificationQuantity c quantity
 
@@ -4095,8 +4097,8 @@ attackCostChildren c (AttackCost.MkAttackCost subject perAttacker scope_ while) 
 
 -- | A cost to block's children (CR 509.1d).
 blockCostChildren :: (Applicative f) => RuleChildren f -> BlockCost.BlockCost -> f BlockCost.BlockCost
-blockCostChildren c (BlockCost.MkBlockCost subject perBlocker attackers while) =
-  BlockCost.MkBlockCost <$> ruleAffected c subject <*> perCreatureChildren c perBlocker <*> traverse (ruleFilter c) attackers <*> traverse (ruleCondition c) while
+blockCostChildren c (BlockCost.MkBlockCost subject perBlocker attackers frame while) =
+  BlockCost.MkBlockCost <$> ruleAffected c subject <*> perCreatureChildren c perBlocker <*> traverse (ruleFilter c) attackers <*> pure frame <*> traverse (ruleCondition c) while
 
 -- | One taxed creature's share of a cost to attack or block (CR 508.1h, 509.1d).
 perCreatureChildren :: (Applicative f) => RuleChildren f -> PerCreature.PerCreature -> f PerCreature.PerCreature

@@ -1069,6 +1069,23 @@ mayDrawMidPayment gs =
    in any (any (any (draws . snd) . snd)) (watchedSources (Trigger.battlefieldCandidates gs) (Trigger.standingOf gs))
         || any (draws . DelayedTrigger.ability) (StoredEffects.delayedTriggers (GameState.stored gs))
 
+-- CR 601.2g: could a mana ability `pid` may activate while paying a cost put a
+-- card into a graveyard (ManaAbility.costFillsGraveyard), so a graveyard too
+-- short for a cost reading it is no bar? Asked of the costs of `sources`'
+-- options alone, so it over-admits, and CR 734.1 reverses the payment that then
+-- falls short; a sacrificed token is not a card (CR 111.1).
+--
+-- Unprinted: a mana ability whose EFFECT, or a triggered mana ability, puts a
+-- card into a graveyard (Scryfall `o:/: add [^\n]*\. ?(you )?(mill|discard|sacrifice|put)/`
+-- and `o:/tapped for mana[^\n]*(mill|discard|sacrifice)/`, 2026-12-18, no such
+-- hit); a card adding mana and then sacrificing or milling would refute it.
+mayFillGraveyardMidPayment :: Sources -> PlayerId.PlayerId -> GameState.GameState -> Bool
+mayFillGraveyardMidPayment sources pid gs =
+  let fills oid component = case component of
+        CostComponent.SacrificeThis -> not (Game.isToken oid gs)
+        _ -> ManaAbility.costFillsGraveyard component
+   in any (\oid -> any (any (fills oid) . Cost.components . ManaOption.cost) (manaOptionsOf (Just pid) oid gs)) (sourceIds sources)
+
 -- Whether one clause of a mana option adds mana by CR 701.10f's doubling
 -- (ManaProduction.Pooled), whose yield is the pool it is added to.
 -- CR 605.4a: each way the triggered mana abilities one activation of this
@@ -1841,13 +1858,18 @@ movedMana answers losers gainers gs =
 -- this is emptyManaPools' charge, of what the move took, read on the state the
 -- move happens in. A self-targeted Drain Power still charges: the mana is lost
 -- before it is added back.
-moveMana :: Settle.Settle -> [PlayerId.PlayerId] -> [PlayerId.PlayerId] -> Game.Type.Game ()
+--
+-- Answers how much mana the losers lost between them, a unit a CR 614.1a
+-- replacement keeps in the pool not counting (Pygmy Hippo's "the amount of
+-- mana that player lost this way").
+moveMana :: Settle.Settle -> [PlayerId.PlayerId] -> [PlayerId.PlayerId] -> Game.Type.Game Natural.Type.Natural
 moveMana settle losers gainers = do
   gs <- State.get
   answers <- chooseLossReplacements (fmap (\pid -> (pid, unitsOf (Game.poolOf pid gs))) losers)
   let lostBy pid = Natural.length (snd (partitionLoss (replacedLoss answers pid gs) (unitsOf (Game.poolOf pid gs))))
   State.modify' (movedMana answers losers gainers)
   chargeForLostMana settle gs (Map.fromList (fmap (\pid -> (pid, lostBy pid)) losers))
+  pure (sum (fmap lostBy losers))
 
 -- | CR 616.1: the type each open choice among loss replacements settled on,
 -- keyed by the player and the types on offer. A key absent is no choice made,

@@ -914,7 +914,7 @@ effectPlayerRefs effect = case effect of
   Effect.AddMana (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
   Effect.Firebend (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities ref _) -> [ref]
-  Effect.MoveMana (MoveMana.MkMoveMana from to) -> from : Maybe.maybeToList to
+  Effect.MoveMana (MoveMana.MkMoveMana from to _) -> from : Maybe.maybeToList to
   Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
   Effect.ExileAllGraveyards -> []
   Effect.RestartGame {} -> []
@@ -1006,10 +1006,12 @@ effectPlayerRefs effect = case effect of
   Effect.Goad {} -> []
   Effect.Pair {} -> []
   Effect.DoesNotUntapNext {} -> []
+  Effect.ReturnDuringNextUntap {} -> []
   Effect.Transform {} -> []
   Effect.Convert {} -> []
   Effect.Flip {} -> []
   Effect.Meld {} -> []
+  -- The phase-in filter's references are slotsOf's, as an EachMatching ref's are.
   Effect.PhaseOut {} -> []
   Effect.TurnFaceDown {} -> []
   Effect.TurnFaceUp {} -> []
@@ -1551,13 +1553,14 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.MakeForetold _ -> Map.empty
   Effect.MakeWarped _ -> Map.empty
   Effect.DoesNotUntapNext _ -> Map.empty
+  Effect.ReturnDuringNextUntap _ -> Map.empty
   Effect.Transform _ -> Map.empty
   Effect.Convert _ -> Map.empty
   Effect.Flip _ -> Map.empty
   -- The combined back face is literal card data and names no slot; the riders
   -- can (CR 508.4's specified attack), Create's arm's reading.
   Effect.Meld (Meld.MkMeld _ _ riders) -> riderSlots riders
-  Effect.PhaseOut (PhaseOut.MkPhaseOut _ duration _ _) -> foldMap moveDurationSlots duration
+  Effect.PhaseOut (PhaseOut.MkPhaseOut _ duration _ _ phasingIn) -> joinTwo (foldMap moveDurationSlots duration) (foldMap filterSlotsOf phasingIn)
   Effect.AddPhases _ -> Map.empty
   Effect.AddStep _ -> Map.empty
   Effect.EndTurn -> Map.empty
@@ -1712,6 +1715,7 @@ durationPlayerRefs duration = case duration of
   Duration.Perpetual -> []
   Duration.UntilNextStepOf next -> [NextStepOf.player next]
   Duration.UntilEndOfYourNextTurn -> []
+  Duration.UntilEndOfNextTurn -> []
   -- A Condition's own references are Quantity.bakePlayerRef's half, reached
   -- through conditionSlots rather than through a list of references.
   Duration.ForAsLongAs _ _ -> []
@@ -1738,6 +1742,7 @@ durationSlots duration = case duration of
   Duration.Perpetual -> Map.empty
   Duration.UntilNextStepOf next -> playerRefSlots (NextStepOf.player next)
   Duration.UntilEndOfYourNextTurn -> Map.empty
+  Duration.UntilEndOfNextTurn -> Map.empty
   -- The seat the window is counted against, read exactly as every other
   -- PlayerRef position is (CR 601.2c).
   Duration.UntilEndOfNextTurnOf ref -> playerRefSlots ref
@@ -2497,6 +2502,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.MakeForetold _ -> True
   Effect.MakeWarped _ -> True
   Effect.DoesNotUntapNext _ -> True
+  Effect.ReturnDuringNextUntap _ -> True
   Effect.Transform _ -> True
   Effect.Convert _ -> True
   Effect.Flip _ -> True
@@ -2597,6 +2603,7 @@ durationSlotsAreExhaustive duration = case duration of
   Duration.Perpetual -> True
   Duration.UntilNextStepOf _ -> True
   Duration.UntilEndOfYourNextTurn -> True
+  Duration.UntilEndOfNextTurn -> True
   -- playerRefSlots' answer is complete for every arm: a PlayerRef names at
   -- most one slot and nothing nested inside it names another.
   Duration.UntilEndOfNextTurnOf _ -> True
@@ -2807,11 +2814,13 @@ hasRead wanted =
         Effect.MakeForetold _ -> False
         Effect.MakeWarped _ -> False
         Effect.DoesNotUntapNext _ -> False
+        Effect.ReturnDuringNextUntap _ -> False
         Effect.Transform _ -> False
         Effect.Convert _ -> False
         Effect.Flip _ -> False
         Effect.Meld _ -> False
-        Effect.PhaseOut _ -> False
+        -- Time and Tide's phase-in filter, read as refHasRead reads a ref's.
+        Effect.PhaseOut payload -> isX && any (Map.member Binding.variableX . filterSlotsOf) (PhaseOut.phasingIn payload)
         Effect.AddPhases _ -> False
         Effect.AddStep _ -> False
         Effect.EndTurn -> False
@@ -2987,7 +2996,7 @@ boundSlots effect = case effect of
   Effect.AddMana _ -> Set.empty
   Effect.Firebend _ -> Set.empty
   Effect.ActivateManaAbilities _ -> Set.empty
-  Effect.MoveMana _ -> Set.empty
+  Effect.MoveMana move -> foldMap Set.singleton (MoveMana.tally move)
   -- CR 400.7: the incarnations the destination minted, and the players whose
   -- library it read.
   Effect.Search search -> foldMap Set.singleton (Search.slot search) <> foldMap Set.singleton (Search.handSlot search) <> foldMap Set.singleton (Search.librarySlot search)
@@ -3145,6 +3154,7 @@ boundSlots effect = case effect of
   Effect.MakeForetold _ -> Set.empty
   Effect.MakeWarped _ -> Set.empty
   Effect.DoesNotUntapNext _ -> Set.empty
+  Effect.ReturnDuringNextUntap _ -> Set.empty
   Effect.Transform _ -> Set.empty
   Effect.Convert _ -> Set.empty
   Effect.Flip _ -> Set.empty

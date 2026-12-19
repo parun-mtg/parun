@@ -92,6 +92,7 @@ import qualified Parun.Codec.LeftTheGameSpec
 import qualified Parun.Codec.LegalitySpec
 import qualified Parun.Codec.LegalityTableSpec
 import qualified Parun.Codec.LentKeywordSpec
+import qualified Parun.Codec.LethalDamageSpec
 import qualified Parun.Codec.LibraryDepartureSpec
 import qualified Parun.Codec.LibraryDepthSpec
 import qualified Parun.Codec.LibraryPlacementSpec
@@ -135,6 +136,7 @@ spec s = do
   Parun.Codec.KeywordCostPartSpec.spec s
   Parun.Codec.FormatSpec.spec s
   Parun.Codec.LegalitySpec.spec s
+  Parun.Codec.LethalDamageSpec.spec s
   Parun.Codec.LegalityTableSpec.spec s
   Parun.Codec.LentKeywordSpec.spec s
   Parun.Codec.KeptDrawUnrevealedSpec.spec s

@@ -25,6 +25,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LentKeyword as LentKeyword
+import qualified Parun.Types.LethalDamage as LethalDamage
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.NameInsertion as NameInsertion
 import qualified Parun.Types.PlayerId as PlayerId
@@ -497,7 +498,7 @@ data Modification ability
   | -- | Planeswalkerificate's "its toughness becomes its loyalty", in no CR rule
     -- (docs/decisions/what-a-toughness-that-is-loyalty-does.md).
     LoyaltyIsToughness
-  | -- | CR 120.6 / 704.5g: lethal damage to this creature is measured against
-    -- its power rather than its toughness (Zilortha, Strength Incarnate).
-    LethalDamageByPower
+  | -- | CR 120.6 / 704.5g: lethal damage to this creature is read as the
+    -- LethalDamage says.
+    LethalDamage LethalDamage.LethalDamage
   deriving (Eq, Ord, Show)

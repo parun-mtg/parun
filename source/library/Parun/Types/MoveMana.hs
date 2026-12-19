@@ -3,6 +3,7 @@
 module Parun.Types.MoveMana where
 
 import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.SlotName as SlotName
 
 -- | The payload of Parun.Types.Effect's MoveMana arm (CR 106.13): the players
 -- `from` names lose all their unspent mana, and the players `to` names add the
@@ -22,6 +23,9 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 -- the same units rather than as a doubling.
 data MoveMana = MkMoveMana
   { from :: PlayerRef.PlayerRef,
-    to :: Maybe PlayerRef.PlayerRef
+    to :: Maybe PlayerRef.PlayerRef,
+    -- | Where to bind how much mana `from` lost, for a later effect's "the
+    -- amount of mana that player lost this way" (Pygmy Hippo).
+    tally :: Maybe SlotName.SlotName
   }
   deriving (Eq, Ord, Show)

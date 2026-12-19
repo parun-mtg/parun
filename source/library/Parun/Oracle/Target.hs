@@ -502,7 +502,14 @@ object context determiner ref = case ref of
     Each ->
       let whole = do
             p <- ListUtils.nubOrd (Filter.phrase f (keyword context) <> Filter.phraseJoining Filter.Inclusive f (keyword context))
-            text <- Filter.describe Filter.Singular permanent p
+            -- Aku Djinn's "each creature each opponent controls", beside "each creature an opponent controls" (Tolarian Contempt).
+            let eachOpponent q = if q == Filter.opponentControls then Filter.MkQualifier (Text.pack "each opponent controls") (Text.pack "each opponent controls") else q
+            let eachOpponentToo :: [Filter.Phrase]
+                eachOpponentToo = do
+                  Monad.guard (elem Filter.opponentControls (Filter.qualifiers p))
+                  pure p {Filter.qualifiers = fmap eachOpponent (Filter.qualifiers p)}
+            p' <- p : eachOpponentToo
+            text <- Filter.describe Filter.Singular permanent p'
             [MkReference (Text.pack "each " <> text) [] Filter.Plural []]
           apart = case f of
             Filter.Type.Or fs@(_ : _ : _) -> do

@@ -169,6 +169,7 @@ import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
+import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SecretChoice as SecretChoice
@@ -1894,7 +1895,12 @@ removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkR
 -- Event.payLife, CR 119.4's one funnel; mana through `payMana`, the
 -- dispatcher's CR 118.12 payment of {N} (Resolve.Effect.payGenericMana). A
 -- mana payment that fails is reversed and the payer asked again (CR 734.1,
--- Common.payAgain).
+-- Common.payAgain), keyed on the amount and the payment's answers, as
+-- Resolve.Effect.payGatePaidBy keys on the cost and its answers. The Liege of
+-- the Hollows scenarios
+-- liege-of-the-hollows-an-abandoned-payment-is-asked-again-and-paid,
+-- liege-of-the-hollows-the-same-payment-abandoned-twice-is-unpaid and
+-- liege-of-the-hollows-a-payment-abandoned-another-way-is-asked-again prove it.
 --
 -- The offer is skipped at a bound of 0, where CR 118.3 leaves 0 as the only
 -- payable amount and there is nothing to decide. Proven by
@@ -1913,7 +1919,7 @@ removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkR
 -- Effect.ChooseQuality's linked number is recorded, for Quantity.ChosenNumber
 -- to read; even at zero, so a later reading finds 0 rather than an earlier
 -- payment. Parun.VanguardSpec's Maralen of the Mornsong Avatar cases prove it.
-payAny :: Settle.Settle -> (PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game Bool) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayAny.PayAny -> Game.Type.Game ()
+payAny :: Settle.Settle -> (PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game (Bool, [Response.Response])) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayAny.PayAny -> Game.Type.Game ()
 payAny settle payMana resolving source controller legal (PayAny.MkPayAny resource slot linked payerRef) = do
   gs0 <- State.get
   paid <- case Common.oneSeat legal resolving source controller gs0 payerRef of
@@ -1938,8 +1944,8 @@ payAny settle payMana resolving source controller legal (PayAny.MkPayAny resourc
               PaidResource.Energy -> chosen <$ Cost.spendEnergy payer chosen
               PaidResource.Life -> Event.payLife settle payer chosen
               PaidResource.Mana -> do
-                went <- payMana payer chosen
-                Common.payAgain failed chosen (if went then Just chosen else Nothing) (Maybe.fromMaybe 0) offer
+                (went, answered) <- payMana payer chosen
+                Common.payAgain failed (chosen, answered) (if went then Just chosen else Nothing) (Maybe.fromMaybe 0) offer
        in offer Set.empty
   -- Bound onto this effect's SOURCE even when nothing was paid, Effect.Destroy's
   -- count for its reason: zero is an answer, where an unbound slot would leave a
@@ -2157,6 +2163,17 @@ doesNotUntapNext resolving source controller legal payload =
               foldr (Map.adjust mark) (GameState.objects gs) (Slots.objectRefObjects legal resolving controller source gs (DoesNotUntapNext.ref payload))
           }
 
+-- CR 502.3's untap step does the return (Engine.untapAll); this only marks the
+-- permanents named, enumerated ONCE (CR 608.2f), with the resolution's
+-- controller, whose untap step "your next untap step" names (CR 109.5). On the
+-- victim for Object.doesNotUntapFor's reason: the mark is per-incarnation (CR
+-- 400.7).
+returnDuringNextUntap :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
+returnDuringNextUntap resolving source controller legal ref =
+  State.modify' $ \gs ->
+    let mark o = o {Object.returnsDuringUntap = Set.insert controller (Object.returnsDuringUntap o)}
+     in gs {GameState.objects = foldr (Map.adjust mark) (GameState.objects gs) (Slots.objectRefObjects legal resolving controller source gs ref)}
+
 transform :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
 transform resolving source controller legal chosen = Common.turnPermanentsOver legal chosen resolving controller source
 
@@ -2229,7 +2246,14 @@ phaseOut resolving source controller legal payload = do
       declined = any (\lasting -> MoveDuration.hasHappened lasting resolving source legal controller gs) duration
       ending = duration >>= \lasting -> MoveDuration.endingOf lasting source legal controller
       named = Set.fromList (Slots.objectRefObjects legal resolving controller source gs (PhaseOut.ref payload))
-      after = if declined then gs else Phasing.phaseOutSet controller ending (PhaseOut.phasesIn payload) named gs
+      -- Time and Tide's "simultaneously, all phased-out creatures phase in":
+      -- read off the same board as `named`, so a creature phasing in here is
+      -- not also phasing out (the card's "simultaneously"), and the filter sees
+      -- each phased-out permanent through Projection.phasedOutViews.
+      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+      viewOf = Projection.phasedOutViews gs
+      returning = foldMap (\f -> Phasing.returningOf (Phasing.phasedOutMatching (\oid -> Filter.matches context (viewOf oid) f) gs) gs) (PhaseOut.phasingIn payload)
+      after = if declined then gs else Phasing.phaseTogether controller ending (PhaseOut.phasesIn payload) named returning gs
       -- Out of Time's "each creature that phased out this way": the named
       -- permanents that left the battlefield for GameState.phasedOut here, so
       -- a declined phase-out counts 0.
