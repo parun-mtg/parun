@@ -525,8 +525,8 @@ data Effect card ability
     -- 701.43a's exert is a different clause, riding Object.exertedBy.
     DoesNotUntapNext DoesNotUntapNext.DoesNotUntapNext
   | -- | CR 502.3 / 611.2a: return the permanents named to their owners' hands
-    -- during their controller's next untap step, as it untaps its permanents
-    -- (Undiscovered Paradise).
+    -- during this resolution's controller's next untap step, whoever controls
+    -- them then (Undiscovered Paradise; CR 109.5).
     ReturnDuringNextUntap ObjectRef.ObjectRef
   | -- | CR 701.27a: turn the permanents the ObjectRef names over, so each shows
     -- its other face. The transform wording only; CR 701.28's convert is Convert
