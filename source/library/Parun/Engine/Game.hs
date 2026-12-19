@@ -3572,13 +3572,15 @@ wasInRangeOf you candidate gs =
 -- (inRangeOf, wasInRangeOf) and the controllers supplied. Projection.View's
 -- objectInRangeGiven and objectWasInRangeGiven read it, as does
 -- SourceContext.seenPermanents. Nothing is asked under an unlimited range, so
--- `ctrl` is never forced there.
-objectInRangeBy :: (PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-objectInRangeBy seated ctrl you oid gs =
+-- `ctrl` is never forced there. `protector` answers a battle's protector:
+-- Battle.protectorOf for a live object, the record's for a departed one (CR
+-- 113.7a, Projection.departedDamageColors).
+objectInRangeBy :: (PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+objectInRangeBy seated ctrl protector you oid gs =
   let reaches = maybe False (\pid -> seated you pid gs)
    in case RangeOfInfluence.rangeOf (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))) you of
         Nothing -> True
-        Just _ -> reaches (ctrl oid) || reaches (Object.protector =<< lookupObject oid gs)
+        Just _ -> reaches (ctrl oid) || reaches (protector oid)
 
 -- inRangeOf's seat count, with whether the candidate still counts as seated
 -- answered by the caller.

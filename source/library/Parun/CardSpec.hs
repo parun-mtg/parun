@@ -7843,11 +7843,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "no dangling limit" (fmap (S.nameOf . Printing.card) offenders) []
   -- TriggeredAbility.checked qualifies a condition; with none it is a key that
   -- says nothing. The doctored Quakebringer proves the lint is not vacuous.
-  -- Parun.Engine.Projection.departedDamageColors admits nothing to an
-  -- AsDamageSource colour change over an nth-cast affected set (CR 601.2i).
-  -- Unprinted: Ghostly Flame's change reaches every black or red permanent and
-  -- spell. The doctored Flame, over Maelstrom Nexus's affected set, proves the
-  -- lint is not vacuous.
+  -- Parun.Engine.Projection.departedDamageColors reads no departed spell's
+  -- ordinal for an AsDamageSource colour change over an nth-cast affected set
+  -- (CR 601.2i). Unprinted: Ghostly Flame's change reaches every black or red
+  -- permanent and spell. Every carrier of a static ability is walked: a face's
+  -- own, one a modification or a resolution's stored effect grants
+  -- (grantedStaticAbilities), and a minted token's. The doctored Flame, over
+  -- Maelstrom Nexus's affected set, on each carrier proves the lint is not
+  -- vacuous.
   Spec.it s "no card writes an AsDamageSource colour change over an nth-cast affected set" $ do
     ps <- S.allPrintings s corpus
     flame <- S.printingOf s registry "Ghostly Flame"
@@ -7860,12 +7863,19 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           Modification.Colors ColorScope.AsDamageSource _ _ -> True
           _ -> False
         changes sa = any asDamageSource (StaticAbility.modifications sa)
-        offending f = any (\sa -> counted sa && changes sa) (Face.staticAbilities f)
+        offending f = any (\sa -> counted sa && changes sa) (Face.staticAbilities f <> grantedStaticAbilities f)
         borrowed = filter counted (Face.staticAbilities (S.combinedFace nexus))
-        doctored = face {Face.staticAbilities = concatMap (\sa -> fmap (\b -> sa {StaticAbility.affected = StaticAbility.affected b}) borrowed) (Face.staticAbilities face)}
-        offenders = filter (anyFace offending . Printing.card) ps
-    Spec.assertBool s (any changes (Face.staticAbilities face) && not (offending face)) "Ghostly Flame's change is accepted"
+        bad = concatMap (\sa -> fmap (\b -> sa {StaticAbility.affected = StaticAbility.affected b}) borrowed) (Face.staticAbilities face)
+        doctored = face {Face.staticAbilities = bad}
+        granting = GrantedAbility.Static <$> bad
+        grantedByStatic = face {Face.staticAbilities = concatMap (\sa -> fmap (\g -> sa {StaticAbility.modifications = pure (Modification.GainAbility g)}) granting) (Face.staticAbilities face)}
+        grantedByResolution = oneFaced ((vanillaFace "Granter" instantLine) {Face.spell = lintModal (fmap (\g -> Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainAbility g) (plantedRef "mt") Nothing)) granting) []})
+        offenders = filter (anyFaceOrMinted offending . Printing.card) ps
+    Spec.assertBool s (any changes (Face.staticAbilities face) && not (offending face) && not (null bad)) "Ghostly Flame's change is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches one over an nth-cast set"
+    Spec.assertBool s (offending grantedByStatic) "and one a static ability grants"
+    Spec.assertBool s (anyFaceOrMinted offending grantedByResolution) "and one a resolution's stored effect grants"
+    Spec.assertBool s (anyFaceOrMinted offending (mintingSpell createToken doctored)) "and one a token prints"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "no card writes a condition check without a condition" $ do
     ps <- S.allPrintings s corpus

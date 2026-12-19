@@ -1920,9 +1920,9 @@ matchesDamageSource viewOf gs context filter_ de = Filter.matches context (damag
 --
 -- Its colours are the ones its damage is read with (Filter.damageColors):
 -- Ghostly Flame's colourless red spell or black permanent, proved by the
--- data/scenarios/ghostly-flame-makes-a-* pair. A departed source's are read
--- against the effects in play now (Projection.departedDamageColors), never
--- frozen as it left. A trigger or look-back reads DamageEvent.dealtByColors
+-- data/scenarios/ghostly-flame-makes-a-*-past-protection-* pair. A departed
+-- source's are read against the effects in play now
+-- (Projection.departedDamageColors), never frozen as it left. A trigger or look-back reads DamageEvent.dealtByColors
 -- instead, the object's own colours, as the card's ruling says a trigger on a
 -- red spell's damage still triggers.
 damageSourceView :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> DamageEvent.DamageEvent -> Filter.View
