@@ -66,6 +66,9 @@ import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
+import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
+import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
@@ -429,6 +432,10 @@ selfEvent context creature c = case c of
       Nothing <- kind -> do
         (whom, that) <- player relation
         [(recurring, "deals damage to " <> whom, [(thatPlayer, that)])]
+  -- CR 702.26b, CR 702.26c: "Whenever this creature phases in" (Warping Wurm).
+  TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action ActingPermanent.Self Nothing () Nothing) Batching.EachOccurrence)
+    | action == PermanentAction.PhaseIn -> [(recurring, "phases in", [])]
+    | action == PermanentAction.PhaseOut -> [(recurring, "phases out", [])]
   _ -> []
 
 -- | The slots of the source's own event naming a card its controller is

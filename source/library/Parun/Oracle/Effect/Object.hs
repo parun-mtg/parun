@@ -64,6 +64,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PermissionVerb as PermissionVerb
+import qualified Parun.Types.PhaseOut as PhaseOut
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -238,6 +239,15 @@ offeredCopy o
 tapped :: Target.Context -> Tap.Tap -> [Predicate.Predicate]
 tapped context t = case t of
   Tap.MkTap r Nothing Nothing -> acted context (Text.pack "tap ") r
+  _ -> []
+
+-- | "This creature phases out" (CR 702.26b): one object, with no duration,
+-- slot or simultaneous phase-in. Any other phasing out is not spelled out here.
+phasedOut :: Target.Context -> PhaseOut.PhaseOut -> [Predicate.Predicate]
+phasedOut context p = case p of
+  PhaseOut.MkPhaseOut r Nothing Nothing Nothing Nothing -> do
+    who <- Target.object context Target.Affected r
+    [Predicate.MkPredicate (Just who) (Text.pack (if Target.number who == Filter.Singular then "phases out" else "phase out")) [] [] Nothing False]
   _ -> []
 
 -- | "Sacrifice this creature" (CR 701.21a): one object, which the
