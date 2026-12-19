@@ -1054,8 +1054,9 @@ data View = MkView
     -- CR 113.3's four kinds, keywords and intrinsic abilities included? What
     -- Filter.HasAbility asks. The abilities it reads are the ones the object
     -- HAS, so CR 702.29b's cycling counts in a graveyard. LAZY, for
-    -- activatedAbilityCosts' reason, whose disjunct it is.
-    hasAbility :: Bool,
+    -- activatedAbilityCosts' reason, whose disjunct it is. For Just a name, does
+    -- one of them carry it (Count.characteristicsHaveNamedAbility)?
+    hasAbility :: Maybe AbilityName.AbilityName -> Bool,
     -- CR 702.184c / 702.179d: what this candidate gives its controller. The
     -- projected mirror of ProjectedCharacteristics.controllerGrants -- read off
     -- the projection, and empty for a printed face, CR 113.6 leaving Tapestry
@@ -1403,7 +1404,7 @@ nobodyView =
       -- above, one rule over.
       activatedAbilityCosts = [],
       -- CR 113.1a: `activatedAbilityCosts` above, same sentence.
-      hasAbility = False,
+      hasAbility = const False,
       -- CR 702.184c reaches a permanent's controller, and a player view built
       -- from a bare PlayerId has no permanent behind it to grant this at all.
       controllerGrants = Set.empty,
@@ -3789,7 +3790,7 @@ matches context view predicate = case predicate of
   Filter.HasActivatedAbility kind costs -> any (\(k, cost) -> all (== k) kind && reachesCost costs cost) (activatedAbilityCosts view)
   -- CR 113.1a, applied by the builder that holds the abilities, the arm above's
   -- posture.
-  Filter.HasAbility -> hasAbility view
+  Filter.HasAbility name -> hasAbility view name
   -- CR 400.1 off Object.zone, a live read like `token` and `tapped` above: the
   -- object moves and the atom answers about where it is NOW. That is what makes
   -- it answer CR 601.2's "from where it is" at a cast gate, which runs before CR
@@ -4411,7 +4412,7 @@ manaValueThresholds predicate = case predicate of
   Filter.HasSticker _ -> []
   Filter.Stickered -> []
   Filter.HasActivatedAbility _ _ -> []
-  Filter.HasAbility -> []
+  Filter.HasAbility _ -> []
   Filter.IsInZone _ -> []
   Filter.WasCastFrom _ -> []
   Filter.TagWasSpent _ -> []
@@ -4626,7 +4627,7 @@ statesAQuality predicate = case predicate of
   Filter.HasSticker _ -> True
   Filter.Stickered -> True
   Filter.HasActivatedAbility _ _ -> True
-  Filter.HasAbility -> True
+  Filter.HasAbility _ -> True
   -- CR 400.1 states a quality like any other atom here: a search whose predicate
   -- names a zone is looking for cards with a stated quality, so CR 701.23b's
   -- shortfall applies rather than CR 701.23d's "must find".
@@ -4818,7 +4819,7 @@ readsSourceValues predicate = case predicate of
   Filter.HasSticker _ -> False
   Filter.Stickered -> False
   Filter.HasActivatedAbility _ _ -> False
-  Filter.HasAbility -> False
+  Filter.HasAbility _ -> False
   Filter.IsInZone _ -> False
   Filter.WasCastFrom _ -> False
   Filter.TagWasSpent _ -> False
