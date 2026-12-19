@@ -1823,8 +1823,9 @@ viewWithLastKnownAnywhere gs = Count.orLastKnown (fullView gs) gs
 -- range included, judged by the controller the record had (CR 113.7a); proved
 -- by data/scenarios/ghostly-flame-does-not-reach-a-departed-permanent-outside-its-controllers-range.json
 -- and ghostly-flame-reaches-a-departed-permanent-inside-its-controllers-range.json.
--- Unprinted: only Ghostly Flame writes an AsDamageSource change, under
--- MatchingAnywhere; an nth-cast clause on one admits nothing here.
+-- Unprinted: an AsDamageSource change over an nth-cast set, which admits
+-- nothing here; Parun.CardSpec's "no card writes an AsDamageSource colour
+-- change over an nth-cast affected set" keeps it out of card data.
 departedDamageColors :: GameState.GameState -> ObjectId.ObjectId -> Filter.View -> Set.Set Color.Color
 departedDamageColors gs oid record =
   let ctrl o = if o == oid then Filter.controller record else View.controllerOf o gs
