@@ -1,12 +1,8 @@
 {
-  "description": "CR 615.1, 702.28, 609.7: Circle of Protection: Shadow prevents the next damage from the one creature with shadow its controller chooses, not another's nor a non-shadow creature's",
-  "note": "Alice attacks bob with Dauthi Slayer (2), Dauthi Marauder (3, both shadow) and Grizzly Bears (2); bob chooses the Slayer, so he takes 3 + 2.",
   "board": {
     "active": "alice",
-    "step": "BeginningOfCombat",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Dauthi Slayer",
@@ -37,10 +33,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Circle of Protection: Shadow",
@@ -64,76 +60,80 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "BeginningOfCombat"
   },
+  "description": "CR 615.1, 702.28, 609.7: Circle of Protection: Shadow prevents the next damage from the one creature with shadow its controller chooses, not another's nor a non-shadow creature's",
+  "note": "Alice attacks bob with Dauthi Slayer (2), Dauthi Marauder (3, both shadow) and Grizzly Bears (2); bob chooses the Slayer, so he takes 3 + 2.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$slayer",
           "$maraud",
           "$bears"
         ]
-      }
-    },
-    {
-      "turn": 1,
-      "step": "DeclareAttackers",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "DeclareAttackers",
-      "player": "bob",
+      "turn": 1
+    },
+    {
       "do": {
         "Activate": {
-          "object": "$cop",
           "ability": 0,
           "mana": [
             "$bi"
-          ]
+          ],
+          "object": "$cop"
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
       "do": {
         "Answer": {
           "prompt": "ChooseDamageSource",
           "with": "$slayer"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "DeclareAttackers",
+      },
       "player": "bob",
-      "do": "Pass"
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "bob",
       "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "bob",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 15
+          "life": 15,
+          "player": "bob"
         }
-      }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1
     }
   ]
 }
