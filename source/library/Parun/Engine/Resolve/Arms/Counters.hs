@@ -2164,12 +2164,14 @@ doesNotUntapNext resolving source controller legal payload =
           }
 
 -- CR 502.3's untap step does the return (Engine.untapAll); this only marks the
--- permanents named, enumerated ONCE (CR 608.2f). On the victim for
--- Object.doesNotUntapFor's reason: the mark is per-incarnation (CR 400.7).
+-- permanents named, enumerated ONCE (CR 608.2f), with the resolution's
+-- controller, whose untap step "your next untap step" names (CR 109.5). On the
+-- victim for Object.doesNotUntapFor's reason: the mark is per-incarnation (CR
+-- 400.7).
 returnDuringNextUntap :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
 returnDuringNextUntap resolving source controller legal ref =
   State.modify' $ \gs ->
-    let mark o = o {Object.returnsDuringUntap = True}
+    let mark o = o {Object.returnsDuringUntap = Set.insert controller (Object.returnsDuringUntap o)}
      in gs {GameState.objects = foldr (Map.adjust mark) (GameState.objects gs) (Slots.objectRefObjects legal resolving controller source gs ref)}
 
 transform :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()

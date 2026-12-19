@@ -335,10 +335,10 @@ passPriorityFrom gs pid =
 -- worded against every untap and asked in Event.proposeUntap. A stun counter
 -- (CR 122.1d) still takes it, any untap being its event.
 --
--- Beside the untap, and not instead of it, each active player's permanents
--- marked Object.returnsDuringUntap return to their owners' hands (Undiscovered
--- Paradise, whose rulings of 2004-10-04 return it even if it is held back and
--- read "its controller's next untap" live, as doesNotUntapFor is read).
+-- Beside the untap, and not instead of it, the permanents an active player
+-- marked Object.returnsDuringUntap return to their owners' hands, whoever
+-- controls them (Undiscovered Paradise: "your" is its activator, CR 109.5, and
+-- its ruling of 2004-10-04 returns it even if it is held back).
 untapAll :: Settle.Settle -> [PlayerId.PlayerId] -> Game.Type.Game ()
 untapAll settle actives = do
   determined <- Monad.mapM determineUntap actives
@@ -357,10 +357,9 @@ untapAll settle actives = do
       held = concatMap snd determined
       countDown obj = obj {Object.doesNotUntapFor = Object.doesNotUntapFor obj - 1}
       returning = do
-        pid <- actives
-        oid <- Projection.controls pid gs
+        oid <- concatMap (\pid -> Projection.controls pid gs) (GameState.seating gs)
         Just obj <- [Game.lookupObject oid gs]
-        Monad.guard (Object.returnsDuringUntap obj)
+        Monad.guard (any (\pid -> Set.member pid (Object.returnsDuringUntap obj)) actives)
         pure oid
       unexert obj = obj {Object.exertedBy = foldr Set.delete (Object.exertedBy obj) actives}
   -- CR 502.3's two sentences, in its own order: DETERMINE which permanents will
@@ -393,7 +392,7 @@ untapAll settle actives = do
     Monad.forM_ survivors (State.modify' . Event.recordEvent . GameEvent.BecameUntapped)
     -- Spent before the move, so a move a replacement leaves on the battlefield
     -- does not return it again a step later.
-    State.modify' (\live -> live {GameState.objects = foldr (Map.adjust (\obj -> obj {Object.returnsDuringUntap = False})) (GameState.objects live) returning})
+    State.modify' (\live -> live {GameState.objects = foldr (Map.adjust (\obj -> obj {Object.returnsDuringUntap = foldr Set.delete (Object.returnsDuringUntap obj) actives})) (GameState.objects live) returning})
     Monad.void (Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Hand)) returning))
   -- CR 603.10's board just after the untap, filed while the game still stands
   -- in the untap step: no priority comes until the upkeep (CR 502.4), whose

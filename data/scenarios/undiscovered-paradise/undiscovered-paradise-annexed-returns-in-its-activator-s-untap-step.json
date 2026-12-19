@@ -81,7 +81,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Undiscovered Paradise annexed after it taps returns to its owner's hand in its new controller's untap step, not in its old controller's",
+  "description": "Undiscovered Paradise annexed after it taps returns to its owner's hand in its activator's next untap step, though another player controls it then",
   "timeline": [
     {
       "do": {
@@ -168,19 +168,6 @@
         "Count": {
           "card": "Undiscovered Paradise",
           "count": 1,
-          "player": "bob",
-          "zone": "Battlefield"
-        }
-      },
-      "player": "alice",
-      "step": "Upkeep",
-      "turn": 3
-    },
-    {
-      "check": {
-        "Count": {
-          "card": "Undiscovered Paradise",
-          "count": 0,
           "player": "alice",
           "zone": "Hand"
         }
@@ -193,27 +180,14 @@
       "check": {
         "Count": {
           "card": "Undiscovered Paradise",
-          "count": 1,
-          "player": "alice",
-          "zone": "Hand"
-        }
-      },
-      "player": "bob",
-      "step": "Upkeep",
-      "turn": 4
-    },
-    {
-      "check": {
-        "Count": {
-          "card": "Undiscovered Paradise",
           "count": 0,
           "player": "bob",
           "zone": "Battlefield"
         }
       },
-      "player": "bob",
+      "player": "alice",
       "step": "Upkeep",
-      "turn": 4
+      "turn": 3
     }
   ]
 }

@@ -180,7 +180,7 @@ codec = Fields.object $ do
   goadedBy <- Fields.defaulted "goadedBy" (Object.goadedBy defaults) (Common.set PlayerId.codec) Object.goadedBy
   doesNotUntapFor <- Fields.defaulted "doesNotUntapFor" (Object.doesNotUntapFor defaults) Common.natural Object.doesNotUntapFor
   exertedBy <- Fields.defaulted "exertedBy" (Object.exertedBy defaults) (Common.set PlayerId.codec) Object.exertedBy
-  returnsDuringUntap <- Fields.defaulted "returnsDuringUntap" (Object.returnsDuringUntap defaults) Common.boolean Object.returnsDuringUntap
+  returnsDuringUntap <- Fields.defaulted "returnsDuringUntap" (Object.returnsDuringUntap defaults) (Common.set PlayerId.codec) Object.returnsDuringUntap
   -- Common.repeats rather than multiset: a spend count never falls to zero,
   -- and one entry per spend is the array this field was before it counted.
   activatedOnce <- Fields.defaulted "activatedOnce" (Object.activatedOnce defaults) (Common.repeats (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec))) Object.activatedOnce
