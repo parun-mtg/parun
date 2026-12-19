@@ -1,0 +1,67 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Reflect Damage",
+      "oracleText": "The next time a source of your choice would deal damage this turn, that damage is dealt to that source's controller instead.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "RedirectDamage",
+                    "value": {
+                      "chosenSource": {
+                        "type": "And",
+                        "value": []
+                      },
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "to": {
+                        "type": "ControllerOf",
+                        "value": "DealtBy"
+                      },
+                      "uses": "Once",
+                      "whatRecipient": {
+                        "type": "And",
+                        "value": []
+                      },
+                      "whoRecipient": "AnyPlayer"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

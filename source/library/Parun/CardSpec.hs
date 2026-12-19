@@ -596,6 +596,7 @@ import qualified Parun.Types.TokenR as TokenR
 import qualified Parun.Types.TopOfGraveyard as TopOfGraveyard
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TransformR as TransformR
@@ -1392,10 +1393,14 @@ waterbendsAsCost =
 -- CostComponent.SacrificeThis is deliberately not counted: it sacrifices the
 -- source, which CR 113.7's `triggerSource` already names and
 -- Projection.viewWithLastKnown already answers off its last known information.
+--
+-- A CostComponent.TapForTotalPower whose act sacrifices is counted: its payment
+-- goes through the Sacrifice arm (Phyrexian Dreadnought).
 sacrificesAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 sacrificesAsCost =
   let isSacrifice component = case component of
         CostComponent.Sacrifice {} -> True
+        CostComponent.TapForTotalPower payload -> TapForTotalPower.act payload == TotalPowerAct.Sacrifice
         _ -> False
    in any isSacrifice . Cost.Type.components
 
@@ -1408,8 +1413,9 @@ sacrificesAsCost =
 -- CostComponent.TapThis is deliberately not counted: CR 107.5 taps the SOURCE,
 -- which CR 113.7's `triggerSource` already names.
 --
--- CostComponent.TapForTotalPower is counted by tapsForTotalPowerAsCost below
--- instead, under a slot of its own.
+-- CostComponent.TapForTotalPower is counted by tapsForTotalPowerAsCost
+-- (AbilitySlotLintSpec) instead, under a slot of its own, or by sacrificesAsCost
+-- above where its act sacrifices.
 --
 -- Asked of both halves of the lint: Swallow Whole's "the creature tapped to pay
 -- this spell's additional cost" is the cast side's.
@@ -3177,6 +3183,9 @@ namedTokens =
       -- Master of the Hunt's "a 1/1 green Wolf creature token named Wolves of
       -- the Hunt".
       CardName.MkCardName (Text.pack "Wolves of the Hunt"),
+      -- Jungle Patrol's "a 0/1 green Wall creature token with defender named
+      -- Wood".
+      CardName.MkCardName (Text.pack "Wood"),
       -- CR 111.10r's Young Hero Role (Cut In).
       CardName.MkCardName (Text.pack "Young Hero")
     ]

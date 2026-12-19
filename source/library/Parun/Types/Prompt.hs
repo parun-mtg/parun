@@ -97,6 +97,7 @@ import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TimeTravelChoice as TimeTravelChoice
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.WordFamily as WordFamily
 import qualified Parun.Types.XDecision as XDecision
@@ -892,7 +893,7 @@ data Prompt r where
   -- | CR 701.59a / 406.2: which objects are exiled to pay a threshold cost,
   -- their CardTally's TOTAL comparing to the first Natural as the Comparison
   -- says, and at least the second Natural of them. The arm above\'s payload read
-  -- as a threshold, which is ChooseTapsForTotalPower\'s relation to ChooseTaps
+  -- as a threshold, which is ChooseForTotalPower\'s relation to ChooseTaps
   -- -- and NEVER elided for its reason: whether the answer is forced is a
   -- question about subsets, so eliding it would decide for the player. Each
   -- candidate carries its tally, so the answerer can judge a total without
@@ -932,16 +933,13 @@ data Prompt r where
   -- pick puts a counter of (CR 122.6, Exotic Pets' "either of those tokens"
   -- asked once per kind).
   ChoosePermanent :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> Maybe (CounterKind.CounterKind Keyword.Keyword) -> Prompt ObjectId.ObjectId
-  -- | CR 702.122a: which untapped permanents are tapped to crew, the Natural a
-  -- power threshold rather than a size (Parun.Engine.Cost validates the sum).
-  -- Never elided, forcedness being a question about subsets. Answers as
-  -- Response.ChoseTaps. Each candidate carries its power, ChooseExilesTotalling\'s
-  -- reason.
-  ChooseTapsForTotalPower :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [(ObjectId.ObjectId, Integer)] -> Natural.Natural -> Prompt (Set.Set ObjectId.ObjectId)
-  -- | CR 701.21a: which permanents are sacrificed to reach a total power
-  -- (Phyrexian Dreadnought); ChooseTapsForTotalPower's payload, posture and
-  -- elision. Answers as Response.ChoseSacrifices.
-  ChooseSacrificesForTotalPower :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [(ObjectId.ObjectId, Integer)] -> Natural.Natural -> Prompt (Set.Set ObjectId.ObjectId)
+  -- | CR 702.122a / 701.21a: which permanents are tapped, or sacrificed where
+  -- the TotalPowerAct says so, to reach a total power, the Natural a threshold
+  -- rather than a size (Parun.Engine.Cost validates the sum). Never elided,
+  -- forcedness being a question about subsets. Answers as Response.ChoseTaps or
+  -- Response.ChoseSacrifices by its act. Each candidate carries its power,
+  -- ChooseExilesTotalling\'s reason.
+  ChooseForTotalPower :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> TotalPowerAct.TotalPowerAct -> [(ObjectId.ObjectId, Integer)] -> Natural.Natural -> Prompt (Set.Set ObjectId.ObjectId)
   -- | Which permanents are tapped, or untapped where the TapState says so, to
   -- pay a cost naming how many (CR 601.2f, 701.26); ChooseSacrifices' shape and
   -- elision. Answers as Response.ChoseTaps.

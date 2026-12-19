@@ -350,6 +350,7 @@ import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaCostOf as ManaCostOf
 import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaCount as ManaCount
@@ -3172,9 +3173,11 @@ printedReplacementChildren c (PrintedReplacement.MkPrintedReplacement condition 
 
 -- | A self cost reduction's children.
 costReductionChildren :: (Applicative f) => AbilityChildren card ability effect f -> CostReduction.CostReduction -> f CostReduction.CostReduction
-costReductionChildren c (CostReduction.MkCostReduction amount perEach condition whichTargets noneTargeted direction) =
+costReductionChildren c (CostReduction.MkCostReduction amount components perEach condition whichTargets noneTargeted direction) =
   CostReduction.MkCostReduction amount
-    <$> abilityQuantity c perEach
+    -- Its added components walked as the cost they join, mana-free.
+    <$> fmap Cost.components (abilityCost c Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = components})
+    <*> abilityQuantity c perEach
     <*> traverse (abilityCondition c) condition
     <*> traverse (abilityFilter c) whichTargets
     <*> pure noneTargeted

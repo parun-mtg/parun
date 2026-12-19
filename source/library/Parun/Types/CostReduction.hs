@@ -3,6 +3,7 @@
 module Parun.Types.CostReduction where
 
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -43,6 +44,12 @@ data CostReduction = MkCostReduction
     -- Parun.Engine.CostAdjustments.applyAdjustments already reads a reduction's generic and
     -- typed halves apart -- Ertai's Scorn's {U} is a typed one.
     amount :: ManaCost.ManaCost,
+    -- | CR 601.2f: what ONE of the things counted adds besides mana -- Phyrexian
+    -- Purge's "3 life more ... for each target". Only an increase carries any
+    -- (Parun.Codec.CostReduction refuses one beside Less): it joins
+    -- Parun.Types.CostAdjustments.components, paid like a printed additional
+    -- cost.
+    components :: [CostComponent.CostComponent Keyword.Keyword],
     -- | How many times 'amount' comes off -- Thrasta's "for each other spell
     -- cast this turn", which is a Count over Scope.InHistory
     -- (EventShape.SpellCast CastWindow.ThisTurn).

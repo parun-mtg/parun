@@ -378,14 +378,24 @@ dealDamage context d
                     | all (\(_, e', _) -> e' == e) variable ->
                         [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (fmap (\(t, _, _) -> t) variable) <> Text.pack ", where X is " <> e) [] (concatMap (\(_, _, ms) -> ms) variable) Nothing False]
                   _ -> []
-          -- Free: a later part reads "1 additional damage" (Tropical Storm).
-          let additional = case fmap fst rendered of
+              -- Free: equal amounts to two groups of objects, the second said as extra
+              -- damage ("1 damage to each nonblack creature and an additional 1
+              -- damage to each green creature", Kaervek's Hex).
+              additional = case parts of
+                [p1@(DamagePart.MkDamagePart (ObjectRef.EachMatching _) _), p2@(DamagePart.MkDamagePart (ObjectRef.EachMatching _) _)]
+                  | DamagePart.quantity p1 == DamagePart.quantity p2 -> do
+                      (first, ms1) <- damagePart recipients measured [p1]
+                      (second, ms2) <- damagePart recipients measured [p2]
+                      [Predicate.MkPredicate (Just source) (Text.pack "deals " <> first <> Text.pack " and an additional " <> second) [] (ms1 <> ms2) Nothing False]
+                _ -> []
+              -- Free: a later part reads "1 additional damage" (Tropical Storm).
+              later = case fmap fst rendered of
                 first : rest@(_ : _)
                   | all (each . DamagePart.ref) parts ->
                       let extra = fmap (Text.Extra.replace (' ' :| "damage to") (Text.pack " additional damage to")) rest
                        in [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (first : extra)) [] (concatMap snd rendered) Nothing False]
                 _ -> []
-          plain <> named <> additional
+          plain <> named <> additional <> later
 
 -- | Whether a damage part may share its amount with a neighbour: a group, or
 -- the controller ("1 damage to you and each creature you control", Hail

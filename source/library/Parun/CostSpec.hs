@@ -1633,6 +1633,7 @@ thrastaSpec s registry =
         (Face.costReductions face)
         [ CostReduction.MkCostReduction
             (ManaCost.MkManaCost [ManaSymbol.Generic 3])
+            []
             (Quantity.Type.Count (Count.Type.MkCount (Scope.InHistory (EventShape.SpellCast CastWindow.ThisTurn)) (Filter.Type.And []) Aggregation.Members))
             Nothing
             Nothing

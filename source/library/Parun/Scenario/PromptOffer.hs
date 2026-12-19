@@ -567,8 +567,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseMaterials _ _ source candidates count orMore -> subset namer (Just source) [] (if orMore then (Just count, Nothing) else exactly count candidates) (fmap (object namer) candidates)
   -- CR 702.122a / 702.171a: any of them, whose total power the engine judges,
   -- and under @"counts"@ the power each counts as, a Pilot's "as though" raised.
-  Prompt.ChooseTapsForTotalPower _ _ source candidates power -> subset namer (Just source) [("power", natural power), counts candidates] (Nothing, Nothing) (fmap (object namer . fst) candidates)
-  Prompt.ChooseSacrificesForTotalPower _ _ source candidates power -> subset namer (Just source) [("power", natural power), counts candidates] (Nothing, Nothing) (fmap (object namer . fst) candidates)
+  Prompt.ChooseForTotalPower _ _ source _ candidates power -> subset namer (Just source) [("power", natural power), counts candidates] (Nothing, Nothing) (fmap (object namer . fst) candidates)
   -- CR 701.59a / 406.2: any of them, whose total tally the engine judges, and
   -- under @"counts"@ each one's tally; how the total compares where it is not
   -- a floor, and the fewest where there is one (Fabrication Foundry's).

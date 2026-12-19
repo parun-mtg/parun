@@ -62,9 +62,10 @@ data CostAdjustments = MkCostAdjustments
     -- part in -- nothing reduces a "sacrifice a land" away.
     --
     -- Written on BOTH sides of CR 601.2f: an activation cost's additions (Brutal
-    -- Suppression, by CR 602.2b) and a spell's (Drought). A spell's own PRINTED
-    -- additional costs are not among them -- those are card text and arrive
-    -- through Parun.Engine.Cost.plus at CR 601.2b instead.
+    -- Suppression, by CR 602.2b) and a spell's (Drought, or its own
+    -- Parun.Types.CostReduction's, Phyrexian Purge's life). A spell's own
+    -- PRINTED additional costs are not among them -- those are card text and
+    -- arrive through Parun.Engine.Cost.plus at CR 601.2b instead.
     components :: [(CostScale.CostScale, CostComponent.CostComponent Keyword.Keyword)],
     -- | CR 601.2f's "effects that directly affect the total cost": the
     -- Parun.Types.CostChange.AtLeast floors, applied once every increase and

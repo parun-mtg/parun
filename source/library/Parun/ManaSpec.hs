@@ -1230,10 +1230,10 @@ musterDynamoSpec s registry = Spec.describe s "Synthetic Muster Dynamo" $ do
 
 -- The first `threshold` Elves offered, each of power 1, where the default answer
 -- taps every candidate and would spend all six on one activation. Test-local:
--- the harness has no vocabulary for ChooseTapsForTotalPower.
+-- the harness has no vocabulary for ChooseForTotalPower.
 tapFirstElves :: Prompt.Prompt r -> r
 tapFirstElves p = case p of
-  Prompt.ChooseTapsForTotalPower _ _ _ candidates threshold -> Set.fromList (fmap fst (List.genericTake threshold candidates))
+  Prompt.ChooseForTotalPower _ _ _ _ candidates threshold -> Set.fromList (fmap fst (List.genericTake threshold candidates))
   _ -> S.identityAnswer p
 
 -- Alice's Synthetic Muster Dynamo and, for each name, that many of the card.

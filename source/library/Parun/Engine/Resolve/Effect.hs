@@ -2456,7 +2456,7 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
 --
 -- A sacrifice's permanents are picked by Prompt.ChooseSacrifices, elided where
 -- the count leaves no choice; a total-power tap's by
--- Prompt.ChooseTapsForTotalPower, never elided (Cost.pay's posture), the total
+-- Prompt.ChooseForTotalPower, never elided (Cost.pay's posture), the total
 -- being the team's. Each controller then sacrifices (CR 701.21a) or taps
 -- their own: a share is the gate's component narrowed to the picked
 -- permanents they control, exactly that many, which Cost.pay takes without
@@ -2528,7 +2528,7 @@ jointOffer resolving source controller offer legal committed gate team = do
                       (fmap snd (filter (\(c, _) -> Set.member c picked) powers))
                   part picked = CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed (Natural.length picked)) (Filter.Type.And [criterion, among picked]) Nothing TapState.Tapped)
               offered (sum (fmap (max 0 . snd) powers) >= toInteger n) $ do
-                chosen <- Game.choose (Prompt.ChooseTapsForTotalPower decider asker source powers n)
+                chosen <- Game.choose (Prompt.ChooseForTotalPower decider asker source TotalPowerAct.Tap powers n)
                 pure
                   ( chosen,
                     if Set.isSubsetOf chosen (Set.fromList (fmap fst powers)) && total chosen >= toInteger n

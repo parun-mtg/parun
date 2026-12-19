@@ -166,7 +166,7 @@ carriedPowerSpec s registry = Spec.it s "CR 702.122a the crew prompt carries eac
 -- The crew candidates the prompt says have power 3 or more.
 strongest :: Prompt.Prompt r -> r
 strongest p = case p of
-  Prompt.ChooseTapsForTotalPower _ _ _ candidates _ ->
+  Prompt.ChooseForTotalPower _ _ _ _ candidates _ ->
     Set.fromList
       (fmap fst (filter (\(_, power) -> power >= 3) candidates))
   _ -> S.identityAnswer p
