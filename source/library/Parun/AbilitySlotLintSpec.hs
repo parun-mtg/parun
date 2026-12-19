@@ -60,6 +60,7 @@ import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Resolve as Resolve
 import qualified Parun.Engine.Resolve.Slots as Resolve
@@ -84,6 +85,7 @@ import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
+import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
@@ -107,6 +109,7 @@ import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -1210,16 +1213,32 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       (fmap verdict positions)
       (fmap (\(label, _) -> (label, False, True)) positions)
   -- The Filter.HasAbility reader on Musician: its printed name is accepted, and
-  -- rejected once the filter names nobody or the granted trigger is unnamed.
+  -- rejected once the filter names nobody, the granted trigger is unnamed, or
+  -- the face also prints a static (Synthetic Muted Captain's), player (Leonin
+  -- Arbiter's) or rule (Synthetic Grounded Sentry's) ability named "music",
+  -- which Count.characteristicsHaveNamedAbility does not read.
   Spec.it s "CR 113.1a a HasAbility filter names a triggered ability its face grants" $ do
     musician <- S.printingOf s registry "Musician"
+    captain <- S.printingOf s registry "Synthetic Muted Captain"
+    arbiter <- S.printingOf s registry "Leonin Arbiter"
+    sentry <- S.printingOf s registry "Synthetic Grounded Sentry"
     let face = S.combinedFace musician
+        music = Just (AbilityName.MkAbilityName (Text.pack "music"))
         verdict f = abilityNameOffends (CardSpec.survey f)
+        restriction r = case r of
+          CombatRestriction.CantBlock a -> CombatRestriction.CantBlock a {AffectedUnless.name = music}
+          _ -> r
     Spec.assertEqWith
       s
       "the printed reader is accepted and each doctored one rejected"
-      (verdict face, verdict (onMusicianGrant renamedRead face), verdict (onMusicianGrant unnamedGrant face))
-      (False, True, True)
+      ( verdict face,
+        verdict (onMusicianGrant renamedRead face),
+        verdict (onMusicianGrant unnamedGrant face),
+        verdict face {Face.staticAbilities = fmap (\a -> a {StaticAbility.name = music}) (Face.staticAbilities (S.combinedFace captain))},
+        verdict face {Face.playerAbilities = fmap (\a -> a {PlayerStaticAbility.name = music}) (Face.playerAbilities (S.combinedFace arbiter))},
+        verdict face {Face.combatRestrictions = fmap restriction (Face.combatRestrictions (S.combinedFace sentry))}
+      )
+      (False, True, True, True, True, True)
   -- Filter.HasAbility reads a name off ANOTHER object, so the per-face
   -- namespace above does not suffice: a name it reads is declared by no other
   -- card. Musician beside Gliding Licid renamed to "music" is the doctored pair.
@@ -3175,6 +3194,17 @@ abilityNameOffends surveyed =
         || not (Set.isSubsetOf activatedOnly (Set.fromList (Maybe.mapMaybe ActivatedAbility.name (Face.activatedAbilities face))))
         || not (all declaresTarget targetedSlots)
         || any grantOffends (Face.staticAbilities face)
+        || any (printedUnreadCarrier face) (Set.toList held)
+
+-- CR 113.1a: does one of the face's printed static, player or rule abilities
+-- carry this name? Count.characteristicsHaveNamedAbility reads none of them,
+-- so a Filter.HasAbility read of such a name is an unprinted shape.
+printedUnreadCarrier :: Face.Face Card.Type.Card -> AbilityName.AbilityName -> Bool
+printedUnreadCarrier face name =
+  let rules = Projection.View.ruleAbilitiesOfFace face
+   in elem (Just name) (fmap StaticAbility.name (Face.staticAbilities face))
+        || elem (Just name) (fmap PlayerStaticAbility.name (Face.playerAbilities face))
+        || RuleAbilities.Engine.keepNamed (/= Just name) rules /= rules
 
 -- Every AbilityName a static ability's GRANTED cost modifier narrows to through
 -- ActivationCriteria.whichAbility: The Dominion Bracelet's "This ability costs
