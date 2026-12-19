@@ -1,0 +1,19 @@
+{
+  "description": "CR 303.4b / 101.2 whole card: Brand of Ill Omen stops the enchanted creature's controller, not its own, casting creature spells",
+  "note": "Alice's Brand enchants bob's Bears. Alice casts her Bears; bob, with two Forests, cannot cast his; carol, with two Forests, casts hers.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "manaPool": "GG", "battlefield": [{"card": "Brand of Ill Omen", "attached": "host"}], "hand": [{"card": "Grizzly Bears", "label": "mine"}], "library": [{"card":"Island"},{"card":"Island"},{"card":"Island"},{"card":"Island"}]},
+    {"name": "bob", "battlefield": [{"card": "Grizzly Bears", "label": "host"}, {"card": "Forest", "label": "bf1"}, {"card": "Forest", "label": "bf2"}], "hand": [{"card": "Grizzly Bears", "label": "his"}], "library": [{"card":"Island"},{"card":"Island"},{"card":"Island"},{"card":"Island"}]},
+    {"name": "carol", "battlefield": [{"card": "Forest", "label": "cf1"}, {"card": "Forest", "label": "cf2"}], "hand": [{"card": "Grizzly Bears", "label": "hers"}], "library": [{"card":"Island"},{"card":"Island"},{"card":"Island"},{"card":"Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "AttachedTo", "object": "Brand of Ill Omen", "is": "$host"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$mine"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Grizzly Bears", "count": 1}}},
+    {"turn": 2, "step": "PrecombatMain", "player": "bob", "refuse": {"Cast": {"object": "$his", "mana": ["$bf1", "$bf2"]}}},
+    {"turn": 2, "step": "DeclareAttackers", "player": "bob", "do": {"Attack": []}},
+    {"turn": 3, "step": "PrecombatMain", "player": "carol", "do": {"Cast": {"object": "$hers", "mana": ["$cf1", "$cf2"]}}},
+    {"turn": 3, "step": "PrecombatMain", "player": "carol", "do": "Pass"},
+    {"turn": 3, "step": "PrecombatMain", "player": "carol", "check": {"Count": {"player": "carol", "zone": "Battlefield", "card": "Grizzly Bears", "count": 1}}}
+  ]
+}

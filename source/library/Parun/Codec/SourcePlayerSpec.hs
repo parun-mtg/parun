@@ -16,6 +16,12 @@ spec s = Spec.describe s "Parun.Codec.SourcePlayer" $ do
       SourcePlayer.codec
       SourcePlayer.Enchanted
       " {\"type\":\"Enchanted\"} "
+  Spec.it s "HostController" $
+    Common.assertCodec
+      s
+      SourcePlayer.codec
+      SourcePlayer.HostController
+      " {\"type\":\"HostController\"} "
   Spec.it s "Chosen" $
     Common.assertCodec
       s

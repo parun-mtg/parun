@@ -12,6 +12,7 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.nullary "Enchanted" SourcePlayer.Enchanted,
+      Arm.nullary "HostController" SourcePlayer.HostController,
       Arm.nullary "Chosen" SourcePlayer.Chosen,
       Arm.payload "LastChoseWord" Common.natural SourcePlayer.LastChoseWord (\x -> case x of SourcePlayer.LastChoseWord n -> Just n; _ -> Nothing),
       Arm.nullary "Defending" SourcePlayer.Defending
@@ -20,6 +21,7 @@ codec =
 tagOf :: SourcePlayer.SourcePlayer -> String
 tagOf x = case x of
   SourcePlayer.Enchanted -> "Enchanted"
+  SourcePlayer.HostController -> "HostController"
   SourcePlayer.Chosen -> "Chosen"
   SourcePlayer.LastChoseWord _ -> "LastChoseWord"
   SourcePlayer.Defending -> "Defending"

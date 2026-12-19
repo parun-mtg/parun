@@ -670,6 +670,7 @@ phasePatternOffends replacement = case replacement of
     ControllerRelation.InSlot _ -> True
     ControllerRelation.Related _ -> False
     (ControllerRelation.NamedBySource SourcePlayer.Enchanted) -> False
+    (ControllerRelation.NamedBySource SourcePlayer.HostController) -> False
     (ControllerRelation.NamedBySource SourcePlayer.Chosen) -> False
     (ControllerRelation.NamedBySource (SourcePlayer.LastChoseWord _)) -> False
     (ControllerRelation.NamedBySource SourcePlayer.Defending) -> False
@@ -5782,6 +5783,7 @@ namesOneGraveyard scope = case scope of
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Chosen) -> True
   ZoneScope.Scoped PlayerScope.SourceOwner -> True
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Enchanted) -> True
+  ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.HostController) -> True
   -- CR 508.5a: one specific defending player.
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Defending) -> True
   -- Several players may have chosen one word.

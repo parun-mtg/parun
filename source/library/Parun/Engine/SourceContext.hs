@@ -83,7 +83,7 @@ framedWith viewOf choices source gs context =
       Filter.sourcePlayers =
         let acquisition = SourceChoices.acquisition choices
             positions = foldMap (Set.fromList . Map.elems) (Game.choiceWithLastKnown Chosen.NumberBy acquisition source gs)
-            named = [SourcePlayer.Enchanted, SourcePlayer.Chosen, SourcePlayer.Defending] <> fmap SourcePlayer.LastChoseWord (Set.toList positions)
+            named = [SourcePlayer.Enchanted, SourcePlayer.HostController, SourcePlayer.Chosen, SourcePlayer.Defending] <> fmap SourcePlayer.LastChoseWord (Set.toList positions)
          in Map.filter (not . Set.null) (Map.fromList (fmap (\which -> (which, sourcePlayersWithLastKnown (const viewOf) acquisition which source gs)) named)),
       -- CR 108.3 fixes an owner when the game starts, so a live read; a source
       -- the state no longer holds answers Nothing.
@@ -187,6 +187,7 @@ readsEntrant choices source link =
 sourcePlayersOf :: (GameState.GameState -> Count.ViewOf) -> SourcePlayer.SourcePlayer -> ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
 sourcePlayersOf viewOf which oid gs = case which of
   SourcePlayer.Enchanted -> foldMap Set.singleton (Game.enchantedPlayerOf oid gs)
+  SourcePlayer.HostController -> foldMap Set.singleton (Filter.controller =<< viewOf gs =<< Game.hostOf oid gs)
   SourcePlayer.Chosen -> foldMap Set.singleton (Game.chosenPlayerOf oid gs)
   SourcePlayer.LastChoseWord n -> Game.lastChoseWord n (Game.currentChoice Chosen.NumberBy oid gs)
   SourcePlayer.Defending -> foldMap Set.singleton (Defender.defendingPlayerOf viewOf oid gs)
@@ -200,6 +201,7 @@ sourcePlayersOf viewOf which oid gs = case which of
 sourcePlayersWithLastKnown :: (GameState.GameState -> Count.ViewOf) -> Acquisition.Acquisition -> SourcePlayer.SourcePlayer -> ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
 sourcePlayersWithLastKnown viewOf acquisition which oid gs = case which of
   SourcePlayer.Enchanted -> foldMap Set.singleton (Game.enchantedPlayerWithLastKnown oid gs)
+  SourcePlayer.HostController -> foldMap Set.singleton (Filter.controller =<< viewOf gs =<< Game.hostWithLastKnown oid gs)
   SourcePlayer.Chosen -> foldMap Set.singleton (Game.chosenPlayerOf oid gs)
   SourcePlayer.LastChoseWord n -> Game.lastChoseWord n (Game.choiceWithLastKnown Chosen.NumberBy acquisition oid gs)
   SourcePlayer.Defending -> foldMap Set.singleton (Defender.defendingPlayerOf viewOf oid gs)
