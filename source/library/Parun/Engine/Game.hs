@@ -5230,6 +5230,12 @@ declaredDuring gs during declarations pid oid =
         _ -> Nothing
    in any (maybe False (\declaration -> Set.member declaration declarations) . declaredAs . LoggedEvent.event) (declarationWindow gs during pid)
 
+-- CR 508.1a: the players during whose own most recent turn this object was
+-- declared as an attacker, the Filter.View field
+-- Filter.AttackedInControllersLastTurn reads.
+attackedInOwnLastTurns :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
+attackedInOwnLastTurns oid gs = Set.fromList (filter (\pid -> declaredDuring gs AttackedDuring.TheirLastTurn (Set.singleton CombatDeclaration.Attackers) pid oid) (GameState.seating gs))
+
 -- CR 508.1b / 800.4i: how many players attacked this player during their OWN
 -- most recent turn -- Avenge's "a player attacked you during their last turn".
 -- Every seat counts, a departed player's among them, CR 800.4i's limb on

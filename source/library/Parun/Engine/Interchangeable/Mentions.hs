@@ -391,6 +391,9 @@ filterNames asking criterion = case criterion of
       DeclaredRole.Blocked (Just partner) -> history asking HistoryRead.BlockPairs <> filterNames asking partner
       DeclaredRole.BlockedBy partner -> history asking HistoryRead.BlockPairs <> filterNames asking partner
   Filter.CouldAttackThisTurn -> keyed asking
+  -- A finished turn's log, which no loop of this turn can grow (turnHistory's
+  -- reason).
+  Filter.AttackedInControllersLastTurn -> keyed asking
   Filter.LeftLibraryThisTurn how -> keyed asking <> case how of LibraryDeparture.Drawn -> mempty; LibraryDeparture.LastDrawn -> mempty; LibraryDeparture.Milled -> history asking HistoryRead.Mills
   Filter.CantPayKeywordCost _ -> contextNames asking
   Filter.CrewedThisTurn crewer -> keyed asking <> history asking HistoryRead.Crews <> actorNames asking crewer

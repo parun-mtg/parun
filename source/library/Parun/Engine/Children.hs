@@ -751,6 +751,7 @@ filterChildren children predicate = case predicate of
   Filter.EnteredThisTurn _ -> pure predicate
   Filter.CountersMovedThisTurn motion kind -> fmap (Filter.CountersMovedThisTurn motion) (traverse (counterKindChildren children) kind)
   Filter.ControlledSinceTurnBegan -> pure predicate
+  Filter.AttackedInControllersLastTurn -> pure predicate
   Filter.AttachedTo f -> fmap Filter.AttachedTo (nest children f)
   Filter.BeforeMove f -> fmap Filter.BeforeMove (nest children f)
   Filter.HasAttached f -> fmap Filter.HasAttached (nest children f)
