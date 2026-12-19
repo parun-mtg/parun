@@ -4101,6 +4101,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Apathy", 1), -- Narcolepsy's upkeep trigger on its host: an untap
         ("Betrothed of Fire", 1), -- the ObjectRef of its host's pump
         ("Biting Tether", 1), -- a counter put on each upkeep, Narcolepsy's shape
+        ("Consuming Ferocity", 2), -- Biting Tether's counter put and a destroy of its host, in one upkeep trigger
         ("Predatory Hunger", 1), -- a counter put on its host, Biting Tether's shape in a cast trigger
         ("Sadistic Glee", 1), -- Predatory Hunger's counter, in a dies trigger
         ("Vampiric Embrace", 2), -- a counter put on its host, and a CR 603.4 count of the host that damaged the departed creature
