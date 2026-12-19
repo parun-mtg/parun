@@ -41,9 +41,10 @@ data PlayerStaticAbility = MkPlayerStaticAbility
     -- | CR 113.6b: the zones the ability's own text says it functions from
     -- (The Ur-Sphinx's eminence: the command zone and the battlefield), with
     -- Parun.Types.StaticAbility.functionsFrom's reading: empty leaves CR
-    -- 113.6's default standing, and a stated set replaces it.
+    -- 113.6's default standing, and a stated set replaces it. Kaervek's
+    -- Torch states the stack.
     --
-    -- Unprinted: any zone but the battlefield and the command zone.
+    -- Unprinted: any zone but the battlefield, the command zone and the stack.
     -- Parun.Codec.PlayerStaticAbility refuses it.
     functionsFrom :: Set.Set Zone.Zone,
     -- | CR 116.2d: the name this face gives the ability, so its own
