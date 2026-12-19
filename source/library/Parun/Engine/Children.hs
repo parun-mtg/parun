@@ -403,6 +403,7 @@ import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
 import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.OrTapped as OrTapped
@@ -432,6 +433,7 @@ import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
+import qualified Parun.Types.PlayerCostAction as PlayerCostAction
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerDesignationTally as PlayerDesignationTally
@@ -443,6 +445,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
+import qualified Parun.Types.PlayersActCost as PlayersActCost
 import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.PlaysLand as PlaysLand
 import qualified Parun.Types.PlotFromZone as PlotFromZone
@@ -500,6 +503,7 @@ import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Search as Search
+import qualified Parun.Types.SearchPortion as SearchPortion
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
@@ -569,6 +573,7 @@ import qualified Parun.Types.UntapRestriction as UntapRestriction
 import qualified Parun.Types.UntapRewrite as UntapRewrite
 import qualified Parun.Types.UntilPaid as UntilPaid
 import qualified Parun.Types.UpToCasts as UpToCasts
+import qualified Parun.Types.VanillaCreatureToken as VanillaCreatureToken
 import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.VoteChoices as VoteChoices
 import qualified Parun.Types.VoteObjects as VoteObjects
@@ -777,6 +782,7 @@ filterChildren children predicate = case predicate of
   Filter.IsPaired -> pure predicate
   Filter.IsPairedWith anchor -> fmap Filter.IsPairedWith (anchorChildren children anchor)
   Filter.BlockPartnerOfSource _ -> pure predicate
+  Filter.BandmateOfSource -> pure predicate
   Filter.HasDesignation _ -> pure predicate
   Filter.HasCounters comparison operand kind -> Filter.HasCounters comparison <$> operandChildren children operand <*> counterKindChildren children kind
   Filter.HasCountersOfAnyKind -> pure predicate
@@ -1197,7 +1203,7 @@ effectChildren c effect = case effect of
   Effect.AddMana addition -> fmap Effect.AddMana (onManaAddition c addition)
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities who filter_) -> fmap Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities <$> onPlayer c who <*> onFilter c filter_)
   Effect.MoveMana (MoveMana.MkMoveMana from to tally) -> fmap Effect.MoveMana (MoveMana.MkMoveMana <$> onPlayer c from <*> traverse (onPlayer c) to <*> traverse (onSlot c) tally)
-  Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters under subject named handSlot librarySlot differentIn exactly andOr top selection total) ->
+  Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters under subject named handSlot librarySlot differentIn exactly andOr portion selection total) ->
     fmap
       Effect.Search
       ( Search.MkSearch
@@ -1219,7 +1225,7 @@ effectChildren c effect = case effect of
           <*> pure differentIn
           <*> pure exactly
           <*> pure andOr
-          <*> traverse (onQuantity c) top
+          <*> traverse (searchPortionChildren c) portion
           <*> pure selection
           <*> traverse (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap <$> onQuantity c weight <*> onQuantity c most) total
       )
@@ -1246,7 +1252,7 @@ effectChildren c effect = case effect of
     fmap (\rewritten -> Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination rewritten reveal differentIn pick)) (onFilter c filter_)
   Effect.ExileThisSpell -> pure effect
   Effect.LookAt (LookAt.MkLookAt ref named looker) -> fmap Effect.LookAt (LookAt.MkLookAt <$> onObjectRef c ref <*> onSlot c named <*> onPlayer c looker)
-  Effect.Arrange (Arrange.MkArrange ref chooser end named selection) -> fmap Effect.Arrange (Arrange.MkArrange <$> onObjectRef c ref <*> onPlayer c chooser <*> pure end <*> traverse (onSlot c) named <*> pure selection)
+  Effect.Arrange (Arrange.MkArrange ref chooser end named selection shuffler) -> fmap Effect.Arrange (Arrange.MkArrange <$> onObjectRef c ref <*> onPlayer c chooser <*> pure end <*> traverse (onSlot c) named <*> pure selection <*> traverse (onPlayer c) shuffler)
   Effect.Scry x -> fmap Effect.Scry (playerQuantityChildren c x)
   Effect.Surveil (Surveil.MkSurveil who quantity named) -> fmap Effect.Surveil (Surveil.MkSurveil <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named)
   Effect.Fateseal x -> fmap Effect.Fateseal (playerQuantityChildren c x)
@@ -2286,8 +2292,11 @@ data CostChildren keyword f = MkCostChildren
     -- | The slot an unannounced amount is bound under (CR 107.3a, 601.2b), or
     -- that names the permanent a counter cost is on (CountersOnThis.holder).
     costSlot :: SlotName.SlotName -> f SlotName.SlotName,
-    -- | The colour of mana symbols a tally counts (CR 202.1).
+    -- | A colour word a component prints: a tally's mana symbols (CR 202.1),
+    -- a token's colour (CR 111.3).
     costColor :: Color.Color -> f Color.Color,
+    -- | A creature type a component prints: a token's (CR 111.4).
+    costSubtype :: Subtype.Subtype -> f Subtype.Subtype,
     -- | The events the engine looks back over to pay the component.
     costLooksBack :: HistoryRead.HistoryRead -> f ()
   }
@@ -2300,6 +2309,7 @@ costLeaves =
       costCounterKind = pure,
       costSlot = pure,
       costColor = pure,
+      costSubtype = pure,
       costLooksBack = const (pure ())
     }
 
@@ -2344,7 +2354,7 @@ costComponentChildren c component = case component of
   CostComponent.Blight (BlightCost.MkBlightCost amount plain) -> fmap CostComponent.Blight (BlightCost.MkBlightCost <$> costAmountChildren c amount <*> traverse (chosenCountersChildren c) plain)
   CostComponent.Forage foods -> CostComponent.Forage <$> costFilter c foods
   CostComponent.FlipCoin -> pure component
-  CostComponent.PlayersGainLife _ -> pure component
+  CostComponent.PlayersAct acting -> (\action -> CostComponent.PlayersAct acting {PlayersActCost.action = action}) <$> playerCostActionChildren c (PlayersActCost.action acting)
   CostComponent.AddMana _ -> pure component
   CostComponent.GainControl criterion -> CostComponent.GainControl <$> costFilter c criterion
   CostComponent.MoveThisFrom _ -> pure component
@@ -2364,8 +2374,8 @@ costComponentChildren c component = case component of
   CostComponent.DrawCard -> pure component
   CostComponent.RevealSecretChoice -> pure component
   CostComponent.ChooseOpponent _ -> pure component
-  -- Unprinted: a listed subtype, which a cost has no visitor for.
-  -- Parun.Codec.CostComponent refuses it.
+  -- Unprinted: a listed subtype, left as written rather than through
+  -- costSubtype. Parun.Codec.CostComponent refuses it.
   CostComponent.ChooseQuality quality -> CostComponent.ChooseQuality <$> chosenQualityChildren pure (costColor c) (costFilter c) quality
   CostComponent.Waterbend amount -> CostComponent.Waterbend <$> costAmountChildren c amount
   CostComponent.WaterbendInstead _ -> pure component
@@ -2377,6 +2387,16 @@ costComponentChildren c component = case component of
       ManaCostSource.OfObject _ -> pure source
       ManaCostSource.OfMovedCard -> pure source
       ManaCostSource.Amount amount -> ManaCostSource.Amount <$> costAmountChildren c amount
+
+-- | What another player does to pay: only a token holds children, its colours
+-- and creature types.
+playerCostActionChildren :: (Applicative f) => CostChildren keyword f -> PlayerCostAction.PlayerCostAction -> f PlayerCostAction.PlayerCostAction
+playerCostActionChildren c action = case action of
+  PlayerCostAction.GainLife _ -> pure action
+  PlayerCostAction.CreateToken token ->
+    (\colors subtypes -> PlayerCostAction.CreateToken token {VanillaCreatureToken.colors = Set.fromList colors, VanillaCreatureToken.subtypes = subtypes})
+      <$> traverse (costColor c) (Set.toList (VanillaCreatureToken.colors token))
+      <*> traverse (costSubtype c) (VanillaCreatureToken.subtypes token)
 
 -- | An amount a cost component names: only an announced one holds a slot.
 costAmountChildren :: (Applicative f) => CostChildren keyword f -> CostAmount.CostAmount -> f CostAmount.CostAmount
@@ -3346,7 +3366,7 @@ data FaceChildren card f = MkFaceChildren
     faceCostComponent :: CostComponent.CostComponent Keyword.Keyword -> f (CostComponent.CostComponent Keyword.Keyword),
     -- | A choice among additional costs (CR 118.8), whole.
     faceCostChoice :: CostChoice.CostChoice -> f CostChoice.CostChoice,
-    -- | A mode's own cost (CR 700.2h), whole.
+    -- | A mode's own cost (CR 700.2h) or an optional cost's (CR 118.8b), whole.
     faceCost :: Cost.Cost Keyword.Keyword -> f (Cost.Cost Keyword.Keyword),
     -- | A ceiling on X (CR 107.3), whole.
     faceQuantity :: Quantity.Quantity -> f Quantity.Quantity,
@@ -3445,7 +3465,7 @@ faceLeaves =
 
 -- | A face's children. A delayed ability's name and a mode cost's index are keys, left as they are.
 faceChildren :: (Applicative f) => FaceChildren card f -> Face.Face card -> f (Face.Face card)
-faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander claimsStartingPlayer additionalHand anteOnly circlesTwo deckLimit commanderDeckRules pregameExile countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability additionalCosts additionalCostChoices modeCosts modeChooser maximumX minimumX alternativeCosts costReductions playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
+faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander claimsStartingPlayer additionalHand anteOnly circlesTwo deckLimit commanderDeckRules pregameExile countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability additionalCosts additionalCostChoices optionalCosts modeCosts modeChooser maximumX minimumX alternativeCosts costReductions playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
   Face.MkFace name oracleText manaCost typeLine
     <$> traverse (facePower c) power
     <*> traverse (faceToughness c) toughness
@@ -3482,6 +3502,7 @@ faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness lo
     <*> pure copyability
     <*> traverse (faceCostComponent c) additionalCosts
     <*> traverse (faceCostChoice c) additionalCostChoices
+    <*> traverse (\optional -> (\cost -> optional {OptionalCost.cost = cost}) <$> faceCost c (OptionalCost.cost optional)) optionalCosts
     <*> traverse (faceCost c) modeCosts
     <*> pure modeChooser
     <*> traverse (faceQuantity c) maximumX
@@ -4445,6 +4466,13 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
         <*> pure noted
         <*> traverse (copyModification c) characteristics
         <*> pure admitsInstantOrSorcery
+
+-- | A search's printed portion: its count by the quantity visit, its pile by
+-- the slot visit.
+searchPortionChildren :: (Applicative f) => EffectChildren card ability f -> SearchPortion.SearchPortion -> f SearchPortion.SearchPortion
+searchPortionChildren c portion = case portion of
+  SearchPortion.Top count -> SearchPortion.Top <$> onQuantity c count
+  SearchPortion.Among named -> SearchPortion.Among <$> onSlot c named
 
 -- | Whose control an entry is under (CR 110.2a): the instructed player, by the
 -- walk's player visit. An owner is left as it is.

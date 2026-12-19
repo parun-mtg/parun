@@ -28,6 +28,13 @@ data Arrange = MkArrange
     -- | ByChoice is the chooser's order (CR 401.4); AtRandom is text stating
     -- "in a random order", which leaves the chooser unasked. Proved by the
     -- Interplanar Tunnel scenarios.
-    selection :: CardSelection.CardSelection
+    selection :: CardSelection.CardSelection,
+    -- | The library shuffled just before the cards move, the cards themselves
+    -- left out of it as CR 701.24b leaves a search's find out: Lim-Dûl's
+    -- Vault's "Then shuffle and put the last cards you looked at this way on
+    -- top in any order" (its 2007-09-16 ruling, "shuffle the rest of your
+    -- library"). Nothing shuffles nothing. Read only beside an end;
+    -- Parun.EffectLintSpec rejects one without.
+    shuffleFirst :: Maybe PlayerRef.PlayerRef
   }
   deriving (Eq, Ord, Show)

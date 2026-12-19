@@ -1,0 +1,147 @@
+{
+ "description": "CR 613.1d / 611.2a: Mishra's Groundbreaker makes a land a 3/3 artifact creature that is still a land, indefinitely",
+ "note": "The Forest keeps its land type and is still an artifact creature at bob's upkeep; the Island beside it is untouched.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Mishra's Groundbreaker",
+      "label": "mg"
+     },
+     {
+      "card": "Forest",
+      "label": "f"
+     },
+     {
+      "card": "Island",
+      "label": "i"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Activate": {
+     "object": "$mg",
+     "targets": [
+      "$f"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Types": {
+     "object": "$f",
+     "types": [
+      "Artifact",
+      "Creature",
+      "Land"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$f",
+     "power": 3,
+     "toughness": 3
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Mishra's Groundbreaker",
+     "count": 1,
+     "player": "alice",
+     "zone": "Graveyard"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Types": {
+     "object": "$i",
+     "types": [
+      "Land"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "bob",
+   "check": {
+    "Types": {
+     "object": "$f",
+     "types": [
+      "Artifact",
+      "Creature",
+      "Land"
+     ]
+    }
+   }
+  }
+ ]
+}

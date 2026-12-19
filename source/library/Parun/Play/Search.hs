@@ -73,7 +73,6 @@ import qualified Parun.Types.Generator as Generator.Type
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.History as History
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
-import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -88,6 +87,7 @@ import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Observer as Observer
+import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
@@ -498,7 +498,7 @@ data Step
     Costed CandidateCost.CandidateCost
   | -- | The times an optional additional cost of that keyword's instance is
     -- paid (CR 601.2b, 702.33a).
-    Kicked Keyword.Keyword (Maybe KeywordInstance.KeywordInstance) KickerDecision.KickerDecision
+    Kicked OptionalCostSource.OptionalCostSource (Maybe KeywordInstance.KeywordInstance) KickerDecision.KickerDecision
   | -- | Whether the entwine cost is paid (CR 601.2b, 702.42a).
     Entwined EntwineDecision.EntwineDecision
   | -- | Whether the buyback cost is paid (CR 601.2b, 702.27a).

@@ -20,7 +20,8 @@ import qualified Numeric.Natural as Natural
 --
 -- The same answer serves CR 702.157a's squad, payable "any number of times", and
 -- CR 702.175a's offspring, payable once per instance: both are optional
--- additional costs announced at CR 601.2b, as kicker is. Only a kicker answer
+-- additional costs announced at CR 601.2b, as kicker is, and so does a face's
+-- printed optional cost (CR 118.8b, Face.optionalCosts). Only a kicker answer
 -- makes a spell kicked.
 --
 -- Its own type rather than a reuse of Parun.Types.EntwineDecision, whose rule

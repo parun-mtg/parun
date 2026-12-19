@@ -698,7 +698,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.ExchangeOwnership payload -> Zones.exchangeOwnership resolving source controller legal payload
   Effect.Ante payload -> Zones.ante (settleWith runSubgame) resolving source controller legal payload
   Effect.PutSticker payload -> Zones.putSticker resolving source controller legal chosen payload
-  Effect.Shuffle payload -> Zones.shuffle resolving source controller legal payload
+  Effect.Shuffle payload -> Zones.shuffle Set.empty resolving source controller legal payload
   Effect.OfferCast payload -> Zones.offerCastArm offerCast runSubgame resolving source controller legal chosen payload
   Effect.OfferNamedCopy payload -> Zones.offerNamedCopy (offerOutsideCopy runSubgame resolving) (instructionGatePaid runSubgame resolving source controller legal) resolving source controller legal payload
   Effect.OfferNotedCopy payload -> Zones.offerNotedCopy (offerOutsideCopy runSubgame resolving) resolving source controller legal payload

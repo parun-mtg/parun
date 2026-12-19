@@ -38,6 +38,7 @@ import qualified Parun.Codec.LethalDamage as LethalDamage
 import qualified Parun.Codec.Loyalty as Loyalty
 import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.Modal as Modal
+import qualified Parun.Codec.OptionalCost as OptionalCost
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Codec.PrintedReplacement as PrintedReplacement
@@ -112,6 +113,7 @@ codec = Fields.object $ do
   lethalDamage <- Fields.defaulted "lethalDamage" Set.empty (Common.set LethalDamage.codec) PC.lethalDamage
   additionalCosts <- Fields.defaulted "additionalCosts" [] (Common.list (CostComponent.codec Keyword.codec)) PC.additionalCosts
   additionalCostChoices <- Fields.defaulted "additionalCostChoices" [] (Common.list CostChoice.codec) PC.additionalCostChoices
+  optionalCosts <- Fields.defaulted "optionalCosts" [] (Common.list OptionalCost.codec) PC.optionalCosts
   alternativeCosts <- Fields.defaulted "alternativeCosts" [] (Common.list AlternativeCost.codec) PC.alternativeCosts
   costReductions <- Fields.defaulted "costReductions" [] (Common.list CostReduction.codec) PC.costReductions
   castingRestrictions <- Fields.defaulted "castingRestrictions" [] (Common.list CastingRestriction.codec) PC.castingRestrictions
@@ -179,6 +181,7 @@ codec = Fields.object $ do
         PC.lethalDamage = lethalDamage,
         PC.additionalCosts = additionalCosts,
         PC.additionalCostChoices = additionalCostChoices,
+        PC.optionalCosts = optionalCosts,
         PC.alternativeCosts = alternativeCosts,
         PC.costReductions = costReductions,
         PC.castingRestrictions = castingRestrictions,

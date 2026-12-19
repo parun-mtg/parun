@@ -90,7 +90,7 @@ loyaltyAmountOf component = case component of
   CostComponent.Forage _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
-  CostComponent.PlayersGainLife _ -> Nothing
+  CostComponent.PlayersAct _ -> Nothing
   CostComponent.AddMana _ -> Nothing
   CostComponent.GainControl _ -> Nothing
   CostComponent.ChooseQuality _ -> Nothing

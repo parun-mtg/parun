@@ -1,0 +1,130 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "hand": [
+          {
+            "card": "Pyrokinesis",
+            "label": "pyro"
+          },
+          {
+            "card": "Shock",
+            "label": "shock"
+          },
+          {
+            "card": "Healing Salve",
+            "label": "salve"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          },
+          {
+            "card": "Giant Spider",
+            "label": "spider"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.9 / 601.2d Pyrokinesis's alternative cost exiles a red card from hand, and its 4 damage is divided as chosen among its targets",
+  "final": [
+    {
+      "Count": {
+        "card": "Shock",
+        "count": 1,
+        "player": "alice",
+        "zone": "Exile"
+      }
+    },
+    {
+      "Count": {
+        "card": "Healing Salve",
+        "count": 1,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Hill Giant",
+        "count": 1,
+        "player": "bob",
+        "zone": "Graveyard"
+      }
+    },
+    {
+      "Damage": {
+        "damage": 1,
+        "object": "$bears"
+      }
+    },
+    {
+      "Damage": {
+        "damage": 0,
+        "object": "$spider"
+      }
+    }
+  ],
+  "note": "Alice exiles Shock (red) rather than pay {4}{R}{R}, and divides 4 damage 1 and 3 among Grizzly Bears and Hill Giant: the Giant dies, the Bears survive with 1 damage, and the Giant Spider she did not target takes none. The white Healing Salve in her hand is no red card.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$pyro",
+          "targets": [
+            "$bears",
+            "$giant"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDivision",
+          "with": [
+            [
+              [
+                "Creature",
+                "$bears"
+              ],
+              1
+            ],
+            [
+              [
+                "Creature",
+                "$giant"
+              ],
+              3
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

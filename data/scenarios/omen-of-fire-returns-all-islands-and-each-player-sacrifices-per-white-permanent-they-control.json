@@ -1,0 +1,265 @@
+{
+ "description": "CR 701.21a / 101.4: Omen of Fire returns every Island, then each player sacrifices a Plains or white permanent per white permanent they control",
+ "note": "Alice controls two white permanents (Serra Angel, Savannah Lions) and so sacrifices two of {Plains, Serra Angel, Lions}; bob controls one and sacrifices one. Plains is colourless, so it is not counted.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Plains",
+      "label": "ap"
+     },
+     {
+      "card": "Serra Angel",
+      "label": "sa"
+     },
+     {
+      "card": "Savannah Lions",
+      "label": "sl"
+     },
+     {
+      "card": "Island",
+      "label": "ai"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Omen of Fire",
+      "label": "omen"
+     }
+    ],
+    "library": [
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     }
+    ],
+    "manaPool": "CCCRR"
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Plains",
+      "label": "bp"
+     },
+     {
+      "card": "Savannah Lions",
+      "label": "bsl"
+     },
+     {
+      "card": "Island",
+      "label": "bi"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "bhg"
+     }
+    ],
+    "library": [
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Swamp"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$omen",
+     "mana": [
+      null
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseSacrifices",
+     "with": [
+      "$sa",
+      "$ap"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseSacrifices",
+     "with": [
+      "$bp"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Island",
+     "count": 1,
+     "player": "alice",
+     "zone": "Hand"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Island",
+     "count": 1,
+     "player": "bob",
+     "zone": "Hand"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Island",
+     "count": 0,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Island",
+     "count": 0,
+     "player": "bob",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Serra Angel",
+     "count": 1,
+     "player": "alice",
+     "zone": "Graveyard"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Plains",
+     "count": 1,
+     "player": "alice",
+     "zone": "Graveyard"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Savannah Lions",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Plains",
+     "count": 1,
+     "player": "bob",
+     "zone": "Graveyard"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Savannah Lions",
+     "count": 1,
+     "player": "bob",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Hill Giant",
+     "count": 1,
+     "player": "bob",
+     "zone": "Battlefield"
+    }
+   }
+  }
+ ]
+}

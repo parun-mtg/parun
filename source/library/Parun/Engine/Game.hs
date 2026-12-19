@@ -1341,6 +1341,16 @@ blockingOf oid gs =
       blocked = Map.keysSet (Map.filter (Set.member oid) (Combat.blockers c))
    in if Set.null blocked && not (Set.member oid (Combat.blockingNothing c)) then Nothing else Just blocked
 
+-- CR 702.22c / 702.22f: the other creatures in this attacker's band that are
+-- still attacking; empty when it is in none. The one fold: Parun.Engine.Combat's
+-- blocks, Filter.View's `bandmates` and LastKnown.bandmates all read it.
+bandmatesOf :: ObjectId.ObjectId -> Combat.Combat -> Set.Set ObjectId.ObjectId
+bandmatesOf oid c =
+  let attacking = Map.keysSet (Combat.attackers c)
+   in if Set.member oid attacking
+        then Set.delete oid (Set.intersection attacking (Set.unions (filter (Set.member oid) (Combat.bands c))))
+        else Set.empty
+
 -- CR 303.4b: WHICH object this one is attached to -- what an Aura "enchants".
 -- Nothing where it is attached to nothing, and where it is attached to a PLAYER
 -- (CR 303.4's other destination), which is why Affected.Attached and
@@ -1993,6 +2003,7 @@ castingFaceOf obj card face = case copyStampOf obj of
             Face.keywords = PC.keywords stamp,
             Face.additionalCosts = PC.additionalCosts stamp,
             Face.additionalCostChoices = PC.additionalCostChoices stamp,
+            Face.optionalCosts = PC.optionalCosts stamp,
             Face.alternativeCosts = PC.alternativeCosts stamp,
             Face.costReductions = PC.costReductions stamp,
             Face.castingRestrictions = PC.castingRestrictions stamp,

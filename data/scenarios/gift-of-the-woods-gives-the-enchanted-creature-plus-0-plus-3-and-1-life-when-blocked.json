@@ -1,0 +1,191 @@
+{
+ "description": "CR 509.1h / 603.2: Gift of the Woods gives the enchanted creature +0/+3 and its controller 1 life when it becomes blocked or blocks",
+ "note": "Alice's enchanted Grizzly Bears is blocked by bob's unenchanted one: it is 2/5 and she is at 21. On bob's turn her second enchanted bears blocks his Hill Giant: 2/5 and she is at 22.",
+ "board": {
+  "active": "alice",
+  "step": "BeginningOfCombat",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "host",
+      "ready": true
+     },
+     {
+      "card": "Gift of the Woods",
+      "attached": "host"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "host2"
+     },
+     {
+      "card": "Gift of the Woods",
+      "attached": "host2"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant",
+      "ready": true
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "other",
+      "ready": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$host"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "bob",
+   "do": {
+    "Block": {
+     "$other": [
+      "$host"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$host",
+     "power": 2,
+     "toughness": 5
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "alice",
+     "life": 21
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "DeclareAttackers",
+   "player": "bob",
+   "do": {
+    "Attack": [
+     "$giant"
+    ]
+   }
+  },
+  {
+   "turn": 2,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "do": {
+    "Block": {
+     "$host2": [
+      "$giant"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "DeclareBlockers",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 2,
+   "step": "DeclareBlockers",
+   "player": "bob",
+   "check": {
+    "PowerToughness": {
+     "object": "$host2",
+     "power": 2,
+     "toughness": 5
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "DeclareBlockers",
+   "player": "bob",
+   "check": {
+    "Life": {
+     "player": "alice",
+     "life": 22
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,109 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Phantasmal Sphere",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ],
+            "label": "sphere"
+          },
+          {
+            "card": "Island",
+            "label": "i1"
+          },
+          {
+            "card": "Island",
+            "label": "i2"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "Upkeep"
+  },
+  "description": "CR 603.10a / 603.6c Phantasmal Sphere's leaves-the-battlefield trigger reads the +1/+1 counters it last had",
+  "final": [
+    {
+      "PowerToughness": {
+        "object": "Orb Token",
+        "power": 2,
+        "toughness": 2
+      }
+    },
+    {
+      "Keywords": {
+        "count": 1,
+        "keyword": {
+          "type": "Flying"
+        },
+        "object": "Orb Token"
+      }
+    },
+    {
+      "Count": {
+        "card": "Phantasmal Sphere",
+        "count": 0,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Orb Token",
+        "count": 0,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Orb Token",
+        "count": 1,
+        "player": "bob",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "note": "Alice declines the payment with one counter placed and one just added, so the Sphere has two: bob, the target opponent, creates a 2/2 blue flying Orb, a size only the last-known counters give (the Sphere starts 0/1).",
+  "timeline": [
+    {
+      "do": {
+        "ChooseToPay": {
+          "decision": "Declines"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}

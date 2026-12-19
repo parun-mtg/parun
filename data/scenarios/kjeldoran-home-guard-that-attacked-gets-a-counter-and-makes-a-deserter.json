@@ -1,0 +1,99 @@
+{
+ "description": "CR 603.4 / 511.1: Kjeldoran Home Guard that attacked gets a -0/-1 counter and makes one 0/1 Deserter at end of combat",
+ "note": "Alice's second Home Guard stays home, so it is still 1/6 and only the attacker's trigger made the one Deserter.",
+ "board": {
+  "active": "alice",
+  "step": "BeginningOfCombat",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Kjeldoran Home Guard",
+      "label": "atk",
+      "ready": true
+     },
+     {
+      "card": "Kjeldoran Home Guard",
+      "label": "idle",
+      "ready": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$atk"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$atk",
+     "power": 1,
+     "toughness": 5
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$idle",
+     "power": 1,
+     "toughness": 6
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PostcombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Deserter Token",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  }
+ ]
+}

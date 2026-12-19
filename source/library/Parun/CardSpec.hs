@@ -446,6 +446,7 @@ import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
 import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PaidResource as PaidResource
@@ -702,6 +703,7 @@ vanillaFace name typeLine =
       Face.specialActions = [],
       Face.additionalCosts = [],
       Face.additionalCostChoices = [],
+      Face.optionalCosts = [],
       Face.modeCosts = Map.empty,
       Face.modeChooser = PlayerRelation.You,
       Face.maximumX = [],
@@ -924,7 +926,7 @@ objectRefPositions =
         ("assemble", Effect.Assemble (Just (plantedRef "as")), [plantedRef "as"]),
         ("reassemble", Effect.Reassemble (plantedRef "ra"), [plantedRef "ra"]),
         ("planeswalk", Effect.Planeswalk (Planeswalk.MkPlaneswalk (Just (plantedRef "pw")) PlaneswalkAway.FromEveryCard), [plantedRef "pw"]),
-        ("arrange-in-library", Effect.Arrange (Arrange.MkArrange (plantedRef "al") (PlayerRef.Relative PlayerRelation.You) Nothing Nothing CardSelection.ByChoice), [plantedRef "al"]),
+        ("arrange-in-library", Effect.Arrange (Arrange.MkArrange (plantedRef "al") (PlayerRef.Relative PlayerRelation.You) Nothing Nothing CardSelection.ByChoice Nothing), [plantedRef "al"]),
         ("connive", Effect.Connive (Connive.MkConnive (Quantity.Type.Literal 1) (plantedRef "cn")), [plantedRef "cn"]),
         ("set-x", Effect.SetX (SetX.MkSetX (NewX.Becomes (Quantity.Type.Literal 5)) (plantedRef "sx")), [plantedRef "sx"]),
         ("discard-these", Effect.Discard (Discard.These (TheseDiscard.MkTheseDiscard (plantedRef "di") Nothing)), [plantedRef "di"]),
@@ -1028,7 +1030,7 @@ playerRefPositions =
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing (Just (plantedPlayer "rv"))), [plantedPlayer "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (plantedPlayer "lk")), [plantedPlayer "lk"]),
         ("guess", Effect.Guess Guess.MkGuess {Guess.subject = plantedRef "gu", Guess.over = GuessOver.TheCard, Guess.slot = SlotName.MkSlotName (Text.pack "gs"), Guess.guesser = plantedPlayer "gu", Guess.proposition = Filter.Type.And [], Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedPlayer "gu"]),
-        ("arrange-in-library", Effect.Arrange (Arrange.MkArrange (plantedRef "al") (plantedPlayer "ac") Nothing Nothing CardSelection.ByChoice), [plantedPlayer "ac"]),
+        ("arrange-in-library", Effect.Arrange (Arrange.MkArrange (plantedRef "al") (plantedPlayer "ac") (Just LibraryPosition.Top) Nothing CardSelection.ByChoice (Just (plantedPlayer "ah"))), [plantedPlayer "ac", plantedPlayer "ah"]),
         ("move-to-zone-arranged", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "ma") Zone.Library EntryRiders.defaultValue {EntryRiders.under = EntryController.Instructed (plantedPlayer "mu")} Nothing Nothing (LibraryPlacement.ArrangedBy (ArrangedArrival.MkArrangedArrival LibraryPosition.Top (plantedPlayer "mc"))) Nothing False), [plantedPlayer "mu", plantedPlayer "mc"]),
         ("move-to-zone-end-chosen", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "me") Zone.Library EntryRiders.defaultValue {EntryRiders.under = EntryController.Owner} Nothing Nothing (LibraryPlacement.EndChosenBy (Just (plantedPlayer "mx"))) Nothing False), [plantedPlayer "mx"]),
         ("lose-life", Effect.LoseLife (LifeLoss.MkLifeLoss (plantedPlayer "ll") one LifeLossCause.ByEffect Nothing), [plantedPlayer "ll"]),
@@ -1490,7 +1492,8 @@ spellCostsOf face =
     <> KeywordEngine.harmonizeCosts (Face.keywordSet face)
     -- An optional additional cost too (CR 107.3a, 601.2b): Thieving
     -- Skydiver's kicker {X} declares the X its enters trigger reads.
-    <> Maybe.mapMaybe (fmap fst . KeywordEngine.optionalCost) (Set.toList (Face.keywordSet face))
+    <> Maybe.mapMaybe (fmap OptionalCost.cost . KeywordEngine.optionalCost) (Set.toList (Face.keywordSet face))
+    <> fmap OptionalCost.cost (Face.optionalCosts face)
     <> Map.elems (Face.modeCosts face)
     -- CR 118.8's choice costs, each option on its own: they are additional costs
     -- of the same CR 601.2f total, so an X in one binds Binding.variableX as
@@ -2465,6 +2468,14 @@ cardCastLimitMovable card =
         _ -> False
    in any offends rows
 
+-- Unprinted: a split card whose halves both print an optional cost (CR
+-- 118.8b), which Parun.Engine.Card.merge2 joins into one list a fused cast
+-- (CR 702.102b) binds per index, so the right half would read the left's count.
+cardSplitsOptionalCosts :: Card.Type.Card -> Bool
+cardSplitsOptionalCosts card =
+  Card.Type.layout card == Layout.Split
+    && length (filter (not . null . Face.optionalCosts) (Foldable.toList (Card.Type.faces card))) > 1
+
 -- Unprinted: a cast limit counted from now anywhere but a resolution's "this
 -- turn" (CR 611.2a), or one card data bakes itself. Only a resolution begins
 -- the count (Parun.Engine.PlayerEffect.startCastCount), and the baked event
@@ -2722,90 +2733,93 @@ modalActivated modes =
 -- declaration one and the binding one -- by being added here and nowhere else.
 reservedSlots :: Set.Set SlotName.SlotName
 reservedSlots =
-  Set.fromList
-    [ Binding.variableX,
-      Binding.chosenForOthers,
-      Binding.chosenModes,
-      Binding.modeChooser,
-      Binding.copySource,
-      Binding.ownCopySource,
-      Binding.turnedCopySource,
-      Binding.upMergeSource,
-      Binding.shownMergeSource,
-      Binding.placedSourceCopy,
-      Binding.triggerSource,
-      Binding.you,
-      Binding.triggerPlayer,
-      Binding.gatePlayers,
-      Binding.mayPlayers,
-      Binding.chosenDefendingPlayers,
-      Binding.facingPlayers,
-      Binding.became,
-      Binding.handArrival,
-      Binding.departedCard,
-      Binding.departedPermanent,
-      Binding.sparedPermanent,
-      Binding.causingSource,
-      Binding.causingController,
-      Binding.earthbentLand,
-      Binding.airbentObjects,
-      Binding.discoveredCards,
-      Binding.eventAmount,
-      Binding.paidMana,
-      Binding.preventedDamageSource,
-      Binding.sacrificedAsEntered,
-      Binding.devoured,
-      Binding.devouredThisWay,
-      Binding.sacrificedPermanent,
-      Binding.returnedPermanent,
-      Binding.exiledPermanent,
-      Binding.exiledCard,
-      Binding.craftMaterials,
-      Binding.totalledExiles,
-      Binding.discardedCard,
-      Binding.graveyardedCard,
-      Binding.milledCard,
-      Binding.tappedPermanent,
-      Binding.grantingPermanent,
-      Binding.untappedPermanent,
-      Binding.copiedObject,
-      Binding.tappedForTotalPower,
-      Binding.revealedCard,
-      Binding.revealedThisWay,
-      Binding.definingCard,
-      Binding.beheldObject,
-      Binding.collectedEvidence,
-      Binding.waterbendCost,
-      Binding.blightCost,
-      Binding.printedAlternativeCost,
-      Binding.removedCounters,
-      Binding.loyaltyRemoved,
-      Binding.crewedOrSaddled,
-      Binding.crewers,
-      Binding.manaSource,
-      Binding.castSpell,
-      Binding.playedLand,
-      Binding.castSpellTargets,
-      Binding.castSpellX,
-      Binding.thisAbility,
-      Binding.announcedTargets,
-      Binding.targetingObject,
-      Binding.thatAbility,
-      Binding.blockingCreature,
-      Binding.blockedCreature,
-      Binding.attackingCreature,
-      Binding.attackingCreatures,
-      Binding.blockCreatures,
-      Binding.attackingPlayer,
-      Binding.damagersController,
-      Binding.combatDamager,
-      Binding.combatDamagers,
-      Binding.mentoredCreature,
-      Binding.exploitedCreature,
-      Binding.attachedHost,
-      Binding.unattachedHost,
-      Binding.attachingObject
-    ]
+  -- Binding.optionalCostPaid for each index a face could print; Primitive
+  -- Justice prints the most, two.
+  Set.fromList (fmap Binding.optionalCostPaid [0 .. 3])
+    <> Set.fromList
+      [ Binding.variableX,
+        Binding.chosenForOthers,
+        Binding.chosenModes,
+        Binding.modeChooser,
+        Binding.copySource,
+        Binding.ownCopySource,
+        Binding.turnedCopySource,
+        Binding.upMergeSource,
+        Binding.shownMergeSource,
+        Binding.placedSourceCopy,
+        Binding.triggerSource,
+        Binding.you,
+        Binding.triggerPlayer,
+        Binding.gatePlayers,
+        Binding.mayPlayers,
+        Binding.chosenDefendingPlayers,
+        Binding.facingPlayers,
+        Binding.became,
+        Binding.handArrival,
+        Binding.departedCard,
+        Binding.departedPermanent,
+        Binding.sparedPermanent,
+        Binding.causingSource,
+        Binding.causingController,
+        Binding.earthbentLand,
+        Binding.airbentObjects,
+        Binding.discoveredCards,
+        Binding.eventAmount,
+        Binding.paidMana,
+        Binding.preventedDamageSource,
+        Binding.sacrificedAsEntered,
+        Binding.devoured,
+        Binding.devouredThisWay,
+        Binding.sacrificedPermanent,
+        Binding.returnedPermanent,
+        Binding.exiledPermanent,
+        Binding.exiledCard,
+        Binding.craftMaterials,
+        Binding.totalledExiles,
+        Binding.discardedCard,
+        Binding.graveyardedCard,
+        Binding.milledCard,
+        Binding.tappedPermanent,
+        Binding.grantingPermanent,
+        Binding.untappedPermanent,
+        Binding.copiedObject,
+        Binding.tappedForTotalPower,
+        Binding.revealedCard,
+        Binding.revealedThisWay,
+        Binding.definingCard,
+        Binding.beheldObject,
+        Binding.collectedEvidence,
+        Binding.waterbendCost,
+        Binding.blightCost,
+        Binding.printedAlternativeCost,
+        Binding.removedCounters,
+        Binding.loyaltyRemoved,
+        Binding.crewedOrSaddled,
+        Binding.crewers,
+        Binding.manaSource,
+        Binding.castSpell,
+        Binding.playedLand,
+        Binding.castSpellTargets,
+        Binding.castSpellX,
+        Binding.thisAbility,
+        Binding.announcedTargets,
+        Binding.targetingObject,
+        Binding.thatAbility,
+        Binding.blockingCreature,
+        Binding.blockedCreature,
+        Binding.attackingCreature,
+        Binding.attackingCreatures,
+        Binding.blockCreatures,
+        Binding.attackingPlayer,
+        Binding.damagersController,
+        Binding.combatDamager,
+        Binding.combatDamagers,
+        Binding.mentoredCreature,
+        Binding.exploitedCreature,
+        Binding.attachedHost,
+        Binding.unattachedHost,
+        Binding.attachingObject
+      ]
 
 -- The binding slots a card's power, toughness and characteristic-defining P/T
 -- READ. The available side is the reserved set alone: CR 604.1 and 604.3 make
@@ -3961,9 +3975,9 @@ costComponentFilters component = case component of
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.DrawCard -> []
   CostComponent.RevealSecretChoice -> []
-  -- CR 119.3 has players gain life rather than naming an object, so this
-  -- component carries no Filter either.
-  CostComponent.PlayersGainLife _ -> []
+  -- CR 119.3 / 111.2 has players gain life or create a token rather than
+  -- naming an object, so this component carries no Filter either.
+  CostComponent.PlayersAct _ -> []
   CostComponent.AddMana _ -> []
   -- Herald of Leshrac's "a land you don't control".
   CostComponent.GainControl f -> [f]
@@ -6119,12 +6133,12 @@ effectFilters effect = case effect of
   -- THE one search-framed position. CR 701.3a from the candidate's side:
   -- Auratouched Mage's "an Aura card that could enchant it", where the host is
   -- fixed for the whole evaluation and the Aura varies per candidate.
-  Effect.Search (Search.MkSearch _ _ _ _ _ f descriptions _ _ counters _ _ _ _ _ _ _ _ top _ total) ->
+  Effect.Search (Search.MkSearch _ _ _ _ _ f descriptions _ _ counters _ _ _ _ _ _ _ _ portion _ total) ->
     searchFramed (f : Foldable.toList descriptions)
       -- The entry counters' kinds and counts, riderFilters' first two halves.
       <> concatMap counterKindFilters (Map.keys counters)
       <> concatMap quantityFilters (Map.elems counters)
-      <> foldMap quantityFilters top
+      <> concatMap quantityFilters (Resolve.searchPortionQuantities portion)
       <> concatMap quantityFilters (Resolve.totalCapQuantities total)
   Effect.ExileAllGraveyards -> []
   Effect.Proliferate _ -> []
@@ -6243,7 +6257,7 @@ effectFilters effect = case effect of
   Effect.Assemble ref -> foldMap (frame SourceHostFramed . objectRefFilters) ref
   Effect.Reassemble ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Crank -> []
-  Effect.Arrange (Arrange.MkArrange ref _ _ _ _) -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.Arrange (Arrange.MkArrange ref _ _ _ _ _) -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Connive (Connive.MkConnive quantity ref) -> frame Unframed (quantityFilters quantity) <> frame SourceHostFramed (objectRefFilters ref)
   -- The These arm's ref carries a Filter a card author writes -- Amnesia's
   -- "nonland" -- so the lint reaches it, as Reveal's does.
@@ -6831,6 +6845,8 @@ activatedAbilityFilters ability =
 --   * `additionalCosts` -- CR 601.2f's sacrifice component.
 --   * `additionalCostChoices` -- the same components, one option's Cost at a
 --     time (CR 118.8).
+--   * `optionalCosts` -- the same components, one optional Cost at a time (CR
+--     118.8b).
 --   * `alternativeCosts` -- that same component, plus CR 604.2's "as long as"
 --     condition gating one.
 --   * `specialActions` -- CR 116.2d's ignore cost, a Cost like the two above.
@@ -6906,6 +6922,7 @@ cardFilters card =
         -- choice's options are paid at CR 601.2h like the components beside
         -- them, and each option is a whole Cost.
         <> concatMap (unframed . concatMap costFilters . NonEmpty.toList . CostChoice.unwrap) (Face.additionalCostChoices card)
+        <> concatMap (unframed . costFilters . OptionalCost.cost) (Face.optionalCosts card)
         <> concatMap (frame Unframed . alternativeCostFilters) (Face.alternativeCosts card)
         <> concatMap (quantityFilters . CostReduction.perEach) (Face.costReductions card)
         <> concatMap (concatMap conditionFilters . Maybe.maybeToList . CostReduction.condition) (Face.costReductions card)
@@ -7238,6 +7255,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         --     alternative cost: Parun.Engine.Cast binds it for a spell cast for
         --     one, so Baleful Mastery's "if the {1}{B} cost was paid" is an
         --     ordinary Quantity.WasBound read.
+        --   * Binding.optionalCostPaid at each index into Face.optionalCosts:
+        --     Parun.Engine.Cast binds every one, so Taste of Paradise's "for
+        --     each additional {1}{G} you paid" is an ordinary slot read.
         --   * Binding.modeChooser, and only when the face names a chooser other
         --     than its caster (Face.modeChooser): Parun.Engine.Cast stamps CR
         --     700.2e's chooser for exactly those, so Fatal Lore's "that player"
@@ -7273,7 +7293,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                 if null (Face.alternativeCosts card)
                   then Set.empty
                   else Set.singleton Binding.printedAlternativeCost
-           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, tapped, recorded, chooser, alternative, payGateBound (Face.spell card)]) (Face.spell card)
+              optional = Set.fromList (zipWith const (fmap Binding.optionalCostPaid [0 ..]) (Face.optionalCosts card))
+           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, tapped, recorded, chooser, alternative, optional, payGateBound (Face.spell card)]) (Face.spell card)
         sweeps = anyFaceOrMinted cardOffends
         offenders = fmap fst (filter (anySurveyedOrMinted cardOffends . snd) pool)
         slot = SlotName.MkSlotName (Text.pack "creature")
@@ -8259,6 +8280,22 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = costly (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
     Spec.assertBool s (not (cardCastLimitMovable face)) "Phyrexian Censor's non-Phyrexian spells are accepted"
     Spec.assertBool s (cardCastLimitMovable doctored) "a limit on spells with mana value 4 or greater is rejected"
+  -- Unprinted: a split card whose halves both print an optional cost: the
+  -- corpus half.
+  Spec.it s "CR 702.102b no split card prints an optional cost on both halves" $ do
+    Spec.assertEqWith s "no optional cost on both halves" (fmap (S.nameOf . Printing.card) (filter (cardSplitsOptionalCosts . Printing.card) (fmap fst pool))) []
+  -- And the rejecting direction, against Alive // Well misauthored on purpose
+  -- with Taste of Paradise's {1}{G}.
+  Spec.it s "the lint itself catches an optional cost on both halves of a split card" $ do
+    card <- S.cardOf s registry "Alive"
+    taste <- S.printingOf s registry "Taste of Paradise"
+    let optional = Face.optionalCosts (S.combinedFace taste)
+        costing face = face {Face.optionalCosts = optional}
+        oneHalf = card {Card.Type.faces = NonEmpty.zipWith ($) (costing :| [id]) (Card.Type.faces card)}
+        bothHalves = card {Card.Type.faces = fmap costing (Card.Type.faces card)}
+    Spec.assertBool s (not (cardSplitsOptionalCosts card)) "Alive // Well, printing none, is accepted"
+    Spec.assertBool s (not (cardSplitsOptionalCosts oneHalf)) "the {1}{G} on Alive alone is accepted"
+    Spec.assertBool s (cardSplitsOptionalCosts bothHalves) "the {1}{G} on both halves is rejected"
   -- Unprinted: a cast limit counted from now outside a resolution's "this
   -- turn", or baked by card data: the corpus half.
   Spec.it s "no card counts a cast limit from now outside a resolution" $ do

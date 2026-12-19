@@ -20,13 +20,13 @@ import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Gift as Gift
-import qualified Parun.Types.LifeGainCost as LifeGainCost
 import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
+import qualified Parun.Types.PlayersActCost as PlayersActCost
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
@@ -269,9 +269,10 @@ data CostComponent keyword
     -- secretly made for the object the cost is on; unpayable by anyone else,
     -- or where no secret choice was made.
     RevealSecretChoice
-  | -- | CR 119.3 as a cost / Wall of Shards, Reverent Silence: players other
-    -- than the payer gain life; CR 119.7 makes it unpayable toward one who can't.
-    PlayersGainLife LifeGainCost.LifeGainCost
+  | -- | CR 119.3 / 111.2 as a cost / Wall of Shards, Varchild's War-Riders:
+    -- players other than the payer gain life or create a token; CR 119.7 makes
+    -- a life gain unpayable toward one who can't.
+    PlayersAct PlayersActCost.PlayersActCost
   | -- | CR 106.3 as a cost / Braid of Fire: the paying player adds one mana of
     -- this type, which CR 605.5a leaves off the mana-ability road.
     AddMana ManaType.ManaType

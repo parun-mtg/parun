@@ -708,6 +708,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsPaired {} -> False
   Filter.Type.IsPairedWith {} -> False
   Filter.Type.BlockPartnerOfSource {} -> False
+  Filter.Type.BandmateOfSource {} -> False
   Filter.Type.HasDesignation {} -> False
   Filter.Type.HasCounters {} -> False
   Filter.Type.HasCountersOfAnyKind {} -> False
@@ -954,7 +955,7 @@ isTargetStrays value = case value of
         damaged = has "cardType" && has "matching"
         adding = any (\p -> nameOf p == Text.pack "type" && Pair.value p == Value.String (String.MkString (Text.pack "Add"))) pairs
         paid p =
-          elem (nameOf p) (fmap Text.pack ["additionalCosts", "additionalCostChoices"])
+          elem (nameOf p) (fmap Text.pack ["additionalCosts", "additionalCostChoices", "optionalCosts"])
             || (activated && nameOf p == Text.pack "cost")
             || (adding && nameOf p == Text.pack "value")
             || (damaged && nameOf p == Text.pack "matching")
@@ -3609,7 +3610,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     --
     -- Exactly, against the mana value: Chthonian Nightmare, Shelob, Dread
     -- Weaver, Ink-Eyes, Servant of Oni Avatar, Gelatinous Cube, Geth, Lord of the Vault, Likeness Looter, Lazav, the Multifarious, League Guildmage (a spell's), Linessa, Zephyr Mage (an activated ability's announced X), The Mycosynth Gardens, Rydia, Summoner of Mist, Tamiyo, Compleated Sage, Sorin, Vengeful Bloodlord (an activated ability's announced X), Synthetic Counted, Announced, Wide, Paired, Total and Divided
-    -- Verdict, Synthetic Wide Muster on a modal trigger, Spell Blast, Detonate, Disembowel, Kaervek's Purge, Deepfire Elemental, Hearth Kami and Plaguebearer (an activated ability's announced X), Molder, Lullmage's Domination, Entrancing Melody, Dominate and Stolen by the Fae in a slot, and Fear of Change and Ornate Imitations in a reference
+    -- Verdict, Synthetic Wide Muster on a modal trigger, Spell Blast, Detonate, Disembowel, Kaervek's Purge, Deepfire Elemental, Gorilla Shaman, Hearth Kami and Plaguebearer (an activated ability's announced X), Molder, Lullmage's Domination, Entrancing Melody, Dominate and Stolen by the Fae in a slot, and Fear of Change and Ornate Imitations in a reference
     -- pick, at the top level and
     -- inside a ForEachNumber body; Momir Vig, Simic Visionary Avatar and Sliver
     -- Queen Avatar in a copy's reference pick, whose bounds are the X paid and
@@ -3729,6 +3730,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Disembowel", 1),
         ("Kaervek's Purge", 1),
         ("Deepfire Elemental", 1),
+        ("Gorilla Shaman", 1),
         ("Hearth Kami", 1),
         ("Plaguebearer", 1),
         ("Molder", 1),
@@ -5170,6 +5172,36 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 ]
             }
     Spec.assertEqWith s "a planted atom in an affected set is seen" (outside (CardSpec.survey planted)) 1
+  -- CR 702.22c: the SOURCE's bandmates are filled where what it crewed is
+  -- (Projection.withCharacteristicsFrom); empty in the CR 613 layer fold and a
+  -- bare Filter.contextFor, so a card's affected set would be a silent False.
+  -- BlockPartnerOfSource needs no fence: its sourceBlocked half is only the
+  -- departed source's fallback, and the live half reads Context.source, which
+  -- every position fills (Alms Beast's affected set).
+  Spec.it s "CR 702.22c no card asks its source's bandmates outside the positions that fill them" $ do
+    let atoms = decodedAtoms "BandmateOfSource" (const True)
+        admitted c =
+          sum
+            (fmap (\(_, f) -> atoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed]) (CardSpec.surveyedFilters c)))
+        outside c = atoms (CardSpec.surveyedEncoding c) - admitted c
+        offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
+    Spec.assertEqWith s "the atom sits only where the source's bandmates are filled" (fmap (S.nameOf . Printing.card) offenders) []
+    engine <- S.printingOf s registry "Urza's Engine"
+    Spec.assertEqWith s "NOT vacuous: Urza's Engine's is accepted" (admitted (CardSpec.survey (S.combinedFace engine)), outside (CardSpec.survey (S.combinedFace engine))) (1, 0)
+    let planted =
+          (S.combinedFace engine)
+            { Face.staticAbilities =
+                [ StaticAbility.MkStaticAbility
+                    (Affected.Matching (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.BandmateOfSource]))
+                    Nothing
+                    Set.empty
+                    Nothing
+                    Nothing
+                    False
+                    (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
+                ]
+            }
+    Spec.assertEqWith s "a planted atom in an affected set is seen" (outside (CardSpec.survey planted)) 1
   -- Unprinted: a crewer naming a slot ("crewed by that creature"), which no
   -- context fills (Parun.Engine.Filter's CrewedThisTurn arm).
   Spec.it s "CR 702.122c no card names a slot as a crewer" $ do
@@ -5822,7 +5854,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 }
             ),
             ( "a Search filter",
-              base {Face.spell = spellOf [Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = buried, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.RevealThenHand, Search.counters = Map.empty, Search.under = Nothing, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.top = Nothing, Search.selection = CardSelection.ByChoice, Search.total = Nothing}] Map.empty}
+              base {Face.spell = spellOf [Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = buried, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.RevealThenHand, Search.counters = Map.empty, Search.under = Nothing, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.portion = Nothing, Search.selection = CardSelection.ByChoice, Search.total = Nothing}] Map.empty}
             ),
             ( "an ObjectRef.EachMatching set",
               base {Face.spell = spellOf [Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching buried) Regenerability.Regenerable Nothing Nothing Nothing)] Map.empty}
@@ -5963,7 +5995,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 }
             ),
             ( "CR 103.5b's pregame action",
-              base {Face.mulliganActions = [HandAction.MkHandAction Nothing [Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = buried, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.RevealThenHand, Search.counters = Map.empty, Search.under = Nothing, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.top = Nothing, Search.selection = CardSelection.ByChoice, Search.total = Nothing}]]}
+              base {Face.mulliganActions = [HandAction.MkHandAction Nothing [Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = buried, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.RevealThenHand, Search.counters = Map.empty, Search.under = Nothing, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.portion = Nothing, Search.selection = CardSelection.ByChoice, Search.total = Nothing}]]}
             )
           ]
         report (label, card) = (label, canHostSubjectOffends (CardSpec.survey card), canHostSubjectCounts (CardSpec.survey card))
@@ -6166,7 +6198,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- filter is matched in the resolution's own context
     -- (Parun.Engine.Resolve.Slots.effectContext), so the same buried atom that offends
     -- in every position above is accepted here.
-    let searched = base {Face.spell = spellOf [Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = buried, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.RevealThenHand, Search.counters = Map.empty, Search.under = Nothing, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.top = Nothing, Search.selection = CardSelection.ByChoice, Search.total = Nothing}] Map.empty}
+    let searched = base {Face.spell = spellOf [Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = buried, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.RevealThenHand, Search.counters = Map.empty, Search.under = Nothing, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.portion = Nothing, Search.selection = CardSelection.ByChoice, Search.total = Nothing}] Map.empty}
     Spec.assertEqWith
       s
       "a buried atom in a search's filter is accepted"
@@ -6205,7 +6237,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not atom]]
         spellOf effects slots =
           Mint.oneModeTargeting slots (Seq.fromList effects)
-        searchFor f = Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = f, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.Exile, Search.counters = Map.empty, Search.under = Nothing, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.top = Nothing, Search.selection = CardSelection.ByChoice, Search.total = Nothing}
+        searchFor f = Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = f, Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.Exile, Search.counters = Map.empty, Search.under = Nothing, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.portion = Nothing, Search.selection = CardSelection.ByChoice, Search.total = Nothing}
         planted =
           [ ( "CR 303.4a's enchant ability",
               base {Face.enchant = [TargetSlot.required Pool.Permanents (Just buried)]}

@@ -9,15 +9,20 @@ import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.Oracle.Face as Face
 import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.BlightCost as BlightCost
+import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.Color as Color
@@ -38,7 +43,7 @@ import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
-import qualified Parun.Types.LifeGainCost as LifeGainCost
+import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -47,14 +52,22 @@ import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.ObjectCount as ObjectCount
+import qualified Parun.Types.PlayerCostAction as PlayerCostAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.PlayersActCost as PlayersActCost
+import qualified Parun.Types.Power as Power
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Sacrifice as Sacrifice
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.Trait as Trait
+import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.VanillaCreatureToken as VanillaCreatureToken
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
 
@@ -218,8 +231,16 @@ component self named c =
           placed <- counted (word <> Text.pack " ") (toInteger n)
           onto <- some 1 permanent =<< Filter.phrase f named
           [Text.pack "Put " <> placed <> Text.pack " on " <> onto]
-        CostComponent.PlayersGainLife (LifeGainCost.MkLifeGainCost n _ GroupQuantifier.EachMember) -> [Text.pack ("Each other player gains " <> show n <> " life")]
-        CostComponent.PlayersGainLife (LifeGainCost.MkLifeGainCost n _ _) -> [Text.pack ("An opponent gains " <> show n <> " life")]
+        CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.GainLife n) _ GroupQuantifier.EachMember) -> [Text.pack ("Each other player gains " <> show n <> " life")]
+        CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.GainLife n) _ _) -> [Text.pack ("An opponent gains " <> show n <> " life")]
+        CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.CreateToken token) _ _) -> do
+          let colors = Set.toList (VanillaCreatureToken.colors token)
+              typeLine = TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) (VanillaCreatureToken.subtypes token)
+              stat n = Quantity.Literal (toInteger n)
+              name = CardName.MkCardName (Text.unwords (fmap Subtype.subtypeWord (VanillaCreatureToken.subtypes token) <> [Text.pack "Token"]))
+              face = Face.bare name Nothing Nothing (Set.fromList colors) typeLine (Just (Power.MkPower (stat (VanillaCreatureToken.power token)))) (Just (Toughness.MkToughness (stat (VanillaCreatureToken.toughness token)))) Map.empty
+          (one, _) <- Face.token (const []) Card.MkCard {Card.layout = Layout.Normal, Card.synthetic = False, Card.faces = pure face}
+          [Text.pack "Have an opponent create " <> Prose.article one <> Text.pack " " <> one]
         CostComponent.AddMana t -> [Text.pack "Add " <> braced (manaType t)]
         CostComponent.GainControl f -> fmap (Text.pack "Gain control of " <>) (some 1 permanent =<< Filter.phrase f named)
         CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer kind n) ->

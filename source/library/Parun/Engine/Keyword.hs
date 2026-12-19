@@ -210,6 +210,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.Parity as Parity
@@ -294,6 +295,7 @@ import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Uses as Uses
+import qualified Parun.Types.VanillaCreatureToken as VanillaCreatureToken
 import qualified Parun.Types.Ward as Ward
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WhileLimit as WhileLimit
@@ -1857,7 +1859,7 @@ cycling cost searchFor =
                 Search.differentIn = Set.empty,
                 Search.exactly = False,
                 Search.andOr = False,
-                Search.top = Nothing,
+                Search.portion = Nothing,
                 Search.selection = CardSelection.ByChoice,
                 Search.total = Nothing
               }
@@ -2059,7 +2061,7 @@ searchForSameManaValue cost filter_ destination =
               Search.differentIn = Set.empty,
               Search.exactly = False,
               Search.andOr = False,
-              Search.top = Nothing,
+              Search.portion = Nothing,
               Search.selection = CardSelection.ByChoice,
               Search.total = Nothing
             }
@@ -4229,7 +4231,7 @@ disguiseCosts keywords =
    in Set.toAscList (Set.fromList (Maybe.mapMaybe costOf (Set.toAscList keywords)))
 
 -- CR 601.2b: the OPTIONAL additional cost this keyword ability lets its spell's
--- controller pay as they cast it, paired with how many times its rule lets ONE
+-- controller pay as they cast it, its limit how many times its rule lets ONE
 -- instance be paid (paymentLimit counts the instances) -- Just 1 for kicker (CR
 -- 702.33a), offspring (CR 702.175a), casualty (CR 702.153a), bargain (CR
 -- 702.166a) and teamwork (CR 702.194a), Nothing for
@@ -4245,30 +4247,30 @@ disguiseCosts keywords =
 --
 -- A wildcard rather than an exhaustive case, entwineCosts' reason: this asks
 -- about named constructors rather than classifying every keyword.
-optionalCost :: Keyword.Keyword -> Maybe (Cost.Cost Keyword.Keyword, Maybe Natural.Type.Natural)
+optionalCost :: Keyword.Keyword -> Maybe OptionalCost.OptionalCost
 optionalCost keyword = case keyword of
-  Keyword.Kicker cost -> Just (cost, Just 1)
-  Keyword.Multikicker cost -> Just (cost, Nothing)
+  Keyword.Kicker cost -> Just (OptionalCost.MkOptionalCost cost (Just 1))
+  Keyword.Multikicker cost -> Just (OptionalCost.MkOptionalCost cost Nothing)
   -- CR 702.33h: "means Kicker [cost]", so payable once.
-  Keyword.StickerKicker cost -> Just (cost, Just 1)
-  Keyword.Squad cost -> Just (cost, Nothing)
-  Keyword.Offspring cost -> Just (cost, Just 1)
+  Keyword.StickerKicker cost -> Just (OptionalCost.MkOptionalCost cost (Just 1))
+  Keyword.Squad cost -> Just (OptionalCost.MkOptionalCost cost Nothing)
+  Keyword.Offspring cost -> Just (OptionalCost.MkOptionalCost cost (Just 1))
   -- Minted rather than printed, bargain's and conspire's reason: rule 702.174a
   -- writes this cost's every word in the rulebook and the card prints only the
   -- [something].
-  Keyword.Gift something -> Just (giftCost something, Just 1)
-  Keyword.Replicate cost -> Just (cost, Nothing)
+  Keyword.Gift something -> Just (OptionalCost.MkOptionalCost (giftCost something) (Just 1))
+  Keyword.Replicate cost -> Just (OptionalCost.MkOptionalCost cost Nothing)
   -- The one arm whose cost is MINTED rather than printed: rule 702.153a writes
   -- the sacrifice out in the rulebook and the card prints only the N.
-  Keyword.Casualty casualty -> Just (casualtyCost (Casualty.amount casualty), Just 1)
+  Keyword.Casualty casualty -> Just (OptionalCost.MkOptionalCost (casualtyCost (Casualty.amount casualty)) (Just 1))
   -- Minted rather than printed too: rules 702.166a and 702.194a write out what
   -- is sacrificed and what is tapped, and the card prints bargain bare and
   -- teamwork with its N alone.
-  Keyword.Bargain -> Just (bargainCost, Just 1)
-  Keyword.Teamwork n -> Just (teamworkCost n, Just 1)
+  Keyword.Bargain -> Just (OptionalCost.MkOptionalCost bargainCost (Just 1))
+  Keyword.Teamwork n -> Just (OptionalCost.MkOptionalCost (teamworkCost n) (Just 1))
   -- Minted rather than printed, the two arms above's reason: rule 702.78a writes
   -- out what is tapped and the card prints conspire bare.
-  Keyword.Conspire -> Just (conspireCost, Just 1)
+  Keyword.Conspire -> Just (OptionalCost.MkOptionalCost conspireCost (Just 1))
   _ -> Nothing
 
 -- CR 601.2b / 118.8a: how many times a spell holding `count` instances of this
@@ -4290,7 +4292,7 @@ optionalCost keyword = case keyword of
 -- `(gains?|ha(ve|s)) (kicker|bargain)`, no hit; a card granting a spell kicker
 -- [cost] or bargain would refute it.
 paymentLimit :: Natural.Type.Natural -> Keyword.Keyword -> Maybe Natural.Type.Natural
-paymentLimit count keyword = fmap (* count) (snd =<< optionalCost keyword)
+paymentLimit count keyword = fmap (* count) (OptionalCost.limit =<< optionalCost keyword)
 
 -- CR 702.56b / 702.157b / 702.174a: is each instance of this optional cost
 -- asked about, and its payment recorded, as the instance
@@ -7461,6 +7463,7 @@ spiritToken =
               Face.copyability = Copyability.Copyable,
               Face.additionalCosts = [],
               Face.additionalCostChoices = [],
+              Face.optionalCosts = [],
               Face.modeCosts = Map.empty,
               Face.modeChooser = PlayerRelation.You,
               Face.maximumX = [],
@@ -7715,6 +7718,7 @@ servoToken =
               Face.copyability = Copyability.Copyable,
               Face.additionalCosts = [],
               Face.additionalCostChoices = [],
+              Face.optionalCosts = [],
               Face.modeCosts = Map.empty,
               Face.modeChooser = PlayerRelation.You,
               Face.maximumX = [],
@@ -7813,6 +7817,17 @@ heroToken = creatureToken (Text.pack "Hero Token") [Subtype.Hero] Set.empty 1 1
 creatureToken :: Text.Text -> [Subtype.Subtype] -> Set.Set Color.Color -> Integer -> Integer -> Card.Card
 creatureToken name subtypes colors power toughness =
   tokenCard name (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) subtypes) colors (Just (power, toughness)) []
+
+-- | A card data VanillaCreatureToken as the token card it describes, named for
+-- its subtypes plus "Token" (CR 111.4).
+vanillaCreatureToken :: VanillaCreatureToken.VanillaCreatureToken -> Card.Card
+vanillaCreatureToken token =
+  creatureToken
+    (Text.unwords (fmap Subtype.subtypeWord (VanillaCreatureToken.subtypes token) <> [Text.pack "Token"]))
+    (VanillaCreatureToken.subtypes token)
+    (VanillaCreatureToken.colors token)
+    (toInteger (VanillaCreatureToken.power token))
+    (toInteger (VanillaCreatureToken.toughness token))
 
 -- | CR 111.10b's Food: a colorless Food artifact token with "{2}, {T}, Sacrifice
 -- this token: You gain 3 life."
@@ -7923,6 +7938,7 @@ tokenCard name typeLine colors stats abilities =
               Face.copyability = Copyability.Copyable,
               Face.additionalCosts = [],
               Face.additionalCostChoices = [],
+              Face.optionalCosts = [],
               Face.modeCosts = Map.empty,
               Face.modeChooser = PlayerRelation.You,
               Face.maximumX = [],
@@ -8140,7 +8156,7 @@ partnerWith name =
               Search.differentIn = Set.empty,
               Search.exactly = False,
               Search.andOr = False,
-              Search.top = Nothing,
+              Search.portion = Nothing,
               Search.selection = CardSelection.ByChoice,
               Search.total = Nothing
             }

@@ -21,13 +21,13 @@ import qualified Parun.Codec.ExilePermanents as ExilePermanents
 import qualified Parun.Codec.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Gift as Gift
-import qualified Parun.Codec.LifeGainCost as LifeGainCost
 import qualified Parun.Codec.ManaCostSource as ManaCostSource
 import qualified Parun.Codec.ManaType as ManaType
 import qualified Parun.Codec.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Codec.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Codec.MoveThisFrom as MoveThisFrom
 import qualified Parun.Codec.MoveTopOfLibrary as MoveTopOfLibrary
+import qualified Parun.Codec.PlayersActCost as PlayersActCost
 import qualified Parun.Codec.ReturnPermanents as ReturnPermanents
 import qualified Parun.Codec.Sacrifice as Sacrifice
 import qualified Parun.Codec.TapForTotalPower as TapForTotalPower
@@ -95,7 +95,7 @@ codec keywordCodec =
         { Arm.projectValue = \x -> case x of CostComponent.Forage _ -> Just Nothing; _ -> Nothing
         },
       Arm.nullary "FlipCoin" CostComponent.FlipCoin,
-      Arm.payload "PlayersGainLife" LifeGainCost.codec CostComponent.PlayersGainLife (\x -> case x of CostComponent.PlayersGainLife y -> Just y; _ -> Nothing),
+      Arm.payload "PlayersAct" PlayersActCost.codec CostComponent.PlayersAct (\x -> case x of CostComponent.PlayersAct y -> Just y; _ -> Nothing),
       Arm.payload "AddMana" ManaType.codec CostComponent.AddMana (\x -> case x of CostComponent.AddMana y -> Just y; _ -> Nothing),
       Arm.payload "GainControl" (Filter.codec keywordCodec) CostComponent.GainControl (\x -> case x of CostComponent.GainControl y -> Just y; _ -> Nothing),
       Arm.payload "MoveThisFrom" MoveThisFrom.codec CostComponent.MoveThisFrom (\x -> case x of CostComponent.MoveThisFrom y -> Just y; _ -> Nothing),
@@ -152,7 +152,7 @@ tagOf x = case x of
   CostComponent.Blight {} -> "Blight"
   CostComponent.Forage {} -> "Forage"
   CostComponent.FlipCoin {} -> "FlipCoin"
-  CostComponent.PlayersGainLife {} -> "PlayersGainLife"
+  CostComponent.PlayersAct {} -> "PlayersAct"
   CostComponent.AddMana {} -> "AddMana"
   CostComponent.GainControl {} -> "GainControl"
   CostComponent.MoveThisFrom {} -> "MoveThisFrom"
@@ -192,9 +192,9 @@ chosenQuality keywordCodec =
 -- Event Horizon). A colour or card type would need
 -- Parun.Engine.Resolve.Common.acquireChoices to carry it onto a spell that
 -- becomes a copy (CR 707.2), a random number Parun.Engine.Cost.paidInSecondPass
--- to pay it last (CR 601.2h), a subtype from a list a subtype of a cost for
--- Parun.Engine.Children to rewrite, and an exiled card a pile for
--- Parun.Engine.Cost to read.
+-- to pay it last (CR 601.2h), a subtype from a list
+-- Parun.Engine.Children.costComponentChildren to pass it costSubtype, and an
+-- exiled card a pile for Parun.Engine.Cost to read.
 unprintedAsCost :: ChosenQuality.Type.ChosenQuality keyword -> Either Text.Text (ChosenQuality.Type.ChosenQuality keyword)
 unprintedAsCost quality = case quality of
   ChosenQuality.Type.Subtype _ _ _ [] Nothing -> Right quality

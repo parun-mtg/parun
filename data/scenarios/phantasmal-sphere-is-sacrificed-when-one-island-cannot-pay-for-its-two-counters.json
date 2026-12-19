@@ -1,0 +1,70 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Phantasmal Sphere",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ],
+            "label": "sphere"
+          },
+          {
+            "card": "Island",
+            "label": "i1"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "Upkeep"
+  },
+  "description": "CR 118.12 Phantasmal Sphere's payment is {1} for each counter, counted after the new one: two counters cost {2}, which one Island cannot pay",
+  "final": [
+    {
+      "Count": {
+        "card": "Phantasmal Sphere",
+        "count": 0,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "Orb Token",
+        "power": 2,
+        "toughness": 2
+      }
+    }
+  ],
+  "note": "Alice has one counter and one Island: the new counter makes two, {2} is unaffordable, and the Sphere is sacrificed with no prompt (a flat {1} would have been offered and paid). Bob creates the 2/2 Orb.",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}

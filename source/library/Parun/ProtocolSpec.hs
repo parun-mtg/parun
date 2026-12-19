@@ -122,6 +122,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.PayOffer as PayOffer
@@ -526,10 +527,10 @@ spec s registry = Spec.describe s "Protocol" $ do
         kicker = Keyword.Kicker (Cost.Type.MkCost Nothing [])
         adjust = Prompt.AdjustDieRoll alice S.alice (4 :| [-1]) 2 Nothing
         options = maybe (Left (Text.pack "no options")) Right (field "options" (PromptOffer.offerOf Protocol.namer gs adjust) >>= arrayOf) >>= traverse (Protocol.decodeAnswer adjust)
-    Spec.assertEqWith s "CR 601.2b a kicker from none to its limit" (bounds (Prompt.ChooseKicker alice S.alice o7 kicker Nothing (Just 1))) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Just (R.Number 1)]
-    Spec.assertEqWith s "CR 702.33c and with no greatest for any number of times" (bounds (Prompt.ChooseKicker alice S.alice o7 kicker Nothing Nothing)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Nothing]
-    Spec.assertEqWith s "beside the keyword paid" (field "keyword" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseKicker alice S.alice o7 kicker Nothing Nothing))) (Just (Reply.encode (Reply.viaCodec Codec.Keyword.codec) Protocol.namer kicker))
-    Spec.assertEqWith s "and a count reads back as the decision" (Protocol.decodeAnswer (Prompt.ChooseKicker alice S.alice o7 kicker Nothing Nothing) (R.Number 3)) (Right (KickerDecision.Pays 3))
+    Spec.assertEqWith s "CR 601.2b a kicker from none to its limit" (bounds (Prompt.ChooseKicker alice S.alice o7 (OptionalCostSource.OfKeyword kicker) Nothing (Just 1))) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Just (R.Number 1)]
+    Spec.assertEqWith s "CR 702.33c and with no greatest for any number of times" (bounds (Prompt.ChooseKicker alice S.alice o7 (OptionalCostSource.OfKeyword kicker) Nothing Nothing)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Nothing]
+    Spec.assertEqWith s "beside the keyword paid" (field "keyword" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseKicker alice S.alice o7 (OptionalCostSource.OfKeyword kicker) Nothing Nothing))) (Just (Reply.encode (Reply.viaCodec Codec.Keyword.codec) Protocol.namer kicker))
+    Spec.assertEqWith s "and a count reads back as the decision" (Protocol.decodeAnswer (Prompt.ChooseKicker alice S.alice o7 (OptionalCostSource.OfKeyword kicker) Nothing Nothing) (R.Number 3)) (Right (KickerDecision.Pays 3))
     Spec.assertEqWith s "CR 702.132a an assist from none to the pool's most" (bounds (Prompt.ChooseAssistAmount alice S.alice o7 3)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Just (R.Number 3)]
     Spec.assertEqWith s "CR 107.14 energy from none to the player's" (bounds (Prompt.ChoosePaidEnergy alice S.alice o7 5)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Just (R.Number 5)]
     Spec.assertEqWith s "CR 715.3b a chapter from one to the final" (bounds (Prompt.ChooseReadAheadChapter alice S.alice o7 3)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 1), Just (R.Number 3)]

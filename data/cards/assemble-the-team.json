@@ -37,6 +37,41 @@
                         "type": "Relative",
                         "value": "You"
                       },
+                      "portion": {
+                        "type": "Top",
+                        "value": {
+                          "type": "Quotient",
+                          "value": {
+                            "divisor": {
+                              "type": "Literal",
+                              "value": 3
+                            },
+                            "quantity": {
+                              "type": "Count",
+                              "value": {
+                                "aggregation": {
+                                  "type": "Members"
+                                },
+                                "filter": {
+                                  "type": "And",
+                                  "value": []
+                                },
+                                "scope": {
+                                  "type": "InZone",
+                                  "value": {
+                                    "player": {
+                                      "type": "Relative",
+                                      "value": "You"
+                                    },
+                                    "zone": "Library"
+                                  }
+                                }
+                              }
+                            },
+                            "rounding": "Up"
+                          }
+                        }
+                      },
                       "quantity": {
                         "type": "Literal",
                         "value": 1
@@ -44,38 +79,6 @@
                       "searcher": {
                         "type": "Relative",
                         "value": "You"
-                      },
-                      "top": {
-                        "type": "Quotient",
-                        "value": {
-                          "divisor": {
-                            "type": "Literal",
-                            "value": 3
-                          },
-                          "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Members"
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": []
-                              },
-                              "scope": {
-                                "type": "InZone",
-                                "value": {
-                                  "player": {
-                                    "type": "Relative",
-                                    "value": "You"
-                                  },
-                                  "zone": "Library"
-                                }
-                              }
-                            }
-                          },
-                          "rounding": "Up"
-                        }
                       }
                     }
                   }

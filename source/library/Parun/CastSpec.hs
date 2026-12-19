@@ -75,6 +75,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Placement as Placement
@@ -751,7 +752,7 @@ kicksBlue = kicksMatching blueKicker
 kicksMatching :: Cost.Type.Cost Keyword.Keyword -> Prompt.Prompt r -> r
 kicksMatching wanted p = case p of
   Prompt.ChooseKicker _ _ _ keyword _ _ ->
-    KickerDecision.Pays (if keyword == Keyword.Kicker wanted then 1 else 0)
+    KickerDecision.Pays (if keyword == OptionalCostSource.OfKeyword (Keyword.Kicker wanted) then 1 else 0)
   -- One legal target per slot, FILTERED out of the offered set rather than built
   -- by hand, so CR 608.2b sees the recipient the prompt offered.
   Prompt.ChooseTargets _ _ _ sets -> Map.map (Set.take 1 . snd) sets

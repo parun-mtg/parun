@@ -732,6 +732,9 @@ data Filter keyword
     -- creature it's blocking" (Attacker), Knight of Dusk's "target creature
     -- blocking this creature" (Blocker).
     BlockPartnerOfSource BlockRole.BlockRole
+  | -- | CR 702.22c: the candidate is in an attacking band with the evaluation's
+    -- SOURCE: Urza's Engine's "attacking creatures banded with this creature".
+    BandmateOfSource
   | -- | Does the CANDIDATE have this designation? Aragorn, Hornburg Hero's
     -- "renowned creature you control" and Rune-Brand Juggler's "suspected
     -- creature". Not Parun.Types.Quantity.HasDesignation, which asks the same

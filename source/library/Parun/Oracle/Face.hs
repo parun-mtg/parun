@@ -133,6 +133,7 @@ bare n t c i l p x k =
       Face.copyability = Copyability.Copyable,
       Face.additionalCosts = [],
       Face.additionalCostChoices = [],
+      Face.optionalCosts = [],
       Face.modeCosts = Map.empty,
       Face.modeChooser = PlayerRelation.You,
       Face.maximumX = [],

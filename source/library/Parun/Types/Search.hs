@@ -14,6 +14,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SearchDestination as SearchDestination
+import qualified Parun.Types.SearchPortion as SearchPortion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.Zone as Zone
@@ -179,15 +180,12 @@ data Search = MkSearch
     -- Vendetta's "graveyard, hand, and library", which looks through every one
     -- (CR 701.23a).
     andOr :: Bool,
-    -- | How many of the library's top cards the instruction looks through in
-    -- place of the whole (CR 701.23a) -- Assemble the Team's "the top third of
-    -- your library, rounded up" -- or 'Nothing' for a search of all of it.
-    --
-    -- A Quantity rather than a fraction: the card's own sentence is a count of
-    -- the library divided and rounded (CR 107.1a), which Parun.Types.Quotient
-    -- already says. Only the library is narrowed, as
+    -- | The cards of the library the instruction looks through in place of
+    -- the whole (CR 701.23a) -- Assemble the Team's "the top third of your
+    -- library, rounded up", Phyrexian Portal's "the other pile" -- or
+    -- 'Nothing' for a search of all of it. Only the library is narrowed, as
     -- Parun.Types.PlayerEffect.SearchesTopOfLibraries narrows it from outside.
-    top :: Maybe Quantity.Quantity,
+    portion :: Maybe SearchPortion.SearchPortion,
     -- | Who picks the found cards among the matches: the searcher, or chance,
     -- for Enigma Sphinx Avatar's "a colored artifact card chosen at random",
     -- still a search (CR 701.23a), so what replaces or forbids one (Aven

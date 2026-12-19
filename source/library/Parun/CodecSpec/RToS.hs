@@ -78,6 +78,7 @@ import qualified Parun.Codec.ScenarioSpec
 import qualified Parun.Codec.SchemaSpec
 import qualified Parun.Codec.ScopeSpec
 import qualified Parun.Codec.SearchDestinationSpec
+import qualified Parun.Codec.SearchPortionSpec
 import qualified Parun.Codec.SearchSpec
 import qualified Parun.Codec.SeatSpec
 import qualified Parun.Codec.SeatViewSpec
@@ -213,6 +214,7 @@ spec s = do
   Parun.Codec.SchemaSpec.spec s
   Parun.Codec.ScopeSpec.spec s
   Parun.Codec.SearchDestinationSpec.spec s
+  Parun.Codec.SearchPortionSpec.spec s
   Parun.Codec.SearchSpec.spec s
   Parun.Codec.SeatSpec.spec s
   Parun.Codec.SetBasePowerToughnessSpec.spec s

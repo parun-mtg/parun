@@ -48,7 +48,6 @@ import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
-import qualified Parun.Types.LifeGainCost as LifeGainCost
 import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
@@ -56,9 +55,11 @@ import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ObjectCount as ObjectCount
+import qualified Parun.Types.PlayerCostAction as PlayerCostAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.PlayersActCost as PlayersActCost
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Sacrifice as Sacrifice
@@ -69,6 +70,7 @@ import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
+import qualified Parun.Types.VanillaCreatureToken as VanillaCreatureToken
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
 
@@ -320,24 +322,38 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       CostComponent.FlipCoin
       " {\"type\":\"FlipCoin\"} "
   -- Wall of Shards' "An opponent gains 1 life".
-  Spec.it s "PlayersGainLife" $
+  Spec.it s "PlayersAct" $
     Common.assertCodec
       s
       codec
-      (CostComponent.PlayersGainLife (LifeGainCost.MkLifeGainCost 1 PlayerRelation.Opponent GroupQuantifier.AnyMember))
-      " {\"type\":\"PlayersGainLife\",\"value\":{\"amount\":1,\"gainers\":\"Opponent\",\"quantifier\":\"AnyMember\"}} "
+      (CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.GainLife 1) PlayerRelation.Opponent GroupQuantifier.AnyMember))
+      " {\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"GainLife\",\"value\":1},\"players\":\"Opponent\",\"quantifier\":\"AnyMember\"}} "
   -- Reverent Silence's "have each other player gain 6 life".
-  Spec.it s "PlayersGainLife for each other player" $
+  Spec.it s "PlayersAct for each other player" $
     Common.assertCodec
       s
       codec
-      (CostComponent.PlayersGainLife (LifeGainCost.MkLifeGainCost 6 PlayerRelation.AnotherPlayer GroupQuantifier.EachMember))
-      " {\"type\":\"PlayersGainLife\",\"value\":{\"amount\":6,\"gainers\":\"AnotherPlayer\",\"quantifier\":\"EachMember\"}} "
+      (CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.GainLife 6) PlayerRelation.AnotherPlayer GroupQuantifier.EachMember))
+      " {\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"GainLife\",\"value\":6},\"players\":\"AnotherPlayer\",\"quantifier\":\"EachMember\"}} "
+  -- Varchild's War-Riders' "Have an opponent create a 1/1 red Survivor
+  -- creature token".
+  Spec.it s "PlayersAct creating a token" $
+    Common.assertCodec
+      s
+      codec
+      (CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.CreateToken (VanillaCreatureToken.MkVanillaCreatureToken (Set.singleton Color.Red) [Subtype.Survivor] 1 1)) PlayerRelation.Opponent GroupQuantifier.AnyMember))
+      " {\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"CreateToken\",\"value\":{\"colors\":[\"Red\"],\"subtypes\":[\"Survivor\"],\"power\":1,\"toughness\":1}},\"players\":\"Opponent\",\"quantifier\":\"AnyMember\"}} "
   -- Unprinted: each opponent gaining life as a cost, so refused.
-  Spec.it s "PlayersGainLife rejects each opponent" $
+  Spec.it s "PlayersAct rejects each opponent" $
     Spec.assertBool
       s
-      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"type\":\"PlayersGainLife\",\"value\":{\"amount\":1,\"gainers\":\"Opponent\",\"quantifier\":\"EachMember\"}}")))
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"GainLife\",\"value\":1},\"players\":\"Opponent\",\"quantifier\":\"EachMember\"}}")))
+      "expected a decode failure"
+  -- Unprinted: each other player creating a token as a cost, so refused.
+  Spec.it s "PlayersAct rejects each other player creating a token" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"CreateToken\",\"value\":{\"subtypes\":[\"Survivor\"],\"power\":1,\"toughness\":1}},\"players\":\"AnotherPlayer\",\"quantifier\":\"EachMember\"}}")))
       "expected a decode failure"
   -- Braid of Fire's "Add {R}".
   Spec.it s "AddMana" $

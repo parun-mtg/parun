@@ -1,0 +1,65 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Soldevi Excavations",
+            "label": "excavations"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Merfolk Looter",
+            "label": "leak"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.1 Soldevi Excavations adds {C}{U}, enough alone for Merfolk Looter's {1}{U}",
+  "final": [
+    {
+      "Count": {
+        "card": "Merfolk Looter",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Tapped": {
+        "object": "Soldevi Excavations",
+        "tapped": true
+      }
+    }
+  ],
+  "note": "Excavations is placed on the battlefield (no entry), and its mana alone pays for a {1}{U} spell: the {C} pays the generic part and the {U} the blue.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$excavations"
+          ],
+          "object": "$leak"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

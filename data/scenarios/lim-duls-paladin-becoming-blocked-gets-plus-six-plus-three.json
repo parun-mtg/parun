@@ -1,0 +1,136 @@
+{
+ "description": "CR 509.1h / 603.2: Lim-Dul's Paladin becoming blocked gets +6/+3 (a 6/6 trampler), and tramples over the Grizzly Bears for 4",
+ "note": "Unblocked it would be 0/3 and lose bob 4 life instead; blocked, bob loses 6 - 2 = 4 through trample, and the Paladin's unblocked ability does not fire.",
+ "board": {
+  "active": "alice",
+  "step": "DeclareAttackers",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Lim-Dûl's Paladin",
+      "label": "p",
+      "ready": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "gb"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$p"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "bob",
+   "do": {
+    "Block": {
+     "$gb": [
+      "$p"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$p",
+     "power": 6,
+     "toughness": 6
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "AssignCombatDamage",
+     "with": [
+      [
+       [
+        "Creature",
+        "$gb"
+       ],
+       2
+      ],
+      [
+       [
+        "Player",
+        "bob"
+       ],
+       4
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "CombatDamage",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 16
+    }
+   }
+  }
+ ]
+}

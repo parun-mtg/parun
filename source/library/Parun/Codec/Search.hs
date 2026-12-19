@@ -17,6 +17,7 @@ import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.SearchDestination as SearchDestination
+import qualified Parun.Codec.SearchPortion as SearchPortion
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.Codec.TotalCap as TotalCap
 import qualified Parun.Codec.WithCounters as WithCounters
@@ -91,7 +92,7 @@ codec = Fields.objectWith (randomFindIsPrinted Monad.>=> totalIsPrinted Monad.>=
   exactly <- Fields.defaulted "exactly" False Common.boolean Search.exactly
   -- Defaulted: an absent key is a search of the whole library, which is
   -- nearly every card file.
-  top <- Fields.defaulted "top" Nothing (Common.maybe Quantity.codec) Search.top
+  portion <- Fields.defaulted "portion" Nothing (Common.maybe SearchPortion.codec) Search.portion
   -- Defaulted: an absent key is a search whose searcher chooses the find,
   -- which is every card file but one.
   selection <- Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec Search.selection
@@ -118,7 +119,7 @@ codec = Fields.objectWith (randomFindIsPrinted Monad.>=> totalIsPrinted Monad.>=
         Search.differentIn = differentIn,
         Search.exactly = exactly,
         Search.andOr = andOr,
-        Search.top = top,
+        Search.portion = portion,
         Search.selection = selection,
         Search.total = total
       }

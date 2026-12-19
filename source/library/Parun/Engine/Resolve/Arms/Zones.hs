@@ -824,11 +824,14 @@ putSticker resolving source controller legal chosen (PutSticker.MkPutSticker pla
 -- PlayerRef naming a player twice still shuffles their library once, and the
 -- ORDER of the Prompt.Shuffle calls is a fact about the rules rather than about
 -- PlayerId's Ord.
-shuffle :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerRef.PlayerRef -> Game.Type.Game ()
-shuffle resolving source controller legal ref = do
+--
+-- `leftOut` stays out of the shuffle (Event.shuffleLibraryExcept): empty for
+-- Effect.Shuffle, the cards an Arrange then moves for its shuffleFirst.
+shuffle :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerRef.PlayerRef -> Game.Type.Game ()
+shuffle leftOut resolving source controller legal ref = do
   gs <- State.get
   let named = Set.fromList (Slots.playerRefPlayers legal resolving source controller gs ref)
-  Monad.forM_ (filter (\x -> Set.member x named) (Game.apnapOrder gs)) Event.shuffleLibrary
+  Monad.forM_ (filter (\x -> Set.member x named) (Game.apnapOrder gs)) (Event.shuffleLibraryExcept leftOut)
 
 offerCastArm :: (Game.Type.Game Result.Result -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferCast.OfferCast -> Game.Type.Game ()
 offerCastArm offerCast runSubgame resolving source controller legal chosen (OfferCast.MkOfferCast ref outsideTheGame caster optionality verb offer repetition copied controlWhileResolving slot) = do
@@ -1874,7 +1877,7 @@ guess resolving source controller legal chosen (Guess.MkGuess subject over slot 
        in State.modify' (\gs -> gs {GameState.objects = Map.adjust clear resolving (Map.adjust clear source (GameState.objects gs))})
 
 arrange :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Arrange.Arrange -> Game.Type.Game ()
-arrange resolving source controller legal chosen (Arrange.MkArrange ref chooser end slot selection) = do
+arrange resolving source controller legal chosen (Arrange.MkArrange ref chooser end slot selection shuffler) = do
   -- CR 608.2c / 608.2d: the instruction's player states the order, not the
   -- pile's owner -- Cruel Fate's caster orders an opponent's cards. A
   -- chooser naming nobody leaves the cards where they are (CR 101.3). A random
@@ -1886,6 +1889,11 @@ arrange resolving source controller legal chosen (Arrange.MkArrange ref chooser 
   -- Ponder is the slot the look bound one clause earlier; Interplanar Tunnel's
   -- "a plane card from among them" is the CR 608.2d question askingObjects asks.
   named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
+  -- Lim-Dûl's Vault's "then shuffle and put ... on top": the rest of the
+  -- library is shuffled around the named cards, which are not reordered and
+  -- so stay the objects the slot names (CR 701.20d / 701.20e). Proved by the
+  -- Lim-Dûl's Vault scenarios.
+  Foldable.for_ shuffler (shuffle (Set.fromList named) resolving source controller legal)
   gs <- State.get
   -- CR 400.3 makes every library its owner's, so the owner is the seat whose
   -- library is rewritten; a side deck's is the seat holding it.
