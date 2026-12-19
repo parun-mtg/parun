@@ -3185,6 +3185,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Search the City", 2), -- its intervening "if"'s Count filter and its choice's filter
         ("Guardian Project", 2), -- its intervening "if"'s two Count filters
         ("Jester's Scepter", 1), -- its counter clause's "if"'s Count filter
+        ("Bazaar of Wonders", 2), -- its two counter clauses' "if"'s Count filters, against its trigger's spell
         ("Deadly Cover-Up", 1), -- its search's filter, against its exiled card
         ("Pick the Brain", 1), -- its search's filter, against its exiled card
         ("The Apprentice's Folly", 2), -- its chapters' target slots, negated, at AnyPermanent
@@ -3608,7 +3609,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     --
     -- Exactly, against the mana value: Chthonian Nightmare, Shelob, Dread
     -- Weaver, Ink-Eyes, Servant of Oni Avatar, Gelatinous Cube, Geth, Lord of the Vault, Likeness Looter, Lazav, the Multifarious, League Guildmage (a spell's), Linessa, Zephyr Mage (an activated ability's announced X), The Mycosynth Gardens, Rydia, Summoner of Mist, Tamiyo, Compleated Sage, Sorin, Vengeful Bloodlord (an activated ability's announced X), Synthetic Counted, Announced, Wide, Paired, Total and Divided
-    -- Verdict, Synthetic Wide Muster on a modal trigger, Spell Blast, Detonate, Disembowel, Deepfire Elemental, Hearth Kami and Plaguebearer (an activated ability's announced X), Molder, Lullmage's Domination, Entrancing Melody, Dominate and Stolen by the Fae in a slot, and Fear of Change and Ornate Imitations in a reference
+    -- Verdict, Synthetic Wide Muster on a modal trigger, Spell Blast, Detonate, Disembowel, Kaervek's Purge, Deepfire Elemental, Hearth Kami and Plaguebearer (an activated ability's announced X), Molder, Lullmage's Domination, Entrancing Melody, Dominate and Stolen by the Fae in a slot, and Fear of Change and Ornate Imitations in a reference
     -- pick, at the top level and
     -- inside a ForEachNumber body; Momir Vig, Simic Visionary Avatar and Sliver
     -- Queen Avatar in a copy's reference pick, whose bounds are the X paid and
@@ -3726,6 +3727,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Spell Blast", 1),
         ("Detonate", 1),
         ("Disembowel", 1),
+        ("Kaervek's Purge", 1),
         ("Deepfire Elemental", 1),
         ("Hearth Kami", 1),
         ("Plaguebearer", 1),

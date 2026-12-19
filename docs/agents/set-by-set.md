@@ -212,7 +212,7 @@ same runner when a test must drive one engine entry point or assert what no
 Keep a test-local answerer when the prompt protocol is the subject, when
 identical prompts need different answers, or when the harness would hide what
 the test proves. The harness has no vocabulary for `Prompt.OrderTriggers`,
-`ChooseMutateSide` or `ChooseTapsForTotalPower`; use `S.runPure` with a local
+`ChooseMutateSide` or `ChooseForTotalPower`; use `S.runPure` with a local
 answerer (`Parun.AuraSpec`'s bestow group) and say so. A spec matching on
 `Prompt` needs `GADTs`, hence `MonoLocalBinds`: give a local polymorphic `let`
 a signature. A hand-built combat board needs `S.combatBoardOf`, or

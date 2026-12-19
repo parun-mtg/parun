@@ -56,6 +56,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TextWord as TextWord.Type
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.WordFamily as WordFamily
 import qualified Parun.Types.XDecision as XDecision
 
@@ -259,8 +260,9 @@ encode p answer = case p of
   Prompt.ChooseExilesTotalling {} -> Response.ChoseExilesFromGraveyard answer
   Prompt.ChooseMaterials {} -> Response.ChoseMaterials answer
   Prompt.ChoosePermanent {} -> Response.ChosePermanent answer
-  Prompt.ChooseTapsForTotalPower {} -> Response.ChoseTaps answer
-  Prompt.ChooseSacrificesForTotalPower {} -> Response.ChoseSacrifices answer
+  Prompt.ChooseForTotalPower _ _ _ act _ _ -> case act of
+    TotalPowerAct.Tap -> Response.ChoseTaps answer
+    TotalPowerAct.Sacrifice -> Response.ChoseSacrifices answer
   Prompt.ChooseTaps {} -> Response.ChoseTaps answer
   Prompt.ChooseReturns {} -> Response.ChoseReturns answer
   Prompt.ChooseExiles {} -> Response.ChoseExiles answer
@@ -747,11 +749,9 @@ decode p response = case p of
   Prompt.ChoosePermanent {} -> case response of
     Response.ChosePermanent oid -> Just oid
     _ -> Nothing
-  Prompt.ChooseTapsForTotalPower {} -> case response of
-    Response.ChoseTaps ids -> Just ids
-    _ -> Nothing
-  Prompt.ChooseSacrificesForTotalPower {} -> case response of
-    Response.ChoseSacrifices ids -> Just ids
+  Prompt.ChooseForTotalPower _ _ _ act _ _ -> case (act, response) of
+    (TotalPowerAct.Tap, Response.ChoseTaps ids) -> Just ids
+    (TotalPowerAct.Sacrifice, Response.ChoseSacrifices ids) -> Just ids
     _ -> Nothing
   Prompt.ChooseTaps {} -> case response of
     Response.ChoseTaps ids -> Just ids
@@ -1404,7 +1404,7 @@ defaultAnswer p = case p of
   -- 734.1).
   Prompt.ChooseMaterials _ _ _ candidates count _ -> Set.fromList (List.genericTake count candidates)
   -- CR 701.59a: every candidate where the total is a floor,
-  -- ChooseTapsForTotalPower's maximal subset and for its reason read over mana
+  -- ChooseForTotalPower's maximal subset and for its reason read over mana
   -- values -- no card has a NEGATIVE mana value (CR 202.3), so dragging every
   -- one in can only raise the total, and the whole pool is a legal answer
   -- whenever the cost is payable at all. Otherwise (Fabrication Foundry's exact
@@ -1417,15 +1417,17 @@ defaultAnswer p = case p of
   -- candidate was pre-filtered by the engine, so the head is a legal answer. A
   -- deterministic fallback, not a recommendation.
   Prompt.ChoosePermanent _ _ _ candidates _ _ -> NonEmpty.head candidates
-  -- CR 702.122a: every candidate, the arm above's maximal subset. Legal whenever
-  -- the cost is payable at all, save for a board where some candidate has
-  -- NEGATIVE power and dragging it in drops the total back under the threshold
-  -- -- in which case the payment goes Unpaid, which `Cost.pay` turns into a
-  -- complete no-op rather than an illegal state. A deterministic fallback, not a
+  -- CR 702.122a: for a tap, every candidate, the arm above's maximal subset.
+  -- Legal whenever the cost is payable at all, save for a board where some
+  -- candidate has NEGATIVE power and dragging it in drops the total back under
+  -- the threshold -- in which case the payment goes Unpaid, which `Cost.pay`
+  -- turns into a complete no-op rather than an illegal state. For a sacrifice
+  -- (CR 701.21a) none: the payment goes Unpaid rather than sacrificing every
+  -- candidate, the source included. A deterministic fallback, not a
   -- recommendation.
-  Prompt.ChooseTapsForTotalPower _ _ _ candidates _ -> Set.fromList (fmap fst candidates)
-  -- CR 701.21a: every candidate, the arm above's fallback and for its reason.
-  Prompt.ChooseSacrificesForTotalPower _ _ _ candidates _ -> Set.fromList (fmap fst candidates)
+  Prompt.ChooseForTotalPower _ _ _ act candidates _ -> case act of
+    TotalPowerAct.Tap -> Set.fromList (fmap fst candidates)
+    TotalPowerAct.Sacrifice -> Set.empty
   -- The first `count` candidates, ChooseSacrifices' fallback: the count is exact
   -- here, so the maximal subset the arm above takes would be rejected outright
   -- wherever there are more candidates than the cost wants.

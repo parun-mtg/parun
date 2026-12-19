@@ -9214,19 +9214,21 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- The taps are ONE event group, TapPermanents' reason below.
   --
   -- A sacrifice (Phyrexian Dreadnought) is the same choice out of Sacrifice's
-  -- pool, asked as Prompt.ChooseSacrificesForTotalPower so a replay cannot tap
-  -- what it should have sacrificed, each power read off the permanent's
+  -- pool, the prompt carrying its act so a replay cannot tap what it should
+  -- have sacrificed, each power read off the permanent's
   -- projection as it is when chosen. The chosen set is then paid as Sacrifice's arm above
   -- pays exactly that many of them: one event (the 2004-10-04 ruling), bound as
   -- Binding.sacrificedPermanent, never as the crewing set.
+  --
+  -- Unprinted: what the offer's earlier payers chose (CR 101.4b), which the
+  -- prompt does not carry; Parun.EffectLintSpec's "no card offers a
+  -- total-power cost to several payers severally" keeps it out of card data.
   CostComponent.TapForTotalPower payload@(TapForTotalPower.MkTapForTotalPower n criterion keyword act) -> do
     gs <- State.get
     let candidates = totalPowerCandidates slots pid oid payload gs
         decider = Decide.deciderFor pid gs
         powers = fmap (\c -> (c, tapPower keyword pid oid c gs)) candidates
-    chosen <- Game.choose $ case act of
-      TotalPowerAct.Tap -> Prompt.ChooseTapsForTotalPower decider pid oid powers n
-      TotalPowerAct.Sacrifice -> Prompt.ChooseSacrificesForTotalPower decider pid oid powers n
+    chosen <- Game.choose (Prompt.ChooseForTotalPower decider pid oid act powers n)
     let totalPower = sum (fmap (\c -> tapPower keyword pid oid c gs) (Set.toAscList chosen))
     if Set.isSubsetOf chosen (Set.fromList candidates) && totalPower >= toInteger n
       then case act of

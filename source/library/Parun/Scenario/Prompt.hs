@@ -12,6 +12,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.PromptKind as PromptKind
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 
 -- The prompt's name, for failure messages. Total for
 -- Parun.Engine.Driver.deciderOf's reason.
@@ -197,8 +198,10 @@ promptKindOf prompt = case prompt of
   Prompt.ChooseMaterials {} -> PromptKind.ChooseMaterials
   Prompt.ChooseExilesTotalling {} -> PromptKind.ChooseExilesTotalling
   Prompt.ChoosePermanent {} -> PromptKind.ChoosePermanent
-  Prompt.ChooseTapsForTotalPower {} -> PromptKind.ChooseTapsForTotalPower
-  Prompt.ChooseSacrificesForTotalPower {} -> PromptKind.ChooseSacrificesForTotalPower
+  -- The names scenario files answer these by, one per TotalPowerAct.
+  Prompt.ChooseForTotalPower _ _ _ act _ _ -> case act of
+    TotalPowerAct.Tap -> PromptKind.ChooseTapsForTotalPower
+    TotalPowerAct.Sacrifice -> PromptKind.ChooseSacrificesForTotalPower
   -- The names scenario files answer these by, one per TapState.
   Prompt.ChooseTaps _ _ _ becoming _ _ -> case becoming of
     TapState.Tapped -> PromptKind.ChooseTaps

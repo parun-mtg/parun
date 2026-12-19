@@ -1020,7 +1020,7 @@ namesInstead :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 namesInstead wanted p = case p of
   Prompt.ChooseSacrifices {} -> Set.singleton wanted
   Prompt.ChooseAnyNumber _ _ _ AnyNumberOf.ToSacrifice _ _ _ -> Set.empty
-  Prompt.ChooseTapsForTotalPower _ _ _ candidates _ -> Set.fromList (fmap fst candidates)
+  Prompt.ChooseForTotalPower _ _ _ _ candidates _ -> Set.fromList (fmap fst candidates)
   _ -> S.identityAnswer p
 
 -- Answers Prompt.ChooseSacrifices with `wanted`, when it is on offer. A pair of
@@ -1031,7 +1031,7 @@ sacrifices wanted p = case p of
   Prompt.ChooseSacrifices _ _ _ candidates _ _ ->
     if elem wanted candidates then Set.singleton wanted else Set.fromList (take 1 candidates)
   Prompt.ChooseAnyNumber _ _ _ AnyNumberOf.ToSacrifice _ _ _ -> Set.empty
-  Prompt.ChooseTapsForTotalPower _ _ _ candidates _ -> Set.fromList (fmap fst candidates)
+  Prompt.ChooseForTotalPower _ _ _ _ candidates _ -> Set.fromList (fmap fst candidates)
   _ -> S.identityAnswer p
 
 playerSacrificesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
