@@ -324,7 +324,8 @@ permanentCard ts
 
 -- | Disjoined phrases: adjectives alone join into one ("attacking or
 -- blocking"), colours "and/or" in the plural, since one object may have both
--- ("white and/or blue creatures", Ignite Disorder), and whole phrases join
+-- ("white and/or blue creatures", Ignite Disorder), and in the singular too
+-- beside "or" ("each white and/or blue creature", Evaporate), and whole phrases join
 -- into one noun ("artifact or enchantment"), whose plural Oracle text writes
 -- with "and" ("all creatures and lands", Devastation) where the nouns are
 -- bare, and not at all otherwise; 'Inclusive' joins both numbers with
