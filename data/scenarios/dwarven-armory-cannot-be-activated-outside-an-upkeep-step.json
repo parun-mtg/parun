@@ -79,7 +79,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 602.5d: Dwarven Armory's activation is refused outside an upkeep step",
+  "description": "CR 602.5: Dwarven Armory's activation is refused outside an upkeep step",
   "note": "The pair of the upkeep scenario: the same board in the precombat main step, with the same mana and the same land, so only the step differs.",
   "timeline": [
     {

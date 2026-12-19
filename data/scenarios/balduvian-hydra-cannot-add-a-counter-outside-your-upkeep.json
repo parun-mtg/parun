@@ -83,7 +83,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 602.5d: Balduvian Hydra's counter ability is refused outside its controller's upkeep",
+  "description": "CR 602.5: Balduvian Hydra's counter ability is refused outside its controller's upkeep",
   "note": "The pair of the upkeep scenario: the same board and mana in the precombat main step.",
   "timeline": [
     {

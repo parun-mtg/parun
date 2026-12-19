@@ -71,7 +71,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 701.20a / 401.4: Diabolic Vision looks at the top five, puts one in hand and the rest on top in the order its controller picks",
+  "description": "CR 401.4: Diabolic Vision looks at the top five, puts one in hand and the rest on top in the order its controller picks",
   "note": "The sixth card from the top stays below the five; the four unchosen go back on top in the answered order, not their original one.",
   "timeline": [
     {

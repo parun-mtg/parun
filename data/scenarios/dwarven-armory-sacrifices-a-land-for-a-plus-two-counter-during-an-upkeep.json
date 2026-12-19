@@ -79,7 +79,7 @@
     "step": "Upkeep",
     "turn": 1
   },
-  "description": "CR 602.5d / 701.21a: Dwarven Armory puts a +2/+2 counter on a creature for {2} and a sacrificed land during an upkeep step",
+  "description": "CR 602.5 / 701.21a: Dwarven Armory puts a +2/+2 counter on a creature for {2} and a sacrificed land during an upkeep step",
   "note": "alice sacrifices Terramorphic Expanse (a land with no mana ability) and the Grizzly Bears becomes 4/4; the pair is the same board in the precombat main step.",
   "timeline": [
     {

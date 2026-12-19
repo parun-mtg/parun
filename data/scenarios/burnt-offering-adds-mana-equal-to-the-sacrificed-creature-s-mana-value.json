@@ -91,7 +91,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 118.8 / 106.1a: Burnt Offering sacrifices a creature as an additional cost and adds that many mana in any combination of black and red",
+  "description": "CR 118.8 / 106.3: Burnt Offering sacrifices a creature as an additional cost and adds that many mana in any combination of black and red",
   "note": "alice sacrifices Grizzly Bears (mana value 2) and picks one red and one black, which then pay for Shock ({R}) and Disfigure ({B}); two mana, not the one that paid for Burnt Offering, nor three.",
   "timeline": [
     {

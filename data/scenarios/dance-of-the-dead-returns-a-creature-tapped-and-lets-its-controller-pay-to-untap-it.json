@@ -86,7 +86,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 303.4g / 603.7a / 502.3: Dance of the Dead returns the creature tapped as a +1/+1 enchanted creature that doesn't untap unless its controller pays {1}{B} during their upkeep",
+  "description": "CR 303.4 / 603.7a / 502.3: Dance of the Dead returns the creature tapped as a +1/+1 enchanted creature that doesn't untap unless its controller pays {1}{B} during their upkeep",
   "note": "alice's Hill Giant enters tapped as a 4/4; at alice's turn-3 upkeep she pays {1}{B} and it untaps, and attacks (tapping again); at her turn-5 upkeep she declines and it stays tapped.",
   "timeline": [
     {
