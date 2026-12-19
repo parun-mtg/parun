@@ -38,6 +38,7 @@ import qualified Parun.Codec.PlotFromZone as PlotFromZone
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.Shows as Shows
 import qualified Parun.Codec.SpendManaAsThough as SpendManaAsThough
+import qualified Parun.Codec.StackObjectKind as StackObjectKind
 import qualified Parun.Codec.StateBasedAction as StateBasedAction
 import qualified Parun.Codec.StatedFlip as StatedFlip
 import qualified Parun.Codec.TapForMana as TapForMana
@@ -121,9 +122,10 @@ codec =
       -- The quality absent is every spell and ability the scope's players control.
       targetingBan =
         Fields.object $
-          (,)
-            <$> Fields.required "scope" PlayerScope.codec fst
-            <*> Fields.defaulted "quality" Nothing (Common.maybe filterCodec) snd
+          (,,)
+            <$> Fields.required "scope" PlayerScope.codec (\(y, _, _) -> y)
+            <*> Fields.defaulted "quality" Nothing (Common.maybe filterCodec) (\(_, z, _) -> z)
+            <*> Fields.defaulted "kind" Nothing (Common.maybe StackObjectKind.codec) (\(_, _, w) -> w)
    in Arm.tagged
         tagOf
         [ Arm.nullary "CantCastSpells" PlayerEffect.CantCastSpells,
@@ -141,7 +143,7 @@ codec =
           Arm.nullary "LoseLifeForUnspentMana" PlayerEffect.LoseLifeForUnspentMana,
           Arm.payload "MayPayLifeForMana" lifeForMana (uncurry PlayerEffect.MayPayLifeForMana) (\x -> case x of PlayerEffect.MayPayLifeForMana life mana -> Just (life, mana); _ -> Nothing),
           Arm.payload "SpendManaAsThough" SpendManaAsThough.codec PlayerEffect.SpendManaAsThough (\x -> case x of PlayerEffect.SpendManaAsThough y -> Just y; _ -> Nothing),
-          Arm.payload "CantBeTargetedBy" targetingBan (uncurry PlayerEffect.CantBeTargetedBy) (\x -> case x of PlayerEffect.CantBeTargetedBy y z -> Just (y, z); _ -> Nothing),
+          Arm.payload "CantBeTargetedBy" targetingBan (\(y, z, w) -> PlayerEffect.CantBeTargetedBy y z w) (\x -> case x of PlayerEffect.CantBeTargetedBy y z w -> Just (y, z, w); _ -> Nothing),
           Arm.payload "CastAsThoughItHadFlash" flashGrant (uncurry PlayerEffect.CastAsThoughItHadFlash) (\x -> case x of PlayerEffect.CastAsThoughItHadFlash y z -> Just (y, z); _ -> Nothing),
           Arm.payload "MayPlayAsThoughItHadFlash" filterCodec PlayerEffect.MayPlayAsThoughItHadFlash (\x -> case x of PlayerEffect.MayPlayAsThoughItHadFlash y -> Just y; _ -> Nothing),
           Arm.payload "KeywordRiderGrant" KeywordRiderGrant.codec PlayerEffect.KeywordRiderGrant (\x -> case x of PlayerEffect.KeywordRiderGrant y -> Just y; _ -> Nothing),

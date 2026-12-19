@@ -26,6 +26,7 @@ codec =
       Arm.payload "UntilNextTurnOf" PlayerRef.codec Duration.UntilNextTurnOf (\x -> case x of Duration.UntilNextTurnOf y -> Just y; _ -> Nothing),
       Arm.payload "UntilNextStepOf" NextStepOf.codec Duration.UntilNextStepOf (\x -> case x of Duration.UntilNextStepOf y -> Just y; _ -> Nothing),
       Arm.nullary "UntilEndOfYourNextTurn" Duration.UntilEndOfYourNextTurn,
+      Arm.nullary "UntilEndOfNextTurn" Duration.UntilEndOfNextTurn,
       Arm.payload "UntilEndOfNextTurnOf" PlayerRef.codec Duration.UntilEndOfNextTurnOf (\x -> case x of Duration.UntilEndOfNextTurnOf y -> Just y; _ -> Nothing),
       Arm.payload "DuringNextOf" NextWindowOf.codec Duration.DuringNextOf (\x -> case x of Duration.DuringNextOf y -> Just y; _ -> Nothing),
       Arm.nullary "DuringYourNextTurn" Duration.DuringYourNextTurn,
@@ -48,6 +49,7 @@ tagOf x = case x of
   Duration.UntilNextTurnOf {} -> "UntilNextTurnOf"
   Duration.UntilNextStepOf {} -> "UntilNextStepOf"
   Duration.UntilEndOfYourNextTurn {} -> "UntilEndOfYourNextTurn"
+  Duration.UntilEndOfNextTurn {} -> "UntilEndOfNextTurn"
   Duration.UntilEndOfNextTurnOf {} -> "UntilEndOfNextTurnOf"
   Duration.DuringNextOf {} -> "DuringNextOf"
   Duration.DuringYourNextTurn {} -> "DuringYourNextTurn"

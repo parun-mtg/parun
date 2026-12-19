@@ -38,6 +38,9 @@ data Duration
     -- cleanup step (CR 514), rather than as it begins. Both "your"s are resolved
     -- the same way, by Parun.Engine.Expiry.arm.
     UntilEndOfYourNextTurn
+  | -- | CR 611.2a: "this turn and next turn" (Peace Talks): the arm above's end
+    -- with no seat, so the next turn ends it whoever takes it.
+    UntilEndOfNextTurn
   | -- | CR 611.2a: "until the end of their next turn" (Suspend Aggression), where
     -- the seat is named by a reference rather than being CR 109.5's "you".
     --

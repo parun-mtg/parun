@@ -2478,7 +2478,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.LoseLifeForUnspentMana -> pure effect
   PlayerEffect.MayPayLifeForMana _ _ -> pure effect
   PlayerEffect.SpendManaAsThough clause -> PlayerEffect.SpendManaAsThough <$> playerSpending c clause
-  PlayerEffect.CantBeTargetedBy players quality -> PlayerEffect.CantBeTargetedBy players <$> traverse (playerFilter c) quality
+  PlayerEffect.CantBeTargetedBy players quality kind -> (\q -> PlayerEffect.CantBeTargetedBy players q kind) <$> traverse (playerFilter c) quality
   PlayerEffect.HasProtectionFrom quality -> PlayerEffect.HasProtectionFrom <$> playerFilter c quality
   PlayerEffect.CastAsThoughItHadFlash filter_ onlyFirst -> PlayerEffect.CastAsThoughItHadFlash <$> playerFilter c filter_ <*> traverse (onlyFirstChildren c HistoryRead.Casts) onlyFirst
   PlayerEffect.MayPlayAsThoughItHadFlash filter_ -> PlayerEffect.MayPlayAsThoughItHadFlash <$> playerFilter c filter_
@@ -3003,6 +3003,7 @@ durationChildren c duration = case duration of
   Duration.UntilNextTurnOf whose -> Duration.UntilNextTurnOf <$> durationPlayer c whose
   Duration.UntilNextStepOf (NextStepOf.MkNextStepOf step whose) -> fmap Duration.UntilNextStepOf (NextStepOf.MkNextStepOf step <$> durationPlayer c whose)
   Duration.UntilEndOfYourNextTurn -> pure duration
+  Duration.UntilEndOfNextTurn -> pure duration
   Duration.UntilEndOfNextTurnOf whose -> Duration.UntilEndOfNextTurnOf <$> durationPlayer c whose
   Duration.DuringNextOf (NextWindowOf.MkNextWindowOf window whose) -> fmap Duration.DuringNextOf (NextWindowOf.MkNextWindowOf window <$> durationPlayer c whose)
   Duration.DuringYourNextTurn -> pure duration

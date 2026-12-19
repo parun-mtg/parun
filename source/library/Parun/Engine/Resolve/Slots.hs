@@ -1714,6 +1714,7 @@ durationPlayerRefs duration = case duration of
   Duration.Perpetual -> []
   Duration.UntilNextStepOf next -> [NextStepOf.player next]
   Duration.UntilEndOfYourNextTurn -> []
+  Duration.UntilEndOfNextTurn -> []
   -- A Condition's own references are Quantity.bakePlayerRef's half, reached
   -- through conditionSlots rather than through a list of references.
   Duration.ForAsLongAs _ _ -> []
@@ -1740,6 +1741,7 @@ durationSlots duration = case duration of
   Duration.Perpetual -> Map.empty
   Duration.UntilNextStepOf next -> playerRefSlots (NextStepOf.player next)
   Duration.UntilEndOfYourNextTurn -> Map.empty
+  Duration.UntilEndOfNextTurn -> Map.empty
   -- The seat the window is counted against, read exactly as every other
   -- PlayerRef position is (CR 601.2c).
   Duration.UntilEndOfNextTurnOf ref -> playerRefSlots ref
@@ -2600,6 +2602,7 @@ durationSlotsAreExhaustive duration = case duration of
   Duration.Perpetual -> True
   Duration.UntilNextStepOf _ -> True
   Duration.UntilEndOfYourNextTurn -> True
+  Duration.UntilEndOfNextTurn -> True
   -- playerRefSlots' answer is complete for every arm: a PlayerRef names at
   -- most one slot and nothing nested inside it names another.
   Duration.UntilEndOfNextTurnOf _ -> True
