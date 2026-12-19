@@ -537,6 +537,11 @@ merge2 l r =
           -- two choices are two announcements rather than one (CR 118.8a).
           Face.additionalCostChoices = Face.additionalCostChoices l <> Face.additionalCostChoices r,
           -- CR 702.102b: both halves' optional costs, for the same reason.
+          --
+          -- Unprinted: a split card whose halves both print one. Its count is
+          -- bound per index into this list (Binding.optionalCostPaid), so the
+          -- right half's first would read the left's; Parun.CardSpec's
+          -- cardSplitsOptionalCosts keeps it out of card data.
           Face.optionalCosts = Face.optionalCosts l <> Face.optionalCosts r,
           -- Left-biased, with Face.spell, which merge2 also leaves as the left
           -- half's: CR 700.2h's costs index THAT half's modes, so the right

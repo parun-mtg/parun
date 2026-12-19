@@ -2468,6 +2468,14 @@ cardCastLimitMovable card =
         _ -> False
    in any offends rows
 
+-- Unprinted: a split card whose halves both print an optional cost (CR
+-- 118.8b), which Parun.Engine.Card.merge2 joins into one list a fused cast
+-- (CR 702.102b) binds per index, so the right half would read the left's count.
+cardSplitsOptionalCosts :: Card.Type.Card -> Bool
+cardSplitsOptionalCosts card =
+  Card.Type.layout card == Layout.Split
+    && length (filter (not . null . Face.optionalCosts) (Foldable.toList (Card.Type.faces card))) > 1
+
 -- Unprinted: a cast limit counted from now anywhere but a resolution's "this
 -- turn" (CR 611.2a), or one card data bakes itself. Only a resolution begins
 -- the count (Parun.Engine.PlayerEffect.startCastCount), and the baked event
@@ -8272,6 +8280,22 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = costly (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
     Spec.assertBool s (not (cardCastLimitMovable face)) "Phyrexian Censor's non-Phyrexian spells are accepted"
     Spec.assertBool s (cardCastLimitMovable doctored) "a limit on spells with mana value 4 or greater is rejected"
+  -- Unprinted: a split card whose halves both print an optional cost: the
+  -- corpus half.
+  Spec.it s "CR 702.102b no split card prints an optional cost on both halves" $ do
+    Spec.assertEqWith s "no optional cost on both halves" (fmap (S.nameOf . Printing.card) (filter (cardSplitsOptionalCosts . Printing.card) (fmap fst pool))) []
+  -- And the rejecting direction, against Alive // Well misauthored on purpose
+  -- with Taste of Paradise's {1}{G}.
+  Spec.it s "the lint itself catches an optional cost on both halves of a split card" $ do
+    card <- S.cardOf s registry "Alive"
+    taste <- S.printingOf s registry "Taste of Paradise"
+    let optional = Face.optionalCosts (S.combinedFace taste)
+        costing face = face {Face.optionalCosts = optional}
+        oneHalf = card {Card.Type.faces = NonEmpty.zipWith ($) (costing :| [id]) (Card.Type.faces card)}
+        bothHalves = card {Card.Type.faces = fmap costing (Card.Type.faces card)}
+    Spec.assertBool s (not (cardSplitsOptionalCosts card)) "Alive // Well, printing none, is accepted"
+    Spec.assertBool s (not (cardSplitsOptionalCosts oneHalf)) "the {1}{G} on Alive alone is accepted"
+    Spec.assertBool s (cardSplitsOptionalCosts bothHalves) "the {1}{G} on both halves is rejected"
   -- Unprinted: a cast limit counted from now outside a resolution's "this
   -- turn", or baked by card data: the corpus half.
   Spec.it s "no card counts a cast limit from now outside a resolution" $ do
