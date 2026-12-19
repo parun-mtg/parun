@@ -1,0 +1,80 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Aysen Crusader",
+            "label": "cru"
+          },
+          {
+            "card": "Elite Vanguard"
+          },
+          {
+            "card": "Minotaur Warrior"
+          },
+          {
+            "card": "Grizzly Bears"
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Elite Vanguard"
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Aysen Crusader: power and toughness are each 2 plus the Soldiers and Warriors you control",
+  "note": "Itself (a Human Knight) does not count; alice's Elite Vanguard (Soldier) and Minotaur Warrior (Warrior) do, bob's Elite Vanguard and alice's Bears do not: 4/4.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$cru",
+          "power": 4,
+          "toughness": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
