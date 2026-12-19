@@ -146,11 +146,11 @@
                             "quantity": {
                               "type": "DeclaredDuring",
                               "value": {
-                                "declarations": [
-                                  "Attackers",
-                                  "Blockers"
-                                ],
                                 "during": "SinceTheirLastUpkeep",
+                                "parts": [
+                                  "Attacker",
+                                  "Blocker"
+                                ],
                                 "player": {
                                   "type": "Relative",
                                   "value": "You"
@@ -196,11 +196,11 @@
                             "quantity": {
                               "type": "DeclaredDuring",
                               "value": {
-                                "declarations": [
-                                  "Attackers",
-                                  "Blockers"
-                                ],
                                 "during": "SinceTheirLastUpkeep",
+                                "parts": [
+                                  "Attacker",
+                                  "Blocker"
+                                ],
                                 "player": {
                                   "type": "Relative",
                                   "value": "You"

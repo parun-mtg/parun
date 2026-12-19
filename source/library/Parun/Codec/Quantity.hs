@@ -10,7 +10,7 @@ import qualified Parun.Codec.AgainstSlot as AgainstSlot
 import qualified Parun.Codec.AtMost as AtMost
 import qualified Parun.Codec.AttackedDuring as AttackedDuring
 import qualified Parun.Codec.CastFrom as CastFrom
-import qualified Parun.Codec.CombatDeclaration as CombatDeclaration
+import qualified Parun.Codec.CombatPart as CombatPart
 import qualified Parun.Codec.CommanderColors as CommanderColors
 import qualified Parun.Codec.CompletedDungeon as CompletedDungeon
 import qualified Parun.Codec.ControllerGrant as ControllerGrant
@@ -61,7 +61,7 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackedDuring as AttackedDuringType
-import qualified Parun.Types.CombatDeclaration as CombatDeclarationType
+import qualified Parun.Types.CombatPart as CombatPartType
 import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DiscardWay as DiscardWayType
@@ -322,14 +322,14 @@ landsPlayedCodec =
       <$> Fields.defaulted "excluding" Set.empty (Common.set Zone.codec) fst
       <*> Fields.required "player" PlayerRef.codec snd
 
--- Quantity.DeclaredDuring's payload: which window, which declarations, and
+-- Quantity.DeclaredDuring's payload: which window, which combat parts, and
 -- whose window it is.
-declaredDuringCodec :: Codec.Codec (AttackedDuringType.AttackedDuring, Set.Set CombatDeclarationType.CombatDeclaration, PlayerRefType.PlayerRef)
+declaredDuringCodec :: Codec.Codec (AttackedDuringType.AttackedDuring, Set.Set CombatPartType.CombatPart, PlayerRefType.PlayerRef)
 declaredDuringCodec =
   Fields.object $
     (,,)
       <$> Fields.required "during" AttackedDuring.codec (\(during, _, _) -> during)
-      <*> Fields.required "declarations" (Common.set CombatDeclaration.codec) (\(_, declarations, _) -> declarations)
+      <*> Fields.required "parts" (Common.set CombatPart.codec) (\(_, parts, _) -> parts)
       <*> Fields.required "player" PlayerRef.codec (\(_, _, ref) -> ref)
 
 -- TurnTally.CardsDiscarded's payload: any discard of any card this turn

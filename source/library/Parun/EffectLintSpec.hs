@@ -122,7 +122,7 @@ import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Cloak as Cloak
-import qualified Parun.Types.CombatDeclaration as CombatDeclaration
+import qualified Parun.Types.CombatPart as CombatPart
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
@@ -5225,13 +5225,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "the lint itself catches a combat-declaration window nothing prints" $ do
     let you = PlayerRef.Relative PlayerRelation.You
         declared during declarations = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw you (Quantity.Type.DeclaredDuring during (Set.fromList declarations) you) Nothing Nothing)))}
-        both = [CombatDeclaration.Attackers, CombatDeclaration.Blockers]
+        both = [CombatPart.Attacker, CombatPart.Blocker]
         host = List.find (not . null . Face.playerAbilities) (fmap CardSpec.surveyedFace (concatMap snd pool))
         attackedYou during face = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.scope = PlayerScope.AttackedYou during (Set.singleton AttackTargetKind.OfPlayer)}) (Face.playerAbilities face)}
     Spec.assertEqWith
       s
       "the printed DeclaredDuring windows are accepted"
-      (fmap (combatWindowOffends . CardSpec.survey) [declared AttackedDuring.TheirLastTurn [CombatDeclaration.Attackers], declared AttackedDuring.SinceTheirLastUpkeep both])
+      (fmap (combatWindowOffends . CardSpec.survey) [declared AttackedDuring.TheirLastTurn [CombatPart.Attacker], declared AttackedDuring.SinceTheirLastUpkeep both])
       [False, False]
     Spec.assertEqWith
       s
@@ -5433,7 +5433,7 @@ tallyWindowOffends card =
 -- Unprinted: a combat-declaration window no printing words (Scryfall `o:"since
 -- your last upkeep"`, 2026-12-11, Shape of the Wiitigo and Wiitigo alone):
 -- PlayerScope.AttackedYou since an upkeep; Quantity.DeclaredDuring counting no
--- declarations, or this turn, which Filter.DeclaredThisTurn words (Inferno
+-- parts, or this turn, which Filter.DeclaredThisTurn words (Inferno
 -- Hellion's "attacked or blocked this turn").
 combatWindowOffends :: CardSpec.Surveyed -> Bool
 combatWindowOffends card =
