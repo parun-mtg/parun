@@ -4054,6 +4054,7 @@ oneLessPerEach :: Count.Count Quantity.Quantity -> CostReduction.CostReduction
 oneLessPerEach count =
   CostReduction.MkCostReduction
     { CostReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic 1],
+      CostReduction.components = [],
       CostReduction.perEach = Quantity.Count count,
       CostReduction.condition = Nothing,
       CostReduction.whichTargets = Nothing,

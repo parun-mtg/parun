@@ -1301,7 +1301,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- CR 601.2f: a spell's own cost change for each target beyond the first
   -- (strive), and the effects of the Journey into Nyx strive cards.
   Spec.it s "render prints a strive cost and the effects a strive card names" $ do
-    let beyond = CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 2, green]) (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount target) (Quantity.Literal (-1))))) Nothing Nothing False
+    let beyond = CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 2, green]) [] (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount target) (Quantity.Literal (-1))))) Nothing Nothing False
         anyNumber = (TargetSlot.required Pool.Creatures Nothing) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 0 Nothing)}
         flare = spell [clause [Effect.Prohibit (Prohibit.MkProhibit Prohibition.Block Duration.UntilEndOfTurn (RestrictedCreatures.Named (ObjectRef.InSlot target)))]] [(target, anyNumber)]
         harness = spell [clause [Effect.GainControl (GainControl.MkGainControl Duration.UntilEndOfTurn (ObjectRef.InSlot target) Nothing (PlayerRef.Relative PlayerRelation.You)), Effect.Untap (ObjectRef.InSlot target)]] [(target, anyNumber)]
