@@ -3506,8 +3506,9 @@ matches context view predicate = case predicate of
           -- The partner under the unchanged context, DealtDamageThisTurn's posture.
           DeclaredRole.Blocked (Just partner) -> partnered BlockRole.Blocker partner
           DeclaredRole.BlockedBy partner -> partnered BlockRole.Attacker partner
-  -- CR 508.1a: the controller as the view stands, so a candidate with no
-  -- controller (CR 108.4) attacked in no turn of its controller's.
+  -- CR 508.1a: the controller as the view stands. A card with none (CR 108.4)
+  -- has left the battlefield since any attack, a new object (CR 400.7), so its
+  -- owner (CR 108.4a) is never asked.
   Filter.AttackedInControllersLastTurn -> maybe False (\pid -> Set.member pid (attackedInOwnLastTurns view)) (controller view)
   -- CR 508.1a-d: the record each declare attackers step wrote as it began, so
   -- a creature that arrived later, or a turn with no combat, answers False.
