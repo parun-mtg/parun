@@ -1892,6 +1892,8 @@ library
     Parun.Codec.SacrificeCauseSpec
     Parun.Codec.SacrificeEffect
     Parun.Codec.SacrificeEffectSpec
+    Parun.Codec.SacrificeExtent
+    Parun.Codec.SacrificeExtentSpec
     Parun.Codec.Sacrificer
     Parun.Codec.SacrificerSpec
     Parun.Codec.SacrificeSpec
@@ -3778,6 +3780,7 @@ library
     Parun.Types.SacrificeAnyNumber
     Parun.Types.SacrificeCause
     Parun.Types.SacrificeEffect
+    Parun.Types.SacrificeExtent
     Parun.Types.Sacrificer
     Parun.Types.SacrificeTrigger
     Parun.Types.Saddling

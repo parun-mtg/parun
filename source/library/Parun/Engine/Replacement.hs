@@ -3439,7 +3439,7 @@ entryAccess gs seat oid =
         EntryRewrite.ChoiceOfCounters choice -> countsFrom (Just (ChoiceOfCounters.from choice))
         EntryRewrite.EntersWith with -> countsFrom (EntersWith.counters with)
         EntryRewrite.UnderControlOf _ -> mempty
-        EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber criterion _ _ _) -> sacrificing criterion
+        EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber criterion _ _ _ _) -> sacrificing criterion
         EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ criterion PayToEnterBy.Sacrificing) -> sacrificing criterion
         -- Only the row's controller's own hand, so no other seat spends from it.
         EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ _ PayToEnterBy.MayDiscarding) -> (spending [InHands] [InGraveyards]) {shared = Set.empty}

@@ -7,9 +7,10 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SacrificeCause as SacrificeCause
+import qualified Parun.Types.SacrificeExtent as SacrificeExtent
 
--- | CR 614.1c's as-enters sacrifice: which permanents may be sacrificed, and how
--- many counters of which kind the entering permanent takes per sacrifice.
+-- | CR 614.1a / 614.1c's as-enters sacrifice: which permanents may be, or are,
+-- sacrificed, and how many counters of which kind the entering permanent takes per sacrifice.
 data SacrificeAnyNumber = MkSacrificeAnyNumber
   { filter :: Filter.Filter Keyword.Keyword,
     -- | Nothing for a rewrite that places no counters -- the sacrifice is the
@@ -34,6 +35,9 @@ data SacrificeAnyNumber = MkSacrificeAnyNumber
     -- Unprinted: Devour written by a card, a devouring sacrifice without the
     -- keyword. Parun.EffectLintSpec's "no card writes a devour sacrifice" keeps
     -- it out of card data.
-    cause :: SacrificeCause.SacrificeCause
+    cause :: SacrificeCause.SacrificeCause,
+    -- | AnyNumber for the "sacrifice any number of" printings, EveryMatching for
+    -- Sheltered Valley's "sacrifice each other permanent named ...".
+    extent :: SacrificeExtent.SacrificeExtent
   }
   deriving (Eq, Ord, Show)
