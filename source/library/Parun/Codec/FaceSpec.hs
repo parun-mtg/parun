@@ -85,6 +85,7 @@ import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
@@ -97,6 +98,7 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.RuleWaiver as RuleWaiver
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -838,6 +840,13 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         decodeFace
         baseFace {Face.castingRestrictions = [CastingRestriction.AttackedThisStep]}
         (Common.withMembers baseFaceJson "\"castingRestrictions\":[{\"type\":\"AttackedThisStep\"}]")
+    Spec.it s "definedX and chosenPlayer" $
+      Common.assertJsonCodec
+        s
+        encodeFace
+        decodeFace
+        baseFace {Face.definedX = Just (Quantity.Literal 2), Face.chosenPlayer = Just PlayerSlot.MkPlayerSlot {PlayerSlot.players = PlayerRelation.Opponent, PlayerSlot.slot = SlotName.MkSlotName (Text.pack "opponent")}}
+        (Common.withMembers baseFaceJson "\"definedX\":{\"type\":\"Literal\",\"value\":2},\"chosenPlayer\":{\"players\":\"Opponent\",\"slot\":\"opponent\"}")
   -- CR 313.6 / 313.7: the populated half of the field above. A decode and not a
   -- round trip, because the encoder writes this key in its codec position and
   -- baseFaceJson can only be extended by appending.

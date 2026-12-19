@@ -734,7 +734,7 @@ castMatching pid source criterion gs cast =
 -- being asked about: CR 107.3b fixes it at 0 for a cost that pays neither the
 -- mana cost nor an alternative cost including X, so the caller -- which judges
 -- each of CR 601.2b's candidates on its own (Cast.candidateAllowed) -- hands in
--- the candidate's answer.
+-- the candidate's answer, or CR 107.3c's defined values, which no cost moves.
 --
 -- CR 702.103b's bestow is the other one, and it does not come through this
 -- function at all: Parun.Engine.Cast.castable asks this predicate once per
@@ -842,8 +842,7 @@ prohibitsCasting pid oid variable gs =
         -- has none of in a hand -- see castBanContext below, and see #2169 for what
         -- observes the difference.
         PlayerEffect.CantCastMatching criterion amount ->
-          let context = castBanContext pid source amount oid gs
-           in Filter.matches context (Projection.viewOfObject oid gs) criterion && not (choiceCouldEscape context criterion oid variable gs)
+          not (choiceCouldEscape (castBanContext pid source amount oid gs) criterion oid variable gs)
         PlayerEffect.PutTappedAsYouCascade _ -> False
         -- CR 307.5 / Teferi, Mage of Zhalfir: outside that rule's moment this
         -- player casts nothing. Turn.sorcerySpeedWindow is CR 307.5's three
@@ -2044,10 +2043,11 @@ contextFor you row gs =
       slotted = if Map.null bound then id else Projection.framedBySlots gs (fmap (Set.map Recipient.ToObject) bound)
    in slotted (maybe id frame src (Filter.contextIn gs you src))
 
--- CR 601.3a's LOOKAHEAD, asked of a prohibition that matches the spell as it
--- stands: could a choice still to be made during this spell's proposal cause the
--- criterion to stop naming it? A True here is the rule's "the player may begin to
--- cast the spell, ignoring the effect", so prohibitsCasting negates it.
+-- CR 601.3a's LOOKAHEAD: could a choice still to be made during this spell's
+-- proposal leave the criterion not naming it? A True here is the rule's "the
+-- player may begin to cast the spell, ignoring the effect", so prohibitsCasting
+-- negates it. The spell as it stands is one of the views asked, except under
+-- CR 107.3c's defined X, where it is no view the cast can reach.
 --
 -- ONE choice is SEARCHED for here, and X is that choice. CR 202.3e gives a
 -- variable a contribution of zero off the stack, so a card's mana value in hand
@@ -2094,13 +2094,27 @@ contextFor you row gs =
 -- effect compares a mana value against anything but a literal" keeps it out of
 -- card data.
 choiceCouldEscape :: Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
-choiceCouldEscape context criterion oid variable gs =
-  let variables = case variable of
-        VariableChoice.Announced -> variablesIn oid gs
-        VariableChoice.FixedAtZero -> 0
-      view = Projection.viewOfObject oid gs
-      escapes base = any (\mv -> not (Filter.matches context view {Filter.manaValue = Just mv} criterion)) (reachableManaValues criterion variables base)
-   in maybe False escapes (Filter.manaValue view)
+choiceCouldEscape context criterion oid variable gs = not (all (\view -> Filter.matches context view criterion) (proposedViews criterion oid variable gs))
+
+-- CR 601.3a / 601.3b: the views of `oid` the choices its proposal has still to
+-- make can leave it with on the stack, enough of them to see every verdict
+-- `criterion` gives: the view as it stands, and that view at each mana value an
+-- announced X reaches (reachableManaValues). CR 107.3c's defined X replaces
+-- both: the spell is cast at one of those values and never at its X of 0 off
+-- the stack (CR 202.3e), so Spoils of War is judged at them alone:
+-- data/scenarios/spoils-of-war-under-omniscience-escapes-a-ban-on-its-in-hand-mana-value.json
+-- and spoils-of-war-is-not-offered-when-its-defined-x-leaves-it-banned.json are
+-- the proofs. Empty only for a defined X with nobody to choose, which no cast
+-- reaches.
+proposedViews :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> [Filter.View]
+proposedViews criterion oid variable gs =
+  let view = Projection.viewOfObject oid gs
+      variables = variablesIn oid gs
+      at mv = view {Filter.manaValue = Just mv}
+   in case (Filter.manaValue view, variable) of
+        (Just base, VariableChoice.Announced) -> view : fmap at (reachableManaValues criterion variables base)
+        (Just base, VariableChoice.Defined xs) -> fmap (\x -> at (base + variables * toInteger x)) (Set.toAscList xs)
+        _ -> [view]
 
 -- CR 202.3e: the mana values a spell whose mana cost prints `variables` X's can
 -- have once X is announced, from `base`, its mana value off the stack --
@@ -2109,8 +2123,8 @@ choiceCouldEscape context criterion oid variable gs =
 --
 -- FINITE by Filter.manaValueThresholds' argument: two steps past the greatest
 -- literal the criterion compares against, nothing but parity is left to change,
--- so `climb + 2` samples have seen every verdict. choiceCouldEscape above and
--- choiceCouldApply below are its two readers.
+-- so `climb + 2` samples have seen every verdict. proposedViews above is its
+-- reader.
 reachableManaValues :: Filter.Type.Filter Keyword.Type.Keyword -> Integer -> Integer -> [Integer]
 reachableManaValues criterion variables base
   | variables <= 0 = []
@@ -2998,26 +3012,19 @@ prototypedReading :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameSta
 prototypedReading here oid gs =
   Monad.guard (not (null (Keyword.prototypes (Map.keysSet (PC.keywords here))))) *> [gs {GameState.objects = Map.adjust (\o -> o {Object.prototyped = True}) oid (GameState.objects gs)}]
 
--- choiceCouldApply's X half: could some X the candidate lets its caster announce
--- (CR 107.3b fixes it at 0 under FixedAtZero) make `criterion` name `oid`?
+-- choiceCouldApply's X half: does `criterion` name `oid` in some view its
+-- proposal can leave (proposedViews; CR 107.3b fixes X at 0 under FixedAtZero)?
 xCouldApply :: RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
-xCouldApply src criterion oid variable gs =
-  let context = contextFrom src oid gs
-      view = Projection.viewOfObject oid gs
-      variables = case variable of
-        VariableChoice.Announced -> variablesIn oid gs
-        VariableChoice.FixedAtZero -> 0
-      announceable base = any (\mv -> Filter.matches context view {Filter.manaValue = Just mv} criterion) (reachableManaValues criterion variables base)
-   in maybe False announceable (Filter.manaValue view)
+xCouldApply src criterion oid variable gs = any (\view -> Filter.matches (contextFrom src oid gs) view criterion) (proposedViews criterion oid variable gs)
 
 -- CR 601.3b asked of ONE candidate, on the board its own choice produces
 -- (Cast.proposedFor): does a cast-scoped flash grant name the spell that
--- candidate makes, searching only the X still to be announced? The choice the
+-- candidate makes, searching only its X (proposedViews)? The choice the
 -- candidate stands for has been made, so bestow is not searched again.
 -- Parun.Engine.Cast.windowedCandidates is the caller.
 flashNamesCandidate :: PlayerId.PlayerId -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
 flashNamesCandidate pid oid variable gs =
-  let names (source, effect) = maybe False (\(criterion, first) -> (matchesObjectFrom source criterion oid gs || xCouldApply source criterion oid variable gs) && flashFirst pid source criterion oid gs first) (castFlashGrant effect)
+  let names (source, effect) = maybe False (\(criterion, first) -> xCouldApply source criterion oid variable gs && flashFirst pid source criterion oid gs first) (castFlashGrant effect)
    in any names (applying pid gs)
 
 -- CR 601.2e / 601.3b: does a grant on castFlashGrant's axis applying to `pid`
