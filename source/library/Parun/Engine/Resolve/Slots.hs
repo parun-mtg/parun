@@ -950,7 +950,7 @@ effectPlayerRefs effect = case effect of
   Effect.Assemble {} -> []
   Effect.Reassemble {} -> []
   Effect.Crank -> []
-  Effect.Arrange (Arrange.MkArrange _ chooser _ _ _) -> [chooser]
+  Effect.Arrange (Arrange.MkArrange _ chooser _ _ _ shuffler) -> chooser : Maybe.maybeToList shuffler
   Effect.Connive {} -> []
   Effect.Discard subject -> case subject of
     Discard.Counted (CountedDiscard.MkCountedDiscard ref _ _) -> [ref]

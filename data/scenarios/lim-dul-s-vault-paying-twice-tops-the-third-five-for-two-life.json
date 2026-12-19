@@ -1,0 +1,277 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "island"
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Lim-Dûl's Vault",
+            "label": "vault"
+          }
+        ],
+        "library": [
+          {
+            "card": "Grizzly Bears",
+            "label": "a1"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "a2"
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "a3"
+          },
+          {
+            "card": "Shock",
+            "label": "a4"
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "a5"
+          },
+          {
+            "card": "Craw Wurm",
+            "label": "b1"
+          },
+          {
+            "card": "Giant Growth",
+            "label": "b2"
+          },
+          {
+            "card": "Lightning Bolt",
+            "label": "b3"
+          },
+          {
+            "card": "Counterspell",
+            "label": "b4"
+          },
+          {
+            "card": "Dark Ritual",
+            "label": "b5"
+          },
+          {
+            "card": "Healing Salve",
+            "label": "c1"
+          },
+          {
+            "card": "Giant Spider",
+            "label": "c2"
+          },
+          {
+            "card": "Wastes",
+            "label": "c3"
+          },
+          {
+            "card": "Gray Ogre",
+            "label": "c4"
+          },
+          {
+            "card": "Raging Goblin",
+            "label": "c5"
+          },
+          {
+            "card": "Plains",
+            "label": "x1"
+          },
+          {
+            "card": "Forest",
+            "label": "x2"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Lim-Dûl's Vault paying 1 life twice puts only the last five looked at on top in its caster's order",
+  "note": "alice pays twice and declines: life is 18, and the top five are the third five, the last cards looked at, not the first or second five; everything else follows the shuffled order.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$island",
+            "$swamp"
+          ],
+          "object": "$vault"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseToPay": {
+          "decision": "Pays"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ArrangeLibraryArrivals",
+          "with": [
+            1,
+            0,
+            2,
+            3,
+            4
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseToPay": {
+          "decision": "Pays"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ArrangeLibraryArrivals",
+          "with": [
+            4,
+            3,
+            0,
+            1,
+            2
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseToPay": {
+          "decision": "Declines"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$x1",
+            "Grizzly Bears",
+            "Lightning Bolt",
+            "Shock",
+            "Craw Wurm",
+            "$x2",
+            "Hill Giant",
+            "Dark Ritual",
+            "Llanowar Elves",
+            "Giant Growth",
+            "Savannah Lions",
+            "Counterspell"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ArrangeLibraryArrivals",
+          "with": [
+            3,
+            0,
+            4,
+            1,
+            2
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 18,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Gray Ogre",
+            "Healing Salve",
+            "Raging Goblin",
+            "Giant Spider",
+            "Wastes",
+            "$x1",
+            "Grizzly Bears",
+            "Lightning Bolt",
+            "Shock",
+            "Craw Wurm",
+            "$x2",
+            "Hill Giant",
+            "Dark Ritual",
+            "Llanowar Elves",
+            "Giant Growth",
+            "Savannah Lions",
+            "Counterspell"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
