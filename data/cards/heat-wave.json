@@ -7,9 +7,10 @@
             "type": "HeldBy",
             "value": {
               "holder": "Controller",
-              "relation": "Opponent"
+              "relation": "You"
             }
           },
+          "frame": "Source",
           "perBlocker": {
             "type": "Fixed",
             "value": {

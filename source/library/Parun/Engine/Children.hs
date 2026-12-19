@@ -4095,8 +4095,8 @@ attackCostChildren c (AttackCost.MkAttackCost subject perAttacker scope_ while) 
 
 -- | A cost to block's children (CR 509.1d).
 blockCostChildren :: (Applicative f) => RuleChildren f -> BlockCost.BlockCost -> f BlockCost.BlockCost
-blockCostChildren c (BlockCost.MkBlockCost subject perBlocker attackers while) =
-  BlockCost.MkBlockCost <$> ruleAffected c subject <*> perCreatureChildren c perBlocker <*> traverse (ruleFilter c) attackers <*> traverse (ruleCondition c) while
+blockCostChildren c (BlockCost.MkBlockCost subject perBlocker attackers frame while) =
+  BlockCost.MkBlockCost <$> ruleAffected c subject <*> perCreatureChildren c perBlocker <*> traverse (ruleFilter c) attackers <*> pure frame <*> traverse (ruleCondition c) while
 
 -- | One taxed creature's share of a cost to attack or block (CR 508.1h, 509.1d).
 perCreatureChildren :: (Applicative f) => RuleChildren f -> PerCreature.PerCreature -> f PerCreature.PerCreature
