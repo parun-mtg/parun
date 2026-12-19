@@ -113,7 +113,7 @@
     "turn": 1
   },
   "description": "CR 611.2a / 115.1 / 508.1c Peace Talks: this turn and the next, creatures can't attack and no spell or activated ability can target a player or permanent; the turn after, both work again",
-  "note": "Bob's Lightning Bolt and Prodigal Sorcerer are refused on turn 2 at alice and her Grizzly Bears, and both resolve on turn 3 with the same mana and the same untapped Sorcerer; no attack declaration is asked on turns 1 and 2 (an unscheduled one fails the run), and the Bears attack on turn 3.",
+  "note": "Bob's Lightning Bolt and Prodigal Sorcerer are refused on turn 2 at bob himself and his Savannah Lions, then at alice and her Grizzly Bears: Peace Talks protects every player and permanent from every player's spells and activated abilities. Bob's side comes first because a row lost there leaves bob the only legal target, which the engine fills without asking, so a refusal naming alice would stand for that reason. Both resolve on turn 3 with the same mana and the same untapped Sorcerer; no attack declaration is asked on turns 1 and 2 (an unscheduled one fails the run), and the Bears attack on turn 3.",
   "timeline": [
     {
       "do": {
@@ -140,6 +140,64 @@
       "player": "bob",
       "step": "PrecombatMain",
       "turn": 1
+    },
+    {
+      "player": "bob",
+      "refuse": {
+        "Cast": {
+          "mana": [
+            "$m1"
+          ],
+          "object": "$bolt",
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "player": "bob",
+      "refuse": {
+        "Cast": {
+          "mana": [
+            "$m1"
+          ],
+          "object": "$bolt",
+          "targets": [
+            "$lions"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "player": "bob",
+      "refuse": {
+        "Activate": {
+          "object": "$sorcerer",
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "player": "bob",
+      "refuse": {
+        "Activate": {
+          "object": "$sorcerer",
+          "targets": [
+            "$lions"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
       "player": "bob",
