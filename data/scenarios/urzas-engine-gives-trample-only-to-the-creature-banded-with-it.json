@@ -20,6 +20,11 @@
             "ready": true
           },
           {
+            "card": "Grizzly Bears",
+            "label": "cub",
+            "ready": true
+          },
+          {
             "card": "Mountain",
             "label": "m1",
             "ready": true
@@ -59,8 +64,8 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "Urza's Engine gains banding, bands with a creature without banding, and gives trample only to that creature",
-  "note": "Benalish Hero has banding and attacks outside the band, so only band membership tells it from Grizzly Bears; the Engine is not its own bandmate.",
+  "description": "Urza's Engine gains banding, bands with a creature without banding, and gives trample only to that creature, not to another band",
+  "note": "Benalish Hero and a second Grizzly Bears attack as another band, so only membership in the Engine's band tells the two Bears apart; the Engine is not its own bandmate.",
   "timeline": [
     {
       "do": {
@@ -104,7 +109,8 @@
         "Attack": [
           "$engine",
           "$bears",
-          "$hero"
+          "$hero",
+          "$cub"
         ]
       },
       "player": "alice",
@@ -119,6 +125,10 @@
             [
               "$engine",
               "$bears"
+            ],
+            [
+              "$hero",
+              "$cub"
             ]
           ]
         }
@@ -171,6 +181,20 @@
             "type": "Trample"
           },
           "object": "$hero"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Trample"
+          },
+          "object": "$cub"
         }
       },
       "player": "alice",
