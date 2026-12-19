@@ -81,6 +81,7 @@ import qualified Parun.Codec.CombatDamageAmountSpec
 import qualified Parun.Codec.CombatDamageObligationSpec
 import qualified Parun.Codec.CombatDamageOptionSpec
 import qualified Parun.Codec.CombatDeclarationSpec
+import qualified Parun.Codec.CombatPartSpec
 import qualified Parun.Codec.CombatRestrictionSpec
 import qualified Parun.Codec.CombatSpec
 import qualified Parun.Codec.CombatStepSpec
@@ -192,6 +193,7 @@ import qualified Parun.Spec as Spec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
   Parun.Codec.CombatDeclarationSpec.spec s
+  Parun.Codec.CombatPartSpec.spec s
   Parun.Codec.CandidateIdSpec.spec s
   Parun.Codec.CantAttackPlayerSpec.spec s
   Parun.Codec.CantBeBlockedBySpec.spec s

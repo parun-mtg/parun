@@ -58,7 +58,7 @@ import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
-import qualified Parun.Types.CombatDeclaration as CombatDeclaration
+import qualified Parun.Types.CombatPart as CombatPart
 import qualified Parun.Types.CommittedCrime as CommittedCrime
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.ControlChanged as ControlChanged
@@ -5179,7 +5179,7 @@ attacksInOwnLastTurn gs = attacksInLog . declarationWindow gs AttackedDuring.The
 -- History.expiredLastTurns).
 --
 -- Unprinted: PlayerScope.AttackedYou since an upkeep, and
--- Quantity.DeclaredDuring this turn or over no declarations;
+-- Quantity.DeclaredDuring this turn or over no parts;
 -- Parun.EffectLintSpec's "no card writes a combat-declaration window nothing
 -- prints" keeps them out of card data.
 declarationWindow :: GameState.GameState -> AttackedDuring.AttackedDuring -> PlayerId.PlayerId -> Seq.Seq LoggedEvent.LoggedEvent
@@ -5219,24 +5219,27 @@ sinceLastUpkeep gs pid =
           _ -> scan later (entry : kept) older
    in Seq.fromList (scan Set.empty [] (Foldable.toList (Seq.reverse logs)))
 
--- CR 508.1a / 509.1a: was this object declared as one of these, as an attacker
--- or a blocker, in this player's window? Giant Turtle's "if it attacked during
--- your last turn", Shape of the Wiitigo's "if it attacked or blocked since your
--- last upkeep". Declarations only, Filter.DeclaredThisTurn's footing: CR 508.4's
--- creature put onto the battlefield attacking, or CR 509.4's blocking, never did.
-declaredDuring :: GameState.GameState -> AttackedDuring.AttackedDuring -> Set.Set CombatDeclaration.CombatDeclaration -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool
-declaredDuring gs during declarations pid oid =
-  let declaredAs event = case event of
-        GameEvent.AttackerDeclared declared | AttackerDeclared.attacker declared == oid -> Just CombatDeclaration.Attackers
-        GameEvent.BlocksDeclared declared | BlocksDeclared.blocker declared == oid -> Just CombatDeclaration.Blockers
+-- CR 508.1a / 509.1a / 509.1h: did this object play one of these parts in
+-- combat in this player's window? Giant Turtle's "if it attacked during your
+-- last turn", Shape of the Wiitigo's "if it attacked or blocked since your last
+-- upkeep", Wiitigo's "if it has blocked or been blocked". Attacking and blocking
+-- are declarations only, Filter.DeclaredThisTurn's footing: CR 508.4's creature
+-- put onto the battlefield attacking, or CR 509.4's blocking, never did.
+-- Becoming blocked is any road onto the status, wasBlockedThisTurn's reader.
+declaredDuring :: GameState.GameState -> AttackedDuring.AttackedDuring -> Set.Set CombatPart.CombatPart -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool
+declaredDuring gs during parts pid oid =
+  let playedAs event = case event of
+        GameEvent.AttackerDeclared declared | AttackerDeclared.attacker declared == oid -> Just CombatPart.Attacker
+        GameEvent.BlocksDeclared declared | BlocksDeclared.blocker declared == oid -> Just CombatPart.Blocker
+        _ | blockedAttacker event == Just oid -> Just CombatPart.BlockedCreature
         _ -> Nothing
-   in any (maybe False (\declaration -> Set.member declaration declarations) . declaredAs . LoggedEvent.event) (declarationWindow gs during pid)
+   in any (maybe False (\part -> Set.member part parts) . playedAs . LoggedEvent.event) (declarationWindow gs during pid)
 
 -- CR 508.1a: the players during whose own most recent turn this object was
 -- declared as an attacker, the Filter.View field
 -- Filter.AttackedInControllersLastTurn reads.
 attackedInOwnLastTurns :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
-attackedInOwnLastTurns oid gs = Set.fromList (filter (\pid -> declaredDuring gs AttackedDuring.TheirLastTurn (Set.singleton CombatDeclaration.Attackers) pid oid) (GameState.seating gs))
+attackedInOwnLastTurns oid gs = Set.fromList (filter (\pid -> declaredDuring gs AttackedDuring.TheirLastTurn (Set.singleton CombatPart.Attacker) pid oid) (GameState.seating gs))
 
 -- CR 508.1b / 800.4i: how many players attacked this player during their OWN
 -- most recent turn -- Avenge's "a player attacked you during their last turn".

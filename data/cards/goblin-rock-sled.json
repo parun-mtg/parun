@@ -106,10 +106,10 @@
               "measured": {
                 "type": "DeclaredDuring",
                 "value": {
-                  "declarations": [
-                    "Attackers"
-                  ],
                   "during": "TheirLastTurn",
+                  "parts": [
+                    "Attacker"
+                  ],
                   "player": {
                     "type": "Relative",
                     "value": "You"

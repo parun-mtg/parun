@@ -558,6 +558,8 @@ library
     Parun.Codec.CombatDamageOptionSpec
     Parun.Codec.CombatDeclaration
     Parun.Codec.CombatDeclarationSpec
+    Parun.Codec.CombatPart
+    Parun.Codec.CombatPartSpec
     Parun.Codec.CombatRestriction
     Parun.Codec.CombatRestrictionSpec
     Parun.Codec.CombatSpec
@@ -3009,6 +3011,7 @@ library
     Parun.Types.CombatDamageObligation
     Parun.Types.CombatDamageOption
     Parun.Types.CombatDeclaration
+    Parun.Types.CombatPart
     Parun.Types.CombatRestriction
     Parun.Types.CombatStep
     Parun.Types.CommanderColors

@@ -23,7 +23,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.Color as Color
-import qualified Parun.Types.CombatDeclaration as CombatDeclaration
+import qualified Parun.Types.CombatPart as CombatPart
 import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.CompletedDungeon as CompletedDungeon
@@ -762,13 +762,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.DeclaredDuring AttackedDuring.TheirLastTurn (Set.singleton CombatDeclaration.Attackers) (PlayerRef.Relative PlayerRelation.You))
-      " {\"type\":\"DeclaredDuring\",\"value\":{\"during\":\"TheirLastTurn\",\"declarations\":[\"Attackers\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
+      (Quantity.DeclaredDuring AttackedDuring.TheirLastTurn (Set.singleton CombatPart.Attacker) (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"DeclaredDuring\",\"value\":{\"during\":\"TheirLastTurn\",\"parts\":[\"Attacker\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.DeclaredDuring AttackedDuring.SinceTheirLastUpkeep (Set.fromList [CombatDeclaration.Attackers, CombatDeclaration.Blockers]) (PlayerRef.Relative PlayerRelation.You))
-      " {\"type\":\"DeclaredDuring\",\"value\":{\"during\":\"SinceTheirLastUpkeep\",\"declarations\":[\"Attackers\",\"Blockers\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
+      (Quantity.DeclaredDuring AttackedDuring.SinceTheirLastUpkeep (Set.fromList [CombatPart.Blocker, CombatPart.BlockedCreature]) (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"DeclaredDuring\",\"value\":{\"during\":\"SinceTheirLastUpkeep\",\"parts\":[\"Blocker\",\"BlockedCreature\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
     Common.assertCodec
       s
       Quantity.codec
