@@ -519,7 +519,7 @@ castingRestrictionNames asking x = case x of
   CastingRestriction.DuringPhase duringPhase -> duringPhaseNames asking duringPhase
   CastingRestriction.AttackedThisStep -> mempty
   CastingRestriction.AfterBlockersDeclared -> mempty
-  CastingRestriction.AfterCombat -> mempty
+  CastingRestriction.AfterCombat -> history asking HistoryRead.StepBegins
   CastingRestriction.BeforeStep _phase -> history asking HistoryRead.StepBegins
   CastingRestriction.DuringCombatBefore _step -> mempty
   CastingRestriction.DuringTurn turnScope -> turnScopeNames asking turnScope
