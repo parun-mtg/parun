@@ -1,0 +1,167 @@
+1 Abduction
+1 Abeyance
+1 Abjure
+1 Aboroth
+1 Abyssal Gatekeeper
+1 Aether Flash
+1 Agonizing Memories
+1 Alabaster Dragon
+1 Alms
+1 Ancestral Knowledge
+1 Angelic Renewal
+1 Apathy
+1 Arctic Wolves
+1 Ardent Militia
+1 Argivian Find
+1 Argivian Restoration
+1 Aura of Silence
+1 Avizoa
+1 Barishi
+1 Barrow Ghoul
+1 Benalish Infantry
+1 Benalish Knight
+1 Benalish Missionary
+1 Betrothed of Fire
+1 Bloodrock Cyclops
+1 Blossoming Wreath
+1 Bogardan Firefiend
+1 Boiling Blood
+1 Bone Dancer
+1 Briar Shield
+1 Bubble Matrix
+1 Buried Alive
+1 Bösium Strip
+1 Call of the Wild
+1 Chimeric Sphere
+1 Choking Vines
+1 Cinder Giant
+1 Cinder Wall
+1 Circling Vultures
+1 Cloud Djinn
+1 Coils of the Medusa
+1 Cone of Flame
+1 Debt of Loyalty
+1 Dense Foliage
+1 Desperate Gambit
+1 Dingus Staff
+1 Disrupt
+1 Doomsday
+1 Downdraft
+1 Duskrider Falcon
+1 Dwarven Berserker
+1 Dwarven Thaumaturgist
+1 Empyrial Armor
+1 Ertai's Familiar
+1 Fallow Wurm
+1 Familiar Ground
+1 Fatal Blow
+1 Fervor
+1 Festering Evil
+1 Fire Whip
+1 Firestorm
+1 Fit of Rage
+1 Fledgling Djinn
+1 Flux
+1 Fog Elemental
+1 Foriysian Brigade
+1 Fungus Elemental
+1 Gaea's Blessing
+1 Gallowbraid
+1 Gemstone Mine
+1 Gerrard's Wisdom
+1 Goblin Bomb
+1 Goblin Grenadiers
+1 Goblin Vandal
+1 Guided Strike
+1 Harvest Wurm
+1 Haunting Misery
+1 Heart of Bogardan
+1 Heat Stroke
+1 Heavy Ballista
+1 Hidden Horror
+1 Hurloon Shaman
+1 Infernal Tribute
+1 Inner Sanctum
+1 Jabari's Banner
+1 Jangling Automaton
+1 Kithkin Armor
+1 Lava Hounds
+1 Lava Storm
+1 Liege of the Hollows
+1 Llanowar Behemoth
+1 Llanowar Druid
+1 Llanowar Sentinel
+1 Lotus Vale
+1 Mana Chains
+1 Mana Web
+1 Manta Ray
+1 Maraxus of Keld
+1 Master of Arms
+1 Merfolk Traders
+1 Mind Stone
+1 Mischievous Poltergeist
+1 Mistmoon Griffin
+1 Morinfen
+1 Mwonvuli Ooze
+1 Nature's Kiss
+1 Nature's Resurgence
+1 Necratog
+1 Noble Benefactor
+1 Null Rod
+1 Odylic Wraith
+1 Ophidian
+1 Orcish Settlers
+1 Paradigm Shift
+1 Peacekeeper
+1 Pendrell Mists
+1 Phantom Warrior
+1 Phantom Wings
+1 Phyrexian Furnace
+1 Psychic Vortex
+1 Razortooth Rats
+1 Redwood Treefolk
+1 Relearn
+1 Revered Unicorn
+1 Roc Hatchling
+1 Rogue Elephant
+1 Sage Owl
+1 Sawtooth Ogre
+1 Scorched Ruins
+1 Serenity
+1 Serra's Blessing
+1 Serrated Biskelion
+1 Shadow Rider
+1 Shattered Crypt
+1 Soul Shepherd
+1 Southern Paladin
+1 Spinning Darkness
+1 Steel Golem
+1 Strands of Night
+1 Straw Golem
+1 Striped Bears
+1 Sylvan Hierophant
+1 Tariff
+1 Teferi's Veil
+1 Tendrils of Despair
+1 Thran Forge
+1 Thran Tome
+1 Thunderbolt
+1 Thundermare
+1 Timid Drake
+1 Tolarian Drake
+1 Tolarian Entrancer
+1 Tolarian Serpent
+1 Touchstone
+1 Tranquil Grove
+1 Uktabi Efreet
+1 Urborg Justice
+1 Urborg Stalker
+1 Veteran Explorer
+1 Vitalize
+1 Vodalian Illusionist
+1 Volunteer Reserves
+1 Wave of Terror
+1 Well of Knowledge
+1 Winding Canyons
+1 Xanthic Statue
+1 Zombie Scavengers
