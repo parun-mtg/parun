@@ -274,9 +274,9 @@ blockedBy context f =
         Filter.describe Filter.Plural Target.permanent p
    in case f of
         Filter.Type.And [] -> [Text.empty]
-        -- "by non-Wall creatures" (Flow of Maggots) is not spelled out here: no
-        -- pool card prints it beside "except by Walls" (Invisibility).
-        Filter.Type.Not g -> fmap (Text.pack " except by " <>) (creatures g)
+        -- Free: "except by Walls" (Invisibility) or "by non-Wall creatures"
+        -- (Flow of Maggots).
+        Filter.Type.Not g -> fmap (Text.pack " except by " <>) (creatures g) <> fmap (Text.pack " by " <>) (creatures f)
         -- "by Knights or Walls" (Rampart Smasher): each creature type names its own
         -- creatures. Alternatives of other kinds read "black and/or red creatures"
         -- (Sacred Knight), left to 'creatures'.
