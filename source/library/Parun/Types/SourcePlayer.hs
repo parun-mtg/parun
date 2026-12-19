@@ -11,6 +11,8 @@ import qualified Numeric.Natural as Natural
 data SourcePlayer
   = -- | CR 303.4b: the player the source enchants.
     Enchanted
+  | -- | CR 303.4b / 110.2: the controller of the object the source is attached to (Brand of Ill Omen).
+    HostController
   | -- | CR 607.2d: the source's chosen player (PlayerChoice.ChosenPlayer).
     Chosen
   | -- | CR 607.2f: the players whose last choice for the source was its word at this 1-based position (Object.chosenNumberBy; Two Streams Facility).
