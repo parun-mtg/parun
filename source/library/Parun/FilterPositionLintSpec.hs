@@ -4172,6 +4172,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Sleeping Potion", 1), -- Claustrophobia's wording
         ("Psychic Overload", 1), -- Claustrophobia's wording
         ("Melancholy", 1), -- Claustrophobia's wording
+        ("Thirst", 1), -- Melancholy's wording
+        ("Wellspring", 3), -- the entering and the upkeep control change, and the untap, of its host
         ("Castaway's Despair", 1), -- Claustrophobia's wording
         ("Mesmerizing Dose", 1), -- Claustrophobia's entering tap, before a proliferate
         ("Blossombind", 1), -- Claustrophobia's wording

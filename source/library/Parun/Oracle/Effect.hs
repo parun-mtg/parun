@@ -1001,10 +1001,11 @@ becoming context m more = do
 modified :: Target.Context -> ModifyTarget.ModifyTarget Continuous.Ability -> [Modification.Modification Continuous.Ability] -> [Predicate.Predicate]
 modified context m more = do
   -- Free for a description: the objects together (Trumpet Blast's
-  -- "attacking creatures get") or each of them (Zhang He, Wei General's
+  -- "attacking creatures get"), "all" of them (Telim'Tor's "all attacking
+  -- creatures with flanking get") or each of them (Zhang He, Wei General's
   -- "each other creature you control gets").
   who <- case ModifyTarget.ref m of
-    ref@(ObjectRef.EachMatching _) -> Target.object context Target.Affected ref <> fmap (\r -> r {Target.number = Filter.Singular}) (Target.object context Target.Each ref)
+    ref@(ObjectRef.EachMatching _) -> Target.object context Target.Affected ref <> Target.object context Target.All ref <> fmap (\r -> r {Target.number = Filter.Singular}) (Target.object context Target.Each ref)
     ref -> Target.object context Target.Affected ref
   let distributed = case ModifyTarget.ref m of
         ObjectRef.InSlot _ -> Target.number who == Filter.Plural
