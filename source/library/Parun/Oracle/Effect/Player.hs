@@ -378,7 +378,14 @@ dealDamage context d
                     | all (\(_, e', _) -> e' == e) variable ->
                         [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (fmap (\(t, _, _) -> t) variable) <> Text.pack ", where X is " <> e) [] (concatMap (\(_, _, ms) -> ms) variable) Nothing False]
                   _ -> []
-          plain <> named
+          -- Free: a later part reads "1 additional damage" (Tropical Storm).
+          let additional = case fmap fst rendered of
+                first : rest@(_ : _)
+                  | all (each . DamagePart.ref) parts ->
+                      let extra = fmap (Text.Extra.replace (' ' :| "damage to") (Text.pack " additional damage to")) rest
+                       in [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (first : extra)) [] (concatMap snd rendered) Nothing False]
+                _ -> []
+          plain <> named <> additional
 
 -- | Whether a damage part may share its amount with a neighbour: a group, or
 -- the controller ("1 damage to you and each creature you control", Hail

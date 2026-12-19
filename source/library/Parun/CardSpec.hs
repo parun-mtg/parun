@@ -3163,6 +3163,9 @@ namedTokens =
       -- Blacksmith's Talent's "a colorless Equipment artifact token named
       -- Sword".
       CardName.MkCardName (Text.pack "Sword"),
+      -- Tombstone Stairwell's "a 2/2 black Zombie creature token with haste named
+      -- Tombspawn".
+      CardName.MkCardName (Text.pack "Tombspawn"),
       -- The Hive's "a 1/1 colorless Insect artifact creature token with flying
       -- named Wasp".
       CardName.MkCardName (Text.pack "Wasp"),

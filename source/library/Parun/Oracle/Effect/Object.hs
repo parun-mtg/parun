@@ -242,11 +242,13 @@ tapped context t = case t of
   _ -> []
 
 -- | "This creature phases out" (CR 702.26b): one object, with no duration,
--- slot or simultaneous phase-in. Any other phasing out is not spelled out here.
+-- slot or simultaneous phase-in. Free over several: "all" (Taniwha). Any other
+-- phasing out is not spelled out here.
 phasedOut :: Target.Context -> PhaseOut.PhaseOut -> [Predicate.Predicate]
 phasedOut context p = case p of
   PhaseOut.MkPhaseOut r Nothing Nothing Nothing Nothing -> do
-    who <- Target.object context Target.Affected r
+    determiner <- [Target.Affected, Target.All]
+    who <- Target.object context determiner r
     [Predicate.MkPredicate (Just who) (Text.pack (if Target.number who == Filter.Singular then "phases out" else "phase out")) [] [] Nothing False]
   _ -> []
 
@@ -405,7 +407,10 @@ controlled :: Target.Context -> GainControl.GainControl -> [Predicate.Predicate]
 controlled context g = case g of
   GainControl.MkGainControl Duration.UntilEndOfTurn r _ (PlayerRef.Relative PlayerRelation.You) -> do
     ref <- Target.object context Target.All r
-    [Predicate.MkPredicate Nothing (Text.pack "gain control of " <> Target.wording ref <> Text.pack " until end of turn") [] (Target.mentions ref) Nothing False]
+    let control = Text.pack "gain control of " <> Target.wording ref <> Text.pack " until end of turn"
+    -- Free: "You gain control of that land" as a sentence of its own (Wellspring).
+    stated <- [Nothing] <> (Just . fst <$> Target.player context (PlayerRef.Relative PlayerRelation.You))
+    [Predicate.MkPredicate stated control [] (Target.mentions ref) Nothing False]
   _ -> []
 
 -- | "Destroy [objects]" (CR 701.8a), the objects one instruction destroys at
