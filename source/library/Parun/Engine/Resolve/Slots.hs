@@ -2045,7 +2045,20 @@ playerEffectFilterSlots =
 replacementRowSlots :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 replacementRowSlots re =
   let (filters, quantities) = replacementRowReads re
-   in joinSlots (fmap filterSlotsOf filters <> fmap quantitySlots quantities <> fmap slotsOf (replacementRowEffects re) <> fmap relationSlots (relationsOf re))
+      nested = Map.withoutKeys (joinSlots (fmap slotsOf (replacementRowEffects re))) (replacedEventSlots re)
+   in joinSlots (fmap filterSlotsOf filters <> fmap quantitySlots quantities <> [nested] <> fmap relationSlots (relationsOf re))
+
+-- The reserved slots the REPLACED event binds for a row's nested effects,
+-- riderSlotsOf's exemption one carrier over: they are no read of the installing
+-- resolution. Parun.Engine.Resolve.Effect.runDamageRewriteEffect publishes a
+-- damage row's amount under Binding.eventAmount, Soul Echo's "for each 1 damage
+-- ... remove an echo counter"; Parun.AbilitySlotLintSpec's "no dangling
+-- triggered-ability slot" fails without it. Every other row exempts nothing, so
+-- its reads stay declared.
+replacedEventSlots :: ReplacementEffect.ReplacementEffect card ability effect -> Set.Set SlotName.SlotName
+replacedEventSlots re = case re of
+  ReplacementEffect.DamageR _ -> Set.singleton Binding.eventAmount
+  _ -> Set.empty
 
 -- The slot a ControllerRelation.InSlot names, at arity Many: the install bakes
 -- every player the slot holds (Parun.Engine.Resolve.Arms.Objects's Effect.Replace arm).
