@@ -379,7 +379,18 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
       -- Kit-named source.
       -- Count.withSourceSlot binds CR 113.7's source slot, which a static
       -- ability's quantity reads its host through.
-      context = Count.withSourceSlot (SourceContext.sourceContext viewOf gs (View.controllerOf src gs) src) {Filter.sourceNames = foldMap Filter.names (viewOf src)}
+      framed = Count.withSourceSlot (SourceContext.sourceContext viewOf gs (View.controllerOf src gs) src)
+      -- CR 508.5a: for a source with no attack of its own, the defending player
+      -- is determined for each attacking creature the effect applies to
+      -- (Snowblind). data/scenarios/snowblind-counts-the-defending-players-snow-lands-while-the-creature-attacks.json
+      -- proves it.
+      context =
+        framed
+          { Filter.sourceNames = foldMap Filter.names (viewOf src),
+            Filter.defendingPlayers = case Filter.defendingPlayers framed of
+              [] -> Maybe.maybeToList (Defender.defendingPlayerOf (const viewOf) oid gs)
+              own -> own
+          }
       granting = grantingTo pc
       grantingTo receiver k =
         let granter = Game.lookupObject src gs

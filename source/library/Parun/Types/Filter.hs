@@ -82,7 +82,7 @@ data Filter keyword
     -- Unprinted: a pair the Context carries no anchored values for (Owner,
     -- Controller or Sector at Bound, anything but CreatureType at a Bound
     -- narrowed to the candidate's controller, anything at one narrowed to its
-    -- owner, anything but CreatureType, Name or Color at Evaluated,
+    -- owner, Owner, Sector or a card type, land type or mana value at Evaluated,
     -- Controller at Source, Owner or Sector at AnyObject, EachMember at any
     -- AnyObject pool but BoundAt, MostCommon or CommonToEach at any but
     -- Permanents,
@@ -166,8 +166,10 @@ data Filter keyword
   | -- | CR 102.1 / 508.5: the candidate's controller holds this role -- an active
     -- player (Nettling Imp's "the active player has controlled"; every member of
     -- the active team under CR 805.4a) or the defending player for the object the
-    -- evaluation comes from (CR 702.39a's provoke), any defending player for a
-    -- source with no attack (CR 802.2a, Yare). Vacuously False where the Context
+    -- evaluation comes from (CR 702.39a's provoke), or for the attacking
+    -- creature a static ability of a source with no attack applies to (CR
+    -- 508.5a, Snowblind), any defending player for a source with no attack
+    -- (CR 802.2a, Yare). Vacuously False where the Context
     -- holds no such player.
     ControlledByRole TurnRole.TurnRole
   | -- | CR 603.2 / 115.1: the candidate's holder is the PLAYER BOUND at this

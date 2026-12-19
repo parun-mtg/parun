@@ -1570,9 +1570,11 @@ data Context = MkContext
     -- sourceMeasures' reason -- this module holds no game state and cannot read the
     -- combat record -- by Parun.Engine.SourceContext.framedWith for any framed
     -- source, then by Parun.Engine.Target.admittedGiven for a target slot, by
-    -- Parun.Engine.CombatRestriction.inForce for a CR 508.1c gate and by
+    -- Parun.Engine.CombatRestriction.inForce for a CR 508.1c gate, by
     -- Parun.Engine.Projection.framedBySlots for a resolving ability, off the
-    -- creature it bound or the player its controller chose (CR 802.2a).
+    -- creature it bound or the player its controller chose (CR 802.2a), and by
+    -- Parun.Engine.Projection.applyModification for a static ability, off the
+    -- attacking creature it applies to (CR 508.5a).
     --
     -- LAZY like sourceMeasures, and load-bearingly so: filling it costs a
     -- control-grant walk, and no filter that omits the atom ever forces it.
@@ -2695,7 +2697,9 @@ sharesAnchored trait anchor =
           -- (Well-Laid Plans' "if they share a color").
           Trait.Color -> Just (\context view -> maybe False (meets (colors view) . colors) (evaluatedView context))
           Trait.Owner -> Nothing
-          Trait.Controller -> Nothing
+          -- CR 108.4: Snowblind's "snow lands its controller controls", the
+          -- enchanted creature's controller.
+          Trait.Controller -> Just (\context view -> maybe False (meets (held view) . held) (evaluatedView context))
           Trait.Sector -> Nothing
           Trait.CardType _ -> Nothing
           Trait.LandType -> Nothing

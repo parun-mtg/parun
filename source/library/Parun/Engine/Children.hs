@@ -4216,7 +4216,7 @@ manaProductionChildren c production = case production of
   ManaProduction.AnyColor _ -> pure production
   ManaProduction.Chosen -> pure production
   ManaProduction.SnowSymbol -> pure production
-  ManaProduction.Noted -> pure production
+  ManaProduction.Noted _ -> pure production
   ManaProduction.CouldProduce (CouldProduce.MkCouldProduce among types) -> fmap ManaProduction.CouldProduce (CouldProduce.MkCouldProduce <$> manaCriterion c among <*> pure types)
   ManaProduction.Pooled (ManaCount.MkManaCount whose filter_) -> fmap ManaProduction.Pooled (ManaCount.MkManaCount <$> manaPlayer c whose <*> pure filter_)
   ManaProduction.ProducedByTapped -> production <$ manaSlot c Binding.Engine.manaSource

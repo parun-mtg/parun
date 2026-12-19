@@ -1176,7 +1176,7 @@ productionPlayerRefs production = case production of
   ManaProduction.AnyColor _ -> []
   ManaProduction.Chosen -> []
   ManaProduction.SnowSymbol -> []
-  ManaProduction.Noted -> []
+  ManaProduction.Noted _ -> []
   ManaProduction.CouldProduce _ -> []
   ManaProduction.Pooled counted -> [ManaCount.player counted]
   ManaProduction.ProducedByTapped -> []
@@ -1197,7 +1197,7 @@ productionSlots production = case production of
   ManaProduction.AnyColor _ -> Map.empty
   ManaProduction.Chosen -> Map.empty
   ManaProduction.SnowSymbol -> Map.empty
-  ManaProduction.Noted -> Map.empty
+  ManaProduction.Noted _ -> Map.empty
   ManaProduction.CouldProduce could -> filterSlotsOf (CouldProduce.among could)
   ManaProduction.Pooled _ -> Map.empty
   ManaProduction.ProducedByTapped -> oneSlot Binding.manaSource
