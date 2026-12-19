@@ -448,6 +448,8 @@ data Filter keyword
     -- ThisCombat narrows the log to the combat phase in progress (CR 506.1,
     -- 511.3): Ride Down's "blocked by that creature this combat".
     DeclaredThisTurn AttackWindow.AttackWindow (DeclaredRole.DeclaredRole PlayerRelation.PlayerRelation (Filter keyword))
+  | -- | CR 508.1a: the candidate was declared as an attacker during its controller's most recent turn.
+    AttackedInControllersLastTurn
   | -- | CR 508.1a-d: the candidate could have been declared as an attacker in
     -- one of this turn's declare attackers steps -- Season of the Witch's
     -- "creatures that couldn't attack", negated. Read off

@@ -430,6 +430,13 @@ data View = MkView
     -- block falls in. LAZY for `declaredThisTurn`'s reason, and in its spine
     -- for `attachedViews`'.
     blocksThisTurn :: [(AttackWindow.AttackWindow, BlockRole.BlockRole, View)],
+    -- CR 508.1a: the players during whose own most recent turn this candidate
+    -- was declared as an attacker (Game.attackedInOwnLastTurns). Keyed rather
+    -- than one answer, `arrivalSinceOwnLastTurn`'s reason: the
+    -- AttackedInControllersLastTurn atom asks the CONTROLLER's turn, and a
+    -- caller may re-aim `controller` after the builder ran. LAZY for
+    -- `declaredThisTurn`'s reason.
+    attackedInOwnLastTurns :: Set.Set PlayerId.PlayerId,
     -- CR 508.1a-d: could this candidate have been declared as an attacker in
     -- one of this turn's declare attackers steps? Membership of
     -- TurnRegisters.couldAttackThisTurn.
@@ -1251,6 +1258,7 @@ nobodyView =
       -- CR 506.3 again: a player never attacked or blocked either.
       declaredThisTurn = Set.empty,
       blocksThisTurn = [],
+      attackedInOwnLastTurns = Set.empty,
       couldAttackThisTurn = False,
       -- CR 506.3 once more, for the two combat-phase-scoped questions: only a
       -- creature is ever declared as an attacker or a blocker.
@@ -3503,6 +3511,10 @@ matches context view predicate = case predicate of
           -- The partner under the unchanged context, DealtDamageThisTurn's posture.
           DeclaredRole.Blocked (Just partner) -> partnered BlockRole.Blocker partner
           DeclaredRole.BlockedBy partner -> partnered BlockRole.Attacker partner
+  -- CR 508.1a: the controller as the view stands. A card with none (CR 108.4)
+  -- has left the battlefield since any attack, a new object (CR 400.7), so its
+  -- owner (CR 108.4a) is never asked.
+  Filter.AttackedInControllersLastTurn -> maybe False (\pid -> Set.member pid (attackedInOwnLastTurns view)) (controller view)
   -- CR 508.1a-d: the record each declare attackers step wrote as it began, so
   -- a creature that arrived later, or a turn with no combat, answers False.
   Filter.CouldAttackThisTurn -> couldAttackThisTurn view
@@ -4365,6 +4377,7 @@ manaValueThresholds predicate = case predicate of
   Filter.ConvokedSourceThisTurn -> []
   Filter.SaddledSourceThisTurn -> []
   Filter.ControlledSinceTurnBegan -> []
+  Filter.AttackedInControllersLastTurn -> []
   -- Descended into, which OVER-reports for Controls' reason: the
   -- literals inside bound the HOST's mana value and never the candidate's. Only
   -- widening CR 601.3a's sample is the safe direction.
@@ -4574,6 +4587,7 @@ statesAQuality predicate = case predicate of
   Filter.ConvokedSourceThisTurn -> True
   Filter.SaddledSourceThisTurn -> True
   Filter.ControlledSinceTurnBegan -> True
+  Filter.AttackedInControllersLastTurn -> True
   -- True whatever the nest says, for Controls' reason: "attached to
   -- something" is itself a stated quality under CR 701.23b, so even the trivial
   -- nest `And []` leaves this atom stating one and no descent could change it.
@@ -4781,6 +4795,7 @@ readsSourceValues predicate = case predicate of
   Filter.ConvokedSourceThisTurn -> False
   Filter.SaddledSourceThisTurn -> False
   Filter.ControlledSinceTurnBegan -> False
+  Filter.AttackedInControllersLastTurn -> False
   Filter.AttachedTo f -> readsSourceValues f
   Filter.BeforeMove f -> readsSourceValues f
   Filter.HasAttached f -> readsSourceValues f
@@ -4936,6 +4951,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.ConvokedSourceThisTurn {} -> False
   Filter.SaddledSourceThisTurn {} -> False
   Filter.ControlledSinceTurnBegan {} -> False
+  Filter.AttackedInControllersLastTurn -> False
   Filter.AttachedTo {} -> False
   Filter.BeforeMove {} -> False
   Filter.HasAttached {} -> False

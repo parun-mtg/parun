@@ -216,6 +216,7 @@ viewOfCardLapsed lapsed face =
           Filter.blockedViews = [],
           Filter.declaredThisTurn = Set.empty,
           Filter.blocksThisTurn = [],
+          Filter.attackedInOwnLastTurns = Set.empty,
           Filter.couldAttackThisTurn = False,
           -- CR 508.1a / 509.1a: a printed face is in no combat, for the reason
           -- `attacking` above is False.
@@ -815,6 +816,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- Count.lastKnownView, which asks it of an id that has ceased.
       Filter.declaredThisTurn = Count.declaredThisTurn oid gs,
       Filter.blocksThisTurn = Count.blocksThisTurn peers oid gs,
+      Filter.attackedInOwnLastTurns = Game.attackedInOwnLastTurns oid gs,
       Filter.couldAttackThisTurn = Count.couldAttackThisTurn oid gs,
       Filter.declaredAttackerThisCombat = Count.declaredAttackerThisCombat oid gs,
       Filter.declaredAttackedBy = Count.declaredAttackedBy oid gs,

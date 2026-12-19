@@ -678,6 +678,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.ConvokedSourceThisTurn {} -> False
   Filter.Type.SaddledSourceThisTurn {} -> False
   Filter.Type.ControlledSinceTurnBegan {} -> False
+  Filter.Type.AttackedInControllersLastTurn {} -> False
   Filter.Type.AttachedTo {} -> False
   Filter.Type.BeforeMove {} -> False
   Filter.Type.HasAttached {} -> False

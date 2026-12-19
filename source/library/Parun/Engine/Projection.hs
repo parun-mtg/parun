@@ -5387,6 +5387,8 @@ filterReads f = case f of
   -- about a player, and Parun.Engine.Engine.checkControlContinuity drops the settle when
   -- that player stops controlling the object.
   Filter.Type.ControlledSinceTurnBegan -> Set.singleton Controller
+  -- The window is the CONTROLLER's.
+  Filter.Type.AttackedInControllersLastTurn -> Set.singleton Controller
   -- The nest's own reads, declared as if they were the CANDIDATE's even though
   -- they are the HOST's -- exactly right rather than merely safe, for the reason
   -- the note on Aspect above gives. The attachment itself reads nothing, for
@@ -5733,6 +5735,7 @@ filterReadsPeers f = case f of
   Filter.Type.ConvokedSourceThisTurn -> False
   Filter.Type.SaddledSourceThisTurn -> False
   Filter.Type.ControlledSinceTurnBegan -> False
+  Filter.Type.AttackedInControllersLastTurn -> False
   Filter.Type.IsAttachedTo anchor -> Maybe.isJust (Filter.anchorFilter anchor)
   Filter.Type.IsEvaluated -> False
   Filter.Type.IsHostOfSource -> False

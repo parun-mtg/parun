@@ -187,6 +187,8 @@ phraseJoining joining f named = case f of
   Filter.IsAttacking Nothing -> [adjective (Text.pack "attacking")]
   Filter.IsAttacking (Just AloneAmong.EveryAttacker) -> [qualifier (Text.pack "that's attacking alone") (Text.pack "that are attacking alone")]
   Filter.IsBlocking Nothing -> [adjective (Text.pack "blocking")]
+  -- Halls of Mist's "creatures that attacked during their controller's last turn".
+  Filter.AttackedInControllersLastTurn -> [qualifier (Text.pack "that attacked during its controller's last turn") (Text.pack "that attacked during their controller's last turn")]
   -- Sisters of Stone Death Avatar's "that's blocking a creature you control".
   Filter.IsBlocking (Just g) -> do
     nested <- phraseJoining joining g named

@@ -182,6 +182,7 @@ codec keywordCodec =
       Arm.payload "HasBlockStatus" BlockStatus.codec Filter.HasBlockStatus (\x -> case x of Filter.HasBlockStatus y -> Just y; _ -> Nothing),
       Arm.payload "DeclaredThisTurn" (DeclaredRole.codec (codec keywordCodec)) (Filter.DeclaredThisTurn AttackWindow.Type.ThisTurn) (\x -> case x of Filter.DeclaredThisTurn AttackWindow.Type.ThisTurn y -> Just y; _ -> Nothing),
       Arm.payload "DeclaredThisCombat" (DeclaredRole.codec (codec keywordCodec)) (Filter.DeclaredThisTurn AttackWindow.Type.ThisCombat) (\x -> case x of Filter.DeclaredThisTurn AttackWindow.Type.ThisCombat y -> Just y; _ -> Nothing),
+      Arm.nullary "AttackedInControllersLastTurn" Filter.AttackedInControllersLastTurn,
       Arm.nullary "CouldAttackThisTurn" Filter.CouldAttackThisTurn,
       Arm.nullary "DeclaredAttackerThisCombat" Filter.DeclaredAttackerThisCombat,
       Arm.nullary "DeclaredBlockerThisCombat" Filter.DeclaredBlockerThisCombat,
@@ -473,6 +474,7 @@ tagOf x = case x of
   Filter.DeclaredThisTurn AttackWindow.Type.ThisTurn _ -> "DeclaredThisTurn"
   Filter.DeclaredThisTurn AttackWindow.Type.ThisCombat _ -> "DeclaredThisCombat"
   Filter.CouldAttackThisTurn {} -> "CouldAttackThisTurn"
+  Filter.AttackedInControllersLastTurn {} -> "AttackedInControllersLastTurn"
   Filter.DeclaredAttackerThisCombat {} -> "DeclaredAttackerThisCombat"
   Filter.DeclaredBlockerThisCombat {} -> "DeclaredBlockerThisCombat"
   Filter.HadToAttackThisCombat {} -> "HadToAttackThisCombat"

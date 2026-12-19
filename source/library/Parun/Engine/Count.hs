@@ -1654,6 +1654,7 @@ lastKnownView peers oid gs lastKnown =
           Filter.prototyped = PC.prototyped (LastKnown.characteristics lastKnown) || LastKnown.prototyped lastKnown,
           Filter.declaredThisTurn = declaredThisTurn oid gs,
           Filter.blocksThisTurn = blocksThisTurn peers oid gs,
+          Filter.attackedInOwnLastTurns = Game.attackedInOwnLastTurns oid gs,
           Filter.couldAttackThisTurn = couldAttackThisTurn oid gs,
           Filter.declaredAttackerThisCombat = declaredAttackerThisCombat oid gs,
           Filter.declaredAttackedBy = declaredAttackedBy oid gs,
@@ -2132,6 +2133,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.blockedViews = [],
       Filter.declaredThisTurn = Set.empty,
       Filter.blocksThisTurn = [],
+      Filter.attackedInOwnLastTurns = Set.empty,
       Filter.couldAttackThisTurn = False,
       -- CR 508.1a / 509.1a: a snapshot holds characteristics alone, and combat
       -- status is no characteristic (CR 109.3), so it has nothing

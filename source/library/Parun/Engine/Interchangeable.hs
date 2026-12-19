@@ -278,7 +278,7 @@ alike gs x y =
         let view = loneView l
          in ( -- Paired, and each block by its partner's snapshot (CR 608.2i): the
               -- live view laid over it differs only by what the id tells apart.
-              (Filter.Engine.declaredThisTurn view, loneBlockPartners l),
+              (Filter.Engine.declaredThisTurn view, loneBlockPartners l, Filter.Engine.attackedInOwnLastTurns view),
               Filter.Engine.couldAttackThisTurn view,
               (Filter.Engine.leftLibraryThisTurn view, Filter.Engine.castOrdinal view),
               -- Less each event's recipient, which is the viewed object itself.
