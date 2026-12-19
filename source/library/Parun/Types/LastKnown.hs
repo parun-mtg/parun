@@ -236,6 +236,14 @@ data LastKnown = MkLastKnown
     -- blocker: Baneclaw Marauder's "a creature blocking this creature dies"
     -- (Parun.Engine.Count.lastKnownView's Filter.blocked).
     blocking :: !(Maybe (Set.Set ObjectId.ObjectId)),
+    -- | CR 702.22c: the creatures still attacking in its band as it left,
+    -- through Game.bandmatesOf, read off TurnRegisters.combat before the object
+    -- ceased: CR 506.4 then takes it out of combat, emptying the live read, and
+    -- Combat.bands cannot tell that departure from an earlier removal (CR
+    -- 702.22f). The scenario
+    -- urzas-engine-destroyed-in-response-still-gives-trample-to-its-band is the
+    -- proof.
+    bandmates :: !(Set.Set ObjectId.ObjectId),
     -- | CR 310.9a: which player protected it as it left -- the same
     -- Object.protector the live object carried, and Nothing for everything that
     -- is not a battle.

@@ -67,6 +67,7 @@ codec = Fields.object $ do
   attacking <- Fields.required "attacking" Common.boolean LastKnown.attacking
   attackTarget <- Fields.required "attackTarget" (Common.maybe AttackTarget.codec) LastKnown.attackTarget
   blocking <- Fields.required "blocking" (Common.maybe (Common.set ObjectId.codec)) LastKnown.blocking
+  bandmates <- Fields.defaulted "bandmates" Set.empty (Common.set ObjectId.codec) LastKnown.bandmates
   protector <- Fields.required "protector" (Common.maybe PlayerId.codec) LastKnown.protector
   paidCosts <- Fields.defaulted "paidCosts" Map.empty (Common.keyedList (Common.keyValue Keyword.codec (Common.keyedList (Common.keyValue KeywordInstance.codec Common.natural)))) LastKnown.paidCosts
   castUsing <- Fields.defaulted "castUsing" Nothing (Common.maybe Keyword.codec) LastKnown.castUsing
@@ -115,6 +116,7 @@ codec = Fields.object $ do
         LastKnown.attacking = attacking,
         LastKnown.attackTarget = attackTarget,
         LastKnown.blocking = blocking,
+        LastKnown.bandmates = bandmates,
         LastKnown.protector = protector,
         LastKnown.paidCosts = paidCosts,
         LastKnown.castUsing = castUsing,

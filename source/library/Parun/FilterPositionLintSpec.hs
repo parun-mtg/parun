@@ -708,6 +708,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsPaired {} -> False
   Filter.Type.IsPairedWith {} -> False
   Filter.Type.BlockPartnerOfSource {} -> False
+  Filter.Type.BandmateOfSource {} -> False
   Filter.Type.HasDesignation {} -> False
   Filter.Type.HasCounters {} -> False
   Filter.Type.HasCountersOfAnyKind {} -> False

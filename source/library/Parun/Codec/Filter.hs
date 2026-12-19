@@ -239,6 +239,7 @@ codec keywordCodec =
       Arm.nullary "IsRingBearer" Filter.IsRingBearer,
       Arm.nullary "IsPaired" Filter.IsPaired,
       Arm.payload "IsPairedWith" (Anchor.codec (codec keywordCodec)) Filter.IsPairedWith (\x -> case x of Filter.IsPairedWith y -> Just y; _ -> Nothing),
+      Arm.nullary "BandmateOfSource" Filter.BandmateOfSource,
       Arm.payload "BlockPartnerOfSource" BlockRole.codec Filter.BlockPartnerOfSource (\x -> case x of Filter.BlockPartnerOfSource y -> Just y; _ -> Nothing),
       Arm.payload "HasDesignation" Designation.codec Filter.HasDesignation (\x -> case x of Filter.HasDesignation y -> Just y; _ -> Nothing),
       Arm.payload "HasCounters" (hasCounters keywordCodec) (\(c, o, k) -> Filter.HasCounters c o k) (\x -> case x of Filter.HasCounters c o k -> Just (c, o, k); _ -> Nothing),
@@ -518,6 +519,7 @@ tagOf x = case x of
   Filter.IsPaired {} -> "IsPaired"
   Filter.IsPairedWith {} -> "IsPairedWith"
   Filter.BlockPartnerOfSource {} -> "BlockPartnerOfSource"
+  Filter.BandmateOfSource {} -> "BandmateOfSource"
   Filter.HasDesignation {} -> "HasDesignation"
   Filter.HasCounters {} -> "HasCounters"
   Filter.HasCountersOfAnyKind {} -> "HasCountersOfAnyKind"

@@ -2159,7 +2159,7 @@ noteBlockedBy added c = c {Combat.blockedBy = Map.unionWith Set.union (Map.filte
 becomeBlocked :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 becomeBlocked oid gs =
   -- CR 702.22i: the whole band becomes blocked.
-  List.foldl' (flip becomeBlockedAlone) gs (oid : Set.toList (bandmatesOf oid (TurnRegisters.combat (GameState.turn gs))))
+  List.foldl' (flip becomeBlockedAlone) gs (oid : Set.toList (Game.bandmatesOf oid (TurnRegisters.combat (GameState.turn gs))))
 
 -- becomeBlocked for one creature, its band aside.
 becomeBlockedAlone :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
@@ -2269,7 +2269,7 @@ switchBlockers first second gs =
       spread =
         do
           (b, attacker) <- direct
-          mate <- Set.toList (bandmatesOf attacker c)
+          mate <- Set.toList (Game.bandmatesOf attacker c)
           Monad.guard (not (Set.member b (blockersOf mate gs)))
           pure (b, mate)
       arrivals = direct <> spread
@@ -2428,7 +2428,7 @@ blockAttacker chooser oid = do
   gs <- State.get
   let c = TurnRegisters.combat (GameState.turn gs)
       attacking = Map.keys (Combat.attackers c)
-      targetsOf attacker = filter (\a -> not (Set.member oid (blockersOf a gs))) (attacker : Set.toList (bandmatesOf attacker c))
+      targetsOf attacker = filter (\a -> not (Set.member oid (blockersOf a gs))) (attacker : Set.toList (Game.bandmatesOf attacker c))
       board = Snapshot.whole gs
       -- CR 509.1b's set-shaped restrictions on each attacker it would block,
       -- over that attacker's blockers once it joins them (menace, Charging
@@ -3486,19 +3486,10 @@ bandingWithOther creatures gs =
     (\holder -> any (\quality -> ofQuality quality holder gs holder && any (\other -> other /= holder && ofQuality quality holder gs other) creatures) (bandsWithOtherOf holder gs))
     creatures
 
--- CR 702.22c / 702.22f: the other creatures in this attacker's band that are
--- still attacking; empty when it is in none.
-bandmatesOf :: ObjectId.ObjectId -> Combat.Combat -> Set.Set ObjectId.ObjectId
-bandmatesOf oid c =
-  let attacking = Map.keysSet (Combat.attackers c)
-   in if Set.member oid attacking
-        then Set.delete oid (Set.intersection attacking (Set.unions (filter (Set.member oid) (Combat.bands c))))
-        else Set.empty
-
 -- CR 702.22h: a block declaration with each blocker's attackers widened to
 -- their bands -- blocking one member blocks every member still attacking.
 withBands :: Combat.Combat -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)
-withBands c = fmap (\attackers -> Set.union attackers (Set.unions (fmap (\x -> bandmatesOf x c) (Set.toList attackers))))
+withBands c = fmap (\attackers -> Set.union attackers (Set.unions (fmap (\x -> Game.bandmatesOf x c) (Set.toList attackers))))
 
 -- CR 508.1k / 509.1g: whether a creature chosen under `who` still joins combat
 -- once its declaration's costs are paid: on the battlefield and still controlled
@@ -3811,7 +3802,7 @@ reselectAttack kinds chooser oid = do
     target <- announceAttackTarget chooser oid (current :| List.delete current (filter allowed (declarableTargets gs)))
     Monad.when (target /= current) . State.modify' $ \g ->
       let c = TurnRegisters.combat (GameState.turn g)
-          moved = Set.insert oid (bandmatesOf oid c)
+          moved = Set.insert oid (Game.bandmatesOf oid c)
           reseat seat m = Set.foldr (Map.alter (const seat)) m moved
        in g
             { GameState.turn =
@@ -3912,7 +3903,7 @@ putOntoBattlefieldBlocking choice oid = do
             BlockChoice.AnyAttacker -> Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) controller (filter (blockable controller) (Map.keys (Combat.attackers (TurnRegisters.combat (GameState.turn start)))))
           -- CR 702.22h: blocking one member of a band blocks every member.
           Monad.forM_ mAttacker $ \attacker ->
-            Monad.forM_ (attacker : Set.toList (bandmatesOf attacker (TurnRegisters.combat (GameState.turn start)))) (enterBlocking controller oid)
+            Monad.forM_ (attacker : Set.toList (Game.bandmatesOf attacker (TurnRegisters.combat (GameState.turn start)))) (enterBlocking controller oid)
     _ -> pure ()
 
 -- putOntoBattlefieldBlocking's write, once the attacker is settled.

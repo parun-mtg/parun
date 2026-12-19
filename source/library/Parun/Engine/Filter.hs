@@ -402,6 +402,11 @@ data View = MkView
     -- `blocking` still counts. Count.lastKnownView answers it for a departed
     -- blocker from LastKnown.blocking (CR 603.10a).
     blocked :: Set.Set ObjectId.ObjectId,
+    -- CR 702.22c / 702.22f: the other creatures still attacking in this
+    -- candidate's band, through Game.bandmatesOf. Empty for a creature in no
+    -- band. Count.lastKnownView answers it for a departed attacker from
+    -- LastKnown.bandmates (CR 608.2h).
+    bandmates :: Set.Set ObjectId.ObjectId,
     -- CR 509.1g: `blocked`'s attackers as views, through `peers`, for IsBlocking
     -- Just's nest. Lazy in its spine for `attachedViews`' reason.
     blockedViews :: [View],
@@ -1239,6 +1244,8 @@ nobodyView =
       blockStatus = Nothing,
       blockers = Set.empty,
       blocked = Set.empty,
+      -- CR 506.3: nor in a band.
+      bandmates = Set.empty,
       blockedViews = [],
       -- CR 506.3 again: a player never attacked or blocked either.
       declaredThisTurn = Set.empty,
@@ -1493,6 +1500,10 @@ data Context = MkContext
     -- pruned it from Combat.blockers. Filled with sourceMeasures, and lazy for
     -- its reason.
     sourceBlocked :: Set.Set ObjectId.ObjectId,
+    -- CR 702.22c: the SOURCE's bandmates (View.bandmates' answer for the
+    -- source), for BandmateOfSource; through last known information once it
+    -- has left (CR 608.2h). Filled with sourceMeasures, and lazy for its reason.
+    sourceBandmates :: Set.Set ObjectId.ObjectId,
     -- CR 122.1: the SOURCE's counters, for the OfSourceCounters operand
     -- (Chalice of the Void). Filled with sourceMeasures, and lazy for its
     -- reason; Nothing where unfilled, so the operand then matches nothing
@@ -2280,7 +2291,7 @@ data Context = MkContext
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
 -- 805.4a), its draft notes (CR 905.2b), what was exiled before it (CR
@@ -3832,6 +3843,11 @@ matches context view predicate = case predicate of
   Filter.BlockPartnerOfSource role -> case role of
     BlockRole.Attacker -> maybe False (\x -> Set.member x (blockers view)) (source context) || maybe False (\x -> Set.member x (sourceBlocked context)) (identity view)
     BlockRole.Blocker -> maybe False (\x -> Set.member x (blocked view)) (source context)
+  -- CR 702.22c: the candidate is among the source's bandmates, which already
+  -- excludes the source itself and any creature removed from combat (CR
+  -- 702.22f). Asked from the source's side alone, so a departed source answers
+  -- through last known information (CR 608.2h).
+  Filter.BandmateOfSource -> maybe False (\x -> Set.member x (sourceBandmates context)) (identity view)
   -- The designation, asked of the CANDIDATE. A live read of Object.designations,
   -- never a stamp on the candidate: every rule here ends its designation when the
   -- permanent leaves the battlefield, and CR 400.7's new incarnation simply arrives
@@ -4375,6 +4391,7 @@ manaValueThresholds predicate = case predicate of
   Filter.IsPaired -> []
   Filter.IsPairedWith anchor -> foldMap manaValueThresholds (anchorFilter anchor)
   Filter.BlockPartnerOfSource _ -> []
+  Filter.BandmateOfSource -> []
   Filter.HasDesignation _ -> []
   Filter.HasCounters {} -> []
   Filter.HasCountersOfAnyKind -> []
@@ -4589,6 +4606,7 @@ statesAQuality predicate = case predicate of
   Filter.IsPaired -> True
   Filter.IsPairedWith _ -> True
   Filter.BlockPartnerOfSource _ -> True
+  Filter.BandmateOfSource -> True
   Filter.HasDesignation _ -> True
   Filter.HasCounters {} -> True
   Filter.HasCountersOfAnyKind -> True
@@ -4780,6 +4798,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsPaired -> False
   Filter.IsPairedWith anchor -> any readsSourceValues (anchorFilter anchor)
   Filter.BlockPartnerOfSource _ -> False
+  Filter.BandmateOfSource -> False
   Filter.HasDesignation _ -> False
   Filter.HasCounters _ operand _ -> operandReadsSource operand
   Filter.HasCountersOfAnyKind -> False
@@ -4934,6 +4953,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.IsPaired {} -> False
   Filter.IsPairedWith {} -> False
   Filter.BlockPartnerOfSource {} -> False
+  Filter.BandmateOfSource -> False
   Filter.HasDesignation {} -> False
   Filter.HasCounters {} -> False
   Filter.HasCountersOfAnyKind {} -> False

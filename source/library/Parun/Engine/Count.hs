@@ -1625,6 +1625,8 @@ lastKnownView peers oid gs lastKnown =
           -- scenarios prove it. `blockers` keeps the snapshot's empty set: no
           -- card asks a departed attacker which creatures blocked it.
           Filter.blocked = Maybe.fromMaybe Set.empty (LastKnown.blocking lastKnown),
+          -- CR 608.2h: its band as it left, which CR 702.22f has since narrowed.
+          Filter.bandmates = LastKnown.bandmates lastKnown,
           Filter.blockedViews = Maybe.mapMaybe peers (Set.toList (Maybe.fromMaybe Set.empty (LastKnown.blocking lastKnown))),
           -- CR 310.9e / 608.2h: who protected it as it left.
           Filter.protector = LastKnown.protector lastKnown,
@@ -2120,6 +2122,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.blockStatus = Nothing,
       Filter.blockers = Set.empty,
       Filter.blocked = Set.empty,
+      Filter.bandmates = Set.empty,
       Filter.blockedViews = [],
       Filter.declaredThisTurn = Set.empty,
       Filter.blocksThisTurn = [],

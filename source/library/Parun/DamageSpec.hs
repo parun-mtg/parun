@@ -570,6 +570,7 @@ lastKnownRiderSpec s registry =
                     LastKnown.attacking = False,
                     LastKnown.attackTarget = Nothing,
                     LastKnown.blocking = Nothing,
+                    LastKnown.bandmates = Set.empty,
                     -- CR 310.9a: the Sorcerer is no battle, so nobody protects it.
                     LastKnown.protector = Nothing,
                     LastKnown.paidCosts = Map.empty,
