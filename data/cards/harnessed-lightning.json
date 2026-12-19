@@ -39,7 +39,9 @@
                   {
                     "type": "PayAny",
                     "value": {
-                      "resource": "Energy",
+                      "resource": {
+                        "type": "Energy"
+                      },
                       "slot": "paid"
                     }
                   },

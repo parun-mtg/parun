@@ -117,6 +117,7 @@ import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -198,6 +199,7 @@ import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Mill as Mill
@@ -5726,17 +5728,23 @@ gateAffordable resolving source controller legal payer gate gs =
   let (slots, options) = gateCostOf resolving source controller legal gate gs
    in elem payer (Game.stillPlaying gs) && any (\cost -> causablyPaid controller payer gs cost && Cost.canPayReading slots (gateSubject gate) payer source cost gs) (gateOptionsFor resolving source payer options gs)
 
--- CR 118.3 for "pay any amount of mana" (Effect.PayAny): the most generic
--- mana `payer` can pay against the board as it stands, the greatest N whose
--- {N} Cost.canPayReading admits, so the amount offered is one they can pay.
-mostManaPayable :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
-mostManaPayable legal payer source gs =
-  let payable n = Cost.canPayReading legal (PaymentSubject.ForNeither ManaNarrowing.none) payer source (genericCost n) gs
+-- CR 118.3 for "pay any amount of mana" (Effect.PayAny): the most mana
+-- `payer` can pay against the board as it stands, the greatest N whose
+-- manaUnitsCost Cost.canPayReading admits, so the amount offered is one they
+-- can pay.
+mostManaPayable :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Color.Color -> GameState.GameState -> Natural.Type.Natural
+mostManaPayable legal payer source color gs =
+  let payable n = Cost.canPayReading legal (PaymentSubject.ForNeither ManaNarrowing.none) payer source (manaUnitsCost color n) gs
    in List.genericLength (takeWhile payable [1 ..])
 
--- {N}: a cost of N generic mana and nothing else.
-genericCost :: Natural.Type.Natural -> Cost.Type.Cost Keyword.Type.Keyword
-genericCost n = Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []
+-- N units of PaidResource.Mana: {N} with no colour, else N of the colour's
+-- symbol ({R}{R}{R}), and nothing else.
+manaUnitsCost :: Maybe Color.Color -> Natural.Type.Natural -> Cost.Type.Cost Keyword.Type.Keyword
+manaUnitsCost color n =
+  let symbols = case color of
+        Nothing -> [ManaSymbol.Generic n]
+        Just c -> List.genericReplicate n (ManaSymbol.OfType (ManaType.Colored c))
+   in Cost.Type.MkCost (Just (ManaCost.MkManaCost symbols)) []
 
 -- A gate's options as `payer` is offered them: the printed ones, then what a
 -- player effect lets them pay instead of the cost the keyword that triggered

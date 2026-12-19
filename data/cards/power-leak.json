@@ -62,7 +62,9 @@
                             "type": "InSlot",
                             "value": "thatPlayer"
                           },
-                          "resource": "Mana",
+                          "resource": {
+                            "type": "Mana"
+                          },
                           "slot": "x"
                         }
                       }

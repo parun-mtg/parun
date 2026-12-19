@@ -97,6 +97,7 @@ import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Cloak as Cloak.Type
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.Counter as Counter
@@ -1880,8 +1881,8 @@ removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkR
   -- per kind.
   Monad.forM_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot (sum lost))
 
--- CR 107.14 / 119.4 / 118.3: "you may pay any amount of {E}", "of life" or
--- "of mana". The payer
+-- CR 107.14 / 119.4 / 118.3: "you may pay any amount of {E}", "of life", "of
+-- {R}" or "of mana". The payer
 -- is the ONE seat the payload's reference names (Common.oneSeat), CR 109.5's
 -- "you" unless a loop over the players names its member, and the amount is
 -- theirs to name, capped at what they can pay (CR 118.3; CR 119.4 for life, through
@@ -1893,7 +1894,8 @@ removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkR
 -- Energy goes through Parun.Engine.Cost's own reader and writer, so CR 107.14
 -- has one meaning here and in a CostComponent.PayEnergy payment; life through
 -- Event.payLife, CR 119.4's one funnel; mana through `payMana`, the
--- dispatcher's CR 118.12 payment of {N} (Resolve.Effect.payGenericMana). A
+-- dispatcher's CR 118.12 payment of {N}, or N of a colour's symbol
+-- (Resolve.Effect.payManaUnits). A
 -- mana payment that fails is reversed and the payer asked again (CR 734.1,
 -- Common.payAgain), keyed on the amount and the payment's answers, as
 -- Resolve.Effect.payGatePaidBy keys on the cost and its answers. The Liege of
@@ -1919,7 +1921,7 @@ removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkR
 -- Effect.ChooseQuality's linked number is recorded, for Quantity.ChosenNumber
 -- to read; even at zero, so a later reading finds 0 rather than an earlier
 -- payment. Parun.VanguardSpec's Maralen of the Mornsong Avatar cases prove it.
-payAny :: Settle.Settle -> (PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game (Bool, [Response.Response])) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayAny.PayAny -> Game.Type.Game ()
+payAny :: Settle.Settle -> (PlayerId.PlayerId -> Maybe Color.Color -> Natural.Type.Natural -> Game.Type.Game (Bool, [Response.Response])) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayAny.PayAny -> Game.Type.Game ()
 payAny settle payMana resolving source controller legal (PayAny.MkPayAny resource slot linked payerRef) = do
   gs0 <- State.get
   paid <- case Common.oneSeat legal resolving source controller gs0 payerRef of
@@ -1930,11 +1932,11 @@ payAny settle payMana resolving source controller legal (PayAny.MkPayAny resourc
             let have = case resource of
                   PaidResource.Energy -> Game.energyOf payer gs
                   PaidResource.Life -> Event.mostLifePayable payer gs
-                  PaidResource.Mana -> Common.mostManaPayable legal payer source gs
+                  PaidResource.Mana color -> Common.mostManaPayable legal payer source color gs
                 ask = case resource of
                   PaidResource.Energy -> Prompt.ChoosePaidEnergy (Decide.deciderFor payer gs) payer resolving have
                   PaidResource.Life -> number
-                  PaidResource.Mana -> number
+                  PaidResource.Mana _ -> number
                 number = Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least (Just have)
             chosen <-
               if have == 0
@@ -1943,8 +1945,8 @@ payAny settle payMana resolving source controller legal (PayAny.MkPayAny resourc
             case resource of
               PaidResource.Energy -> chosen <$ Cost.spendEnergy payer chosen
               PaidResource.Life -> Event.payLife settle payer chosen
-              PaidResource.Mana -> do
-                (went, answered) <- payMana payer chosen
+              PaidResource.Mana color -> do
+                (went, answered) <- payMana payer color chosen
                 Common.payAgain failed (chosen, answered) (if went then Just chosen else Nothing) (Maybe.fromMaybe 0) offer
        in offer Set.empty
   -- Bound onto this effect's SOURCE even when nothing was paid, Effect.Destroy's
