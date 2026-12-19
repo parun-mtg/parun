@@ -101,7 +101,9 @@
                   {
                     "type": "PayAny",
                     "value": {
-                      "resource": "Life",
+                      "resource": {
+                        "type": "Life"
+                      },
                       "slot": "paid"
                     }
                   }

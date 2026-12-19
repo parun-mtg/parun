@@ -35,7 +35,9 @@
                         "type": "PayAny",
                         "value": {
                           "linked": true,
-                          "resource": "Life",
+                          "resource": {
+                            "type": "Life"
+                          },
                           "slot": "paid"
                         }
                       }

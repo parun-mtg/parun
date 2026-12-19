@@ -3637,7 +3637,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     cleansing <- loopsOf . concatMap CardSpec.cardAuthoredEffects . Card.Type.faces . Printing.card <$> S.printingOf s registry "Cleansing"
     let paid = SlotName.MkSlotName (Text.pack "paid")
         payingFirst loop =
-          [ Effect.ForEach loop {ForEach.payGate = Nothing, ForEach.body = Seq.singleton (Effect.PayAny (PayAny.MkPayAny PaidResource.Mana paid False (PlayerRef.Relative PlayerRelation.You)))},
+          [ Effect.ForEach loop {ForEach.payGate = Nothing, ForEach.body = Seq.singleton (Effect.PayAny (PayAny.MkPayAny (PaidResource.Mana Nothing) paid False (PlayerRef.Relative PlayerRelation.You)))},
             Effect.ForEach loop {ForEach.payGate = fmap (\gate -> gate {PayGate.perEach = Just (Quantity.Type.InSlot paid)}) (ForEach.payGate loop)}
           ]
     Spec.assertEqWith

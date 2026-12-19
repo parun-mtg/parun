@@ -86,6 +86,7 @@ import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CoinFace as CoinFace
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.ControlDuration as ControlDuration
 import qualified Parun.Types.CopyChoice as CopyChoice
@@ -826,7 +827,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.Venture payload -> Counters.venture controller payload
   Effect.GainPlayerCounters payload -> Counters.gainPlayerCounters resolving source controller legal payload
   Effect.RemovePlayerCounters payload -> Counters.removePlayerCounters resolving source controller legal payload
-  Effect.PayAny payload -> Counters.payAny (settleWith runSubgame) (payGenericMana runSubgame legal source) resolving source controller legal payload
+  Effect.PayAny payload -> Counters.payAny (settleWith runSubgame) (payManaUnits runSubgame legal source) resolving source controller legal payload
   Effect.ChooseNumber payload -> Counters.chooseNumber resolving source controller legal payload
   Effect.BindAmount payload -> Counters.bindAmount resolving source controller legal payload
   Effect.BindPlayers payload -> Counters.bindPlayers resolving source controller legal payload
@@ -2704,12 +2705,12 @@ payGatePaidBy runSubgame resolving source controller offer earlier legal payer g
             Common.payAgain failed (cost, answered) paid ((,) attempts) (attempt attempts)
    in attempt Seq.empty Set.empty
 
--- CR 118.3 / 118.12: Effect.PayAny's "any amount of mana", {N} paid during
--- resolution through payGateCost, whether it went through and the answers it
--- was given (payAgain).
-payGenericMana :: Game.Type.Game Result.Result -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game (Bool, [Response.Response])
-payGenericMana runSubgame legal source payer n =
-  fmap (Bifunctor.first Maybe.isJust) (payGateCost runSubgame Seq.empty legal (PaymentSubject.ForNeither ManaNarrowing.none) payer source (Common.genericCost n))
+-- CR 118.3 / 118.12: Effect.PayAny's "any amount of mana" or "of {R}"
+-- (Common.manaUnitsCost) paid during resolution through payGateCost, whether it
+-- went through and the answers it was given (payAgain).
+payManaUnits :: Game.Type.Game Result.Result -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> Maybe Color.Color -> Natural.Type.Natural -> Game.Type.Game (Bool, [Response.Response])
+payManaUnits runSubgame legal source payer color n =
+  fmap (Bifunctor.first Maybe.isJust) (payGateCost runSubgame Seq.empty legal (PaymentSubject.ForNeither ManaNarrowing.none) payer source (Common.manaUnitsCost color n))
 
 -- The payment of a cost the payer agreed to, against `source` (CR 113.7a): the
 -- slots it bound when it was paid (foldPaid), Nothing when it was not, and the

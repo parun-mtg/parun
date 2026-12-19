@@ -60,7 +60,9 @@
                                   "type": "InSlot",
                                   "value": "player"
                                 },
-                                "resource": "Mana",
+                                "resource": {
+                                  "type": "Mana"
+                                },
                                 "slot": "paid"
                               }
                             }

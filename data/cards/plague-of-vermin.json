@@ -55,7 +55,9 @@
                                     "type": "InSlot",
                                     "value": "payer"
                                   },
-                                  "resource": "Life",
+                                  "resource": {
+                                    "type": "Life"
+                                  },
                                   "slot": "paid"
                                 }
                               }
