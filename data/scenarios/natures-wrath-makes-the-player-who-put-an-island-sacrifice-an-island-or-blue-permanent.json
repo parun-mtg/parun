@@ -1,0 +1,150 @@
+{
+ "description": "CR 603.2 / 701.21a: Nature's Wrath makes the player who put an Island onto the battlefield sacrifice an Island or blue permanent of their choice",
+ "note": "Bob plays a second Island and sacrifices the first (his choice); his Grizzly Bears is not eligible and alice's own Island is untouched.",
+ "board": {
+  "active": "bob",
+  "step": "PrecombatMain",
+  "turn": 2,
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Nature's Wrath"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "library": [
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Island",
+      "label": "old"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "gb"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Island",
+      "label": "new"
+     }
+    ],
+    "library": [
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "PlayLand": "$new"
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseSacrifices",
+     "with": [
+      "$old"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Count": {
+     "card": "Island",
+     "count": 1,
+     "player": "bob",
+     "zone": "Graveyard"
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Count": {
+     "card": "Island",
+     "count": 1,
+     "player": "bob",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Count": {
+     "card": "Grizzly Bears",
+     "count": 1,
+     "player": "bob",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Count": {
+     "card": "Island",
+     "count": 1,
+     "player": "alice",
+     "zone": "Battlefield"
+    }
+   }
+  }
+ ]
+}
