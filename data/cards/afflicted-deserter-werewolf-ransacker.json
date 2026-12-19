@@ -142,12 +142,15 @@
                       {
                         "type": "Destroy",
                         "value": {
+                          "permanents": {
+                            "type": "Died",
+                            "value": "destroyed"
+                          },
                           "ref": {
                             "type": "InSlot",
                             "value": "target"
                           },
-                          "regenerability": "Regenerable",
-                          "slot": "destroyed"
+                          "regenerability": "Regenerable"
                         }
                       }
                     ],
@@ -161,8 +164,20 @@
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "InSlot",
-                          "value": "destroyed"
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
+                              "type": "And",
+                              "value": []
+                            },
+                            "scope": {
+                              "type": "OverBound",
+                              "value": "destroyed"
+                            }
+                          }
                         },
                         "threshold": {
                           "type": "Literal",
