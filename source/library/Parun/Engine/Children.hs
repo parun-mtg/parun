@@ -789,7 +789,7 @@ filterChildren children predicate = case predicate of
   Filter.HasSticker _ -> pure predicate
   Filter.Stickered -> pure predicate
   Filter.HasActivatedAbility _ _ -> pure predicate
-  Filter.HasAbility -> pure predicate
+  Filter.HasAbility _ -> pure predicate
   Filter.IsInZone _ -> pure predicate
   Filter.WasCastFrom _ -> pure predicate
   Filter.TagWasSpent _ -> pure predicate
@@ -4218,7 +4218,7 @@ manaProductionChildren c production = case production of
   ManaProduction.AnyColor _ -> pure production
   ManaProduction.Chosen -> pure production
   ManaProduction.SnowSymbol -> pure production
-  ManaProduction.Noted -> pure production
+  ManaProduction.Noted _ -> pure production
   ManaProduction.CouldProduce (CouldProduce.MkCouldProduce among types) -> fmap ManaProduction.CouldProduce (CouldProduce.MkCouldProduce <$> manaCriterion c among <*> pure types)
   ManaProduction.Pooled (ManaCount.MkManaCount whose filter_) -> fmap ManaProduction.Pooled (ManaCount.MkManaCount <$> manaPlayer c whose <*> pure filter_)
   ManaProduction.ProducedByTapped -> production <$ manaSlot c Binding.Engine.manaSource

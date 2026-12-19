@@ -432,7 +432,7 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   -- CR 113.1a: "with no abilities" is the negated ability atom.
   Spec.it s "reads a creature with no abilities" $ do
     Spec.assertEq s (Right ()) (accepts muragandaPetroglyphs)
-    Spec.assertEq s [Affected.Matching (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not Filter.HasAbility])] (fmap StaticAbility.affected (Face.staticAbilities (translated muragandaPetroglyphs)))
+    Spec.assertEq s [Affected.Matching (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not (Filter.HasAbility Nothing)])] (fmap StaticAbility.affected (Face.staticAbilities (translated muragandaPetroglyphs)))
 
   -- CR 500.12: a count of the board as the turn began, and the trigger's player it names.
   Spec.it s "translates Power Surge" $ do

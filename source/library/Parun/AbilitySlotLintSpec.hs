@@ -42,7 +42,9 @@ import qualified GHC.Stack as Stack
 import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Codec.Card as Card.Codec
 import qualified Parun.Codec.Condition as Condition.Codec
+import qualified Parun.Codec.Filter as Filter.Codec
 import qualified Parun.Codec.GrantedAbility as GrantedAbility.Codec
+import qualified Parun.Codec.Keyword as Keyword.Codec
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
@@ -136,6 +138,7 @@ import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntryR as EntryR
@@ -1179,6 +1182,9 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- ignore names included (Synthetic Grounded Sentry, Synthetic Hushed Warden),
   -- so the "unused" half reads every reader: a named ability is used when a
   -- removal, an exile reference, a cost reduction or an ignore reads it.
+  --
+  -- Filter.HasAbility is the last (namedHasAbilityReads), naming an ability
+  -- the face grants: Musician's "If it doesn't have".
   Spec.it s "CR 613.1f/607.2a/601.2f every named removal, exile reference or cost reduction names an ability its face declares, and every named ability is read" $ do
     let offenders = fmap fst (filter (any abilityNameOffends . snd) pool)
     Spec.assertEqWith s "no dangling or unused ability names" (fmap (S.nameOf . Printing.card) offenders) []
@@ -1203,6 +1209,31 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each position's own name is accepted and a dangling one rejected"
       (fmap verdict positions)
       (fmap (\(label, _) -> (label, False, True)) positions)
+  -- The Filter.HasAbility reader on Musician: its printed name is accepted, and
+  -- rejected once the filter names nobody or the granted trigger is unnamed.
+  Spec.it s "CR 113.1a a HasAbility filter names a triggered ability its face grants" $ do
+    musician <- S.printingOf s registry "Musician"
+    let face = S.combinedFace musician
+        verdict f = abilityNameOffends (CardSpec.survey f)
+    Spec.assertEqWith
+      s
+      "the printed reader is accepted and each doctored one rejected"
+      (verdict face, verdict (onMusicianGrant renamedRead face), verdict (onMusicianGrant unnamedGrant face))
+      (False, True, True)
+  -- Filter.HasAbility reads a name off ANOTHER object, so the per-face
+  -- namespace above does not suffice: a name it reads is declared by no other
+  -- card. Musician beside Gliding Licid renamed to "music" is the doctored pair.
+  Spec.it s "CR 113.1a no other card declares a name a HasAbility filter reads" $ do
+    musician <- S.printingOf s registry "Musician"
+    licid <- S.printingOf s registry "Gliding Licid"
+    let music = AbilityName.MkAbilityName (Text.pack "music")
+        renamed = (S.combinedFace licid) {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.name = fmap (const music) (ActivatedAbility.name a)}) (Face.activatedAbilities (S.combinedFace licid))}
+        surveyedPool = concatMap (\(p, faces) -> fmap (\surveyed -> (S.nameOf (Printing.card p), surveyed)) faces) pool
+    Spec.assertEqWith
+      s
+      "the pool has no collision, and the doctored pair does"
+      (foreignNameReaders surveyedPool, foreignNameReaders [(S.nameOf (Printing.card musician), CardSpec.survey (S.combinedFace musician)), (S.nameOf (Printing.card licid), CardSpec.survey renamed)])
+      ([], [S.nameOf (Printing.card musician)])
   -- The Targeted reader on Laquatus's Champion: its printed name is accepted,
   -- and rejected once the reader names nobody, the enters ability is unnamed,
   -- the name moves to the activated regeneration, or the enters ability's
@@ -3073,6 +3104,51 @@ namedRemovals surveyed =
             <> concatMap removals (concatMap stored (CardSpec.surveyedAuthoredEffects surveyed))
         )
 
+-- Every AbilityName a face's Filter.HasAbility atoms read (Musician's "If it
+-- doesn't have"), off the encoding so that every Filter position is swept.
+namedHasAbilityReads :: CardSpec.Surveyed -> Set.Set AbilityName.AbilityName
+namedHasAbilityReads = Set.fromList . hasAbilityNames . CardSpec.surveyedEncoding
+
+hasAbilityNames :: Value.Value -> [AbilityName.AbilityName]
+hasAbilityNames value =
+  let tagged o = elem (Pair.MkPair (Json.String.MkString (Text.pack "type")) (Value.String (Json.String.MkString (Text.pack "HasAbility")))) (Json.Object.unwrap o)
+      here = case value of
+        Value.Object o | tagged o -> case Codec.decode (Filter.Codec.codec Keyword.Codec.codec) value of
+          Right (Filter.Type.HasAbility (Just name)) -> [name]
+          _ -> []
+        _ -> []
+   in here <> case value of
+        Value.Array a -> concatMap hasAbilityNames (Json.Array.unwrap a)
+        Value.Object o -> concatMap (hasAbilityNames . Pair.value) (Json.Object.unwrap o)
+        _ -> []
+
+-- The cards whose Filter.HasAbility reads a name another card declares.
+foreignNameReaders :: [(CardName.CardName, CardSpec.Surveyed)] -> [CardName.CardName]
+foreignNameReaders surveyed =
+  let declares sv = Set.union (declaredAbilityNames (CardSpec.surveyedFace sv)) (declaredIgnorableAbilityNames (CardSpec.surveyedFace sv))
+      readers = filter (not . Set.null . snd) (fmap (fmap namedHasAbilityReads) surveyed)
+      collides (name, wanted) = any (\(other, sv) -> other /= name && not (Set.disjoint wanted (declares sv))) surveyed
+   in Set.toList (Set.fromList (fmap fst (filter collides readers)))
+
+-- Musician's grant, doctored: the ModifyTarget its activated ability resolves.
+onMusicianGrant :: (ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card)) -> Face.Face Card.Type.Card -> Face.Face Card.Type.Card
+onMusicianGrant f face =
+  let onEffect e = case e of
+        Effect.ModifyTarget m -> Effect.ModifyTarget (f m)
+        _ -> e
+      onModal modal = modal {Modal.modes = fmap (\m -> m {Mode.clauses = fmap (\c -> c {Clause.effects = fmap onEffect (Clause.effects c)}) (Mode.clauses m)}) (Modal.modes modal)}
+   in face {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.modal = onModal (ActivatedAbility.modal a)}) (Face.activatedAbilities face)}
+
+-- The doctored reader: the filter names an ability nobody declares.
+renamedRead :: ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card)
+renamedRead m = m {ModifyTarget.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (SlotName.MkSlotName (Text.pack "target")) (Filter.Type.Not (Filter.Type.HasAbility (Just (AbilityName.MkAbilityName (Text.pack "nobody"))))))}
+
+-- The doctored grant: the triggered ability carries no name.
+unnamedGrant :: ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card)
+unnamedGrant m = case ModifyTarget.modification m of
+  Modification.GainAbility (GrantedAbility.Triggered t) -> m {ModifyTarget.modification = Modification.GainAbility (GrantedAbility.Triggered t {TriggeredAbility.name = Nothing})}
+  _ -> m
+
 -- CR 613.1f / 607.2a / 116.2d / 601.2f: does a face name an ability it does
 -- not declare, declare one nothing reads, or name a non-activated one as an
 -- exile pile or a cost reduction's ability? The case "every named removal,
@@ -3087,13 +3163,14 @@ abilityNameOffends surveyed =
       targetedSlots = namedTargetedReferences surveyed
       targeted = Set.map fst targetedSlots
       declaresTarget (name, slot) = any (\t -> TriggeredAbility.name t == Just name && Map.member slot (Modal.allTargetSlots (TriggeredAbility.modal t))) (Face.triggeredAbilities face)
-      readNames = Set.unions [removed, activatedOnly, targeted, ignoredAbilityNames face, namedGrantedActivationCriteria face]
+      held = namedHasAbilityReads surveyed
+      readNames = Set.unions [removed, activatedOnly, targeted, held, ignoredAbilityNames face, namedGrantedActivationCriteria face]
       grantOffends ability =
         let granted = do
               Modification.GainAbility (GrantedAbility.Activated activated) <- NonEmpty.toList (StaticAbility.modifications ability)
               pure activated
          in not (Set.isSubsetOf (grantedActivationCriteria ability) (Set.fromList (Maybe.mapMaybe ActivatedAbility.name granted)))
-   in not (Set.isSubsetOf (Set.union removed activatedOnly) declared)
+   in not (Set.isSubsetOf (Set.unions [removed, activatedOnly, held]) declared)
         || declared /= readNames
         || not (Set.isSubsetOf activatedOnly (Set.fromList (Maybe.mapMaybe ActivatedAbility.name (Face.activatedAbilities face))))
         || not (all declaresTarget targetedSlots)
@@ -3202,6 +3279,10 @@ declaredAbilityNames face =
             <> Maybe.mapMaybe PrintedReplacement.name (Face.replacementEffects face)
             <> Maybe.mapMaybe StaticAbility.name (Face.staticAbilities face)
             <> concatMap grantedNames (concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities face))
+            -- A triggered ability the face grants, by a static ability or a
+            -- resolution, carries its own name, which a Filter.HasAbility reads
+            -- (Musician).
+            <> Maybe.mapMaybe TriggeredAbility.name (CardSpec.grantedTriggeredAbilities face)
         )
 
 -- CR 116.2d: every ability name a face's ignore grants refer to. One grant per

@@ -251,3 +251,4 @@ exist and on an entry the index misses.
 - [Ertai's Meddling returns a spell by copying it](ertais-meddling-returns-a-spell-by-copying-it.md)
 - [Whose top card Bösium Strip reads in a graveyard Shaman's Trance opens](whose-top-card-bosium-strip-reads-in-a-graveyard-shamans-trance-opens.md)
 - [Which opponent's graveyard Spoils of War's X counts](which-opponents-graveyard-spoils-of-wars-x-counts.md)
+- [Which type Jeweled Amulet adds after a payment of several types](which-type-jeweled-amulet-adds-after-a-payment-of-several-types.md)

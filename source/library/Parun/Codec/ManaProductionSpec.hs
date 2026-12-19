@@ -20,6 +20,7 @@ import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.NotedYield as NotedYield
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
@@ -65,8 +66,8 @@ spec s = Spec.describe s "Parun.Codec.ManaProduction" $ do
     Common.assertCodec
       s
       ManaProduction.codec
-      ManaProduction.Noted
-      " {\"type\":\"Noted\"} "
+      (ManaProduction.Noted NotedYield.OneOfType)
+      " {\"type\":\"Noted\",\"value\":\"OneOfType\"} "
   Spec.it s "CouldProduce" $
     Common.assertCodec
       s

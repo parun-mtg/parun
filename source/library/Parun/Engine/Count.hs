@@ -36,10 +36,12 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Players as Players
+import qualified Parun.Engine.RuleAbilities as RuleAbilities.Engine
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural.Extra
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
@@ -112,6 +114,8 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Revealed as Revealed
@@ -122,9 +126,11 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SpellWasCast as SpellWasCast
+import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.Teams as Teams
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TypeLine as TypeLine
@@ -2337,9 +2343,13 @@ grantHeld lapsed = maybe True (\x -> Set.notMember x lapsed) . ActivatedAbility.
 -- empties them and a later grant refills them; the lists no layer writes, and
 -- CR 306.5b's and CR 310.4b's intrinsic abilities, count unless that wipe
 -- applied (PC.lostAbilities). Spell abilities count on an instant or a
--- sorcery only (CR 113.3a).
-characteristicsHaveAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> PC.ProjectedCharacteristics -> Bool
+-- sorcery only (CR 113.3a). For Just a name, characteristicsHaveNamedAbility.
+characteristicsHaveAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> PC.ProjectedCharacteristics -> Maybe AbilityName.AbilityName -> Bool
 characteristicsHaveAbility activated pc =
+  maybe (characteristicsHaveAnyAbility activated pc) (\name -> characteristicsHaveNamedAbility name pc)
+
+characteristicsHaveAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> PC.ProjectedCharacteristics -> Bool
+characteristicsHaveAnyAbility activated pc =
   not (null activated)
     || not (Map.null (PC.keywords pc))
     || not (null (PC.lentKeywords pc))
@@ -2372,6 +2382,27 @@ characteristicsHaveAbility activated pc =
                   || (any (\x -> Set.member x (PC.cardTypes pc)) [CardType.Instant, CardType.Sorcery] && not (null (Modal.modes (PC.spell pc))))
               )
        )
+
+-- | CR 613.1f: the characteristics keeping only the named abilities `admits`
+-- answers True for, on every carrier a projection removes a name from: what
+-- Modification.LoseNamedAbility applies. A printed static, player or rule
+-- ability is dropped where it is gathered instead (Projection.abilitiesRemovedBy).
+keepNamedAbilities :: (Maybe AbilityName.AbilityName -> Bool) -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+keepNamedAbilities admits pc =
+  pc
+    { PC.activatedAbilities = filter (admits . ActivatedAbility.name) (PC.activatedAbilities pc),
+      PC.triggeredAbilities = filter (admits . TriggeredAbility.name) (PC.triggeredAbilities pc),
+      PC.replacementEffects = filter (admits . PrintedReplacement.name) (PC.replacementEffects pc),
+      PC.grantedStaticAbilities = filter (admits . StaticAbility.name . snd) (PC.grantedStaticAbilities pc),
+      PC.grantedPlayerAbilities = filter (admits . PlayerStaticAbility.name . snd) (PC.grantedPlayerAbilities pc),
+      PC.grantedRuleAbilities = RuleAbilities.Engine.keepNamed admits (PC.grantedRuleAbilities pc)
+    }
+
+-- | CR 113.1a: does one of the object's abilities carry this name as written
+-- (Binding.asWritten), on a carrier keepNamedAbilities reaches? As written, so
+-- the ability a second Musician quotes is the one the first granted.
+characteristicsHaveNamedAbility :: AbilityName.AbilityName -> PC.ProjectedCharacteristics -> Bool
+characteristicsHaveNamedAbility name pc = keepNamedAbilities ((/= Just name) . Binding.asWritten) pc /= pc
 
 -- | The live view of an object with a sample's CHARACTERISTICS written over it,
 -- for an event whose object is still there to be asked about but whose

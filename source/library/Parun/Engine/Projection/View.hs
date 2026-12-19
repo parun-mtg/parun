@@ -33,12 +33,14 @@ import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.RuleAbilities as RuleAbilities.Engine
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Star as Star
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilitySticker as AbilitySticker
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
@@ -81,7 +83,9 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Power as Power
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -407,9 +411,24 @@ viewOfCardLapsed lapsed face =
 -- function before play only (CR 103.5's mulligan and CR 103.6's opening-hand
 -- actions, and a vanguard's game-start ones). A REGRESSION FENCE: a card in a
 -- game is read through its projection, and no card in the pool asks this of a
--- card outside one.
-printedHasAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> Face.Face Card.Type.Card -> Bool
-printedHasAbility activated face =
+-- card outside one. For Just a name, printedHasNamedAbility.
+printedHasAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> Face.Face Card.Type.Card -> Maybe AbilityName.AbilityName -> Bool
+printedHasAbility activated face = maybe (printedHasAnyAbility activated face) (\name -> printedHasNamedAbility name face)
+
+-- CR 113.1a: does one of a printed face's own abilities carry this name? A
+-- REGRESSION FENCE, printedHasAbility's reason.
+printedHasNamedAbility :: AbilityName.AbilityName -> Face.Face Card.Type.Card -> Bool
+printedHasNamedAbility name face =
+  let rules = ruleAbilitiesOfFace face
+   in elem (Just name) (fmap ActivatedAbility.name (Face.activatedAbilities face))
+        || elem (Just name) (fmap TriggeredAbility.name (Face.triggeredAbilities face))
+        || elem (Just name) (fmap PrintedReplacement.name (Face.replacementEffects face))
+        || elem (Just name) (fmap StaticAbility.name (Face.staticAbilities face))
+        || elem (Just name) (fmap PlayerStaticAbility.name (Face.playerAbilities face))
+        || RuleAbilities.Engine.keepNamed (/= Just name) rules /= rules
+
+printedHasAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> Face.Face Card.Type.Card -> Bool
+printedHasAnyAbility activated face =
   let types = TypeLine.types (Face.typeLine face)
    in not (null activated)
         || not (Map.null (Face.keywords face))
