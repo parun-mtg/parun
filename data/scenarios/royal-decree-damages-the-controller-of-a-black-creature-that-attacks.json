@@ -1,0 +1,69 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Royal Decree",
+            "label": "decree"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Walking Corpse",
+            "label": "corpse",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "DeclareAttackers"
+  },
+  "description": "CR 603.2 / 508.1f Royal Decree's damage goes to that permanent's controller, not its own: a black attacker tapping hurts bob",
+  "note": "Bob attacks alice with Walking Corpse (black, tapped as it attacks) bob goes to 19 and alice, who controls the Decree, is hit only by the 4 combat damage (16), not by the tap. The green Grizzly Bears attacking beside it taps too and triggers nothing.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$corpse",
+          "$bears"
+        ]
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 16,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}

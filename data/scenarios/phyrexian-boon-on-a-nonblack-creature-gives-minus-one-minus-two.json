@@ -1,0 +1,63 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "hand": [
+          {
+            "card": "Phyrexian Boon",
+            "label": "boon"
+          }
+        ],
+        "manaPool": "CCB",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "target"
+          },
+          {
+            "card": "Giant Spider",
+            "label": "decoy"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.4c Phyrexian Boon's enchanted creature gets -1/-2 according to whether it is black",
+  "final": [
+    {
+      "PowerToughness": {
+        "object": "$target",
+        "power": 2,
+        "toughness": 1
+      }
+    }
+  ],
+  "note": "The green Giant Spider beside it is the decoy that makes the target a real choice; it keeps its printed 2/4 either way.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$boon",
+          "targets": [
+            "$target"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

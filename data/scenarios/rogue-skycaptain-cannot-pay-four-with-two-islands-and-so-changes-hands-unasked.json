@@ -1,0 +1,80 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Rogue Skycaptain",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "wage"
+                },
+                "value": 1
+              }
+            ],
+            "label": "sky"
+          },
+          {
+            "card": "Island",
+            "label": "i1"
+          },
+          {
+            "card": "Island",
+            "label": "i2"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "Upkeep"
+  },
+  "description": "CR 118.12 Rogue Skycaptain's wage is {2} for each counter, counted after the new one: two counters cost {4}, which two Islands cannot pay",
+  "final": [
+    {
+      "Count": {
+        "card": "Rogue Skycaptain",
+        "count": 1,
+        "player": "bob",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "note": "Alice has one counter and two Islands: the new counter makes two and {4} is unaffordable, so no payment is offered (a flat {2} would be) and bob gains control.",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "bob",
+          "object": "Rogue Skycaptain",
+          "of": "Controller"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}

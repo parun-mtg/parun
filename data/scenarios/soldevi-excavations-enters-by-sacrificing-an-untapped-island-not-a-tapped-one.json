@@ -1,0 +1,75 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "untapped"
+          },
+          {
+            "card": "Island",
+            "label": "tapped",
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Soldevi Excavations",
+            "label": "excavations"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 614.12 / 701.21a Soldevi Excavations's entry replacement sacrifices an untapped Island and then enters",
+  "final": [
+    {
+      "Count": {
+        "card": "Soldevi Excavations",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Island",
+        "count": 1,
+        "player": "alice",
+        "zone": "Graveyard"
+      }
+    },
+    {
+      "Count": {
+        "card": "Island",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Tapped": {
+        "object": "Island",
+        "tapped": true
+      }
+    }
+  ],
+  "note": "Alice has a tapped Island and an untapped Island; the untapped one is the only legal sacrifice, so the tapped one stays.",
+  "timeline": [
+    {
+      "do": {
+        "PlayLand": "$excavations"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
