@@ -1465,7 +1465,7 @@ effect context e = case e of
   Effect.Convert {} -> []
   Effect.Flip {} -> []
   Effect.Meld {} -> []
-  Effect.PhaseOut {} -> []
+  Effect.PhaseOut p -> Object.phasedOut context p
   Effect.TurnFaceDown {} -> []
   Effect.TurnFaceUp {} -> []
   Effect.RemoveFromCombat {} -> []
