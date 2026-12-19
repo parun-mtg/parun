@@ -167,7 +167,7 @@ data View = MkView
     colors :: Set.Set Color.Color,
     -- | PC.damageColors: the colours the candidate's damage is read as coming
     -- from where they differ from `colors`, which only
-    -- Parun.Engine.Replacement.damageSourceView reads.
+    -- Parun.Engine.Replacement.damageSourceView reads. Nothing on a snapshot.
     damageColors :: Maybe (Set.Set Color.Color),
     subtypes :: Set.Set Subtype.Subtype,
     -- CR 702: the keyword abilities the candidate has, each with how many

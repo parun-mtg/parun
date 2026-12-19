@@ -1809,6 +1809,36 @@ viewWithLastKnown src gs oid =
 viewWithLastKnownAnywhere :: GameState.GameState -> Count.ViewOf
 viewWithLastKnownAnywhere gs = Count.orLastKnown (fullView gs) gs
 
+-- CR 611.3a / 611.3b: the colours a departed object's damage is read as coming
+-- from, `record` being its zoned last-known view -- its own colours under every
+-- AsDamageSource change in effect NOW whose affected set admits the record, in
+-- timestamp order (CR 613.7). Ghostly Flame's ruling (2004-10-04): the effect
+-- applies whenever the damage is looked at, and once the Flame has left the
+-- damage is its normal colour. So a record keeps no damage colour of its own
+-- (Count.viewOfSnapshot). Proved by
+-- data/scenarios/ghostly-flame-gone-before-a-departed-black-permanents-damage-leaves-it-black.json
+-- and ghostly-flame-arriving-after-a-red-permanent-departs-makes-its-damage-colorless.json.
+--
+-- Each arm reads the record as affectsFramed reads a live object, CR 801.10's
+-- range aside. Unprinted: only Ghostly Flame writes an AsDamageSource change,
+-- under MatchingAnywhere; an nth-cast clause on one admits nothing here.
+departedDamageColors :: GameState.GameState -> Filter.View -> Set.Set Color.Color
+departedDamageColors gs record =
+  let admits c = Filter.matches (affectedContext (fullView gs) (gSource c) (View.controllerOf (gSource c) gs) gs) record
+      onBattlefield = Filter.zone record == Just Zone.Battlefield
+      admitted c = case gAffected c of
+        Affected.TheseObjects s -> any (\oid -> Set.member oid s) (Filter.identity record)
+        Affected.Attached -> False
+        Affected.Matching f -> onBattlefield && admits c f
+        Affected.MatchingAnywhere f -> admits c f
+        Affected.MatchingOffBattlefield f onlyNth -> not onBattlefield && Maybe.isNothing onlyNth && admits c f
+        Affected.AttachedPlayerControls _ -> False
+        Affected.PlayedThisWay _ -> False
+      step cs c = case gModification c of
+        Modification.Colors ColorScope.AsDamageSource mode new | admitted c -> withColors mode new cs
+        _ -> cs
+   in List.foldl' step (Filter.colors record) (List.sortOn gTimestamp (gather gs))
+
 -- `context` with every SLOT-derived field filled from one map of what each
 -- slot names (Parun.Engine.Binding.recipientsBySlot): the objects, the players,
 -- and what the board says about those objects -- CR 201.2a's names, CR 110.2's
