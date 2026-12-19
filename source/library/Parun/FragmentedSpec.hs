@@ -93,6 +93,7 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.SacrificeCause as SacrificeCause
@@ -187,6 +188,21 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
            in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.SpellCountered countering] gs2)
     Spec.assertEqWith s "CR 733.3 Summoning Trap reads the lap's countering" (lap (Just trap)) True
     Spec.assertEqWith s "CR 733.3 with no reader the lap's countering is unread" (lap Nothing) False
+
+  Spec.it s "a count of the turn's regenerations reads the regeneration a lap appends" $ do
+    starfish <- S.printingOf s registry "Spiny Starfish"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    -- A lap in which alice's Grizzly Bears regenerates appends one
+    -- regeneration to the log (CR 701.19a). Spiny Starfish, in her library,
+    -- counts its own, so the lap is read; without it, nothing reads the
+    -- regenerations.
+    let lap reader =
+          let (bearsId, gs1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+              gs2 = maybe gs1 (\printing -> snd (S.addLibraryCard printing S.alice gs1)) reader
+              regenerated = Regenerated.MkRegenerated {Regenerated.permanent = bearsId, Regenerated.resolution = Nothing}
+           in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.Regenerated regenerated] gs2)
+    Spec.assertEqWith s "CR 733.3 Spiny Starfish reads the lap's regeneration" (lap (Just starfish)) True
+    Spec.assertEqWith s "CR 733.3 with no reader the lap's regeneration is unread" (lap Nothing) False
 
   Spec.it s "an after-combat casting restriction reads the step beginnings a lap appends" $ do
     influence <- S.printingOf s registry "Jabari's Influence"

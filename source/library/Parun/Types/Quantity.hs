@@ -343,9 +343,9 @@ data Quantity
     -- this quantity is evaluated against during the turns it names; see
     -- Parun.Types.TimesHappened.
     --
-    -- Happening.BecameTapped, Attacked and Mutated fold the GameEvent.BecameTapped,
-    -- AttackerDeclared and PermanentActed Mutate log of those turns
-    -- (Game.turnLog) by ObjectId, so
+    -- Happening.BecameTapped, Attacked, Mutated and Regenerated fold the
+    -- GameEvent.BecameTapped, AttackerDeclared, PermanentActed Mutate and
+    -- Regenerated log of those turns (Game.turnLog) by ObjectId, so
     -- CR 400.7's new object starts again at 0 -- Captain America, Living
     -- Legend's "the first time that creature has become tapped this turn", and
     -- Moraug, Fury of Akoum's "for each time it has attacked this turn", which
@@ -353,7 +353,10 @@ data Quantity
     -- proves. A merged permanent is the object it was (CR 731.2c), so this
     -- game's Mutated count is Porcuparrot's "the number of times this creature
     -- has mutated", whatever else merged with it; data/scenarios/mutate's
-    -- Porcuparrot and Huntmaster Liger cases prove it.
+    -- Porcuparrot and Huntmaster Liger cases prove it. Spiny Starfish's "for
+    -- each time it regenerated this turn" is the Regenerated count, which
+    -- data/scenarios/spiny-starfish-makes-a-starfish-for-each-regeneration-at-that-end-step-only
+    -- proves.
     --
     -- Happening.ToAbility at AbilityAct.Resolved (CR 608.2n) folds the
     -- GameEvent.ActivatedAbilityResolved and TriggeredAbilityResolved log,
