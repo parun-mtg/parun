@@ -129,6 +129,7 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Noted as Noted
+import qualified Parun.Types.NotedYield as NotedYield
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
@@ -375,7 +376,12 @@ producedVisiting bound visited acquisition oid gs poolBoard production =
         ManaProduction.Chosen ->
           among (fmap ManaType.Colored (Set.toList (Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition oid gs))))
         ManaProduction.SnowSymbol -> Settles [ManaType.Colorless]
-        ManaProduction.Noted -> Settles (case Map.lookup oid (GameState.notes gs) of Just (Noted.NotedMana run) -> Foldable.toList run; _ -> [])
+        ManaProduction.Noted yield ->
+          let run = case Map.lookup oid (GameState.notes gs) of Just (Noted.NotedMana noted) -> Foldable.toList noted; _ -> []
+           in case yield of
+                NotedYield.WholeRun -> Settles run
+                -- docs/decisions/which-type-jeweled-amulet-adds-after-a-payment-of-several-types.md
+                NotedYield.OneOfType -> among (Set.toList (Set.fromList run))
         ManaProduction.CouldProduce could ->
           let visiting = Set.insert oid visited
               context = Projection.framedBySlots gs bound (Projection.sourceContext gs (Projection.controllerOf oid gs) oid)
@@ -1230,7 +1236,7 @@ readsPool (clause, _) =
         ManaProduction.AnyColor _ -> False
         ManaProduction.Chosen -> False
         ManaProduction.SnowSymbol -> False
-        ManaProduction.Noted -> False
+        ManaProduction.Noted _ -> False
         ManaProduction.CouldProduce _ -> False
         ManaProduction.Pooled _ -> True
         ManaProduction.ProducedByTapped -> False

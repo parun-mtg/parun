@@ -250,3 +250,4 @@ exist and on an entry the index misses.
 - [A target chosen at random is drawn past a targeting requirement](a-target-chosen-at-random-is-drawn-past-a-targeting-requirement.md)
 - [Ertai's Meddling returns a spell by copying it](ertais-meddling-returns-a-spell-by-copying-it.md)
 - [Whose top card Bösium Strip reads in a graveyard Shaman's Trance opens](whose-top-card-bosium-strip-reads-in-a-graveyard-shamans-trance-opens.md)
+- [Which type Jeweled Amulet adds after a payment of several types](which-type-jeweled-amulet-adds-after-a-payment-of-several-types.md)
