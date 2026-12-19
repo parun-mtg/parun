@@ -1539,8 +1539,8 @@ candidateCostsGiven permitted projected spell pid name oid gs =
 
 -- CR 601.2f: the mana or alternative cost, plus additional costs and increases,
 -- minus reductions. `cost` arrives with X already substituted (CR 601.2b precedes
--- 601.2f), and the mana part alone is adjusted, every increase and reduction parun
--- can express being an amount of MANA.
+-- 601.2f), and the mana part alone is adjusted: an added component is
+-- `plusComponents`'.
 --
 -- CR 601.2f's LOCK-IN is the CALLER's, not this function's: each caller totals
 -- once per announcement and hands the VALUE to `pay`, which never re-reads the
@@ -1581,14 +1581,20 @@ spellAdjustments spell announced aiming pid oid gs =
               -- 601.2f's own {0} and CR 118.7b-d's spill both stand.
               CostAdjustments.reductions adjustments
                 <> do
-                  (CostDirection.Less, amount) <- self
+                  (CostDirection.Less, amount, _) <- self
                   pure (AppliedReduction.MkAppliedReduction amount 0 Nothing),
             -- Dragon's Prey's "costs {2} more".
             CostAdjustments.increases =
               CostAdjustments.increases adjustments
                 <> do
-                  (CostDirection.More, amount) <- self
-                  pure amount
+                  (CostDirection.More, amount, _) <- self
+                  pure amount,
+            -- Phyrexian Purge's "3 life more", already repeated per each.
+            CostAdjustments.components =
+              CostAdjustments.components adjustments
+                <> do
+                  (CostDirection.More, _, components) <- self
+                  fmap ((,) CostScale.Once) components
           }
       owed = fmap (\n -> ManaCost.MkManaCost [ManaSymbol.Generic n]) (filter (\n -> n /= 0) [Commander.tax pid oid gs, permissionIncrease pid oid gs])
    in withSelf {CostAdjustments.increases = owed <> CostAdjustments.increases withSelf}
@@ -1625,6 +1631,7 @@ permissionCostChanges permission = case ExilePlayPermission.increaseUnless permi
     | ExilePlayPermission.increase permission > 0 ->
         [ CostReduction.MkCostReduction
             { CostReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic (ExilePlayPermission.increase permission)],
+              CostReduction.components = [],
               CostReduction.perEach = Quantity.Type.Literal 1,
               CostReduction.condition = Nothing,
               CostReduction.whichTargets = Just waiver,
@@ -1671,7 +1678,8 @@ raiseCandidate pid oid gs cost =
 -- REPEATED that many times rather than multiplied, so a typed amount falls out
 -- with no arithmetic. A NEGATIVE or UNDETERMINABLE Quantity contributes nothing.
 -- Each comes back with its direction, a "costs more" sentence being the same
--- shape (Dragon's Prey).
+-- shape (Dragon's Prey), and its non-mana components repeated alike (Phyrexian
+-- Purge's 3 life per target, summed into one payment).
 --
 -- CR 601.2c's announced `aiming` answers a sentence's whichTargets: ANY object
 -- target matching, against its own view with the spell as the source and `pid`
@@ -1700,7 +1708,7 @@ raiseCandidate pid oid gs cost =
 -- it.
 --
 -- `spell` is asSpellProjected's answer on `gs`, as spellAdjustments takes it.
-selfReductions :: PC.ProjectedCharacteristics -> Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CostDirection.CostDirection, ManaCost.ManaCost)]
+selfReductions :: PC.ProjectedCharacteristics -> Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CostDirection.CostDirection, ManaCost.ManaCost, [CostComponent.CostComponent Keyword.Type.Keyword])]
 selfReductions spell announced aiming pid oid gs =
   let -- CR 109.5: the perspective is the would-be controller, `pid` -- not
       -- Projection.controllerOf, which answers Nothing for a card in a hand.
@@ -1718,8 +1726,12 @@ selfReductions spell announced aiming pid oid gs =
         let copies = Quantity.evaluate (Projection.fullView gs) context gs oid (CostReduction.perEach reduction)
             -- Saturating rather than partial: an Int cannot hold every Integer.
             -- A negative saturates to 0, the floor the header states.
-            times n = concat (replicate (max 0 (Integer.toIntSaturating n)) (ManaCost.unwrap (CostReduction.amount reduction)))
-         in fmap ((,) (CostReduction.direction reduction) . ManaCost.MkManaCost . times) copies
+            times n = concat . replicate (max 0 (Integer.toIntSaturating n))
+            -- CR 119.4: the repeated life one payment, as
+            -- docs/decisions/each-age-counters-payment-of-a-cumulative-upkeep-is-its-own-event.md
+            -- sums a fixed one.
+            added n = Cost.components (lifeSummed Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = times n (CostReduction.components reduction)})
+         in fmap (\n -> (CostReduction.direction reduction, ManaCost.MkManaCost (times n (ManaCost.unwrap (CostReduction.amount reduction))), added n)) copies
    in Maybe.mapMaybe scaled (filter applies (selfSentences spell pid oid gs))
 
 -- The sentences selfReductions reads, printed, granted and keyword alike. The

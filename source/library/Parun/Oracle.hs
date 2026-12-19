@@ -271,7 +271,7 @@ described face =
 -- a count of the announced targets less one with no condition.
 selfCost :: CostReduction.CostReduction -> [Text.Text]
 selfCost reduction = case reduction of
-  CostReduction.MkCostReduction amount (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount _) (Quantity.Literal (-1))))) Nothing Nothing False direction ->
+  CostReduction.MkCostReduction amount [] (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount _) (Quantity.Literal (-1))))) Nothing Nothing False direction ->
     let plain =
           Prose.sentence
             ( Text.pack "this spell costs "
