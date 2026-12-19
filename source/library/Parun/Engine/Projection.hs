@@ -1702,6 +1702,23 @@ viewsOf gs =
       viewOf oid = View.viewOfCharacteristics (Just . viewOf) oid (projectFrom cands oid gs) (View.controllerOfGiven grants oid gs) (View.countersOf oid gs) gs
    in viewOf
 
+-- The view of a phased-out permanent for an effect naming phased-out permanents
+-- (CR 702.26b's "except"), Time and Tide's "all phased-out creatures": projected
+-- as if it alone were phased in, through every effect not from another object's
+-- static ability -- its own static abilities (a god's, CR 702.176a's impending
+-- and 702.151b's reconfigure), the rules' own (CR 702.103b's bestow) and the
+-- stored resolution effects already on it (CR 702.26e, 702.26f).
+-- docs/decisions/which-effects-make-a-phased-out-permanent-a-creature.md has
+-- the reading. Bind the partial application outside a loop, as viewsOf's.
+phasedOutViews :: GameState.GameState -> ObjectId.ObjectId -> Filter.View
+phasedOutViews gs oid =
+  let present = gs {GameState.battlefield = Set.insert oid (GameState.battlefield gs), GameState.phasedOut = Map.delete oid (GameState.phasedOut gs)}
+      own c = gSource c == oid || Maybe.isNothing (gEffect c)
+      cands = filter own (gather present)
+      grants = View.controlGrants present
+      others = viewsOf gs
+   in View.viewOfCharacteristics (Just . others) oid (projectFrom cands oid present) (View.controllerOfGiven grants oid present) (View.countersOf oid present) present
+
 -- viewOfObject against a pre-projected board and a precomputed grant list. See
 -- projectGiven for what the board is and when it is valid.
 viewOfObjectGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [View.ControlGrant] -> ObjectId.ObjectId -> GameState.GameState -> Filter.View
