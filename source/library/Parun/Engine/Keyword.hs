@@ -2131,7 +2131,7 @@ ninjutsu :: Ninjutsu.Ninjutsu Keyword.Keyword -> ActivatedAbility.ActivatedAbili
 ninjutsu (Ninjutsu.MkNinjutsu cost variant) =
   let returned =
         ReturnPermanents.MkReturnPermanents
-          { ReturnPermanents.count = 1,
+          { ReturnPermanents.count = CostAmount.Fixed 1,
             ReturnPermanents.whichPermanents =
               Filter.And
                 [ Filter.HasCardType CardType.Creature,
@@ -3825,7 +3825,7 @@ castOverloaded castUsing = case castUsing of
 plainAlternativeCosts :: Set.Set Keyword.Keyword -> [(Keyword.Keyword, Cost.Cost Keyword.Keyword)]
 plainAlternativeCosts keywords =
   let withReturn criterion cost =
-        cost {Cost.components = Cost.components cost <> [CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents 1 criterion)]}
+        cost {Cost.components = Cost.components cost <> [CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed 1) criterion)]}
       costOf keyword = case keyword of
         Keyword.Evoke cost -> Just (keyword, cost)
         Keyword.Dash cost -> Just (keyword, cost)

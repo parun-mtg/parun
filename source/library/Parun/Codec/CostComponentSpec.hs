@@ -157,8 +157,8 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     Common.assertCodec
       s
       codec
-      (CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents 1 (Filter.HasCardType CardType.Land)))
-      " {\"type\":\"ReturnPermanents\",\"value\":{\"count\":1,\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
+      (CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed 1) (Filter.HasCardType CardType.Land)))
+      " {\"type\":\"ReturnPermanents\",\"value\":{\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
   -- The same shape spelled over an exile -- Food Chain's one creature.
   Spec.it s "ExilePermanents" $
     Common.assertCodec

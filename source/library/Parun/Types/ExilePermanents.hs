@@ -14,8 +14,8 @@ import qualified Parun.Types.Zone as Zone
 -- stack one, whose pool is the spells there (CR 112.1, 112.1a).
 --
 -- PARAMETRIC in the keyword for the Filter it carries, exactly as
--- Parun.Types.CostComponent is. Parun.Types.ReturnPermanents' fields, a record
--- of its own because the action differs.
+-- Parun.Types.CostComponent is. Parun.Types.ReturnPermanents' fields, the count
+-- printed rather than announced, a record of its own because the action differs.
 data ExilePermanents keyword = MkExilePermanents
   { count :: Natural.Natural,
     whichPermanents :: Filter.Filter keyword,

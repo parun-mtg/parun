@@ -27,6 +27,7 @@ import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapPermanents as TapPermanents
@@ -91,7 +92,7 @@ traverseAmount f component = case component of
   CostComponent.ReturnThis -> pure component
   CostComponent.TapForTotalPower {} -> pure component
   CostComponent.TapPermanents tap -> (\amount -> CostComponent.TapPermanents tap {TapPermanents.count = amount}) <$> f (TapPermanents.count tap)
-  CostComponent.ReturnPermanents {} -> pure component
+  CostComponent.ReturnPermanents ret -> (\amount -> CostComponent.ReturnPermanents ret {ReturnPermanents.count = amount}) <$> f (ReturnPermanents.count ret)
   CostComponent.ExilePermanents {} -> pure component
   CostComponent.Unattach _ -> pure component
   CostComponent.DiscardCards discard -> (\count -> CostComponent.DiscardCards discard {DiscardCards.count = count}) <$> traverseCount f (DiscardCards.count discard)

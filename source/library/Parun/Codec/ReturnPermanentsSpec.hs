@@ -9,6 +9,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
@@ -27,9 +28,9 @@ spec s = Spec.describe s "Parun.Codec.ReturnPermanents" $ do
       s
       codec
       ( ReturnPermanents.MkReturnPermanents
-          { ReturnPermanents.count = 1,
+          { ReturnPermanents.count = CostAmount.Fixed 1,
             ReturnPermanents.whichPermanents = Filter.HasCardType CardType.Land
           }
       )
-      " {\"count\":1,\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
+      " {\"count\":{\"type\":\"Fixed\",\"value\":1},\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s codec

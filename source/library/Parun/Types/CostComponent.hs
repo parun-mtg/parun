@@ -78,8 +78,9 @@ data CostComponent keyword
     -- this many permanents matching the Filter, chosen by the payer. CR 302.6
     -- does not reach it -- see Parun.Engine.Cost.requiresSicknessCheck.
     TapPermanents (TapPermanents.TapPermanents keyword)
-  | -- | CR 118.1 as a cost / Meloku the Clouded Mirror: return exactly this many
-    -- permanents matching the Filter to their owners' hands, chosen by the payer.
+  | -- | CR 118.1 as a cost / Meloku the Clouded Mirror, Infernal Harvest: return
+    -- exactly this many permanents matching the Filter to their owners' hands,
+    -- chosen by the payer.
     ReturnPermanents (ReturnPermanents.ReturnPermanents keyword)
   | -- | CR 118.1 / 406.2 as a cost / Food Chain, Nivmagus Elemental: exile
     -- exactly this many permanents, or spells, matching the Filter, chosen by
