@@ -1264,8 +1264,12 @@ nobodyView =
       -- CR 506.3: nor in a band.
       bandmates = Set.empty,
       blockedViews = [],
-      -- CR 506.3 again: a player never attacked or blocked either.
+      -- The DEFAULT and not the answer, `dealtDamageThisTurn`'s posture: CR
+      -- 506.2 makes a player the attacking player, and
+      -- Parun.Engine.Count.playerView overwrites it from that player's
+      -- declarations.
       declaredThisTurn = Set.empty,
+      -- CR 506.3: a player was never a block's partner.
       blocksThisTurn = [],
       attackedInOwnLastTurns = Set.empty,
       couldAttackThisTurn = False,

@@ -511,7 +511,17 @@ playerView gs pid =
       -- CR 508.3b: the same division, one record over -- a player IS one of that
       -- rule's three subjects, and Parun.Engine.Filter.playerView holds no combat
       -- record to read the answer from.
-      Filter.declaredAttackedBy = declaredAttackedAs (AttackTarget.OfPlayer pid) gs
+      Filter.declaredAttackedBy = declaredAttackedAs (AttackTarget.OfPlayer pid) gs,
+      -- CR 506.2 / 608.2i: the same division for the declarations the player
+      -- made as an attacking player (Fire and Brimstone's "target player who
+      -- attacked this turn"), each creature's controller as it was declared
+      -- (CR 805.10c).
+      --
+      -- Unprinted: a player who BLOCKED this turn, so a player's block
+      -- declarations are left out (Scryfall `o:/(player|opponent)s? who
+      -- (blocked|attacked)/`, 2026-12-20, no "blocked" hit; a card printing
+      -- "player who blocked this turn" would refute it).
+      Filter.declaredThisTurn = declaredWhere ((== pid) . AttackerDeclared.attackingPlayer) (const False) gs
     }
 
 -- CR 109.1: does a player Filter match this player? The Scope.OverPlayers
@@ -1708,11 +1718,16 @@ lastKnownView peers oid gs lastKnown =
 -- 2023-04-14). Each role rides beside its narrowest window
 -- (`windowedEventsThisTurn`).
 declaredThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (AttackWindow.AttackWindow, DeclaredRole.DeclaredRole PlayerId.PlayerId Void.Void)
-declaredThisTurn oid gs =
+declaredThisTurn oid = declaredWhere ((== oid) . AttackerDeclared.attacker) (== oid)
+
+-- `declaredThisTurn`'s roles for the declarations the two predicates admit:
+-- an attack by its record, a block by its blocker.
+declaredWhere :: (AttackerDeclared.AttackerDeclared -> Bool) -> (ObjectId.ObjectId -> Bool) -> GameState.GameState -> Set.Set (AttackWindow.AttackWindow, DeclaredRole.DeclaredRole PlayerId.PlayerId Void.Void)
+declaredWhere attack block gs =
   let rolesOf event = case event of
-        GameEvent.AttackerDeclared (AttackerDeclared.MkAttackerDeclared declared defender target _ _ _)
-          | declared == oid -> DeclaredRole.Attacked <$> [Nothing, Just (Game.attackTargetKind target)] <*> [Nothing, Just defender]
-        GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker _) | blocker == oid -> [DeclaredRole.Blocked Nothing]
+        GameEvent.AttackerDeclared declared
+          | attack declared -> DeclaredRole.Attacked <$> [Nothing, Just (Game.attackTargetKind (AttackerDeclared.target declared))] <*> [Nothing, Just (AttackerDeclared.defender declared)]
+        GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker _) | block blocker -> [DeclaredRole.Blocked Nothing]
         _ -> []
    in Set.fromList (foldMap (\(window, event) -> fmap ((,) window) (rolesOf event)) (windowedEventsThisTurn gs))
 
