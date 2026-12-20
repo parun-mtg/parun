@@ -26,6 +26,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ChosenQuality as ChosenQuality.Type
 import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.PlayerRelation as PlayerRelation.Type
 import qualified Parun.Types.TapState as TapState
@@ -79,7 +80,8 @@ codec abilityCodec effectCodec =
       Arm.payload "PayToEnter" PayToEnter.codec EntryRewrite.PayToEnter (\x -> case x of EntryRewrite.PayToEnter y -> Just y; _ -> Nothing),
       Arm.payload "ExileFromGraveyard" ExileFromGraveyard.codec EntryRewrite.ExileFromGraveyard (\x -> case x of EntryRewrite.ExileFromGraveyard y -> Just y; _ -> Nothing),
       Arm.payload "EntersAttachedTo" (Filter.codec Keyword.codec) EntryRewrite.EntersAttachedTo (\x -> case x of EntryRewrite.EntersAttachedTo y -> Just y; _ -> Nothing),
-      Arm.payload "RunEffects" (Common.seq effectCodec) EntryRewrite.RunEffects (\x -> case x of EntryRewrite.RunEffects y -> Just y; _ -> Nothing),
+      Arm.payload "RunEffects" (Common.seq effectCodec) (EntryRewrite.RunEffects EntryRun.AsEnters) (\x -> case x of EntryRewrite.RunEffects EntryRun.AsEnters y -> Just y; _ -> Nothing),
+      Arm.payload "ThenPutterRuns" (Common.seq effectCodec) (EntryRewrite.RunEffects EntryRun.ThenByPutter) (\x -> case x of EntryRewrite.RunEffects EntryRun.ThenByPutter y -> Just y; _ -> Nothing),
       Arm.payload "InOrder" (Common.nonEmpty (codec abilityCodec effectCodec)) EntryRewrite.InOrder (\x -> case x of EntryRewrite.InOrder y -> Just y; _ -> Nothing)
     ]
 
@@ -124,5 +126,6 @@ tagOf x = case x of
   EntryRewrite.PayToEnter {} -> "PayToEnter"
   EntryRewrite.ExileFromGraveyard {} -> "ExileFromGraveyard"
   EntryRewrite.EntersAttachedTo {} -> "EntersAttachedTo"
-  EntryRewrite.RunEffects {} -> "RunEffects"
+  EntryRewrite.RunEffects EntryRun.AsEnters _ -> "RunEffects"
+  EntryRewrite.RunEffects EntryRun.ThenByPutter _ -> "ThenPutterRuns"
   EntryRewrite.InOrder {} -> "InOrder"

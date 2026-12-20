@@ -704,6 +704,7 @@ player context ref = case ref of
           Holder.PlayedBy -> "player"
           Holder.Protector -> "protector"
           Holder.Exiler -> "exiler"
+          Holder.Putter -> "player"
      in (MkReference (possessor <> Text.pack (holderWord holder)) [] Filter.Singular [], Third) : thatNoun <> thatPlayer
   _ -> []
 

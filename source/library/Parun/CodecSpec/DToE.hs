@@ -103,6 +103,7 @@ import qualified Parun.Codec.EntryRSpec
 import qualified Parun.Codec.EntryRestrictionSpec
 import qualified Parun.Codec.EntryRewriteSpec
 import qualified Parun.Codec.EntryRidersSpec
+import qualified Parun.Codec.EntryRunSpec
 import qualified Parun.Codec.EntrySpec
 import qualified Parun.Codec.EntryTriggeringSpec
 import qualified Parun.Codec.EntryWindowSpec
@@ -238,6 +239,7 @@ spec s = do
   Parun.Codec.EntryRestrictionSpec.spec s
   Parun.Codec.EntryRewriteSpec.spec s
   Parun.Codec.EntryRidersSpec.spec s
+  Parun.Codec.EntryRunSpec.spec s
   Parun.Codec.EntryRSpec.spec s
   Parun.Codec.EntrySpec.spec s
   Parun.Codec.EquipSpec.spec s

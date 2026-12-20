@@ -100,6 +100,7 @@ import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Face as Face
@@ -1072,7 +1073,15 @@ runEntryEffect runSubgame pending = do
   outer <- State.gets (Scratch.enteringBeside . GameState.scratch)
   outerSubjects <- State.gets (Scratch.enteringSubjects . GameState.scratch)
   beside <- State.gets (Common.enteredBeside oid)
-  State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = Set.union outer beside, Scratch.enteringSubjects = Map.insert oid Nothing outerSubjects}})
+  -- CR 614.1a: EntryRun.ThenByPutter's effects follow the entry, so the
+  -- permanent is on the battlefield for them -- Land Equilibrium's ruling
+  -- (2009-10-01) lets the player sacrifice the land just put there. A fence:
+  -- Effect.PlayerSacrifices' candidates ignore Scratch.enteringSubjects, so no
+  -- board observes this line.
+  let subjects = case PendingEntryEffect.run pending of
+        EntryRun.AsEnters -> Map.insert oid Nothing outerSubjects
+        EntryRun.ThenByPutter -> outerSubjects
+  State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = Set.union outer beside, Scratch.enteringSubjects = subjects}})
   Monad.void (runCarrying runSubgame oid (PendingEntryEffect.controller pending) (Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject oid))) Map.empty (PendingEntryEffect.effects pending))
   State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = outer, Scratch.enteringSubjects = outerSubjects}})
   Foldable.for_ announced $ \_ -> State.modify' (setX before)
