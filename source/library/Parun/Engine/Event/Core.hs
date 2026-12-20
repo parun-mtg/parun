@@ -4686,11 +4686,12 @@ changeZonesPutTogether settle putters batch = Record.simultaneously . Record.tog
         pure oid
       -- CR 614.1c with CR 616.1g's Voice of All example: each member's as-enters
       -- effects run before the next member's entry applies, in the order
-      -- orderEntries settled.
+      -- orderEntries settled. What follows an entry waits for the batch (CR
+      -- 614.12, 616.1).
       step (sofar, acc) (oid, dest) = do
         State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringPending = Map.delete oid (Scratch.enteringPending (GameState.scratch g))}})
         new <- puttingBy (Map.lookup oid putters) (changeZoneAttaching settle (Just before) sofar oid dest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty)
-        Settle.entryEffects settle
+        Settle.entryEffects settle (== EntryRun.AsEnters)
         pure (foldr Set.insert sofar new, (oid, new) : acc)
   ordered <- Record.orderEntries Nothing entering
   -- The battlefield-bound members take the order orderEntries answered, in
@@ -4702,6 +4703,7 @@ changeZonesPutTogether settle putters batch = Record.simultaneously . Record.tog
   arrived <- fmap (reverse . snd) (Record.amongPending Nothing entering (Monad.foldM step (Set.empty, []) fold))
   -- CR 613.7m: noted here, ordered as `together` ends.
   Restamp.settle (Bookkeeping.nextTimestamp (GameState.bookkeeping before)) (concatMap (Foldable.toList . snd) arrived)
+  Settle.entryEffects settle (const True)
   -- One answer per member of `batch`, a kept one's empty, so a caller can
   -- line them up with what it asked for (MoveDuration.returnDue).
   let byMember = Map.fromList arrived

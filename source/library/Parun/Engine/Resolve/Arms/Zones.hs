@@ -106,6 +106,7 @@ import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.EntryRiders as EntryRiders
+import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
 import qualified Parun.Types.ExchangeOwnership as ExchangeOwnership
 import qualified Parun.Types.ExchangeSides as ExchangeSides
@@ -307,12 +308,13 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
             State.modify' (Common.linkCraftMaterials resolving newId)
         -- CR 614.1c with CR 616.1g's Voice of All example: the member's
         -- as-enters effects run before the next member's entry applies, in the
-        -- order Event.orderEntries settled.
+        -- order Event.orderEntries settled. What follows an entry waits for
+        -- the batch (CR 614.12, 616.1), run as the event ends below.
         -- CR 614.13b's exclusion of later members still in a library from a
         -- mill is not needed: every as-enters mill asks a kicker (Monstrous
         -- War-Leech, Urborg Lhurgoyf), and only a spell is kicked (CR
         -- 702.33d), never a member of a batch.
-        Settle.entryEffects settle
+        Settle.entryEffects settle (== EntryRun.AsEnters)
         pure (foldr Set.insert sofar mNew, mNew : acc)
       -- CR 303.4f's choice for an Aura the effect puts onto the battlefield
       -- "attached to" a host it describes (EntryHost.Chosen, Nomad
@@ -598,7 +600,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
               | oneAtATime -> fmap concat . Monad.forM arrivals $ \arrival -> do
                   now <- State.get
                   let riders = Common.freezeRiders (Slots.effectViewOf resolving source legal now) (chooseContext now) now resolving source entry
-                  fmap (reverse . snd) (Event.simultaneously (moveOne mover mAttack mBlocked riders now (Set.empty, []) arrival))
+                  fmap (reverse . snd) (Event.simultaneously (moveOne mover mAttack mBlocked riders now (Set.empty, []) arrival <* Settle.entryEffects settle (const True)))
               | otherwise -> do
                   -- CR 616.1 / 101.4c: the order the members' entries apply in.
                   ordered <-
@@ -612,6 +614,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                   -- Not on the one-at-a-time road above, whose cards enter at
                   -- separate moments.
                   Restamp.settle (Bookkeeping.nextTimestamp (GameState.bookkeeping before)) (concatMap Foldable.toList batch)
+                  Settle.entryEffects settle (const True)
                   pure batch
           -- CR 400.7j: what arrived, for a later effect of this resolution or a
           -- delayed ability it arms (CR 603.7c).

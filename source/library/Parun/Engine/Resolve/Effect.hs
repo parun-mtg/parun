@@ -631,7 +631,7 @@ applyEffectWith runSubgame resolving source controller legal chosen effect = cau
   -- CR 614.1c: the as-enters effects of what this instruction put onto the
   -- battlefield, before the next instruction reads the board. After the window
   -- above, so what they exile is filed by their own windows, not this one's.
-  runEntryEffects runSubgame
+  runEntryEffects runSubgame (const True)
   -- CR 614.1a: what a replacement put in a lost game's place (Lich's Mirror),
   -- before the next instruction reads the board. A fence rather than a proof:
   -- no test loses a player the game mid-resolution and reads the board after,
@@ -1030,17 +1030,22 @@ recopyAbility runSubgame row = Monad.forM_ (ActiveCopyCast.recopy row) $ \condit
 --
 -- Three callers. Settle.entryEffects runs it after each member of a batch
 -- entering the battlefield, so the next member's entry applies after it (CR
--- 616.1g's Voice of All example, Event.orderEntries). applyEffectWith runs it as each instruction
+-- 616.1g's Voice of All example, Event.orderEntries), for EntryRun.AsEnters
+-- alone: EntryRun.ThenByPutter's effects follow the whole event (CR 614.12,
+-- 616.1), so they run once the batch has entered, and the scenario
+-- cr-614-12-splendid-reclamation-s-two-lands-are-both-replaced-before-either-sacrifice
+-- proves it. Only the effects `which` admits run; the rest stay queued, in
+-- order. applyEffectWith runs it as each instruction
 -- finishes, so a later instruction of the same resolution reads the board the
 -- effects left (CR 608.2h) -- Parun.FaceDownSpec's "CR 614.1c / 608.2h the
 -- reanimated Ixidron's power is read after its own sweep" proves it.
 -- Parun.Engine.Engine.performSettle runs it for every other road onto the
 -- battlefield (a permanent spell, a land play), before the SBA pass and the
 -- trigger scan.
-runEntryEffects :: Game.Type.Game Result.Result -> Game.Type.Game ()
-runEntryEffects runSubgame = do
-  queued <- State.gets (StoredEffects.pendingEntryEffects . GameState.stored)
-  State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingEntryEffects = Seq.empty}})
+runEntryEffects :: Game.Type.Game Result.Result -> (EntryRun.EntryRun -> Bool) -> Game.Type.Game ()
+runEntryEffects runSubgame which = do
+  (queued, waiting) <- State.gets (Seq.partition (which . PendingEntryEffect.run) . StoredEffects.pendingEntryEffects . GameState.stored)
+  State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingEntryEffects = waiting}})
   -- CR 603.4 / 614.12: the effects are part of the entry, so a board their own
   -- instructions file (Trigger.fileBoards) is dropped, the entry not yet over:
   -- its siblings are still held off the battlefield. The filing after the drain

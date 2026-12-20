@@ -5031,9 +5031,10 @@ distinctlyAssigned =
 -- One found card's move, a member of the search's batch whose board is `asOf`
 -- (Event.changeZoneInBatch). `counters` is Search.counters, frozen: what a card
 -- put onto the battlefield enters with (CR 122.6). `under` is Search.under's
--- player, the searcher where the card names none (CR 110.2a).
-putFound :: Settle.Settle -> ObjectId.ObjectId -> GameState.GameState -> PlayerId.PlayerId -> PlayerId.PlayerId -> Maybe Recipient.Recipient -> SearchDestination.SearchDestination -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
-putFound settle resolving asOf searcher under subject destination counters cardId =
+-- player, the searcher where the card names none (CR 110.2a). `siblings` are
+-- what the search's earlier finds put onto the battlefield (CR 614.12).
+putFound :: Settle.Settle -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerId.PlayerId -> Maybe Recipient.Recipient -> SearchDestination.SearchDestination -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
+putFound settle resolving asOf siblings searcher under subject destination counters cardId =
   -- CR 110.2a: the searcher puts the find there, whoever it enters under
   -- (Holder.Putter).
   let putting = Event.puttingBy (if under == searcher then Nothing else Just searcher)
@@ -5045,8 +5046,8 @@ putFound settle resolving asOf searcher under subject destination counters cardI
         -- yavimaya-dryad-puts-its-forest-under-the-target-opponent is the proof. The
         -- untapped arm's `under` is a fence: Parun.EffectLintSpec keeps it the
         -- searcher.
-        SearchDestination.Battlefield -> putting (putOntoBattlefield settle asOf under TapState.Untapped counters cardId)
-        SearchDestination.BattlefieldTapped -> putting (putOntoBattlefield settle asOf under TapState.Tapped counters cardId)
+        SearchDestination.Battlefield -> putting (putOntoBattlefield settle asOf siblings under TapState.Untapped counters cardId)
+        SearchDestination.BattlefieldTapped -> putting (putOntoBattlefield settle asOf siblings under TapState.Tapped counters cardId)
         -- The reveal comes FIRST, in the card's own order, and CR 701.20b makes that an
         -- order rather than decoration: revealing does not move the card. The two lines
         -- do not commute -- swapped, CR 400.7 has already ceased `cardId` and the
@@ -5065,7 +5066,7 @@ putFound settle resolving asOf searcher under subject destination counters cardI
         -- the search -- the same value its filter asked CR 701.3a about, so the offer
         -- and the move cannot name different hosts. A subject naming nothing is
         -- attachFound's undefined host.
-        SearchDestination.BattlefieldAttached -> attachFound settle asOf searcher subject counters cardId
+        SearchDestination.BattlefieldAttached -> attachFound settle asOf siblings searcher subject counters cardId
         -- The arm above with the card's second sentence added: "If this creature is
         -- still on the battlefield ... Otherwise, reveal the Aura card and put it into
         -- your hand."
@@ -5088,7 +5089,7 @@ putFound settle resolving asOf searcher under subject destination counters cardI
         SearchDestination.BattlefieldAttachedOrHand -> do
           gs <- State.get
           if maybe False (\host -> Set.member host (GameState.battlefield gs)) (Recipient.objectOf =<< subject)
-            then attachFound settle asOf searcher subject counters cardId
+            then attachFound settle asOf siblings searcher subject counters cardId
             else do
               -- CR 701.20b makes the order matter, for RevealThenHand's reason above:
               -- swapped, CR 400.7 has already ceased `cardId` and the reveal shows
@@ -5139,16 +5140,16 @@ putFound settle resolving asOf searcher under subject destination counters cardI
 -- zone" for an Aura, and CR 301.5e / 303.4h's unattached entry for anything
 -- else: Danitha, Benalia's Hope's Equipment with Danitha gone, which the attach
 -- scenario named for CR 301.5e proves.
-attachFound :: Settle.Settle -> GameState.GameState -> PlayerId.PlayerId -> Maybe Recipient.Recipient -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
-attachFound settle asOf searcher host counters cardId = do
+attachFound :: Settle.Settle -> GameState.GameState -> Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> Maybe Recipient.Recipient -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
+attachFound settle asOf siblings searcher host counters cardId = do
   gs <- State.get
   case host >>= \h -> Attach.entryAttachmentFor searcher cardId h gs of
     Nothing
       | Set.member Subtype.Aura (Projection.subtypesOf cardId gs) -> pure []
-      | otherwise -> putOntoBattlefield settle asOf searcher TapState.Untapped counters cardId
+      | otherwise -> putOntoBattlefield settle asOf siblings searcher TapState.Untapped counters cardId
     Just seed ->
       Foldable.toList
-        <$> Event.changeZoneAttaching settle (Just asOf) Set.empty cardId Zone.Battlefield LibraryPosition.defaultValue (Just seed) TapState.Untapped (Map.mapKeys EntryCounter.unconditional counters) (Just searcher) Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+        <$> Event.changeZoneAttaching settle (Just asOf) siblings cardId Zone.Battlefield LibraryPosition.defaultValue (Just seed) TapState.Untapped (Map.mapKeys EntryCounter.unconditional counters) (Just searcher) Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
 
 -- Put a found card onto the battlefield under `controller`, untapped or tapped
 -- as the card says.
@@ -5161,10 +5162,10 @@ attachFound settle asOf searcher host counters cardId = do
 -- The tap state rides the move rather than a write after it, for CR 603.2e's
 -- reason: this is the permanent ENTERING tapped, and an ability that triggers
 -- when a permanent "becomes tapped" doesn't trigger if it enters in that state.
-putOntoBattlefield :: Settle.Settle -> GameState.GameState -> PlayerId.PlayerId -> TapState.TapState -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
-putOntoBattlefield settle asOf controller tapped counters cardId =
+putOntoBattlefield :: Settle.Settle -> GameState.GameState -> Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> TapState.TapState -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
+putOntoBattlefield settle asOf siblings controller tapped counters cardId =
   Foldable.toList
-    <$> Event.changeZoneAttaching settle (Just asOf) Set.empty cardId Zone.Battlefield LibraryPosition.defaultValue Nothing tapped (Map.mapKeys EntryCounter.unconditional counters) (Just controller) Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+    <$> Event.changeZoneAttaching settle (Just asOf) siblings cardId Zone.Battlefield LibraryPosition.defaultValue Nothing tapped (Map.mapKeys EntryCounter.unconditional counters) (Just controller) Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
 
 -- `arranger` puts the cards `cards` names back into a pile -- `holder`'s
 -- library, or their side deck of a kind -- in an order they state: at the

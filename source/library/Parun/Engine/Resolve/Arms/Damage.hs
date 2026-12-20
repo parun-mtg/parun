@@ -1307,25 +1307,31 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         -- Every card found moves as ONE event (CR 608.2f) on ONE board, the
         -- one the event began on, so the cards entering together see each
         -- other (CR 603.6a), take CR 613.7m's order as one batch
-        -- (Event.together), and each CR 616.1 loop reads `before`. A
-        -- REGRESSION FENCE: no board in the suite finds two cards that could
-        -- observe each other, so removing the bracket or the board reddens
-        -- nothing.
+        -- (Event.together), and each CR 616.1 loop collects its candidates
+        -- off `before`. The bracket and the board are a REGRESSION FENCE: no
+        -- board in the suite finds two cards that could observe each other,
+        -- so removing them reddens nothing.
+        --
+        -- CR 614.12: what an earlier find put onto the battlefield is a
+        -- sibling of every later find's entry (`sofar`), held off the board
+        -- that entry is judged on. The scenario
+        -- cr-614-12-explosive-vegetation-s-second-basic-does-not-count-the-first
+        -- proves it.
         before <- State.get
-        (arrivals, fromHand) <- Event.simultaneously . Event.together . fmap Foldable.fold . Monad.forM decisions $ \(searcher, owner, chosenZones, found, foundOutside, exiler) -> do
+        (arrivals, fromHand) <- Event.simultaneously . Event.together . fmap (Foldable.fold . reverse . snd) . (\step -> Monad.foldM step (Set.empty, []) decisions) $ \(sofar0, acc) (searcher, owner, chosenZones, found, foundOutside, exiler) -> do
           -- Read HERE rather than when the arm was entered, the reason the
           -- context above is a function of the board: CR 608.2c carries the
           -- clauses out in order, so the slot an earlier clause bound is read
           -- as it stands now.
           host <- State.gets subjectOf
           let stillThere gs oid = any (\zone -> List.elem oid (Game.zoneMembers zone owner gs)) (Set.toList chosenZones)
-          (fromZones, handArrivals) <- fmap Foldable.fold . Monad.forM found $ \oid -> do
+          (sofar, (fromZones, handArrivals)) <- fmap (fmap (Foldable.fold . reverse)) . (\step -> Monad.foldM step (sofar0, []) found) $ \(siblings, done) oid -> do
             present <- State.gets (\x -> stillThere x oid)
             moved <- case (present, exiler) of
               (False, _) -> pure []
-              (True, Nothing) -> Common.putFound settle resolving before searcher (underFor searcher owner) host destination entering oid
+              (True, Nothing) -> Common.putFound settle resolving before siblings searcher (underFor searcher owner) host destination entering oid
               (True, Just agent) -> [] <$ (Common.exileFoundFor agent =<< Event.changeZoneInBatchReturning settle before oid Zone.Exile)
-            pure (moved, if List.elem oid (Game.zoneMembers Zone.Hand owner before) then moved else [])
+            pure (foldr Set.insert siblings moved, (moved, if List.elem oid (Game.zoneMembers Zone.Hand owner before) then moved else []) : done)
           -- CR 400.11b: a card found outside the game is brought in rather
           -- than moved, the reveal riding along as it arrives (#2450). Where
           -- the search leaves its finds for a later clause, the card stays out
@@ -1342,7 +1348,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
               Monad.when revealIt (Monad.mapM_ (Event.revealResolving resolving searcher) held)
               pure held
             (Just _, Just agent) -> [] <$ (Common.exileFoundFor agent . Seq.fromList =<< Event.bringChosen (Event.arrivalOf OutsideDestination.Exile) False searcher foundOutside)
-          pure (fromZones <> fromOutside, handArrivals)
+          pure (sofar, (fromZones <> fromOutside, handArrivals) : acc)
         -- The shuffle is the CARD's instruction too (CR 701.23h, CR 701.24b).
         -- The library shuffled is the one that was READ, so the seat is the
         -- owner -- and only where a LIBRARY is among the zones a searcher
