@@ -1460,7 +1460,12 @@ devouredRecord gs oid ability
 -- it watched (a damaged permanent, CR 603.2c's batch key), or the arrival its
 -- event IS (CR 603.6). An AbilityActivated condition's is the source of the
 -- ability its event names, which Burning-Tree Shaman's text never mentions, so
--- it is kept only where read too (Haunting Wind's "that artifact"). The scenarios
+-- it is kept only where read too (Haunting Wind's "that artifact"). An AnyOf
+-- asks only the branches that can bind either slot: Kai Winn, Faithless
+-- Leader's spell-cast branch binds neither, so its activation branch's source
+-- goes unread too
+-- (cr-609-7a-an-activation-trigger-also-watching-casts-refers-to-the-source-only-if-it-names-it).
+-- The scenarios
 -- cr-609-7a-a-creature-s-dies-trigger-refers-to-its-graveyard-card-only-if-it-returns-it,
 -- cr-609-7a-an-aura-s-dies-trigger-refers-to-the-host-s-card-only-if-it-returns-it
 -- and, for a delayed trigger,
@@ -1471,11 +1476,15 @@ arrivalsIfRead ability =
   let unnamed condition = case condition of
         TriggerCondition.Leaves {} -> True
         TriggerCondition.AbilityActivated {} -> True
-        TriggerCondition.AnyOf conditions -> all unnamed conditions
+        TriggerCondition.AnyOf conditions -> all unnamed (filter bindsArrival conditions)
         TriggerCondition.CausedBy narrowed -> unnamed (CausedBy.condition narrowed)
         _ -> False
+      arrivals = [Binding.became, Binding.departedCard]
+      bindsArrival condition =
+        let slots = Set.union (Event.Binding.eventBindingSlots condition) (Event.Binding.eventBindingSlotsSometimes condition)
+         in any (\slot -> Set.member slot slots) arrivals
    in if unnamed (TriggeredAbility.condition ability) && all Slots.slotsAreExhaustive (Modal.allEffects (TriggeredAbility.modal ability))
-        then \bindings -> foldr Map.delete bindings (filter (\x -> Map.notMember x (Slots.triggeredAbilitySlots ability)) [Binding.became, Binding.departedCard])
+        then \bindings -> foldr Map.delete bindings (filter (\x -> Map.notMember x (Slots.triggeredAbilitySlots ability)) arrivals)
         else id
 
 -- CR 805.4d: the players a step beginning triggers this ability once each for,
