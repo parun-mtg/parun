@@ -124,20 +124,6 @@
     {
       "do": {
         "Answer": {
-          "prompt": "Shuffle",
-          "with": [
-            "$bm1",
-            "$bm2"
-          ]
-        }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
           "prompt": "Search",
           "with": [
             "$ai1"
@@ -145,20 +131,6 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "Shuffle",
-          "with": [
-            "$ai2",
-            "$ai3"
-          ]
-        }
-      },
-      "player": "bob",
       "step": "PrecombatMain",
       "turn": 1
     },
@@ -181,6 +153,34 @@
           "prompt": "ChooseSacrifices",
           "with": [
             "$bs2"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$bm1",
+            "$bm2"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$ai2",
+            "$ai3"
           ]
         }
       },

@@ -357,6 +357,23 @@ intoCombat attacking blocking made = do
   Monad.forM_ attacking (\specified -> Monad.mapM_ (Combat.putOntoBattlefieldAttacking specified) made)
   Monad.forM_ blocking (\blocked -> Monad.mapM_ (Combat.putOntoBattlefieldBlocking blocked) made)
 
+-- CR 608.2c / 608.2e: a search's shuffle is the card's next instruction, so
+-- one a search made while an event was open (a ForEach pass, each member's
+-- search one part of it) waits for it to close, and for what the pass's entries
+-- made follow them (Resolve.Effect.runEntryEffects), then shuffles each library
+-- once. The scenario
+-- cr-614-6-natural-balance-shuffles-in-the-land-wheel-of-sun-and-moon-put-on-the-bottom
+-- proves it. Run where those effects are, after the instruction rather than
+-- the pass: Mojave Desert's Snake precedes its shuffle, which no board
+-- observes.
+runPendingShuffles :: Game.Type.Game ()
+runPendingShuffles = do
+  open <- State.gets Event.eventOpen
+  pending <- State.gets (Scratch.pendingShuffles . GameState.scratch)
+  Monad.unless (open || Seq.null pending) $ do
+    State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.pendingShuffles = Seq.empty}})
+    Monad.forM_ (ListUtils.nubOrd (Foldable.toList pending)) (Event.shuffleLibraryExcept Set.empty)
+
 -- `bound` without the objects in `gone`, the tokens an action minted that did
 -- not enter (Event.enteringAtOnce). A binding left naming nothing is dropped,
 -- objectsBound's posture: no slot names an empty set.

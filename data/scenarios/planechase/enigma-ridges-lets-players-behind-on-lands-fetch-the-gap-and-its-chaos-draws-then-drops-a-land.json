@@ -1,6 +1,6 @@
 {
   "description": "Enigma Ridges lets each player behind on lands fetch basics up to the difference and its chaos draws then may drop a land",
-  "note": "Rolling the Planeswalker symbol takes alice (four lands, the most) from Krosa to Enigma Ridges. bob (one land) may find up to three basics and carol (three lands) up to one; their Mind Stones count as permanents, not lands, so carol (five permanents) neither leads nor is excluded; alice, not behind, is never asked to search, and neither bob's nonbasic Darksteel Citadel nor his Grizzly Bears is offered. The Asked view pins exactly two searches, each followed by its searcher's shuffle, and alice witnesses the four reveals. On bob's turn he is the planar controller: chaos draws him the last Plains, which he then puts onto the battlefield from among only the land cards in his hand, his drawn Grizzly Bears not offered.",
+  "note": "Rolling the Planeswalker symbol takes alice (four lands, the most) from Krosa to Enigma Ridges. bob (one land) may find up to three basics and carol (three lands) up to one; their Mind Stones count as permanents, not lands, so carol (five permanents) neither leads nor is excluded; alice, not behind, is never asked to search, and neither bob's nonbasic Darksteel Citadel nor his Grizzly Bears is offered. The Asked view pins exactly two searches, then each searcher's shuffle (CR 608.2e), and alice witnesses the four reveals. On bob's turn he is the planar controller: chaos draws him the last Plains, which he then puts onto the battlefield from among only the land cards in his hand, his drawn Grizzly Bears not offered.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -286,12 +286,12 @@
               "Search"
             ],
             [
-              null,
-              "Shuffle"
-            ],
-            [
               "carol",
               "Search"
+            ],
+            [
+              null,
+              "Shuffle"
             ],
             [
               null,
