@@ -258,6 +258,8 @@ lastKnownFrom gs oid obj =
         (Object.castUsing obj)
         -- CR 702.47a's record, for the same reason.
         (Object.spliced obj)
+        -- CR 115.1's targets, read while the spell is still on the stack.
+        (Projection.targetSlotsOfStackObject gs oid)
         (Object.enteredUsing obj)
         -- CR 719.3d's record, for the same reason.
         (Object.prototyped obj)

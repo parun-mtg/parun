@@ -113,7 +113,8 @@ data DamageEvent = MkDamageEvent
     -- gone.
     dealtFromZone :: Maybe Zone.Zone,
     -- | CR 115.1 / 601.2c: the source's own targets by slot when this damage
-    -- was dealt, empty for a source not on the stack (Imodane, the
+    -- was dealt, or as it last existed for a source gone (CR 608.2h); empty
+    -- for a source not on the stack then (Imodane, the
     -- Pyrohammer's "spell ... that targets only a single creature deals
     -- damage to that creature"). Captured for dealtByCardTypes's reason: a
     -- spell has left the stack, and its targets their zones, by the time a
