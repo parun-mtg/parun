@@ -393,7 +393,12 @@ threadRows affecting tally gs (de, spent) =
 -- question of the second's (CR 616.1, `landsFor`) or, choosing there, rows whose
 -- order shows (Replacement.interchangeable): a lone row nobody may decline
 -- goes ahead of every question, damage landing elsewhere meets none of the
--- second's choices, and rows that commute are no choice. The team scenarios
+-- second's choices, and rows that commute are no choice. The first is the
+-- teammate whose turn the adding thread takes, its decliner where only a
+-- "may" asks there (Blood of the Martyr): the team scenarios
+-- cr-805-6-damage-blood-of-the-martyr-on-an-opponent-s-creature-raises-the-order
+-- and cr-805-6-damage-blood-of-the-martyr-on-a-teammate-s-creature-raises-no-order
+-- prove it. The team scenarios
 -- cr-805-6-damage-eye-for-an-eye-adds-elsewhere-raises-no-order,
 -- cr-805-6-damage-eye-for-an-eye-adds-onto-its-own-chooser-raises-no-order,
 -- cr-805-6-damage-onto-a-teammate-s-commuting-furnaces-raises-no-order,
@@ -401,16 +406,18 @@ threadRows affecting tally gs (de, spent) =
 -- cr-805-6-damage-a-teammate-with-no-choice-raises-no-order prove each.
 teamOrderMatters :: Replacement.Tally -> GameState.GameState -> [Replacement.DamageThread] -> [PlayerId.PlayerId] -> Bool
 teamOrderMatters tally gs threads team =
-  let (adds, lone, chooses, askers, _) = threadShapes (Game.apnapOrder gs) tally gs threads
+  let (_, lone, chooses, askers, _) = threadShapes (Game.apnapOrder gs) tally gs threads
       rowsOf = threadRows (Projection.replacementsAffecting gs) tally gs
       chooserOf = Replacement.chooserOf gs . ProposedEvent.WouldDealDamage . fst
       deciders thread =
         if chooses thread
           then filter (\pid -> elem pid (askers thread) || not (Replacement.interchangeable gs (rowsOf thread))) (Maybe.maybeToList (chooserOf thread))
           else askers thread
-      chosen = do
+      -- Whose turn a thread takes (threadShapes' `turn`); `landsFor` holds only
+      -- for an adding one.
+      adders = do
         thread <- threads
-        Just pid <- [chooserOf thread]
+        pid <- if chooses thread then Maybe.maybeToList (chooserOf thread) else askers thread
         Monad.guard (elem pid team)
         pure (pid, thread)
       decided = do
@@ -421,7 +428,7 @@ teamOrderMatters tally gs threads team =
    in not (any lone threads)
         && or
           ( do
-              (adder, added) <- filter (adds . snd) chosen
+              (adder, added) <- adders
               (decider, chooser) <- decided
               pure (adder /= decider && any (landsFor gs chooser (fst added)) (rowsOf added))
           )

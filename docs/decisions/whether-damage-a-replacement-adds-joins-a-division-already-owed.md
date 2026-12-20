@@ -49,5 +49,9 @@
   `cr-805-6-the-active-team-names-which-teammate-s-damage-choice-comes-first`
   and its `--control`,
   `cr-805-6-damage-a-teammate-s-own-battletide-alchemist-raises-the-order` and
-  `cr-805-6-damage-a-teammate-s-alchemist-on-an-opponent-s-damage-raises-the-order`.
-- **Issue**: #5991, #6047, #9273, #11775, #11780, #11783, #13738.
+  `cr-805-6-damage-a-teammate-s-alchemist-on-an-opponent-s-damage-raises-the-order`;
+  the order asked of the team at `teamOrderMatters`, a lone "may" there its
+  decliner's, proved by
+  `cr-805-6-damage-blood-of-the-martyr-on-an-opponent-s-creature-raises-the-order`
+  and `cr-805-6-damage-blood-of-the-martyr-on-a-teammate-s-creature-raises-no-order`.
+- **Issue**: #5991, #6047, #9273, #11775, #11780, #11783, #13738, #13745.
