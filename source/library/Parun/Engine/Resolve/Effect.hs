@@ -1040,7 +1040,8 @@ recopyAbility runSubgame row = Monad.forM_ (ActiveCopyCast.recopy row) $ \condit
 -- proves it. Only the effects `which` admits run, and EntryRun.ThenByPutter's
 -- only once no event is open (Event.eventOpen): a drain inside an outer
 -- bracket (a ForEach pass's applyEffectWith, a nested changeZonesPutTogether)
--- leaves them for the drain after the outermost bracket closes, each then its
+-- leaves them for the drain after the outermost bracket closes (a ForEach
+-- pass's own, Resolve.Arms.Zones.forEach), each then its
 -- own event (docs/decisions/what-follows-a-replaced-entry-is-its-own-event.md)
 -- -- cr-603-2c-natural-balance-s-sacrifices-are-two-gitrog-events proves it.
 -- The rest wait, held out of the queue while those run so that no drain nested
