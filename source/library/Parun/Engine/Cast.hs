@@ -4423,7 +4423,7 @@ zoneScopeSlotName :: ZoneScope.ZoneScope -> Set.Set SlotName.SlotName
 zoneScopeSlotName scope = case scope of
   ZoneScope.Scoped _ -> Set.empty
   ZoneScope.InSlot name -> Set.singleton name
-  ZoneScope.ControllerOfBound name -> Set.singleton name
+  ZoneScope.ControllerOfBound name blocker -> Set.fromList (name : Foldable.toList blocker)
   ZoneScope.BoundPlayer _ -> Set.empty
 
 -- clauseTargetSlotNames' direct answer, closed under targetSlotSiblingNames

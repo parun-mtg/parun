@@ -2,7 +2,7 @@
 
 module Parun.Engine.Target where
 
-import Control.Monad ((<=<), (>=>))
+import Control.Monad ((<=<))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
@@ -1197,7 +1197,9 @@ abilityRecipients gs = Set.fromList (fmap Recipient.ToObject (filter (\oid -> Ga
 --     comes from Projection.controllerWithLastKnown, so CR 608.2h answers for a
 --     permanent the same resolution has already moved. Folded over the whole set
 --     for the arm above's reason, so CR 601.2c's not-yet-announced moment gets
---     the superset and CR 608.2b's re-check the one object.
+--     the superset and CR 608.2b's re-check the one object. With a blocker
+--     slot it reads the controller as of the last block instead
+--     (Count.controllerWhenLastBlockedBy).
 graveyardRecipients :: Filter.Context -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ZoneScope.ZoneScope -> GameState.GameState -> Set.Set Recipient.Recipient
 graveyardRecipients context bindings scope gs =
   let perspective = Filter.perspective context
@@ -1226,12 +1228,18 @@ zoneScopePlayers reach perspective bindings scope gs =
         ZoneScope.Scoped playerScope -> Maybe.fromMaybe [] (PlayerEffect.playersInScope Nothing reach perspective gs playerScope)
         ZoneScope.InSlot slot ->
           filter (\x -> elem x reached) (Maybe.mapMaybe Recipient.playerOf (Set.toList (Map.findWithDefault Set.empty slot bindings)))
-        ZoneScope.ControllerOfBound slot ->
+        ZoneScope.ControllerOfBound slot Nothing ->
           filter (\x -> elem x reached) $
             Maybe.mapMaybe
-              (Recipient.objectOf >=> \oid -> Projection.controllerWithLastKnown oid gs)
-              (Set.toList (Map.findWithDefault Set.empty slot bindings))
+              (\oid -> Projection.controllerWithLastKnown oid gs)
+              (objectsIn slot)
+        ZoneScope.ControllerOfBound slot (Just blocker) ->
+          filter (\x -> elem x reached) $ do
+            oid <- objectsIn slot
+            wall <- objectsIn blocker
+            Maybe.maybeToList (Count.controllerWhenLastBlockedBy oid wall gs)
         ZoneScope.BoundPlayer pid -> filter (\x -> elem x reached) [pid]
+      objectsIn slot = Maybe.mapMaybe Recipient.objectOf (Set.toList (Map.findWithDefault Set.empty slot bindings))
    in filter (\x -> elem x named) (Game.apnapOrder gs)
 
 -- CR 404.1 over a list of players, deduplicated by the Set the caller gets back.
@@ -2100,7 +2108,10 @@ zoneScopeSlot :: ZoneScope.ZoneScope -> Maybe SlotName.SlotName
 zoneScopeSlot scope = case scope of
   ZoneScope.Scoped _ -> Nothing
   ZoneScope.InSlot slot -> Just slot
-  ZoneScope.ControllerOfBound slot -> Just slot
+  -- Unprinted: a target pool scoped to a controller as of a block, which
+  -- would depend on its blocker slot too; FilterPositionLintSpec's "no card
+  -- scopes a target pool to a controller as of a block" keeps it out.
+  ZoneScope.ControllerOfBound slot _ -> Just slot
   -- Baked by splitPerPlayer: the player is fixed, so nothing depends on another slot.
   ZoneScope.BoundPlayer _ -> Nothing
 

@@ -345,7 +345,7 @@ instanceZoneScope :: (SlotName.SlotName -> SlotName.SlotName) -> ZoneScope.ZoneS
 instanceZoneScope rename scope = case scope of
   ZoneScope.Scoped _ -> scope
   ZoneScope.InSlot slot -> ZoneScope.InSlot (rename slot)
-  ZoneScope.ControllerOfBound slot -> ZoneScope.ControllerOfBound (rename slot)
+  ZoneScope.ControllerOfBound slot blocker -> ZoneScope.ControllerOfBound (rename slot) (fmap rename blocker)
   ZoneScope.BoundPlayer _ -> scope
 
 -- CR 700.2d: the binding-shaped environment ONE chosen instance's effects read.
