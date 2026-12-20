@@ -1,0 +1,152 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "b1",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "b2",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "b3",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Wall of Shadows",
+            "label": "shadows",
+            "ready": true
+          },
+          {
+            "card": "Wall of Vapor",
+            "label": "vapor",
+            "ready": true
+          },
+          {
+            "card": "Wall of Stone",
+            "label": "stone",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "land"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Glyph of Destruction",
+            "label": "glyph"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 115.1 / 101.2 Wall of Shadows can't be the target of Glyph of Destruction, whose blocking Wall you control is only ever a Wall",
+  "note": "bob blocks alice's three bears with his Wall of Shadows, Wall of Vapor and Wall of Stone. Glyph of Destruction may not aim at the Wall of Shadows though two other blocking Walls are there to be targeted, and is then cast at the Wall of Vapor with the same Mountain.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$b1",
+          "$b2",
+          "$b3"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$shadows": [
+            "$b1"
+          ],
+          "$stone": [
+            "$b3"
+          ],
+          "$vapor": [
+            "$b2"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "player": "bob",
+      "refuse": {
+        "Cast": {
+          "mana": [
+            "$land"
+          ],
+          "object": "$glyph",
+          "targets": [
+            "$shadows"
+          ]
+        }
+      },
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$land"
+          ],
+          "object": "$glyph",
+          "targets": [
+            "$vapor"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$vapor",
+          "power": 10,
+          "toughness": 1
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    }
+  ]
+}

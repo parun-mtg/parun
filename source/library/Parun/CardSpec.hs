@@ -4971,7 +4971,7 @@ playerEffectFilters playerEffect = case playerEffect of
   -- (Autumn's Veil's "blue or black spells").
   PlayerEffect.CantBeCountered p -> [CounterProhibition.countered p, CounterProhibition.counterers p]
   -- CR 115's protected permanents and its aiming spells (Autumn's Veil).
-  PlayerEffect.RestrictTargeting r -> [TargetRestriction.affected r, TargetRestriction.aimers r]
+  PlayerEffect.RestrictTargeting r -> TargetRestriction.affected r : TargetRestriction.aimers r : Maybe.maybeToList (TargetRestriction.canTargetOnly r)
   -- CR 702.11e's exempted permanents (Detection Tower's creatures).
   PlayerEffect.TargetPastHexproof e -> [HexproofExemption.permanents e]
   -- CR 615.12 narrows by a DamagePattern, two of whose axes are Filters over an
@@ -6652,6 +6652,7 @@ ruleAbilitiesFilters rules =
         <> concatMap (unframed . affectedFilters . KeywordCostRestriction.affected) (RuleAbilities.keywordCostRestrictions rules)
         <> concatMap (unframed . affectedFilters . TargetRestriction.affected) (RuleAbilities.targetRestrictions rules)
         <> concatMap (unframed . pure . TargetRestriction.aimers) (RuleAbilities.targetRestrictions rules)
+        <> concatMap (unframed . Maybe.maybeToList . TargetRestriction.canTargetOnly) (RuleAbilities.targetRestrictions rules)
         <> concatMap (unframed . affectedFilters . RulePermission.affected) (RuleAbilities.rulePermissions rules)
         <> concatMap (concatMap conditionFilters . Maybe.maybeToList . RulePermission.while) (RuleAbilities.rulePermissions rules)
         <> concatMap (unframed . Maybe.maybeToList . RulePermission.attackers) (RuleAbilities.rulePermissions rules)
@@ -7672,6 +7673,23 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           pure restriction
     Spec.assertBool s (not (null restrictions) && not (offends face)) "the real Autumn's Veil is accepted"
     Spec.assertBool s (all (\restriction -> demanding (PlayerEffect.RestrictTargeting restriction {TargetRestriction.stance = TargetStance.OneMustBeChosen})) restrictions) "its prohibition doctored to a requirement is rejected"
+  -- Unprinted: a resolved "can target only" narrowing, which
+  -- Parun.Engine.PlayerEffect.forbidsTargeting does not read. Scryfall o:"can
+  -- target only", 2026-12-20, finds Wall of Shadows alone, a printed static; a
+  -- spell stopping what can target only some objects would refute it.
+  Spec.it s "no card writes a resolved can-target-only narrowing" $ do
+    let narrowing effect = case effect of
+          PlayerEffect.RestrictTargeting restriction -> Maybe.isJust (TargetRestriction.canTargetOnly restriction)
+          _ -> False
+        offends = cardWritesPlayerEffect narrowing
+    Spec.assertEqWith s "no card writes a resolved can-target-only narrowing" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted offends . snd) pool)) []
+    veil <- S.printingOf s registry "Autumn's Veil"
+    let face = S.combinedFace veil
+        restrictions = do
+          Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ (PlayerEffect.RestrictTargeting restriction)) <- cardAuthoredEffects face
+          pure restriction
+    Spec.assertBool s (not (null restrictions) && not (offends face)) "the real Autumn's Veil is accepted"
+    Spec.assertBool s (all (\restriction -> narrowing (PlayerEffect.RestrictTargeting restriction {TargetRestriction.canTargetOnly = Just (Filter.Type.HasSubtype Subtype.Wall)})) restrictions) "its prohibition narrowed to what can target only Walls is rejected"
   -- Unprinted: a shroud waiver reaching players, which
   -- Parun.Engine.PlayerEffect.ignoresPlayerHexproof would drop. Scryfall
   -- o:"as though it didn't have shroud" and o:"as though they didn't have

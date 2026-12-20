@@ -181,7 +181,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- can't be chosen, as an unfillable one can't. Keyed as printed (CR
       -- 612.1), as Engine.placeBorne keys a trigger's. data/scenarios'
       -- three-bowls-of-porridge-offers-only-modes-it-hasnt-chosen proves it.
-      legal = Set.difference (Target.fillableModes StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Just pid) Map.empty srcId Map.empty (ActivatedAbility.modal ability) gs) (Target.rememberedModes memoryKey (ActivatedAbility.modal ability) srcId gs)
+      legal = Set.difference (Target.fillableModes StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) Map.empty srcId Map.empty (ActivatedAbility.modal ability) gs) (Target.rememberedModes memoryKey (ActivatedAbility.modal ability) srcId gs)
       memoryKey = StackedAbility.Activated (Projection.printedActivatedAbility srcId gs ability)
       selection = Modal.Type.selection (ActivatedAbility.modal ability)
       -- CR 601.2e via CR 602.2b: an illegal proposal returns to `before`.
@@ -275,7 +275,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           --
           -- The map CR 601.2c is ANSWERED from is the second one below, taken once
           -- the X exists.
-          unannouncedSets = Target.legalSets StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Just pid) True chosenSeed srcId slots gs
+          unannouncedSets = Target.legalSets StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) True chosenSeed srcId slots gs
           aimableUnannounced = [(Target.aimingRanges (ActivatedAbility.name ability) (Just pid) srcId Nothing slots unannouncedSets gs, fmap Activatable.recipientObjects unannouncedSets)]
           -- CR 101.1: the ceiling this ABILITY's own words put on the value about
           -- to be announced -- Blighted Nightmare's "X can't be greater than the
@@ -391,7 +391,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- it here leave the suite green (Filter.boundUnannounced answers only
           -- where the seed cannot supply the number).
           seed = Map.union chosenSeed (Binding.fromChoices Map.empty mAmount Seq.empty)
-          sets = Target.legalSets StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Just pid) False seed srcId slots gs
+          sets = Target.legalSets StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) False seed srcId slots gs
           aimable = [(Target.aimingRanges (ActivatedAbility.name ability) (Just pid) srcId (Just (Maybe.fromMaybe 0 mAmount)) slots sets gs, fmap Activatable.recipientObjects sets)]
           -- CR 601.4 via CR 602.2b: the chosen modes judged against the
           -- instruction as the announcement settles it (Modal.settle), its
@@ -475,7 +475,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           let totalledCost = Cost.plusComponents gathered announcedAtX
           (announcedCost, _, _) <- Cost.announce (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp paying) ManaSpending.AsProduced pid srcId (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalledCost) Map.empty pid srcId gs) (Cost.totalManas gathered)) totalledCost
           (chosen, drawn, seats) <- maybe (Target.chooseTargets (ActivatedAbility.name ability) pid abilId srcId seed (Maybe.fromMaybe 0 mAmount) slots sets) pure earlyTargets
-          if not (Target.selectionLegal StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Just pid) seed srcId (Maybe.fromMaybe 0 mAmount) slots sets chosen gs)
+          if not (Target.selectionLegal StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) seed srcId (Maybe.fromMaybe 0 mAmount) slots sets chosen gs)
             then reject -- the whole activation is a no-op
             else do
               -- CR 602.2b / 601.2d: the division among the targets just fixed.

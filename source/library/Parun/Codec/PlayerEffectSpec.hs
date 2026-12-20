@@ -417,7 +417,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction (Filter.HasCardType CardType.Creature) StackObjectKind.Spell (Filter.HasColor Color.Black) TargetStance.CantBeChosen))
+      (PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction (Filter.HasCardType CardType.Creature) StackObjectKind.Spell (Filter.HasColor Color.Black) Nothing TargetStance.CantBeChosen))
       " {\"type\":\"RestrictTargeting\",\"value\":{\"affected\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"aimers\":{\"type\":\"HasColor\",\"value\":\"Black\"},\"kind\":\"Spell\"}} "
   -- CR 702.11e / Detection Tower: the tag around the payload
   -- Parun.Codec.HexproofExemptionSpec covers.

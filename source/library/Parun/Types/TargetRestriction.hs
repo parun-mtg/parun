@@ -44,6 +44,16 @@ data TargetRestriction affected = MkTargetRestriction
     -- Unlike CR 702.11d's hexproof from a quality it names no controller, so
     -- the Strider's own controller's blue spell is stopped too.
     aimers :: Filter.Filter Keyword.Keyword,
+    -- | CR 115.1: narrows them to the spells or abilities every target
+    -- requirement of which, in every mode, admits only what this Filter
+    -- matches (Wall of Shadows' "spells that can target only Walls"). Nothing
+    -- narrows nothing.
+    --
+    -- Unprinted: a resolved one (Parun.Types.PlayerEffect.RestrictTargeting),
+    -- which Parun.Engine.PlayerEffect.forbidsTargeting does not read.
+    -- Parun.CardSpec's "no card writes a resolved can-target-only narrowing"
+    -- keeps it out of card data.
+    canTargetOnly :: Maybe (Filter.Filter Keyword.Keyword),
     -- | Whether the affected objects can't be chosen, or one of them must be
     -- (Parun.Engine.Target.demandsObeyed).
     --

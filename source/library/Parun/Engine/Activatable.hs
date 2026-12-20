@@ -652,7 +652,7 @@ candidateSlotsGiven reader pools pid srcId seed modal fillable gs =
       -- activateAbility's PRE-X one agree, which they must: one is the offer
       -- gate and the other is what affordableX measures the cost against, and
       -- a gate and an announcement may not disagree about what a cost is.
-      setsOf slots = Target.legalSetsGiven StackObjectKind.ActivatedAbility reader pools (Just pid) True seed srcId slots gs
+      setsOf slots = Target.legalSetsGiven StackObjectKind.ActivatedAbility reader (Target.requirementsOf Map.empty modal) pools (Just pid) True seed srcId slots gs
       -- Before CR 601.2b, so a count reading the X admits every count, unless
       -- the seed carries one.
       aimableOf slots = let sets = setsOf slots in (Target.aimingRanges reader (Just pid) srcId (Binding.amountOf Binding.variableX seed) slots sets gs, fmap recipientObjects sets)
@@ -679,7 +679,7 @@ leastX pid srcId ability gs =
       reading = Cost.definingSlots ability slots
       aimed
         | Set.null reading = [Map.empty]
-        | otherwise = traverse (fmap Set.singleton . Set.toList) (Target.legalSets StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Just pid) True Map.empty srcId (Map.restrictKeys slots reading) gs)
+        | otherwise = traverse (fmap Set.singleton . Set.toList) (Target.legalSets StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) True Map.empty srcId (Map.restrictKeys slots reading) gs)
    in case Maybe.catMaybes (Cost.definedX <$> players <*> cards <*> aimed <*> pure pid <*> pure srcId <*> pure ability <*> pure gs) of
         [] -> Cost.variableFloor (ActivatedAbility.cost ability)
         xs -> minimum xs
@@ -864,7 +864,7 @@ activatableGiven pools sources pid srcId ability gs =
       -- shared with the mode conjunct's own fillable modes rather than taken
       -- twice: they are the same question.
       announcement seed =
-        let fillableUnder = Target.fillableModesGiven StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) pools (Just pid) seed srcId Map.empty modal gs
+        let fillableUnder = Target.fillableModesGiven StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) pools (Just pid) seed srcId Map.empty modal gs
          in (fillableUnder, candidateSlotsGiven (ActivatedAbility.name ability) pools pid srcId seed modal fillableUnder gs)
       (fillable, aimable) = announcement Map.empty
       -- CR 700.2a: a mode the modal remembers choosing can't be chosen, so

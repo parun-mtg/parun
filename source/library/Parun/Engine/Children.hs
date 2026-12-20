@@ -2551,8 +2551,8 @@ playerEffectChildren c effect = case effect of
     fmap PlayerEffect.CantBeCountered (CounterProhibition.MkCounterProhibition <$> playerFilter c countered <*> playerFilter c counterers)
   PlayerEffect.NextSpell filter_ keywords -> PlayerEffect.NextSpell <$> playerFilter c filter_ <*> traverse (playerKeyword c) keywords
   PlayerEffect.AdaptIgnoringCounters filter_ -> PlayerEffect.AdaptIgnoringCounters <$> playerFilter c filter_
-  PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction affected kind aimers stance) ->
-    fmap PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction <$> playerFilter c affected <*> pure kind <*> playerFilter c aimers <*> pure stance)
+  PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction affected kind aimers only stance) ->
+    fmap PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction <$> playerFilter c affected <*> pure kind <*> playerFilter c aimers <*> traverse (playerFilter c) only <*> pure stance)
   PlayerEffect.TargetPastHexproof (HexproofExemption.MkHexproofExemption permanents players waives) ->
     fmap PlayerEffect.TargetPastHexproof (HexproofExemption.MkHexproofExemption <$> playerFilter c permanents <*> pure players <*> pure waives)
   PlayerEffect.DamageCantBePrevented damage -> PlayerEffect.DamageCantBePrevented <$> playerDamage c damage
@@ -3958,8 +3958,8 @@ objectRestrictionChildren c (ObjectRestriction.MkObjectRestriction action affect
 -- | A target restriction's children. Its stack object kind and stance are left
 -- as they are.
 targetRestrictionChildren :: (Applicative f) => RuleChildren f -> TargetRestriction.TargetRestriction Affected.Affected -> f (TargetRestriction.TargetRestriction Affected.Affected)
-targetRestrictionChildren c (TargetRestriction.MkTargetRestriction affected kind aimers stance) =
-  TargetRestriction.MkTargetRestriction <$> ruleAffected c affected <*> pure kind <*> ruleFilter c aimers <*> pure stance
+targetRestrictionChildren c (TargetRestriction.MkTargetRestriction affected kind aimers only stance) =
+  TargetRestriction.MkTargetRestriction <$> ruleAffected c affected <*> pure kind <*> ruleFilter c aimers <*> traverse (ruleFilter c) only <*> pure stance
 
 -- | An untap restriction's children (CR 502.3). What it holds back is left as
 -- it is.

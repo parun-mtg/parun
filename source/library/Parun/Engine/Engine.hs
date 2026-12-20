@@ -1203,7 +1203,7 @@ placeBorne srcId pending = do
       -- the inherited X, would refuse; Parun.CardSpec's "CR 107.3m no card
       -- reads an enters trigger's X in its target filter" keeps it out of card
       -- data.
-      legal = Set.difference (Target.fillableModes StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Just controller) bound srcId Map.empty modal gs) remembered
+      legal = Set.difference (Target.fillableModes StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) (Just controller) bound srcId Map.empty modal gs) remembered
       -- CR 603.3c: the instruction as the modes are announced, with its
       -- condition and its computed ceiling read then (Modal.settle). The ceiling
       -- reads the X inherited above, so The Ruinous Wrecking Crew's "choose up to
@@ -1256,7 +1256,7 @@ placeBorne srcId pending = do
   -- the target announcement below gives: a trigger has no `before` for CR
   -- 601.2e's rewind. Bounded the same way, keyed on the answer narrowed to
   -- `legal` and cut one past the most the instruction allows, a finite set.
-  let announceable = Target.announceableSelections StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) controller seed srcId modal legal selection gs
+  let announceable = Target.announceableSelections StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) controller seed srcId modal legal selection gs
       askModes rejected = do
         answer <- fmap Seq.sort (Game.choose (Prompt.ChooseModes decider controller abilId legal selection))
         if Modal.selectionSatisfiedBy legal selection answer && all (elem answer) announceable
@@ -1293,7 +1293,7 @@ placeBorne srcId pending = do
       -- data/scenarios/dune-drifter-returns-a-card-up-to-the-x-its-spell-announced.json
       -- proves.
       let slots = Target.announcedSlots controller srcId gs (Modal.modesTargetSlots chosenModes modal)
-          sets = Target.legalSets StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Just controller) False seed srcId slots gs
+          sets = Target.legalSets StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) (Just controller) False seed srcId slots gs
           -- CR 603.3d's "identical to the process ... listed in rules 601.2c-d",
           -- and 601.2c's single announcement: an answer whose slots read each
           -- other is judged WHOLE, exactly as a cast's is
@@ -1350,7 +1350,7 @@ placeBorne srcId pending = do
           -- only for casting and activating.
           attempt rejected = do
             (chosen, _, seats) <- Target.chooseTargets (TriggeredAbility.name ability) controller abilId srcId seed inheritedX slots sets
-            if Target.selectionLegal StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Just controller) seed srcId inheritedX slots sets chosen gs
+            if Target.selectionLegal StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) (Just controller) seed srcId inheritedX slots sets chosen gs
               then pure (Just (chosen, seats))
               else
                 let key = Map.intersectionWith Set.intersection chosen sets
