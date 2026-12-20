@@ -173,6 +173,7 @@ import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseCardName as ChooseCardName
+import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseInstead as ChooseInstead
@@ -6515,6 +6516,9 @@ effectFilters effect = case effect of
   Effect.ChooseGroup _ -> []
   -- CR 609.7a's candidates, framed as the shields' chosenSource is.
   Effect.ChooseDamageSource choice -> [(ChosenSourceFramed, ChooseDamageSource.filter choice)]
+  -- CR 608.2i: matched against each cast's snapshot in the resolution's own
+  -- context, ChoosePermanents' posture.
+  Effect.ChooseCastSpell choice -> unframed [ChooseCastSpell.filter choice]
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) -> unframed [ChosenPermanents.filter choice] <> frame Unframed (foldMap quantityFilters (Resolve.chosenPermanentsQuantities choice))
   -- CR 706.2's modifier is a Quantity, so its filters are reachable here.
   Effect.RollDie rollDie -> frame Unframed (quantityFilters (RollDie.count rollDie) <> foldMap quantityFilters (RollDie.modifier rollDie))
