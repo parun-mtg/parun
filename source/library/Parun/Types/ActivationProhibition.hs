@@ -2,10 +2,10 @@
 
 module Parun.Types.ActivationProhibition where
 
-import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Affected as Affected
-import qualified Parun.Types.ProhibitedCost as ProhibitedCost
+import qualified Parun.Types.Keyword as Keyword
 
 -- | CR 602.5 / CR 101.2: one printed ACTIVATION PROHIBITION -- an effect saying
 -- an object's "activated abilities can't be activated". Arrest and Volrath's
@@ -48,30 +48,17 @@ import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 --
 -- Open-half card data, classified rather than identified:
 -- Parun.Engine.ActivationProhibition is the only module that may read this type,
--- and it answers a Bool about one object and one CR 605.1a kind.
+-- and it answers a Bool about one object and one ability's facts.
 data ActivationProhibition = MkActivationProhibition
   { -- | Whose activated abilities can't be activated. An Affected, not a bare
     -- ObjectId, so the set is re-derived at every window -- the field name every
     -- sibling restriction spells, and for its reason: it names the RESTRICTED
     -- objects, never something they act on.
     affected :: Affected.Affected,
-    -- | Which CR 605.1a KIND of activated ability the prohibition refuses, or
-    -- Nothing for every kind. Arrest and Volrath's Curse name none ("its
-    -- activated abilities can't be activated"); Realmbreaker's Grasp names one
-    -- by exclusion ("unless they're mana abilities", which leaves
-    -- NonManaAbility).
-    --
-    -- Maybe rather than a set, Parun.Types.CounterRestriction's field one carrier
-    -- over: the rulebook's division has two sides, so an empty set would be a
-    -- second spelling of "no prohibition at all" and the full one a second
-    -- spelling of Nothing. Just ManaAbility is expressible and no printing
-    -- writes it; the field is a classification either way, so admitting the
-    -- other side costs nothing and asserts nothing.
-    kind :: Maybe AbilityKind.AbilityKind,
-    -- | Which activation costs the prohibition reaches. Crosses `kind`: Serra
-    -- Bestiary's reaches a mana ability with {T} in its cost and no ability
-    -- without one.
-    costs :: ProhibitedCost.ProhibitedCost,
+    -- | Which of the object's activated abilities it reaches (CR 605.1a's kind,
+    -- CR 107.5's {T}): Realmbreaker's Grasp's "unless they're mana abilities",
+    -- Serra Bestiary's "with {T} in their costs". Every one for Arrest.
+    criteria :: ActivationCriteria.ActivationCriteria Keyword.Keyword,
     -- | CR 116.2d: the name this face gives the ability stating the
     -- prohibition, so that face's own SpecialAction.IgnoreThisUntilEndOfTurn
     -- can say WHICH effect a payment ignores. Parun.Types.AffectedUnless.name on

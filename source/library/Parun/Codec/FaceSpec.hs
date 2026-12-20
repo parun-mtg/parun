@@ -12,6 +12,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Face as Face
+import qualified Parun.Codec.Filter as Filter.Codec
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -19,6 +20,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.Affected as Affected
@@ -90,7 +92,6 @@ import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
-import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RequiredBlockers as RequiredBlockers
@@ -354,7 +355,7 @@ populatedFace =
       Face.untapRestrictions = [UntapRestriction.MkUntapRestriction Affected.Attached UntapHold.Forbidden Nothing],
       Face.attachRestrictions = [AttachRestriction.MkAttachRestriction Affected.Attached (Filter.HasSubtype Subtype.Aura)],
       Face.counterRestrictions = [CounterRestriction.MkCounterRestriction Affected.Attached (Just CounterKind.MinusOneMinusOne)],
-      Face.activationProhibitions = [ActivationProhibition.MkActivationProhibition Affected.Attached (Just AbilityKind.NonManaAbility) ProhibitedCost.EveryCost Nothing],
+      Face.activationProhibitions = [ActivationProhibition.MkActivationProhibition Affected.Attached Filter.Codec.everyActivation {ActivationCriteria.whichKind = Just AbilityKind.NonManaAbility} Nothing],
       Face.entryRestrictions = [EntryRestriction.MkEntryRestriction Affected.Attached (Set.singleton Zone.Graveyard)],
       Face.attackCosts = [AttackCost.MkAttackCost Affected.Attached (PerCreature.Fixed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) AttackCostScope.Controller Nothing],
       Face.blockCosts = [BlockCost.MkBlockCost Affected.Attached (PerCreature.Fixed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) [])) Nothing PairwiseFrame.Counterpart Nothing],
@@ -406,7 +407,7 @@ populatedFaceJson =
     <> "\"untapRestrictions\":[{\"affected\":{\"type\":\"Attached\"}}],"
     <> "\"attachRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"attachers\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}}],"
     <> "\"counterRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"kind\":{\"type\":\"MinusOneMinusOne\"}}],"
-    <> "\"activationProhibitions\":[{\"affected\":{\"type\":\"Attached\"},\"kind\":\"NonManaAbility\"}],"
+    <> "\"activationProhibitions\":[{\"affected\":{\"type\":\"Attached\"},\"criteria\":{\"whichKind\":\"NonManaAbility\"}}],"
     <> "\"entryRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"origins\":[\"Graveyard\"]}],"
     <> "\"attackCosts\":[{\"subject\":{\"type\":\"Attached\"},\"perAttacker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"scope\":\"Controller\"}],"
     <> "\"blockCosts\":[{\"subject\":{\"type\":\"Attached\"},\"perBlocker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]}}}],"
@@ -695,8 +696,8 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         s
         encodeFace
         decodeFace
-        baseFace {Face.activationProhibitions = [ActivationProhibition.MkActivationProhibition Affected.Attached (Just AbilityKind.NonManaAbility) ProhibitedCost.EveryCost Nothing]}
-        (Common.withMembers baseFaceJson "\"activationProhibitions\":[{\"affected\":{\"type\":\"Attached\"},\"kind\":\"NonManaAbility\"}]")
+        baseFace {Face.activationProhibitions = [ActivationProhibition.MkActivationProhibition Affected.Attached Filter.Codec.everyActivation {ActivationCriteria.whichKind = Just AbilityKind.NonManaAbility} Nothing]}
+        (Common.withMembers baseFaceJson "\"activationProhibitions\":[{\"affected\":{\"type\":\"Attached\"},\"criteria\":{\"whichKind\":\"NonManaAbility\"}}]")
     Spec.it s "entryRestrictions" $
       Common.assertJsonCodec
         s

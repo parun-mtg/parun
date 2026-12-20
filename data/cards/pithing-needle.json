@@ -10,7 +10,9 @@
               "value": "AnyChooser"
             }
           },
-          "kind": "NonManaAbility"
+          "criteria": {
+            "whichKind": "NonManaAbility"
+          }
         }
       ],
       "manaCost": [

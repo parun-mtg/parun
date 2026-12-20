@@ -3852,7 +3852,9 @@ data RuleChildren f = MkRuleChildren
     -- | A taxed creature's fixed share, whole.
     ruleCost :: Cost.Cost Keyword.Keyword -> f (Cost.Cost Keyword.Keyword),
     -- | The kind of counter a counter restriction or limit names (CR 122.1), whole.
-    ruleCounterKind :: CounterKind.CounterKind Keyword.Keyword -> f (CounterKind.CounterKind Keyword.Keyword)
+    ruleCounterKind :: CounterKind.CounterKind Keyword.Keyword -> f (CounterKind.CounterKind Keyword.Keyword),
+    -- | Which activated abilities an activation prohibition reaches, whole.
+    ruleActivations :: ActivationCriteria.ActivationCriteria Keyword.Keyword -> f (ActivationCriteria.ActivationCriteria Keyword.Keyword)
   }
 
 -- | Every child of a rule left as it is: the base a walk overrides.
@@ -3864,7 +3866,8 @@ ruleLeaves =
       ruleCondition = pure,
       ruleQuantity = pure,
       ruleCost = pure,
-      ruleCounterKind = pure
+      ruleCounterKind = pure,
+      ruleActivations = pure
     }
 
 -- | A RuleAbilities' children (CR 613.11), row by row.
@@ -3888,11 +3891,11 @@ ruleAbilitiesChildren c (RuleAbilities.MkRuleAbilities activationProhibitions at
     <*> traverse (untapRestrictionChildren c) untapRestrictions
     <*> traverse (counterLimitChildren c) counterLimits
 
--- | An activation prohibition's children (CR 602.5). Its ability kind,
--- prohibited costs and ability name are left as they are.
+-- | An activation prohibition's children (CR 602.5). Its ability name is left
+-- as it is.
 activationProhibitionChildren :: (Applicative f) => RuleChildren f -> ActivationProhibition.ActivationProhibition -> f ActivationProhibition.ActivationProhibition
-activationProhibitionChildren c (ActivationProhibition.MkActivationProhibition affected kind costs name) =
-  ActivationProhibition.MkActivationProhibition <$> ruleAffected c affected <*> pure kind <*> pure costs <*> pure name
+activationProhibitionChildren c (ActivationProhibition.MkActivationProhibition affected criteria name) =
+  ActivationProhibition.MkActivationProhibition <$> ruleAffected c affected <*> ruleActivations c criteria <*> pure name
 
 -- | An attach restriction's children.
 attachRestrictionChildren :: (Applicative f) => RuleChildren f -> AttachRestriction.AttachRestriction -> f AttachRestriction.AttachRestriction

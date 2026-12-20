@@ -578,7 +578,8 @@ ruleVisitors asking =
       Children.ruleCondition = Const.Const . conditionNames asking,
       Children.ruleQuantity = Const.Const . quantityNames asking,
       Children.ruleCost = Const.Const . costNames asking (keywordNames asking),
-      Children.ruleCounterKind = Const.Const . counterKindNames asking (keywordNames asking)
+      Children.ruleCounterKind = Const.Const . counterKindNames asking (keywordNames asking),
+      Children.ruleActivations = Const.Const . activationCriteriaNames asking
     }
 
 -- Parun.Engine.Children's traversal at Const. No condition reads the history

@@ -510,7 +510,9 @@ ruleRewrites pairs =
       Children.ruleQuantity = Identity.Identity . rewriteQuantity pairs,
       Children.ruleCost = Identity.Identity . Filter.rewriteCost pairs,
       -- A counter restriction's kind is left as it is.
-      Children.ruleCounterKind = pure
+      Children.ruleCounterKind = pure,
+      -- An activation prohibition's criteria are left as they are.
+      Children.ruleActivations = pure
     }
 
 -- CR 612.2a's name half, gated on both words being creature types -- CR 612.2
