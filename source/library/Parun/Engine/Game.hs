@@ -23,6 +23,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Decide as Decide
+import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Loyalty as Loyalty
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Subtype as Subtype.Engine
@@ -90,6 +91,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder
 import qualified Parun.Types.History as History
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -123,6 +125,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Program as Program
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity
@@ -3202,16 +3205,22 @@ activatedAbilityFacts oid gs = case lookupObject oid gs of
 -- What Parun.Types.ActivationCriteria asks of an activated ability, given CR
 -- 605.1a's side of it: its stamp, its name, and CR 606.2's side read off its
 -- PRINTED cost for Parun.Engine.Loyalty.loyaltyKindOf's reason. Nothing is CR
--- 305.6's intrinsic mana route, no printed ability: unstamped, unnamed, and no
--- loyalty ability.
+-- 305.6's intrinsic mana route, no printed ability: unstamped, unnamed, no
+-- loyalty ability, and {T} in its cost.
 abilityFacts :: AbilityKind.AbilityKind -> Maybe (ActivatedAbility.ActivatedAbility card ability) -> AbilityFacts.AbilityFacts
 abilityFacts kind ability =
   AbilityFacts.MkAbilityFacts
     { AbilityFacts.keyword = ActivatedAbility.keyword =<< ability,
       AbilityFacts.name = ActivatedAbility.name =<< ability,
       AbilityFacts.kind = kind,
-      AbilityFacts.loyalty = maybe LoyaltyKind.NonLoyaltyAbility (Loyalty.loyaltyKindOf . ActivatedAbility.cost) ability
+      AbilityFacts.loyalty = maybe LoyaltyKind.NonLoyaltyAbility (Loyalty.loyaltyKindOf . ActivatedAbility.cost) ability,
+      AbilityFacts.costs = maybe (Set.fromList [minBound .. maxBound]) (costsReaching . ActivatedAbility.cost) ability
     }
+
+-- | Every ProhibitedCost reaching this printed activation cost
+-- (Filter.reachesCost), AbilityFacts.costs.
+costsReaching :: Cost.Cost Keyword.Type.Keyword -> Set.Set ProhibitedCost.ProhibitedCost
+costsReaching cost = Set.fromList (filter (\reach -> Filter.reachesCost reach cost) [minBound .. maxBound])
 
 -- CR 602.2b: the mana in the activation cost of the activated ability on the
 -- stack `oid` names, read off its Source as activatedAbilityFacts reads its facts.

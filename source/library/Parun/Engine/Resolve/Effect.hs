@@ -49,7 +49,6 @@ import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
-import qualified Parun.Engine.Loyalty as Loyalty
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
@@ -2340,8 +2339,7 @@ activateWhileRolling runSubgame pid oid ability = Common.withEnteringHeldOff . E
   let activation = AbilityWasActivated.MkAbilityWasActivated {AbilityWasActivated.player = pid, AbilityWasActivated.ability = Nothing, AbilityWasActivated.source = oid, AbilityWasActivated.facts = Game.abilityFacts AbilityKind.NonManaAbility (Just ability), AbilityWasActivated.activationCost = Cost.Type.mana (ActivatedAbility.cost ability)}
   State.modify' (Event.nowActivating activation)
   let stamp = ActivatedAbility.keyword ability
-      loyalty = Loyalty.loyaltyKindOf (ActivatedAbility.cost ability)
-      gathered = Cost.activationAdjustments Set.empty stamp (ActivatedAbility.name ability) AbilityKind.NonManaAbility loyalty pid oid before
+      gathered = Cost.activationAdjustments Set.empty (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) pid oid before
       totalled = Cost.plusComponents gathered (ActivatedAbility.cost ability)
       spendable = Cost.announcing (ActivatedAbility.cost ability) (ActivationRestriction.spendable oid (ActivatedAbility.restrictions ability) before)
   (announced, _) <- Cost.announce (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) ManaSpending.AsProduced pid oid (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalled) Map.empty pid oid before) (Cost.totalManas gathered)) totalled

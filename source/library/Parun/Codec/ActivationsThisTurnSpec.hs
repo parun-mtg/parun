@@ -11,6 +11,7 @@ import qualified Parun.Types.ActivationsThisTurn as ActivationsThisTurn
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActivationsThisTurn" $ do
@@ -21,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.ActivationsThisTurn" $ do
       ( ActivationsThisTurn.MkActivationsThisTurn
           { ActivationsThisTurn.activator = PlayerRef.Relative PlayerRelation.You,
             ActivationsThisTurn.source = Filter.And [],
-            ActivationsThisTurn.criteria = ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Nothing, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing}
+            ActivationsThisTurn.criteria = ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Nothing, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost}
           }
       )
       " {\"activator\":{\"type\":\"Relative\",\"value\":\"You\"},\"source\":{\"type\":\"And\",\"value\":[]},\"criteria\":{}} "

@@ -10,6 +10,7 @@ import qualified Parun.Codec.LoyaltyKind as LoyaltyKind
 import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PlayerId as PlayerId
+import qualified Parun.Codec.ProhibitedCost as ProhibitedCost
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -28,6 +29,7 @@ codec = Fields.object $ do
   name <- Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) (AbilityFacts.name . AbilityWasActivated.facts)
   kind <- Fields.required "kind" AbilityKind.codec (AbilityFacts.kind . AbilityWasActivated.facts)
   loyalty <- Fields.required "loyalty" LoyaltyKind.codec (AbilityFacts.loyalty . AbilityWasActivated.facts)
+  costs <- Fields.required "costs" (Common.set ProhibitedCost.codec) (AbilityFacts.costs . AbilityWasActivated.facts)
   activationCost <- Fields.defaulted "activationCost" Nothing (Common.maybe ManaCost.codec) AbilityWasActivated.activationCost
   pure
     AbilityWasActivated.MkAbilityWasActivated
@@ -39,7 +41,8 @@ codec = Fields.object $ do
             { AbilityFacts.keyword = keyword,
               AbilityFacts.name = name,
               AbilityFacts.kind = kind,
-              AbilityFacts.loyalty = loyalty
+              AbilityFacts.loyalty = loyalty,
+              AbilityFacts.costs = costs
             },
         AbilityWasActivated.activationCost = activationCost
       }

@@ -97,6 +97,7 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.UntapRestriction as UntapRestriction
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
@@ -187,7 +188,6 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifePerCounter as LifePerCounter
 import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.LoggedEvent as LoggedEvent
-import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
@@ -1823,15 +1823,15 @@ spellSentences pid oid gs = selfSentences (asSpellProjected pid oid gs) pid oid 
 -- 605.3b gives one no stack window, so it gathers these for itself rather than
 -- through Parun.Engine.Activate.
 --
--- The Keyword is the ability's PROVENANCE -- the stamp
--- Parun.Types.ActivatedAbility.keyword carries, threaded from the caller that has
--- the ability in hand; see activationCostAdjustments for what it narrows.
+-- The AbilityFacts are the ability's own (Parun.Engine.Game.abilityFacts),
+-- threaded from the caller that has the ability in hand; see
+-- activationCostAdjustments for what they narrow.
 --
--- The ObjectIds beside it are CR 601.2c's ANNOUNCED TARGETS, threaded the same
+-- The ObjectIds beside them are CR 601.2c's ANNOUNCED TARGETS, threaded the same
 -- way and read by the same gather -- empty for every caller standing before CR
 -- 601.2c, which is where a reducer naming a target (Dwarven Mauler) simply does
 -- not apply.
-activationAdjustments :: Set.Set ObjectId.ObjectId -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> AbilityKind.AbilityKind -> LoyaltyKind.LoyaltyKind -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+activationAdjustments :: Set.Set ObjectId.ObjectId -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 activationAdjustments = PlayerEffect.activationCostAdjustments
 
 -- Every way CR 118.7e's choice could resolve the reductions that apply --
@@ -4637,7 +4637,7 @@ manaActivationsFor grants rows effects pcs off pid gs =
 -- manaActivationsFor's for the pid and the board this is called with.
 manaActivationsOn :: [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)] -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Mana.Sources -> Mana.Capacity
 manaActivationsOn grants rows effects sources measure pcs pid oid printedCost restrictions ability gs =
-  let adjustments = manaActivationAdjustmentsGiven effects pid (ActivatedAbility.keyword =<< ability) (ActivatedAbility.name =<< ability) oid gs
+  let adjustments = manaActivationAdjustmentsGiven effects pid ability oid gs
       riderGrants = PlayerEffect.keywordRiderGrantsGiven effects (ActivatedAbility.keyword =<< ability) oid gs
       -- The COMPONENT half of CR 601.2f, applied here so every conjunct below
       -- measures the components an effect added as well as the printed ones. The
@@ -4755,12 +4755,12 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
 -- what makes Suppression Field's "unless they're mana abilities" and Zirda, the
 -- Dawnwaker's "that aren't mana abilities" spare every activation gathered here,
 -- the increase side and the reduction side of one rider.
-manaActivationAdjustments :: Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
-manaActivationAdjustments stamp named pid oid gs = manaActivationAdjustmentsGiven (PlayerEffect.applying pid gs) pid stamp named oid gs
+manaActivationAdjustments :: Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+manaActivationAdjustments ability pid oid gs = manaActivationAdjustmentsGiven (PlayerEffect.applying pid gs) pid ability oid gs
 
 -- The same gather off a hoisted effect list; see manaActivationsGiven.
-manaActivationAdjustmentsGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
-manaActivationAdjustmentsGiven effects pid stamp named = PlayerEffect.activationCostAdjustmentsGiven effects pid Set.empty stamp named AbilityKind.ManaAbility LoyaltyKind.NonLoyaltyAbility
+manaActivationAdjustmentsGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+manaActivationAdjustmentsGiven effects pid ability = PlayerEffect.activationCostAdjustmentsGiven effects pid Set.empty (Game.abilityFacts AbilityKind.ManaAbility ability)
 
 -- CR 107.3 / 602.2b: a mana ability's payment, with its printed {X} kept
 -- (`announcing`) for Rosheen Meanderer's mana: Wizard's Rockets' "{X}, {T},
@@ -5177,7 +5177,7 @@ castMoveQuiet :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> [Pro
 castMoveQuiet effects grants pcs off pid gs =
   let Mana.MkCandidates own others offBoard routesBoard = Mana.candidatesGiven grants pcs off pid gs
       quiet oid (cost, restrictions, ability, steps) =
-        let adjustments = manaActivationAdjustmentsGiven effects pid (ActivatedAbility.keyword =<< ability) (ActivatedAbility.name =<< ability) oid gs
+        let adjustments = manaActivationAdjustmentsGiven effects pid ability oid gs
          in not
               ( any ActivationRestriction.readsCastMove restrictions
                   || any drawsOnCards (Cost.components (plusComponents adjustments cost))
@@ -8617,7 +8617,7 @@ tapForManaWith perform window inFlight refused activator oid = do
           -- them no stack window in.
           --
           -- `gs` is still current: chooseManaYield only prompts.
-          let gathered = manaActivationAdjustments (ActivatedAbility.keyword =<< ManaOption.ability chosen) (ActivatedAbility.name =<< ManaOption.ability chosen) controller oid gs
+          let gathered = manaActivationAdjustments (ManaOption.ability chosen) controller oid gs
               printedX = hasVariable (ManaOption.cost chosen)
               payableAt x = Activations.times (capacity Mana.ForOffer Map.empty controller oid (substituteX x (ManaOption.cost chosen)) (ManaOption.restrictions chosen) (ManaOption.ability chosen) gs) > 0
           -- CR 601.2b through CR 602.2b: the activation cost's {X} is announced

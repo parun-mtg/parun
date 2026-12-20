@@ -1103,7 +1103,7 @@ permanentCandidateNames asking x = case x of
 
 activationCriteriaNames :: (Monoid r) => Asking r -> ActivationCriteria.ActivationCriteria Keyword.Keyword -> r
 activationCriteriaNames asking x = case x of
-  ActivationCriteria.MkActivationCriteria grantedBy _whichKind _whichLoyalty _whichAbility -> foldMap (keywordDesignatorNames asking) grantedBy
+  ActivationCriteria.MkActivationCriteria grantedBy _whichKind _whichLoyalty _whichAbility _whichCost -> foldMap (keywordDesignatorNames asking) grantedBy
 
 playerEffectNames :: (Monoid r) => Asking r -> PlayerEffect.PlayerEffect -> r
 playerEffectNames asking =

@@ -879,19 +879,19 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing))
+      (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing ProhibitedCost.EveryCost))
       " {\"type\":\"IsActivatedAbility\"} "
   Spec.it s "IsActivatedAbility with a loyalty kind" $
     Common.assertCodec
       s
       codec
-      (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria Nothing Nothing (Just LoyaltyKind.LoyaltyAbility) Nothing))
+      (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria Nothing Nothing (Just LoyaltyKind.LoyaltyAbility) Nothing ProhibitedCost.EveryCost))
       " {\"type\":\"IsActivatedAbility\",\"value\":{\"whichLoyalty\":\"LoyaltyAbility\"}} "
   Spec.it s "IsActivatedAbility with a keyword" $
     Common.assertCodec
       s
       codec
-      (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria (Just (KeywordDesignator.OfKeyword Keyword.Boast)) Nothing Nothing Nothing))
+      (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria (Just (KeywordDesignator.OfKeyword Keyword.Boast)) Nothing Nothing Nothing ProhibitedCost.EveryCost))
       " {\"type\":\"IsActivatedAbility\",\"value\":{\"grantedBy\":{\"type\":\"OfKeyword\",\"value\":{\"type\":\"Boast\"}}}} "
   Spec.it s "IsAbility" $
     Common.assertCodec
