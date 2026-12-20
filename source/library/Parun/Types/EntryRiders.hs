@@ -13,6 +13,7 @@ import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapState as TapState
 
 -- | What an effect says about an object AS IT ARRIVES in a zone, beyond the
@@ -269,7 +270,13 @@ data EntryRiders count ability = MkEntryRiders
     -- | CR 101.1: an instant or sorcery card enters anyway, the instruction
     -- overriding CR 400.4a (Animate Spell). Battlefield-only, read by
     -- MoveToZone alone; Parun.EffectLintSpec fences both.
-    admitsInstantOrSorcery :: Bool
+    admitsInstantOrSorcery :: Bool,
+    -- | CR 122.6 / 122.2: the permanent also enters with as many of each kind
+    -- of counter as the slot's object had as it last existed (Tawnos's
+    -- Coffin's "the noted number and kind of counters"), folded into
+    -- `counters` by Parun.Engine.Resolve.Common.freezeRiders. Battlefield-only
+    -- and on a MoveToZone alone, both fenced by Parun.EffectLintSpec.
+    countersOf :: Maybe SlotName.SlotName
   }
   deriving (Eq, Ord, Show)
 
@@ -298,5 +305,6 @@ defaultValue =
       flipped = False,
       noted = False,
       characteristics = Seq.empty,
-      admitsInstantOrSorcery = False
+      admitsInstantOrSorcery = False,
+      countersOf = Nothing
     }

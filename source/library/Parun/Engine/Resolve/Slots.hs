@@ -535,7 +535,7 @@ riderSlots riders =
         Just (EntryHost.Specified slot) -> oneSlot slot
         Just (EntryHost.Chosen _ _ filter_) -> filterSlotsOf filter_
         Nothing -> Map.empty
-   in joinSlots [attacked, blocked, hosted]
+   in joinSlots [attacked, blocked, hosted, foldMap oneSlot (EntryRiders.countersOf riders)]
 
 -- The slots a PlayerRef reads. InSlot, HolderOfBound, OwnersOfExiledBy,
 -- ChosenPlayerOfBound and Attacking name one at arity One, EachInSlot,
