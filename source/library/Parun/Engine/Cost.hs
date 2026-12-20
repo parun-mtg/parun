@@ -2718,15 +2718,23 @@ variableFloor cost =
 -- way; Nothing for an X its activator announces. `player` is the player the
 -- ability chose before X (ActivatedAbility.chosenPlayer, Bargaining Table's
 -- ruling), read under its slot; `chosen` is the card CR 601.2b's choice named
--- (definingCandidates), read as Binding.definingCard.
-definedX :: Maybe (SlotName.SlotName, PlayerId.PlayerId) -> Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility card ability -> GameState.GameState -> Maybe Natural.Type.Natural
-definedX player chosen pid oid ability gs = fmap (\defined -> definedXOf (ActivatedAbility.name ability) player chosen pid oid (DefinedX.quantity defined) gs) (ActivatedAbility.definedX ability)
+-- (definingCandidates), read as Binding.definingCard; `aimed` the targets X
+-- reads (definingSlots), each under its slot.
+definedX :: Maybe (SlotName.SlotName, PlayerId.PlayerId) -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility card ability -> GameState.GameState -> Maybe Natural.Type.Natural
+definedX player chosen aimed pid oid ability gs = fmap (\defined -> definedXOf (ActivatedAbility.name ability) player chosen aimed pid oid (DefinedX.quantity defined) gs) (ActivatedAbility.definedX ability)
+
+-- | CR 601.2b / 107.3c: the target slots among `slots` whose recipients the X
+-- this ability's own text defines reads (Reflecting Mirror's "twice the mana
+-- value of that spell"): a choice made later in the announcement, so made as X
+-- would be announced.
+definingSlots :: ActivatedAbility.ActivatedAbility card ability -> Map.Map SlotName.SlotName slot -> Set.Set SlotName.SlotName
+definingSlots ability slots = maybe Set.empty (\defined -> Set.intersection (Quantity.objectSlots (DefinedX.quantity defined)) (Map.keysSet slots)) (ActivatedAbility.definedX ability)
 
 -- | CR 107.3c: the X a spell's own text defines (Face.definedX), read off the
 -- spell `oid` its caster `pid` is casting, `player` the one chosen before X
 -- (Face.chosenPlayer) under its slot; Nothing for an X the caster announces.
 spellDefinedX :: Maybe (SlotName.SlotName, PlayerId.PlayerId) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face card -> GameState.GameState -> Maybe Natural.Type.Natural
-spellDefinedX player pid oid face gs = fmap (\quantity -> definedXOf Nothing player Nothing pid oid quantity gs) (Face.definedX face)
+spellDefinedX player pid oid face gs = fmap (\quantity -> definedXOf Nothing player Nothing Map.empty pid oid quantity gs) (Face.definedX face)
 
 -- | CR 601.2b: the players a face's caster may choose before X
 -- (Face.chosenPlayer), each under its slot; Nothing alone for a face that
@@ -2751,14 +2759,16 @@ castChoice pid oid gs = case Game.faceOf oid gs of
   _ -> VariableChoice.Announced
 
 -- | CR 107.3c: the value `quantity` defines, read as the ability named `reader`
--- reads it (Nothing for a spell), the chosen player under its slot and the
--- chosen card as Binding.definingCard.
-definedXOf :: Maybe AbilityName.AbilityName -> Maybe (SlotName.SlotName, PlayerId.PlayerId) -> Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Quantity.Type.Quantity -> GameState.GameState -> Natural.Type.Natural
-definedXOf reader player chosen pid oid quantity gs =
+-- reads it (Nothing for a spell), the chosen player under its slot, the
+-- chosen card as Binding.definingCard and the `aimed` targets under theirs.
+definedXOf :: Maybe AbilityName.AbilityName -> Maybe (SlotName.SlotName, PlayerId.PlayerId) -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Quantity.Type.Quantity -> GameState.GameState -> Natural.Type.Natural
+definedXOf reader player chosen aimed pid oid quantity gs =
   let named =
-        Map.union
-          (maybe Map.empty (Map.singleton Binding.definingCard . Set.singleton . Recipient.ToObject) chosen)
-          (maybe Map.empty (\(slot, who) -> Map.singleton slot (Set.singleton (Recipient.ToPlayer who))) player)
+        Map.unions
+          [ maybe Map.empty (Map.singleton Binding.definingCard . Set.singleton . Recipient.ToObject) chosen,
+            maybe Map.empty (\(slot, who) -> Map.singleton slot (Set.singleton (Recipient.ToPlayer who))) player,
+            aimed
+          ]
    in xValueIn (Projection.framedBySlots gs named (xContext reader pid oid gs)) oid gs quantity
 
 -- | CR 601.2b / 607.3: the cards the choice defining this ability's X is among
