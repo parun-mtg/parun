@@ -98,7 +98,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 118.12a / 701.5: Vodalian Mage taps to counter target spell unless its controller pays {1}",
+  "description": "CR 118.12a / 701.6: Vodalian Mage taps to counter target spell unless its controller pays {1}",
   "note": "Alice taps the Mage with {U} against bob's Grizzly Bears spell; bob declines to pay and it is countered.",
   "timeline": [
     {

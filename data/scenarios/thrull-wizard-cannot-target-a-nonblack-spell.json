@@ -96,7 +96,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 118.12a / 701.5: Thrull Wizard counters target black spell unless its controller pays {B} or {3}",
+  "description": "CR 118.12a / 701.6: Thrull Wizard counters target black spell unless its controller pays {B} or {3}",
   "note": "The only spell on the stack is a green Grizzly Bears, so the Wizard's ability is not offered; the same board with a Black Knight offers it.",
   "timeline": [
     {

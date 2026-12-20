@@ -115,7 +115,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 118.12a / 701.5: Thrull Wizard counters target black spell unless its controller pays {B} or {3}",
+  "description": "CR 118.12a / 701.6: Thrull Wizard counters target black spell unless its controller pays {B} or {3}",
   "note": "Bob pays {3} instead of {B} (his Mountains cannot make {B}); the Black Knight is not countered.",
   "timeline": [
     {

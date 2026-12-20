@@ -106,7 +106,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 118.12a / 701.5: Thrull Wizard counters target black spell unless its controller pays {B} or {3}",
+  "description": "CR 118.12a / 701.6: Thrull Wizard counters target black spell unless its controller pays {B} or {3}",
   "note": "Alice targets bob's Black Knight (his green Grizzly Bears spell is no target); bob declines to pay and it is countered.",
   "timeline": [
     {

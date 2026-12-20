@@ -97,7 +97,7 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "CR 508.1d / 702.9a / 611.2: Vodalian Knights can't attack unless defending player controls an Island, and {U} gives it flying until end of turn",
+  "description": "CR 508.1c / 702.9a / 611.2: Vodalian Knights can't attack unless defending player controls an Island, and {U} gives it flying until end of turn",
   "note": "Bob has no Island on turn 1, so the Knights can't attack; after he plays one, alice pays {U} on turn 3 for flying and attacks him.",
   "timeline": [
     {
