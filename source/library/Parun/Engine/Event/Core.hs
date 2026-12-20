@@ -2526,7 +2526,8 @@ apply settle batch applied batchPrevented candidate event =
       -- (Replacement.earlierAnswer; an earlier "no" keeps the row out of CR
       -- 616.1's offer, Replacement.declinedEarlier). Declining leaves the event
       -- standing, and `stepChosen` still records the candidate under CR 614.5.
-      -- With no controller nobody is asked.
+      -- With no controller nobody is asked, nor about a redirection CR 614.9
+      -- has made do nothing (Replacement.inertRedirect).
       exercised <-
         if not optional
           then pure True
@@ -2535,8 +2536,11 @@ apply settle batch applied batchPrevented candidate event =
             (Nothing, Nothing) -> pure False
             (Just pid, Nothing) -> do
               gs <- State.get
-              answer <- Game.choose (Prompt.ChoosePrevention (Decide.deciderFor pid gs) pid (ReplacementCandidate.source candidate) (DamageEvent.source de) (DamageEvent.target de) (DamageEvent.amount de))
-              pure (answer == OptionalDecision.Exercises)
+              if Replacement.inertRedirect gs candidate de rewrite
+                then pure False
+                else do
+                  answer <- Game.choose (Prompt.ChoosePrevention (Decide.deciderFor pid gs) pid (ReplacementCandidate.source candidate) (DamageEvent.source de) (DamageEvent.target de) (DamageEvent.amount de))
+                  pure (answer == OptionalDecision.Exercises)
       if not exercised
         then pure (Just event)
         else case rewrite of

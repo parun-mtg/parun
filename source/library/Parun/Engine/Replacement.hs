@@ -4601,6 +4601,33 @@ printedDestination gs candidate filter_ =
         [oid] -> liveDestination gs oid
         _ -> Nothing
 
+-- CR 614.9: is this row a redirection that would do nothing to this event,
+-- its destination gone? Parun.Engine.Event.Core.apply then asks no one whether
+-- to apply an optional one: both answers leave the event as proposed, so CR
+-- 800.4g has no choice to hand on when its controller has left (Blood of the
+-- Martyr's "you"). Proved by
+-- data/scenarios/blood-of-the-martyr-asks-no-one-once-its-controller-has-left.json.
+--
+-- A CLASSIFICATION of effects, in `prevents`' genre: one arm per constructor,
+-- no wildcard.
+inertRedirect :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> DamageRewrite.DamageRewrite effect -> Bool
+inertRedirect gs candidate de rewrite = case rewrite of
+  DamageRewrite.Redirect dest -> Maybe.isNothing (redirectDestination gs candidate de dest)
+  DamageRewrite.RedirectNext _ dest -> Maybe.isNothing (redirectDestination gs candidate de dest)
+  DamageRewrite.RedirectMatching filter_ -> Maybe.isNothing (printedDestination gs candidate filter_)
+  DamageRewrite.PreventAll -> False
+  DamageRewrite.PreventRemovingShieldCounter -> False
+  DamageRewrite.PreventRemovingCounters _ -> False
+  DamageRewrite.PreventNext _ -> False
+  DamageRewrite.PreventAllBut _ -> False
+  DamageRewrite.PreventUpTo _ _ -> False
+  DamageRewrite.PreventHalf _ -> False
+  DamageRewrite.Scale _ -> False
+  DamageRewrite.RunEffects _ _ -> False
+  DamageRewrite.TurnFaceUp -> False
+  DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.HealSourceFirst -> False
+
 -- CR 615.12: could a prevention effect prevent any of this damage event, or is
 -- this damage that "can't be prevented" (Spider-Punk)?
 --
