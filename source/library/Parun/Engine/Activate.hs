@@ -470,7 +470,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- (Cost.substitutedManas): a half this offer makes payable is a half
           -- CR 601.2b leaves to the payer rather than to the fallback.
           let totalledCost = Cost.plusComponents gathered announcedAtX
-          (announcedCost, _) <- Cost.announce (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp paying) ManaSpending.AsProduced pid srcId (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalledCost) Map.empty pid srcId gs) (Cost.totalManas gathered)) totalledCost
+          (announcedCost, _, _) <- Cost.announce (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp paying) ManaSpending.AsProduced pid srcId (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalledCost) Map.empty pid srcId gs) (Cost.totalManas gathered)) totalledCost
           (chosen, drawn, seats) <- maybe (Target.chooseTargets (ActivatedAbility.name ability) pid abilId srcId seed (Maybe.fromMaybe 0 mAmount) slots sets) pure earlyTargets
           if not (Target.selectionLegal StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Just pid) seed srcId (Maybe.fromMaybe 0 mAmount) slots sets chosen gs)
             then reject -- the whole activation is a no-op
