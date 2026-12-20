@@ -304,11 +304,12 @@ insteadOfManaCost mana face =
 -- CR 107.3b: `cost`, laid in place of the face's mana cost, with the X its kept
 -- additional costs carry fixed at 0 where the face's mana cost has an {X} and
 -- `cost`'s mana has none: Bond of Agony cast free pays 0 life. A face without
--- {X} keeps its X (Hatred cast free still names one). The scenarios
--- bond-of-agony-cast-free-* prove it.
+-- {X} keeps its X (Hatred cast free still names one), and so does a face
+-- whose text defines it (CR 107.3c). The scenarios bond-of-agony-cast-free-*
+-- prove it, and paidInstead's Bolas's Citadel scenario the defined X.
 fixedXUnlessPaid :: Face.Face card -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 fixedXUnlessPaid face cost
-  | manaHasVariable (Cost.MkCost (Face.manaCost face) []) && not (manaHasVariable cost) = CostAmount.Engine.substituteAnnounced Binding.variableX 0 cost
+  | Maybe.isNothing (Face.definedX face) && manaHasVariable (Cost.MkCost (Face.manaCost face) []) && not (manaHasVariable cost) = CostAmount.Engine.substituteAnnounced Binding.variableX 0 cost
   | otherwise = cost
 
 -- CR 118.9: the alternative cost a CR 601.3 permission states, settled against
@@ -322,7 +323,13 @@ fixedXUnlessPaid face cost
 -- own mana value (CR 202.3d, 709.3b), and X in that face's own cost counts 0
 -- (CR 202.3e) and is fixed at 0 (CR 107.3b, fixedXUnlessPaid's), as the rulings
 -- of Hama, the Bloodbender (2025-10-02) and Nashi, Moon Sage's Scion
--- (2022-02-18) force: "the only legal choice for X is 0".
+-- (2022-02-18) force: "the only legal choice for X is 0". An X the face's text
+-- defines counts (CR 107.3c), so life pays it once per {X} as the cast binds
+-- it: the scenario
+-- spoils-of-war-from-bolas-s-citadel-pays-life-equal-to-its-defined-mana-value
+-- proves it.
+--
+-- Not implemented: a waterbend counting a defined X (#13718).
 permissionCost :: PermissionCost.PermissionCost -> Face.Face card -> Cost.Cost Keyword.Type.Keyword
 permissionCost alternative face = paidInstead alternative face Cost.MkCost {Cost.mana = Nothing, Cost.components = Face.additionalCosts face}
 
@@ -332,6 +339,8 @@ permissionCost alternative face = paidInstead alternative face Cost.MkCost {Cost
 paidInstead :: PermissionCost.PermissionCost -> Face.Face card -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 paidInstead alternative face cost =
   let manaValue = Integer.toNaturalSaturating (maybe 0 Quantity.manaCostValue (Face.manaCost face))
+      defined :: Int
+      defined = if Maybe.isJust (Face.definedX face) then maybe 0 (Integer.toIntSaturating . Quantity.variablesOf) (Face.manaCost face) else 0
       generic = ManaCost.MkManaCost (Monad.guard (manaValue > 0) *> [ManaSymbol.Generic manaValue])
    in fixedXUnlessPaid face $ case alternative of
         PermissionCost.InsteadOfManaCost mana -> cost {Cost.mana = Just mana}
@@ -346,6 +355,7 @@ paidInstead alternative face cost =
             { Cost.mana = Just (ManaCost.MkManaCost []),
               Cost.components =
                 (Monad.guard (manaValue > 0) *> [CostComponent.PayLife (CostAmount.Fixed manaValue)])
+                  <> replicate defined (CostComponent.PayLife (CostAmount.Announced Binding.variableX))
                   <> Cost.components cost
             }
 
@@ -1173,7 +1183,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               -- spell, discardCandidates' Source.
               freeCast =
                 do
-                  (price, instead, budget) <- PlayerEffect.ratherThanManaCost pid oid gs
+                  (price, instead, budget) <- PlayerEffect.ratherThanManaCost (castChoice pid oid gs) pid oid gs
                   let free = permissionCost price face
                   pure ((untagged (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just budget})
               -- `freeCast` applied to a prototyped cast, which is not itself an
@@ -1188,7 +1198,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                 do
                   prototype <- Keyword.prototypes keywords
                   board <- PlayerEffect.prototypedReading projected oid gs
-                  (price, instead, budget) <- PlayerEffect.ratherThanManaCost pid oid board
+                  (price, instead, budget) <- PlayerEffect.ratherThanManaCost (castChoice pid oid board) pid oid board
                   let free = permissionCost price face {Face.manaCost = Just (Prototype.cost prototype)}
                   pure ((CandidateCost.plain (Just (Keyword.Type.Prototype prototype)) (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just budget})
               ordinary = untagged printed : alternatives <> bestowed <> prototyped <> mutated <> evoked <> emerged <> surged <> spectacled <> prowled <> freerun <> freeCast <> prototypedFree

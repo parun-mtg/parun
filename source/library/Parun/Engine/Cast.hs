@@ -839,14 +839,26 @@ payableCountedAtGiven modes board sources x extra spending narrowing (MkProposal
       costClauses = Mana.withSpending spending (PlayerEffect.spendManaAsThoughCasting here pid oid gs)
       assisted = Cost.assistable spell subject pid oid gs
       withX o = o {Object.bindings = Map.union (Binding.fromChoices Map.empty (Just x) Seq.empty) (Object.bindings o)}
+      -- Whether `x` is still to be bound: the cost carries its {X}, or the face
+      -- defines one (CR 107.3c) that castSpell's announcedBoard has not yet
+      -- bound, as under Omniscience's {0}, whose candidate has no {X}.
+      unbound =
+        Cost.hasVariable cost
+          || ( maybe False (Maybe.isJust . Face.definedX) (Game.faceOf oid gs)
+                 && Maybe.isNothing (Game.lookupObject oid gs >>= Binding.amountOf Binding.variableX . Object.bindings)
+             )
       -- The X bound on the spell changes its board, so its projection is taken
       -- afresh there: CR 202.3e's mana value on the stack counts it, which
-      -- Spectacle Mage reads (CR 601.2f), as castSpell's announcedBoard does.
-      -- At X 0 nothing moves unless the spell's own reduction reads it. The
-      -- scenario spoils-of-war-at-mana-value-5-is-offered-for-spectacle-mage-s-reduced-cost
-      -- and its -control prove it.
+      -- Spectacle Mage reads (CR 601.2f), as castSpell's announcedBoard does,
+      -- and so does CR 106.6's restriction (Mana.admitsUnder) through
+      -- `priced`. At X 0 nothing moves unless the spell's own reduction reads
+      -- it. The scenarios
+      -- spoils-of-war-at-mana-value-5-is-offered-for-spectacle-mage-s-reduced-cost,
+      -- spoils-of-war-under-omniscience-is-not-offered-where-reidane-taxes-its-defined-x
+      -- and spoils-of-war-at-mana-value-4-spends-ashling-rimebound-s-mana, each
+      -- with its -control, prove it.
       (priced, pricedSpell) =
-        if Cost.hasVariable cost && (x > 0 || readsAnnouncedX spell pid oid cost gs)
+        if unbound && (x > 0 || readsAnnouncedX spell pid oid cost gs)
           then let bound = gs {GameState.objects = Map.adjust withX oid (GameState.objects gs)} in (bound, Cost.asSpellProjected pid oid bound)
           else (gs, spell)
       adjustmentsFor aiming = CostAdjustments.Engine.plusReductions extra (Cost.spellAdjustments pricedSpell (Cost.announcedRecords cost) aiming pid oid priced)
@@ -854,13 +866,13 @@ payableCountedAtGiven modes board sources x extra spending narrowing (MkProposal
       -- cost still carries its {X}, and the X announced on the spell once
       -- castSpell has substituted it (its `announcedBoard`).
       confinedX
-        | Cost.hasVariable cost = x
+        | unbound = x
         | otherwise = Maybe.fromMaybe 0 (Game.lookupObject oid gs >>= Binding.amountOf Binding.variableX . Object.bindings)
       askWith adjustments aiming =
         let totalled = Cost.plusComponents adjustments substituted
             slots = Binding.withAnnouncedTargets aiming
             totals m = fmap (assisted . snd) (Cost.resolvedTotals (xConfinement here oid gs) confinedX adjustments m)
-         in Cost.canPaySomeCompletionGiven slots subject spending costClauses sources board pid oid totals (Cost.manaSubstitutions spell (Cost.Type.components totalled) slots pid oid gs) totalled gs
+         in Cost.canPaySomeCompletionGiven slots subject spending costClauses sources board pid oid totals (Cost.manaSubstitutions pricedSpell (Cost.Type.components totalled) slots pid oid priced) totalled priced
       -- The adjustments with nothing aimed at, which are the adjustments under
       -- EVERY aiming unless they read the targets (readsTargets below), so the
       -- components they add are inspected for a criterion naming a slot exactly as

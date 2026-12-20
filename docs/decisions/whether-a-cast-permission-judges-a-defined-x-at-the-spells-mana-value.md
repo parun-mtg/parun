@@ -21,5 +21,8 @@
 - **Site**: `Parun.Engine.PlayerEffect.castPermissionsFrom` (`proposedViews`),
   proved by the scenario
   `spoils-of-war-exiled-by-maralen-is-judged-at-its-defined-x` and its
+  `-control`; a free-cast grant's bound likewise
+  (`Parun.Engine.PlayerEffect.freeCastAdmits`), proved by
+  `spoils-of-war-under-fires-of-invention-is-judged-at-its-defined-x` and its
   `-control`.
 - **Issue**: #13691.
