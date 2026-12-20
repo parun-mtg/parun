@@ -1458,7 +1458,9 @@ devouredRecord gs oid ability
 -- off the environment its arm captures (CR 603.7c). Only a Leaves condition's
 -- `became` is a card the event did not name: another condition's is the object
 -- it watched (a damaged permanent, CR 603.2c's batch key), or the arrival its
--- event IS (CR 603.6). The scenarios
+-- event IS (CR 603.6). An AbilityActivated condition's is the source of the
+-- ability its event names, which Burning-Tree Shaman's text never mentions, so
+-- it is kept only where read too (Haunting Wind's "that artifact"). The scenarios
 -- cr-609-7a-a-creature-s-dies-trigger-refers-to-its-graveyard-card-only-if-it-returns-it,
 -- cr-609-7a-an-aura-s-dies-trigger-refers-to-the-host-s-card-only-if-it-returns-it
 -- and, for a delayed trigger,
@@ -1466,12 +1468,13 @@ devouredRecord gs oid ability
 -- prove it.
 arrivalsIfRead :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName binding -> Map.Map SlotName.SlotName binding
 arrivalsIfRead ability =
-  let leavesOnly condition = case condition of
+  let unnamed condition = case condition of
         TriggerCondition.Leaves {} -> True
-        TriggerCondition.AnyOf conditions -> all leavesOnly conditions
-        TriggerCondition.CausedBy narrowed -> leavesOnly (CausedBy.condition narrowed)
+        TriggerCondition.AbilityActivated {} -> True
+        TriggerCondition.AnyOf conditions -> all unnamed conditions
+        TriggerCondition.CausedBy narrowed -> unnamed (CausedBy.condition narrowed)
         _ -> False
-   in if leavesOnly (TriggeredAbility.condition ability) && all Slots.slotsAreExhaustive (Modal.allEffects (TriggeredAbility.modal ability))
+   in if unnamed (TriggeredAbility.condition ability) && all Slots.slotsAreExhaustive (Modal.allEffects (TriggeredAbility.modal ability))
         then \bindings -> foldr Map.delete bindings (filter (\x -> Map.notMember x (Slots.triggeredAbilitySlots ability)) [Binding.became, Binding.departedCard])
         else id
 

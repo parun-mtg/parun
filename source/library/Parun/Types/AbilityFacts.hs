@@ -22,7 +22,7 @@ data AbilityFacts = MkAbilityFacts
     -- | CR 606.2's side, off the printed cost, for ActivationCriteria.whichLoyalty.
     loyalty :: LoyaltyKind.LoyaltyKind,
     -- | Every ProhibitedCost reaching its printed cost
-    -- (Parun.Engine.Filter.reachesCost), for ActivationCriteria.whichCost.
+    -- (Parun.Engine.Filter.reachesTapping), for ActivationCriteria.whichCost.
     costs :: Set.Set ProhibitedCost.ProhibitedCost
   }
   deriving (Eq, Ord, Show)
