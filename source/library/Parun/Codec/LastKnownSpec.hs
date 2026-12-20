@@ -43,6 +43,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.StickerKind as StickerKind
@@ -116,6 +117,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           LastKnown.paidCosts = Map.singleton (Keyword.Offspring (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) (Map.singleton (KeywordInstance.Own 1) 1),
           LastKnown.castUsing = Just Keyword.Flash,
           LastKnown.spliced = Seq.fromList [PrintingId.MkPrintingId 16, PrintingId.MkPrintingId 17],
+          LastKnown.targets = Map.singleton (SlotName.MkSlotName (Text.pack "target")) (Set.singleton (Recipient.ToCreature (ObjectId.MkObjectId 18))),
           LastKnown.enteredUsing = Just Keyword.Persist,
           LastKnown.prototyped = True,
           LastKnown.announcedX = Just 4,
@@ -149,7 +151,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           <> ",\"chosenNames\":[{\"key\":{\"type\":\"Own\"},\"value\":{\"8\":[\"Goblin Piker\"]}}],\"chosenPlayers\":[{\"key\":{\"type\":\"Copied\",\"value\":5},\"value\":[{\"key\":{\"type\":\"Promised\",\"value\":[{\"type\":\"Food\"},{\"type\":\"Own\",\"value\":1}]},\"value\":3}]}],\"chosenColors\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Green\"]}],\"chosenSubtype\":[{\"key\":{\"type\":\"Copied\",\"value\":6},\"value\":[\"Goblin\"]}],\"chosenCardType\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Creature\",\"Land\"]}],\"chosenNumber\":[{\"key\":{\"type\":\"Own\"},\"value\":5}],\"chosenNumberBy\":[{\"key\":{\"type\":\"Own\"},\"value\":{\"3\":2}}],\"chosenObjects\":[{\"key\":{\"type\":\"Own\"},\"value\":[11]}],\"acquisition\":{\"type\":\"Copied\",\"value\":5},\"attacking\":false,\"attackTarget\":null,\"blocking\":[12,13],\"bandmates\":[14],\"protector\":7"
           <> ",\"paidCosts\":[{\"key\":{\"type\":\"Offspring\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"value\":[{\"key\":{\"type\":\"Own\",\"value\":1},\"value\":1}]}]"
           <> ",\"castUsing\":{\"type\":\"Flash\"}"
-          <> ",\"spliced\":[16,17]"
+          <> ",\"spliced\":[16,17],\"targets\":{\"target\":[{\"type\":\"ToCreature\",\"value\":18}]}"
           <> ",\"enteredUsing\":{\"type\":\"Persist\"}"
           <> ",\"prototyped\":true"
           <> ",\"announcedX\":4"
@@ -200,6 +202,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           LastKnown.paidCosts = Map.empty,
           LastKnown.castUsing = Nothing,
           LastKnown.spliced = Seq.empty,
+          LastKnown.targets = Map.empty,
           LastKnown.enteredUsing = Nothing,
           LastKnown.prototyped = False,
           LastKnown.announcedX = Nothing,
