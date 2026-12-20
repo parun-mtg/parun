@@ -1,23 +1,21 @@
 {
   "board": {
-    "active": "bob",
+    "active": "alice",
     "seats": [
       {
         "battlefield": [
           {
-            "card": "Swamp",
-            "label": "sw",
+            "card": "Urborg",
+            "label": "u",
             "ready": true
           },
           {
-            "attached": "elves",
-            "card": "Imprison",
-            "label": "imp1"
+            "card": "Black Knight",
+            "label": "c"
           },
           {
-            "attached": "fan",
-            "card": "Imprison",
-            "label": "imp2"
+            "card": "Hill Giant",
+            "label": "giant"
           }
         ],
         "library": [
@@ -49,18 +47,6 @@
         "name": "alice"
       },
       {
-        "battlefield": [
-          {
-            "card": "Llanowar Elves",
-            "label": "elves",
-            "ready": true
-          },
-          {
-            "card": "Mogg Fanatic",
-            "label": "fan",
-            "ready": true
-          }
-        ],
         "library": [
           {
             "card": "Island"
@@ -92,71 +78,65 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 602.1a, 107.5, 605.1a: Imprison ignores a nonmana ability without {T} in its cost, and a mana ability with one",
-  "note": "Bob taps the imprisoned Llanowar Elves for mana and sacrifices the imprisoned Mogg Fanatic; neither Imprison triggers, so the Fanatic's ability is alone on the stack and no pay prompt comes.",
+  "description": "Urborg: {T}: target creature loses first strike or swampwalk until end of turn; the first strike clause chosen",
+  "note": "The chosen clause of the 'or' takes effect; the other keyword the creature has stays.",
   "timeline": [
     {
-      "do": {
-        "Take": {
-          "action": "ActivateManaAbility $elves"
-        }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "check": {
-        "View": {
-          "is": [],
-          "of": "Stack"
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "FirstStrike"
+          },
+          "object": "$c"
         }
       },
-      "player": "bob",
+      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
     {
       "do": {
         "Activate": {
-          "ability": 0,
-          "object": "$fan",
+          "ability": 1,
+          "object": "$u",
           "targets": [
-            "$alice"
+            "$c"
           ]
         }
       },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "View": {
-          "is": [
-            "ability of $fan"
-          ],
-          "of": "Stack"
-        }
-      },
-      "player": "bob",
+      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
     {
       "do": "Pass",
-      "player": "bob",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClause",
+          "with": 0
+        }
+      },
+      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
     {
       "check": {
-        "Life": {
-          "life": 19,
-          "player": "alice"
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "FirstStrike"
+          },
+          "object": "$c"
         }
       },
-      "player": "bob",
+      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     }

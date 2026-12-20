@@ -193,12 +193,16 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- paid. Read off the ability's own stamp, so the answer does not depend on
       -- the zone its source is in when this is asked.
       stamp = ActivatedAbility.keyword ability
+      -- CR 605.1a / 606.2 / 107.5: the ability's facts off its PRINTED cost
+      -- (Game.abilityFacts), asked by both gates and the payment alike, so a
+      -- cost criterion reads one ability whichever cost is measured.
+      facts = Game.abilityFacts AbilityKind.NonManaAbility (Just ability)
       -- The mana this activation may be paid with, asked by both gates and the
       -- payment alike (ActivationRestriction.SpendOnly).
       spendable = ActivationRestriction.spendable srcId (ActivatedAbility.restrictions ability) gs
       -- CR 602.2b / 601.2i: the activation as it is recorded once activated,
       -- and as a move made while it is under way records it (Market Gnome).
-      activation = AbilityWasActivated.MkAbilityWasActivated {AbilityWasActivated.player = pid, AbilityWasActivated.ability = Just abilId, AbilityWasActivated.source = srcId, AbilityWasActivated.facts = Game.abilityFacts AbilityKind.NonManaAbility (Just ability), AbilityWasActivated.activationCost = Cost.Type.mana (ActivatedAbility.cost ability)}
+      activation = AbilityWasActivated.MkAbilityWasActivated {AbilityWasActivated.player = pid, AbilityWasActivated.ability = Just abilId, AbilityWasActivated.source = srcId, AbilityWasActivated.facts = facts, AbilityWasActivated.activationCost = Cost.Type.mana (ActivatedAbility.cost ability)}
   State.put (Event.nowActivating activation onStack)
   -- Stamped before the cost is paid, so every prompt from here on is asked with
   -- the card revealed. Inside the rollback: every rejection restores `before`.
@@ -317,7 +321,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- fence: no card pairs a criterion reading X with a second cost, and one
       -- cost is paid whether offered or not.
       let admitsModes cost = Modal.selectionSatisfiedBy legal (settledGiven Map.empty (const (Natural.length legal)) cost) chosenModes
-          offeredCosts = filter (\cost -> admitsModes cost && any (\x -> Activatable.payableCostAt aimableUnannounced x stamp (ActivatedAbility.name ability) spendable pid srcId gs cost) (Activatable.gateXs mCeiling floorX pid srcId gs cost)) (Activatable.costsFor (PlayerEffect.applying pid gs) pid srcId ability gs)
+          offeredCosts = filter (\cost -> admitsModes cost && any (\x -> Activatable.payableCostAt aimableUnannounced x facts spendable pid srcId gs cost) (Activatable.gateXs mCeiling floorX pid srcId gs cost)) (Activatable.costsFor (PlayerEffect.applying pid gs) pid srcId ability gs)
       printedCost <- case offeredCosts of
         _ : _ : _ -> CandidateCost.cost <$> Game.choose (Prompt.ChooseCost decider pid abilId (fmap Cost.untagged offeredCosts) Seq.empty CostStep.Announcement)
         [only] -> pure only
@@ -354,7 +358,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- A withdrawal (CR 734.1) rewinds the activation at the gate below.
       xAnswer <-
         if Cost.hasVariable printedCost
-          then maybe (fmap Just (Game.choose (Prompt.ChooseX decider pid abilId Binding.variableX floorX (Activatable.affordableX mCeiling aimableUnannounced stamp (ActivatedAbility.name ability) spendable pid srcId gs printedCost)))) (pure . Just . XDecision.Announces) defined
+          then maybe (fmap Just (Game.choose (Prompt.ChooseX decider pid abilId Binding.variableX floorX (Activatable.affordableX mCeiling aimableUnannounced facts spendable pid srcId gs printedCost)))) (pure . Just . XDecision.Announces) defined
           else pure Nothing
       let mAmount = case xAnswer of
             Just (XDecision.Announces x) -> Just x
@@ -425,7 +429,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- one predicate over one cost instead of two spellings of when the gate
       -- applies.
       -- An answer outside the offered costs is rejected, ChooseCost's contract.
-      if xWithdrawn || unchosen || undefinedX || overCeiling || underFloor || not (Modal.selectionSatisfiedBy legal settledSelection chosenModes) || (length offeredCosts > 1 && notElem printedCost offeredCosts) || not (Activatable.payableCost aimable stamp (ActivatedAbility.name ability) paying pid srcId gs announcedAtX)
+      if xWithdrawn || unchosen || undefinedX || overCeiling || underFloor || not (Modal.selectionSatisfiedBy legal settledSelection chosenModes) || (length offeredCosts > 1 && notElem printedCost offeredCosts) || not (Activatable.payableCost aimable facts paying pid srcId gs announcedAtX)
         then reject -- the whole activation is a no-op
         else do
           -- CR 118.13a's announcement, which names an activated ability's
@@ -460,7 +464,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- than this one -- and that is CR 601.2b's own order: the halves are
           -- announced before the targets exist. Both are gathered again below,
           -- once they do.
-          let gathered = Cost.activationAdjustments Set.empty (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) pid srcId gs
+          let gathered = Cost.activationAdjustments Set.empty facts pid srcId gs
           -- The Phyrexian life record is DISCARDED here: CR 702.150a reads what
           -- the player who CAST a spell announced, and no rule asks the same of
           -- an activation cost.
@@ -537,7 +541,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   -- to an activation, so the ones the announcement above measured are
                   -- the ones charged below.
                   let aimedAt = Set.unions (fmap Activatable.recipientObjects (Map.elems chosen))
-                      targeted = Cost.activationAdjustments aimedAt (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) pid srcId gs
+                      targeted = Cost.activationAdjustments aimedAt facts pid srcId gs
                   adjustments <- Cost.announceReductions pid srcId gs announcedCost targeted
                   -- Cast.castProposed's lock of a computed amount, one road over.
                   boundGs <- State.get

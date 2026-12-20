@@ -342,6 +342,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.TargetsMatching (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))
       " {\"type\":\"TargetsMatching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}} "
+  Spec.it s "WouldDestroy" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.WouldDestroy (Filter.HasCardType CardType.Land))
+      " {\"type\":\"WouldDestroy\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
   Spec.it s "TargetsPlayer You" $
     Common.assertCodec
       s
@@ -887,6 +893,13 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria Nothing Nothing (Just LoyaltyKind.LoyaltyAbility) Nothing ProhibitedCost.EveryCost))
       " {\"type\":\"IsActivatedAbility\",\"value\":{\"whichLoyalty\":\"LoyaltyAbility\"}} "
+  -- Imprison's shape: CR 605.1a's kind and CR 107.5's tap symbol.
+  Spec.it s "IsActivatedAbility with a kind and a cost" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria Nothing (Just AbilityKind.NonManaAbility) Nothing Nothing ProhibitedCost.WithTapSymbol))
+      " {\"type\":\"IsActivatedAbility\",\"value\":{\"whichCost\":\"WithTapSymbol\",\"whichKind\":\"NonManaAbility\"}} "
   Spec.it s "IsActivatedAbility with a keyword" $
     Common.assertCodec
       s

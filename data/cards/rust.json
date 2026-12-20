@@ -1,0 +1,66 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Rust",
+      "oracleText": "Counter target activated ability from an artifact source. (Mana abilities can't be targeted.)",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Counter",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "ability"
+                      },
+                      "sources": "permanent"
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "ability": {
+                "filter": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "IsActivatedAbility"
+                    },
+                    {
+                      "type": "FromSource",
+                      "value": {
+                        "type": "HasCardType",
+                        "value": "Artifact"
+                      }
+                    }
+                  ]
+                },
+                "pool": {
+                  "type": "Abilities"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

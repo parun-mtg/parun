@@ -2261,7 +2261,11 @@ data Context = MkContext
     -- cast on, for Parun.Engine.Quantity's AsCast arm. Filled lazily by
     -- Parun.Engine.Projection.framedWith; 0 in contextFor below, which frames no
     -- spell's casting.
-    asCast :: Quantity.Quantity -> Maybe Integer
+    asCast :: Quantity.Quantity -> Maybe Integer,
+    -- | CR 701.8a: views of the permanents the stack object this id names would
+    -- destroy if it resolved now, for the WouldDestroy atom. Filled lazily by
+    -- Parun.Engine.Resolve.gateHolds, a clause's if; empty in contextFor below.
+    wouldDestroy :: ObjectId.ObjectId -> [View]
   }
 
 -- A Context for every match whose Filter cannot name a context-relative atom --
@@ -2326,7 +2330,7 @@ data Context = MkContext
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0), wouldDestroy = const []}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
 -- 805.4a), its draft notes (CR 905.2b), what was exiled before it (CR
@@ -3260,6 +3264,10 @@ matches context view predicate = case predicate of
   -- evaluating source's controller and never the candidate's. CR 115.9b ignores
   -- a target that left its zone, which targetViews' dropped key is.
   Filter.TargetsMatching f -> any (\target -> matches context target f) (targetViews view)
+  -- TargetsMatching's posture over what the candidate would destroy rather
+  -- than what it targets: the nest is judged in the SAME context, so "a land
+  -- YOU control" reads the evaluating source's controller (Equinox).
+  Filter.WouldDestroy f -> any (\destroyed -> matches context destroyed f) (foldMap (wouldDestroy context) (identity view))
   -- CR 115.1's player target, judged against the perspective the way HeldBy Controller
   -- judges a controller. ONLY a ToPlayer counts: CR 115.10a says an object is a
   -- target only where the word names it, and a spell aimed at a creature names
@@ -3975,13 +3983,15 @@ roleHolders context role = case role of
 -- compared as written (Binding.asWritten), so The Dominion Bracelet's "this
 -- ability" finds the ability it lends under the lender's name; its cost
 -- scenario cr-607-2a-fear-of-abduction-* proves it.
+-- EveryCost reaches every ability whatever its facts list, as reachesCost
+-- answers it, so a decoded event's facts without it still meet the default.
 abilityMeets :: ActivationCriteria.ActivationCriteria Keyword.Type.Keyword -> AbilityFacts.AbilityFacts -> Bool
 abilityMeets criteria facts =
   maybe True (\g -> any (Keyword.designates g) (AbilityFacts.keyword facts)) (ActivationCriteria.grantedBy criteria)
     && maybe True ((== Binding.asWritten (AbilityFacts.name facts)) . Just) (ActivationCriteria.whichAbility criteria)
     && maybe True (== AbilityFacts.kind facts) (ActivationCriteria.whichKind criteria)
     && maybe True (== AbilityFacts.loyalty facts) (ActivationCriteria.whichLoyalty criteria)
-    && Set.member (ActivationCriteria.whichCost criteria) (AbilityFacts.costs facts)
+    && (ActivationCriteria.whichCost criteria == ProhibitedCost.EveryCost || Set.member (ActivationCriteria.whichCost criteria) (AbilityFacts.costs facts))
 
 -- | CR 123.6-123.9: a sticker's kind, from what it says.
 stickerKindOf :: StickerContent.StickerContent -> StickerKind.StickerKind
@@ -4384,6 +4394,7 @@ manaValueThresholds predicate = case predicate of
   -- object and may carry a mana-value bound of its own.
   Filter.TargetsOnlyOne f -> manaValueThresholds f
   Filter.TargetsMatching f -> manaValueThresholds f
+  Filter.WouldDestroy f -> manaValueThresholds f
   Filter.TargetsPlayer _ -> []
   Filter.IsBound _ -> []
   Filter.IsTarget -> []
@@ -4582,6 +4593,7 @@ statesAQuality predicate = case predicate of
   Filter.HasSingleTarget -> True
   Filter.TargetsOnlyOne _ -> True
   Filter.TargetsMatching _ -> True
+  Filter.WouldDestroy _ -> True
   Filter.TargetsPlayer _ -> True
   Filter.IsBound _ -> True
   Filter.IsTarget -> True
@@ -4802,6 +4814,7 @@ readsSourceValues predicate = case predicate of
   Filter.HasSingleTarget -> False
   Filter.TargetsOnlyOne f -> readsSourceValues f
   Filter.TargetsMatching f -> readsSourceValues f
+  Filter.WouldDestroy f -> readsSourceValues f
   Filter.TargetsPlayer _ -> False
   Filter.IsBound _ -> False
   Filter.IsTarget -> False
@@ -4958,6 +4971,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.HasSingleTarget {} -> False
   Filter.TargetsOnlyOne {} -> False
   Filter.TargetsMatching {} -> False
+  Filter.WouldDestroy {} -> False
   Filter.TargetsPlayer {} -> False
   Filter.IsBound {} -> False
   Filter.IsTarget {} -> False

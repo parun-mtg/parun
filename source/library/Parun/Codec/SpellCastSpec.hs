@@ -2,8 +2,11 @@
 
 module Parun.Codec.SpellCastSpec where
 
+import qualified Data.Either as Either
+import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SpellCast as SpellCast
+import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActingPermanent as ActingPermanent
@@ -34,6 +37,7 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer),
             SpellCast.zone = Nothing,
             SpellCast.ordinal = Nothing,
+            SpellCast.comparison = Comparison.Exactly,
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
             SpellCast.while = Nothing
@@ -51,6 +55,7 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent),
             SpellCast.zone = Nothing,
             SpellCast.ordinal = Nothing,
+            SpellCast.comparison = Comparison.Exactly,
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
             SpellCast.while = Nothing
@@ -68,6 +73,7 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer),
             SpellCast.zone = Just Zone.Hand,
             SpellCast.ordinal = Nothing,
+            SpellCast.comparison = Comparison.Exactly,
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
             SpellCast.while = Nothing
@@ -85,12 +91,36 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer),
             SpellCast.zone = Nothing,
             SpellCast.ordinal = Just 2,
+            SpellCast.comparison = Comparison.Exactly,
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
             SpellCast.while = Nothing
           }
       )
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"ordinal\":2} "
+  -- Ichneumon Druid's "other than the first instant spell that player casts
+  -- each turn": the comparison, elided when Exactly.
+  Spec.it s "MkSpellCast, a window comparing which cast of the turn" $
+    Common.assertCodec
+      s
+      SpellCast.codec
+      ( SpellCast.MkSpellCast
+          { SpellCast.spell = ActingPermanent.Matching (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)),
+            SpellCast.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer),
+            SpellCast.zone = Nothing,
+            SpellCast.ordinal = Just 2,
+            SpellCast.comparison = Comparison.AtLeast,
+            SpellCast.phase = Nothing,
+            SpellCast.copies = Copies.NoCopies,
+            SpellCast.while = Nothing
+          }
+      )
+      " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"Opponent\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"ordinal\":2,\"comparison\":\"AtLeast\"} "
+  Spec.it s "rejects a comparison with no ordinal" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Common.parse (Text.pack " {\"spell\":{\"type\":\"Self\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"comparison\":\"AtLeast\"} ") >>= Codec.decode SpellCast.codec))
+      "expected a decode failure"
   -- Zuko, Firebending Master's "during combat", elided when absent like the
   -- ordinal.
   Spec.it s "MkSpellCast, a window naming the phase" $
@@ -102,6 +132,7 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer),
             SpellCast.zone = Nothing,
             SpellCast.ordinal = Nothing,
+            SpellCast.comparison = Comparison.Exactly,
             SpellCast.phase = Just PhaseSelector.CombatPhase,
             SpellCast.copies = Copies.NoCopies,
             SpellCast.while = Nothing
@@ -118,6 +149,7 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer),
             SpellCast.zone = Nothing,
             SpellCast.ordinal = Nothing,
+            SpellCast.comparison = Comparison.Exactly,
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.AlsoCopies,
             SpellCast.while = Nothing
@@ -134,6 +166,7 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer),
             SpellCast.zone = Nothing,
             SpellCast.ordinal = Nothing,
+            SpellCast.comparison = Comparison.Exactly,
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
             SpellCast.while = Just (Condition.Compares (Compares.MkCompares (Quantity.Literal 0) Comparison.Exactly (Quantity.Literal 0)))

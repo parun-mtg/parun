@@ -689,6 +689,7 @@ filterChildren children predicate = case predicate of
   Filter.TargetsOnlyOne f -> fmap Filter.TargetsOnlyOne (nest children f)
   Filter.HasSingleTarget -> pure predicate
   Filter.TargetsMatching f -> fmap Filter.TargetsMatching (nest children f)
+  Filter.WouldDestroy f -> fmap Filter.WouldDestroy (nest children f)
   Filter.TargetsPlayer _ -> pure predicate
   -- MANY: the whole bound set, so a group is every one of its members.
   Filter.IsBound name -> fmap Filter.IsBound (slot children SlotArity.Many name)
@@ -1907,8 +1908,8 @@ triggerConditionChildren c condition = case condition of
           <*> triggerTurn c turn
       )
   TriggerCondition.SelfBecomesClassLevel _ -> pure condition
-  TriggerCondition.SpellCast (SpellCast.MkSpellCast spell turn zone ordinal phase copies while_) ->
-    fmap TriggerCondition.SpellCast (SpellCast.MkSpellCast <$> actingChildren c spell <*> triggerTurn c turn <*> pure zone <*> traverse (triggerOrdinal c HistoryRead.Casts) ordinal <*> pure phase <*> pure copies <*> traverse (triggerState c) while_)
+  TriggerCondition.SpellCast (SpellCast.MkSpellCast spell turn zone ordinal comparison phase copies while_) ->
+    fmap TriggerCondition.SpellCast (SpellCast.MkSpellCast <$> actingChildren c spell <*> triggerTurn c turn <*> pure zone <*> traverse (triggerOrdinal c HistoryRead.Casts) ordinal <*> pure comparison <*> pure phase <*> pure copies <*> traverse (triggerState c) while_)
   TriggerCondition.AbilityActivated filter_ -> fmap TriggerCondition.AbilityActivated (triggerFilter c filter_)
   TriggerCondition.PutOntoStack filter_ -> fmap TriggerCondition.PutOntoStack (triggerFilter c filter_)
   TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger subject relation kinds batching zones frequency sourceKeyword sourceFilter exceptChangedBy chosenOnly) ->

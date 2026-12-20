@@ -2079,7 +2079,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- exactly that incarnation. Its scope is @Relative AnyPlayer@ (CR 601.2i says nothing
         -- about whose turn it is, and no printing narrows its own cast by one), and a
         -- spell's own cast is the first of its kind, so its ordinal is one.
-        TriggerCondition.SpellCast (SpellCast.MkSpellCast subject scope fromZone ordinal window copies while_) ->
+        TriggerCondition.SpellCast (SpellCast.MkSpellCast subject scope fromZone ordinal comparison window copies while_) ->
           let -- What a cast and a copy are both asked: whose turn, which phase,
               -- which spell -- the bearer, or one the Filter admits as its
               -- controller sees it -- and the state the cast happens in.
@@ -2122,8 +2122,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                       && maybe True (\z -> castFrom == Just z) fromZone
                       -- Clarion Spirit's "your SECOND spell each turn", asked LAST so the
                       -- log walk happens only for a cast the rest of the condition
-                      -- already admits.
-                      && maybe True ((ordinalOf caster spell ==) . Just) ordinal
+                      -- already admits. Ichneumon Druid's "other than the first"
+                      -- compares AtLeast 2.
+                      && maybe True (\n -> maybe False (\k -> Filter.compares comparison (toInteger k) (toInteger n)) (ordinalOf caster spell)) ordinal
                 -- Magecraft's "or copy" (CR 707.10): the player who copied the spell,
                 -- the copy's controller, is the one whose "you copy" this is -- not
                 -- the copied spell's. data/scenarios/copy's
@@ -2151,12 +2152,20 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- roll window's, and
         -- unbound-flourishing-triggers-on-wizard-s-rockets-mana-ability-and-copies-nothing
         -- the activation cost the event carries.
+        --
+        -- CR 603.10: activating looks back in time under no CR 603.10a-g
+        -- exception, so a source the costs took away has nothing attached to
+        -- it once they are paid -- its characteristics are last known, its
+        -- attachments the board's (`unattachedIfGone`). Imprison's scenario
+        -- imprison-ignores-a-t-ability-whose-cost-sacrificed-the-enchanted-creature
+        -- proves it.
         TriggerCondition.AbilityActivated f -> case event of
           GameEvent.AbilityActivated activated ->
             let activator = AbilityWasActivated.player activated
+                admits view = Filter.matches bearerContext (unattachedIfGone gs view) f
              in case AbilityWasActivated.ability activated of
-                  Just abilId -> Maybe.isJust (Game.lookupObject abilId gs) && Filter.matches bearerContext (Projection.viewOfSpell activator abilId gs) f
-                  Nothing -> Filter.matches bearerContext (Projection.viewOfUnstackedAbility activator (AbilityWasActivated.source activated) (AbilityWasActivated.facts activated) (AbilityWasActivated.activationCost activated) gs) f
+                  Just abilId -> Maybe.isJust (Game.lookupObject abilId gs) && admits (Projection.viewOfSpell activator abilId gs)
+                  Nothing -> admits (Projection.viewOfUnstackedAbility activator (AbilityWasActivated.source activated) (AbilityWasActivated.facts activated) (AbilityWasActivated.activationCost activated) gs)
           _ -> False
         -- CR 601.2i / 602.2b / 603.3 / 707.10: whatever arrived on the stack, read live off
         -- the stack for SpellCast's reason, as its controller sees it -- a cast,
@@ -3092,3 +3101,14 @@ leftPile :: GameState.GameState -> ObjectId.ObjectId -> Maybe ExileLink.ExileLin
 leftPile gs bearer link arrived context = case Game.linkSeenBy bearer gs =<< link of
   Just l -> context {Filter.sourceExiled = Map.insert arrived l (Filter.sourceExiled context)}
   Nothing -> context
+
+-- CR 603.10: an activated ability's view with its source's last-known
+-- attachments dropped once the source has left, since nothing is attached to an
+-- object that no longer exists after the activation. A live source's view
+-- already reads the board's.
+unattachedIfGone :: GameState.GameState -> Filter.View -> Filter.View
+unattachedIfGone gs view =
+  let detach source = case Filter.identity source of
+        Just oid | Maybe.isNothing (Game.lookupObject oid gs) -> source {Filter.attachedViews = []}
+        _ -> source
+   in view {Filter.abilitySource = fmap detach (Filter.abilitySource view)}

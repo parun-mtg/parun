@@ -489,7 +489,7 @@ graceUsed pid srcId gs =
 -- demands nothing at all (Mana.waysOf), so leaving it in place would answer the
 -- same as X=0 by accident rather than by rule -- the accident that made the {X}
 -- free (#544).
-payableCost :: [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+payableCost :: [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCost aimable = payableCostAt aimable 0
 
 -- The same question asked at some OTHER value of X -- `activatable` asks it at
@@ -513,19 +513,19 @@ payableCost aimable = payableCostAt aimable 0
 -- offers: CR 601.2b's completion comes before CR 601.2f's totalling, so a {2/R}
 -- totalled while still spelled {2/R} would hide the generic reduction the
 -- announcement exposes.
-payableCostAt :: [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Natural.Type.Natural -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableCostAt aimable x stamp named spendable pid srcId gs =
+payableCostAt :: [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Natural.Type.Natural -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+payableCostAt aimable x facts spendable pid srcId gs =
   let board = Snapshot.whole gs
-   in payableCostAtGiven (PlayerEffect.applying pid gs) aimable (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) (Snapshot.offBoard board) pid gs) board x stamp named spendable pid srcId gs
+   in payableCostAtGiven (PlayerEffect.applying pid gs) aimable (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) (Snapshot.offBoard board) pid gs) board x facts spendable pid srcId gs
 
 -- The same predicate on a board the caller already walked -- see
 -- Cost.canPaySomeCompletionGiven. `effects` MUST be `PlayerEffect.applying pid
 -- gs`'s own answer, which a per-ability loop takes once.
-payableCostAtGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Mana.Sources -> Snapshot.Snapshot -> Natural.Type.Natural -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableCostAtGiven effects aimable sources board x stamp named spendable pid srcId gs cost =
-  let subject = PaymentSubject.Activating srcId AbilityKind.NonManaAbility named stamp (Cost.announcing cost spendable)
+payableCostAtGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Mana.Sources -> Snapshot.Snapshot -> Natural.Type.Natural -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+payableCostAtGiven effects aimable sources board x facts spendable pid srcId gs cost =
+  let subject = PaymentSubject.Activating srcId AbilityKind.NonManaAbility (AbilityFacts.name facts) (AbilityFacts.keyword facts) (Cost.announcing cost spendable)
       costClauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) pid subject gs
-   in aimingSomewhere effects (\adjustments -> Cost.plusComponents adjustments (Cost.substituteX x cost)) aimable (AbilityFacts.MkAbilityFacts stamp named AbilityKind.NonManaAbility (Loyalty.loyaltyKindOf cost) (Game.costsReaching cost)) pid srcId gs (\slots adjustments -> let totalled = Cost.plusComponents adjustments (Cost.substituteX x cost) in Cost.canPaySomeCompletionGiven slots subject ManaSpending.AsProduced costClauses sources board pid srcId (Cost.totalManas adjustments) (Cost.statedSubstitutions (Cost.Type.components totalled) slots pid srcId gs) totalled gs)
+   in aimingSomewhere effects (\adjustments -> Cost.plusComponents adjustments (Cost.substituteX x cost)) aimable facts pid srcId gs (\slots adjustments -> let totalled = Cost.plusComponents adjustments (Cost.substituteX x cost) in Cost.canPaySomeCompletionGiven slots subject ManaSpending.AsProduced costClauses sources board pid srcId (Cost.totalManas adjustments) (Cost.statedSubstitutions (Cost.Type.components totalled) slots pid srcId gs) totalled gs)
 
 -- CR 601.2f's totalling asked where CR 601.2c's targets do not exist yet: the
 -- predicate holds if SOME aiming this activation could still take leaves the
@@ -592,11 +592,12 @@ aimingSomewhere effects costWith aimable facts pid srcId gs payable =
   -- this path -- the mana window is where they do
   -- (Cost.manaActivationAdjustments).
   --
-  -- CR 606.2's kind and CR 107.5's tap symbol are the CALLER's, because this
-  -- gate is handed a cost rather than an ability: Loyalty.loyaltyKindOf and
-  -- Game.costsReaching read them off the same printed cost the caller is
-  -- measuring, so Carth the Lion's addition is totalled in here only for an
-  -- ability whose own cost carries a loyalty symbol.
+  -- CR 606.2's kind and CR 107.5's tap symbol are the CALLER's facts,
+  -- Game.abilityFacts off the ability's PRINTED cost and not off the cost
+  -- measured, which may be an alternative one: the facts Activate pays with,
+  -- so the gate and the payment total the same adjustments. Carth the Lion's
+  -- addition is totalled in here only for an ability whose own cost carries a
+  -- loyalty symbol.
   let gather aimedAt = PlayerEffect.activationCostAdjustmentsGiven effects pid aimedAt facts srcId gs
       candidates = Set.unions (concatMap (Map.elems . snd) aimable)
       blind = gather Set.empty
@@ -698,9 +699,9 @@ leastX pid srcId ability gs =
 --
 -- A criterion reading X makes payability non-monotone, so its greatest payable
 -- X is found among `gateXs` instead of by the climb.
-affordableX :: Maybe Natural.Type.Natural -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Natural.Type.Natural
-affordableX mCeiling aimable stamp named spendable pid srcId gs cost =
-  let payableAt x = payableCostAt aimable x stamp named spendable pid srcId gs cost
+affordableX :: Maybe Natural.Type.Natural -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Natural.Type.Natural
+affordableX mCeiling aimable facts spendable pid srcId gs cost =
+  let payableAt x = payableCostAt aimable x facts spendable pid srcId gs cost
    in if criterionReadsX cost
         then Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter payableAt (gateXs mCeiling 0 pid srcId gs cost))))
         else Cost.greatestPayableX mCeiling payableAt cost
@@ -872,7 +873,7 @@ activatableGiven pools sources pid srcId ability gs =
       selectable fillableUnder = Modal.selectionPossible (Set.difference fillableUnder remembered) (Modal.Type.selection modal)
       mCeiling = Cost.ceilingOf (ActivatedAbility.name ability) pid srcId (ActivatedAbility.maximumX ability) gs
       floorX = leastX pid srcId ability gs
-      payableAt aimableUnder x = payableCostAtGiven rows aimableUnder sources (Target.board pools) x (ActivatedAbility.keyword ability) (ActivatedAbility.name ability) (ActivationRestriction.spendable srcId (ActivatedAbility.restrictions ability) gs) pid srcId
+      payableAt aimableUnder x = payableCostAtGiven rows aimableUnder sources (Target.board pools) x (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) (ActivationRestriction.spendable srcId (ActivatedAbility.restrictions ability) gs) pid srcId
       -- CR 602.2b / 601.2c: where a target reads the X (Sidisi, Regent of
       -- the Mire's "mana value X plus 1"; boundReadsX), the unseeded targets
       -- above admit every recipient some X could reach, and the cost some
