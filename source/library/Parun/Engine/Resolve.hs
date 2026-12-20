@@ -1461,6 +1461,11 @@ orElseLimbs cIdx orElse = NonEmpty.sort (cIdx :| Set.toList (Set.delete cIdx (Or
 -- across the seats, is kept because the rule states it: no pool card observes
 -- the relative timestamps of The Pit's tokens.
 --
+-- No drain follows the bracket: a limb putting a land would leave Land
+-- Equilibrium's sacrifice (Resolve.Effect.runEntryEffects) for the next
+-- instruction's. Every plain group in data/cards/ (2026-12-20) creates tokens
+-- or taps; none puts a land.
+--
 -- Plain means mandatory and unconditional, with no cost paid on resolution and
 -- no "If you do" (CR 118.12): such a limb has no decline or payment to take
 -- mid-action. A limb of several instructions is several actions of its own,

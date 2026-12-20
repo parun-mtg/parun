@@ -513,6 +513,10 @@ together body = do
 simultaneouslyPure :: (GameState.GameState -> GameState.GameState) -> GameState.GameState -> GameState.GameState
 simultaneouslyPure body = closeEventGroup . body . openEventGroup
 
+-- Whether a `simultaneously` bracket is open: an event is still under way.
+eventOpen :: GameState.GameState -> Bool
+eventOpen = (> 0) . Bookkeeping.eventGroupDepth . GameState.bookkeeping
+
 openEventGroup :: GameState.GameState -> GameState.GameState
 openEventGroup gs = gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.eventGroupDepth = Bookkeeping.eventGroupDepth (GameState.bookkeeping gs) + 1}}
 
