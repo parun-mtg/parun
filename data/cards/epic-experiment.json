@@ -56,37 +56,32 @@
                     "type": "OfferCast",
                     "value": {
                       "offer": {
+                        "restriction": {
+                          "type": "Measures",
+                          "value": {
+                            "comparison": "AtMost",
+                            "measure": "ManaValue",
+                            "operand": {
+                              "type": "AmountInSlot",
+                              "value": "X"
+                            }
+                          }
+                        },
                         "withoutPayingManaCost": true
                       },
                       "ref": {
                         "type": "EachCardFromAmong",
                         "value": {
                           "filter": {
-                            "type": "And",
+                            "type": "Or",
                             "value": [
                               {
-                                "type": "Or",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Instant"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Sorcery"
-                                  }
-                                ]
+                                "type": "HasCardType",
+                                "value": "Instant"
                               },
                               {
-                                "type": "Measures",
-                                "value": {
-                                  "comparison": "AtMost",
-                                  "measure": "ManaValue",
-                                  "operand": {
-                                    "type": "AmountInSlot",
-                                    "value": "X"
-                                  }
-                                }
+                                "type": "HasCardType",
+                                "value": "Sorcery"
                               }
                             ]
                           },

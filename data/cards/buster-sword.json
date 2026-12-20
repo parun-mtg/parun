@@ -111,22 +111,22 @@
                         "type": "OfferCast",
                         "value": {
                           "offer": {
+                            "restriction": {
+                              "type": "Measures",
+                              "value": {
+                                "comparison": "AtMost",
+                                "measure": "ManaValue",
+                                "operand": {
+                                  "type": "AmountInSlot",
+                                  "value": "thatMuch"
+                                }
+                              }
+                            },
                             "withoutPayingManaCost": true
                           },
                           "ref": {
                             "type": "EachCardInHiddenZone",
                             "value": {
-                              "filter": {
-                                "type": "Measures",
-                                "value": {
-                                  "comparison": "AtMost",
-                                  "measure": "ManaValue",
-                                  "operand": {
-                                    "type": "AmountInSlot",
-                                    "value": "thatMuch"
-                                  }
-                                }
-                              },
                               "scope": {
                                 "type": "Scoped",
                                 "value": {

@@ -2083,12 +2083,16 @@ ofBoundTag = Text.pack "OfBound"
 -- and Parun.Engine.Target.slotContext fill Filter.Context.slotMeasures too, as
 -- does Parun.Engine.Event.Match for an AttachingHostFramed Filter, and
 -- Parun.Engine.Resolve.Arms.Objects.affectPlayers bakes it to a literal in a
--- StoredPlayerEffectFramed one, so the operand is a silent False elsewhere. The
--- second number is the offence.
+-- StoredPlayerEffectFramed one, so the operand is a silent False elsewhere. A
+-- CR 608.2g cast offer's restriction (offerRestrictionCriteria) is admitted
+-- alone among its OutsideTheGameFramed siblings: offerCastOnce matches it in
+-- effectContext (Baral and Kari Zev's "lesser mana value"). The second number
+-- is the offence.
 ofBoundCounts :: CardSpec.Surveyed -> (Int, Int)
 ofBoundCounts card =
   let total wanted = sum (fmap (\(_, f) -> filterAtoms ofBoundTag f) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed, CardSpec.AttachingHostFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.InTargetSlot] == wanted) (CardSpec.surveyedFilters card)))
-   in (total True, total False)
+      inside = sum (fmap (filterAtoms ofBoundTag) (offerRestrictionCriteria (CardSpec.surveyedFace card)))
+   in (total True + inside, total False - inside)
 
 -- The atom outside those positions, or the traversal and the codec disagreeing
 -- about how many the card holds -- boundCreatureTypeOffends' two offences.
@@ -3367,6 +3371,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Boxing Ring's one atom is in its target slot, framed by its CR 603.2 binding" (ofBoundCounts (CardSpec.survey (S.combinedFace ring))) (1, 0)
     breakthrough <- S.printingOf s registry "Inventive Iteration"
     Spec.assertEqWith s "Living Breakthrough's one atom is in its stored player effect, baked as it resolves" (ofBoundCounts (CardSpec.survey (NonEmpty.last (Card.Type.faces (Printing.card breakthrough))))) (1, 0)
+    baral <- S.printingOf s registry "Baral and Kari Zev"
+    Spec.assertEqWith s "Baral and Kari Zev's one atom is in its offer's restriction" (ofBoundCounts (CardSpec.survey (S.combinedFace baral))) (1, 0)
     -- The lint's own proof, the pair differing in one position: the same atom in
     -- a static restriction's affected set, read through a bare contextFor.
     Spec.assertBool s (ofBoundOffends (CardSpec.survey restricted)) "the atom in an affected set offends"

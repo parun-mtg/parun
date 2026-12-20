@@ -34,30 +34,25 @@
                         "type": "OfferCast",
                         "value": {
                           "offer": {
+                            "restriction": {
+                              "type": "Measures",
+                              "value": {
+                                "comparison": "AtMost",
+                                "measure": "ManaValue",
+                                "operand": {
+                                  "type": "AmountInSlot",
+                                  "value": "ingenuity"
+                                }
+                              }
+                            },
                             "withoutPayingManaCost": true
                           },
                           "ref": {
                             "type": "EachCardInHiddenZone",
                             "value": {
                               "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Artifact"
-                                  },
-                                  {
-                                    "type": "Measures",
-                                    "value": {
-                                      "comparison": "AtMost",
-                                      "measure": "ManaValue",
-                                      "operand": {
-                                        "type": "AmountInSlot",
-                                        "value": "ingenuity"
-                                      }
-                                    }
-                                  }
-                                ]
+                                "type": "HasCardType",
+                                "value": "Artifact"
                               },
                               "scope": {
                                 "type": "Scoped",

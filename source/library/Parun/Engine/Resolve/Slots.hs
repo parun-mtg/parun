@@ -1678,8 +1678,9 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- The REFERENCE alone: the caster is a PlayerRef and is reported at the head.
   -- This one is a read, bound by an earlier effect of the list (CR 400.7) where
   -- it names a slot at all.
-  -- And the slots Rod of Absorption's total reads (its X).
-  Effect.OfferCast (OfferCast.MkOfferCast ref _ _ _ _ _ repetition _ _ _) -> joinTwo (maybe Map.empty objectRefSlots ref) (repetitionSlots repetition)
+  -- And the slots Rod of Absorption's total reads (its X), and those CR
+  -- 702.85a's restriction reads (Electrodominance's X).
+  Effect.OfferCast (OfferCast.MkOfferCast ref _ _ _ _ offer repetition _ _ _) -> joinSlots [maybe Map.empty objectRefSlots ref, repetitionSlots repetition, foldMap filterSlotsOf (CastOffer.restriction offer)]
   -- A reference pick's bound, CreateCopy's originalQuantities.
   Effect.OfferNamedCopy x -> joinSlots (fmap quantitySlots (namedCopyQuantities x))
   Effect.OfferNotedCopy {} -> Map.empty
@@ -2904,7 +2905,8 @@ hasRead wanted =
         Effect.Shuffle {} -> False
         -- Illusionary Mask's "whose mana cost could be paid by ... the mana you
         -- spent on {X}" reads that mana.
-        Effect.OfferCast offer -> any (Quantity.hasRead wanted) (repetitionQuantities (OfferCast.repetition offer)) || (wanted == StaticRead.ReadsManaSpentOnX && CastOffer.payableFromSpent (OfferCast.offer offer))
+        -- The restriction too: Kaho, Minamo Historian's "mana value X".
+        Effect.OfferCast offer -> any (Quantity.hasRead wanted) (repetitionQuantities (OfferCast.repetition offer)) || (wanted == StaticRead.ReadsManaSpentOnX && CastOffer.payableFromSpent (OfferCast.offer offer)) || (isX && any (Set.member Binding.variableX . BoundSlots.boundSlots) (CastOffer.restriction (OfferCast.offer offer)))
         Effect.OfferNamedCopy x -> any (Quantity.hasRead wanted) (namedCopyQuantities x)
         Effect.OfferNotedCopy {} -> False
         Effect.GrantPlayFromExile {} -> False

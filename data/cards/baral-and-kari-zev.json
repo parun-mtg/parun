@@ -92,43 +92,38 @@
                         "type": "OfferCast",
                         "value": {
                           "offer": {
+                            "restriction": {
+                              "type": "Measures",
+                              "value": {
+                                "comparison": "LessThan",
+                                "measure": "ManaValue",
+                                "operand": {
+                                  "type": "OfBound",
+                                  "value": {
+                                    "measure": "ManaValue",
+                                    "slot": "thatSpell"
+                                  }
+                                }
+                              }
+                            },
                             "withoutPayingManaCost": true
                           },
                           "ref": {
                             "type": "EachCardInHiddenZone",
                             "value": {
                               "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "Measures",
+                                "type": "Shares",
+                                "value": {
+                                  "anchor": {
+                                    "type": "Bound",
                                     "value": {
-                                      "comparison": "LessThan",
-                                      "measure": "ManaValue",
-                                      "operand": {
-                                        "type": "OfBound",
-                                        "value": {
-                                          "measure": "ManaValue",
-                                          "slot": "thatSpell"
-                                        }
-                                      }
+                                      "slot": "thatSpell"
                                     }
                                   },
-                                  {
-                                    "type": "Shares",
-                                    "value": {
-                                      "anchor": {
-                                        "type": "Bound",
-                                        "value": {
-                                          "slot": "thatSpell"
-                                        }
-                                      },
-                                      "trait": {
-                                        "type": "CardType"
-                                      }
-                                    }
+                                  "trait": {
+                                    "type": "CardType"
                                   }
-                                ]
+                                }
                               },
                               "scope": {
                                 "type": "Scoped",

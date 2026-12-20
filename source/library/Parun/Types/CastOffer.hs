@@ -68,7 +68,9 @@ data CastOffer = MkCastOffer
     --
     -- Matched in Parun.Engine.Resolve.Effect.offerCast against the FACE's own view
     -- and the resolution's Filter.Context, so an OfSource mana value operand
-    -- reads the same source mana value here that the exiling walk read.
+    -- reads the same source mana value here that the exiling walk read. Also
+    -- where any offer's "a spell with mana value ..." goes (Electrodominance),
+    -- since only the spell's view carries CR 107.3c's defined X (CR 202.3e).
     restriction :: Maybe (Filter.Filter Keyword.Keyword),
     -- | CR 601.2b: the keyword ability whose cost this offer states, or Nothing
     -- for an offer no keyword ability is behind -- which is every offer but rule

@@ -89,24 +89,28 @@
                         "type": "OfferCast",
                         "value": {
                           "offer": {
+                            "restriction": {
+                              "type": "Measures",
+                              "value": {
+                                "comparison": "LessThan",
+                                "measure": "ManaValue",
+                                "operand": {
+                                  "type": "OfBound",
+                                  "value": {
+                                    "measure": "ManaValue",
+                                    "slot": "thatSpell"
+                                  }
+                                }
+                              }
+                            },
                             "withoutPayingManaCost": true
                           },
                           "ref": {
                             "type": "EachCardFromAmong",
                             "value": {
                               "filter": {
-                                "type": "Measures",
-                                "value": {
-                                  "comparison": "LessThan",
-                                  "measure": "ManaValue",
-                                  "operand": {
-                                    "type": "OfBound",
-                                    "value": {
-                                      "measure": "ManaValue",
-                                      "slot": "thatSpell"
-                                    }
-                                  }
-                                }
+                                "type": "And",
+                                "value": []
                               },
                               "slot": "revealed"
                             }

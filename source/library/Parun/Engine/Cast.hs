@@ -3164,7 +3164,7 @@ castWhileSearching portion perform pid = do
           Monad.when (elem (oid, name, facing) options) $ do
             -- Untimed: the permission IS the card's timing exception (its
             -- ruling).
-            castSpellWith perform False False [] ManaSpending.AsProduced pid oid name facing
+            castSpellWith perform False False (const True) [] ManaSpending.AsProduced pid oid name facing
             castWhileSearching portion perform pid
 
 -- CR 601.2's own order, walked in it: 601.2a moves the card to the stack FIRST,
@@ -3213,7 +3213,7 @@ castWhileSearching portion perform pid = do
 -- object is put onto the stack, so it cannot be a prompt inside the
 -- announcement.
 castSpell :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
-castSpell perform = castSpellWith perform True False [] ManaSpending.AsProduced
+castSpell perform = castSpellWith perform True False (const True) [] ManaSpending.AsProduced
 
 -- castSpell with CR 118.9's other source of an alternative cost: one "applied to
 -- it from another effect" rather than listed in the spell's own text. A non-empty
@@ -3231,9 +3231,10 @@ castSpell perform = castSpellWith perform True False [] ManaSpending.AsProduced
 -- {2}{W} instead -- and CR 118.9a's "only one alternative cost can be applied to
 -- any one spell" is what keeps the printed alternatives from joining it.
 --
--- Nothing about the offer is re-checked here: `castSpellWith` casts, and whether
--- the cast may be offered at all is `castableWhenOffered`'s question, asked by
--- the caller that made the offer.
+-- Whether the cast may be offered at all is `castableWhenOffered`'s question,
+-- asked by the caller that made the offer; `offerAdmits` is the one thing about
+-- the offer re-checked here, the quality it states of the spell, which CR
+-- 601.2e re-asks at the mana value cast.
 --
 -- `offered` is a different question from `applied`, and it is CR 601.3's rather
 -- than CR 118.9's: whether an EFFECT is what permits this cast (CR 608.2g),
@@ -3249,8 +3250,8 @@ castSpell perform = castSpellWith perform True False [] ManaSpending.AsProduced
 -- mana toward whatever cost the two above settled on. Joined with the exile
 -- permission's rider by `spendingWith`, one step ahead of CR 601.2a's move for
 -- `spendingFor`'s reason.
-castSpellWith :: ManaAbilityPerformer.ManaAbilityPerformer -> Bool -> Bool -> [CandidateCost.CandidateCost] -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
-castSpellWith perform timed offered applied widened pid oid name facing = Event.announcing $ do
+castSpellWith :: ManaAbilityPerformer.ManaAbilityPerformer -> Bool -> Bool -> (Integer -> Bool) -> [CandidateCost.CandidateCost] -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
+castSpellWith perform timed offered offerAdmits applied widened pid oid name facing = Event.announcing $ do
   -- CR 601.3f, asked of the card while it is still face down, `faceDownGateOk`'s
   -- reason; `permissions` below is what reads it.
   looks <- State.gets (Exile.mayLookAt pid oid)
@@ -3459,8 +3460,9 @@ castSpellWith perform timed offered applied widened pid oid name facing = Event.
           -- move for `castFrom`'s reason, off `preparedFor`.
           State.modify' (stampCastPrepared sid (Maybe.isJust preparedFor))
           -- CR 601.2e's re-asking, at the announced mana value, of a prohibition,
-          -- of the permission the cast is made under and of the effect applying
-          -- its alternative cost, judged on the same
+          -- of the permission the cast is made under, of the effect applying
+          -- its alternative cost and of the quality a resolving offer states of
+          -- the spell (`offerAdmits`, const True for any other cast), judged on the same
           -- proposal board candidateAllowed judged them on, and of a flash
           -- window where a window times the cast at all, the chosen candidate's.
           let refusedAt candidate permission lapsed x manaValue =
@@ -3468,6 +3470,7 @@ castSpellWith perform timed offered applied widened pid oid name facing = Event.
                  in PlayerEffect.prohibitsAtManaValue pid oid manaValue board
                       || not (wayAdmits (Just x) pid oid proposed candidate permission)
                       || not (grantAdmits x pid oid proposed candidate)
+                      || not (offerAdmits manaValue)
                       || (timed && flashRefusedAt pid oid name candidate lapsed manaValue board)
           -- CR 601.2: from here to CR 601.2i the spell is being cast
           -- (Event.casting).
