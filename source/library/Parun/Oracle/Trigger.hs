@@ -287,7 +287,7 @@ event context creature kinds c =
           [other ("At the beginning of " <> when) [(thatPlayer, "that player")]]
         -- CR 601.2i: who casts the spell is its controller (CR 112.2), which the
         -- filter names among the spell's other qualities.
-        TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching f) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Nothing Copies.NoCopies Nothing) -> do
+        TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching f) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing) -> do
           let caster g = case g of
                 Filter.Type.HeldBy Holder.Controller _ -> True
                 _ -> False
