@@ -23,6 +23,11 @@ A TYPE THAT GAINS an ObjectId, a slot name or a Filter where it held none:
 Children has no traversal for by name; both compile on. Give the type a
 traversal there and turn each discard into a visit.
 
+AN EFFECT ARM THAT READS THE HISTORY ITSELF (`Filter.castViews`, the turn
+log) rather than through a child: its `Parun.Engine.Children` arm compiles
+without naming it, and `Parun.Engine.Fragmented.readers` misses the read.
+The arm owes `onLooksBack` (`Effect.ChooseCastSpell`).
+
 A CONSTRUCTOR GREP allows for the module ALIAS: `Keyword.Flying` is
 `Keyword.Type.Flying` in some modules (`Parun.Engine.Filter`'s
 `rewriteKeyword`).

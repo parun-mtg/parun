@@ -98,6 +98,7 @@ import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.Settle as Settle
+import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StateDigest as StateDigest
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Timestamp as Timestamp
@@ -159,6 +160,20 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
            in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.AttackerDeclared declared] gs2)
     Spec.assertEqWith s "CR 733.3 Desert Were-Worm reads the lap's attack" (lap (Just worm)) True
     Spec.assertEqWith s "CR 733.3 with no reader the lap's attack is unread" (lap Nothing) False
+
+  Spec.it s "a choice among the turn's casts reads the cast a lap appends" $ do
+    backdraft <- S.printingOf s registry "Backdraft"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    -- A lap in which alice casts a spell appends one cast to the log (CR
+    -- 601.2i). Backdraft, in her library, chooses among the turn's casts (its
+    -- ChooseCastSpell), so the lap is read; without it, nothing reads the casts.
+    let lap reader =
+          let (bearsId, gs1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+              gs2 = maybe gs1 (\printing -> snd (S.addLibraryCard printing S.alice gs1)) reader
+              cast = SpellWasCast.MkSpellWasCast S.alice bearsId S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Map.empty Set.empty Nothing []
+           in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.SpellCast cast] gs2)
+    Spec.assertEqWith s "CR 733.3 Backdraft reads the lap's cast" (lap (Just backdraft)) True
+    Spec.assertEqWith s "CR 733.3 with no reader the lap's cast is unread" (lap Nothing) False
 
   Spec.it s "a count of the turn's sacrifices reads the sacrifice a lap appends" $ do
     dargo <- S.printingOf s registry "Dargo, the Shipwrecker"

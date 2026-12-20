@@ -1139,7 +1139,9 @@ data EffectChildren card ability f = MkEffectChildren
     -- | A subtype a choice of a quality lists (CR 205.3).
     onSubtype :: Subtype.Subtype -> f Subtype.Subtype,
     -- | A colour a choice of a quality lists (CR 105.1).
-    onColor :: Color.Color -> f Color.Color
+    onColor :: Color.Color -> f Color.Color,
+    -- | The events the engine looks back over to apply the effect.
+    onLooksBack :: HistoryRead.HistoryRead -> f ()
   }
 
 -- | The player an AffectedPlayers names, through a visitor; Scoped names none.
@@ -1185,7 +1187,8 @@ effectLeaves =
       onAimedPlayers = pure,
       onChosenPermanents = pure,
       onSubtype = pure,
-      onColor = pure
+      onColor = pure,
+      onLooksBack = const (pure ())
     }
 
 -- | A Destroy's `permanents` slot through onSlot, its reading kept.
@@ -1444,7 +1447,7 @@ effectChildren c effect = case effect of
   Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool named excluding attaching linked chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> onSlot c named <*> traverse (onSlot c) excluding <*> pure attaching <*> pure linked <*> onPlayer c chooser <*> onPlayer c perspective)
   Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named) -> fmap (Effect.ChoosePlayerAtRandom . ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool) (onSlot c named)
   Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource filter_ named) -> fmap Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource <$> onFilter c filter_ <*> onSlot c named)
-  Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell filter_ caster cast) -> fmap Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell <$> onFilter c filter_ <*> onSlot c caster <*> onSlot c cast)
+  Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell filter_ caster cast) -> fmap Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell <$> onFilter c filter_ <*> onSlot c caster <*> onSlot c cast) <* onLooksBack c HistoryRead.Casts
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents permanents named pileChooser rest linked) ->
     fmap Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents <$> onChosenPermanents c permanents <*> onSlot c named <*> traverse (onPlayer c) pileChooser <*> traverse (onSlot c) rest <*> pure linked)
   Effect.ChooseGroup (ChooseGroup.MkChooseGroup among named about chooser selection) -> fmap Effect.ChooseGroup (ChooseGroup.MkChooseGroup <$> groupingChildren c among <*> onSlot c named <*> traverse (onObjectRef c) about <*> onPlayer c chooser <*> pure selection)
