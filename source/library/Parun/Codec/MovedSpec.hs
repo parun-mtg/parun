@@ -20,6 +20,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
+import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
@@ -40,7 +41,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = False,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
-            Moved.destroyed = False,
+            Moved.removal = Nothing,
             Moved.arrived = Nothing,
             Moved.whileActivating = [],
             Moved.putBy = Nothing
@@ -65,7 +66,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = False,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
-            Moved.destroyed = False,
+            Moved.removal = Nothing,
             Moved.arrived = Nothing,
             Moved.whileActivating = [],
             Moved.putBy = Nothing
@@ -90,7 +91,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = False,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
-            Moved.destroyed = False,
+            Moved.removal = Nothing,
             Moved.arrived = Nothing,
             Moved.whileActivating = [],
             Moved.putBy = Nothing
@@ -115,7 +116,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = False,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
-            Moved.destroyed = False,
+            Moved.removal = Nothing,
             Moved.arrived = Nothing,
             Moved.whileActivating = [],
             Moved.putBy = Nothing
@@ -140,7 +141,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = True,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
-            Moved.destroyed = False,
+            Moved.removal = Nothing,
             Moved.arrived = Nothing,
             Moved.whileActivating = [],
             Moved.putBy = Nothing
@@ -165,7 +166,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = False,
             Moved.seenArriving = True,
             Moved.causedBy = Nothing,
-            Moved.destroyed = False,
+            Moved.removal = Nothing,
             Moved.arrived = Nothing,
             Moved.whileActivating = [],
             Moved.putBy = Nothing
@@ -190,7 +191,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = False,
             Moved.seenArriving = False,
             Moved.causedBy = Just (Cause.MkCause (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) (Just KeywordFamily.Champion) Nothing),
-            Moved.destroyed = False,
+            Moved.removal = Nothing,
             Moved.arrived = Nothing,
             Moved.whileActivating = [],
             Moved.putBy = Nothing
@@ -215,7 +216,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.revealed = False,
             Moved.seenArriving = False,
             Moved.causedBy = Nothing,
-            Moved.destroyed = False,
+            Moved.removal = Nothing,
             Moved.arrived =
               Just
                 ObjectSnapshot.MkObjectSnapshot
@@ -237,15 +238,15 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"controller\":1,\"owner\":0,\"zone\":\"Battlefield\"}}"
       )
-  -- CR 701.8a's destruction, the one shape the defaulted key appears in.
+  -- CR 701.8a's destruction, a shape the defaulted key appears in.
   Spec.it s "MkMoved, CR 701.8a's destruction" $
     Common.assertCodec
       s
       Moved.codec
-      ((Moved.moved (ZoneChange.MkZoneChange (ObjectId.MkObjectId 1) (ObjectId.MkObjectId 2) Zone.Battlefield Zone.Graveyard) ProjectedCharacteristicsSpec.testCharacteristics) {Moved.destroyed = True})
+      ((Moved.moved (ZoneChange.MkZoneChange (ObjectId.MkObjectId 1) (ObjectId.MkObjectId 2) Zone.Battlefield Zone.Graveyard) ProjectedCharacteristicsSpec.testCharacteristics) {Moved.removal = Just Removal.Destruction})
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Battlefield\",\"to\":\"Graveyard\"},\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
-          <> ",\"otherArrivals\":[],\"destroyed\":true}"
+          <> ",\"otherArrivals\":[],\"removal\":\"Destruction\"}"
       )
   -- CR 110.2a's player putting it onto the battlefield, the defaulted key's one
   -- shape: Arboria's look-back reads it.

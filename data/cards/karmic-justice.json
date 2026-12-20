@@ -24,7 +24,6 @@
               "condition": {
                 "type": "Leaves",
                 "value": {
-                  "destroyed": true,
                   "permanent": {
                     "type": "Matching",
                     "value": {
@@ -46,7 +45,8 @@
                         }
                       ]
                     }
-                  }
+                  },
+                  "removal": "Destroyed"
                 }
               },
               "controller": "Opponent"
