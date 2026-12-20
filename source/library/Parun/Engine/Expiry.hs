@@ -92,6 +92,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StepBegan as StepBegan
+import qualified Parun.Types.StepEdge as StepEdge
 import qualified Parun.Types.StepOfControllerOf as StepOfControllerOf
 import qualified Parun.Types.StepOfSeats as StepOfSeats
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -147,9 +148,23 @@ arm resolution targets controller source duration gs =
         -- (Ajani Vengeant and Elvish Hunter's rulings). data/scenarios'
         -- orcish-farmer-follows-a-land-annexed-before-its-untap-step proves it. A
         -- reference naming nobody stores nothing, the arms below' reason.
-        Duration.UntilNextStepOf next -> case boundController targets gs (NextStepOf.player next) of
-          Just oid -> Just (Expiry.AtStepOfControllerOf (StepOfControllerOf.MkStepOfControllerOf (NextStepOf.step next) oid))
-          Nothing -> Expiry.AtStepOf . StepOfSeats.MkStepOfSeats (NextStepOf.step next) <$> seatsOf reading targets controller gs (NextStepOf.player next)
+        --
+        -- CR 500.5: "until the end of your next upkeep" (Halfdane) ends as that
+        -- step ENDS, in a turn numbered above this one, sampled here: armed
+        -- during that very step, the step's own end is not its next one's.
+        --
+        -- Unprinted: the end of a bound object's controller's step would need
+        -- StepOfControllerOf to carry the turn. Parun.EffectLintSpec's "no card
+        -- ends a duration at the end of a bound object's controller's step"
+        -- keeps it out of card data, so this arms nothing.
+        Duration.UntilNextStepOf (NextStepOf.MkNextStepOf step ref edge) ->
+          let endsAfter = case edge of
+                StepEdge.Begins -> Nothing
+                StepEdge.Ends -> Just (TurnRegisters.turnNumber (GameState.turn gs))
+           in case (boundController targets gs ref, edge) of
+                (Just oid, StepEdge.Begins) -> Just (Expiry.AtStepOfControllerOf (StepOfControllerOf.MkStepOfControllerOf step oid))
+                (Just _, StepEdge.Ends) -> Nothing
+                (Nothing, _) -> (\seats -> Expiry.AtStepOf (StepOfSeats.MkStepOfSeats step seats endsAfter)) <$> seatsOf reading targets controller gs ref
         -- CR 611.2a: "until the end of your next turn". Two samples, both taken here
         -- and neither ever rewritten: the controller (CR 109.5's "you", as above) and
         -- the turn this duration began on. endsAt ends it with the first turn of the
@@ -535,8 +550,18 @@ endsAt gs moment source expiry =
         -- CR 800.4m's "a specific point in that turn": a departed player's step
         -- never begins, so the duration ends where that turn would have, unless
         -- another named seat's step still can.
-        Expiry.AtStepOf (StepOfSeats.MkStepOfSeats step seats) ->
-          any (\pid -> moment == StepOf (StepBegan.MkStepBegan step pid)) seats
+        --
+        -- CR 500.5: one with an end edge ends as the step ends in a seat's turn
+        -- numbered above the one it began on. A skipped step is proceeded past
+        -- as though it didn't exist (CR 500.11), so it waits for a later turn's.
+        Expiry.AtStepOf (StepOfSeats.MkStepOfSeats step seats endsAfter) ->
+          ( case endsAfter of
+              Nothing -> any (\pid -> moment == StepOf (StepBegan.MkStepBegan step pid)) seats
+              Just began ->
+                moment == EndOf (PhaseSelector.Step step)
+                  && any (Turn.isActive gs) seats
+                  && TurnRegisters.turnNumber (GameState.turn gs) > began
+          )
             || (any departedTurnOf seats && not (any (\x -> elem x (Game.stillPlaying gs)) seats))
         -- Read live, so the step of the object's controller then. A phased-out
         -- permanent is not under its controller's control (CR 702.26d), so its step

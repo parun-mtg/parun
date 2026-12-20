@@ -92,7 +92,7 @@ spec s = Spec.describe s "Parun.Codec.Expiry" $ do
     Common.assertCodec
       s
       Expiry.codec
-      (Expiry.AtStepOf (StepOfSeats.MkStepOfSeats (Phase.Beginning BeginningStep.Upkeep) (Set.singleton (PlayerId.MkPlayerId 2))))
+      (Expiry.AtStepOf (StepOfSeats.MkStepOfSeats (Phase.Beginning BeginningStep.Upkeep) (Set.singleton (PlayerId.MkPlayerId 2)) Nothing))
       " {\"type\":\"AtStepOf\",\"value\":{\"step\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"},\"seats\":[2]}} "
   -- CR 611.2a's other phrasing, which needs the turn as well as the player: the
   -- effect ends at the end of the first turn of theirs numbered above it.

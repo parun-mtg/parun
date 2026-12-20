@@ -3051,7 +3051,7 @@ durationChildren c duration = case duration of
   Duration.Indefinite -> pure duration
   Duration.Perpetual -> pure duration
   Duration.UntilNextTurnOf whose -> Duration.UntilNextTurnOf <$> durationPlayer c whose
-  Duration.UntilNextStepOf (NextStepOf.MkNextStepOf step whose) -> fmap Duration.UntilNextStepOf (NextStepOf.MkNextStepOf step <$> durationPlayer c whose)
+  Duration.UntilNextStepOf (NextStepOf.MkNextStepOf step whose edge) -> fmap Duration.UntilNextStepOf ((\x -> NextStepOf.MkNextStepOf step x edge) <$> durationPlayer c whose)
   Duration.UntilEndOfYourNextTurn -> pure duration
   Duration.UntilEndOfNextTurn -> pure duration
   Duration.UntilEndOfNextTurnOf whose -> Duration.UntilEndOfNextTurnOf <$> durationPlayer c whose
