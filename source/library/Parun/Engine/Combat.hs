@@ -3239,8 +3239,9 @@ attemptAttackDeclaration perform pid asked forced rejected = do
         -- offer, and so a second attacker's offer sees the first one's tap.
         --
         -- `attacking` is what "you didn't choose to attack with" reads, and only
-        -- CR 702.20b can tell that conjunct from the untapped one: rule 508.1f
-        -- has already tapped every other attacker. It is also what rule
+        -- an attacker rule 508.1f left untapped can tell that conjunct from the
+        -- untapped one: vigilance's (CR 702.20b) or a RuleWaiver.AttackTap
+        -- waiver's (Johan). It is also what rule
         -- 702.154c's "it isn't possible for a creature to enlist itself" needs:
         -- the bearer is in that list. CR 101.2: never one an effect says can't
         -- become tapped (Event.tapPermitted), which no cost may tap.

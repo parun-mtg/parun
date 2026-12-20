@@ -21,7 +21,9 @@
               ]
             }
           },
-          "costs": "WithTapSymbol"
+          "criteria": {
+            "whichCost": "WithTapSymbol"
+          }
         }
       ],
       "combatRestrictions": [

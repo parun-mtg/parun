@@ -45,7 +45,9 @@
               "value": "AnyChooser"
             }
           },
-          "kind": "NonManaAbility"
+          "criteria": {
+            "whichKind": "NonManaAbility"
+          }
         }
       ],
       "name": "Petrified Hamlet",

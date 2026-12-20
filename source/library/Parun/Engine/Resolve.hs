@@ -321,7 +321,7 @@ targetsAllIllegal oid gs = case Game.lookupObject oid gs of
           legalSlot slot recipients = case Map.lookup slot slots of
             Nothing -> recipients
             -- CR 608.2b's perspective is the SPELL's controller (CR 405.4).
-            Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind oid gs) Nothing (Just (spellController obj oid gs)) (Object.bindings obj) (Game.acquisitionOf oid gs) oid targetSlot recipients gs
+            Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind oid gs) Nothing (Slots.resolvingRequirements oid gs) (Just (spellController obj oid gs)) (Object.bindings obj) (Game.acquisitionOf oid gs) oid targetSlot recipients gs
           legal = Map.mapWithKey legalSlot chosen
           unaimed = if Object.unannounced obj then Map.withoutKeys (Set.empty <$ Map.mapMaybe Target.fixedCount slots) (Map.keysSet chosen) else Map.empty
        in fizzles slots (Map.union legal unaimed)
@@ -379,7 +379,7 @@ resolveSpellWith runSubgame oid = do
               Nothing -> Phasing.existing gs recipients
               -- Per RECIPIENT and not per slot (CR 608.2b): the slot's surviving
               -- targets are still affected.
-              Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind oid gs) Nothing (Just (spellController obj oid gs)) (Object.bindings obj) (Game.acquisitionOf oid gs) oid targetSlot recipients gs
+              Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind oid gs) Nothing (Slots.resolvingRequirements oid gs) (Just (spellController obj oid gs)) (Object.bindings obj) (Game.acquisitionOf oid gs) oid targetSlot recipients gs
          in if targetsAllIllegal oid gs
               then Event.changeZone (Resolve.Effect.settleWith runSubgame) oid Zone.Graveyard
               else do
@@ -914,7 +914,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
             -- CR 608.2b: the perspective is the ABILITY's controller. `srcId`
             -- stays the source (CR 113.7) and may well be gone -- exactly the
             -- case this rule is about. Judged per RECIPIENT.
-            Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind stackId gs) (Slots.resolvingAbilityName stackId gs) (Just effectController) (Object.bindings obj) (Game.readingAcquisition stackId srcId gs srcId) srcId targetSlot recipients gs
+            Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind stackId gs) (Slots.resolvingAbilityName stackId gs) (Slots.resolvingRequirements stackId gs) (Just effectController) (Object.bindings obj) (Game.readingAcquisition stackId srcId gs srcId) srcId targetSlot recipients gs
           legal = Map.mapWithKey legalSlot chosen
           removed = fizzles slots legal
           -- CR 113.8 / 603.3a: stamped as Object.owner at the ability's creation
@@ -1268,7 +1268,7 @@ wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf o
             modeOwnedSlots = Map.union (Modal.modesTargetSlots (Binding.modesOf bindings) (Face.spell face)) (Game.splicedTargetSlots obj gs)
             legalSlot slot recipients = case Map.lookup slot slots of
               Nothing -> recipients
-              Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind oid gs) Nothing (Just controller) bindings (Game.acquisitionOf oid gs) oid targetSlot recipients gs
+              Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind oid gs) Nothing (Slots.resolvingRequirements oid gs) (Just controller) bindings (Game.acquisitionOf oid gs) oid targetSlot recipients gs
             legal = Map.mapWithKey legalSlot (Binding.targetsOf bindings)
             unconditional clause = case Clause.optionality clause of
               Optionality.Mandatory -> Maybe.isNothing (Clause.orElse clause) && Maybe.isNothing (Clause.payGate clause) && Maybe.isNothing (Clause.ifTaken clause)

@@ -76,6 +76,10 @@ blockWaivedBy select blockers attackers gs = Map.fromListWith Set.union $ do
 -- the attackers filter under the source's CR 612.1 word swap. A stored row
 -- names neither a reach nor an attackers filter: Parun.Types.WaiveRule carries
 -- no field for one.
+--
+-- Unprinted: a stored row waiving any rule but RuleWaiver.AttackTap, which
+-- Parun.EffectLintSpec's "CR 611.2c no card writes a stored waiver of any rule
+-- but the attack tap" keeps out of card data.
 granted :: [ObjectId.ObjectId] -> GameState.GameState -> [(ObjectId.ObjectId, RuleWaiver.RuleWaiver, Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind)), Maybe (Filter.Type.Filter Keyword.Keyword))]
 granted candidates gs =
   let setEffs = Projection.setLandSubtypeEffects gs

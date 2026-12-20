@@ -4,6 +4,7 @@ module Parun.Codec.RuleAbilitiesSpec where
 
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
+import qualified Parun.Codec.Filter as Filter.Codec
 import qualified Parun.Codec.RuleAbilities as RuleAbilities
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -32,7 +33,6 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PerCreature as PerCreature
-import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RequiredBlockers as RequiredBlockers
 import qualified Parun.Types.RequirementArity as RequirementArity
@@ -58,7 +58,7 @@ import qualified Parun.Types.Zone as Zone
 testRuleAbilities :: RuleAbilities.RuleAbilities
 testRuleAbilities =
   RuleAbilities.MkRuleAbilities
-    { RuleAbilities.activationProhibitions = [ActivationProhibition.MkActivationProhibition Affected.Attached Nothing ProhibitedCost.EveryCost Nothing],
+    { RuleAbilities.activationProhibitions = [ActivationProhibition.MkActivationProhibition Affected.Attached Filter.Codec.everyActivation Nothing],
       RuleAbilities.attachRestrictions = [AttachRestriction.MkAttachRestriction Affected.Attached (Filter.HasSubtype Subtype.Aura)],
       RuleAbilities.attackCosts = [AttackCost.MkAttackCost Affected.Attached (PerCreature.Fixed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) AttackCostScope.Controller Nothing],
       RuleAbilities.rulePermissions = [RulePermission.MkRulePermission Affected.Attached Nothing RuleWaiver.Defender Nothing Nothing],
@@ -71,7 +71,7 @@ testRuleAbilities =
       RuleAbilities.keywordCostRestrictions = [KeywordCostRestriction.MkKeywordCostRestriction KeywordCostPart.Crew Affected.Attached],
       RuleAbilities.entryRestrictions = [EntryRestriction.MkEntryRestriction Affected.Attached (Set.singleton Zone.Graveyard)],
       RuleAbilities.objectRestrictions = [ObjectRestriction.MkObjectRestriction RestrictedAction.Sacrifice Affected.Attached],
-      RuleAbilities.targetRestrictions = [TargetRestriction.MkTargetRestriction Affected.Attached StackObjectKind.Spell (Filter.And []) TargetStance.CantBeChosen],
+      RuleAbilities.targetRestrictions = [TargetRestriction.MkTargetRestriction Affected.Attached StackObjectKind.Spell (Filter.And []) Nothing TargetStance.CantBeChosen],
       RuleAbilities.untapRestrictions = [UntapRestriction.MkUntapRestriction Affected.Attached UntapHold.Forbidden Nothing],
       RuleAbilities.counterLimits = [CounterLimit.MkCounterLimit CounterKind.Age 7]
     }

@@ -4267,6 +4267,32 @@ resolvingAbilityName resolving gs = case fmap Object.source (Game.lookupObject r
     Source.OfToken _ -> Nothing
     Source.OfEmblem _ -> Nothing
 
+-- | CR 115.1: every target requirement the spell or ability resolving as
+-- `resolving` could have, in every mode (Target.requirementsOf), with CR
+-- 612.1's text changes applied as its own slots are. A spell's are its face's,
+-- its enchant slot's and any spliced text's.
+resolvingRequirements :: ObjectId.ObjectId -> GameState.GameState -> [TargetSlot.TargetSlot]
+resolvingRequirements resolving gs = case Game.lookupObject resolving gs of
+  Nothing -> []
+  Just obj ->
+    let ofModal = Target.requirementsOf Map.empty
+        printed = case Object.source obj of
+          Source.OfAbility a -> ofModal (ActivatedAbility.modal (ActivatedAbilitySource.ability a))
+          Source.OfTrigger t -> ofModal (TriggeredAbility.modal (TriggeredAbilitySource.ability t))
+          Source.OfInherentTrigger t -> ofModal (TriggeredAbility.modal (InherentTriggerSource.ability t))
+          Source.OfCard _ -> spell
+          Source.OfSpellCopy _ -> spell
+          Source.OfCardCopy _ -> spell
+          Source.OfMeld _ -> spell
+          Source.OfMerge _ -> spell
+          Source.OfToken _ -> spell
+          Source.OfEmblem _ -> spell
+        enchant = Map.union (Card.enchantSlotMapGiven (Projection.enchantOf resolving gs)) (Card.mutateSlotMapGiven (Object.mutating obj))
+        spell =
+          foldMap (Target.requirementsOf enchant . Face.spell) (Projection.spellFaceOf resolving gs)
+            <> Map.elems (Game.splicedTargetSlots obj gs)
+     in fmap (Projection.rewriteTargetSlot (Projection.textChangesAffecting resolving gs)) printed
+
 -- The ref a Parun.Types.RestrictedCreatures names, when its Named arm does; the
 -- Matching arm is a Filter, read by matchingSlots instead.
 namedRefs :: RestrictedCreatures.RestrictedCreatures ObjectRef.ObjectRef -> [ObjectRef.ObjectRef]
@@ -4409,14 +4435,14 @@ copyRetargets perspective judged live candidates = Maybe.fromMaybe [] $ do
   let slots = stackTargetSlots obj judged gs
       current = targetsOnStack judged gs
       seed = Map.withoutKeys (Object.bindings obj) (Map.keysSet slots)
-      fresh = Target.legalSets (resolvingKind judged gs) (resolvingAbilityName judged gs) (Just perspective) False seed judged slots gs
+      fresh = Target.legalSets (resolvingKind judged gs) (resolvingAbilityName judged gs) (resolvingRequirements judged gs) (Just perspective) False seed judged slots gs
       takes candidate slot = Set.filter (Recipient.sameReferent candidate) (Map.findWithDefault Set.empty slot fresh)
       pick candidate =
         let chosen = Map.mapWithKey (\slot _ -> takes candidate slot) current
          in if not (Map.null current)
               && and (Map.elems (Map.map ((== 1) . Set.size) current))
               && and (Map.elems (Map.map ((== 1) . Set.size) chosen))
-              && Target.jointlyCoherent (resolvingKind judged gs) (resolvingAbilityName judged gs) (Just perspective) seed judged slots chosen gs
+              && Target.jointlyCoherent (resolvingKind judged gs) (resolvingAbilityName judged gs) (resolvingRequirements judged gs) (Just perspective) seed judged slots chosen gs
               then Just (candidate, chosen)
               else Nothing
   pure (Maybe.mapMaybe pick candidates)

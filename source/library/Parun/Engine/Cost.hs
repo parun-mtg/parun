@@ -4686,7 +4686,7 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
         -- reaching this function. A row naming NonManaAbility is therefore no
         -- answer here, which is exactly what Realmbreaker's Grasp's "unless
         -- they're mana abilities" says.
-        && not (ActivationProhibition.prohibitedGiven pcs grants rows AbilityKind.ManaAbility printedCost oid gs)
+        && not (ActivationProhibition.prohibitedGiven pcs grants rows (Game.abilityFacts AbilityKind.ManaAbility ability) oid gs)
         -- CR 602.5's player-axis prohibition (Sen Triplets), read here for
         -- detain's reason: the sentence carves no mana ability out where CR
         -- 702.61b does, so both of CR 605.3a's windows owe it. The facts are

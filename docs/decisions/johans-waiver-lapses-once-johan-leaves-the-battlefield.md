@@ -16,6 +16,11 @@
   this "if" is asked after the resolution, of a continuous effect (CR 611.2c),
   and no rule says such a condition reads it. CR 604.7 refuses it to the static
   ability's "as long as", the nearest stated genre.
+- **Rejected**: "if Johan is untapped" is answered once, at resolution (CR
+  608.2h's first sentence, 611.2d), so the waiver holds all combat. The "if"
+  qualifies the continuous effect, not the resolving one; the scenario
+  `cr-508-1f-johan-tapped-leaves-attackers-tapping` (Pressure Point after the
+  trigger) tells the two apart.
 - **Site**: `Parun.Engine.RulePermission.granted`'s `fromStored`, proved by the
   scenario `cr-611-2c-johan-s-waiver-lapses-once-johan-leaves`.
 - **Issue**: #13768.

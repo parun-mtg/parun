@@ -2554,8 +2554,8 @@ playerEffectChildren c effect = case effect of
     fmap PlayerEffect.CantBeCountered (CounterProhibition.MkCounterProhibition <$> playerFilter c countered <*> playerFilter c counterers)
   PlayerEffect.NextSpell filter_ keywords -> PlayerEffect.NextSpell <$> playerFilter c filter_ <*> traverse (playerKeyword c) keywords
   PlayerEffect.AdaptIgnoringCounters filter_ -> PlayerEffect.AdaptIgnoringCounters <$> playerFilter c filter_
-  PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction affected kind aimers stance) ->
-    fmap PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction <$> playerFilter c affected <*> pure kind <*> playerFilter c aimers <*> pure stance)
+  PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction affected kind aimers only stance) ->
+    fmap PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction <$> playerFilter c affected <*> pure kind <*> playerFilter c aimers <*> traverse (playerFilter c) only <*> pure stance)
   PlayerEffect.TargetPastHexproof (HexproofExemption.MkHexproofExemption permanents players waives) ->
     fmap PlayerEffect.TargetPastHexproof (HexproofExemption.MkHexproofExemption <$> playerFilter c permanents <*> pure players <*> pure waives)
   PlayerEffect.DamageCantBePrevented damage -> PlayerEffect.DamageCantBePrevented <$> playerDamage c damage
@@ -3855,7 +3855,9 @@ data RuleChildren f = MkRuleChildren
     -- | A taxed creature's fixed share, whole.
     ruleCost :: Cost.Cost Keyword.Keyword -> f (Cost.Cost Keyword.Keyword),
     -- | The kind of counter a counter restriction or limit names (CR 122.1), whole.
-    ruleCounterKind :: CounterKind.CounterKind Keyword.Keyword -> f (CounterKind.CounterKind Keyword.Keyword)
+    ruleCounterKind :: CounterKind.CounterKind Keyword.Keyword -> f (CounterKind.CounterKind Keyword.Keyword),
+    -- | Which activated abilities an activation prohibition reaches, whole.
+    ruleActivations :: ActivationCriteria.ActivationCriteria Keyword.Keyword -> f (ActivationCriteria.ActivationCriteria Keyword.Keyword)
   }
 
 -- | Every child of a rule left as it is: the base a walk overrides.
@@ -3867,7 +3869,8 @@ ruleLeaves =
       ruleCondition = pure,
       ruleQuantity = pure,
       ruleCost = pure,
-      ruleCounterKind = pure
+      ruleCounterKind = pure,
+      ruleActivations = pure
     }
 
 -- | A RuleAbilities' children (CR 613.11), row by row.
@@ -3891,11 +3894,11 @@ ruleAbilitiesChildren c (RuleAbilities.MkRuleAbilities activationProhibitions at
     <*> traverse (untapRestrictionChildren c) untapRestrictions
     <*> traverse (counterLimitChildren c) counterLimits
 
--- | An activation prohibition's children (CR 602.5). Its ability kind,
--- prohibited costs and ability name are left as they are.
+-- | An activation prohibition's children (CR 602.5). Its ability name is left
+-- as it is.
 activationProhibitionChildren :: (Applicative f) => RuleChildren f -> ActivationProhibition.ActivationProhibition -> f ActivationProhibition.ActivationProhibition
-activationProhibitionChildren c (ActivationProhibition.MkActivationProhibition affected kind costs name) =
-  ActivationProhibition.MkActivationProhibition <$> ruleAffected c affected <*> pure kind <*> pure costs <*> pure name
+activationProhibitionChildren c (ActivationProhibition.MkActivationProhibition affected criteria name) =
+  ActivationProhibition.MkActivationProhibition <$> ruleAffected c affected <*> ruleActivations c criteria <*> pure name
 
 -- | An attach restriction's children.
 attachRestrictionChildren :: (Applicative f) => RuleChildren f -> AttachRestriction.AttachRestriction -> f AttachRestriction.AttachRestriction
@@ -3961,8 +3964,8 @@ objectRestrictionChildren c (ObjectRestriction.MkObjectRestriction action affect
 -- | A target restriction's children. Its stack object kind and stance are left
 -- as they are.
 targetRestrictionChildren :: (Applicative f) => RuleChildren f -> TargetRestriction.TargetRestriction Affected.Affected -> f (TargetRestriction.TargetRestriction Affected.Affected)
-targetRestrictionChildren c (TargetRestriction.MkTargetRestriction affected kind aimers stance) =
-  TargetRestriction.MkTargetRestriction <$> ruleAffected c affected <*> pure kind <*> ruleFilter c aimers <*> pure stance
+targetRestrictionChildren c (TargetRestriction.MkTargetRestriction affected kind aimers only stance) =
+  TargetRestriction.MkTargetRestriction <$> ruleAffected c affected <*> pure kind <*> ruleFilter c aimers <*> traverse (ruleFilter c) only <*> pure stance
 
 -- | An untap restriction's children (CR 502.3). What it holds back is left as
 -- it is.
