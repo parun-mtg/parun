@@ -952,10 +952,11 @@ isTargetTag = Text.pack "IsTarget"
 
 -- How many Filter.IsTarget atoms sit OUTSIDE a cost an announcement pays, or
 -- a damage recipient's qualifier (an object with a "matching" beside a
--- "cardType"), the only positions Binding.announcedTargets is stamped for: a
--- spell's additional costs, an activated ability's cost (an object with a
--- "cost" beside a "modal"), the components a cost modifier's CostChange.Add
--- adds, and the damage source's deal-time targets
+-- "cardType") or a damage shield's described recipient ("whatRecipient"), the
+-- only positions Binding.announcedTargets is stamped for: a spell's additional
+-- costs, an activated ability's cost (an object with a "cost" beside a
+-- "modal"), the components a cost modifier's CostChange.Add adds, and the
+-- deal-time targets of the spell or ability dealing the damage
 -- (Parun.Engine.Filter.dealtTargetsContext). Anywhere else -- a triggered
 -- ability's effects above all, which are never stamped -- the atom is a silent
 -- False, isBoundOffends' offence one atom over. Counted off the encoding, so a
@@ -974,6 +975,7 @@ isTargetStrays value = case value of
             || (activated && nameOf p == Text.pack "cost")
             || (adding && nameOf p == Text.pack "value")
             || (damaged && nameOf p == Text.pack "matching")
+            || nameOf p == Text.pack "whatRecipient"
         here = fromEnum (any (\p -> nameOf p == Text.pack "type" && Pair.value p == Value.String (String.MkString isTargetTag)) pairs)
      in here
           + sum
@@ -4040,7 +4042,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 110.2 no card asks HeldByMatching outside a source-framed position" $ do
     let offenders = fmap fst (filter (any heldByMatchingOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only where the views are supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" heldByMatchingCounts [("Admiral Beckett Brass", 1), ("Sheltering Prayers", 1)]
+    assertAuthors s registry pool "each author's atoms are framed" heldByMatchingCounts [("Admiral Beckett Brass", 1), ("Land Equilibrium", 1), ("Sheltering Prayers", 1)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, beside the same atom in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -4172,6 +4174,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Tangle Kelp", 1), -- the tap in its entering trigger, Runner's Bane's shape
         ("Carry Away", 1), -- a CR 603.4 Effect.Unattach
         ("Tamiyo's Compleation", 2), -- its tap and its unattach
+        ("Imprison", 2), -- the tap and the removal from combat in its attacks-or-blocks trigger
         ("Bronzehide Lion", 1), -- the quoted ability its CR 611.2e return grants
         ("Freed from the Real", 2), -- an activated tap and untap
         ("Instill Energy", 1), -- an activated untap
@@ -4523,8 +4526,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- against a printed face. See isBoundOffends for the two offences.
   -- CR 601.2c: Filter.IsTarget reads the targets a cast or an activation
   -- stamped, so it is answerable in the cost that announcement pays, and in a
-  -- damage recipient's qualifier, framed with the source's deal-time targets,
-  -- and a silent False elsewhere (isTargetStrays).
+  -- damage recipient's qualifier or a damage shield's described recipient,
+  -- framed with the deal-time targets of the spell or ability dealing it, and a
+  -- silent False elsewhere (isTargetStrays).
   Spec.it s "CR 601.2c no card asks IsTarget outside a cost an announcement pays or a damage recipient" $ do
     Spec.assertEqWith s "no card asks IsTarget where nothing stamps the targets" (fmap (S.nameOf . Printing.card . fst) (filter (any isTargetOffends . snd) pool)) []
     edict <- S.printingOf s registry "Synthetic Spiteful Edict"
@@ -4532,7 +4536,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     altar <- S.printingOf s registry "Synthetic Spiteful Altar"
     let atoms = jsonAtoms isTargetTag . CardSpec.encodeFace . S.combinedFace
     imodane <- S.printingOf s registry "Imodane, the Pyrohammer"
-    Spec.assertEqWith s "and the added, additional and activation costs and the damage recipient that ask it are accepted" (fmap atoms [edict, rite, altar, imodane], fmap (isTargetOffends . CardSpec.survey . S.combinedFace) [edict, rite, altar, imodane]) ([1, 1, 1, 1], [False, False, False, False])
+    silhouette <- S.printingOf s registry "Silhouette"
+    Spec.assertEqWith s "and the added, additional and activation costs and the damage recipients that ask it are accepted" (fmap atoms [edict, rite, altar, imodane, silhouette], fmap (isTargetOffends . CardSpec.survey . S.combinedFace) [edict, rite, altar, imodane, silhouette]) ([1, 1, 1, 1, 1], [False, False, False, False, False])
     piker <- S.printingOf s registry "Goblin Piker"
     let planted = (S.combinedFace piker) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.Type.Not Filter.Type.IsTarget)) Regenerability.Regenerable Nothing Nothing Nothing)))}
     Spec.assertBool s (isTargetOffends (CardSpec.survey planted)) "the same atom in an effect's filter is an offence"

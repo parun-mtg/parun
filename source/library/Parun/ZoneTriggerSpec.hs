@@ -215,6 +215,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlaysLand as PlaysLand
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
@@ -1696,13 +1697,13 @@ representativeEvents cond =
                 Copies.AlsoCopies -> cast :| [copied]
                 Copies.OnlyCopies -> copied :| []
         -- CR 602.2b's activation, binding the ability and its activator.
-        TriggerCondition.AbilityActivated _ -> one (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated S.alice (Just arrived) departed (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility) Nothing))
+        TriggerCondition.AbilityActivated _ -> one (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated S.alice (Just arrived) departed (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility (Set.singleton ProhibitedCost.EveryCost)) Nothing))
         -- CR 601.2i / 602.2b / 603.3 / 707.10: each arrival, binding the object and
         -- its controller.
         TriggerCondition.PutOntoStack _ ->
           noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Map.empty Set.empty Nothing []))
             :| [ noTable (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied S.alice arrived)),
-                 noTable (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated S.alice (Just arrived) departed (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility) Nothing)),
+                 noTable (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated S.alice (Just arrived) departed (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility (Set.singleton ProhibitedCost.EveryCost)) Nothing)),
                  noTable (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack S.alice arrived))
                ]
         -- CR 601.2c's event. Under a Self subject, the bearer is the targeted

@@ -123,6 +123,7 @@ import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -157,6 +158,7 @@ import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
@@ -2053,6 +2055,10 @@ widerSpending :: ManaSpending.ManaSpending -> ManaSpending.ManaSpending -> ManaS
 widerSpending one other = case (one, other) of
   (ManaSpending.AnyType, _) -> ManaSpending.AnyType
   (_, ManaSpending.AnyType) -> ManaSpending.AnyType
+  -- The mana cost's widening and the rest's rider are separate symbols' (CR
+  -- 609.4a: both apply).
+  (ManaSpending.AnyTypeOn owed rest, _) -> ManaSpending.AnyTypeOn owed (riderOf (widerSpending (maybe ManaSpending.AsProduced ManaSpending.AnyColor rest) other))
+  (_, ManaSpending.AnyTypeOn {}) -> widerSpending other one
   -- CR 609.4b's "any color" is narrower than CR 118.14's "any type": a {C}
   -- demand keeps wanting colorless mana, so it is never widened to AnyType.
   -- Over every mana it is wider than over some.
@@ -2064,6 +2070,49 @@ widerSpending one other = case (one, other) of
   (ManaSpending.AnyColor _, _) -> one
   (_, ManaSpending.AnyColor _) -> other
   (ManaSpending.AsProduced, ManaSpending.AsProduced) -> ManaSpending.AsProduced
+
+-- CR 609.4b / 611.2a: `spending` widened by a row letting `pid` spend mana of
+-- any type on the mana cost of `oid` (North Star), where a cast for
+-- `candidate` pays that cost (manaCostPaid).
+manaCostSpending :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe (Face.Face card) -> CandidateCost.CandidateCost -> GameState.GameState -> ManaSpending.ManaSpending -> ManaSpending.ManaSpending
+manaCostSpending pid oid face candidate gs spending = case face >>= \f -> manaCostPaid f candidate of
+  Just owed | not (null (PlayerEffect.manaCostGrants pid oid gs)) -> withManaCost owed spending
+  _ -> spending
+
+-- CR 609.4b: `spending` with the symbols `owed` accounts for payable by mana of
+-- any type.
+withManaCost :: ManaCost.ManaCost -> ManaSpending.ManaSpending -> ManaSpending.ManaSpending
+withManaCost owed = widerSpending (ManaSpending.AnyTypeOn owed Nothing)
+
+-- CR 601.2f / 118.9: the mana cost a cast for `candidate` pays; Nothing where it
+-- pays an alternative cost rather than it (CR 118.9). The printed cost, the one
+-- retrace (CR 702.81a), jump-start (CR 702.133a) and aftermath (CR 702.127a)
+-- cast for, and CR 702.160a's prototyped one, each with the mana it is a
+-- prefix of: any additional mana Cost.plus appended (Cost.overPrinted's
+-- reading).
+manaCostPaid :: Face.Face card -> CandidateCost.CandidateCost -> Maybe ManaCost.ManaCost
+manaCostPaid face candidate = do
+  Monad.guard (Maybe.isNothing (CandidateCost.granted candidate) && Maybe.isNothing (CandidateCost.printedAlternative candidate))
+  ManaCost.MkManaCost owed <- case CandidateCost.keyword candidate of
+    Nothing -> Face.manaCost face
+    Just Keyword.Type.Retrace -> Face.manaCost face
+    Just Keyword.Type.JumpStart -> Face.manaCost face
+    Just Keyword.Type.Aftermath -> Face.manaCost face
+    Just (Keyword.Type.Prototype prototype) -> Just (Prototype.cost prototype)
+    Just _ -> Nothing
+  ManaCost.MkManaCost symbols <- Cost.Type.mana (CandidateCost.cost candidate)
+  Monad.guard (List.isPrefixOf owed symbols)
+  pure (ManaCost.MkManaCost owed)
+
+-- The AnyColor filter a spending gives the symbols ManaSpending.AnyTypeOn's
+-- mana cost does not account for; Nothing where it gives them none. Only
+-- widerSpending's AnyTypeOn arm asks, of a spending AnyType has already left.
+riderOf :: ManaSpending.ManaSpending -> Maybe ManaFilter.ManaFilter
+riderOf spending = case spending of
+  ManaSpending.AnyColor which -> Just which
+  ManaSpending.AnyTypeOn _ rest -> rest
+  ManaSpending.AnyType -> Nothing
+  ManaSpending.AsProduced -> Nothing
 
 -- CR 702.185a: may this player cast this WARPED card? Cost.permitsCastForetold's three
 -- conjuncts one rule over, and rule 702.185a states each of them:
@@ -2561,7 +2610,7 @@ castableUnderHeld shared given pid oid name facing gs =
          in filter (\x -> wayAdmits (Just x) pid oid proposed laid way) (fillableXs pid oid name proposed candidate cost (Set.toAscList (Set.fromList (costXs <> sampled))))
       payableUnder (board, boardReads) candidate way extra less wayGives cost =
         payableDeclaring
-          (payable (CandidateCost.keyword candidate) (admittedXs candidate way) (CandidateCost.reductions candidate <> less) (spendingWith wayGives pid oid proposed) (candidateNarrowing oid proposed candidate))
+          (payable (CandidateCost.keyword candidate) (admittedXs candidate way) (CandidateCost.reductions candidate <> less) (manaCostSpending pid oid (proposedFace oid name proposed) candidate {CandidateCost.cost = cost} proposed (spendingWith wayGives pid oid proposed)) (candidateNarrowing oid proposed candidate))
           boardReads
           pid
           oid
@@ -3129,7 +3178,7 @@ castableWhenOffered spending pid oid name candidates proposed =
             && candidateFillable Map.empty pid oid name proposed candidate
             && let board = proposedFor pid oid (CandidateCost.keyword candidate) proposed
                 in payableDeclaring
-                     (\boardReads -> payableCost (fillableXs pid oid name proposed candidate) Nothing (CandidateCost.reductions candidate) (spendingWith spending pid oid proposed) (candidateNarrowing oid proposed candidate) boardReads pid oid)
+                     (\boardReads -> payableCost (fillableXs pid oid name proposed candidate) Nothing (CandidateCost.reductions candidate) (manaCostSpending pid oid (proposedFace oid name proposed) candidate proposed (spendingWith spending pid oid proposed)) (candidateNarrowing oid proposed candidate) boardReads pid oid)
                      (proposalReads pid oid board)
                      pid
                      oid
@@ -4549,7 +4598,7 @@ castProposed :: ManaAbilityPerformer.ManaAbilityPerformer -> ManaSpending.ManaSp
 castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor keywordsBefore candidateCosts spent permissions riders allowed admits refusedAt ownHeld before = do
   -- CR 118.14: until the announcement settles which permission the cast is made
   -- under (permissionUsed below), every question asks about SOME permission.
-  let spending = foldr (widerSpending . PlayerEffect.permissionSpending) baseSpending (foldMap (Maybe.fromMaybe [] . permissions . CandidateCost.keyword) candidateCosts)
+  let permitted = foldr (widerSpending . PlayerEffect.permissionSpending) baseSpending (foldMap (Maybe.fromMaybe [] . permissions . CandidateCost.keyword) candidateCosts)
       -- CR 400.7h: the keywords the card's exile permission gives the spell,
       -- taken as a value for `baseSpending`'s reason; every pricing below
       -- reads them (proposedUnder), and the stamp gives them only to a cast
@@ -4588,6 +4637,10 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           Just cost <- [underAlternative allowed face alternative candidate]
           pure (candidate {CandidateCost.cost = cost})
       candidates = fmap (\candidate -> (CandidateCost.reductions candidate, candidateNarrowing sid gs candidate, CandidateCost.cost candidate)) offeredCosts
+      -- CR 609.4b: and a North Star row's widening where SOME offered
+      -- candidate pays the mana cost (manaCostSpending), for the offers below;
+      -- the payability check after the announcement asks the chosen one's.
+      spending = foldr (\candidate -> manaCostSpending pid sid (Just face) candidate gs) permitted offeredCosts
       decider = Decide.deciderFor pid gs
       -- CR 601.2a: the spell's keywords as it stands on the stack, printed and
       -- granted (Cost.spellKeywords), which every announcement below reads.
@@ -4917,7 +4970,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           payableUnder candidate (_, (extra, less, wayGives, alternative)) = case underAlternative allowed face alternative candidate of
             Nothing -> False
             Just cost ->
-              payableOn (pricedUnder (CandidateCost.keyword candidate)) (Just chosenModes) (CandidateCost.reductions candidate <> less) (widerSpending baseSpending wayGives) (candidateNarrowing sid gs candidate) pid sid (withPermissionCosts extra (folded cost))
+              payableOn (pricedUnder (CandidateCost.keyword candidate)) (Just chosenModes) (CandidateCost.reductions candidate <> less) (manaCostSpending pid sid (Just face) candidate {CandidateCost.cost = cost} gs (widerSpending baseSpending wayGives)) (candidateNarrowing sid gs candidate) pid sid (withPermissionCosts extra (folded cost))
           payableCandidates =
             fmap fst (filter (\(_, candidate) -> settledFor candidate && any (payableUnder candidate) (wayCosts (permissions (CandidateCost.keyword candidate)))) withFolded)
       if withdrawn || null payableCandidates || overKickerLimit || not spliceValid
@@ -4978,10 +5031,24 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- CR 601.2f: and its reduction joins the candidate's.
                   chosenReductions = candidateReductions <> PlayerEffect.permissionReductions permissionUsed
                   -- CR 118.14: "to cast spells that way", this permission's alone.
-                  chosenSpending = widerSpending baseSpending (PlayerEffect.permissionSpending permissionUsed)
+                  waySpending = widerSpending baseSpending (PlayerEffect.permissionSpending permissionUsed)
                   -- CR 601.2h: the chosen alternative cost's spend rule, and
                   -- CR 601.2f's total with its {X}, additional costs included.
                   chosenNarrowing = Cost.announcing unannouncedCost (candidateNarrowing sid gs chosenCandidate)
+              -- CR 611.2a / 609.4b: whether this is North Star's "one spell",
+              -- asked where a row would widen the mana cost the cast pays: the
+              -- caster's choice, since a row kept serves a later spell. Of two
+              -- such rows the first is used, the two being alike.
+              manaCostUsed <- case manaCostPaid face unfolded {CandidateCost.cost = chosenCost} of
+                Nothing -> pure Nothing
+                Just owed -> do
+                  rows <- State.gets (PlayerEffect.manaCostGrants pid sid)
+                  case rows of
+                    [] -> pure Nothing
+                    row : _ -> do
+                      decision <- Game.choose (Prompt.OfferedExtra decider pid (ActivePlayerEffect.source row) (ActivePlayerEffect.effect row))
+                      pure (if decision == OptionalDecision.Exercises then Just (owed, row) else Nothing)
+              let chosenSpending = maybe waySpending (\(owed, _) -> withManaCost owed waySpending) manaCostUsed
               -- CR 702.103b: the announcement has settled on the bestow
               -- candidate, so the spell becomes an Aura enchantment with enchant
               -- creature -- BEFORE CR 601.2c's targets below, which that rule's
@@ -5632,7 +5699,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               Monad.mapM_ Prepare.unprepare preparedFor
                               -- CR 611.2a: the rows this cast spends, for the
                               -- event's own reason -- nothing past this line rejects.
-                              State.modify' (PlayerEffect.consume (spent castFor))
+                              State.modify' (PlayerEffect.consume (spent castFor <> foldMap (pure . snd) manaCostUsed))
                               -- CR 603.7g: the delayed ability the permission this
                               -- cast used creates, there for the same reason.
                               Monad.mapM_ (State.modify' . armCastUnder pid sid) (CandidateCost.arms chosenCandidate)

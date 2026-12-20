@@ -18,11 +18,13 @@ data Holder
   | -- | CR 406.3 / 607.2a: the player the instruction that exiled it instructed
     -- to exile it (Shared Fate's "cards they exiled").
     Exiler
-  | -- | CR 110.2a / 116.2a / 608.3a: the player who put it onto the battlefield,
-    -- read off its arrival (Moved.putBy); Nothing off a live object.
+  | -- | CR 110.2a / 116.2a / 608.3a: the player putting it onto the battlefield,
+    -- during its entry loop (Scratch.enteringPutters), or who put it there,
+    -- read off its arrival in a look-back (Moved.putBy); Nothing otherwise.
     --
-    -- Unprinted: this holder outside an arrival look-back's filter;
-    -- Parun.EffectLintSpec's "no card reads a putter outside an arrival
-    -- look-back" keeps it out of card data.
+    -- Unprinted: this holder anywhere but an entry rewrite's filter or an
+    -- arrival look-back's; Parun.EffectLintSpec's "no card reads a putter
+    -- outside an entry rewrite or an arrival look-back" keeps it out of card
+    -- data.
     Putter
   deriving (Bounded, Enum, Eq, Ord, Show)

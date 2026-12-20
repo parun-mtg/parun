@@ -25,7 +25,8 @@ data PastActivation = MkPastActivation
     -- | The ability activated, as announced; Nothing only for CR 305.6's
     -- intrinsic mana route, which is no printed ability. Its rule 702 keyword
     -- answers ActivationCriteria.grantedBy, its name whichAbility, its printed
-    -- cost CR 606.2's ActivationCriteria.whichLoyalty (The Chain Veil), and the
+    -- cost CR 606.2's ActivationCriteria.whichLoyalty (The Chain Veil) and CR
+    -- 107.5's whichCost, and the
     -- ability itself
     -- Quantity.TimesHappened's Activated count (Dragon Whelp).
     ability :: Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)),

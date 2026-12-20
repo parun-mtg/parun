@@ -49,7 +49,6 @@ import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
-import qualified Parun.Engine.Loyalty as Loyalty
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
@@ -100,6 +99,7 @@ import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Face as Face
@@ -186,6 +186,7 @@ import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.UpToCasts as UpToCasts
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
 -- CR 608.2g: make the offer Effect.OfferCast carries, once or over again.
@@ -1073,7 +1074,15 @@ runEntryEffect runSubgame pending = do
   outer <- State.gets (Scratch.enteringBeside . GameState.scratch)
   outerSubjects <- State.gets (Scratch.enteringSubjects . GameState.scratch)
   beside <- State.gets (Common.enteredBeside oid)
-  State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = Set.union outer beside, Scratch.enteringSubjects = Map.insert oid Nothing outerSubjects}})
+  -- CR 614.1a: EntryRun.ThenByPutter's effects follow the entry, so the
+  -- permanent is on the battlefield for them -- Land Equilibrium's ruling
+  -- (2009-10-01) lets the player sacrifice the land just put there. A fence:
+  -- Effect.PlayerSacrifices' candidates ignore Scratch.enteringSubjects, so no
+  -- board observes this line.
+  let subjects = case PendingEntryEffect.run pending of
+        EntryRun.AsEnters -> Map.insert oid Nothing outerSubjects
+        EntryRun.ThenByPutter -> outerSubjects
+  State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = Set.union outer beside, Scratch.enteringSubjects = subjects}})
   Monad.void (runCarrying runSubgame oid (PendingEntryEffect.controller pending) (Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject oid))) Map.empty (PendingEntryEffect.effects pending))
   State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = outer, Scratch.enteringSubjects = outerSubjects}})
   Foldable.for_ announced $ \_ -> State.modify' (setX before)
@@ -1136,7 +1145,9 @@ settleWith runSubgame =
 -- A ZoneChangeR rider's (PendingOrigin.ZoneChangeRider) also gets CR
 -- 400.7's new object under Binding.became, found off the turn's log now that
 -- the move has happened: what the departed permanent became in a public zone,
--- none where it went to a hidden one (CR 400.7e's posture). An "as this
+-- none where it went to a hidden one (CR 400.7e's posture). The card it became
+-- in a hand is bound under Binding.handArrival instead, since the replacement
+-- itself names it: Firestorm Phoenix's "that card". An "as this
 -- transforms" row's (PendingOrigin.AsTransforms) is part of the transform, so
 -- the transform's event is sampled again after it (Event.resampleTransformed).
 --
@@ -1167,9 +1178,11 @@ runDamageRewriteEffect runSubgame pending = do
         Recipient.ToObject oid <- Foldable.toList (Map.findWithDefault Set.empty Binding.departedPermanent carried)
         pure oid
       arrivals = Set.fromList (Recipient.ToObject <$> concatMap (\x -> Game.publicArrivalsOf x gs) departed)
-      targets
-        | PendingReplacementEffect.origin pending == PendingOrigin.ZoneChangeRider && not (Set.null arrivals) = Map.insert Binding.became arrivals carried
-        | otherwise = carried
+      handArrivals = Set.fromList (Recipient.ToObject <$> concatMap (\x -> filter (\y -> Game.zoneOf y gs == Just Zone.Hand) (Game.arrivalsOf WhichTurn.ThisGame x gs)) departed)
+      rider = PendingReplacementEffect.origin pending == PendingOrigin.ZoneChangeRider
+      targets =
+        (if rider && not (Set.null handArrivals) then Map.insert Binding.handArrival handArrivals else id)
+          ((if rider && not (Set.null arrivals) then Map.insert Binding.became arrivals else id) carried)
       src = PendingReplacementEffect.source pending
       outer = Scratch.replacementAcquisitions (GameState.scratch gs)
       frozen acquisitions g = g {GameState.scratch = (GameState.scratch g) {Scratch.replacementAcquisitions = acquisitions}}
@@ -2326,8 +2339,7 @@ activateWhileRolling runSubgame pid oid ability = Common.withEnteringHeldOff . E
   let activation = AbilityWasActivated.MkAbilityWasActivated {AbilityWasActivated.player = pid, AbilityWasActivated.ability = Nothing, AbilityWasActivated.source = oid, AbilityWasActivated.facts = Game.abilityFacts AbilityKind.NonManaAbility (Just ability), AbilityWasActivated.activationCost = Cost.Type.mana (ActivatedAbility.cost ability)}
   State.modify' (Event.nowActivating activation)
   let stamp = ActivatedAbility.keyword ability
-      loyalty = Loyalty.loyaltyKindOf (ActivatedAbility.cost ability)
-      gathered = Cost.activationAdjustments Set.empty stamp (ActivatedAbility.name ability) AbilityKind.NonManaAbility loyalty pid oid before
+      gathered = Cost.activationAdjustments Set.empty (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) pid oid before
       totalled = Cost.plusComponents gathered (ActivatedAbility.cost ability)
       spendable = Cost.announcing (ActivatedAbility.cost ability) (ActivationRestriction.spendable oid (ActivatedAbility.restrictions ability) before)
   (announced, _) <- Cost.announce (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) ManaSpending.AsProduced pid oid (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalled) Map.empty pid oid before) (Cost.totalManas gathered)) totalled

@@ -133,7 +133,7 @@ blackCreature =
       Filter.landPlayedBy = Nothing,
       Filter.protector = Nothing,
       Filter.exiledBy = Nothing,
-      Filter.putBy = Nothing,
+      Filter.putter = Nothing,
       -- CR 115.1: a permanent targets nothing; the Targets cases below build a
       -- stack view of their own.
       Filter.targets = Set.empty,
@@ -264,7 +264,7 @@ devoidBigCreature =
       Filter.landPlayedBy = Nothing,
       Filter.protector = Nothing,
       Filter.exiledBy = Nothing,
-      Filter.putBy = Nothing,
+      Filter.putter = Nothing,
       Filter.targets = Set.empty,
       Filter.targetViews = Map.empty,
       Filter.targetCount = 0,
@@ -474,11 +474,11 @@ aPlayer = Filter.playerView (PlayerId.MkPlayerId 0)
 
 -- An activated ability's facts on the stack, for IsActivatedAbility below.
 stackedFacts :: Maybe Keyword.Keyword -> LoyaltyKind.LoyaltyKind -> AbilityFacts.AbilityFacts
-stackedFacts stamp = AbilityFacts.MkAbilityFacts stamp Nothing AbilityKind.NonManaAbility
+stackedFacts stamp loyalty = AbilityFacts.MkAbilityFacts stamp Nothing AbilityKind.NonManaAbility loyalty (Set.singleton ProhibitedCost.EveryCost)
 
 -- IsActivatedAbility's criteria: none, one loyalty kind, and boast.
 everyActivation :: ActivationCriteria.ActivationCriteria Keyword.Keyword
-everyActivation = ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing
+everyActivation = ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing ProhibitedCost.EveryCost
 
 loyaltyCriteria :: LoyaltyKind.LoyaltyKind -> ActivationCriteria.ActivationCriteria Keyword.Keyword
 loyaltyCriteria kind = everyActivation {ActivationCriteria.whichLoyalty = Just kind}

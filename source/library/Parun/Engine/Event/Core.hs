@@ -152,6 +152,7 @@ import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRefusal as EntryRefusal
 import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
@@ -2246,7 +2247,7 @@ apply settle batch applied batchPrevented candidate event =
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         Monad.forM_ (Projection.controllerOf oid gs) $ \controller ->
-          State.modify' (Entry.queueEntryEffect PendingEntryEffect.MkPendingEntryEffect {PendingEntryEffect.object = oid, PendingEntryEffect.controller = controller, PendingEntryEffect.effects = Seq.empty, PendingEntryEffect.attacking = True})
+          State.modify' (Entry.queueEntryEffect PendingEntryEffect.MkPendingEntryEffect {PendingEntryEffect.object = oid, PendingEntryEffect.controller = controller, PendingEntryEffect.effects = Seq.empty, PendingEntryEffect.run = EntryRun.AsEnters, PendingEntryEffect.attacking = True})
         pure (Just event)
       -- CR 614.1c: "As this land enters, you may [price]. If you don't, it enters
       -- tapped" (Razorgrass Field, Rustic Clachan). The arm above's write, with a
@@ -2489,17 +2490,24 @@ apply settle batch applied batchPrevented candidate event =
       -- Replacement.admitsEntry; this arm's producer states its own on an "as
       -- long as" clause (CR 611.3a), which Projection.replacementsOf asked
       -- before the row was collected.
-      EntryRewrite.RunEffects effects -> do
+      --
+      -- EntryRun.ThenByPutter's performer is CR 110.2a's putter instead
+      -- (Holder.Putter), Land Equilibrium's "that player ... then sacrifices",
+      -- whoever the land enters under (its ruling, 2009-10-01).
+      EntryRewrite.RunEffects run effects -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
-        case Projection.controllerOf oid gs of
+        let performer = case run of
+              EntryRun.AsEnters -> Projection.controllerOf oid gs
+              EntryRun.ThenByPutter -> Map.lookup oid (Scratch.enteringPutters (GameState.scratch gs))
+        case performer of
           -- Unreachable, and defensive for the reason riot's arm gives above: the
           -- object is materialized on the battlefield before runEntry, so
           -- controllerOf falls back to its owner. Runs nothing rather than
           -- picking a performer.
           Nothing -> pure (Just event)
           Just controller -> do
-            State.modify' (Entry.queueEntryEffect PendingEntryEffect.MkPendingEntryEffect {PendingEntryEffect.object = oid, PendingEntryEffect.controller = controller, PendingEntryEffect.effects = effects, PendingEntryEffect.attacking = False})
+            State.modify' (Entry.queueEntryEffect PendingEntryEffect.MkPendingEntryEffect {PendingEntryEffect.object = oid, PendingEntryEffect.controller = controller, PendingEntryEffect.effects = effects, PendingEntryEffect.run = run, PendingEntryEffect.attacking = False})
             pure (Just event)
       -- CR 614.1c / 614.12: one ability's rewrites, each applied to what the
       -- one before left, inside this one application. CR 614.12's re-check
@@ -4218,7 +4226,13 @@ runEntry settle diverting origin given oid = do
   -- entry leaves the outer subject uncountable too, and restored wholesale
   -- below for the reason `before` is.
   beforeSubjects <- State.gets (Scratch.enteringSubjects . GameState.scratch)
-  State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = batch, Scratch.enteringSubjects = Map.insert oid origin beforeSubjects}})
+  -- CR 110.2a: who puts the subject there, for the same span -- the player it
+  -- enters under unless the door said otherwise (Scratch.putting), read before
+  -- any rewrite (UnderControlOf) hands it to somebody else. Consumed here, so
+  -- an entry nested inside this loop is put by its own door's player.
+  beforePutters <- State.gets (Scratch.enteringPutters . GameState.scratch)
+  putter <- State.gets (\gs -> Foldable.asum [Scratch.putting (GameState.scratch gs), Projection.controllerOf oid gs])
+  State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = batch, Scratch.enteringSubjects = Map.insert oid origin beforeSubjects, Scratch.enteringPutters = maybe id (Map.insert oid) putter beforePutters, Scratch.putting = Nothing}})
   since <- State.gets (Bookkeeping.nextTimestamp . GameState.bookkeeping)
   -- The entry undone before it happened: its pending counters dropped, the
   -- continuous effects its rows stored on it forgotten (Carry.forgetSince), and
@@ -4230,7 +4244,7 @@ runEntry settle diverting origin given oid = do
         Monad.void (Counters.takeEnteringCounters oid)
         State.modify' (Carry.forgetSince since oid)
         State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.delayedTriggers = Seq.filter (\entry -> not (DelayedTrigger.source entry == oid && Trigger.isReflexive entry)) (StoredEffects.delayedTriggers (GameState.stored gs))}})
-        State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = before, Scratch.enteringSubjects = beforeSubjects}})
+        State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = before, Scratch.enteringSubjects = beforeSubjects, Scratch.enteringPutters = beforePutters}})
       -- CR 614.17d: which entry prohibitions apply is read off the permanent as
       -- it would exist on the battlefield, which is where it is materialized;
       -- changeZoneAttaching's gate reads the card in its previous zone instead.
@@ -4265,7 +4279,7 @@ runEntry settle diverting origin given oid = do
       hosted <- if Maybe.isJust outcome then Entry.seatEnteringAura batch oid else pure True
       Counters.flushEnteringCounters oid
       Entry.designateProtector oid
-      State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = before, Scratch.enteringSubjects = beforeSubjects}})
+      State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = before, Scratch.enteringSubjects = beforeSubjects, Scratch.enteringPutters = beforePutters}})
       -- CR 614.12 / 608.2f: an entered member of a simultaneous batch is still
       -- in the zone it left for a later member's count (Scratch.enteredFrom),
       -- kept only while an arrivingTogether scope is open, which a member of a
@@ -4592,6 +4606,19 @@ performOnce settle instruction pid = case instruction of
 -- component for that. Widening rather than special-casing is what makes CR
 -- 713.8c reachable: an effect that finds what the permanent became finds both
 -- cards, where a single-id answer would silently drop the second.
+-- CR 110.2a: run a door whose object a player other than the one it enters
+-- under puts onto the battlefield (Scratch.putting); runEntry consumes it.
+puttingBy :: Maybe PlayerId.PlayerId -> Game.Type.Game a -> Game.Type.Game a
+puttingBy putter act = case putter of
+  Nothing -> act
+  Just _ -> do
+    outer <- State.gets (Scratch.putting . GameState.scratch)
+    let set value gs = gs {GameState.scratch = (GameState.scratch gs) {Scratch.putting = value}}
+    State.modify' (set putter)
+    result <- act
+    State.modify' (set outer)
+    pure result
+
 changeZone :: Settle.Settle -> ObjectId.ObjectId -> Zone.Zone -> Game.Type.Game ()
 changeZone settle oid requestedDest = Monad.void (changeZoneReturning settle oid requestedDest)
 
@@ -4789,6 +4816,8 @@ changeZoneAttaching settle = changeZoneWithCause settle Nothing
 changeZoneWithCause :: Settle.Settle -> Maybe DiscardCause.DiscardCause -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe Recipient.Recipient -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe CardName.CardName -> Facing.Facing -> Bool -> Bool -> CarryOver.CarryOver -> Bool -> Seq.Seq (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosition seed tapped entering under shown facing flipped concealed carrying resolving defining = do
   yielded <- Set.member oid <$> Entry.contestedKept [oid]
+  -- CR 110.2a: the door's putter, read before runEntry consumes it.
+  putting <- State.gets (Scratch.putting . GameState.scratch)
   gs <- State.get
   case Game.lookupObject oid gs of
     Nothing -> pure Seq.empty
@@ -6125,12 +6154,13 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                         Moved.destroyed = destroying == Just oid && fromZone == Zone.Battlefield,
                         Moved.arrived = arrivedAs,
                         Moved.whileActivating = underWay,
-                        -- CR 110.2a / 608.3a / 116.2a: `under` is the player
+                        -- CR 110.2a / 608.3a / 116.2a: runEntry's putter --
+                        -- the door's (Scratch.putting) where the object enters
+                        -- under somebody else, else `under`, the player
                         -- instructed, the resolving spell's controller or the
-                        -- land's player; Nothing where the effect states
-                        -- otherwise (EntryController.Owner), whose controller
-                        -- puts it (CR 608.2c).
-                        Moved.putBy = if dest == Zone.Battlefield then Foldable.asum [under, fmap Cause.controller causer] else Nothing
+                        -- land's player -- and failing both the controller of
+                        -- the effect (CR 608.2c).
+                        Moved.putBy = if dest == Zone.Battlefield then Foldable.asum [putting, under, fmap Cause.controller causer] else Nothing
                       }
                   -- CR 713.8's second clause: "two cards are put into the
                   -- appropriate zone". One event per card AFTER the leading one,

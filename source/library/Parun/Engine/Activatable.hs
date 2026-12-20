@@ -525,7 +525,7 @@ payableCostAtGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] ->
 payableCostAtGiven effects aimable sources board x stamp named spendable pid srcId gs cost =
   let subject = PaymentSubject.Activating srcId AbilityKind.NonManaAbility named stamp (Cost.announcing cost spendable)
       costClauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) pid subject gs
-   in aimingSomewhere effects (\adjustments -> Cost.plusComponents adjustments (Cost.substituteX x cost)) aimable stamp named (Loyalty.loyaltyKindOf cost) pid srcId gs (\slots adjustments -> let totalled = Cost.plusComponents adjustments (Cost.substituteX x cost) in Cost.canPaySomeCompletionGiven slots subject ManaSpending.AsProduced costClauses sources board pid srcId (Cost.totalManas adjustments) (Cost.statedSubstitutions (Cost.Type.components totalled) slots pid srcId gs) totalled gs)
+   in aimingSomewhere effects (\adjustments -> Cost.plusComponents adjustments (Cost.substituteX x cost)) aimable (AbilityFacts.MkAbilityFacts stamp named AbilityKind.NonManaAbility (Loyalty.loyaltyKindOf cost) (Game.costsReaching cost)) pid srcId gs (\slots adjustments -> let totalled = Cost.plusComponents adjustments (Cost.substituteX x cost) in Cost.canPaySomeCompletionGiven slots subject ManaSpending.AsProduced costClauses sources board pid srcId (Cost.totalManas adjustments) (Cost.statedSubstitutions (Cost.Type.components totalled) slots pid srcId gs) totalled gs)
 
 -- CR 601.2f's totalling asked where CR 601.2c's targets do not exist yet: the
 -- predicate holds if SOME aiming this activation could still take leaves the
@@ -581,8 +581,8 @@ payableCostAtGiven effects aimable sources board x stamp named spendable pid src
 -- `slotReading` is asked of the cost with the blind gather's components added,
 -- so a criterion arriving on a component CR 601.2f's adjustments add takes the
 -- cost search as a printed one does.
-aimingSomewhere :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> (CostAdjustments.CostAdjustments -> Cost.Type.Cost Keyword.Type.Keyword) -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> LoyaltyKind.LoyaltyKind -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CostAdjustments.CostAdjustments -> Bool) -> Bool
-aimingSomewhere effects costWith aimable stamp named loyalty pid srcId gs payable =
+aimingSomewhere :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> (CostAdjustments.CostAdjustments -> Cost.Type.Cost Keyword.Type.Keyword) -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CostAdjustments.CostAdjustments -> Bool) -> Bool
+aimingSomewhere effects costWith aimable facts pid srcId gs payable =
   -- CR 605.1a's kind is AbilityKind.NonManaAbility at all three sites in this
   -- module, and CR 605.3b is why: activatableGiven refuses a mana ability
   -- outright and the cost conjunct this gate serves sits after that refusal,
@@ -592,11 +592,12 @@ aimingSomewhere effects costWith aimable stamp named loyalty pid srcId gs payabl
   -- this path -- the mana window is where they do
   -- (Cost.manaActivationAdjustments).
   --
-  -- CR 606.2's kind is the CALLER's, because this gate is handed a cost rather
-  -- than an ability: Loyalty.loyaltyKindOf reads it off the same printed cost the
-  -- caller is measuring, so Carth the Lion's addition is totalled in here only
-  -- for an ability whose own cost carries a loyalty symbol.
-  let gather aimedAt = PlayerEffect.activationCostAdjustmentsGiven effects pid aimedAt stamp named AbilityKind.NonManaAbility loyalty srcId gs
+  -- CR 606.2's kind and CR 107.5's tap symbol are the CALLER's, because this
+  -- gate is handed a cost rather than an ability: Loyalty.loyaltyKindOf and
+  -- Game.costsReaching read them off the same printed cost the caller is
+  -- measuring, so Carth the Lion's addition is totalled in here only for an
+  -- ability whose own cost carries a loyalty symbol.
+  let gather aimedAt = PlayerEffect.activationCostAdjustmentsGiven effects pid aimedAt facts srcId gs
       candidates = Set.unions (concatMap (Map.elems . snd) aimable)
       blind = gather Set.empty
       -- The added components are the blind gather's under every aiming:

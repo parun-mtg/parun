@@ -6,13 +6,15 @@ import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 
 -- | What narrows a Parun.Types.CostModifier to SOME of the activated abilities
 -- of a matching source. Each is a fact about the ABILITY being activated, which
 -- the source Filter, asked of the object, cannot answer -- and none has a spell
 -- counterpart, a spell being one object with one cost.
 --
--- Nothing in every field is every activated ability of a matching source.
+-- Nothing in every Maybe field and EveryCost is every activated ability of a
+-- matching source.
 --
 -- PARAMETRIC in the keyword for Parun.Types.Filter's reason:
 -- Filter.IsActivatedAbility carries one, and Keyword names Filter. Only
@@ -32,6 +34,10 @@ data ActivationCriteria keyword = MkActivationCriteria
     whichLoyalty :: Maybe LoyaltyKind.LoyaltyKind,
     -- | Only the ability of this Parun.Types.ActivatedAbility.name: Sanctum of
     -- Tranquil Light's "this ability costs {1} less" (CR 602.2b, 601.2f).
-    whichAbility :: Maybe AbilityName.AbilityName
+    whichAbility :: Maybe AbilityName.AbilityName,
+    -- | CR 602.1a / 107.5: which printed activation costs it reaches, Imprison's
+    -- "with {T} in its activation cost". Spell-free because a spell's cost
+    -- holds no {T}.
+    whichCost :: ProhibitedCost.ProhibitedCost
   }
   deriving (Eq, Ord, Show)

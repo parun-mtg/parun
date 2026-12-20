@@ -557,6 +557,7 @@ import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SetOwner as SetOwner
 import qualified Parun.Types.SetX as SetX
 import qualified Parun.Types.ShownDie as ShownDie
+import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SkipWindow as SkipWindow
@@ -2064,7 +2065,7 @@ replacementPrintedEffects =
 -- (riderWithoutPreventionOffends) and these are not one.
 replacementRewriteEffects :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 replacementRewriteEffects replacement = case replacement of
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects effects)) -> Foldable.toList effects
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ effects)) -> Foldable.toList effects
   -- CR 707.9g's linked trigger runs these when a copy is made, so a card
   -- authored them on this row.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy asCopy)) -> Foldable.toList (AsCopy.whenYouDo asCopy)
@@ -5073,7 +5074,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.Cant _ -> []
   PlayerEffect.RevealsDraw _ -> []
   PlayerEffect.Precluded _ -> []
-  PlayerEffect.Shows _ -> []
+  PlayerEffect.Shows grant -> Foldable.toList (Shows.matching grant)
 
 -- CR 707.9's "except ..." clauses. The GainKeywords arm reaches a Filter
 -- through the keyword it names, and a defined power and toughness through its
@@ -5213,7 +5214,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber f _ _) -> unframed [f]
   -- CR 614.1c's as-enters effects hold no Filter of their own; the ones inside
   -- them are reached as ordinary effect filters, through cardResolutionEffects.
-  EntryRewrite.RunEffects _ -> []
+  EntryRewrite.RunEffects _ _ -> []
   EntryRewrite.InOrder rewrites -> foldMap entryRewriteFilters rewrites
 
 -- A row with CR 614.1c's sequence of rewrites, as one row per member, for a
@@ -8826,7 +8827,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         entryEffectsReadX rows =
           or $ do
             effects <- do
-              ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects e)) <- rows
+              ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ e)) <- rows
               pure e
             pure (Resolve.hasRead StaticRead.ReadsX (Foldable.toList effects))
         -- The same rule's reader in a CR 614.1c as-enters exile: Frankenstein's

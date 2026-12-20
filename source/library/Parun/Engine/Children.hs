@@ -513,6 +513,7 @@ import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SetOwner as SetOwner
 import qualified Parun.Types.SetX as SetX
 import qualified Parun.Types.ShownDie as ShownDie
+import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotArity as SlotArity
@@ -1067,7 +1068,7 @@ inZoneChildren children from = case from of
 -- designated by.
 activationCriteriaChildren :: (Applicative f) => Children keyword f -> ActivationCriteria.ActivationCriteria keyword -> f (ActivationCriteria.ActivationCriteria keyword)
 activationCriteriaChildren children criteria = case criteria of
-  ActivationCriteria.MkActivationCriteria grantedBy whichKind whichLoyalty whichAbility -> fmap (\renamed -> ActivationCriteria.MkActivationCriteria renamed whichKind whichLoyalty whichAbility) (traverse (designatorChildren children) grantedBy)
+  ActivationCriteria.MkActivationCriteria grantedBy whichKind whichLoyalty whichAbility whichCost -> fmap (\renamed -> ActivationCriteria.MkActivationCriteria renamed whichKind whichLoyalty whichAbility whichCost) (traverse (designatorChildren children) grantedBy)
 
 -- | One visitor per kind of child an Effect holds. A payload this slice
 -- reaches through is matched positionally in effectChildren; one visited
@@ -1139,7 +1140,9 @@ data EffectChildren card ability f = MkEffectChildren
     -- | A subtype a choice of a quality lists (CR 205.3).
     onSubtype :: Subtype.Subtype -> f Subtype.Subtype,
     -- | A colour a choice of a quality lists (CR 105.1).
-    onColor :: Color.Color -> f Color.Color
+    onColor :: Color.Color -> f Color.Color,
+    -- | The events the engine looks back over to apply the effect.
+    onLooksBack :: HistoryRead.HistoryRead -> f ()
   }
 
 -- | The player an AffectedPlayers names, through a visitor; Scoped names none.
@@ -1185,7 +1188,8 @@ effectLeaves =
       onAimedPlayers = pure,
       onChosenPermanents = pure,
       onSubtype = pure,
-      onColor = pure
+      onColor = pure,
+      onLooksBack = const (pure ())
     }
 
 -- | A Destroy's `permanents` slot through onSlot, its reading kept.
@@ -1444,7 +1448,7 @@ effectChildren c effect = case effect of
   Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool named excluding attaching linked chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> onSlot c named <*> traverse (onSlot c) excluding <*> pure attaching <*> pure linked <*> onPlayer c chooser <*> onPlayer c perspective)
   Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named) -> fmap (Effect.ChoosePlayerAtRandom . ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool) (onSlot c named)
   Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource filter_ named) -> fmap Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource <$> onFilter c filter_ <*> onSlot c named)
-  Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell filter_ caster cast) -> fmap Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell <$> onFilter c filter_ <*> onSlot c caster <*> onSlot c cast)
+  Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell filter_ caster cast) -> fmap Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell <$> onFilter c filter_ <*> onSlot c caster <*> onSlot c cast) <* onLooksBack c HistoryRead.Casts
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents permanents named pileChooser rest linked) ->
     fmap Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents <$> onChosenPermanents c permanents <*> onSlot c named <*> traverse (onPlayer c) pileChooser <*> traverse (onSlot c) rest <*> pure linked)
   Effect.ChooseGroup (ChooseGroup.MkChooseGroup among named about chooser selection) -> fmap Effect.ChooseGroup (ChooseGroup.MkChooseGroup <$> groupingChildren c among <*> onSlot c named <*> traverse (onObjectRef c) about <*> onPlayer c chooser <*> pure selection)
@@ -2602,7 +2606,7 @@ playerEffectChildren c effect = case effect of
     ForbiddenAct.BecomeMonarch -> pure effect
     ForbiddenAct.CausedTo {} -> pure effect
   PlayerEffect.Precluded _ -> pure effect
-  PlayerEffect.Shows _ -> pure effect
+  PlayerEffect.Shows grant -> (\matching -> PlayerEffect.Shows grant {Shows.matching = matching}) <$> traverse (playerFilter c) (Shows.matching grant)
   PlayerEffect.RevealsDraw _ -> pure effect
 
 -- | An "only the first (or nth) each turn" limit's children: the turn it
@@ -2812,7 +2816,7 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.OrTapped (OrTapped.MkOrTapped price unless_ counters) -> fmap EntryRewrite.OrTapped (OrTapped.MkOrTapped <$> entryPriceChildren c price <*> traverse (replacementCondition c) unless_ <*> traverse (replacementCounters c) counters)
   EntryRewrite.PayAnyLife cap -> EntryRewrite.PayAnyLife <$> traverse (replacementQuantity c) cap
   EntryRewrite.EntersTransformed -> pure rewrite
-  EntryRewrite.RunEffects effects -> EntryRewrite.RunEffects <$> traverse (replacementEffect c) effects
+  EntryRewrite.RunEffects run effects -> EntryRewrite.RunEffects run <$> traverse (replacementEffect c) effects
   EntryRewrite.InOrder rewrites -> EntryRewrite.InOrder <$> traverse (entryRewriteChildren c) rewrites
 
 -- | The seat a Parun.Types.QualityChooser names.
@@ -3653,11 +3657,12 @@ preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets con
 
 -- | A pending entry effect's children: the entering object and what it runs.
 pendingEntryEffectChildren :: (Applicative f) => StoredChildren f -> PendingEntryEffect.PendingEntryEffect -> f PendingEntryEffect.PendingEntryEffect
-pendingEntryEffectChildren c (PendingEntryEffect.MkPendingEntryEffect entering controller effects attacking) =
+pendingEntryEffectChildren c (PendingEntryEffect.MkPendingEntryEffect entering controller effects run attacking) =
   PendingEntryEffect.MkPendingEntryEffect
     <$> storedObject c entering
     <*> pure controller
     <*> traverse (storedEffect c) effects
+    <*> pure run
     <*> pure attacking
 
 -- | A pending replacement effect's children: what it runs, in its environment (CR 608.2c).
@@ -4264,14 +4269,16 @@ manaRiderEffectChildren c effect = case effect of
   ManaRiderEffect.EntersWithCounters (WithCounters.MkWithCounters counters) -> ManaRiderEffect.EntersWithCounters . WithCounters.MkWithCounters <$> traverse (manaQuantity c) counters
 
 -- | A spend-as-though clause's children (CR 609.4b). Whether it is the only
--- way that mana pays is left as it is.
+-- way that mana pays, and whether it speaks only about a mana cost, are left
+-- as they are.
 spendManaAsThoughChildren :: (Applicative f) => ManaChildren f -> SpendManaAsThough.SpendManaAsThough -> f SpendManaAsThough.SpendManaAsThough
-spendManaAsThoughChildren c (SpendManaAsThough.MkSpendManaAsThough which asThough only payments) =
+spendManaAsThoughChildren c (SpendManaAsThough.MkSpendManaAsThough which asThough only payments manaCost) =
   SpendManaAsThough.MkSpendManaAsThough
     <$> manaSpent c which
     <*> manaAsThough c asThough
     <*> pure only
     <*> spendScopeChildren c payments
+    <*> pure manaCost
 
 -- | A spend-as-though clause's scope's children (CR 609.4b).
 spendScopeChildren :: (Applicative f) => ManaChildren f -> SpendScope.SpendScope -> f SpendScope.SpendScope

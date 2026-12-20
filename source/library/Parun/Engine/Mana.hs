@@ -2589,6 +2589,9 @@ relax spending demand = case spending of
   ManaSpending.AnyType | demandActual demand -> demand
   ManaSpending.AnyType -> demand {demandTypes = everyManaType}
   ManaSpending.AnyColor _ -> demand
+  -- Per symbol, not per demand: `resolutions` relaxes the ones the mana cost
+  -- accounts for (symbolRelaxers).
+  ManaSpending.AnyTypeOn {} -> demand
 
 -- CR 609.4b, a cast's own "spend [this] mana as though it were mana of any
 -- color" joined to the clauses speaking about its payment: the mana the filter
@@ -2604,11 +2607,13 @@ withSpending spending clauses = case spending of
              { SpendManaAsThough.which = which,
                SpendManaAsThough.asThough = Set.delete ManaType.Colorless everyManaType,
                SpendManaAsThough.only = False,
-               SpendManaAsThough.scope = SpendScope.EveryPayment
+               SpendManaAsThough.scope = SpendScope.EveryPayment,
+               SpendManaAsThough.manaCost = False
              }
          ]
   ManaSpending.AsProduced -> clauses
   ManaSpending.AnyType -> clauses
+  ManaSpending.AnyTypeOn _ rest -> maybe clauses (\which -> withSpending (ManaSpending.AnyColor which) clauses) rest
 
 -- The clauses speaking about the cost `subject` pays (Vizier of the Menagerie's
 -- creature spells, Tome of the Infinite's own) and the cast's own rider, out of
@@ -2737,12 +2742,40 @@ waysOf symbol = case symbol of
 -- {2/R}{G/P} the product alone would offer a 2-life way before a 0-life one.
 resolutions :: ManaSpending.ManaSpending -> ManaCost.ManaCost -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
 resolutions spending (ManaCost.MkManaCost symbols) =
-  let collect ways =
-        ( fmap (relax spending) (Maybe.mapMaybe (\(demand, _, _) -> demand) ways),
+  let relaxedWays relaxing symbol = fmap (\(demand, generic, life) -> (fmap relaxing demand, generic, life)) (waysOf symbol)
+      collect ways =
+        ( Maybe.mapMaybe (\(demand, _, _) -> demand) ways,
           sum (fmap (\(_, generic, _) -> generic) ways),
           sum (fmap (\(_, _, life) -> life) ways)
         )
-   in List.sortOn (\(_, _, life) -> life) (fmap collect (traverse waysOf symbols))
+   in List.sortOn (\(_, _, life) -> life) (fmap collect (Monad.zipWithM relaxedWays (symbolRelaxers spending symbols) symbols))
+
+-- CR 118.14 / 609.4b: how `spending` widens the demand of each symbol of a
+-- total cost. ManaSpending.AnyTypeOn widens only the symbols its mana cost
+-- accounts for, each claimed once: an identical symbol first, then one CR
+-- 601.2b's announcement made of it (`announcedFrom`), so North Star's {G} stays
+-- one symbol even where kicker adds a second {G}.
+--
+-- Implementation-defined: where a CR 601.2f reduction took a symbol the mana
+-- cost and an additional cost both state, the one left is the mana cost's.
+symbolRelaxers :: ManaSpending.ManaSpending -> [ManaSymbol.ManaSymbol] -> [Demand -> Demand]
+symbolRelaxers spending symbols = case spending of
+  ManaSpending.AnyTypeOn (ManaCost.MkManaCost owed) _ ->
+    let claim left symbol = case take 1 (Maybe.mapMaybe (\matches -> pick matches left) [(== symbol), \owing -> announcedFrom owing symbol]) of
+          rest : _ -> (rest, relax ManaSpending.AnyType)
+          [] -> (left, id)
+        pick matches left = (\i -> take i left <> drop (i + 1) left) <$> List.findIndex matches left
+     in snd (List.mapAccumL claim owed symbols)
+  _ -> fmap (const (relax spending)) symbols
+
+-- CR 601.2b / 107.4e / 107.4f: whether `announced` is one mana of a stated type
+-- that announcing `printed` made of it.
+announcedFrom :: ManaSymbol.ManaSymbol -> ManaSymbol.ManaSymbol -> Bool
+announcedFrom printed announced = case (printed, announced) of
+  (ManaSymbol.Phyrexian c, ManaSymbol.OfType t) -> t == ManaType.Colored c
+  (ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian l r), ManaSymbol.OfType t) -> t == ManaType.Colored l || t == ManaType.Colored r
+  (ManaSymbol.MonocoloredHybrid m, ManaSymbol.OfType t) -> t == m
+  _ -> False
 
 -- CR 601.2f: the total cost with X resolved -- each Variable symbol becomes
 -- Generic n, every other symbol unchanged, order preserved (ManaCost is a list,

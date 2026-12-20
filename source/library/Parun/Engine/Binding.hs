@@ -365,8 +365,10 @@ became = SlotName.MkSlotName (Text.pack "became")
 -- that reach it anyway -- Kithkin Brinefarer's "conjure a duplicate of that
 -- card", Volatile Rift's "it perpetually gets +X/+0" -- so the paper rule on
 -- `became` stands unchanged. Stamped by Parun.Engine.Event.Binding.eventBindings
--- for TriggerCondition.LeavesZone; reserved and not a target, `became`'s
--- posture.
+-- for TriggerCondition.LeavesZone, and for a ZoneChangeR rider by
+-- Parun.Engine.Resolve.Effect.runDamageRewriteEffect, whose replacement names
+-- the card itself (Firestorm Phoenix's "that card"); reserved and not a
+-- target, `became`'s posture.
 handArrival :: SlotName.SlotName
 handArrival = SlotName.MkSlotName (Text.pack "handArrival")
 
@@ -1403,8 +1405,9 @@ thisAbility = SlotName.MkSlotName (Text.pack "thisAbility")
 -- Parun.Engine.Cast.castProposed and Parun.Engine.Activate.activateAbility as the
 -- targets are recorded, and handed to a payability gate's aiming the same way
 -- (withAnnouncedTargets). Not stamped for a triggered ability, which has no CR
--- 601.2h payment for a cost to read it in. A damage recipient's qualifier is
--- framed with it too, from the source's deal-time targets
+-- 601.2h payment for a cost to read it in. A damage recipient's qualifier and
+-- a damage shield's described recipient are framed with it too, from the
+-- deal-time targets of the spell or ability dealing the damage
 -- (Parun.Engine.Filter.dealtTargetsContext).
 announcedTargets :: SlotName.SlotName
 announcedTargets = SlotName.MkSlotName (Text.pack "announcedTargets")

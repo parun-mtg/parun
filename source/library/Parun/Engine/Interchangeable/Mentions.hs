@@ -744,9 +744,9 @@ durationVisitors asking =
     }
 
 -- Parun.Engine.Children's traversal at Const: every child an effect holds,
--- each through its own walk. No effect constructor reads the history or
--- prevention itself; those reads sit in the children (a Quantity, an
--- ObjectRef, a keyword).
+-- each through its own walk, and the history an effect constructor reads
+-- itself (ChooseCastSpell's casts). Every other read of the history or
+-- prevention sits in a child (a Quantity, an ObjectRef, a keyword).
 effectNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> Effect.Effect card ability -> r
 effectNames asking onCard onAbility =
   Const.getConst
@@ -785,7 +785,8 @@ effectNames asking onCard onAbility =
           Children.onChosenPermanents = Const.Const . chosenPermanentsNames asking,
           -- A subtype or colour names no object and reads no history.
           Children.onSubtype = const (Const.Const mempty),
-          Children.onColor = const (Const.Const mempty)
+          Children.onColor = const (Const.Const mempty),
+          Children.onLooksBack = Const.Const . history asking
         }
 
 entryRestrictionNames :: (Monoid r) => Asking r -> EntryRestriction.EntryRestriction -> r
@@ -1103,7 +1104,7 @@ permanentCandidateNames asking x = case x of
 
 activationCriteriaNames :: (Monoid r) => Asking r -> ActivationCriteria.ActivationCriteria Keyword.Keyword -> r
 activationCriteriaNames asking x = case x of
-  ActivationCriteria.MkActivationCriteria grantedBy _whichKind _whichLoyalty _whichAbility -> foldMap (keywordDesignatorNames asking) grantedBy
+  ActivationCriteria.MkActivationCriteria grantedBy _whichKind _whichLoyalty _whichAbility _whichCost -> foldMap (keywordDesignatorNames asking) grantedBy
 
 playerEffectNames :: (Monoid r) => Asking r -> PlayerEffect.PlayerEffect -> r
 playerEffectNames asking =

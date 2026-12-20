@@ -23,6 +23,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.PerTarget as PerTarget
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 import qualified Parun.Types.TurnScope as TurnScope
@@ -43,7 +44,7 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
       s
       CostModifier.codec
       ( CostModifier.Type.MkCostModifier
-          (CostSubject.Activations (ActivationCriteria.MkActivationCriteria Nothing (Just AbilityKind.NonManaAbility) Nothing Nothing))
+          (CostSubject.Activations (ActivationCriteria.MkActivationCriteria Nothing (Just AbilityKind.NonManaAbility) Nothing Nothing ProhibitedCost.EveryCost))
           (Filter.HasCardType CardType.Creature)
           (Just Filter.IsSource)
           (Just (PerTarget.MkPerTarget (Filter.HasCardType CardType.Creature) Nothing))

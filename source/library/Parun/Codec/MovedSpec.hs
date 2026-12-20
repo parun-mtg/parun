@@ -19,6 +19,7 @@ import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
@@ -269,7 +270,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
                   { AbilityWasActivated.player = PlayerId.MkPlayerId 1,
                     AbilityWasActivated.ability = Just (ObjectId.MkObjectId 7),
                     AbilityWasActivated.source = ObjectId.MkObjectId 3,
-                    AbilityWasActivated.facts = AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility,
+                    AbilityWasActivated.facts = AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility (Set.singleton ProhibitedCost.EveryCost),
                     AbilityWasActivated.activationCost = Nothing
                   }
               ]
@@ -277,6 +278,6 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Battlefield\",\"to\":\"Exile\"},\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
-          <> ",\"otherArrivals\":[],\"whileActivating\":[{\"player\":1,\"ability\":7,\"source\":3,\"kind\":\"NonManaAbility\",\"loyalty\":\"NonLoyaltyAbility\"}]}"
+          <> ",\"otherArrivals\":[],\"whileActivating\":[{\"player\":1,\"ability\":7,\"source\":3,\"kind\":\"NonManaAbility\",\"loyalty\":\"NonLoyaltyAbility\",\"costs\":[\"EveryCost\"]}]}"
       )
   Spec.it s "has a schema" $ Common.assertHasSchema s Moved.codec

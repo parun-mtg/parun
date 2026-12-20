@@ -983,6 +983,8 @@ library
     Parun.Codec.EntryRiders
     Parun.Codec.EntryRidersSpec
     Parun.Codec.EntryRSpec
+    Parun.Codec.EntryRun
+    Parun.Codec.EntryRunSpec
     Parun.Codec.EntrySpec
     Parun.Codec.EntryTriggering
     Parun.Codec.EntryTriggeringSpec
@@ -2019,6 +2021,8 @@ library
     Parun.Codec.StepBeginsSpec
     Parun.Codec.StepEdge
     Parun.Codec.StepEdgeSpec
+    Parun.Codec.StepOccurrence
+    Parun.Codec.StepOccurrenceSpec
     Parun.Codec.StepOfControllerOf
     Parun.Codec.StepOfSeats
     Parun.Codec.StepOfSeatsSpec
@@ -3252,6 +3256,7 @@ library
     Parun.Types.EntryRestriction
     Parun.Types.EntryRewrite
     Parun.Types.EntryRiders
+    Parun.Types.EntryRun
     Parun.Types.EntryTriggering
     Parun.Types.EntryWindow
     Parun.Types.EntwineDecision
@@ -3873,6 +3878,7 @@ library
     Parun.Types.StepBegan
     Parun.Types.StepBegins
     Parun.Types.StepEdge
+    Parun.Types.StepOccurrence
     Parun.Types.StepOfControllerOf
     Parun.Types.StepOfSeats
     Parun.Types.StickerContent

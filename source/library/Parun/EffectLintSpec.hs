@@ -52,6 +52,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.PlayerEffect as PlayerEffect.Engine
 import qualified Parun.Engine.Projection as Projection
@@ -61,6 +62,7 @@ import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.FilterPositionLintSpec as FilterPositionLintSpec
 import qualified Parun.Json.Array as Array
+import qualified Parun.Json.Boolean as Boolean
 import qualified Parun.Json.Object as Object
 import qualified Parun.Json.Pair as Pair
 import qualified Parun.Json.String as String
@@ -105,6 +107,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
+import qualified Parun.Types.CastOffer as CastOffer.Type
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.ChangeCount as ChangeCount
@@ -229,6 +232,7 @@ import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -337,6 +341,8 @@ import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SetOwner as SetOwner
 import qualified Parun.Types.SetX as SetX
+import qualified Parun.Types.ShownCards as ShownCards
+import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SkipWindow as SkipWindow
@@ -346,6 +352,8 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpellTally as SpellTally
+import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
+import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.StepEdge as StepEdge
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -1615,6 +1623,18 @@ anyDamage =
       DamagePattern.boundRecipient = Nothing,
       DamagePattern.whatAmount = Nothing
     }
+
+-- A Shows grant's matching Filter, if any.
+shownMatching :: PlayerEffect.PlayerEffect -> Maybe (Filter.Type.Filter Keyword.Keyword)
+shownMatching effect = case effect of
+  PlayerEffect.Shows grant -> Shows.matching grant
+  _ -> Nothing
+
+-- A matching Filter on a grant over anything but a hand.
+showsOffends :: PlayerEffect.PlayerEffect -> Bool
+showsOffends effect = case effect of
+  PlayerEffect.Shows grant -> Maybe.isJust (Shows.matching grant) && Shows.cards grant /= ShownCards.Hand
+  _ -> False
 
 -- Every (scope, player effect) pair a card authors, on BOTH of the carriers
 -- Parun.Engine.PlayerEffect.applying folds together: the printed static ability
@@ -4654,6 +4674,22 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (any isAllBut scopes) "setup: Choose Your Champion stores an AllBut player effect"
     Spec.assertBool s (not (any allButOffends scopes)) "its one chosen player is accepted"
     Spec.assertBool s (any (allButOffends . plural) scopes) "and the same effect excepting every player its slot names is rejected"
+  -- Unprinted: a Shows grant narrowed by a Filter over anything but a hand,
+  -- which Parun.Engine.Visibility.revealedTop would read unnarrowed.
+  Spec.it s "no card narrows a shown top card or face-down creature by a Filter" $ do
+    ps <- S.allPrintings s corpus
+    let offends = any (showsOffends . snd) . cardPlayerScopes
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
+    Spec.assertEqWith s "only a hand grant carries a matching Filter" (fmap (S.nameOf . Printing.card) offenders) []
+    phoenix <- S.printingOf s registry "Firestorm Phoenix"
+    let effects = fmap snd (CardSpec.overFaces cardPlayerScopes (Printing.card phoenix))
+        narrowed = Maybe.isJust . shownMatching
+        retarget effect = case effect of
+          PlayerEffect.Shows grant -> PlayerEffect.Shows grant {Shows.cards = ShownCards.TopOfLibrary}
+          other -> other
+    Spec.assertBool s (any narrowed effects) "setup: Firestorm Phoenix stores a narrowed Shows grant"
+    Spec.assertBool s (not (any showsOffends effects)) "its hand grant is accepted"
+    Spec.assertBool s (any (showsOffends . retarget) effects) "and the same grant over the top of a library is rejected"
   -- The rejecting direction, proven against Spider-Punk rescoped rather than
   -- against a card file, exactly as the two cases above are.
   Spec.it s "the lint itself catches a narrowed unpreventable-damage carrier" $ do
@@ -5137,6 +5173,35 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (CardSpec.anyFace (untilUsedOffends . CardSpec.survey) (Printing.card berserker))) "the real Hardened Berserker is accepted"
     Spec.assertBool s ((untilUsedOffends . CardSpec.survey) (planted prohibition)) "a prohibition no cast uses up is rejected"
     Spec.assertBool s ((untilUsedOffends . CardSpec.survey) (planted pump)) "a continuous effect on an object is rejected"
+  -- Unprinted: a clause about a mana cost in any shape but North Star's. See
+  -- manaCostClauseOffends.
+  Spec.it s "no card writes a mana-cost clause North Star does not" $ do
+    let offenders = fmap fst (filter (any manaCostClauseOffends . snd) pool)
+    Spec.assertEqWith s "a mana-cost clause is every type over a cast spell's mana cost, on a one-shot row" (fmap (S.nameOf . Printing.card) offenders) []
+    star <- S.printingOf s registry "North Star"
+    let face = S.combinedFace star
+        exclusive effect = case effect of
+          Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration players (PlayerEffect.SpendManaAsThough clause)) ->
+            Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration players (PlayerEffect.SpendManaAsThough clause {SpendManaAsThough.only = True}))
+          other -> other
+        planted = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList (fmap exclusive (CardSpec.cardAuthoredEffects face)))}
+    Spec.assertBool s (not (manaCostClauseOffends (CardSpec.survey face))) "the real North Star is accepted"
+    Spec.assertBool s (manaCostClauseOffends (CardSpec.survey planted)) "its clause doctored to `only` is rejected"
+  -- Unprinted: a spending confined to a mana cost (ManaSpending.AnyTypeOn),
+  -- which only Parun.Engine.Cast makes, for one cast.
+  Spec.it s "no card writes a spending confined to a mana cost" $ do
+    let writes = (> 0) . keysHeld (Text.pack "AnyTypeOn") (const True) . CardSpec.surveyedEncoding
+    Spec.assertEqWith s "no card writes AnyTypeOn" (fmap (S.nameOf . Printing.card . fst) (filter (any writes . snd) pool)) []
+    tinybones <- S.printingOf s registry "Tinybones, the Pickpocket"
+    let face = S.combinedFace tinybones
+        offers = do
+          Effect.OfferCast o <- CardSpec.cardAuthoredEffects face
+          pure o
+        confine o = Effect.OfferCast o {OfferCast.offer = (OfferCast.offer o) {CastOffer.Type.spending = ManaSpending.AnyTypeOn (ManaCost.MkManaCost []) Nothing}}
+        planted effects = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList effects)}
+    Spec.assertBool s (not (null offers)) "Tinybones, the Pickpocket offers a cast"
+    Spec.assertBool s (not (writes (CardSpec.survey (planted (fmap Effect.OfferCast offers))))) "its offer is accepted"
+    Spec.assertBool s (writes (CardSpec.survey (planted (fmap confine offers)))) "its offer doctored to AnyTypeOn is rejected"
   -- CR 707.9b, swept over the pool. See ownPowerToughnessOffends.
   Spec.it s "CR 707.9b no card writes an own power and toughness on a copy with no earlier object" $ do
     ps <- S.allPrintings s corpus
@@ -5222,12 +5287,12 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       (fmap (fmap (tallyWindowOffends . CardSpec.survey) . scopePlantings . Scope.InHistory . EventShape.CardArrivedIn . CardArrivedIn.MkCardArrivedIn Zone.Battlefield Set.empty) [WhichTurn.ThisTurn, WhichTurn.ThisGame])
       [[False, False, False], [True, True, True]]
   -- CR 110.2a, swept over the pool. See putterOffends.
-  Spec.it s "CR 110.2a no card reads a putter outside an arrival look-back" $ do
+  Spec.it s "CR 110.2a no card reads a putter outside an entry rewrite or an arrival look-back" $ do
     let offenders = fmap fst (filter (any putterOffends . snd) pool)
     Spec.assertEqWith s "every putter is read off an arrival" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces: the holder over an arrival
   -- look-back and over the battlefield.
-  Spec.it s "the lint itself catches a putter outside an arrival look-back" $ do
+  Spec.it s "the lint itself catches a putter outside an entry rewrite or an arrival look-back" $ do
     let putter = Filter.Type.HeldByRecipient Holder.Putter
         arrivals = Scope.InHistory (EventShape.CardArrivedIn (CardArrivedIn.MkCardArrivedIn Zone.Battlefield Set.empty WhichTurn.ThisTurn))
         battlefield = Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))
@@ -5468,10 +5533,12 @@ tallyWindowOffends card =
         _ -> False
    in quantityOffends card || writesScope arrivalOffends card
 
--- Unprinted: Holder.Putter read anywhere but in an arrival look-back's count,
--- the one place Count.snapshotView fills it (MTGJSON AtomicCards, 2026-12-20,
--- `put a (nontoken )?permanent onto`: Arboria alone). Read off the encoding:
--- a Count whose scope is CardArrivedIn is skipped whole.
+-- Unprinted: Holder.Putter read anywhere but an entry rewrite (Land
+-- Equilibrium), during whose entry loop Scratch.enteringPutters holds it, or
+-- an arrival look-back's count, where Count.snapshotView fills it (MTGJSON
+-- AtomicCards, 2026-12-20, `put a (nontoken )?permanent onto`: Arboria
+-- alone). Read off the encoding: an EntryR, and a Count whose scope is
+-- CardArrivedIn, is skipped whole.
 putterOffends :: CardSpec.Surveyed -> Bool
 putterOffends card =
   let field name value = case value of
@@ -5485,7 +5552,7 @@ putterOffends card =
         Just scope -> tagOf scope == Just (Text.pack "InHistory") && (payloadOf scope >>= tagOf) == Just (Text.pack "CardArrivedIn")
         Nothing -> False
       sweep value = case value of
-        Value.Object o -> not (arrivalCount value) && any (sweep . Pair.value) (Object.unwrap o)
+        Value.Object o -> not (arrivalCount value || tagOf value == Just (Text.pack "EntryR")) && any (sweep . Pair.value) (Object.unwrap o)
         Value.Array a -> any sweep (Array.unwrap a)
         Value.String (String.MkString t) -> t == Text.pack "Putter"
         Value.Null _ -> False
@@ -5685,15 +5752,45 @@ ownPowerToughnessOffends card =
    in any offends (CardSpec.cardAuthoredEffects card)
 
 -- CR 611.2a: Duration.UntilUsed arms Expiry.WhenUsed, which only
--- Parun.Engine.PlayerEffect.spentByCast, spentByLandPlay and
--- adaptIgnoringCounters end early, and only on a stored player effect
--- PlayerEffect.castUse or adaptUse answers for, and a delayed
+-- Parun.Engine.PlayerEffect.spentByCast, manaCostGrants' caller,
+-- spentByLandPlay and adaptIgnoringCounters end early, and only on a stored
+-- player effect PlayerEffect.castUse, manaCostUse or adaptUse answers for, and
+-- a delayed
 -- trigger's firing (CR 603.7b, Parun.Engine.Expiry.firesOnce). Anywhere else it
 -- would last until cleanup, so it offends. Counted against the ENCODED face for
 -- jsonAtoms' reason: a carrier cardAuthoredEffects misses is an offence rather
 -- than a blind spot.
 untilUsedOffends :: CardSpec.Surveyed -> Bool
 untilUsedOffends card = CardSpec.surveyedAtoms (Text.pack "UntilUsed") card /= spendableUntilUseds (CardSpec.surveyedFace card)
+
+-- Unprinted: a SpendManaAsThough clause about a mana cost
+-- (SpendManaAsThough.manaCost) in any shape but North Star's: every mana as
+-- every type (Parun.Engine.Cast applies it as ManaSpending.AnyTypeOn, which
+-- reads neither field), never `only`, about casting a spell, and on a one-shot
+-- player effect binding no slot (Parun.Engine.PlayerEffect.manaCostGrants
+-- reads no other). Counted against the encoding, so a carrier
+-- cardAuthoredEffects misses offends.
+manaCostClauseOffends :: CardSpec.Surveyed -> Bool
+manaCostClauseOffends card =
+  let northStar effect = case effect of
+        Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed Nothing) _ (PlayerEffect.SpendManaAsThough clause)) ->
+          SpendManaAsThough.manaCost clause
+            && SpendManaAsThough.which clause == ManaFilter.Any
+            && SpendManaAsThough.asThough clause == Mana.everyManaType
+            && not (SpendManaAsThough.only clause)
+            && case SpendManaAsThough.scope clause of
+              SpendScope.Casting _ -> True
+              _ -> False
+        _ -> False
+   in keysHeld (Text.pack "manaCost") (== Value.Boolean (Boolean.MkBoolean True)) (CardSpec.surveyedEncoding card) /= length (filter northStar (CardSpec.cardAuthoredEffects (CardSpec.surveyedFace card)))
+
+-- How many objects in an encoding hold `key` at a value `holds` accepts: an
+-- externally tagged arm's tag, or a field.
+keysHeld :: Text.Text -> (Value.Value -> Bool) -> Value.Value -> Int
+keysHeld key holds value = case value of
+  Value.Object o -> length (filter (\pair -> String.unwrap (Pair.name pair) == key && holds (Pair.value pair)) (Object.unwrap o)) + sum (fmap (keysHeld key holds . Pair.value) (Object.unwrap o))
+  Value.Array a -> sum (fmap (keysHeld key holds) (Array.unwrap a))
+  _ -> 0
 
 -- How many UntilUsed durations this face writes where a cast, a land play, an
 -- adapt or a delayed trigger's firing uses them up.
@@ -5702,6 +5799,8 @@ spendableUntilUseds card =
   let spendable effect = case effect of
         Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed used) _ playerEffect) ->
           Maybe.isJust (PlayerEffect.Engine.castUse playerEffect)
+            -- A cast its caster chooses to use it on binds no "that spell".
+            || (Maybe.isNothing used && Maybe.isJust (PlayerEffect.Engine.manaCostUse playerEffect))
             -- An adapt binds no "that spell" (Parun.Engine.Cast.bindUser).
             || (Maybe.isNothing used && Maybe.isJust (PlayerEffect.Engine.adaptUse playerEffect))
         -- A delayed trigger binds its own "that spell" off the event it

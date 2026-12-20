@@ -38,6 +38,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -219,8 +220,7 @@ namedUncut given gs ref =
         Holder.Protector -> \oid -> Monad.join (Game.liveOrLastKnown Object.protector LastKnown.protector oid gs)
         -- CR 406.3 / 607.2a: off the card in exile; a departed one was exiled by nobody.
         Holder.Exiler -> \oid -> Object.exiledBy =<< Game.lookupObject oid gs
-        -- An arrival's, read off no object (Holder.Putter).
-        Holder.Putter -> const Nothing
+        Holder.Putter -> \oid -> Map.lookup oid (Scratch.enteringPutters (GameState.scratch gs))
       -- CR 303.4b: the object a slot names, or what it is attached to.
       hopped hop = case hop of
         Hop.Itself -> Just

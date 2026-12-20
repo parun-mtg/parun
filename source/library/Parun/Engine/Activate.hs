@@ -24,7 +24,6 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Fragmented as Fragmented
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
-import qualified Parun.Engine.Loyalty as Loyalty
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
@@ -461,7 +460,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- than this one -- and that is CR 601.2b's own order: the halves are
           -- announced before the targets exist. Both are gathered again below,
           -- once they do.
-          let gathered = Cost.activationAdjustments Set.empty stamp (ActivatedAbility.name ability) AbilityKind.NonManaAbility (Loyalty.loyaltyKindOf (ActivatedAbility.cost ability)) pid srcId gs
+          let gathered = Cost.activationAdjustments Set.empty (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) pid srcId gs
           -- The Phyrexian life record is DISCARDED here: CR 702.150a reads what
           -- the player who CAST a spell announced, and no rule asks the same of
           -- an activation cost.
@@ -538,7 +537,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   -- to an activation, so the ones the announcement above measured are
                   -- the ones charged below.
                   let aimedAt = Set.unions (fmap Activatable.recipientObjects (Map.elems chosen))
-                      targeted = Cost.activationAdjustments aimedAt stamp (ActivatedAbility.name ability) AbilityKind.NonManaAbility (Loyalty.loyaltyKindOf (ActivatedAbility.cost ability)) pid srcId gs
+                      targeted = Cost.activationAdjustments aimedAt (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) pid srcId gs
                   adjustments <- Cost.announceReductions pid srcId gs announcedCost targeted
                   -- Cast.castProposed's lock of a computed amount, one road over.
                   boundGs <- State.get

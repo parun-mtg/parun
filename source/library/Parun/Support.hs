@@ -2040,7 +2040,7 @@ stubView table oid =
                 Filter.landPlayedBy = Nothing,
                 Filter.protector = Nothing,
                 Filter.exiledBy = Nothing,
-                Filter.putBy = Nothing,
+                Filter.putter = Nothing,
                 -- CR 115.1: the stub is of a permanent, which targets nothing.
                 Filter.targets = Set.empty,
                 Filter.targetViews = Map.empty,

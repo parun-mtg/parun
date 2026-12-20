@@ -1033,7 +1033,7 @@ snapshotView viewOf context gs shape event = case event of
         then
           let current = Maybe.fromMaybe (departedView viewOf gs zc snapshot) (orLastKnown viewOf gs (ZoneChange.object zc))
               entered = maybe (asArrived gs (ZoneChange.object zc) current) (\arrived -> asSnapshotted gs arrived current) arrivedAs
-           in Just entered {Filter.faceDown = ZoneChange.to zc == Zone.Battlefield && not seenArriving, Filter.putBy = putter}
+           in Just entered {Filter.faceDown = ZoneChange.to zc == Zone.Battlefield && not seenArriving, Filter.putter = putter}
         else Nothing
     EventShape.SpellCast _ -> Nothing
     EventShape.AttackerDeclared _ -> Nothing
@@ -1395,7 +1395,7 @@ snapshotView viewOf context gs shape event = case event of
           let viewed = case orLastKnown viewOf gs (ZoneChange.object zc) of
                 Just view -> Just view
                 Nothing -> fmap (lastKnownView viewOf (ZoneChange.departed zc) gs) (Map.lookup (ZoneChange.departed zc) (Snapshots.lastKnown (GameState.snapshots gs)))
-           in fmap (\view -> view {Filter.putBy = Game.putterOf (ZoneChange.object zc) gs}) viewed
+           in fmap (\view -> view {Filter.putter = Game.putterOf (ZoneChange.object zc) gs}) viewed
         else Nothing
     EventShape.MovedBetween {} -> Nothing
     EventShape.MovedFrom {} -> Nothing
@@ -1651,7 +1651,7 @@ lastKnownView peers oid gs lastKnown =
           -- CR 310.9e / 608.2h: who protected it as it left.
           Filter.protector = LastKnown.protector lastKnown,
           Filter.exiledBy = Nothing,
-          Filter.putBy = Nothing,
+          Filter.putter = Nothing,
           Filter.paidCosts = LastKnown.paidCosts lastKnown,
           Filter.castUsing = LastKnown.castUsing lastKnown,
           Filter.enteredUsing = LastKnown.enteredUsing lastKnown,
@@ -2140,7 +2140,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.landPlayedBy = Nothing,
       Filter.protector = Nothing,
       Filter.exiledBy = Nothing,
-      Filter.putBy = Nothing,
+      Filter.putter = Nothing,
       -- CR 115.1: a snapshot is of an object that has left the stack or never
       -- was on it, and records no announcement -- `zone` above's reason.
       Filter.targets = Set.empty,

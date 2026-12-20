@@ -46,7 +46,9 @@ data ZoneChangeR effect = MkZoneChangeR
     -- black Zombie creature token". The moved object is bound under
     -- Parun.Engine.Binding.departedPermanent as it last existed (CR 608.2h),
     -- and what it arrived as in a public zone under Binding.became (CR 400.7):
-    -- Ravenloft Adventurer's "exile it and put a hit counter on it".
+    -- Ravenloft Adventurer's "exile it and put a hit counter on it". What it
+    -- arrived as in a hand is under Binding.handArrival: Firestorm Phoenix's
+    -- "that card".
     riders :: Seq.Seq effect
   }
   deriving (Eq, Ord, Show)

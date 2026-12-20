@@ -419,7 +419,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
         let recorded = Combat.blockersOf attacker gs
             allToAttacked :: [DamageEvent.DamageEvent]
             allToAttacked =
-              fmap (\recipient -> Event.damageEvent gs DamageKind.Combat attacker recipient power) (Maybe.maybeToList attacked)
+              fmap (\recipient -> Event.damageEvent gs DamageKind.Combat Nothing attacker recipient power) (Maybe.maybeToList attacked)
             -- With no blocker left to gate, everything the creature assigns goes
             -- to what it is attacking -- except under CR 702.19c, where the
             -- attacked planeswalker's controller stands behind it and the split is
@@ -474,7 +474,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
             toCreature pid = do
               chosen <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who attacker pool Seq.empty Nothing) pid defendingCreatures
               case chosen of
-                Just creature -> pure (Nothing, Right [Event.damageEvent gs DamageKind.Combat attacker (Recipient.ToCreature creature) power], Map.empty)
+                Just creature -> pure (Nothing, Right [Event.damageEvent gs DamageKind.Combat Nothing attacker (Recipient.ToCreature creature) power], Map.empty)
                 Nothing -> toDefender
             -- Lone Wolf: all of it to what it is attacking, or nothing when it
             -- attacks nothing (CR 510.1b), never split with its blockers (the
@@ -524,7 +524,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
             -- single trample blocker WITH excess falls to the prompt arm.
             [blocker]
               | not trample || (not contested && power <= lethalFrom gs attacker blocker) ->
-                  pure (Nothing, Right [Event.damageEvent gs DamageKind.Combat attacker (Recipient.ToCreature blocker) power], Map.empty)
+                  pure (Nothing, Right [Event.damageEvent gs DamageKind.Combat Nothing attacker (Recipient.ToCreature blocker) power], Map.empty)
             blockers -> case Projection.controllerOf attacker gs of
               Nothing -> pure (Nothing, Right [], Map.empty)
               -- CR 702.19b: the attacker's controller chooses how to assign the
@@ -624,7 +624,7 @@ blockerAssignment gs (blocker, attackers) = case Projection.combatDamageAmountOf
         let power = Integer.toNaturalSaturating p
          in case filter (\attacker -> onBattlefield attacker gs) (Set.toList attackers) of
               [] -> pure (Nothing, Right [], Map.empty)
-              [attacker] -> pure (Nothing, Right [Event.damageEvent gs DamageKind.Combat blocker (Recipient.ToCreature attacker) power], Map.empty)
+              [attacker] -> pure (Nothing, Right [Event.damageEvent gs DamageKind.Combat Nothing blocker (Recipient.ToCreature attacker) power], Map.empty)
               blocked -> case Projection.controllerOf blocker gs of
                 Nothing -> pure (Nothing, Right [], Map.empty)
                 -- Every threshold is 0: CR 510.1d's division is unconstrained,
@@ -664,7 +664,7 @@ divideAssignment gs announced source power chooser entries = do
       -- planeswalker's or battle's tier bar; a player's 0).
       hint = Map.mapWithKey (\recipient threshold -> case recipient of Recipient.ToCreature c -> lethalFrom gs source c; _ -> threshold) thresholds
   chosen <- Game.choose (Prompt.AssignCombatDamage (Decide.deciderFor chooser gs) chooser source thresholds (paidBy announced thresholds) hint power)
-  let toEvent (recipient, n) = Event.damageEvent gs DamageKind.Combat source recipient n
+  let toEvent (recipient, n) = Event.damageEvent gs DamageKind.Combat Nothing source recipient n
   pure
     ( Just chooser,
       if wellFormedAssignment thresholds power chosen
@@ -1073,7 +1073,8 @@ splitExcess gs event =
     player <- Projection.controllerOf oid gs
     pure $
       (if bar > 0 then [event {DamageEvent.amount = bar}] else [])
-        <> [Event.damageEvent gs (DamageEvent.kind event) (DamageEvent.source event) (Recipient.ToPlayer player) excess]
+        -- The same instruction deals it, so the same cause's targets.
+        <> [(Event.damageEvent gs (DamageEvent.kind event) Nothing (DamageEvent.source event) (Recipient.ToPlayer player) excess) {DamageEvent.dealtByTargets = DamageEvent.dealtByTargets event}]
 
 -- CR 120.10: how much excess damage an instruction dealt its own recipients, from
 -- what it settled (CR 120.4b), so prevention shrinks it and a replacement grows it,

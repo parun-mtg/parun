@@ -112,6 +112,7 @@ import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.RevealCause as RevealCause
@@ -389,8 +390,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated (PlayerId.MkPlayerId 1) (Just (ObjectId.MkObjectId 8)) (ObjectId.MkObjectId 7) (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.LoyaltyAbility) Nothing))
-      " {\"type\":\"AbilityActivated\",\"value\":{\"player\":1,\"ability\":8,\"source\":7,\"kind\":\"NonManaAbility\",\"loyalty\":\"LoyaltyAbility\"}} "
+      (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated (PlayerId.MkPlayerId 1) (Just (ObjectId.MkObjectId 8)) (ObjectId.MkObjectId 7) (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.LoyaltyAbility (Set.singleton ProhibitedCost.EveryCost)) Nothing))
+      " {\"type\":\"AbilityActivated\",\"value\":{\"player\":1,\"ability\":8,\"source\":7,\"kind\":\"NonManaAbility\",\"loyalty\":\"LoyaltyAbility\",\"costs\":[\"EveryCost\"]}} "
   Spec.it s "LifeLost" $
     Common.assertCodec
       s

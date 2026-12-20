@@ -125,6 +125,7 @@ import qualified Parun.Codec.StatusSpec
 import qualified Parun.Codec.StepBeganSpec
 import qualified Parun.Codec.StepBeginsSpec
 import qualified Parun.Codec.StepEdgeSpec
+import qualified Parun.Codec.StepOccurrenceSpec
 import qualified Parun.Codec.StepOfSeatsSpec
 import qualified Parun.Codec.StickerKindSpec
 import qualified Parun.Codec.StickerSheetSpec
@@ -260,6 +261,7 @@ spec s = do
   Parun.Codec.StepBeganSpec.spec s
   Parun.Codec.StepBeginsSpec.spec s
   Parun.Codec.StepEdgeSpec.spec s
+  Parun.Codec.StepOccurrenceSpec.spec s
   Parun.Codec.StepOfSeatsSpec.spec s
   Parun.Codec.StickerKindSpec.spec s
   Parun.Codec.StickerSheetSpec.spec s

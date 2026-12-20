@@ -121,7 +121,6 @@ import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
-import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -151,6 +150,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PlotFromZone as PlotFromZone
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
@@ -2607,7 +2607,7 @@ nthCast pid source criterion aimedAt oid gs (TurnOrdinal.MkTurnOrdinal scope n) 
 alternativeActivationCosts :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Keyword.Type.Keyword -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 alternativeActivationCosts effects pid srcId stamp gs =
   let admitted (source, AlternativeKeywordCost.MkAlternativeKeywordCost granted criterion onlyFirst amount) =
-        if maybe True (nthActivation pid source criterion ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Just granted, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing} Nothing gs . firstOf) onlyFirst
+        if maybe True (nthActivation pid source criterion ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Just granted, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost} Nothing gs . firstOf) onlyFirst
           then Just amount
           else Nothing
    in Maybe.mapMaybe admitted (alternativeKeywordRows effects pid srcId stamp gs)
@@ -2648,12 +2648,12 @@ alternativeKeywordRows effects pid srcId stamp gs =
 --
 -- The criterion is matched against `srcId`, the ability's SOURCE PERMANENT
 -- (Heartstone's "activated abilities of creatures"), projected rather than
--- printed (an animated Vehicle's abilities are a creature's). `stamp`, `named`,
--- `kind` and `loyalty` are the facts about the ABILITY that
--- Parun.Types.ActivationCriteria asks: its rule-702 keyword (Fluctuator's
--- "cycling abilities"), its name (Sanctum of Tranquil Light's "this ability"),
--- CR 605.1a's classification (Zirda's "that aren't mana abilities") and CR
--- 606.2's (Carth the Lion's "loyalty abilities"). The caller answers them, because only the
+-- printed (an animated Vehicle's abilities are a creature's). `facts` are the
+-- facts about the ABILITY that Parun.Types.ActivationCriteria asks: its
+-- rule-702 keyword (Fluctuator's "cycling abilities"), its name (Sanctum of
+-- Tranquil Light's "this ability"), CR 605.1a's classification (Zirda's "that
+-- aren't mana abilities"), CR 606.2's (Carth the Lion's "loyalty abilities")
+-- and CR 107.5's tap symbol. The caller answers them, because only the
 -- caller has the ability -- Parun.Engine.Cost.manaActivationAdjustmentsGiven is
 -- the mana window and says so. Each is compared and never inspected further: a
 -- rulebook citation or classification, never what the ability does.
@@ -2664,8 +2664,8 @@ alternativeKeywordRows effects pid srcId stamp gs =
 -- Parun.Engine.Activate.activateAbility, which gathers once before the targets
 -- exist and again after -- and a caller that has to MEASURE the cost before
 -- that moment searches the aimings (Parun.Engine.Activatable.aimingSomewhere).
-activationCostAdjustments :: Set.Set ObjectId.ObjectId -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> AbilityKind.AbilityKind -> LoyaltyKind.LoyaltyKind -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
-activationCostAdjustments targets stamp named kind loyalty pid srcId gs = activationCostAdjustmentsGiven (applying pid gs) pid targets stamp named kind loyalty srcId gs
+activationCostAdjustments :: Set.Set ObjectId.ObjectId -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+activationCostAdjustments targets facts pid srcId gs = activationCostAdjustmentsGiven (applying pid gs) pid targets facts srcId gs
 
 -- The same gather given the effect list the CALLER has already taken, which is
 -- the half a per-permanent loop wants: `applying` is a walk of everything in
@@ -2682,8 +2682,8 @@ activationCostAdjustments targets stamp named kind loyalty pid srcId gs = activa
 -- The rows arrive PAIRED WITH THEIR SOURCE and not stripped to bare effects,
 -- because CR 303.4b's "enchanted" is a fact about the row's own permanent: the
 -- criterion is matched through matchesObjectFrom, which needs it.
-activationCostAdjustmentsGiven :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> Set.Set ObjectId.ObjectId -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> AbilityKind.AbilityKind -> LoyaltyKind.LoyaltyKind -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
-activationCostAdjustmentsGiven effects pid targets stamp named kind loyalty srcId gs =
+activationCostAdjustmentsGiven :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> Set.Set ObjectId.ObjectId -> AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+activationCostAdjustmentsGiven effects pid targets facts srcId gs =
   let -- CR 601.2c's chosen targets: Dwarven Mauler's "equip abilities you
       -- activate THAT TARGET THIS CREATURE", Kopala's "that target a Merfolk you
       -- control". False on an empty set -- an ability that targets nothing is
@@ -2700,7 +2700,7 @@ activationCostAdjustmentsGiven effects pid targets stamp named kind loyalty srcI
         CostSubject.Activations criteria ->
           let criterion = CostModifier.matching modifier
            in matchesObjectFrom source criterion srcId gs
-                && Filter.abilityMeets criteria (AbilityFacts.MkAbilityFacts stamp named kind loyalty)
+                && Filter.abilityMeets criteria facts
                 && maybe True (nthActivation pid source criterion criteria (CostModifier.whichTargets modifier) gs) (CostModifier.onlyNth modifier)
         -- Thalia and Sapphire Medallion, turned away by the SUBJECT and not by
         -- their Filters, which is what keeps a noncreature permanent's activated
@@ -2724,7 +2724,7 @@ activationCostAdjustmentsGiven effects pid targets stamp named kind loyalty srcI
       -- reduces by the mana cost it copied (CR 707.2); CR 107.3g's {X} is 0.
       -- data/scenarios/activate/cr-702-193a-whole-card-hulk-powers-up-once-for-3-and-is-refused-the-second-time.json proves it.
       ruleReduction
-        | any Keyword.reducesByManaCostOnEntry stamp && matchesObjectFrom (liveSource (Just srcId)) (Filter.Type.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}) srcId gs =
+        | any Keyword.reducesByManaCostOnEntry (AbilityFacts.keyword facts) && matchesObjectFrom (liveSource (Just srcId)) (Filter.Type.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}) srcId gs =
             fmap (\manaCost -> AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing) (Maybe.maybeToList (PC.manaCost (Projection.project srcId gs)))
         | otherwise = []
    in gathered {CostAdjustments.reductions = ruleReduction <> CostAdjustments.reductions gathered}
@@ -4670,10 +4670,11 @@ drawReveals pid nth gs =
    in Maybe.mapMaybe rowOf (applying pid gs)
 
 -- CR 401.5 / 400.2 / 708.5: the grants showing this player's hidden cards,
--- each naming whom it shows them to, beside its row's controller (CR 109.5).
--- Read by Parun.Engine.Visibility's shownTo and revealedTop, over printedRows
--- taken of this same `gs`.
-shownGrantsGiven :: [PrintedRow] -> PlayerId.PlayerId -> GameState.GameState -> [(Maybe PlayerId.PlayerId, Shows.Shows)]
+-- each naming whom it shows them to, beside its row (CR 109.5's controller,
+-- and the frame its `matching` Filter is read in). Read by
+-- Parun.Engine.Visibility's shownTo and revealedTop, over printedRows taken of
+-- this same `gs`.
+shownGrantsGiven :: [PrintedRow] -> PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, Shows.Shows)]
 shownGrantsGiven printed pid gs =
   let grantOf effect = case effect of
         PlayerEffect.CantCastSpells -> Nothing
@@ -4742,7 +4743,7 @@ shownGrantsGiven printed pid gs =
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
         PlayerEffect.Shows grant -> Just grant
-   in Maybe.mapMaybe (\(source, effect) -> (,) (RowSource.controller source) <$> grantOf effect) (applyingGiven printed pid gs)
+   in Maybe.mapMaybe (\(source, effect) -> (,) source <$> grantOf effect) (applyingGiven printed pid gs)
 
 -- CR 402.2: a player's maximum hand size, normally seven cards. NOT CR 103.5's
 -- starting hand size, which is a different seven (Mulligan.openingHand) that
@@ -5411,7 +5412,11 @@ precludes outcome pid gs =
 spendManaAsThoughRows :: PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, SpendManaAsThough.SpendManaAsThough)]
 spendManaAsThoughRows pid gs =
   let spends effect = case effect of
-        PlayerEffect.SpendManaAsThough clause -> Just clause
+        -- A mana-cost clause speaks about a cost's demands, not a supply
+        -- (SpendManaAsThough.manaCost): manaCostGrants reads it.
+        PlayerEffect.SpendManaAsThough clause
+          | SpendManaAsThough.manaCost clause -> Nothing
+          | otherwise -> Just clause
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
@@ -5531,7 +5536,7 @@ spendManaAsThoughCasting here pid oid gs =
           Monad.guard (namesSpell (contextFor (Just pid) source gs) clause)
           pure clause
       )
-        <> filter (namesSpell (Filter.contextIn gs (Just pid) Nothing)) (PC.grantedSpendManaAsThough here)
+        <> filter (\clause -> not (SpendManaAsThough.manaCost clause) && namesSpell (Filter.contextIn gs (Just pid) Nothing) clause) (PC.grantedSpendManaAsThough here)
 
 -- CR 609.4b / 602.2b: the clauses among `rows` (spendManaAsThoughRows' own
 -- answer) naming an activation of an ability of `oid` lent by `lender`
@@ -6355,6 +6360,25 @@ rollModifiers pid gs =
 spentByCast :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ActivePlayerEffect.ActivePlayerEffect]
 spentByCast = spentGrants castUse
 
+-- CR 611.2a / 609.4b: the one-shot rows letting `pid` spend mana as though it
+-- were mana of any type on the mana cost of `oid` (North Star), which the
+-- caster may use up on this spell or keep (manaCostUse).
+manaCostGrants :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ActivePlayerEffect.ActivePlayerEffect]
+manaCostGrants = spentGrants manaCostUse
+
+-- CR 611.2a: the criterion naming the spells a one-shot row on this axis may
+-- be used up by, at its controller's choice as the spell is cast, rather than
+-- by the next one cast (castUse): North Star's "for one spell this turn, you
+-- may spend mana as though it were mana of any type to pay that spell's mana
+-- cost". Nothing on every other axis. Parun.EffectLintSpec reads it too.
+manaCostUse :: PlayerEffect.PlayerEffect -> Maybe (Filter.Type.Filter Keyword.Type.Keyword)
+manaCostUse effect = case effect of
+  PlayerEffect.SpendManaAsThough clause
+    | SpendManaAsThough.manaCost clause,
+      SpendScope.Casting spell <- SpendManaAsThough.scope clause ->
+        Just spell
+  _ -> Nothing
+
 -- CR 611.2a: the criterion naming the spells whose CAST uses up a one-shot row
 -- on this effect's axis, or Nothing where no cast does: castFlashGrant's axis,
 -- CR 601.2f's spell-cost modifier (Hardened Berserker's "the next spell you
@@ -6364,8 +6388,8 @@ spentByCast = spentGrants castUse
 -- likewise whichever cost that spell is cast for, and PlayerEffect.NextSpell,
 -- which is nothing but this axis. The fallthrough is to
 -- castFlashGrant, whose own is exhaustive. Parun.EffectLintSpec reads it too: a
--- card may write Duration.UntilUsed on a player effect only on an axis this
--- answers for.
+-- card may write Duration.UntilUsed on a player effect only on an axis this,
+-- manaCostUse or adaptUse answers for.
 -- data/scenarios/expiry's "the Berserker's {1} off is used up by the first
 -- spell" is the proof.
 castUse :: PlayerEffect.PlayerEffect -> Maybe (Filter.Type.Filter Keyword.Type.Keyword)
