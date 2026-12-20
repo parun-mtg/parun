@@ -22,6 +22,7 @@ import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Combat as Combat
+import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Daytime as Daytime
 import qualified Parun.Engine.Decide as Decide
@@ -70,6 +71,7 @@ import qualified Parun.Types.ActiveLaterPayment as ActiveLaterPayment
 import qualified Parun.Types.ActiveObjectProhibition as ActiveObjectProhibition
 import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
+import qualified Parun.Types.ActiveRuleWaiver as ActiveRuleWaiver
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.AimedAt as AimedAt
@@ -202,6 +204,7 @@ import qualified Parun.Types.TokenCopy as TokenCopy
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.Uses as Uses
+import qualified Parun.Types.WaiveRule as WaiveRule
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
@@ -2060,6 +2063,28 @@ forbidBeingBlocked resolving source controller legal (ForbidBeingBlocked.MkForbi
                 ActiveEvasion.blockers = Common.storedClass legal resolving controller source gs barred
               }
        in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.evasions = stored : StoredEffects.evasions (GameState.stored gs1)}}
+
+waiveRule :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> WaiveRule.WaiveRule -> Game.Type.Game ()
+waiveRule resolving source controller legal (WaiveRule.MkWaiveRule duration f waives while) =
+  -- CR 611.2c: ONE row for the class, forbidBeingBlocked's posture and for its
+  -- reasons; the gate's slots baked now (Expiry.While's move). Read at
+  -- Parun.Engine.RulePermission.granted, never by a projection.
+  State.modify' $ \gs -> case Expiry.arm (Just resolving) legal controller source duration gs of
+    -- CR 611.2b: the duration never started, so nothing is stored.
+    Nothing -> gs
+    Just expiry ->
+      let (ts, gs1) = Game.freshTimestamp gs
+          stored =
+            ActiveRuleWaiver.MkActiveRuleWaiver
+              { ActiveRuleWaiver.source = source,
+                ActiveRuleWaiver.controller = controller,
+                ActiveRuleWaiver.timestamp = ts,
+                ActiveRuleWaiver.expiry = expiry,
+                ActiveRuleWaiver.affected = Common.liveClass legal resolving controller source gs f,
+                ActiveRuleWaiver.waives = waives,
+                ActiveRuleWaiver.while = Condition.bakeBound legal <$> while
+              }
+       in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.ruleWaivers = stored : StoredEffects.ruleWaivers (GameState.stored gs1)}}
 
 requireAttack :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RequireAttack.RequireAttack -> Game.Type.Game ()
 requireAttack resolving source controller legal (RequireAttack.MkRequireAttack duration attackerRef defenderRef) =

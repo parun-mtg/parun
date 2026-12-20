@@ -32,6 +32,7 @@ import qualified Parun.Codec.ActiveLaterPaymentSpec
 import qualified Parun.Codec.ActiveObjectProhibitionSpec
 import qualified Parun.Codec.ActivePlayerEffectSpec
 import qualified Parun.Codec.ActiveReplacementSpec
+import qualified Parun.Codec.ActiveRuleWaiverSpec
 import qualified Parun.Codec.ActorSpec
 import qualified Parun.Codec.AffectPlayersSpec
 import qualified Parun.Codec.AffectedPlayersSpec
@@ -156,6 +157,7 @@ spec s = do
   Parun.Codec.ActiveObjectProhibitionSpec.spec s
   Parun.Codec.ActivePlayerEffectSpec.spec s
   Parun.Codec.ActiveReplacementSpec.spec s
+  Parun.Codec.ActiveRuleWaiverSpec.spec s
   Parun.Codec.AffectedPlayersSpec.spec s
   Parun.Codec.AffectedSpec.spec s
   Parun.Codec.AffectedUnlessSpec.spec s

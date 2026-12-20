@@ -781,6 +781,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.Prohibit payload -> Objects.prohibit resolving source controller legal payload
   Effect.ForbidAttack payload -> Objects.forbidAttack resolving source controller legal payload
   Effect.ForbidBeingBlocked payload -> Objects.forbidBeingBlocked resolving source controller legal payload
+  Effect.WaiveRule payload -> Objects.waiveRule resolving source controller legal payload
   Effect.RequireAttack payload -> Objects.requireAttack resolving source controller legal payload
   Effect.CreateEmblem payload -> Objects.createEmblem resolving source controller legal payload
   Effect.BecomeMonarch payload -> Objects.becomeMonarch resolving source controller legal payload

@@ -52,6 +52,7 @@ import qualified Parun.Types.ActiveLaterPayment as ActiveLaterPayment
 import qualified Parun.Types.ActiveObjectProhibition as ActiveObjectProhibition
 import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
+import qualified Parun.Types.ActiveRuleWaiver as ActiveRuleWaiver
 import qualified Parun.Types.AfterObjectTurn as AfterObjectTurn
 import qualified Parun.Types.AfterTurn as AfterTurn
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -1022,6 +1023,7 @@ rowExpiry edit kind row = case kind of
   StoredKind.ObjectProhibition -> withExpiry edit ActiveObjectProhibition.source ActiveObjectProhibition.expiry (\x e -> x {ActiveObjectProhibition.expiry = e}) row
   StoredKind.AttackProhibition -> withExpiry edit ActiveAttackProhibition.source ActiveAttackProhibition.expiry (\x e -> x {ActiveAttackProhibition.expiry = e}) row
   StoredKind.Evasion -> withExpiry edit ActiveEvasion.source ActiveEvasion.expiry (\x e -> x {ActiveEvasion.expiry = e}) row
+  StoredKind.RuleWaiver -> withExpiry edit ActiveRuleWaiver.source ActiveRuleWaiver.expiry (\x e -> x {ActiveRuleWaiver.expiry = e}) row
   StoredKind.IgnoredAbility -> withExpiry edit IgnoredAbility.source IgnoredAbility.expiry (\x e -> x {IgnoredAbility.expiry = e}) row
   StoredKind.LaterPayment -> withExpiry edit (PreventionRider.source . ActiveLaterPayment.payoff) ActiveLaterPayment.expiry (\x e -> x {ActiveLaterPayment.expiry = e}) row
   StoredKind.CopyCast -> withExpiry edit (ExilePlayPermission.source . ActiveCopyCast.permission) (ExilePlayPermission.expiry . ActiveCopyCast.permission) (\x e -> x {ActiveCopyCast.permission = (ActiveCopyCast.permission x) {ExilePlayPermission.expiry = e}}) row

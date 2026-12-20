@@ -355,6 +355,7 @@ import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.VoteChoices as VoteChoices
 import qualified Parun.Types.VoteObjects as VoteObjects
 import qualified Parun.Types.VotePlayers as VotePlayers
+import qualified Parun.Types.WaiveRule as WaiveRule
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
@@ -1063,6 +1064,7 @@ effectPlayerRefs effect = case effect of
     Just (AimedPlayers.EachInSlot slot) -> [PlayerRef.EachInSlot slot]
     _ -> []
   Effect.ForbidBeingBlocked {} -> []
+  Effect.WaiveRule {} -> []
   Effect.CreateEmblem (CreateEmblem.MkCreateEmblem _ player) -> [player]
   Effect.BecomeMonarch {} -> []
   Effect.TakeTheInitiative {} -> []
@@ -1600,6 +1602,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ForbidAttack {} -> Map.empty
   -- The class is a FILTER read, RequireAttack's Matching arm below.
   Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration f barred) -> joinTwo (durationSlots duration) (joinTwo (filterSlotsOf f) (filterSlotsOf barred))
+  Effect.WaiveRule (WaiveRule.MkWaiveRule duration f _ while) -> joinTwo (durationSlots duration) (joinTwo (filterSlotsOf f) (foldMap conditionSlots while))
   -- CR 508.1b's two sides are reported at the head when a ref names the
   -- creatures; a Matching class is a FILTER read, Search's, and the Duration is
   -- ModifyTarget's -- Taunt's "target player" is read by both and nothing else.
@@ -2566,6 +2569,7 @@ ownSlotsAreExhaustive effect = case effect of
   -- Search's readings.
   Effect.RequireAttack (RequireAttack.MkRequireAttack duration _ _) -> durationSlotsAreExhaustive duration
   Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration _ _) -> durationSlotsAreExhaustive duration
+  Effect.WaiveRule (WaiveRule.MkWaiveRule duration _ _ while) -> durationSlotsAreExhaustive duration && all conditionSlotsAreExhaustive while
   -- CR 114.2's emblem is minted with EMPTY bindings, so its card is literal text.
   Effect.CreateEmblem _ -> True
   Effect.BecomeMonarch (Crowned.MkCrowned _ MonarchTarget.TheController) -> True
@@ -2867,6 +2871,7 @@ hasRead wanted =
         Effect.Prohibit {} -> False
         Effect.ForbidAttack {} -> False
         Effect.ForbidBeingBlocked {} -> False
+        Effect.WaiveRule {} -> False
         Effect.RequireAttack {} -> False
         Effect.CreateEmblem {} -> False
         Effect.BecomeMonarch {} -> False
@@ -3222,6 +3227,7 @@ boundSlots effect = case effect of
   Effect.Prohibit {} -> Set.empty
   Effect.ForbidAttack {} -> Set.empty
   Effect.ForbidBeingBlocked {} -> Set.empty
+  Effect.WaiveRule {} -> Set.empty
   Effect.RequireAttack {} -> Set.empty
   Effect.CreateEmblem {} -> Set.empty
   Effect.BecomeMonarch {} -> Set.empty

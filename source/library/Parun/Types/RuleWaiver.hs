@@ -20,4 +20,6 @@ data RuleWaiver
     LandwalkEvasion
   | -- | CR 509.1a's "must be untapped": "can block as though they were untapped".
     UntappedBlocker
+  | -- | CR 508.1f / 702.20b: "attacking doesn't cause it to tap", vigilance's effect without the keyword.
+    AttackTap
   deriving (Bounded, Enum, Eq, Ord, Show)

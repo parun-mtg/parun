@@ -24,7 +24,7 @@ import qualified Parun.Types.StoredKind as StoredKind
 -- here.
 traverseRows :: (Applicative f) => (forall r. StoredKind.StoredKind r -> r -> f (Maybe r)) -> StoredEffects.StoredEffects -> f StoredEffects.StoredEffects
 traverseRows edit stored = case stored of
-  StoredEffects.MkStoredEffects continuous copy replacement player block attack objectProhibition attackProhibition evasion ignored later copyCast delayed prevention replacing skip entry ->
+  StoredEffects.MkStoredEffects continuous copy replacement player block attack objectProhibition attackProhibition evasion ruleWaiver ignored later copyCast delayed prevention replacing skip entry ->
     StoredEffects.MkStoredEffects
       <$> list (edit StoredKind.Continuous) continuous
       <*> list (edit StoredKind.Copy) copy
@@ -35,6 +35,7 @@ traverseRows edit stored = case stored of
       <*> list (edit StoredKind.ObjectProhibition) objectProhibition
       <*> list (edit StoredKind.AttackProhibition) attackProhibition
       <*> list (edit StoredKind.Evasion) evasion
+      <*> list (edit StoredKind.RuleWaiver) ruleWaiver
       <*> list (edit StoredKind.IgnoredAbility) ignored
       <*> list (edit StoredKind.LaterPayment) later
       <*> list (edit StoredKind.CopyCast) copyCast
@@ -50,8 +51,8 @@ traverseRows edit stored = case stored of
 -- Matched POSITIONALLY, traverseRows' reason.
 append :: StoredEffects.StoredEffects -> StoredEffects.StoredEffects -> StoredEffects.StoredEffects
 append first second = case (first, second) of
-  ( StoredEffects.MkStoredEffects continuous copy replacement player block attack objectProhibition attackProhibition evasion ignored later copyCast delayed prevention replacing skip entry,
-    StoredEffects.MkStoredEffects continuous' copy' replacement' player' block' attack' objectProhibition' attackProhibition' evasion' ignored' later' copyCast' delayed' prevention' replacing' skip' entry'
+  ( StoredEffects.MkStoredEffects continuous copy replacement player block attack objectProhibition attackProhibition evasion ruleWaiver ignored later copyCast delayed prevention replacing skip entry,
+    StoredEffects.MkStoredEffects continuous' copy' replacement' player' block' attack' objectProhibition' attackProhibition' evasion' ruleWaiver' ignored' later' copyCast' delayed' prevention' replacing' skip' entry'
     ) ->
       StoredEffects.MkStoredEffects
         (continuous <> continuous')
@@ -63,6 +64,7 @@ append first second = case (first, second) of
         (objectProhibition <> objectProhibition')
         (attackProhibition <> attackProhibition')
         (evasion <> evasion')
+        (ruleWaiver <> ruleWaiver')
         (ignored <> ignored')
         (later <> later')
         (copyCast <> copyCast')

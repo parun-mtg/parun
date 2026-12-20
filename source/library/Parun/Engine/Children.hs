@@ -583,6 +583,7 @@ import qualified Parun.Types.VoteChoices as VoteChoices
 import qualified Parun.Types.VoteObjects as VoteObjects
 import qualified Parun.Types.VotePlayers as VotePlayers
 import qualified Parun.Types.VotesReceived as VotesReceived
+import qualified Parun.Types.WaiveRule as WaiveRule
 import qualified Parun.Types.Ward as Ward
 import qualified Parun.Types.WhenSpent as WhenSpent
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -1429,6 +1430,8 @@ effectChildren c effect = case effect of
     fmap Effect.ForbidAttack (ForbidAttack.MkForbidAttack <$> onDuration c duration <*> restrictedChildren c affected <*> traverse (aimedAtChildren c) aimedAt)
   Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration affected barred) ->
     fmap Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked <$> onDuration c duration <*> onFilter c affected <*> onFilter c barred)
+  Effect.WaiveRule (WaiveRule.MkWaiveRule duration affected waives while) ->
+    fmap Effect.WaiveRule (WaiveRule.MkWaiveRule <$> onDuration c duration <*> onFilter c affected <*> pure waives <*> traverse (onCondition c) while)
   Effect.CreateEmblem (CreateEmblem.MkCreateEmblem card who) -> fmap Effect.CreateEmblem (CreateEmblem.MkCreateEmblem <$> onCard c card <*> onPlayer c who)
   Effect.BecomeMonarch (Crowned.MkCrowned crown target) -> fmap (Effect.BecomeMonarch . Crowned.MkCrowned crown) (monarchTargetChildren c target)
   Effect.TakeTheInitiative _ -> pure effect

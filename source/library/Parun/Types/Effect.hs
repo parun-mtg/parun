@@ -142,6 +142,7 @@ import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.Vote as Vote
+import qualified Parun.Types.WaiveRule as WaiveRule
 
 -- | The ISA (design.md section 1): first-order, non-recursive in CONTROL FLOW
 -- -- no branches and no recursive calls -- and with no functions in any field.
@@ -645,6 +646,9 @@ data Effect card ability
   | -- | CR 509.1b / 611.2c: install a stored restriction that a class of
     -- attackers can't be blocked, for a duration (Veiling Oddity).
     ForbidBeingBlocked ForbidBeingBlocked.ForbidBeingBlocked
+  | -- | CR 611.2c / 613.11: install a stored rule permission over a class of
+    -- creatures for a duration (Johan).
+    WaiveRule WaiveRule.WaiveRule
   | -- | CR 114.2: the players the PlayerRef names each get an emblem with the
     -- given abilities, put into the command zone. The abilities ride a Card so
     -- the emblem reuses the whole ability pipeline.

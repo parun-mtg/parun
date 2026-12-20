@@ -22,6 +22,7 @@ import qualified Parun.Codec.ActiveLaterPayment as ActiveLaterPayment
 import qualified Parun.Codec.ActiveObjectProhibition as ActiveObjectProhibition
 import qualified Parun.Codec.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Codec.ActiveReplacement as ActiveReplacement
+import qualified Parun.Codec.ActiveRuleWaiver as ActiveRuleWaiver
 import qualified Parun.Codec.Arrival as Arrival
 import qualified Parun.Codec.BattlefieldCandidate as BattlefieldCandidate
 import qualified Parun.Codec.Binding as Binding
@@ -204,6 +205,7 @@ codec resolve = Fields.object $ do
   objectProhibitions <- Fields.defaulted "objectProhibitions" [] (Common.list ActiveObjectProhibition.codec) (StoredEffects.objectProhibitions . GameState.stored)
   attackProhibitions <- Fields.defaulted "attackProhibitions" [] (Common.list ActiveAttackProhibition.codec) (StoredEffects.attackProhibitions . GameState.stored)
   evasions <- Fields.defaulted "evasions" [] (Common.list ActiveEvasion.codec) (StoredEffects.evasions . GameState.stored)
+  ruleWaivers <- Fields.defaulted "ruleWaivers" [] (Common.list ActiveRuleWaiver.codec) (StoredEffects.ruleWaivers . GameState.stored)
   ignoredAbilities <- Fields.defaulted "ignoredAbilities" [] (Common.list IgnoredAbility.codec) (StoredEffects.ignoredAbilities . GameState.stored)
   seating <- Fields.required "seating" (Common.list PlayerId.codec) GameState.seating
   turnOrderReversed <- Fields.defaulted "turnOrderReversed" False Common.boolean GameState.turnOrderReversed
@@ -383,6 +385,7 @@ codec resolve = Fields.object $ do
               StoredEffects.objectProhibitions = objectProhibitions,
               StoredEffects.attackProhibitions = attackProhibitions,
               StoredEffects.evasions = evasions,
+              StoredEffects.ruleWaivers = ruleWaivers,
               StoredEffects.ignoredAbilities = ignoredAbilities,
               StoredEffects.laterPayments = laterPayments,
               StoredEffects.copyCasts = copyCasts,

@@ -489,6 +489,12 @@ isCreatureObject = isCreatureObjectGiven Map.empty
 isCreatureObjectGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Bool
 isCreatureObjectGiven = Projection.isCreatureGiven
 
+-- CR 508.1f / 702.20b: whether attacking leaves `oid` untapped -- vigilance, or
+-- a RuleWaiver.AttackTap among `waived` (Johan). The one question both the
+-- declaration and its CR 508.1h affordability ask.
+attacksUntapped :: Map.Map (ObjectId.ObjectId, RuleWaiver.RuleWaiver) a -> ObjectId.ObjectId -> GameState.GameState -> Bool
+attacksUntapped waived oid gs = Projection.hasKeyword Keyword.Vigilance oid gs || Map.member (oid, RuleWaiver.AttackTap) waived
+
 -- CR 508.1a: an attacking creature must be untapped, controlled by the active
 -- player, and not summoning sick (CR 302.6), plus the PER-CREATURE half of CR
 -- 508.1c: a creature failing one of those is in no legal declaration at all.
@@ -835,6 +841,7 @@ barredAnnouncements candidates gs =
         RuleWaiver.ShadowEvasion -> False
         RuleWaiver.LandwalkEvasion -> False
         RuleWaiver.UntappedBlocker -> False
+        RuleWaiver.AttackTap -> False
       -- CR 801.3 / 809.3c under CR 805.10a: a defending player only a
       -- teammate of the creature's controller may attack.
       beyondController oid target = not (withinControllerReach oid gs target)
@@ -2879,7 +2886,8 @@ couldAttack pid gs =
       -- total paid. Declared too, for a toll that asks (Hollow Warrior).
       attackerOf oid = Maybe.fromMaybe pid (Projection.controllerOf oid gs)
       affordable declaration =
-        let tapped = filter (\oid -> not (Projection.hasKeyword Keyword.Vigilance oid gs)) (Map.keys declaration)
+        let waived = RulePermission.waivers (Map.keys declaration) gs
+            tapped = filter (\oid -> not (attacksUntapped waived oid gs)) (Map.keys declaration)
             after =
               gs
                 { GameState.objects = List.foldl' (flip (Map.adjust (\o -> o {Object.tapped = TapState.Tapped}))) (GameState.objects gs) tapped,
@@ -3067,17 +3075,15 @@ attemptAttackDeclaration perform pid asked forced rejected = do
         let settled = if allowed then announced else forcedAttackDeclaration bound candidates
             attacking = fmap fst settled
             recorded = Map.fromList settled
-            -- CR 508.1f: declaring an attacker taps it -- unless it has vigilance
-            -- (CR 702.20b), which does not change WHETHER it attacks, only what
-            -- attacking does to it.
+            -- CR 508.1f: declaring an attacker taps it -- unless attacksUntapped,
+            -- which does not change WHETHER it attacks, only what attacking does
+            -- to it.
             --
             -- Through Parun.Engine.Event.Core.tap, because rule 508.1f says outright that
             -- "attacking simply causes creatures to become tapped": it is not a
             -- cost, but it IS a tap, and a card watching for one must see it.
             -- Tapped by its own attacking player (CR 805.10a), not the turn's.
-            tapIt oid = do
-              g <- State.get
-              Monad.unless (Projection.hasKeyword Keyword.Vigilance oid g) (Event.tap TapCause.DeclaredAsAttacker (attackerOf oid) oid)
+            tapIt untapped oid = Monad.unless (Set.member oid untapped) (Event.tap TapCause.DeclaredAsAttacker (attackerOf oid) oid)
         -- UNIONED into the record, not written over it: "the record is mine alone"
         -- is exactly the assumption CR 508.8's second clause breaks, and replacing
         -- the map would silently remove such a creature from combat.
@@ -3187,7 +3193,10 @@ attemptAttackDeclaration perform pid asked forced rejected = do
         -- Birds of Paradise just declared as an attacker is tapped, so it is no
         -- longer a mana source for the very cost its attack incurred.
         -- One event group: rule 508.1f taps the chosen creatures as one action.
-        Event.simultaneously (Monad.forM_ attacking tapIt)
+        -- Which stay untapped is asked once, before any taps: Johan's "if
+        -- Johan is untapped" is read as the one action begins.
+        untapped <- State.gets (\g -> let waived = RulePermission.waivers attacking g in Set.fromList (filter (\oid -> attacksUntapped waived oid g) attacking))
+        Event.simultaneously (Monad.forM_ attacking (tapIt untapped))
         -- CR 508.1g: the OPTIONAL costs to attack, after CR 508.1f's tapping and
         -- before CR 508.1h's determination. Asked per creature, and of `attacking`
         -- rather than `chosen` so a creature the CR 508.1d degradation dropped is

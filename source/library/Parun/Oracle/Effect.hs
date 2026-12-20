@@ -1492,6 +1492,7 @@ effect context e = case e of
   Effect.Prohibit p -> Object.prohibited context p
   Effect.ForbidAttack {} -> []
   Effect.ForbidBeingBlocked f -> Object.unblockable context f
+  Effect.WaiveRule {} -> []
   Effect.BecomeProtector {} -> []
   Effect.Designate {} -> []
   Effect.SetClassLevel {} -> []

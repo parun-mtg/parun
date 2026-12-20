@@ -4094,6 +4094,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.RequireAttack {} -> False
         Effect.ForbidAttack {} -> False
         Effect.ForbidBeingBlocked {} -> False
+        Effect.WaiveRule {} -> False
         Effect.CreateEmblem {} -> False
         Effect.BecomeMonarch {} -> False
         Effect.TakeTheInitiative {} -> False

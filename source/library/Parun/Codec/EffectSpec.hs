@@ -254,6 +254,7 @@ import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.RollDie as RollDie
+import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Scaling as Scaling
@@ -286,6 +287,7 @@ import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.VoteChoices as VoteChoices
 import qualified Parun.Types.VoteObjects as VoteObjects
+import qualified Parun.Types.WaiveRule as WaiveRule
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WordFamily as WordFamily
 import qualified Parun.Types.Zone as Zone
@@ -2460,6 +2462,12 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       codec
       (Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked Duration.UntilEndOfTurn (Filter.HasCardType CardType.Creature) (Filter.HasCardType CardType.Creature)))
       " {\"type\":\"ForbidBeingBlocked\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"affected\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"blockers\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
+  Spec.it s "WaiveRule" $
+    Common.assertCodec
+      s
+      codec
+      (Effect.WaiveRule (WaiveRule.MkWaiveRule Duration.UntilEndOfCombat (Filter.HasCardType CardType.Creature) RuleWaiver.AttackTap Nothing))
+      " {\"type\":\"WaiveRule\",\"value\":{\"duration\":{\"type\":\"UntilEndOfCombat\"},\"affected\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"waives\":\"AttackTap\"}} "
   Spec.it s "CreateEmblem" $
     Common.assertJsonCodec
       s

@@ -46,6 +46,7 @@ import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
 import qualified Parun.Types.ActiveEvasion as ActiveEvasion
 import qualified Parun.Types.ActiveObjectProhibition as ActiveObjectProhibition
 import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
+import qualified Parun.Types.ActiveRuleWaiver as ActiveRuleWaiver
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AimedPlayers as AimedPlayers
@@ -481,9 +482,9 @@ representatives pcs gs candidates =
 --     event-group, scan-cursor, subgame and die-roll fields describe the GAME
 --     rather than any object.
 --
--- StoredEffects.evasions is searched (namedByStored) although its rows name a
--- class rather than an object (CR 611.2c): the class is a Filter, and
--- filterNames answers for it.
+-- StoredEffects.evasions and StoredEffects.ruleWaivers are searched
+-- (namedByStored) although their rows name a class rather than an object (CR
+-- 611.2c): the class is a Filter, and filterNames answers for it.
 --
 -- Scratch.enteringCounters, Scratch.copyExceptionCounters,
 -- Scratch.enteringPutters, Scratch.enteringTogether, Scratch.arrivals,
@@ -562,6 +563,7 @@ rowNames oid gs kind row = case kind of
   StoredKind.ObjectProhibition -> Monoid.Any (objectProhibitionNames oid row)
   StoredKind.AttackProhibition -> Monoid.Any (attackProhibitionNames oid row)
   StoredKind.Evasion -> Monoid.Any (evasionNames oid row)
+  StoredKind.RuleWaiver -> Monoid.Any (ruleWaiverNames oid row)
   StoredKind.IgnoredAbility -> Monoid.Any (ignoredNames oid row)
   StoredKind.Replacement -> Mentions.activeReplacementNames (searched oid) row
   StoredKind.DelayedTrigger -> Mentions.delayedTriggerNames (searched oid) row
@@ -707,6 +709,11 @@ evasionNames :: ObjectId.ObjectId -> ActiveEvasion.ActiveEvasion -> Bool
 evasionNames oid row = case row of
   ActiveEvasion.MkActiveEvasion source _controller _timestamp expiry affected barred ->
     source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || Monoid.getAny (Mentions.filterNames (unread oid) affected) || Monoid.getAny (Mentions.filterNames (unread oid) barred)
+
+ruleWaiverNames :: ObjectId.ObjectId -> ActiveRuleWaiver.ActiveRuleWaiver -> Bool
+ruleWaiverNames oid row = case row of
+  ActiveRuleWaiver.MkActiveRuleWaiver source _controller _timestamp expiry affected _waives while ->
+    source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || Monoid.getAny (Mentions.filterNames (unread oid) affected) || Monoid.getAny (foldMap (Mentions.conditionNames (unread oid)) while)
 
 -- CR 116.2d: the ignored ability is its source's, so the source is the subject.
 ignoredNames :: ObjectId.ObjectId -> IgnoredAbility.IgnoredAbility -> Bool
