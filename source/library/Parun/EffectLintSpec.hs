@@ -52,6 +52,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.PlayerEffect as PlayerEffect.Engine
 import qualified Parun.Engine.Projection as Projection
@@ -61,6 +62,7 @@ import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.FilterPositionLintSpec as FilterPositionLintSpec
 import qualified Parun.Json.Array as Array
+import qualified Parun.Json.Boolean as Boolean
 import qualified Parun.Json.Object as Object
 import qualified Parun.Json.Pair as Pair
 import qualified Parun.Json.String as String
@@ -105,6 +107,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
+import qualified Parun.Types.CastOffer as CastOffer.Type
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.ChangeCount as ChangeCount
@@ -228,6 +231,7 @@ import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -345,6 +349,8 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpellTally as SpellTally
+import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
+import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.StepEdge as StepEdge
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -5136,6 +5142,35 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (CardSpec.anyFace (untilUsedOffends . CardSpec.survey) (Printing.card berserker))) "the real Hardened Berserker is accepted"
     Spec.assertBool s ((untilUsedOffends . CardSpec.survey) (planted prohibition)) "a prohibition no cast uses up is rejected"
     Spec.assertBool s ((untilUsedOffends . CardSpec.survey) (planted pump)) "a continuous effect on an object is rejected"
+  -- Unprinted: a clause about a mana cost in any shape but North Star's. See
+  -- manaCostClauseOffends.
+  Spec.it s "no card writes a mana-cost clause North Star does not" $ do
+    let offenders = fmap fst (filter (any manaCostClauseOffends . snd) pool)
+    Spec.assertEqWith s "a mana-cost clause is every type over a cast spell's mana cost, on a one-shot row" (fmap (S.nameOf . Printing.card) offenders) []
+    star <- S.printingOf s registry "North Star"
+    let face = S.combinedFace star
+        exclusive effect = case effect of
+          Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration players (PlayerEffect.SpendManaAsThough clause)) ->
+            Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration players (PlayerEffect.SpendManaAsThough clause {SpendManaAsThough.only = True}))
+          other -> other
+        planted = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList (fmap exclusive (CardSpec.cardAuthoredEffects face)))}
+    Spec.assertBool s (not (manaCostClauseOffends (CardSpec.survey face))) "the real North Star is accepted"
+    Spec.assertBool s (manaCostClauseOffends (CardSpec.survey planted)) "its clause doctored to `only` is rejected"
+  -- Unprinted: a spending confined to a mana cost (ManaSpending.AnyTypeOn),
+  -- which only Parun.Engine.Cast makes, for one cast.
+  Spec.it s "no card writes a spending confined to a mana cost" $ do
+    let writes = (> 0) . keysHeld (Text.pack "AnyTypeOn") (const True) . CardSpec.surveyedEncoding
+    Spec.assertEqWith s "no card writes AnyTypeOn" (fmap (S.nameOf . Printing.card . fst) (filter (any writes . snd) pool)) []
+    tinybones <- S.printingOf s registry "Tinybones, the Pickpocket"
+    let face = S.combinedFace tinybones
+        offers = do
+          Effect.OfferCast o <- CardSpec.cardAuthoredEffects face
+          pure o
+        confine o = Effect.OfferCast o {OfferCast.offer = (OfferCast.offer o) {CastOffer.Type.spending = ManaSpending.AnyTypeOn (ManaCost.MkManaCost []) Nothing}}
+        planted effects = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList effects)}
+    Spec.assertBool s (not (null offers)) "Tinybones, the Pickpocket offers a cast"
+    Spec.assertBool s (not (writes (CardSpec.survey (planted (fmap Effect.OfferCast offers))))) "its offer is accepted"
+    Spec.assertBool s (writes (CardSpec.survey (planted (fmap confine offers)))) "its offer doctored to AnyTypeOn is rejected"
   -- CR 707.9b, swept over the pool. See ownPowerToughnessOffends.
   Spec.it s "CR 707.9b no card writes an own power and toughness on a copy with no earlier object" $ do
     ps <- S.allPrintings s corpus
@@ -5644,15 +5679,45 @@ ownPowerToughnessOffends card =
    in any offends (CardSpec.cardAuthoredEffects card)
 
 -- CR 611.2a: Duration.UntilUsed arms Expiry.WhenUsed, which only
--- Parun.Engine.PlayerEffect.spentByCast, spentByLandPlay and
--- adaptIgnoringCounters end early, and only on a stored player effect
--- PlayerEffect.castUse or adaptUse answers for, and a delayed
+-- Parun.Engine.PlayerEffect.spentByCast, manaCostGrants' caller,
+-- spentByLandPlay and adaptIgnoringCounters end early, and only on a stored
+-- player effect PlayerEffect.castUse, manaCostUse or adaptUse answers for, and
+-- a delayed
 -- trigger's firing (CR 603.7b, Parun.Engine.Expiry.firesOnce). Anywhere else it
 -- would last until cleanup, so it offends. Counted against the ENCODED face for
 -- jsonAtoms' reason: a carrier cardAuthoredEffects misses is an offence rather
 -- than a blind spot.
 untilUsedOffends :: CardSpec.Surveyed -> Bool
 untilUsedOffends card = CardSpec.surveyedAtoms (Text.pack "UntilUsed") card /= spendableUntilUseds (CardSpec.surveyedFace card)
+
+-- Unprinted: a SpendManaAsThough clause about a mana cost
+-- (SpendManaAsThough.manaCost) in any shape but North Star's: every mana as
+-- every type (Parun.Engine.Cast applies it as ManaSpending.AnyTypeOn, which
+-- reads neither field), never `only`, about casting a spell, and on a one-shot
+-- player effect binding no slot (Parun.Engine.PlayerEffect.manaCostGrants
+-- reads no other). Counted against the encoding, so a carrier
+-- cardAuthoredEffects misses offends.
+manaCostClauseOffends :: CardSpec.Surveyed -> Bool
+manaCostClauseOffends card =
+  let northStar effect = case effect of
+        Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed Nothing) _ (PlayerEffect.SpendManaAsThough clause)) ->
+          SpendManaAsThough.manaCost clause
+            && SpendManaAsThough.which clause == ManaFilter.Any
+            && SpendManaAsThough.asThough clause == Mana.everyManaType
+            && not (SpendManaAsThough.only clause)
+            && case SpendManaAsThough.scope clause of
+              SpendScope.Casting _ -> True
+              _ -> False
+        _ -> False
+   in keysHeld (Text.pack "manaCost") (== Value.Boolean (Boolean.MkBoolean True)) (CardSpec.surveyedEncoding card) /= length (filter northStar (CardSpec.cardAuthoredEffects (CardSpec.surveyedFace card)))
+
+-- How many objects in an encoding hold `key` at a value `holds` accepts: an
+-- externally tagged arm's tag, or a field.
+keysHeld :: Text.Text -> (Value.Value -> Bool) -> Value.Value -> Int
+keysHeld key holds value = case value of
+  Value.Object o -> length (filter (\pair -> String.unwrap (Pair.name pair) == key && holds (Pair.value pair)) (Object.unwrap o)) + sum (fmap (keysHeld key holds . Pair.value) (Object.unwrap o))
+  Value.Array a -> sum (fmap (keysHeld key holds) (Array.unwrap a))
+  _ -> 0
 
 -- How many UntilUsed durations this face writes where a cast, a land play, an
 -- adapt or a delayed trigger's firing uses them up.
@@ -5661,6 +5726,8 @@ spendableUntilUseds card =
   let spendable effect = case effect of
         Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed used) _ playerEffect) ->
           Maybe.isJust (PlayerEffect.Engine.castUse playerEffect)
+            -- A cast its caster chooses to use it on binds no "that spell".
+            || (Maybe.isNothing used && Maybe.isJust (PlayerEffect.Engine.manaCostUse playerEffect))
             -- An adapt binds no "that spell" (Parun.Engine.Cast.bindUser).
             || (Maybe.isNothing used && Maybe.isJust (PlayerEffect.Engine.adaptUse playerEffect))
         -- A delayed trigger binds its own "that spell" off the event it

@@ -1160,7 +1160,8 @@ data Prompt r where
   -- | CR 701.25b / 701.38d / 121.9: whether the player takes up the "may" grant
   -- the permanent's static ability gives them -- a surveil's extra cards, a
   -- vote's extra ballots, God-Eternal Kefnet's reveal of the card just drawn;
-  -- asked once per such ability.
+  -- asked once per such ability. CR 611.2a: also whether the spell being cast
+  -- uses up a one-shot row's (North Star's "for one spell this turn").
   OfferedExtra :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerEffect.PlayerEffect -> Prompt OptionalDecision.OptionalDecision
   -- | CR 118.12 / 118.12a: whether the named player -- the one the effects are
   -- aimed at, not the resolving controller -- pays the cost a resolving object

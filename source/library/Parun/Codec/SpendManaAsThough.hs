@@ -20,10 +20,12 @@ codec = Fields.object $ do
   asThough <- Fields.required "asThough" (Common.set ManaType.codec) SpendManaAsThough.asThough
   only <- Fields.required "only" Common.boolean SpendManaAsThough.only
   scope <- Fields.defaulted "scope" SpendScope.Type.EveryPayment SpendScope.codec SpendManaAsThough.scope
+  manaCost <- Fields.defaulted "manaCost" False Common.boolean SpendManaAsThough.manaCost
   pure
     SpendManaAsThough.MkSpendManaAsThough
       { SpendManaAsThough.which = which,
         SpendManaAsThough.asThough = asThough,
         SpendManaAsThough.only = only,
-        SpendManaAsThough.scope = scope
+        SpendManaAsThough.scope = scope,
+        SpendManaAsThough.manaCost = manaCost
       }
