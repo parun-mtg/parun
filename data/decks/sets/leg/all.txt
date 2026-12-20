@@ -1,0 +1,309 @@
+1 Abomination
+1 Acid Rain
+1 Active Volcano
+1 Adun Oakenshield
+1 Adventurers' Guildhouse
+1 Aerathi Berserker
+1 Aisling Leprechaun
+1 Akron Legionnaire
+1 Al-abara's Carpet
+1 Alabaster Potion
+1 Alchor's Tomb
+1 All Hallow's Eve
+1 Amrou Kithkin
+1 Angelic Voices
+1 Angus Mackenzie
+1 Anti-Magic Aura
+1 Arboria
+1 Arcades Sabboth
+1 Arena of the Ancients
+1 Avoid Fate
+1 Axelrod Gunnarson
+1 Ayesha Tanaka
+1 Azure Drake
+1 Backdraft
+1 Backfire
+1 Barbary Apes
+1 Barktooth Warbeard
+1 Bartel Runeaxe
+1 Beasts of Bogardan
+1 Black Mana Battery
+1 Blazing Effigy
+1 Blight
+1 Blood Lust
+1 Blue Mana Battery
+1 Boomerang
+1 Boris Devilboon
+1 Brine Hag
+1 Bronze Horse
+1 Carrion Ants
+1 Cat Warriors
+1 Cathedral of Serra
+1 Caverns of Despair
+1 Chain Lightning
+1 Chains of Mephistopheles
+1 Chromium
+1 Cleanse
+1 Clergy of the Holy Nimbus
+1 Cocoon
+1 Concordant Crossroads
+1 Cosmic Horror
+1 Craw Giant
+1 Crevasse
+1 Crimson Kobolds
+1 Crimson Manticore
+1 Crookshank Kobolds
+1 Cyclopean Mummy
+1 D'Avenant Archer
+1 Dakkon Blackblade
+1 Darkness
+1 Deadfall
+1 Demonic Torment
+1 Devouring Deep
+1 Disharmony
+1 Divine Intervention
+1 Divine Offering
+1 Divine Transformation
+1 Dream Coat
+1 Durkwood Boars
+1 Dwarven Song
+1 Elder Land Wurm
+1 Elder Spawn
+1 Elven Riders
+1 Emerald Dragonfly
+1 Enchanted Being
+1 Enchantment Alteration
+1 Energy Tap
+1 Equinox
+1 Eternal Warrior
+1 Eureka
+1 Evil Eye of Orms-by-Gore
+1 Fallen Angel
+1 Feint
+1 Field of Dreams
+1 Fire Sprites
+1 Firestorm Phoenix
+1 Flash Counter
+1 Flash Flood
+1 Floral Spuzzem
+1 Force Spike
+1 Forethought Amulet
+1 Fortified Area
+1 Frost Giant
+1 Gabriel Angelfire
+1 Gaseous Form
+1 Gauntlets of Chaos
+1 Ghosts of the Damned
+1 Giant Slug
+1 Giant Strength
+1 Giant Turtle
+1 Glyph of Delusion
+1 Glyph of Destruction
+1 Glyph of Doom
+1 Glyph of Life
+1 Glyph of Reincarnation
+1 Gosta Dirk
+1 Gravity Sphere
+1 Great Defender
+1 Great Wall
+1 Greater Realm of Preservation
+1 Greed
+1 Green Mana Battery
+1 Gwendlyn Di Corci
+1 Halfdane
+1 Hammerheim
+1 Hazezon Tamar
+1 Headless Horseman
+1 Heaven's Gate
+1 Hell Swarm
+1 Hell's Caretaker
+1 Hellfire
+1 Holy Day
+1 Horn of Deafening
+1 Hornet Cobra
+1 Horror of Horrors
+1 Hunding Gjornersen
+1 Hyperion Blacksmith
+1 Ichneumon Druid
+1 Immolation
+1 Imprison
+1 In the Eye of Chaos
+1 Indestructible Aura
+1 Infernal Medusa
+1 Infinite Authority
+1 Invoke Prejudice
+1 Ivory Guardians
+1 Jacques le Vert
+1 Jasmine Boreal
+1 Jedit Ojanen
+1 Jerrard of the Closed Fist
+1 Johan
+1 Jovial Evil
+1 Juxtapose
+1 Karakas
+1 Kasimir the Lone Wolf
+1 Keepers of the Faith
+1 Kei Takahashi
+1 Killer Bees
+1 Kismet
+1 Knowledge Vault
+1 Kobold Drill Sergeant
+1 Kobold Overlord
+1 Kobold Taskmaster
+1 Kobolds of Kher Keep
+1 Kry Shield
+1 Lady Caleria
+1 Lady Evangela
+1 Lady Orca
+1 Land Equilibrium
+1 Land Tax
+1 Land's Edge
+1 Lesser Werewolf
+1 Life Chisel
+1 Life Matrix
+1 Lifeblood
+1 Living Plane
+1 Livonya Silone
+1 Lord Magnus
+1 Lost Soul
+1 Mana Drain
+1 Mana Matrix
+1 Marble Priest
+1 Marhault Elsdragon
+1 Master of the Hunt
+1 Mirror Universe
+1 Moat
+1 Mold Demon
+1 Moss Monster
+1 Mountain Stronghold
+1 Mountain Yeti
+1 Nebuchadnezzar
+1 Nether Void
+1 Nicol Bolas
+1 North Star
+1 Nova Pentacle
+1 Osai Vultures
+1 Palladia-Mors
+1 Part Water
+1 Pavel Maliki
+1 Pendelhaven
+1 Petra Sphinx
+1 Pit Scorpion
+1 Pixie Queen
+1 Planar Gate
+1 Pradesh Gypsies
+1 Presence of the Master
+1 Primordial Ooze
+1 Princess Lucrezia
+1 Psionic Entity
+1 Psychic Purge
+1 Puppet Master
+1 Pyrotechnics
+1 Quagmire
+1 Quarum Trench Gnomes
+1 Rabid Wombat
+1 Radjan Spirit
+1 Raging Bull
+1 Ragnar
+1 Ramirez DePietro
+1 Ramses Overdark
+1 Rapid Fire
+1 Rasputin Dreamweaver
+1 Rebirth
+1 Recall
+1 Red Mana Battery
+1 Reincarnation
+1 Relic Barrier
+1 Relic Bind
+1 Remove Enchantments
+1 Remove Soul
+1 Reset
+1 Revelation
+1 Reverberation
+1 Righteous Avengers
+1 Ring of Immortals
+1 Riven Turnbull
+1 Rohgahh of Kher Keep
+1 Rubinia Soulsinger
+1 Rust
+1 Sea Kings' Blessing
+1 Seafarer's Quay
+1 Seeker
+1 Segovian Leviathan
+1 Sentinel
+1 Serpent Generator
+1 Shelkin Brownie
+1 Shield Wall
+1 Shimian Night Stalker
+1 Silhouette
+1 Sir Shandlar of Eberyn
+1 Sivitri Scarzam
+1 Sol'kanar the Swamp King
+1 Spectral Cloak
+1 Spinal Villain
+1 Spirit Link
+1 Spirit Shackle
+1 Spiritual Sanctuary
+1 Stangg
+1 Storm Seeker
+1 Storm World
+1 Subdue
+1 Sunastian Falconer
+1 Sword of the Ages
+1 Sylvan Library
+1 Sylvan Paradise
+1 Syphon Soul
+1 Takklemaggot
+1 Telekinesis
+1 Teleport
+1 Tempest Efreet
+1 Tetsuo Umezawa
+1 The Abyss
+1 The Brute
+1 The Lady of the Mountain
+1 The Tabernacle at Pendrell Vale
+1 The Wretched
+1 Thunder Spirit
+1 Time Elemental
+1 Tobias Andrion
+1 Tolaria
+1 Tor Wauki
+1 Torsten Von Ursus
+1 Touch of Darkness
+1 Transmutation
+1 Triassic Egg
+1 Tuknir Deathlock
+1 Tundra Wolves
+1 Typhoon
+1 Undertow
+1 Underworld Dreams
+1 Unholy Citadel
+1 Untamed Wilds
+1 Ur-Drago
+1 Urborg
+1 Vaevictis Asmadi
+1 Vampire Bats
+1 Venarian Gold
+1 Visions
+1 Voodoo Doll
+1 Walking Dead
+1 Wall of Caltrops
+1 Wall of Dust
+1 Wall of Earth
+1 Wall of Heat
+1 Wall of Light
+1 Wall of Opposition
+1 Wall of Putrid Flesh
+1 Wall of Shadows
+1 Wall of Tombstones
+1 Wall of Vapor
+1 Wall of Wonder
+1 Whirling Dervish
+1 White Mana Battery
+1 Willow Satyr
+1 Winds of Change
+1 Winter Blast
+1 Wolverine Pack
+1 Wood Elemental
+1 Xira Arien
+1 Zephyr Falcon
