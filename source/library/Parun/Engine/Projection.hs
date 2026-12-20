@@ -5346,6 +5346,7 @@ filterReads f = case f of
   -- Modification can move.
   Filter.Type.TargetsOnlyOne g -> filterReads g
   Filter.Type.TargetsMatching g -> filterReads g
+  Filter.Type.WouldDestroy g -> filterReads g
   Filter.Type.TargetsPlayer _ -> Set.empty
   -- Reads an IDENTITY, which CR 109.3 does not count as a characteristic.
   Filter.Type.IsBound _ -> Set.empty
@@ -5676,6 +5677,9 @@ filterReadsPeers f = case f of
   -- it -- so True outright rather than by descent.
   Filter.Type.TargetsOnlyOne _ -> True
   Filter.Type.TargetsMatching _ -> True
+  -- The destroyed permanents' views come through the resolution's Context, a
+  -- second object's projection all the same; True, the safe direction.
+  Filter.Type.WouldDestroy _ -> True
   -- And the two that reach one through a GATE rather than a field:
   -- abilitiesFromCharacteristics runs the "as long as" condition (CR 611.3a)
   -- through Condition.holds, which takes `peers` to any object at all.

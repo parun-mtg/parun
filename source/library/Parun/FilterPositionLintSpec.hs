@@ -640,6 +640,9 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.TargetsOnlyOne {} -> True
   Filter.Type.TargetsMatching {} -> True
   Filter.Type.TargetsPlayer {} -> True
+  -- Through the Context rather than a view field, but what a spell would
+  -- destroy turns on its targets.
+  Filter.Type.WouldDestroy {} -> True
   Filter.Type.IsBound {} -> False
   Filter.Type.IsTarget {} -> False
   Filter.Type.CouldBeTargetedBy {} -> False
@@ -2198,6 +2201,24 @@ controllerRelatesToBoundOffends card =
   let (slotted, elsewhere) = controllerRelatesToBoundCounts card
    in elsewhere /= 0 || slotted + elsewhere /= relatesToBoundAtoms Hop.Itself (CardSpec.surveyedEncoding card)
 
+-- How many CR 701.8a WouldDestroy atoms this card carries in a clause's if, and
+-- how many anywhere else. Only Parun.Engine.Resolve.gateHolds fills
+-- Filter.Context.wouldDestroy, so the atom elsewhere is a silent False that
+-- would refuse what the card counters. Two offences, controllerRelatesToBoundOffends' two.
+wouldDestroyCounts :: CardSpec.Surveyed -> (Int, Int)
+wouldDestroyCounts card =
+  let total wanted = sum (fmap (\(_, f) -> filterAtoms wouldDestroyTag f) (filter (\(framing, _) -> (framing == CardSpec.ClauseGateFramed) == wanted) (CardSpec.surveyedFilters card)))
+   in (total True, total False)
+
+wouldDestroyOffends :: CardSpec.Surveyed -> Bool
+wouldDestroyOffends card =
+  let (gated, elsewhere) = wouldDestroyCounts card
+   in elsewhere /= 0 || gated + elsewhere /= CardSpec.surveyedAtoms wouldDestroyTag card
+
+-- The CR 701.8a tag, spelled once.
+wouldDestroyTag :: Text.Text
+wouldDestroyTag = Text.pack "WouldDestroy"
+
 -- Does a face's leaves trigger (CR 603.10a) ask IsHostOfSource of the leaving permanent?
 leavesAsksHost :: Face.Face Card.Type.Card -> Bool
 leavesAsksHost =
@@ -3533,6 +3554,33 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "the same atom in a static ability's affected set is an offence" (controllerRelatesToBoundCounts (CardSpec.survey planted)) (0, 1)
     Spec.assertBool s (controllerRelatesToBoundOffends (CardSpec.survey planted)) "and the lint says so"
     Spec.assertBool s (not (controllerRelatesToBoundOffends (CardSpec.survey (S.combinedFace piker)))) "where the ungrafted card is accepted"
+  Spec.it s "CR 701.8a no card asks WouldDestroy outside a clause's if" $ do
+    let offenders = fmap fst (filter (any wouldDestroyOffends . snd) pool)
+    Spec.assertEqWith s "the atom sits only in an admitted position" (fmap (S.nameOf . Printing.card) offenders) []
+    assertAuthors
+      s
+      registry
+      pool
+      "each author's atom is in an admitted position"
+      wouldDestroyCounts
+      [ ("Equinox", 1) -- its granted ability's clause's if
+      ]
+    piker <- S.printingOf s registry "Goblin Piker"
+    let planted =
+          (S.combinedFace piker)
+            { Face.staticAbilities =
+                [ StaticAbility.MkStaticAbility
+                    (Affected.Matching (Filter.Type.And [Filter.Type.Not (Filter.Type.WouldDestroy (Filter.Type.HasCardType CardType.Land))]))
+                    Nothing
+                    Set.empty
+                    Nothing
+                    Nothing
+                    False
+                    (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
+                ]
+            }
+    Spec.assertEqWith s "the atom in a static ability's affected set is an offence" (wouldDestroyCounts (CardSpec.survey planted)) (0, 1)
+    Spec.assertBool s (wouldDestroyOffends (CardSpec.survey planted)) "and the lint says so"
   -- CR 301.5a's Filter.IsAttachedTo at Bound, vacuously TRUE at an unanswered
   -- slot for ControllerRelatesToBound's reason above. See attachedToBoundOffends.
   Spec.it s "CR 301.5a no card asks IsAttachedTo at a bound slot outside a target slot, a resolution's amount, a search's filter or an effect's object" $ do

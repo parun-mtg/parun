@@ -242,6 +242,11 @@ data Filter keyword
     -- perspective among its targets, a ToPlayer alone counting (Shell of the
     -- Last Kappa's "spell that targets you").
     TargetsPlayer PlayerRelation.PlayerRelation
+  | -- | CR 701.8a: the candidate, a stack object, would destroy a permanent this
+    -- Filter matches if it resolved now, with no choice made (Equinox's "spell
+    -- if it would destroy a land you control"). Answered only in a clause's if,
+    -- which Parun.FilterPositionLintSpec holds the pool to.
+    WouldDestroy (Filter keyword)
   | -- | The candidate IS an object or player the resolution bound in this
     -- slot: Into the Wilds' "if it's a land card", where the clause before it
     -- looked at the top card of the library, and Cone of Flame's "another

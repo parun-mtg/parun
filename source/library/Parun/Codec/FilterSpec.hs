@@ -342,6 +342,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.TargetsMatching (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))
       " {\"type\":\"TargetsMatching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}} "
+  Spec.it s "WouldDestroy" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.WouldDestroy (Filter.HasCardType CardType.Land))
+      " {\"type\":\"WouldDestroy\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
   Spec.it s "TargetsPlayer You" $
     Common.assertCodec
       s
