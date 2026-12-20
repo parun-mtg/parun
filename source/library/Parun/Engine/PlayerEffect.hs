@@ -2126,12 +2126,17 @@ proposedViews criterion oid variable gs =
 -- so `climb + 2` samples have seen every verdict. proposedViews above is its
 -- reader.
 reachableManaValues :: Filter.Type.Filter Keyword.Type.Keyword -> Integer -> Integer -> [Integer]
-reachableManaValues criterion variables base
+reachableManaValues criterion variables base = fmap (\x -> base + variables * x) (reachableXs criterion variables base)
+
+-- The values of X reachableManaValues samples, ascending from 0; Cast's gate
+-- asks a permission's at each (Cast.wayAdmits).
+reachableXs :: Filter.Type.Filter Keyword.Type.Keyword -> Integer -> Integer -> [Integer]
+reachableXs criterion variables base
   | variables <= 0 = []
   | otherwise =
       let limit = 2 + maximum (0 : Filter.manaValueThresholds criterion)
           climb = if limit <= base then 0 else div (limit - base + variables - 1) variables
-       in fmap (\x -> base + variables * x) [0 .. climb + 2]
+       in [0 .. climb + 2]
 
 -- How many variables the object's mana cost prints -- CR 107.3's {X}, counted
 -- rather than tested, because a cost printing the symbol twice moves the mana
@@ -2165,7 +2170,7 @@ permissionHolder :: PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> GameState.Ga
 permissionHolder pid source gs = Maybe.fromMaybe pid (source >>= \sid -> Projection.controllerOf sid gs)
 
 -- CR 601.3: the Context a CastFrom row's `matching` is matched against, for
--- castPermissionsFrom and admitsAtManaValue alike: matchesObjectFor's, at the
+-- castPermissionsFrom and admitsUnder alike: matchesObjectFor's, at the
 -- holder's "you", with the grant's `amount` framed in (Maralen, Fae Ascendant).
 -- The player the row applies to is the Context's recipient, as `printedRows`
 -- makes it for a condition: Uba Mask's "cards they exiled" is
@@ -2175,11 +2180,13 @@ permissionContext pid source grant oid gs =
   amountFramed (targetPerspective pid source gs) source (CastFromZone.amount grant) oid gs ((contextFor (Just (permissionHolder pid (RowSource.object source) gs)) source gs) {Filter.recipient = Just pid})
 
 -- CR 601.2e / 601.3: prohibitsAtManaValue's permission-side twin. Does the CR
--- 601.3 permission the cast is made under still admit `oid` at `manaValue`?
--- Judged as castPermissionsFrom judged it, with only the mana value replaced;
--- Nothing, a cast needing no permission, always does. Parun.CastPermissionSpec's
--- "CR 601.2e Serra Paragon admits Protean Hydra at X = 2 and not at X = 3" is
--- the proof.
+-- 601.3 permission a cast is made under admit `oid` at one of the views
+-- `variable` leaves it (proposedViews)? Judged as castPermissionsFrom judged it,
+-- with only the X narrowed, by Cast.wayAdmits: to a candidate's own (CR
+-- 107.3b's 0 through Fist of Suns), or to one value as `Defined` (the X
+-- announced, CR 601.2e, or one the gate asks). Nothing, a cast needing no
+-- permission, always does. Parun.CastPermissionSpec's "CR 601.2e Serra Paragon
+-- admits Protean Hydra at X = 2 and not at X = 3" is the proof.
 --
 -- The permission names only its source and grant, so the rows under that pair
 -- are looked up again for their RowSource, which carries a stored row's baked
@@ -2190,18 +2197,23 @@ permissionContext pid source grant oid gs =
 -- The grant's `amount` is framed in here as at the gate, also a fence: Maralen,
 -- Fae Ascendant's cast is free, so CR 107.3b announces no X to re-ask about,
 -- and the gate already judged a defined X's values (castPermissionsFrom).
-admitsAtManaValue :: PlayerId.PlayerId -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> ObjectId.ObjectId -> Integer -> GameState.GameState -> Bool
-admitsAtManaValue pid permission oid manaValue gs = case permission of
+admitsUnder :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> ObjectId.ObjectId -> GameState.GameState -> Bool
+admitsUnder variable pid permission oid gs = case permission of
   Nothing -> True
   Just (sid, grant) ->
-    let view = (Projection.viewOfObject oid gs) {Filter.manaValue = Just manaValue}
-        admits source = Filter.matches (permissionContext pid source grant oid gs) view (CastFromZone.matching grant)
+    let admits source = grantMatches variable pid source grant oid gs
         rows = do
           (source, PlayerEffect.CastFrom granted) <- applying pid gs
           Monad.guard (RowSource.object source == Just sid)
           Monad.guard (granted == grant)
           pure source
      in if null rows then admits (liveSource (Just sid)) else any admits rows
+
+-- CR 601.3: does a CastFrom row's `matching`, read from `source`, name `oid`
+-- in one of the views `variable` leaves it (proposedViews)? castPermissionsFrom
+-- and admitsUnder both ask it.
+grantMatches :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> RowSource.RowSource -> CastFromZone.CastFromZone -> ObjectId.ObjectId -> GameState.GameState -> Bool
+grantMatches variable pid source grant oid gs = any (\view -> Filter.matches (permissionContext pid source grant oid gs) view (CastFromZone.matching grant)) (proposedViews (CastFromZone.matching grant) oid variable gs)
 
 -- CR 613.11 / 601.2f: the cost increases, the cost reductions and the additional
 -- non-mana components that apply to `pid` CASTING `oid` -- `modifierAdjustments`
@@ -3282,7 +3294,7 @@ anyCastFromRow printed gs =
 -- has the caster choose an X that makes the spell's mana value 4 or greater,
 -- and Spoils of War is judged at its defined X alone (CR 107.3c), per
 -- docs/decisions/whether-a-cast-permission-judges-a-defined-x-at-the-spells-mana-value.md.
--- CR 601.2e re-asks the X announced (admitsAtManaValue). The scenario
+-- CR 601.2e re-asks the X announced (admitsUnder). The scenario
 -- spoils-of-war-on-top-under-glarb-is-cast-where-its-defined-x-reaches-mana-value-4
 -- and its -control prove it.
 --
@@ -3306,7 +3318,7 @@ castPermissionsFrom variable pid origin oid gs =
       allows (source, grant) =
         opens grant
           && inPool source (CastFromZone.pool grant)
-          && any (\view -> Filter.matches (permissionContext pid source grant oid gs) view (CastFromZone.matching grant)) (proposedViews (CastFromZone.matching grant) oid variable gs)
+          && grantMatches variable pid source grant oid gs
           && unspentPermission pid source grant gs
       grantOf (source, effect) = fmap ((,) source) (castFromGrantOf effect)
       -- CR 109.5: the Filter's "you" is the granting ability's controller, not
