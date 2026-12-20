@@ -3903,8 +3903,8 @@ activationProhibitionChildren c (ActivationProhibition.MkActivationProhibition a
 
 -- | An attach restriction's children.
 attachRestrictionChildren :: (Applicative f) => RuleChildren f -> AttachRestriction.AttachRestriction -> f AttachRestriction.AttachRestriction
-attachRestrictionChildren c (AttachRestriction.MkAttachRestriction affected attachers) =
-  AttachRestriction.MkAttachRestriction <$> ruleAffected c affected <*> ruleFilter c attachers
+attachRestrictionChildren c (AttachRestriction.MkAttachRestriction affected attachers while spares) =
+  AttachRestriction.MkAttachRestriction <$> ruleAffected c affected <*> ruleFilter c attachers <*> traverse (ruleCondition c) while <*> traverse (ruleFilter c) spares
 
 -- | A rule permission's children. The rule it waives and what the attack may be
 -- aimed at are left as they are, CantAttackPlayer's defenders and kinds.
@@ -3959,8 +3959,8 @@ entryRestrictionChildren c (EntryRestriction.MkEntryRestriction affected origins
 
 -- | A sacrifice restriction's children (CR 701.21).
 objectRestrictionChildren :: (Applicative f) => RuleChildren f -> ObjectRestriction.ObjectRestriction -> f ObjectRestriction.ObjectRestriction
-objectRestrictionChildren c (ObjectRestriction.MkObjectRestriction action affected) =
-  ObjectRestriction.MkObjectRestriction action <$> ruleAffected c affected
+objectRestrictionChildren c (ObjectRestriction.MkObjectRestriction action affected while) =
+  ObjectRestriction.MkObjectRestriction action <$> ruleAffected c affected <*> traverse (ruleCondition c) while
 
 -- | A target restriction's children. Its stack object kind and stance are left
 -- as they are.

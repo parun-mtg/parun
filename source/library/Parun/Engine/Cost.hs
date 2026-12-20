@@ -3732,6 +3732,15 @@ totalPowerAxis act = case act of
 criterionPool :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 criterionPool slots pid oid criterion gs = criterionPoolGiven (Snapshot.onDemand gs) slots pid oid criterion gs
 
+-- CR 613.1b / 101.2: `criterionPoolGiven` less what the payer can't gain
+-- control of (Guardian Beast), the GainControl cost's pool, so the CR 118.3
+-- gate, the claim and the choice ask one question.
+controllablePoolGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+controllablePoolGiven board slots pid oid criterion gs =
+  let pool = criterionPoolGiven board slots pid oid criterion gs
+      barred = ObjectRestriction.uncontrollable pid pool gs
+   in filter (\x -> Set.notMember x barred) pool
+
 -- The same pool read off a snapshot of `gs` the caller already took.
 criterionPoolGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 criterionPoolGiven board slots pid oid criterion gs = criterionAmongGiven board slots pid oid criterion gs (Set.toList (GameState.battlefield gs))
@@ -4411,7 +4420,7 @@ claimOfGiven board slots pid oid component gs =
         -- gain (Herald of Leshrac's ruling), so a cost repeated per age
         -- counter needs that many distinct permanents.
         CostComponent.GainControl criterion ->
-          claim ClaimAxis.Controlling (Set.fromList (criterionPoolGiven board slots pid oid criterion gs)) 1
+          claim ClaimAxis.Controlling (Set.fromList (controllablePoolGiven board slots pid oid criterion gs)) 1
         -- CR 205.3's choice spends nothing either.
         CostComponent.ChooseQuality _ -> Nothing
         -- No claim: rule 701.67a's taps are a component of their own once the
@@ -6268,7 +6277,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- CR 118.3: payable only while the criterion admits a permanent; a cost
   -- repeated per age counter asks `jointlyPayable` for that many distinct
   -- ones (Herald of Leshrac's ruling).
-  CostComponent.GainControl criterion -> not (null (criterionPoolGiven board slots pid oid criterion gs))
+  CostComponent.GainControl criterion -> not (null (controllablePoolGiven board slots pid oid criterion gs))
   -- CR 118.3: a player who can neither exile three cards from their graveyard
   -- nor sacrifice a Food can't choose either half, which is how a forage COST is
   -- unpayable rather than a no-op -- CR 601.2h's "unpayable costs can't be paid",
@@ -9968,7 +9977,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- data/scenarios/herald-of-leshrac is the proof.
   CostComponent.GainControl criterion -> do
     gs <- State.get
-    chosen <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) pid (criterionPool slots pid oid criterion gs)
+    chosen <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) pid (controllablePoolGiven (Snapshot.onDemand gs) slots pid oid criterion gs)
     case chosen of
       Nothing -> pure Payment.Unpaid
       Just subject -> do

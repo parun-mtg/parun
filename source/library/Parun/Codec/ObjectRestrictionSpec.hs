@@ -35,6 +35,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRestriction" $ do
                   ]
               )
           )
+          Nothing
       )
       " {\"action\":{\"type\":\"Sacrifice\"},\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},{\"type\":\"Not\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Owner\",\"relation\":\"You\"}}}]}}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s ObjectRestriction.codec

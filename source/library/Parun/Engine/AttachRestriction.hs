@@ -30,7 +30,8 @@
 -- TWO ENTRY POINTS rather than one, and rule 702.16n is the whole reason: an
 -- Aura that says "this effect doesn't remove Auras" spares them from the two
 -- state-based actions and says nothing about what may become attached, so
--- `refuses` and `removesGiven` differ in their mint and in nothing else.
+-- `refuses` and `removesGiven` differ in whether a row's `spares` is read and
+-- in nothing else. Guardian Beast prints the same sentence on its own row.
 --
 -- TARGETING is not one of the three, and that is the rule rather than an
 -- omission: CR 702.5a gives the enchant ability both jobs and this restriction is
@@ -43,8 +44,7 @@
 --
 -- TWO SOURCES of rows, where every sibling above reads printed card data alone:
 -- a face's own Face.attachRestrictions, and the rows rule 702 MINTS for a
--- permanent holding a keyword (Parun.Engine.Keyword.mintedAttachRestrictionsOf,
--- and mintedRemovalRestrictionsOf for the standing half).
+-- permanent holding a keyword (Parun.Engine.Keyword.mintedAttachRestrictionsOf).
 -- Protection is the pool's minter, rule 702.16c and rule 702.16d being the
 -- rulebook's own instances of this type's shape.
 --
@@ -56,7 +56,7 @@ module Parun.Engine.AttachRestriction where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
-import qualified Numeric.Natural as Natural
+import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
@@ -64,8 +64,8 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.AttachRestriction as AttachRestriction
+import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -96,14 +96,13 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- the destination itself, as it is for Goblin Brawler or a Tetravite, where most
 -- printed producers are a third permanent.
 refuses :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-refuses = barredBy Keyword.mintedAttachRestrictionsOf Map.empty
+refuses = barredBy id Map.empty
 
 -- CR 704.5m and CR 704.5n's question rather than CR 701.3a's: does anything in
 -- force right now REMOVE `subject` from `host`, once it is attached anyway? The
--- same rows as `refuses` for every producer but one -- CR 702.16n's "this effect
--- doesn't remove [those Auras]" parts the two, and Parun.Engine.Keyword's
--- mintedRemovalRestrictionsOf is where that narrowing lives. Two askers, both in
--- Parun.Engine.Sba, for the reason this module's header gives.
+-- same rows as `refuses`, each narrowed by its `spares` -- CR 702.16n's "this
+-- effect doesn't remove [those Auras]" parts the two (`removal`). Two askers,
+-- both in Parun.Engine.Sba, for the reason this module's header gives.
 --
 -- Against a pre-computed projection, Parun.Engine.Projection's own
 -- hasKeywordGiven/hasKeyword pairing: Parun.Engine.Sba asks this once per attached
@@ -121,14 +120,23 @@ refuses = barredBy Keyword.mintedAttachRestrictionsOf Map.empty
 -- `refuses` throw: no Parun.Benchmark scenario reaches it, the Aura pair included,
 -- since CR 608.3c attaches an Aura spell without going through attachmentFor.
 removesGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-removesGiven = barredBy Keyword.mintedRemovalRestrictionsOf
+removesGiven = barredBy removal
+
+-- CR 702.16n: a row asked as CR 704.5m's or CR 704.5n's question rather than CR
+-- 701.3a's -- its attachers less its `spares`, a Not conjoined in the row's own
+-- frame. Rule 702.16n's last sentence needs nothing here: a second protection
+-- instance from the same quality is a distinct keyword when its exception
+-- differs, so its own unnarrowed row still removes what this one spares.
+removal :: AttachRestriction.AttachRestriction -> AttachRestriction.AttachRestriction
+removal row = case AttachRestriction.spares row of
+  Nothing -> row
+  Just spared -> row {AttachRestriction.attachers = Filter.Type.And [AttachRestriction.attachers row, Filter.Type.Not spared]}
 
 -- The body both questions share, and the one `refuses`'s haddock above describes
--- gate for gate. The MINT is the only difference: a PRINTED row is words on a
--- card that says nothing about the distinction, so the two questions read the
--- same face data and differ only in the rows rule 702 adds.
-barredBy :: (Map.Map Keyword.Type.Keyword Natural.Natural -> [AttachRestriction.AttachRestriction]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-barredBy mint pcs subject host gs =
+-- gate for gate. `narrow` is the only difference: the same rows, printed and
+-- minted, each asked as a refusal or as a removal.
+barredBy :: (AttachRestriction.AttachRestriction -> AttachRestriction.AttachRestriction) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+barredBy narrow pcs subject host gs =
   let setEffs = Projection.setLandSubtypeEffects gs
       removed = Projection.abilityRemoval gs
       -- Forced at most once, and only by a board on which some permanent
@@ -148,9 +156,16 @@ barredBy mint pcs subject host gs =
           (null setEffs || Projection.liveAfterLayers setEffs source gs)
             && not (removed source)
             && any (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
-      fromRestriction source changes restriction =
-        let affected = AttachRestriction.affected restriction
+      fromRestriction source changes printed =
+        let restriction = narrow printed
+            affected = AttachRestriction.affected restriction
             attachers = AttachRestriction.attachers restriction
+            you = Projection.controllerOf source gs
+            -- CR 611.3a: an "as long as" is asked live, AttackCost.inForce's
+            -- reading, with the restricting permanent as source and "you".
+            inForce = case AttachRestriction.while restriction of
+              Nothing -> True
+              Just condition -> Condition.holds (Projection.fullView gs) (Projection.sourceContext gs you source) gs source condition
             named =
               Projection.affectsUnder
                 grants
@@ -164,19 +179,18 @@ barredBy mint pcs subject host gs =
                 -- CR 702.16k: the carrier is the row's source, which for a row
                 -- rule 702.16 minted is the protected host itself -- the same
                 -- frame this function's haddock states for the minted case.
-                (Projection.sourceContext gs (Projection.controllerOf source gs) source)
+                (Projection.sourceContext gs you source)
                   { Filter.carrierChosenPlayer = Game.chosenPlayerOf source gs,
                     Filter.carrierStickers = Game.stickersOn source gs
                   }
                 subjectView
                 (if null changes then attachers else Filter.rewrite changes attachers)
-         in named && barred
+         in inForce && named && barred
       -- CR 702: the rows rule 702 gives the HOST for holding a keyword, which
       -- until protection (CR 702.16c, CR 702.16d) nothing produced -- every row
       -- here was printed card data.
-      -- The `mint` argument is that mint, beside the one that gives rule 702.16f
-      -- its combat restriction: mintedAttachRestrictionsOf for CR 701.3a's move,
-      -- mintedRemovalRestrictionsOf for the two state-based actions.
+      -- That mint is mintedAttachRestrictionsOf, beside the one that gives rule
+      -- 702.16f its combat restriction; `narrow` asks its rows as either question.
       --
       -- Only the HOST's keywords, where the printed rows walk the whole
       -- battlefield: rule 702.16c and rule 702.16d put the prohibition on the
@@ -201,5 +215,5 @@ barredBy mint pcs subject host gs =
       fromKeywords =
         any
           (fromRestriction host [])
-          (mint (Projection.keywordsGiven pcs host gs))
+          (Keyword.mintedAttachRestrictionsOf (Projection.keywordsGiven pcs host gs))
    in fromKeywords || any (\source -> fromPermanent source || fromGrant source) (Set.toList (GameState.battlefield gs))

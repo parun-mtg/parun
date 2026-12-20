@@ -476,8 +476,8 @@ fallsOff pools gs oid =
                   -- player with protection will be put into their owners' graveyards
                   -- as a state-based action" -- because the prohibition it states is
                   -- minted into that same AttachRestriction
-                  -- (Parun.Engine.Keyword.mintedRemovalRestrictionsFor, which narrows
-                  -- the row Attach.attachmentFor reads by rule 702.16n's exception).
+                  -- (Parun.Engine.Keyword.mintedAttachRestrictionsFor, its `spares`
+                  -- narrowing it by rule 702.16n's exception).
                   -- CR 704.5n's becomesUnattached carries rule 702.16d's sentence for
                   -- the same reason, off the same answer.
                   || Maybe.maybe False (\host -> AttachRestriction.removesGiven pcs oid host gs) (Recipient.objectOf recipient)

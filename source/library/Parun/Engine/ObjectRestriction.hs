@@ -3,7 +3,8 @@
 -- CR 101.2 / 613.11: the continuous effects that FORBID a permanent one game
 -- action -- a sacrifice (CR 701.21a), being turned face up (CR 708), phasing
 -- in (CR 702.26c), transforming (CR 701.27a), gaining a designation (CR
--- 701.60a) or being regenerated (CR 701.19c).
+-- 701.60a), being regenerated (CR 701.19c) or another player gaining control
+-- of it (CR 613.1b).
 -- One of the modules on the axis CR 613.11 reaches past the layer system
 -- (alongside Parun.Engine.PlayerEffect, Parun.Engine.BlockRequirement,
 -- Parun.Engine.AttackRequirement, Parun.Engine.CombatRestriction and
@@ -31,16 +32,23 @@
 -- instruction, and Parun.Engine.Daytime.dueToTurn the CR 702.145c/f sweep.
 -- Regeneration is a replacement, not an offer, so its one place is the
 -- destruction funnel's Parun.Engine.Event.Damage.strengthen, beside the
--- stored Prohibition.Regenerate.
+-- stored Prohibition.Regenerate. A control change is never offered as such:
+-- its places are the three that install one, Resolve.Common.installControl,
+-- Resolve.Common.exchangeSides and the GainControl cost's pool
+-- (Parun.Engine.Cost.controllablePool), all through `uncontrollable`.
 module Parun.Engine.ObjectRestriction where
 
 import qualified Data.Set as Set
+import qualified Parun.Engine.Condition as Condition
+import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
@@ -54,7 +62,23 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- battlefield asks this once and tests against the answer, where a predicate
 -- would re-walk the battlefield per candidate.
 restricted :: RestrictedAction.RestrictedAction -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
-restricted action candidates gs =
+restricted action = restrictedWhere (\_ printed -> printed == action)
+
+-- CR 613.1b with CR 101.2: which of `candidates` `gainer` can't gain control of
+-- -- Guardian Beast's "other players can't gain control of them", the
+-- relation read from the prohibition's controller, its CR 109.5 "you".
+-- The guardian-beast scenarios under data/scenarios prove it.
+uncontrollable :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
+uncontrollable gainer candidates gs =
+  let bars you printed = case printed of
+        RestrictedAction.GainControl relation -> maybe False (\y -> PlayerRelation.holds (Game.teams gs) relation y gainer) you
+        _ -> False
+   in restrictedWhere bars candidates gs
+
+-- The walk both questions share: `bars` is asked of each printed action with
+-- the prohibition's controller.
+restrictedWhere :: (Maybe PlayerId.PlayerId -> RestrictedAction.RestrictedAction -> Bool) -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
+restrictedWhere bars candidates gs =
   let -- Hoisted out of the walk as AttackRequirement.instances hoists them, and
       -- both unforced until some permanent actually declares a prohibition.
       setEffs = Projection.setLandSubtypeEffects gs
@@ -79,6 +103,7 @@ restricted action candidates gs =
       -- Projection.grantedRuleAbilities has asked already, with no CR 612.1
       -- word swap (CR 612.3) -- CombatRestriction.gathered's reading.
       grantedRules = Projection.grantedRuleAbilities gs
+      inForce source = maybe True (Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Projection.controllerOf source gs) source) gs source)
       fromGrant source = concatMap (fromRestriction source []) (RuleAbilities.objectRestrictions (grantedRules source))
       fromPermanent source = case RuleAbilities.objectRestrictions (Projection.ruleAbilitiesOf source gs) of
         -- Every permanent in almost every game.
@@ -102,7 +127,10 @@ restricted action candidates gs =
               concatMap (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
             else []
       fromRestriction source changes restriction
-        | ObjectRestriction.action restriction /= action = []
+        | not (bars (Projection.controllerOf source gs) (ObjectRestriction.action restriction)) = []
+        -- CR 611.3a: an "as long as" is asked live, AttackCost.inForce's
+        -- reading, with the restricting permanent as source and "you".
+        | not (inForce source (ObjectRestriction.while restriction)) = []
         | otherwise =
             let affected = ObjectRestriction.affected restriction
              in filter (named source (if null changes then affected else Projection.rewriteAffected changes affected)) candidates
