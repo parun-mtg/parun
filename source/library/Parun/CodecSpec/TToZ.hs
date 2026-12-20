@@ -86,6 +86,7 @@ import qualified Parun.Codec.VentureMarkerEnteredSpec
 import qualified Parun.Codec.ViewIsSpec
 import qualified Parun.Codec.VoteSpec
 import qualified Parun.Codec.VotedSpec
+import qualified Parun.Codec.WaiveRuleSpec
 import qualified Parun.Codec.WardSpec
 import qualified Parun.Codec.WatchedAbilitySpec
 import qualified Parun.Codec.WeightsSpec
@@ -193,6 +194,7 @@ spec s = do
   Parun.Codec.ViewIsSpec.spec s
   Parun.Codec.VotedSpec.spec s
   Parun.Codec.VoteSpec.spec s
+  Parun.Codec.WaiveRuleSpec.spec s
   Parun.Codec.WardSpec.spec s
   Parun.Codec.WhenSpec.spec s
   Parun.Codec.WhenSpentSpec.spec s

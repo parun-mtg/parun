@@ -215,6 +215,7 @@ withoutAnnouncement before entry between closed =
         objectProhibitions <- listOf (StoredEffects.objectProhibitions . GameState.stored)
         attackProhibitions <- listOf (StoredEffects.attackProhibitions . GameState.stored)
         evasions <- listOf (StoredEffects.evasions . GameState.stored)
+        ruleWaivers <- listOf (StoredEffects.ruleWaivers . GameState.stored)
         ignoredAbilities <- listOf (StoredEffects.ignoredAbilities . GameState.stored)
         seating <- one GameState.seating
         turnOrderReversed <- one GameState.turnOrderReversed
@@ -464,6 +465,7 @@ withoutAnnouncement before entry between closed =
                     StoredEffects.objectProhibitions = objectProhibitions,
                     StoredEffects.attackProhibitions = attackProhibitions,
                     StoredEffects.evasions = evasions,
+                    StoredEffects.ruleWaivers = ruleWaivers,
                     StoredEffects.ignoredAbilities = ignoredAbilities,
                     StoredEffects.laterPayments = laterPayments,
                     StoredEffects.copyCasts = copyCasts,

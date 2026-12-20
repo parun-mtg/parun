@@ -602,6 +602,7 @@ manaProduced effect = case effect of
   Effect.Prohibit {} -> Nothing
   Effect.ForbidAttack {} -> Nothing
   Effect.ForbidBeingBlocked {} -> Nothing
+  Effect.WaiveRule {} -> Nothing
   Effect.RequireAttack {} -> Nothing
   Effect.CreateEmblem {} -> Nothing
   Effect.BecomeMonarch {} -> Nothing
@@ -823,6 +824,7 @@ playerChoice effect = case effect of
   Effect.Prohibit {} -> Nothing
   Effect.ForbidAttack {} -> Nothing
   Effect.ForbidBeingBlocked {} -> Nothing
+  Effect.WaiveRule {} -> Nothing
   Effect.RequireAttack {} -> Nothing
   Effect.CreateEmblem {} -> Nothing
   Effect.BecomeMonarch {} -> Nothing
@@ -1037,6 +1039,7 @@ slotFromRef effect = case effect of
   Effect.Prohibit {} -> Nothing
   Effect.ForbidAttack {} -> Nothing
   Effect.ForbidBeingBlocked {} -> Nothing
+  Effect.WaiveRule {} -> Nothing
   Effect.RequireAttack {} -> Nothing
   Effect.CreateEmblem {} -> Nothing
   Effect.BecomeMonarch {} -> Nothing
@@ -1354,6 +1357,7 @@ movesLibraryCard effect = case effect of
   Effect.Prohibit {} -> False
   Effect.ForbidAttack {} -> False
   Effect.ForbidBeingBlocked {} -> False
+  Effect.WaiveRule {} -> False
   Effect.RequireAttack {} -> False
   Effect.CreateEmblem {} -> False
   Effect.Designate (Designate.MkDesignate {}) -> False

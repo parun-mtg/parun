@@ -2071,6 +2071,7 @@ effectObjectRefs effect =
         Effect.Prohibit (Prohibit.MkProhibit _ _ affected) -> read_ (namedRef affected)
         Effect.ForbidAttack (ForbidAttack.MkForbidAttack _ affected _) -> read_ (namedRef affected)
         Effect.ForbidBeingBlocked {} -> []
+        Effect.WaiveRule {} -> []
         Effect.RequireAttack (RequireAttack.MkRequireAttack _ attacker defender) ->
           read_ (namedRef attacker)
             <> case defender of

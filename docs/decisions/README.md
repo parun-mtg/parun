@@ -108,6 +108,7 @@ exist and on an entry the index misses.
 - [Whether Shared Fate offers an opponent whose library is empty](whether-shared-fate-offers-an-opponent-whose-library-is-empty.md)
 - [One creature per opponent for Nihiloor](one-creature-per-opponent-for-nihiloor.md)
 - [The creature Captured by the Consulate redirects to after it leaves](the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md)
+- [Johan's waiver lapses once Johan leaves the battlefield](johans-waiver-lapses-once-johan-leaves-the-battlefield.md)
 - [Whether an attach to the host it is already on can be chosen](whether-an-attach-to-the-host-it-is-already-on-can-be-chosen.md)
 - [What a mandatory blight puts its counters on when no creature can take them](what-a-mandatory-blight-puts-its-counters-on-when-no-creature-can-take-them.md)
 - [Whose mana value Runadi's X reads](whose-mana-value-runadis-x-reads.md)

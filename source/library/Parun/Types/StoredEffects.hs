@@ -13,6 +13,7 @@ import qualified Parun.Types.ActiveLaterPayment as ActiveLaterPayment
 import qualified Parun.Types.ActiveObjectProhibition as ActiveObjectProhibition
 import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
+import qualified Parun.Types.ActiveRuleWaiver as ActiveRuleWaiver
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
@@ -58,6 +59,9 @@ data StoredEffects = MkStoredEffects
     -- | CR 509.1b / 611.2c: stored classes of attackers that can't be
     -- blocked, from resolutions, each with an expiry.
     evasions :: [ActiveEvasion.ActiveEvasion],
+    -- | CR 611.2c / 613.11: stored rule permissions over classes of creatures,
+    -- from resolutions, each with an expiry; printed ones are re-derived live.
+    ruleWaivers :: [ActiveRuleWaiver.ActiveRuleWaiver],
     -- | CR 116.2d: the ignores players have paid for, each with an expiry, read
     -- by Parun.Engine.PlayerEffect.applying.
     ignoredAbilities :: [IgnoredAbility.IgnoredAbility],

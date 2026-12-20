@@ -1,10 +1,11 @@
 {-# LANGUAGE Safe #-}
 
--- CR 702.3b / 302.6 / 514.2 / 702.9b / 702.28b / 702.14c / 509.1a / 613.11:
+-- CR 702.3b / 302.6 / 514.2 / 702.9b / 702.28b / 702.14c / 509.1a / 508.1f / 613.11:
 -- the continuous effects that let a creature attack past defender or summoning
 -- sickness, block past flying, shadow, landwalk or being tapped, have its {T}
--- and {Q} abilities activated past summoning sickness, or keep its damage
--- through cleanup. One of the modules on the axis CR 613.11 reaches past
+-- and {Q} abilities activated past summoning sickness, keep its damage
+-- through cleanup, or attack without tapping. Printed rows and the rows a
+-- resolution stored (Parun.Types.ActiveRuleWaiver) alike. One of the modules on the axis CR 613.11 reaches past
 -- the layer system, alongside Parun.Engine.BlockPermission and
 -- Parun.Engine.CombatRestriction; none is a layer.
 --
@@ -23,6 +24,7 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Types.ActiveRuleWaiver as ActiveRuleWaiver
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
@@ -34,6 +36,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.RuleWaiver as RuleWaiver
+import qualified Parun.Types.StoredEffects as StoredEffects
 
 -- CR 702.3b / 302.6: which of `candidates` an effect in force right now lifts
 -- which rule for, and at which CR 508.1b announcements: Nothing is every one,
@@ -64,7 +67,9 @@ blockWaived waiver blockers attackers gs = Set.fromList $ do
   pure (blocker, attacker)
 
 -- Every (candidate, waiver, reach, attackers) row in force: `waivers`' walk,
--- the attackers filter under the source's CR 612.1 word swap.
+-- the attackers filter under the source's CR 612.1 word swap. A stored row
+-- names neither a reach nor an attackers filter: Parun.Types.WaiveRule carries
+-- no field for one.
 granted :: [ObjectId.ObjectId] -> GameState.GameState -> [(ObjectId.ObjectId, RuleWaiver.RuleWaiver, Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind)), Maybe (Filter.Type.Filter Keyword.Keyword))]
 granted candidates gs =
   let setEffs = Projection.setLandSubtypeEffects gs
@@ -117,4 +122,15 @@ granted candidates gs =
          in if gated source changes permission
               then (\candidate -> (candidate, RulePermission.waives permission, reach source permission, attackers)) <$> filter (named source (if null changes then affected else Projection.rewriteAffected changes affected)) candidates
               else []
+      -- CR 611.2c: a stored row's class and gate re-read live, CR 109.5's "you"
+      -- the STORED controller (Parun.Types.ActiveRuleWaiver). A gate naming a
+      -- source that left reads it gone, not its last known information
+      -- (docs/decisions/johans-waiver-lapses-once-johan-leaves-the-battlefield.md).
+      fromStored row =
+        let context = Projection.sourceContext gs (Just (ActiveRuleWaiver.controller row)) (ActiveRuleWaiver.source row)
+            holds = Condition.holds (Projection.fullView gs) context gs (ActiveRuleWaiver.source row)
+         in if all holds (ActiveRuleWaiver.while row)
+              then (\candidate -> (candidate, ActiveRuleWaiver.waives row, Nothing, Nothing)) <$> filter (\candidate -> Filter.matches context (Projection.viewOfObject candidate gs) (ActiveRuleWaiver.affected row)) candidates
+              else []
    in concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
+        <> concatMap fromStored (StoredEffects.ruleWaivers (GameState.stored gs))

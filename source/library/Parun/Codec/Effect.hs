@@ -155,6 +155,7 @@ import qualified Parun.Codec.Tap as Tap
 import qualified Parun.Codec.TurnFaceDown as TurnFaceDown
 import qualified Parun.Codec.Undesignate as Undesignate
 import qualified Parun.Codec.Vote as Vote
+import qualified Parun.Codec.WaiveRule as WaiveRule
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -323,6 +324,7 @@ codec cardCodec abilityCodec =
           Arm.payload "Prohibit" Prohibit.codec Effect.Prohibit (\x -> case x of Effect.Prohibit y -> Just y; _ -> Nothing),
           Arm.payload "ForbidAttack" ForbidAttack.codec Effect.ForbidAttack (\x -> case x of Effect.ForbidAttack y -> Just y; _ -> Nothing),
           Arm.payload "ForbidBeingBlocked" ForbidBeingBlocked.codec Effect.ForbidBeingBlocked (\x -> case x of Effect.ForbidBeingBlocked y -> Just y; _ -> Nothing),
+          Arm.payload "WaiveRule" WaiveRule.codec Effect.WaiveRule (\x -> case x of Effect.WaiveRule y -> Just y; _ -> Nothing),
           Arm.payload "CreateEmblem" (CreateEmblem.codec cardCodec) Effect.CreateEmblem (\x -> case x of Effect.CreateEmblem y -> Just y; _ -> Nothing),
           Arm.payload "BecomeMonarch" (Crowned.codec MonarchTarget.codec) Effect.BecomeMonarch (\x -> case x of Effect.BecomeMonarch y -> Just y; _ -> Nothing),
           Arm.payload "TakeTheInitiative" InitiativeTarget.codec Effect.TakeTheInitiative (\x -> case x of Effect.TakeTheInitiative y -> Just y; _ -> Nothing),
@@ -527,6 +529,7 @@ tagOf x = case x of
   Effect.Prohibit {} -> "Prohibit"
   Effect.ForbidAttack {} -> "ForbidAttack"
   Effect.ForbidBeingBlocked {} -> "ForbidBeingBlocked"
+  Effect.WaiveRule {} -> "WaiveRule"
   Effect.CreateEmblem {} -> "CreateEmblem"
   Effect.BecomeMonarch {} -> "BecomeMonarch"
   Effect.TakeTheInitiative {} -> "TakeTheInitiative"

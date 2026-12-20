@@ -186,6 +186,8 @@ library
     Parun.Codec.ActivePlayerEffectSpec
     Parun.Codec.ActiveReplacement
     Parun.Codec.ActiveReplacementSpec
+    Parun.Codec.ActiveRuleWaiver
+    Parun.Codec.ActiveRuleWaiverSpec
     Parun.Codec.Actor
     Parun.Codec.ActorSpec
     Parun.Codec.AddPhases
@@ -2222,6 +2224,8 @@ library
     Parun.Codec.VotePlayers
     Parun.Codec.VoteSpec
     Parun.Codec.VotesReceived
+    Parun.Codec.WaiveRule
+    Parun.Codec.WaiveRuleSpec
     Parun.Codec.Ward
     Parun.Codec.WardSpec
     Parun.Codec.WatchedAbility
@@ -2806,6 +2810,7 @@ library
     Parun.Types.ActiveObjectProhibition
     Parun.Types.ActivePlayerEffect
     Parun.Types.ActiveReplacement
+    Parun.Types.ActiveRuleWaiver
     Parun.Types.Actor
     Parun.Types.AddPhases
     Parun.Types.Affected
@@ -4005,6 +4010,7 @@ library
     Parun.Types.VoteObjects
     Parun.Types.VotePlayers
     Parun.Types.VotesReceived
+    Parun.Types.WaiveRule
     Parun.Types.Ward
     Parun.Types.WatchedAbility
     Parun.Types.Weights

@@ -631,6 +631,7 @@ import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.VoteChoices as VoteChoices
 import qualified Parun.Types.VoteObjects as VoteObjects
+import qualified Parun.Types.WaiveRule as WaiveRule
 import qualified Parun.Types.Ward as Ward
 import qualified Parun.Types.WhenSpent as WhenSpent
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -6481,6 +6482,8 @@ effectFilters effect = case effect of
   -- ForbidAttack's Matching arm, read at
   -- Parun.Engine.CombatRestriction.storedEvasions.
   Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration f barred) -> frame Unframed (durationFilters duration) <> [(StoredClassFramed, f), (StoredBlockersFramed, barred)]
+  -- The class as ForbidBeingBlocked's, matched at Parun.Engine.RulePermission.granted.
+  Effect.WaiveRule (WaiveRule.MkWaiveRule duration f _ while) -> frame Unframed (durationFilters duration <> foldMap conditionFilters while) <> [(StoredClassFramed, f)]
   -- A defender naming players carries no Filter; one naming permanents is an
   -- ObjectRef like the Named attacker.
   Effect.RequireAttack (RequireAttack.MkRequireAttack duration attacker defender) ->

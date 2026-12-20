@@ -347,6 +347,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.Prohibit {} -> Set.empty
         Effect.ForbidAttack {} -> Set.empty
         Effect.ForbidBeingBlocked {} -> Set.empty
+        Effect.WaiveRule {} -> Set.empty
         Effect.RequireAttack {} -> Set.empty
         Effect.CreateEmblem {} -> Set.empty
         Effect.BecomeMonarch {} -> Set.empty

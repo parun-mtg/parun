@@ -354,6 +354,7 @@ blankGame match order active =
             StoredEffects.objectProhibitions = [],
             StoredEffects.attackProhibitions = [],
             StoredEffects.evasions = [],
+            StoredEffects.ruleWaivers = [],
             StoredEffects.ignoredAbilities = [],
             StoredEffects.laterPayments = [],
             StoredEffects.copyCasts = [],
