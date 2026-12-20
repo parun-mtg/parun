@@ -328,6 +328,7 @@ import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.RoomIndex as RoomIndex
+import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
@@ -385,6 +386,7 @@ import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.VoteChoices as VoteChoices
 import qualified Parun.Types.VoteObjects as VoteObjects
+import qualified Parun.Types.WaiveRule as WaiveRule
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
@@ -5426,6 +5428,24 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         misanchored = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList [hereOnly, arm])}
     Spec.assertBool s (not (CardSpec.anyFace (thatCombatPhaseOffends . CardSpec.survey) (Printing.card war))) "the real World at War is accepted"
     Spec.assertBool s ((thatCombatPhaseOffends . CardSpec.survey) misanchored) "an onset naming a combat phase added after another anchor is rejected"
+  -- Swept over the pool. See storedWaiverOffends.
+  Spec.it s "CR 611.2c no card writes a stored waiver of any rule but the attack tap" $ do
+    let writes = (/= 0) . CardSpec.surveyedAtoms (Text.pack "WaiveRule")
+        offenders = fmap fst (filter (any storedWaiverOffends . snd) pool)
+    Spec.assertBool s (any (any writes . snd) pool) "the pool has a card writing a stored waiver"
+    Spec.assertEqWith s "a stored waiver lifts only CR 508.1f's tap" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The REJECTING direction: Johan's waiver, doctored to every other rule.
+  Spec.it s "the lint itself catches a stored waiver of any rule but the attack tap" $ do
+    johan <- S.printingOf s registry "Johan"
+    let face = S.combinedFace johan
+        doctor waiver effect = case effect of
+          Effect.WaiveRule waive -> Effect.WaiveRule waive {WaiveRule.waives = waiver}
+          other -> other
+        planted waiver = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList (fmap (doctor waiver) (CardSpec.cardAuthoredEffects face)))}
+        others = filter (/= RuleWaiver.AttackTap) [minBound .. maxBound]
+    Spec.assertBool s (not (storedWaiverOffends (CardSpec.survey face))) "the real Johan is accepted"
+    Spec.assertBool s (not (storedWaiverOffends (CardSpec.survey (planted RuleWaiver.AttackTap)))) "Johan's waiver planted as written is accepted"
+    Spec.assertEqWith s "Johan's waiver doctored to any other rule is rejected" (fmap (storedWaiverOffends . CardSpec.survey . planted) others) (True <$ others)
 
   -- CR 400.7j / 608.2h, swept over the pool. See hiddenMoveCountOffends.
   Spec.it s "CR 400.7j no card counts a slot an unrevealed move put into a hidden zone as bound" $ do
@@ -5475,6 +5495,19 @@ thatCombatPhaseOffends card =
 -- reason.
 windowOffends :: CardSpec.Surveyed -> Bool
 windowOffends card = sum (fmap (\tag -> CardSpec.surveyedAtoms (Text.pack tag) card) ["DuringNextOf", "DuringYourNextTurn", "DuringThatExtraTurn", "DuringThatCombatPhase"]) /= begunWindows (CardSpec.surveyedFace card)
+
+-- Unprinted: a stored waiver (Parun.Types.WaiveRule) of any rule but CR
+-- 508.1f's tap. Parun.Engine.RulePermission.granted reads a stored row with no
+-- reach and no attackers filter, and only Johan's class reaches it. Scryfall
+-- `o:"as though" (o:"this turn" or o:"until end of turn")`, 2026-12-20: every
+-- other resolution-generated waiver lifts defender for one named object
+-- (Mirror Wall, Assault Formation), a granted Parun.Types.RulePermission.
+storedWaiverOffends :: CardSpec.Surveyed -> Bool
+storedWaiverOffends card =
+  let offends effect = case effect of
+        Effect.WaiveRule waive -> WaiveRule.waives waive /= RuleWaiver.AttackTap
+        _ -> False
+   in any offends (CardSpec.surveyedAuthoredEffects card)
 
 -- Unprinted: a Quantity.DamageDealtThisTurn naming recipient players
 -- (Parun.Types.ObjectDamage's to) beside DealtTo, where the tallied object is
