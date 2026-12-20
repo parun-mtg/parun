@@ -153,6 +153,7 @@ codec keywordCodec =
       -- TARGET, and a card author writes it exactly as they write any other filter.
       Arm.payload "TargetsOnlyOne" (codec keywordCodec) Filter.TargetsOnlyOne (\x -> case x of Filter.TargetsOnlyOne y -> Just y; _ -> Nothing),
       Arm.payload "TargetsMatching" (codec keywordCodec) Filter.TargetsMatching (\x -> case x of Filter.TargetsMatching y -> Just y; _ -> Nothing),
+      Arm.payload "TargetedBy" (codec keywordCodec) Filter.TargetedBy (\x -> case x of Filter.TargetedBy y -> Just y; _ -> Nothing),
       Arm.payload "WouldDestroy" (codec keywordCodec) Filter.WouldDestroy (\x -> case x of Filter.WouldDestroy y -> Just y; _ -> Nothing),
       Arm.payload "TargetsPlayer" PlayerRelation.codec Filter.TargetsPlayer (\x -> case x of Filter.TargetsPlayer y -> Just y; _ -> Nothing),
       Arm.payload "IsBound" SlotName.codec Filter.IsBound (\x -> case x of Filter.IsBound y -> Just y; _ -> Nothing),
@@ -448,6 +449,7 @@ tagOf x = case x of
   Filter.HasSingleTarget {} -> "HasSingleTarget"
   Filter.TargetsOnlyOne {} -> "TargetsOnlyOne"
   Filter.TargetsMatching {} -> "TargetsMatching"
+  Filter.TargetedBy {} -> "TargetedBy"
   Filter.TargetsPlayer {} -> "TargetsPlayer"
   Filter.WouldDestroy {} -> "WouldDestroy"
   Filter.IsBound {} -> "IsBound"

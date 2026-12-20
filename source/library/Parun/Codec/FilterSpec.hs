@@ -342,6 +342,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.TargetsMatching (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))
       " {\"type\":\"TargetsMatching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}} "
+  Spec.it s "TargetedBy" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.TargetedBy Filter.IsAbility)
+      " {\"type\":\"TargetedBy\",\"value\":{\"type\":\"IsAbility\"}} "
   Spec.it s "WouldDestroy" $
     Common.assertCodec
       s

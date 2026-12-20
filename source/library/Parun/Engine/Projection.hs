@@ -5346,6 +5346,7 @@ filterReads f = case f of
   -- Modification can move.
   Filter.Type.TargetsOnlyOne g -> filterReads g
   Filter.Type.TargetsMatching g -> filterReads g
+  Filter.Type.TargetedBy g -> filterReads g
   Filter.Type.WouldDestroy g -> filterReads g
   Filter.Type.TargetsPlayer _ -> Set.empty
   -- Reads an IDENTITY, which CR 109.3 does not count as a characteristic.
@@ -5677,6 +5678,8 @@ filterReadsPeers f = case f of
   -- it -- so True outright rather than by descent.
   Filter.Type.TargetsOnlyOne _ -> True
   Filter.Type.TargetsMatching _ -> True
+  -- The stack objects' views come through the Context, WouldDestroy's reason.
+  Filter.Type.TargetedBy _ -> True
   -- The destroyed permanents' views come through the resolution's Context, a
   -- second object's projection all the same; True, the safe direction.
   Filter.Type.WouldDestroy _ -> True
