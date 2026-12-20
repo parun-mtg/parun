@@ -6,7 +6,9 @@ import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.RuleWaiver as RuleWaiver
+import qualified Parun.Types.Subtype as Subtype
 
 -- | Externally tagged (Arm.keyed): every waiver a bare tag, and LandwalkEvasion
 -- naming one landwalk an object keyed by its tag.
@@ -36,3 +38,19 @@ tagOf waiver = case waiver of
   RuleWaiver.LandwalkEvasion {} -> "LandwalkEvasion"
   RuleWaiver.UntappedBlocker -> "UntappedBlocker"
   RuleWaiver.AttackTap -> "AttackTap"
+
+-- | One value of every waiver, in declaration order, LandwalkEvasion in both
+-- shapes: the list Enum would derive, which its payload keeps it from deriving.
+values :: [RuleWaiver.RuleWaiver]
+values =
+  [ RuleWaiver.Defender,
+    RuleWaiver.AttackSickness,
+    RuleWaiver.ActivationSickness,
+    RuleWaiver.CleanupDamage,
+    RuleWaiver.FlyingEvasion,
+    RuleWaiver.ShadowEvasion,
+    RuleWaiver.LandwalkEvasion Nothing,
+    RuleWaiver.LandwalkEvasion (Just (Filter.Type.HasSubtype Subtype.Island)),
+    RuleWaiver.UntappedBlocker,
+    RuleWaiver.AttackTap
+  ]
