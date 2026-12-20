@@ -868,6 +868,7 @@ counted c one many = concatMap andOr $ case c of
     | least == 0 -> [(Text.pack "up to " <> Prose.cardinal (toInteger most) <> Text.pack " " <> many, Filter.Plural)]
     | least == 1 -> [(Prose.listing "or" (fmap (Prose.cardinal . toInteger) [1 .. most]) <> Text.pack " " <> many, Filter.Plural)]
   SlotCount.Printed (TargetCount.MkTargetCount 0 Nothing) -> [(Text.pack "any number of " <> many, Filter.Plural)]
+  SlotCount.Printed (TargetCount.MkTargetCount 1 Nothing) -> [(Text.pack "one or more " <> many, Filter.Plural)]
   SlotCount.AnnouncedX -> [(Text.pack "X " <> many, Filter.Plural)]
   _ -> []
 
