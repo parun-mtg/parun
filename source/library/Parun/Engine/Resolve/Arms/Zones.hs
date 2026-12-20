@@ -1389,6 +1389,15 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
             -- replacements together, then join combat as their riders say
             -- (Common.intoCombatAfterEntry), and a token that did not enter is
             -- dropped from what the members bound.
+            --
+            -- CR 608.2c / 614.6: what the pass's replaced entries made follow
+            -- them (Land Equilibrium's sacrifice) runs once its bracket closes,
+            -- before the next action. The scenarios
+            -- cr-614-6-chaotic-transformation-shuffles-in-the-land-wheel-of-sun-and-moon-put-on-the-bottom
+            -- and
+            -- cr-614-6-chaos-is-my-plaything-puts-the-rest-beneath-the-land-it-sacrificed
+            -- prove it.
+            afterPass = Settle.entryEffects settle (const True)
             actionMajor state0 =
               Monad.foldM
                 ( \state (choices, action) -> do
@@ -1396,7 +1405,7 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
                     let pass effect = do
                           ((made', asked'), unentered) <- Event.enteringAtOnce settle Common.intoCombatAfterEntry (overMembers False (\member state' -> step member state' effect) chosenFor)
                           pure (fmap (Common.withoutObjects unentered) made', asked')
-                    maybe (pure chosenFor) (Event.simultaneously . Event.together . pass) action
+                    maybe (pure chosenFor) ((<* afterPass) . Event.simultaneously . Event.together . pass) action
                 )
                 state0
                 (Common.loopActions (Foldable.toList body))
