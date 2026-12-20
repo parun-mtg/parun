@@ -112,15 +112,19 @@ data DamageEvent = MkDamageEvent
     -- "a ... spell you controlled dealt damage"). Nothing for a source already
     -- gone.
     dealtFromZone :: Maybe Zone.Zone,
-    -- | CR 115.1 / 609.1: the targets by slot of the spell or ability on the
-    -- stack whose effect dealt this damage, as it was dealt; empty for damage
-    -- none dealt (combat). The source's own where the source is that spell
-    -- (Imodane, the Pyrohammer's "targets only a single creature"); the
-    -- ability's or fight spell's where it is not (Silhouette's "a spell or
-    -- ability that targets that creature"). Captured for dealtByCardTypes's
-    -- reason: a spell has left the stack, and its targets their zones, by the
-    -- time a trigger is matched.
+    -- | CR 115.1 / 601.2c: the source's own targets by slot when this damage
+    -- was dealt, empty for a source not on the stack (Imodane, the
+    -- Pyrohammer's "spell ... that targets only a single creature deals
+    -- damage to that creature"). Captured for dealtByCardTypes's reason: a
+    -- spell has left the stack, and its targets their zones, by the time a
+    -- trigger is matched.
     dealtByTargets :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient),
+    -- | CR 115.1 / 609.1: the targets by slot of the spell or ability whose
+    -- effect dealt this damage, as it was dealt; empty for damage no effect
+    -- dealt (combat). The source's own only where the source is that spell
+    -- (Silhouette's "a spell or ability that targets that creature would
+    -- cause").
+    causeTargets :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient),
     -- | CR 120.3: the recipient's card types as this damage was dealt
     -- (Parun.Engine.Projection.damagedCardTypes), so "dealt damage to another
     -- creature" reads the creature it was. Stamped with `excess` by

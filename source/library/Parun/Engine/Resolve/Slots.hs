@@ -2312,7 +2312,7 @@ filterSlotsOf = BoundSlots.slotArities
 
 -- filterSlotsOf over a damage shield's described recipient, less IsTarget's
 -- Binding.announcedTargets: the damage event frames that one with the targets
--- of the spell or ability dealing it (Filter.dealtTargetsContext), not this
+-- of the spell or ability causing it (DamageEvent.causeTargets), not this
 -- resolution.
 damageRecipientSlotsOf :: Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 damageRecipientSlotsOf = foldMap (Map.delete Binding.announcedTargets . filterSlotsOf)

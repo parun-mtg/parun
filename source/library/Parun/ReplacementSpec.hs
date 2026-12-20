@@ -376,7 +376,7 @@ galvanicBlastSpec s registry =
           (victim, g3) = S.addPermanent pikerPrinting S.bob g2
           (ts, g4) = Game.freshTimestamp g3
           armed = S.addReplacement (blastShape mine ts) g4
-          hit src = S.runPure S.identityAnswer armed (Damage.applyDamage Settle.none [DamageEvent.MkDamageEvent src (Recipient.ToCreature victim) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat False])
+          hit src = S.runPure S.identityAnswer armed (Damage.applyDamage Settle.none [DamageEvent.MkDamageEvent src (Recipient.ToCreature victim) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing DamageKind.Noncombat False])
       Spec.assertEqWith s "its own source's 2 becomes 4" (S.damageOf victim (hit mine)) (Just 4)
       Spec.assertEqWith s "another source's 2 stays 2" (S.damageOf victim (hit theirs)) (Just 2)
 

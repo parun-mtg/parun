@@ -1068,7 +1068,7 @@ snapshotView viewOf context gs shape event = case event of
               (PlayerRef.Relative relation, Just damaged, Just you) -> PlayerRelation.holds (Game.teams gs) relation you damaged
               (_, Just damaged, _) -> maybe False (elem damaged) (playersFor viewOf context gs ref)
             DamageRecipient.Permanent cardType qualifier ->
-              let dealtContext = Filter.dealtTargetsContext dealt context {Filter.boundAmounts = Map.insert Binding.eventAmount (DamageEvent.amount dealt) (Filter.boundAmounts context)}
+              let dealtContext = Filter.dealtTargetsContext (DamageEvent.dealtByTargets dealt) context {Filter.boundAmounts = Map.insert Binding.eventAmount (DamageEvent.amount dealt) (Filter.boundAmounts context)}
                   admits view = Set.member cardType (Filter.cardTypes view) && Filter.matches dealtContext view qualifier
                in any (admits . dealtToView dealt) (Game.damagedObject event >>= orLastKnown viewOf gs)
        in if all (== DamageEvent.kind dealt) kind && any admitted (Game.damageRecipient event)

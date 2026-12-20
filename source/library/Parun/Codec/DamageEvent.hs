@@ -48,6 +48,7 @@ codec = Fields.object $ do
   dealtByNames <- Fields.defaulted "dealtByNames" Set.empty (Common.set CardName.codec) DamageEvent.dealtByNames
   dealtFromZone <- Fields.defaulted "dealtFromZone" Nothing (Common.maybe Zone.codec) DamageEvent.dealtFromZone
   dealtByTargets <- Fields.defaulted "dealtByTargets" Map.empty (Common.textMap SlotName.unwrap (Right . SlotName.MkSlotName) (Common.set Recipient.codec)) DamageEvent.dealtByTargets
+  causeTargets <- Fields.defaulted "causeTargets" Map.empty (Common.textMap SlotName.unwrap (Right . SlotName.MkSlotName) (Common.set Recipient.codec)) DamageEvent.causeTargets
   recipientCardTypes <- Fields.defaulted "recipientCardTypes" Set.empty (Common.set CardType.codec) DamageEvent.recipientCardTypes
   recipientController <- Fields.defaulted "recipientController" Nothing (Common.maybe PlayerId.codec) DamageEvent.recipientController
   kind <- Fields.required "kind" DamageKind.codec DamageEvent.kind
@@ -72,6 +73,7 @@ codec = Fields.object $ do
         DamageEvent.dealtByNames = dealtByNames,
         DamageEvent.dealtFromZone = dealtFromZone,
         DamageEvent.dealtByTargets = dealtByTargets,
+        DamageEvent.causeTargets = causeTargets,
         DamageEvent.recipientCardTypes = recipientCardTypes,
         DamageEvent.recipientController = recipientController,
         DamageEvent.kind = kind,

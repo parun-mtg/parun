@@ -1074,7 +1074,7 @@ splitExcess gs event =
     pure $
       (if bar > 0 then [event {DamageEvent.amount = bar}] else [])
         -- The same instruction deals it, so the same cause's targets.
-        <> [(Event.damageEvent gs (DamageEvent.kind event) Nothing (DamageEvent.source event) (Recipient.ToPlayer player) excess) {DamageEvent.dealtByTargets = DamageEvent.dealtByTargets event}]
+        <> [(Event.damageEvent gs (DamageEvent.kind event) Nothing (DamageEvent.source event) (Recipient.ToPlayer player) excess) {DamageEvent.causeTargets = DamageEvent.causeTargets event}]
 
 -- CR 120.10: how much excess damage an instruction dealt its own recipients, from
 -- what it settled (CR 120.4b), so prevention shrinks it and a replacement grows it,

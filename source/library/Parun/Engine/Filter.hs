@@ -1166,13 +1166,10 @@ dealtByView ev =
 -- CR 115.1 / 603.10: `view`, a damage event's source, aiming at what it aimed
 -- at as it dealt the damage (DamageEvent.dealtByTargets), each target seen as
 -- `viewOf` answers -- so TargetsOnlyOne reads a spell that has since left the
--- stack, and a target the damage killed. Only a source dealing from the stack
--- is the spell whose targets those are: a permanent an ability or a fight
--- spell made deal the damage aims at nothing (CR 115.1). A fence: no card's
--- source filter asks a permanent's targets.
+-- stack, and a target the damage killed.
 withDealtTargets :: (Recipient.Recipient -> Maybe View) -> DamageEvent.DamageEvent -> View -> View
 withDealtTargets viewOf ev view =
-  let bySlot = if DamageEvent.dealtFromZone ev == Just Zone.Stack then DamageEvent.dealtByTargets ev else Map.empty
+  let bySlot = DamageEvent.dealtByTargets ev
       aimed = Set.unions (Map.elems bySlot)
    in view
         { targets = aimed,
@@ -1186,14 +1183,15 @@ withDealtTargets viewOf ev view =
           targetCount = sum (fmap Natural.Extra.length (Map.elems bySlot))
         }
 
--- CR 115.1 / 609.1: `context` framed so IsTarget asks whether a candidate was
--- a target of the spell or ability whose effect dealt a damage event, as it
--- dealt it -- Imodane, the Pyrohammer's "deals damage to that creature",
--- Silhouette's "a spell or ability that targets that creature". Every object
--- it aimed at, under Binding.announcedTargets.
-dealtTargetsContext :: DamageEvent.DamageEvent -> Context -> Context
-dealtTargetsContext ev context =
-  let aimed = Set.fromList (Maybe.mapMaybe Recipient.objectOf (Set.toList (Set.unions (Map.elems (DamageEvent.dealtByTargets ev)))))
+-- CR 115.1: `context` framed so IsTarget asks whether a candidate was one of
+-- a damage event's deal-time targets, `bySlot` -- the source's own
+-- (DamageEvent.dealtByTargets, Imodane, the Pyrohammer's "deals damage to that
+-- creature") or the cause's (DamageEvent.causeTargets, Silhouette's "a spell
+-- or ability that targets that creature"). Every object it aimed at, under
+-- Binding.announcedTargets.
+dealtTargetsContext :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Context -> Context
+dealtTargetsContext bySlot context =
+  let aimed = Set.fromList (Maybe.mapMaybe Recipient.objectOf (Set.toList (Set.unions (Map.elems bySlot))))
    in context {slotObjects = Map.insert Binding.announcedTargets aimed (slotObjects context)}
 
 -- playerView short of the player's identity: every axis empty, false or the

@@ -1362,9 +1362,12 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
       -- that same sample. Scenario
       -- taii-wakeen-draws-for-damage-equal-to-toughness-not-less-or-more.
       --
-      -- IsTarget in the qualifier asks whether the spell or ability dealing the
-      -- damage aimed at it (Filter.dealtTargetsContext), Imodane, the Pyrohammer's "deals
-      -- damage to that creature"; the same scenario proves it.
+      -- IsTarget in the qualifier asks whether the SOURCE aimed at it as it dealt
+      -- the damage (DamageEvent.dealtByTargets), Imodane, the Pyrohammer's "deals
+      -- damage to that creature", whatever spell or ability caused it; the same
+      -- scenario proves it, and
+      -- imodane-the-pyrohammer-triggers-for-its-spell-dealing-damage-a-trigger-caused
+      -- the trigger-caused case.
       damagedIs ev recipient =
         let amount = DamageEvent.amount ev; target = DamageEvent.target ev
          in case recipient of
@@ -1377,7 +1380,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (PlayerRef.Relative relation, Just damaged) -> PlayerRelation.holds (Game.teams gs) relation you damaged
                 (_, Just damaged) -> maybe False (elem damaged) (scopeNamed ref)
               DamageRecipient.Permanent cardType qualifier ->
-                let dealt = Filter.dealtTargetsContext ev bearerContext {Filter.boundAmounts = Map.insert Binding.eventAmount amount (Filter.boundAmounts bearerContext)}
+                let dealt = Filter.dealtTargetsContext (DamageEvent.dealtByTargets ev) bearerContext {Filter.boundAmounts = Map.insert Binding.eventAmount amount (Filter.boundAmounts bearerContext)}
                  in Set.member cardType (Projection.damagedCardTypes gs target)
                       && maybe False (\oid -> maybe False (\view -> Filter.matches dealt (Count.lastZoned gs oid view) qualifier) (Event.Binding.postEventView board gs oid)) (Recipient.objectOf target)
    in case cond of

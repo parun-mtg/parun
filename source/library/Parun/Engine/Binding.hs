@@ -1405,7 +1405,7 @@ thisAbility = SlotName.MkSlotName (Text.pack "thisAbility")
 -- (withAnnouncedTargets). Not stamped for a triggered ability, which has no CR
 -- 601.2h payment for a cost to read it in. A damage recipient's qualifier and
 -- a damage shield's described recipient are framed with it too, from the
--- deal-time targets of the spell or ability dealing the damage
+-- deal-time targets of the damage's source and cause respectively
 -- (Parun.Engine.Filter.dealtTargetsContext).
 announcedTargets :: SlotName.SlotName
 announcedTargets = SlotName.MkSlotName (Text.pack "announcedTargets")
