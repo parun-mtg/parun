@@ -78,6 +78,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LibraryDeparture as LibraryDeparture
@@ -533,10 +534,12 @@ data View = MkView
     -- PERMANENTS are in the set beside the spells because a spell is gone by the
     -- time its own entry trigger resolves (CR 400.7d).
     convokedThisTurn :: Set.Set ObjectId.ObjectId,
-    -- CR 702.171c: which Mounts did this candidate saddle earlier this turn?
-    -- `crewedThisTurn` above's shape and laziness, one keyword over, and a field
-    -- of its own so a saddler never satisfies CrewedThisTurn.
-    saddledThisTurn :: Set.Set ObjectId.ObjectId,
+    -- CR 602.2b / 601.2h: which sources' activated abilities was this
+    -- candidate tapped to pay for earlier this turn, each beside the keyword
+    -- whose cost it paid (CR 702.171c's saddling)? `crewedThisTurn` above's
+    -- shape and laziness, and a field of its own so a saddler never satisfies
+    -- CrewedThisTurn.
+    tappedToPayThisTurn :: Set.Set (ObjectId.ObjectId, Maybe KeywordFamily.KeywordFamily),
     -- CR 122: how many counters of each kind moved on this candidate earlier
     -- this turn, each kind beside its putter (CR 122.6a) or Nothing for a
     -- removal, which CR 122 gives no actor? Every GameEvent.CountersPut and
@@ -1301,7 +1304,7 @@ nobodyView =
       -- rules the combat fields above out for the same kind of reason.
       crewedThisTurn = Set.empty,
       convokedThisTurn = Set.empty,
-      saddledThisTurn = Set.empty,
+      tappedToPayThisTurn = Set.empty,
       countersMovedThisTurn = Map.empty,
       -- CR 120.2: any object can deal damage, but a player is not an object.
       dealtDamageTo = Set.empty,
@@ -3708,10 +3711,11 @@ matches context view predicate = case predicate of
   Filter.ConvokedSourceThisTurn -> case source context of
     Just src -> Set.member src (convokedThisTurn view)
     Nothing -> False
-  -- CR 702.171c: CrewedThisTurn's relation one keyword over, read off
-  -- its own field.
-  Filter.SaddledSourceThisTurn -> case source context of
-    Just src -> Set.member src (saddledThisTurn view)
+  -- CR 602.2b / 702.171c: CrewedThisTurn's relation over any of the source's
+  -- abilities, or with Just one keyword's, read off its own field. Vacuously
+  -- False for a context with no source, ConvokedSourceThisTurn's reason.
+  Filter.TappedToPaySourceThisTurn paying -> case source context of
+    Just src -> any (\(paidFor, keyword) -> paidFor == src && maybe True ((== keyword) . Just) paying) (tappedToPayThisTurn view)
     Nothing -> False
   -- CR 302.6: not a look-back over the log at all, unlike DeclaredThisTurn,
   -- LeftLibraryThisTurn and DealtDamageThisTurn -- the engine keeps the answer as
@@ -4401,7 +4405,7 @@ manaValueThresholds predicate = case predicate of
   Filter.CountersMovedThisTurn _ _ -> []
   Filter.CrewedThisTurn _ -> []
   Filter.ConvokedSourceThisTurn -> []
-  Filter.SaddledSourceThisTurn -> []
+  Filter.TappedToPaySourceThisTurn _ -> []
   Filter.ControlledSinceTurnBegan -> []
   Filter.AttackedInControllersLastTurn -> []
   -- Descended into, which OVER-reports for Controls' reason: the
@@ -4611,7 +4615,7 @@ statesAQuality predicate = case predicate of
   Filter.CountersMovedThisTurn _ _ -> True
   Filter.CrewedThisTurn _ -> True
   Filter.ConvokedSourceThisTurn -> True
-  Filter.SaddledSourceThisTurn -> True
+  Filter.TappedToPaySourceThisTurn _ -> True
   Filter.ControlledSinceTurnBegan -> True
   Filter.AttackedInControllersLastTurn -> True
   -- True whatever the nest says, for Controls' reason: "attached to
@@ -4819,7 +4823,7 @@ readsSourceValues predicate = case predicate of
   Filter.CountersMovedThisTurn _ _ -> False
   Filter.CrewedThisTurn _ -> False
   Filter.ConvokedSourceThisTurn -> False
-  Filter.SaddledSourceThisTurn -> False
+  Filter.TappedToPaySourceThisTurn _ -> False
   Filter.ControlledSinceTurnBegan -> False
   Filter.AttackedInControllersLastTurn -> False
   Filter.AttachedTo f -> readsSourceValues f
@@ -4975,7 +4979,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.CountersMovedThisTurn {} -> False
   Filter.CrewedThisTurn {} -> False
   Filter.ConvokedSourceThisTurn {} -> False
-  Filter.SaddledSourceThisTurn {} -> False
+  Filter.TappedToPaySourceThisTurn {} -> False
   Filter.ControlledSinceTurnBegan {} -> False
   Filter.AttackedInControllersLastTurn -> False
   Filter.AttachedTo {} -> False

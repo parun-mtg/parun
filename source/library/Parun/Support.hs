@@ -2085,7 +2085,7 @@ stubView table oid =
                 -- False against this stub.
                 Filter.convokedThisTurn = Set.empty,
                 -- CR 702.171c: nor any saddling, for the same reason.
-                Filter.saddledThisTurn = Set.empty,
+                Filter.tappedToPayThisTurn = Set.empty,
                 Filter.countersMovedThisTurn = Map.empty,
                 -- CR 120.1: nor any damage.
                 Filter.dealtDamageTo = Set.empty,

@@ -5473,7 +5473,7 @@ filterReads f = case f of
   Filter.Type.CountersMovedThisTurn _ _ -> Set.empty
   Filter.Type.CrewedThisTurn _ -> Set.empty
   Filter.Type.ConvokedSourceThisTurn -> Set.empty
-  Filter.Type.SaddledSourceThisTurn -> Set.empty
+  Filter.Type.TappedToPaySourceThisTurn _ -> Set.empty
   -- Reads the CONTROLLER, which layer 2 moves: CR 302.6's continuity claim is
   -- about a player, and Parun.Engine.Engine.checkControlContinuity drops the settle when
   -- that player stops controlling the object.
@@ -5816,7 +5816,7 @@ filterReadsPeers f = case f of
   Filter.Type.CountersMovedThisTurn _ _ -> False
   Filter.Type.CrewedThisTurn _ -> False
   Filter.Type.ConvokedSourceThisTurn -> False
-  Filter.Type.SaddledSourceThisTurn -> False
+  Filter.Type.TappedToPaySourceThisTurn _ -> False
   Filter.Type.ControlledSinceTurnBegan -> False
   Filter.Type.AttackedInControllersLastTurn -> False
   Filter.Type.IsAttachedTo anchor -> Maybe.isJust (Filter.anchorFilter anchor)

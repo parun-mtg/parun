@@ -765,9 +765,10 @@ data Keyword
     -- turn. Activate only as a sorcery." Crew's cost one rule over, with CR
     -- 702.171b's designation where crew's arm sets card types.
     --
-    -- CR 702.171c's "saddles" relation is GameEvent.Saddled, written by
-    -- Parun.Engine.Activate as the cost is paid and read by
-    -- Filter.SaddledSourceThisTurn and CrewRole.Crewer's saddle trigger;
+    -- CR 702.171c's "saddles" relation is written by Parun.Engine.Activate as
+    -- the cost is paid: GameEvent.Saddled, read by CrewRole.Crewer's saddle
+    -- trigger, and a GameEvent.TappedToPay naming Saddle, read by
+    -- Filter.TappedToPaySourceThisTurn;
     -- data/scenarios/saddle/cr-702-171c-the-attacking-beaver-s-counter-goes-on-the-creature-that-saddled-it.json
     -- is the proof.
     Saddle Natural.Natural

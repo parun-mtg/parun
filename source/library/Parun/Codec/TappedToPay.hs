@@ -14,9 +14,11 @@ import qualified Parun.Types.TappedToPay as TappedToPay
 codec :: Codec.Codec TappedToPay.TappedToPay
 codec = Fields.object $ do
   permanent <- Fields.required "permanent" ObjectId.codec TappedToPay.permanent
-  keyword <- Fields.required "keyword" KeywordFamily.codec TappedToPay.keyword
+  source <- Fields.required "source" ObjectId.codec TappedToPay.source
+  keyword <- Fields.optional "keyword" KeywordFamily.codec TappedToPay.keyword
   pure
     TappedToPay.MkTappedToPay
       { TappedToPay.permanent = permanent,
+        TappedToPay.source = source,
         TappedToPay.keyword = keyword
       }

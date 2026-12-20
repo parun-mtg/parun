@@ -590,12 +590,18 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       Filter.ConvokedSourceThisTurn
       " {\"type\":\"ConvokedSourceThisTurn\"} "
-  Spec.it s "SaddledSourceThisTurn" $
+  Spec.it s "TappedToPaySourceThisTurn" $
     Common.assertCodec
       s
       codec
-      Filter.SaddledSourceThisTurn
-      " {\"type\":\"SaddledSourceThisTurn\"} "
+      (Filter.TappedToPaySourceThisTurn Nothing)
+      " {\"type\":\"TappedToPaySourceThisTurn\"} "
+  Spec.it s "TappedToPaySourceThisTurn keyword" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.TappedToPaySourceThisTurn (Just KeywordFamily.Saddle))
+      " {\"type\":\"TappedToPaySourceThisTurn\",\"value\":\"Saddle\"} "
   Spec.it s "DeclaredAttackerThisCombat" $
     Common.assertCodec
       s

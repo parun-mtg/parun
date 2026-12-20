@@ -1,0 +1,123 @@
+{
+  "description": "Hand of Justice: {T}, tap three untapped white creatures you control: destroy target creature",
+  "note": "Three untapped Savannah Lions pay; with only two untapped the activation is refused.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Hand of Justice",
+            "label": "hoj",
+            "ready": true
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "w1",
+            "ready": true
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "w2",
+            "ready": true
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "w3",
+            "ready": true,
+            "tapped": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "gb",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "hg",
+            "ready": true
+          },
+          {
+            "card": "Serra Angel",
+            "label": "sa",
+            "ready": true
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "object": "$hoj",
+          "targets": [
+            "$hg"
+          ]
+        }
+      }
+    }
+  ]
+}
