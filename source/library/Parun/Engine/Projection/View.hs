@@ -2305,6 +2305,13 @@ noCharacteristics =
 -- permanent counts none. A spell cast paying neither its mana cost nor an
 -- alternative cost with {X} announced none, so 0 (CR 107.3b).
 --
+-- So does a card being cast (Game.beingCast), still in its old zone on a
+-- gate's board that binds the X it asks about: CR 601.2f totals the cost of the
+-- spell, as Game.asSpell's reason, so Spectacle Mage reads its mana value with
+-- X. The scenario
+-- spoils-of-war-at-mana-value-5-is-offered-for-spectacle-mage-s-reduced-cost
+-- proves it.
+--
 -- The zone gate is a regression fence: CR 400.7's new incarnation clears the
 -- bindings off the stack, so dropping it leaves the suite green.
 -- The scenario
@@ -2313,7 +2320,7 @@ noCharacteristics =
 withAnnouncedX :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 withAnnouncedX oid gs pc = case Game.lookupObject oid gs of
   Just object
-    | Game.zoneOf oid gs == Just Zone.Stack,
+    | Game.zoneOf oid gs == Just Zone.Stack || Game.beingCast gs oid,
       Just x <- Binding.amountOf Binding.variableX (Object.bindings object) ->
         pc
           { PC.manaValue = fmap (+ toInteger x * maybe 0 Quantity.variablesOf (PC.manaCost pc)) (PC.manaValue pc),

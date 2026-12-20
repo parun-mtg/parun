@@ -235,6 +235,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.PlayersActCost as PlayersActCost
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
@@ -1407,7 +1408,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                         -- CastingPermission.PlayFromGraveyard (Kethis, the
                         -- Hidden Hand's granted ability) and a bare graveyard
                         -- CastFrom (Skaab Ruinator).
-                        <> ( if permitted || PlayerEffect.couldCastFrom pid Zone.Graveyard oid gs || PlayerEffect.mayPlayByMayhem pid oid gs || heldStatesNoCost || PlayerEffect.mayPlayFromOwnGraveyard Map.empty PermissionVerb.Cast pid oid gs || payingPermitted
+                        <> ( if permitted || PlayerEffect.couldCastFrom (castChoice pid oid gs) pid Zone.Graveyard oid gs || PlayerEffect.mayPlayByMayhem pid oid gs || heldStatesNoCost || PlayerEffect.mayPlayFromOwnGraveyard Map.empty PermissionVerb.Cast pid oid gs || payingPermitted
                                then ordinary
                                else filter usingPermitted ordinary
                            )
@@ -1446,7 +1447,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                 -- or on an adventure, never both.
                 Just Zone.Exile
                   | permitsCastPlotted pid oid gs ->
-                      untagged (withoutPayingManaCost face) : (if ownPermissionOpens Zone.Exile pid oid face gs || PlayerEffect.mayCastFrom pid Zone.Exile oid gs then ordinary else [])
+                      untagged (withoutPayingManaCost face) : (if ownPermissionOpens Zone.Exile pid oid face gs || PlayerEffect.mayCastFrom (castChoice pid oid gs) pid Zone.Exile oid gs then ordinary else [])
                 -- CR 702.143a: a FORETOLD card is cast for its foretell cost, CR
                 -- 118.9's alternative cost, wrapped by withAdditional as flashback's
                 -- is. INSTEAD of the printed cost, the plotted arm's reason, and
@@ -1492,7 +1493,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                               pure (stated, settled)
                           pure (CandidateCost.plain (Just (Keyword.Type.Foretell payload)) (withAdditional cost))
                       )
-                        <> (if PlayerEffect.mayCastFrom pid Zone.Exile oid gs then ordinary else [])
+                        <> (if PlayerEffect.mayCastFrom (castChoice pid oid gs) pid Zone.Exile oid gs then ordinary else [])
                 -- CR 118.9b: a CR 601.3 permission that states an alternative
                 -- cost -- "without paying its mana cost" (Extract Power), rule
                 -- 701.65a's {2}, or a waterbend (Hama, the Bloodbender) --
@@ -2716,6 +2717,28 @@ definedX player chosen pid oid ability gs = fmap (\defined -> definedXOf (Activa
 -- (Face.chosenPlayer) under its slot; Nothing for an X the caster announces.
 spellDefinedX :: Maybe (SlotName.SlotName, PlayerId.PlayerId) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face card -> GameState.GameState -> Maybe Natural.Type.Natural
 spellDefinedX player pid oid face gs = fmap (\quantity -> definedXOf Nothing player Nothing pid oid quantity gs) (Face.definedX face)
+
+-- | CR 601.2b: the players a face's caster may choose before X
+-- (Face.chosenPlayer), each under its slot; Nothing alone for a face that
+-- chooses none.
+spellPlayers :: PlayerId.PlayerId -> Face.Face card -> GameState.GameState -> [Maybe (SlotName.SlotName, PlayerId.PlayerId)]
+spellPlayers pid face gs = case Face.chosenPlayer face of
+  Nothing -> [Nothing]
+  Just each -> fmap (Just . (,) (PlayerSlot.slot each)) (Players.offer pid gs (PlayerSlot.players each))
+
+-- | CR 107.3c: the values a face's text can define X as, one per player its
+-- caster may choose before X (spellPlayers).
+definedXs :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face card -> GameState.GameState -> Set.Set Natural.Type.Natural
+definedXs pid oid face gs = Set.fromList (Maybe.mapMaybe (\player -> spellDefinedX player pid oid face gs) (spellPlayers pid face gs))
+
+-- | CR 107.3: whose X a cast of `oid` leaves before a candidate cost is
+-- chosen -- CR 107.3c's defined values (definedXs) for the half `gs` stamps,
+-- otherwise the caster's to announce. Parun.Engine.Cast.candidateChoice
+-- narrows it to one candidate's.
+castChoice :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> VariableChoice.VariableChoice
+castChoice pid oid gs = case Game.faceOf oid gs of
+  Just face | Maybe.isJust (Face.definedX face) -> VariableChoice.Defined (definedXs pid oid face gs)
+  _ -> VariableChoice.Announced
 
 -- | CR 107.3c: the value `quantity` defines, read as the ability named `reader`
 -- reads it (Nothing for a spell), the chosen player under its slot and the

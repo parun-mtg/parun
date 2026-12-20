@@ -674,16 +674,8 @@ payableOn (MkPricedBoard board boardReads snapshot sources _) modes extra spendi
 -- Table; nobody to choose offers none.
 gateXs :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
 gateXs spell pid oid gs cost = case Game.faceOf oid gs of
-  Just face | Maybe.isJust (Face.definedX face) -> Set.toAscList (definedXs pid oid face gs)
+  Just face | Maybe.isJust (Face.definedX face) -> Set.toAscList (Cost.definedXs pid oid face gs)
   _ -> announcedGateXs spell pid oid gs cost
-
--- CR 601.2b: the players a face's caster may choose before X
--- (Face.chosenPlayer), each under its slot; Nothing alone for a face that
--- chooses none.
-spellPlayers :: PlayerId.PlayerId -> Face.Face card -> GameState.GameState -> [Maybe (SlotName.SlotName, PlayerId.PlayerId)]
-spellPlayers pid face gs = case Face.chosenPlayer face of
-  Nothing -> [Nothing]
-  Just each -> fmap (Just . (,) (PlayerSlot.slot each)) (Players.offer pid gs (PlayerSlot.players each))
 
 -- gateXs for an X its caster announces.
 announcedGateXs :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
@@ -782,9 +774,10 @@ readsAnnouncedX spell pid oid cost gs =
 -- `board` is a snapshot of `gs` and `sources` castSources' sweep off it, both
 -- shared by every X and every count asked.
 --
--- A spell whose own reduction reads the X (readsAnnouncedX) is totalled with
--- `x` bound on it under Binding.variableX, castProposed's own seed, so CR
--- 601.2f's reduction counts the X being asked about rather than none.
+-- A cost still carrying its X is totalled with `x` bound on the spell under
+-- Binding.variableX, castProposed's own seed, so CR 601.2f's adjustments see
+-- the X being asked about: the spell's own reduction reading it
+-- (readsAnnouncedX), and another object's reading its mana value (CR 202.3e).
 --
 -- A count the cost still leaves to CR 601.2b beside X (Cost.announcedCounts,
 -- March of Wretched Sorrow's cards exiled) is asked at every value `countValues`
@@ -847,9 +840,13 @@ payableCountedAtGiven modes board sources x extra spending narrowing (MkProposal
       assisted = Cost.assistable spell subject pid oid gs
       withX o = o {Object.bindings = Map.union (Binding.fromChoices Map.empty (Just x) Seq.empty) (Object.bindings o)}
       -- The X bound on the spell changes its board, so its projection is taken
-      -- afresh there.
+      -- afresh there: CR 202.3e's mana value on the stack counts it, which
+      -- Spectacle Mage reads (CR 601.2f), as castSpell's announcedBoard does.
+      -- At X 0 nothing moves unless the spell's own reduction reads it. The
+      -- scenario spoils-of-war-at-mana-value-5-is-offered-for-spectacle-mage-s-reduced-cost
+      -- and its -control prove it.
       (priced, pricedSpell) =
-        if readsAnnouncedX spell pid oid cost gs
+        if Cost.hasVariable cost && (x > 0 || readsAnnouncedX spell pid oid cost gs)
           then let bound = gs {GameState.objects = Map.adjust withX oid (GameState.objects gs)} in (bound, Cost.asSpellProjected pid oid bound)
           else (gs, spell)
       adjustmentsFor aiming = CostAdjustments.Engine.plusReductions extra (Cost.spellAdjustments pricedSpell (Cost.announcedRecords cost) aiming pid oid priced)
@@ -1649,14 +1646,9 @@ candidateAllowed pid oid proposed candidate =
 -- values gateXs asks, one per player chosen before X. Otherwise
 -- Cost.variableChoice of the candidate's cost.
 candidateChoice :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> VariableChoice.VariableChoice
-candidateChoice pid oid board candidate = case Game.faceOf oid board of
-  Just face | Maybe.isJust (Face.definedX face) -> VariableChoice.Defined (definedXs pid oid face board)
-  _ -> Cost.variableChoice (CandidateCost.cost candidate)
-
--- CR 107.3c: the values a face's text can define X as, one per player its
--- caster may choose before X (spellPlayers).
-definedXs :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face card -> GameState.GameState -> Set.Set Natural.Type.Natural
-definedXs pid oid face gs = Set.fromList (Maybe.mapMaybe (\player -> Cost.spellDefinedX player pid oid face gs) (spellPlayers pid face gs))
+candidateChoice pid oid board candidate = case Cost.castChoice pid oid board of
+  VariableChoice.Announced -> Cost.variableChoice (CandidateCost.cost candidate)
+  choice -> choice
 
 -- CR 601.2c asked of ONE candidate, on the same board rule 702.103d judges it on:
 -- a bestowed Nyxborn Rollicker is an Aura spell with enchant creature, so it is
@@ -1705,12 +1697,17 @@ fillableXs pid oid name proposed candidate cost costXs = case proposedFace oid n
 --
 -- Asks permittedFrom of the zone the card lies in, not inCastableZone's
 -- membership: cardGatesOk asked that, and no stamp moves the card.
+--
+-- At the candidate's own X (candidateChoice), so CR 107.3b's free cast is
+-- judged at X 0. A fence: only Glarb, Calamity's Augur bounds a permission's
+-- mana value from below, and no free candidate is cast under it.
 candidateInZone :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> CandidateCost.CandidateCost -> Bool
 candidateInZone pid oid name proposed candidate =
   let board = proposedFor pid oid (CandidateCost.keyword candidate) proposed
+      choice = candidateChoice pid oid board candidate
    in case (Game.zoneOf oid board, proposedFace oid name board) of
-        (Just zone, Just face) -> permittedFrom pid oid face board zone
-        (Nothing, Just _) -> permittedOutside pid oid name board
+        (Just zone, Just face) -> permittedFrom choice pid oid face board zone
+        (Nothing, Just _) -> permittedOutside choice pid oid name board
         _ -> False
 
 -- CR 400.11 / 601.3: may this player cast this stand-in for a card outside the
@@ -1719,9 +1716,9 @@ candidateInZone pid oid name proposed candidate =
 -- (GameState.copyStandIns), the open permission the copy carries; no rule does.
 -- That row's is a permission to cast "a spell with that name", so it admits
 -- only the face `name` is the row's name.
-permittedOutside :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
-permittedOutside pid oid name gs =
-  not (null (PlayerEffect.castPermissionsFrom pid CastOrigin.OutsideTheGame oid gs))
+permittedOutside :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
+permittedOutside choice pid oid name gs =
+  not (null (PlayerEffect.castPermissionsFrom choice pid CastOrigin.OutsideTheGame oid gs))
     || (fmap ActiveCopyCast.name (Game.copyCastOf oid gs) == Just name && not (null (Expiry.openPermissions pid oid gs)))
 
 -- CR 601.3: the zones a spell can be cast from at all, in the engine's
@@ -1745,8 +1742,8 @@ castZones = [Zone.Hand, Zone.Graveyard, Zone.Exile, Zone.Command, Zone.Library]
 -- Takes the object and the board, where a card-carried permission would need
 -- only the face: CR 716.3d's permission is state on ONE exiled incarnation and
 -- names ONE player, so no function of a Face could answer for it.
-permittedFrom :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Zone.Zone -> Bool
-permittedFrom pid oid face gs zone = case zone of
+permittedFrom :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Zone.Zone -> Bool
+permittedFrom choice pid oid face gs zone = case zone of
   -- CR 304.1 / 307.1: the rules' own allowance is worded "from their
   -- hand", so the hand needs no permission of its own. A prohibition taking
   -- it away (CR 702.127a's second static ability, Haakon's "but not from
@@ -1757,9 +1754,9 @@ permittedFrom pid oid face gs zone = case zone of
   -- permission naming somebody else's (Sen Triplets) is the disjunct beside
   -- it; see #2169. CR 400.1 gives each player their own hand and CR 400.3
   -- keeps a card in its owner's, so the owner is the seat rule 304.1 names.
-  Zone.Hand -> ownedBy pid oid gs || PlayerEffect.mayCastFrom pid Zone.Hand oid gs
-  Zone.Graveyard -> permitsCastFromGraveyard pid oid face gs
-  Zone.Exile -> permitsCastFromExile pid oid face gs
+  Zone.Hand -> ownedBy pid oid gs || PlayerEffect.mayCastFrom choice pid Zone.Hand oid gs
+  Zone.Graveyard -> permitsCastFromGraveyard choice pid oid face gs
+  Zone.Exile -> permitsCastFromExile choice pid oid face gs
   -- CR 903.8: "a player may cast a commander they own from the command
   -- zone". A
   -- FORMAT's permission, not a card's, which is why it is asked of
@@ -1781,7 +1778,7 @@ permittedFrom pid oid face gs zone = case zone of
   -- the caller has already stamped to the half being proposed
   -- (asProposed), so the narrowing "creature spells" reads the chosen half
   -- without this arm naming it.
-  Zone.Library -> PlayerEffect.mayCastFrom pid Zone.Library oid gs
+  Zone.Library -> PlayerEffect.mayCastFrom choice pid Zone.Library oid gs
   -- No other zone is in castZones.
   _ -> False
 
@@ -1813,9 +1810,9 @@ permittedFrom pid oid face gs zone = case zone of
 --     effect's permission allows the Adventure half" and Parun.AdventureSpec's
 --     "CR 716.3d from exile the creature is castable and the Adventure is not"
 --     are the pair that proves both directions.
-permitsCastFromExile :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
-permitsCastFromExile pid oid face gs =
-  exileOpen True pid oid face gs || PlayerEffect.mayCastFrom pid Zone.Exile oid gs
+permitsCastFromExile :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
+permitsCastFromExile choice pid oid face gs =
+  exileOpen True pid oid face gs || PlayerEffect.mayCastFrom choice pid Zone.Exile oid gs
 
 -- permitsCastFromExile's six permissions an exiled card carries for itself,
 -- without a player's CR 601.3 CastFrom grant (Dawnhand Dissident's): a cast one
@@ -2113,7 +2110,11 @@ inCastableZone pid oid name gs =
     Nothing -> False
     -- Membership first, so only the zone the object lies in pays for its
     -- permission (#4698).
-    Just face -> any (\zone -> elem oid (zoneCandidates zone pid gs) && permittedFrom pid oid face gs zone) castZones || permittedOutside pid oid name gs
+    -- CR 601.3: before a candidate is chosen, at every X the cast could
+    -- still leave (Cost.castChoice); candidateInZone narrows it.
+    Just face ->
+      let choice = Cost.castChoice pid oid gs
+       in any (\zone -> elem oid (zoneCandidates zone pid gs) && permittedFrom choice pid oid face gs zone) castZones || permittedOutside choice pid oid name gs
 
 -- CR 205.4e: a legendary instant or sorcery can't be cast unless its caster
 -- controls a legendary creature or a legendary planeswalker.
@@ -2591,7 +2592,7 @@ proposalCandidates (MkProposalReads here spell effects) pid oid name proposed =
 faceDownGateOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> GameState.GameState -> Bool
 faceDownGateOk pid oid name before proposed =
   not (maybe False Object.exiledFaceDown (Game.lookupObject oid before))
-    || maybe False (\face -> exileGranted True pid oid face proposed || (Exile.mayLookAt pid oid before && PlayerEffect.mayCastFrom pid Zone.Exile oid proposed)) (proposedFace oid name proposed)
+    || maybe False (\face -> exileGranted True pid oid face proposed || (Exile.mayLookAt pid oid before && PlayerEffect.mayCastFrom (Cost.castChoice pid oid proposed) pid Zone.Exile oid proposed)) (proposedFace oid name proposed)
 
 -- `castWays`' options a cast may still be made under once CR 601.3f has been
 -- asked (`faceDownGateOk`): every one where the caster may look at the card, and
@@ -2860,10 +2861,10 @@ isFlashPermission permission = case permission of
 -- every card in the graveyard, which is neither CR 702.34a's meaning nor a thing
 -- any timestamp could order; the object-scoped list is deliberately left unable
 -- to say "for this player".
-permitsCastFromGraveyard :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
-permitsCastFromGraveyard pid oid face gs =
+permitsCastFromGraveyard :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
+permitsCastFromGraveyard choice pid oid face gs =
   (PlayerEffect.inGraveyardAsYours pid oid gs && (any (Cost.permitsFromZone Zone.Graveyard) (Cost.permissionsOf pid (Projection.project oid gs) oid face gs) || permitsDisturb oid face gs))
-    || PlayerEffect.mayCastFrom pid Zone.Graveyard oid gs
+    || PlayerEffect.mayCastFrom choice pid Zone.Graveyard oid gs
     || permitsCastUnderPermission pid oid face gs
 
 -- CR 702.146a's permission, which is the one rule 702 permission no keyword set
@@ -3818,7 +3819,7 @@ castWays rides pid oid origin face gs castFor =
       -- included: the scenarios glimpse-the-cosmos-cast-under-trance-* cast
       -- one out of another player's graveyard.
       own = if origin == CastOrigin.FromZone Zone.Graveyard && PlayerEffect.inGraveyardAsYours pid oid gs then ownPayingWays pid oid face gs else []
-   in PlayerEffect.castPermissionOptions rides ownOpen own pid origin oid gs
+   in PlayerEffect.castPermissionOptions (Cost.castChoice pid oid gs) rides ownOpen own pid origin oid gs
 
 -- CR 118.8 / 118.9 / 601.3: each graveyard permission the card carries for
 -- itself, its condition asked of `pid` (CR 109.5), that states an additional cost, an alternative cost, entry counters or
