@@ -1,0 +1,73 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Lurker",
+      "oracleText": "This creature can't be the target of spells unless it attacked or blocked this turn.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "targetRestrictions": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "IsSource"
+                },
+                {
+                  "type": "Not",
+                  "value": {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "DeclaredThisTurn",
+                        "value": {
+                          "type": "Attacked"
+                        }
+                      },
+                      {
+                        "type": "DeclaredThisTurn",
+                        "value": {
+                          "type": "Blocked"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "kind": "Spell"
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "typeLine": {
+        "subtypes": [
+          "Beast"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

@@ -4147,6 +4147,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Vampiric Embrace", 2), -- a counter put on its host, and a CR 603.4 count of the host that damaged the departed creature
         ("Abduction", 1), -- an untap in the same entering trigger
         ("Runner's Bane", 1), -- the tap in its entering trigger
+        ("Tangle Kelp", 1), -- the tap in its entering trigger, Runner's Bane's shape
         ("Carry Away", 1), -- a CR 603.4 Effect.Unattach
         ("Tamiyo's Compleation", 2), -- its tap and its unattach
         ("Bronzehide Lion", 1), -- the quoted ability its CR 611.2e return grants
