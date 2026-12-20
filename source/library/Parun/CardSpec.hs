@@ -2846,6 +2846,7 @@ reservedSlots =
         Binding.thatAbility,
         Binding.blockingCreature,
         Binding.blockedCreature,
+        Binding.blockingOrBlocked,
         Binding.attackingCreature,
         Binding.attackingCreatures,
         Binding.blockCreatures,

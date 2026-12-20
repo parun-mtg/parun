@@ -1509,6 +1509,22 @@ blockingCreature = SlotName.MkSlotName (Text.pack "thatBlocker")
 blockedCreature :: SlotName.SlotName
 blockedCreature = SlotName.MkSlotName (Text.pack "thatAttacker")
 
+-- CR 509.3b / 509.3d: the reserved slot under which the creature a pairwise
+-- block trigger NAMED is bound, whichever side it is on -- Infinite Authority's
+-- "the first creature", its host as the trigger saw it, though the Aura has
+-- moved since. Stamped by Parun.Engine.Event.Binding.eventBindings off
+-- GameEvent.BecameBlocking beside the other end's slot.
+--
+-- Not `blockingCreature` or `blockedCreature`: a CR 603.1b AnyOf of both roles
+-- (Ornery Goblin) reads the two together as "that creature", the other end,
+-- and the named end under either would name the bearer too. Not
+-- `attackingCreature` either: the printing names the creature without regard
+-- to its side, so one slot serves both roles.
+--
+-- One object, not a target: `blockingCreature`'s posture.
+blockingOrBlocked :: SlotName.SlotName
+blockingOrBlocked = SlotName.MkSlotName (Text.pack "thatBlockingOrBlockedCreature")
+
 -- CR 506.5: the reserved slot under which the creature that was declared as an
 -- attacker is bound -- rule 702.83a's "that creature", the one exalted pumps.
 -- Stamped by Parun.Engine.Event.Binding.eventBindings off GameEvent.AttackerDeclared --
@@ -1895,6 +1911,10 @@ setThatAbility oid = Map.insert thatAbility (toObject oid)
 -- Bind an object under the reserved blockingCreature slot (CR 509.3d).
 setBlockingCreature :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setBlockingCreature oid = Map.insert blockingCreature (toObject oid)
+
+-- Bind an object under the reserved blockingOrBlocked slot (CR 509.3b / 509.3d).
+setBlockingOrBlocked :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setBlockingOrBlocked oid = Map.insert blockingOrBlocked (toObject oid)
 
 -- Bind an object under the reserved blockedCreature slot (CR 509.3b).
 setBlockedCreature :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding

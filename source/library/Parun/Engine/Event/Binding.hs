@@ -633,8 +633,10 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- CR 509.3b's "that creature": the ATTACKER on the very same declaration, which
   -- Loyal Sentry's payload destroys. CR 509.3d's "that creature": the blocker,
   -- which rule 702.25a's payload gives -1/-1 and CR 701.54c's sacrifices. The
-  -- named creature gets no slot of its own: the bearer is CR 113.7a's source,
-  -- and a bystander's rule names it only in the condition.
+  -- named creature is bound too, under Binding.blockingOrBlocked: Infinite
+  -- Authority's "the first creature" is its host as the trigger saw it, not
+  -- whatever the Aura is on later
+  -- (data/scenarios/infinite-authority-counters-the-first-creature-after-the-aura-moves.json).
   --
   -- Guarded on the named end, so where the Filter admits the OTHER end this
   -- stamps nothing: under CR 603.1b's AnyOf the two roles are unioned off one
@@ -646,9 +648,9 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- data/cards, 2026-11-03.
   (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature (BlockCount.EachCreature _) _ _ _), GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.attacker = attacker, BecameBlocking.blocker = blocker})) -> case role of
     BlockRole.Blocker
-      | admittedAt (Projection.sourceContext gs (Just you) bearer) board gs blocker creature -> Binding.setBlockedCreature attacker Map.empty
+      | admittedAt (Projection.sourceContext gs (Just you) bearer) board gs blocker creature -> Binding.setBlockedCreature attacker (Binding.setBlockingOrBlocked blocker Map.empty)
     BlockRole.Attacker
-      | admittedAt (Projection.sourceContext gs (Just you) bearer) board gs attacker creature -> Binding.setBlockingCreature blocker Map.empty
+      | admittedAt (Projection.sourceContext gs (Just you) bearer) board gs attacker creature -> Binding.setBlockingCreature blocker (Binding.setBlockingOrBlocked attacker Map.empty)
     _ -> Map.empty
   -- CR 509.3c: the blocked attacker is Somberwald Alpha's "it", and CR 702.130a's
   -- "defending player" (afflict) is CR 508.5's, which every writer of the event
@@ -1139,7 +1141,8 @@ counterpartContext context board gs frame named = case frame of
 -- CR 509.3: the slots eventBindings stamps for a block trigger. The blocker for
 -- CR 509.3a / 509.3e's blocking side (Super-Soldier Serum's "it"), the other
 -- creature for CR 509.3b / 509.3d (Loyal Sentry's attacker, flanking's
--- blocker), the attacker and CR 508.5's defending player for CR 509.3c
+-- blocker) with the named creature beside it (Infinite Authority's "first
+-- creature"), the attacker and CR 508.5's defending player for CR 509.3c
 -- (afflict), and the attacker alone for CR 509.3e's attacking side (Seifer,
 -- Balamb Rival), whose arrivals carry no defending player. Both CR 509.3e
 -- sides add the creatures counted (Godsend's "those creatures").
@@ -1147,10 +1150,10 @@ blockSlots :: BlockRole.BlockRole -> BlockCount.BlockCount -> Set.Set SlotName.S
 blockSlots role count = case (role, count) of
   (BlockRole.Blocker, BlockCount.Once) -> Set.singleton Binding.blockingCreature
   (BlockRole.Blocker, BlockCount.AtLeast {}) -> Set.fromList [Binding.blockingCreature, Binding.blockCreatures]
-  (BlockRole.Blocker, BlockCount.EachCreature _) -> Set.singleton Binding.blockedCreature
+  (BlockRole.Blocker, BlockCount.EachCreature _) -> Set.fromList [Binding.blockedCreature, Binding.blockingOrBlocked]
   (BlockRole.Attacker, BlockCount.Once) -> Set.fromList [Binding.attackingCreature, Binding.triggerPlayer]
   (BlockRole.Attacker, BlockCount.AtLeast {}) -> Set.fromList [Binding.attackingCreature, Binding.blockCreatures]
-  (BlockRole.Attacker, BlockCount.EachCreature _) -> Set.singleton Binding.blockingCreature
+  (BlockRole.Attacker, BlockCount.EachCreature _) -> Set.fromList [Binding.blockingCreature, Binding.blockingOrBlocked]
 
 -- CR 603.10's first sentence: `oid` as the event's own board sample shows it
 -- (Projection.sampledView), and CR 608.2h's last known information for an id
