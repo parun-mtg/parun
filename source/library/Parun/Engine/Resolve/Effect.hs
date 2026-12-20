@@ -461,7 +461,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             announced = if CastOffer.reduction offer == 0 then applied else candidates
             -- CR 712.1 asks of the card, which the printed face's view cannot.
             faceView = (Projection.viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs}
-         in -- CR 702.85a's second condition, asked of THIS HALF: the offer may
+            -- CR 702.85a's second condition, asked of THIS HALF: the offer may
             -- state a quality the resulting spell must have, and CR 709.3a makes
             -- that a per-half question like the two above. Against the face's own
             -- view and the resolution's context, so a source-comparing atom reads
@@ -478,8 +478,22 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             -- the scenario
             -- cr-406-3b-an-offer-stating-a-quality-refuses-a-face-down-card-its-caster-may-not-look-at
             -- proves it.
-            if maybe True (\restriction -> Exile.mayLookAt caster oid gs && Filter.matches context faceView restriction) (CastOffer.restriction offer)
-              && fits oid faceView
+            --
+            -- At the spell's mana value, which CR 107.3c's defined X moves off the
+            -- card's (CR 202.3e): any value the candidate's X can take is enough to
+            -- begin (PlayerEffect.proposedViews, as a CR 601.3 permission is
+            -- judged), and CR 601.2e re-asks the value cast (`admitsAtValue`). The
+            -- scenario electrodominance-does-not-offer-spoils-of-war-past-x-at-its-defined-x
+            -- and its -control prove the first; the second is proved by
+            -- electrodominance-takes-back-spoils-of-war-cast-at-an-opponent-s-x-past-it
+            -- and its -control.
+            admitsAt view = maybe True (Filter.matches context view) (CastOffer.restriction offer) && fits oid view
+            admitsAtValue manaValue = admitsAt faceView {Filter.manaValue = Just manaValue}
+            atSomeValue candidate =
+              let board = Cast.proposedFor caster oid (CandidateCost.keyword candidate) proposed
+               in any admitsAt (PlayerEffect.proposedViews faceView (Maybe.fromMaybe (Filter.Type.And []) (CastOffer.restriction offer)) oid (Cast.candidateChoice caster oid board candidate) board)
+         in if (Maybe.isNothing (CastOffer.restriction offer) || Exile.mayLookAt caster oid gs)
+              && any atSomeValue candidates
               && Cast.castableWhenOffered (CastOffer.spending offer) caster oid name candidates proposed
               then
                 -- CR 118.8c, read off the same candidates the cast will be
@@ -490,7 +504,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
                 -- through. Parun.InvestigateSpec's "CR 118.8c an additional cost
                 -- another effect applies excuses the cast too" proves it.
                 let excused = any ((\cost -> Cost.statesHiddenQuality (Cost.plusComponents (Cost.spellAdjustments (Cost.asSpellProjected caster oid proposed) (Cost.announcedRecords cost) Map.empty caster oid proposed) cost)) . CandidateCost.cost) candidates
-                 in Just (oid, name, announced, excused)
+                 in Just (oid, name, announced, excused, admitsAtValue)
               else Nothing
       -- EVERY object the reference names, each contributing one entry per
       -- castable half (CR 709.3a) -- Shell of the Last Kappa's whole exiled pile
@@ -521,7 +535,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
       everything = fmap Left landOffers <> fmap Right offers
       keyOf entry = case entry of
         Left (oid, _, name) -> (oid, name)
-        Right (oid, name, _, _) -> (oid, name)
+        Right (oid, name, _, _, _) -> (oid, name)
   -- No survivor is no offer; one survivor is one outcome, so CR 608.2d's choice
   -- is elided there rather than asked.
   chosen <- case everything of
@@ -551,10 +565,10 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
       case optionality of
         CastObligation.Mandatory -> play
         CastObligation.Optional -> mayDo oid name play
-    Just (Right (oid, name, applied, excused)) -> do
+    Just (Right (oid, name, applied, excused, admitsAtValue)) -> do
       let cast = do
             stackBefore <- State.gets (TurnRegisters.stack . GameState.turn)
-            Cast.castSpellWith (performManaAbility runSubgame) False True applied (CastOffer.spending offer) caster oid name facing
+            Cast.castSpellWith (performManaAbility runSubgame) False True admitsAtValue applied (CastOffer.spending offer) caster oid name facing
             -- CR 608.2g: the spell is the new topmost object. A cast that was
             -- reversed put nothing new on top.
             stackAfter <- State.gets (TurnRegisters.stack . GameState.turn)

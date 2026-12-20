@@ -129,33 +129,28 @@
                         "type": "OfferCast",
                         "value": {
                           "offer": {
+                            "restriction": {
+                              "type": "Measures",
+                              "value": {
+                                "comparison": "AtMost",
+                                "measure": "ManaValue",
+                                "operand": {
+                                  "type": "AmountInSlot",
+                                  "value": "officers"
+                                }
+                              }
+                            },
                             "withoutPayingManaCost": true
                           },
                           "ref": {
                             "type": "EachCardFromAmong",
                             "value": {
                               "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "Not",
-                                    "value": {
-                                      "type": "HasCardType",
-                                      "value": "Land"
-                                    }
-                                  },
-                                  {
-                                    "type": "Measures",
-                                    "value": {
-                                      "comparison": "AtMost",
-                                      "measure": "ManaValue",
-                                      "operand": {
-                                        "type": "AmountInSlot",
-                                        "value": "officers"
-                                      }
-                                    }
-                                  }
-                                ]
+                                "type": "Not",
+                                "value": {
+                                  "type": "HasCardType",
+                                  "value": "Land"
+                                }
                               },
                               "slot": "exiled"
                             }

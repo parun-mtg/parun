@@ -49,48 +49,48 @@
                         "type": "OfferCast",
                         "value": {
                           "offer": {
+                            "restriction": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "Measures",
+                                  "value": {
+                                    "comparison": "AtLeast",
+                                    "measure": "ManaValue",
+                                    "operand": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "Measures",
+                                  "value": {
+                                    "comparison": "AtMost",
+                                    "measure": "ManaValue",
+                                    "operand": {
+                                      "type": "Literal",
+                                      "value": 2
+                                    }
+                                  }
+                                }
+                              ]
+                            },
                             "withoutPayingManaCost": true
                           },
                           "ref": {
                             "type": "EachCardInHiddenZone",
                             "value": {
                               "filter": {
-                                "type": "And",
+                                "type": "Or",
                                 "value": [
                                   {
-                                    "type": "Or",
-                                    "value": [
-                                      {
-                                        "type": "HasCardType",
-                                        "value": "Instant"
-                                      },
-                                      {
-                                        "type": "HasCardType",
-                                        "value": "Sorcery"
-                                      }
-                                    ]
+                                    "type": "HasCardType",
+                                    "value": "Instant"
                                   },
                                   {
-                                    "type": "Measures",
-                                    "value": {
-                                      "comparison": "AtLeast",
-                                      "measure": "ManaValue",
-                                      "operand": {
-                                        "type": "Literal",
-                                        "value": 1
-                                      }
-                                    }
-                                  },
-                                  {
-                                    "type": "Measures",
-                                    "value": {
-                                      "comparison": "AtMost",
-                                      "measure": "ManaValue",
-                                      "operand": {
-                                        "type": "Literal",
-                                        "value": 2
-                                      }
-                                    }
+                                    "type": "HasCardType",
+                                    "value": "Sorcery"
                                   }
                                 ]
                               },

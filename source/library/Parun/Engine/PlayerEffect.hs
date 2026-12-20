@@ -2094,11 +2094,12 @@ contextFor you row gs =
 -- effect compares a mana value against anything but a literal" keeps it out of
 -- card data.
 choiceCouldEscape :: Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
-choiceCouldEscape context criterion oid variable gs = not (all (\view -> Filter.matches context view criterion) (proposedViews criterion oid variable gs))
+choiceCouldEscape context criterion oid variable gs = not (all (\view -> Filter.matches context view criterion) (proposedViews (Projection.viewOfObject oid gs) criterion oid variable gs))
 
 -- CR 601.3a / 601.3b: the views of `oid` the choices its proposal has still to
--- make can leave it with on the stack, enough of them to see every verdict
--- `criterion` gives: the view as it stands, and that view at each mana value an
+-- make can leave it with on the stack, from `view` (the object's, or a half's
+-- for an offer, CR 709.3a), enough of them to see every verdict `criterion`
+-- gives: the view as it stands, and that view at each mana value an
 -- announced X reaches (reachableManaValues). CR 107.3c's defined X replaces
 -- both: the spell is cast at one of those values and never at its X of 0 off
 -- the stack (CR 202.3e), so Spoils of War is judged at them alone:
@@ -2106,10 +2107,9 @@ choiceCouldEscape context criterion oid variable gs = not (all (\view -> Filter.
 -- and spoils-of-war-is-not-offered-when-its-defined-x-leaves-it-banned.json are
 -- the proofs. Empty only for a defined X with nobody to choose, which no cast
 -- reaches.
-proposedViews :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> [Filter.View]
-proposedViews criterion oid variable gs =
-  let view = Projection.viewOfObject oid gs
-      variables = variablesIn oid gs
+proposedViews :: Filter.View -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> [Filter.View]
+proposedViews view criterion oid variable gs =
+  let variables = variablesIn oid gs
       at mv = view {Filter.manaValue = Just mv}
    in case (Filter.manaValue view, variable) of
         (Just base, VariableChoice.Announced) -> view : fmap at (reachableManaValues criterion variables base)
@@ -2213,7 +2213,7 @@ admitsUnder variable pid permission oid gs = case permission of
 -- in one of the views `variable` leaves it (proposedViews)? castPermissionsFrom
 -- and admitsUnder both ask it.
 grantMatches :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> RowSource.RowSource -> CastFromZone.CastFromZone -> ObjectId.ObjectId -> GameState.GameState -> Bool
-grantMatches variable pid source grant oid gs = any (\view -> Filter.matches (permissionContext pid source grant oid gs) view (CastFromZone.matching grant)) (proposedViews (CastFromZone.matching grant) oid variable gs)
+grantMatches variable pid source grant oid gs = any (\view -> Filter.matches (permissionContext pid source grant oid gs) view (CastFromZone.matching grant)) (proposedViews (Projection.viewOfObject oid gs) (CastFromZone.matching grant) oid variable gs)
 
 -- CR 613.11 / 601.2f: the cost increases, the cost reductions and the additional
 -- non-mana components that apply to `pid` CASTING `oid` -- `modifierAdjustments`
@@ -2420,7 +2420,7 @@ perTargetTimes pid source gs perTarget target = case PerTarget.each perTarget of
 freeCastAdmits :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> RowSource.RowSource -> FreeCast.FreeCast -> ObjectId.ObjectId -> GameState.GameState -> Bool
 freeCastAdmits variable pid source grant oid gs =
   let views = case variable of
-        VariableChoice.Defined _ -> proposedViews (FreeCast.spells grant) oid variable gs
+        VariableChoice.Defined _ -> proposedViews (Projection.viewOfObject oid gs) (FreeCast.spells grant) oid variable gs
         VariableChoice.Announced -> [Projection.viewOfObject oid gs]
         VariableChoice.FixedAtZero -> [Projection.viewOfObject oid gs]
    in any (\view -> Filter.matches (amountFramed (targetPerspective pid source gs) source (FreeCast.amount grant) oid gs (contextFrom source oid gs)) view (FreeCast.spells grant)) views
@@ -3040,7 +3040,7 @@ prototypedReading here oid gs =
 -- choiceCouldApply's X half: does `criterion` name `oid` in some view its
 -- proposal can leave (proposedViews; CR 107.3b fixes X at 0 under FixedAtZero)?
 xCouldApply :: RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
-xCouldApply src criterion oid variable gs = any (\view -> Filter.matches (contextFrom src oid gs) view criterion) (proposedViews criterion oid variable gs)
+xCouldApply src criterion oid variable gs = any (\view -> Filter.matches (contextFrom src oid gs) view criterion) (proposedViews (Projection.viewOfObject oid gs) criterion oid variable gs)
 
 -- CR 601.3b asked of ONE candidate, on the board its own choice produces
 -- (Cast.proposedFor): does a cast-scoped flash grant name the spell that

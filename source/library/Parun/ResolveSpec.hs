@@ -24,6 +24,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
+import qualified Parun.Codec.CastOffer as CastOffer.Codec
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Cast as Cast
@@ -62,6 +63,9 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastObligation as CastObligation
+import qualified Parun.Types.CastOffer as CastOffer
+import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
@@ -70,6 +74,7 @@ import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.CombatStep as CombatStep
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControlPlayerNext as ControlPlayerNext
 import qualified Parun.Types.ControlSpan as ControlSpan
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -117,6 +122,8 @@ import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
@@ -125,9 +132,12 @@ import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OfferCast as OfferCast
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PayerAnswer as PayerAnswer
 import qualified Parun.Types.PaymentDecision as PaymentDecision
+import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
@@ -440,6 +450,13 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   Spec.it s "CR 612 slotsOf finds a ChangeText slot" $ do
     let slot = SlotName.MkSlotName (Text.pack "target")
     Spec.assertEqWith s "slotsOf" (Resolve.slotsOf (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (Set.singleton (TextWord.SubtypeWord Subtype.Wall)) slot Duration.Indefinite))) (Map.singleton slot SlotArity.One)
+  -- CR 702.85a: a cast offer's restriction is a read too, Electrodominance's
+  -- "mana value X or less".
+  Spec.it s "CR 608.2g slotsOf finds the slot a cast offer's restriction reads" $ do
+    let slot = SlotName.MkSlotName (Text.pack "bound")
+        restriction = Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.AmountInSlot slot))
+        offer = OfferCast.MkOfferCast Nothing False (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.Codec.defaultValue {CastOffer.restriction = Just restriction} CastRepetition.Once False False Nothing
+    Spec.assertEqWith s "slotsOf" (Map.keysSet (Resolve.slotsOf (Effect.OfferCast offer))) (Set.singleton slot)
   -- The card lint's READ side for CR 106.4's recipient: Shizuko, Caller of
   -- Autumn's "that player" is a slot read, so a payload naming a slot no
   -- condition binds must look dangling. Asserted here because the pool cannot

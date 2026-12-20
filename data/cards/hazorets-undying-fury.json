@@ -68,33 +68,28 @@
                     "type": "OfferCast",
                     "value": {
                       "offer": {
+                        "restriction": {
+                          "type": "Measures",
+                          "value": {
+                            "comparison": "AtMost",
+                            "measure": "ManaValue",
+                            "operand": {
+                              "type": "Literal",
+                              "value": 5
+                            }
+                          }
+                        },
                         "withoutPayingManaCost": true
                       },
                       "ref": {
                         "type": "EachCardFromAmong",
                         "value": {
                           "filter": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "Not",
-                                "value": {
-                                  "type": "HasCardType",
-                                  "value": "Land"
-                                }
-                              },
-                              {
-                                "type": "Measures",
-                                "value": {
-                                  "comparison": "AtMost",
-                                  "measure": "ManaValue",
-                                  "operand": {
-                                    "type": "Literal",
-                                    "value": 5
-                                  }
-                                }
-                              }
-                            ]
+                            "type": "Not",
+                            "value": {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            }
                           },
                           "slot": "exiled"
                         }

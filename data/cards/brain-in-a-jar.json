@@ -85,37 +85,32 @@
                         "type": "OfferCast",
                         "value": {
                           "offer": {
+                            "restriction": {
+                              "type": "Measures",
+                              "value": {
+                                "comparison": "Exactly",
+                                "measure": "ManaValue",
+                                "operand": {
+                                  "type": "AmountInSlot",
+                                  "value": "amount"
+                                }
+                              }
+                            },
                             "withoutPayingManaCost": true
                           },
                           "ref": {
                             "type": "EachCardInHiddenZone",
                             "value": {
                               "filter": {
-                                "type": "And",
+                                "type": "Or",
                                 "value": [
                                   {
-                                    "type": "Or",
-                                    "value": [
-                                      {
-                                        "type": "HasCardType",
-                                        "value": "Instant"
-                                      },
-                                      {
-                                        "type": "HasCardType",
-                                        "value": "Sorcery"
-                                      }
-                                    ]
+                                    "type": "HasCardType",
+                                    "value": "Instant"
                                   },
                                   {
-                                    "type": "Measures",
-                                    "value": {
-                                      "comparison": "Exactly",
-                                      "measure": "ManaValue",
-                                      "operand": {
-                                        "type": "AmountInSlot",
-                                        "value": "amount"
-                                      }
-                                    }
+                                    "type": "HasCardType",
+                                    "value": "Sorcery"
                                   }
                                 ]
                               },
