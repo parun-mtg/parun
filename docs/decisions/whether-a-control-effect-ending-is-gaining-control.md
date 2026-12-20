@@ -22,9 +22,11 @@
   scenario already reads it so. Archetype of Imagination's 2014-02-01 rulings
   read its "can't have or gain" the same way for a static grant.
 - **Site**: `Parun.Engine.Projection.View.controllerOfGiven`, held to
-  `Snapshots.controlBarred`; proved by the scenarios
+  `Snapshots.controlBarred`, never for a player who has left (CR 800.4a);
+  proved by the scenarios
   `guardian-beast-holds-an-artifact-whose-control-effect-ends-until-it-taps`,
-  `guardian-beast-buries-auras-cast-onto-its-artifacts-and-keeps-them-from-steal-artifact`
-  and, for a suppressed static grant resuming,
+  `guardian-beast-buries-auras-cast-onto-its-artifacts-and-keeps-them-from-steal-artifact`,
+  `guardian-beast-holds-nothing-for-a-player-who-concedes` and, for a
+  suppressed static grant resuming,
   `guardian-beast-holds-a-steal-artifact-freed-of-confiscate-from-its-artifact-until-it-taps`.
 - **Issue**: #13847.

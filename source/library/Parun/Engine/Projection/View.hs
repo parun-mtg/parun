@@ -3011,11 +3011,14 @@ controllerOfGiven grants oid gs = case Game.lookupObject oid gs of
             -- leaves the sampled controller in place, a control effect ending
             -- included (docs/decisions/whether-a-control-effect-ending-is-gaining-control.md).
             -- The next sample stores the held answer, so the hold lasts while
-            -- the prohibition does.
+            -- the prohibition does. CR 800.4a: never for a player who has left,
+            -- since the effects giving them control end with them;
+            -- data/scenarios's Guardian Beast concession scenario proves it.
             Just $ case Map.lookup oid (Snapshots.controlSample snapshots) of
               Just held
                 | held /= folded,
-                  any (Set.member folded) (Map.lookup oid (Snapshots.controlBarred snapshots)) ->
+                  any (Set.member folded) (Map.lookup oid (Snapshots.controlBarred snapshots)),
+                  List.elem held (Game.stillPlaying gs) ->
                     held
               _ -> folded
 
