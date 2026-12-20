@@ -150,6 +150,18 @@
       "turn": 1,
       "step": "PrecombatMain",
       "player": "bob",
+      "check": {
+        "PowerToughness": {
+          "object": "$druid",
+          "power": 2,
+          "toughness": 2
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
       "do": "Pass"
     },
     {
@@ -157,10 +169,11 @@
       "step": "PrecombatMain",
       "player": "bob",
       "check": {
-        "PowerToughness": {
-          "object": "$druid",
-          "power": 2,
-          "toughness": 2
+        "Count": {
+          "card": "Ornithopter",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
         }
       }
     },
@@ -189,11 +202,10 @@
       "step": "PrecombatMain",
       "player": "bob",
       "check": {
-        "Count": {
-          "card": "Grizzly Bears",
-          "count": 1,
-          "player": "bob",
-          "zone": "Battlefield"
+        "PowerToughness": {
+          "object": "$druid",
+          "power": 2,
+          "toughness": 2
         }
       }
     },
@@ -202,10 +214,11 @@
       "step": "PrecombatMain",
       "player": "bob",
       "check": {
-        "PowerToughness": {
-          "object": "$druid",
-          "power": 2,
-          "toughness": 2
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
         }
       }
     },
