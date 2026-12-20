@@ -3543,7 +3543,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- spell's (Omnipresence's EnclosingAmount). So is a cast permission's upper
   -- bound on the mana value beside an `amount` (permissionCeilings): an X only
   -- raises the mana value, so the view as it stands, which castPermissionsFrom
-  -- samples, is the bound's most lenient, and admitsAtManaValue re-judges the
+  -- samples, is the bound's most lenient, and admitsUnder re-judges the
   -- announced X against it (CR 601.2e; Maralen, Fae Ascendant). So is a cast ban's lower bound on the
   -- mana value beside an `amount` (castBanFloors): an X only raises the mana
   -- value, so choiceCouldEscape has nothing to sample, and prohibitsAtManaValue
