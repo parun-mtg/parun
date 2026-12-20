@@ -448,7 +448,9 @@ data Filter keyword
     -- 506.4's removal, or the battle's leaving under CR 704.5v, leaves it standing.
     -- A block partner is likewise asked as it was at the block (CR 509.3f).
     -- ThisCombat narrows the log to the combat phase in progress (CR 506.1,
-    -- 511.3): Ride Down's "blocked by that creature this combat".
+    -- 511.3): Ride Down's "blocked by that creature this combat". A player
+    -- candidate attacked as the attacking player declaring one (CR 506.2):
+    -- Fire and Brimstone's "target player who attacked this turn".
     DeclaredThisTurn AttackWindow.AttackWindow (DeclaredRole.DeclaredRole PlayerRelation.PlayerRelation (Filter keyword))
   | -- | CR 508.1a: the candidate was declared as an attacker during its controller's most recent turn.
     AttackedInControllersLastTurn
