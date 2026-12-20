@@ -5277,13 +5277,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the printed windows are accepted"
-      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame, arrived WhichTurn.ThisTurn, arrived WhichTurn.LastTurn, cast WhichTurn.TheirLastTurn, arrived WhichTurn.TheirLastTurn, drawn WhichTurn.TheirLastTurn])
-      [False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False]
+      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame, arrived WhichTurn.ThisTurn, arrived WhichTurn.LastTurn, cast WhichTurn.TheirLastTurn, arrived WhichTurn.TheirLastTurn])
+      [False, False, False, False, False, False, False, False, False, False, False, False, False, False, False]
     Spec.assertEqWith
       s
       "the unprinted windows are rejected"
-      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn, arrived WhichTurn.SinceOwnLastTurn, arrived WhichTurn.ThisGame, lost WhichTurn.TheirLastTurn, dealt WhichTurn.TheirLastTurn, discarded DiscardWay.AnyDiscard WhichTurn.TheirLastTurn, times Happening.Attacked WhichTurn.TheirLastTurn])
-      [True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True]
+      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn, arrived WhichTurn.SinceOwnLastTurn, arrived WhichTurn.ThisGame, lost WhichTurn.TheirLastTurn, dealt WhichTurn.TheirLastTurn, discarded DiscardWay.AnyDiscard WhichTurn.TheirLastTurn, times Happening.Attacked WhichTurn.TheirLastTurn, drawn WhichTurn.TheirLastTurn])
+      [True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True]
     Spec.assertEqWith
       s
       "an arrival window is read in every position"
@@ -5518,16 +5518,17 @@ controllerOfDealtToOffends card =
 -- since your last turn, or counting madness's exiles; an arrival tally since
 -- your last turn or this game (Scryfall `o:"entered" o:"since your last turn"`
 -- and `o:"entered" o:"this game"`, 2026-12-06, no arrival tally); a life,
--- damage, discard or times-happened tally during their last turn (Scryfall
--- `o:"their last turn"`, 2026-12-20: Arboria's spells and arrivals and Simic,
--- Value Engine's arrivals and draws, beside combat-declaration windows).
+-- draw, damage, discard or times-happened tally during their last turn
+-- (Scryfall `o:"their last turn"`, 2026-12-20: Arboria's spells and arrivals
+-- beside combat-declaration windows; Simic, Value Engine's draws, not in
+-- data/cards/, are the printing that would refute the draw clause).
 tallyWindowOffends :: CardSpec.Surveyed -> Bool
 tallyWindowOffends card =
   let arrivalOffends scope = case scope of
         Scope.InHistory (EventShape.CardArrivedIn arrival) -> CardArrivedIn.turn arrival == WhichTurn.SinceOwnLastTurn || CardArrivedIn.turn arrival == WhichTurn.ThisGame
         _ -> False
       quantityOffends = writesQuantity ["CardsDrawn", "LifeChanged", "SpellsCast", "PlayersDealtDamage", "CardsDiscarded", "TimesHappened"] $ \quantity -> case quantity of
-        Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> which == WhichTurn.SinceOwnLastTurn || which == WhichTurn.ThisGame
+        Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> elem which [WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn, WhichTurn.ThisGame]
         Quantity.Type.LifeChanged tally -> elem (LifeTally.turn tally) [WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn, WhichTurn.ThisGame]
         Quantity.Type.SpellsCast tally -> SpellTally.turn tally == WhichTurn.ThisGame
         Quantity.Type.PlayersDealtDamage tally -> elem (DamageTally.turn tally) [WhichTurn.TheirLastTurn, WhichTurn.ThisGame]
