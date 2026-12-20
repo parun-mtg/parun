@@ -2044,11 +2044,15 @@ matchesRecipientPlayer gs context de rel = case Recipient.playerOf (DamageEvent.
 -- recipient can be related to it: Well-Laid Plans' "by another creature if
 -- they share a color" is Not IsEvaluated and Shares Color Evaluated. The
 -- scenarios named for Well-Laid Plans prove it.
+--
+-- IsTarget asks whether the spell or ability dealing the damage targets the
+-- recipient (Filter.dealtTargetsContext), Silhouette's "a spell or ability
+-- that targets that creature"; the scenarios named for Silhouette prove it.
 matchesDamageRecipient :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> Filter.Context -> DamageEvent.DamageEvent -> Filter.Type.Filter Keyword.Type.Keyword -> Bool
 matchesDamageRecipient viewOf gs context de filter_ = case Recipient.objectOf (DamageEvent.target de) of
   Nothing -> False
   Just oid ->
-    let against = context {Filter.evaluated = Just (DamageEvent.source de), Filter.evaluatedView = Just (damageSourceView viewOf gs de)}
+    let against = Filter.dealtTargetsContext de context {Filter.evaluated = Just (DamageEvent.source de), Filter.evaluatedView = Just (damageSourceView viewOf gs de)}
      in Filter.matches against (viewOf oid) filter_
 
 -- CR 614.1: does this ZONE CHANGE's object satisfy the pattern's relation?

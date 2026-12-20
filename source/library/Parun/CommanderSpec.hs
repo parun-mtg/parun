@@ -457,7 +457,7 @@ commanderDamageSpec s registry = Spec.describe s "CommanderDamage" $ do
     jedit <- S.printingOf s registry "Jedit Ojanen"
     let board = intoPlay S.carol (intoPlay S.bob (designating [(S.bob, jedit), (S.carol, jedit)] (Setup.emptyGame S.threePlayers)))
         seated = board {GameState.players = Map.adjust (\p -> p {Player.life = 40}) S.alice (GameState.players board)}
-        hit n oid g = S.settleSba (S.runPure S.identityAnswer g (Damage.applyDamage Settle.none [Event.damageEvent g DamageKind.Combat oid (Recipient.ToPlayer S.alice) n]))
+        hit n oid g = S.settleSba (S.runPure S.identityAnswer g (Damage.applyDamage Settle.none [Event.damageEvent g DamageKind.Combat Nothing oid (Recipient.ToPlayer S.alice) n]))
     case (commanderInPlay S.bob seated, commanderInPlay S.carol seated) of
       (Just bobs, Just carols) -> do
         let after = hit 11 carols (hit 11 bobs seated)

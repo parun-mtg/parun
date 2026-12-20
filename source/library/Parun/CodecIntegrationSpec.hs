@@ -401,7 +401,7 @@ gameStateRoundTripSpec s registry corpus = do
   Spec.it s "damage on an earlier turn round trips" $ do
     hillGiant <- S.printingOf s registry "Hill Giant"
     let (giant, gs) = S.addPermanent hillGiant S.alice (Setup.emptyGame S.bothPlayers)
-        dealt = Event.damageEvent gs DamageKind.Combat giant (Recipient.ToPlayer S.bob) 3
+        dealt = Event.damageEvent gs DamageKind.Combat Nothing giant (Recipient.ToPlayer S.bob) 3
         handed = Engine.beginTurnOf S.bob (S.withEvents [GameEvent.DamageDealt dealt] gs)
     Spec.assertEqWith s "the handoff kept the Giant's 3" (fmap DamageEvent.amount (Foldable.toList (Game.damageBeforeThisTurn handed))) [3]
     roundTrips "damage on an earlier turn" handed
@@ -412,7 +412,7 @@ gameStateRoundTripSpec s registry corpus = do
   Spec.it s "CR 608.2i each handoff files the finished turn, oldest first" $ do
     hillGiant <- S.printingOf s registry "Hill Giant"
     let (giant, gs) = S.addPermanent hillGiant S.alice (Setup.emptyGame S.bothPlayers)
-        dealt = Event.damageEvent gs DamageKind.Combat giant (Recipient.ToPlayer S.bob) 3
+        dealt = Event.damageEvent gs DamageKind.Combat Nothing giant (Recipient.ToPlayer S.bob) 3
         first = S.withEvents [GameEvent.DamageDealt dealt] gs
         handed = Engine.beginTurnOf S.bob first
         second = S.withEvents [GameEvent.DamageDealt dealt, GameEvent.DamageDealt dealt] handed

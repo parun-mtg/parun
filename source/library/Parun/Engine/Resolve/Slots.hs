@@ -1491,7 +1491,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     joinSlots
       [ durationSlots duration,
         quantitySlots quantity,
-        joinSlots (fmap filterSlotsOf (Maybe.maybeToList whatRecipient <> Maybe.maybeToList chosenSource <> [whatSource])),
+        joinSlots (damageRecipientSlotsOf whatRecipient : fmap filterSlotsOf (Maybe.maybeToList chosenSource <> [whatSource])),
         riderSlotsOf rider
       ]
   -- The same reads, minus the shield size this opcode does not carry; the
@@ -1499,13 +1499,13 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration _ _ whatRecipient _ _ chosenSource whatSource rider _) ->
     joinSlots
       [ durationSlots duration,
-        joinSlots (fmap filterSlotsOf (Maybe.maybeToList whatRecipient <> Maybe.maybeToList chosenSource <> [whatSource])),
+        joinSlots (damageRecipientSlotsOf whatRecipient : fmap filterSlotsOf (Maybe.maybeToList chosenSource <> [whatSource])),
         riderSlotsOf rider
       ]
   -- The arm above's reads: a duration, the recipient description, CR
   -- 609.7a's chosen-source predicate, CR 609.7b's printed one, and the rider.
   Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance duration _ _ whatRecipient _ _ chosenSource whatSource rider _) ->
-    joinSlots [durationSlots duration, joinSlots (fmap filterSlotsOf (Maybe.maybeToList whatRecipient <> Maybe.maybeToList chosenSource <> [whatSource])), riderSlotsOf rider]
+    joinSlots [durationSlots duration, joinSlots (damageRecipientSlotsOf whatRecipient : fmap filterSlotsOf (Maybe.maybeToList chosenSource <> [whatSource])), riderSlotsOf rider]
   -- CR 614.9's redirection reads what PreventNextDamage reads, minus a rider it
   -- cannot carry: the recipient and source descriptions ride the row, CR
   -- 609.7a's chosen-source predicate is asked once here, and the counted amount
@@ -1514,7 +1514,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     joinSlots
       [ durationSlots duration,
         joinSlots (fmap quantitySlots (Maybe.maybeToList amount)),
-        joinSlots (fmap filterSlotsOf (Maybe.maybeToList whatRecipient <> Maybe.maybeToList chosenSource <> [whatSource]))
+        joinSlots (damageRecipientSlotsOf whatRecipient : fmap filterSlotsOf (Maybe.maybeToList chosenSource <> [whatSource]))
       ]
   -- The bound slot is a DEFINITION, not a read: see boundSlots below.
   Effect.Counter {} -> Map.empty
@@ -2306,6 +2306,13 @@ damageRewriteReads rewrite = case rewrite of
 -- Binding.objectsBySlot is every target of a multi-target slot at resolution too.
 filterSlotsOf :: Filter.Type.Filter Keyword.Type.Keyword -> Map.Map SlotName.SlotName SlotArity.SlotArity
 filterSlotsOf = BoundSlots.slotArities
+
+-- filterSlotsOf over a damage shield's described recipient, less IsTarget's
+-- Binding.announcedTargets: the damage event frames that one with the targets
+-- of the spell or ability dealing it (Filter.dealtTargetsContext), not this
+-- resolution.
+damageRecipientSlotsOf :: Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> Map.Map SlotName.SlotName SlotArity.SlotArity
+damageRecipientSlotsOf = foldMap (Map.delete Binding.announcedTargets . filterSlotsOf)
 
 -- filterSlotsOf over a per-quality bound's Filter, and quantitySlots over its
 -- tally's members Count: every card type names no slot.

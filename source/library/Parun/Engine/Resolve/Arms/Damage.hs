@@ -235,7 +235,7 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
             Monad.guard (n > 0)
             -- CR 615.12's "the damage can't be prevented" rides each event,
             -- so it outlives no event this instruction deals.
-            pure (Event.damageEvent gs DamageKind.Noncombat dealt recipient (Integer.toNaturalSaturating n)) {DamageEvent.unpreventable = unpreventable}
+            pure (Event.damageEvent gs DamageKind.Noncombat (Just resolving) dealt recipient (Integer.toNaturalSaturating n)) {DamageEvent.unpreventable = unpreventable}
         events = Replacement.oneEventPerRecipient aimed
         -- CR 120.4a, and BEFORE applyDamage's CR 120.4b, against the same
         -- pre-effect state every amount was read against.
@@ -347,7 +347,7 @@ fight runPreventionRiders settleWith runSubgame resolving source controller lega
       -- DealDamage arm above writes.
       let blow dealer victim amount =
             if amount > 0
-              then [Event.damageEvent gs DamageKind.Noncombat dealer (Recipient.ToCreature victim) (Integer.toNaturalSaturating amount)]
+              then [Event.damageEvent gs DamageKind.Noncombat (Just resolving) dealer (Recipient.ToCreature victim) (Integer.toNaturalSaturating amount)]
               else []
           -- CR 701.14c: "if a creature fights itself, it deals damage to
           -- itself equal to TWICE its power" -- ONE event, not two of its
