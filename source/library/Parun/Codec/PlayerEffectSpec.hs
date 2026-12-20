@@ -259,7 +259,8 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
             { SpendManaAsThough.which = ManaFilter.OfType (ManaType.Colored Color.White),
               SpendManaAsThough.asThough = Set.singleton (ManaType.Colored Color.Blue),
               SpendManaAsThough.only = False,
-              SpendManaAsThough.scope = SpendScope.EveryPayment
+              SpendManaAsThough.scope = SpendScope.EveryPayment,
+              SpendManaAsThough.manaCost = False
             }
       )
       " {\"type\":\"SpendManaAsThough\",\"value\":{\"which\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}},\"asThough\":[{\"type\":\"Colored\",\"value\":\"Blue\"}],\"only\":false}} "
@@ -272,7 +273,8 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
             { SpendManaAsThough.which = ManaFilter.NotOfType (ManaType.Colored Color.White),
               SpendManaAsThough.asThough = Set.singleton ManaType.Colorless,
               SpendManaAsThough.only = True,
-              SpendManaAsThough.scope = SpendScope.EveryPayment
+              SpendManaAsThough.scope = SpendScope.EveryPayment,
+              SpendManaAsThough.manaCost = False
             }
       )
       " {\"type\":\"SpendManaAsThough\",\"value\":{\"which\":{\"type\":\"NotOfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}},\"asThough\":[{\"type\":\"Colorless\"}],\"only\":true}} "
@@ -832,7 +834,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.Shows (Shows.MkShows ShownCards.Hand Audience.Everyone))
+      (PlayerEffect.Shows (Shows.MkShows ShownCards.Hand Audience.Everyone Nothing))
       " {\"type\":\"Shows\",\"value\":{\"cards\":\"Hand\",\"to\":\"Everyone\"}} "
   Spec.it s "RevealsDraw, Rowen's reveal" $
     Common.assertCodec

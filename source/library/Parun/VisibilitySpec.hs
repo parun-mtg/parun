@@ -400,4 +400,4 @@ shownBoard s registry = do
 -- Alice's own grant, stored for the rest of the game.
 showing :: ShownCards.ShownCards -> Audience.Audience -> GameState.GameState -> GameState.GameState
 showing cards to =
-  S.addPlayerEffect Expiry.Never (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) (PlayerEffect.Shows (Shows.MkShows cards to)) S.alice
+  S.addPlayerEffect Expiry.Never (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) (PlayerEffect.Shows (Shows.MkShows cards to Nothing)) S.alice

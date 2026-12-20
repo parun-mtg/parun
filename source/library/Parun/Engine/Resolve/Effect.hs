@@ -187,6 +187,7 @@ import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.UpToCasts as UpToCasts
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
 -- CR 608.2g: make the offer Effect.OfferCast carries, once or over again.
@@ -1145,7 +1146,9 @@ settleWith runSubgame =
 -- A ZoneChangeR rider's (PendingOrigin.ZoneChangeRider) also gets CR
 -- 400.7's new object under Binding.became, found off the turn's log now that
 -- the move has happened: what the departed permanent became in a public zone,
--- none where it went to a hidden one (CR 400.7e's posture). An "as this
+-- none where it went to a hidden one (CR 400.7e's posture). The card it became
+-- in a hand is bound under Binding.handArrival instead, since the replacement
+-- itself names it: Firestorm Phoenix's "that card". An "as this
 -- transforms" row's (PendingOrigin.AsTransforms) is part of the transform, so
 -- the transform's event is sampled again after it (Event.resampleTransformed).
 --
@@ -1176,9 +1179,11 @@ runDamageRewriteEffect runSubgame pending = do
         Recipient.ToObject oid <- Foldable.toList (Map.findWithDefault Set.empty Binding.departedPermanent carried)
         pure oid
       arrivals = Set.fromList (Recipient.ToObject <$> concatMap (\x -> Game.publicArrivalsOf x gs) departed)
-      targets
-        | PendingReplacementEffect.origin pending == PendingOrigin.ZoneChangeRider && not (Set.null arrivals) = Map.insert Binding.became arrivals carried
-        | otherwise = carried
+      handArrivals = Set.fromList (Recipient.ToObject <$> concatMap (\x -> filter (\y -> Game.zoneOf y gs == Just Zone.Hand) (Game.arrivalsOf WhichTurn.ThisGame x gs)) departed)
+      rider = PendingReplacementEffect.origin pending == PendingOrigin.ZoneChangeRider
+      targets =
+        (if rider && not (Set.null handArrivals) then Map.insert Binding.handArrival handArrivals else id)
+          ((if rider && not (Set.null arrivals) then Map.insert Binding.became arrivals else id) carried)
       src = PendingReplacementEffect.source pending
       outer = Scratch.replacementAcquisitions (GameState.scratch gs)
       frozen acquisitions g = g {GameState.scratch = (GameState.scratch g) {Scratch.replacementAcquisitions = acquisitions}}

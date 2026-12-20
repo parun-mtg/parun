@@ -16,7 +16,8 @@ import qualified Parun.Types.SpendScope as SpendScope
 -- the player may pay a cost. It doesn't change that cost, and it doesn't change
 -- what mana was actually spent to pay that cost." So this never reaches a
 -- Parun.Types.ManaCost and never reaches a Parun.Types.ManaUnit: Parun.Engine.Mana
--- applies it to the SUPPLY one unit offers, leaving the pool and the cost alone.
+-- applies it to the SUPPLY one unit offers, leaving the pool and the cost alone
+-- -- all but a `manaCost` clause, applied to the mana cost's demands.
 --
 -- The SUPPLY side is what separates this from Parun.Types.ManaSpending, which is
 -- CR 118.14's per-cost widening and is applied to a cost's DEMANDS. The two are
@@ -59,6 +60,16 @@ data SpendManaAsThough = MkSpendManaAsThough
     -- of creatures you control". Read against the payment's own subject
     -- (Parun.Engine.PlayerEffect.spendManaAsThoughFor), so a clause about a cast
     -- reaches neither an activation nor a mana ability's own cost.
-    scope :: SpendScope.SpendScope
+    scope :: SpendScope.SpendScope,
+    -- | CR 601.2f / 609.4b: the clause speaks only about the cast spell's mana
+    -- cost, not its additional costs (North Star). Applied to that cost's
+    -- demands, as ManaSpending.AnyTypeOn, by Parun.Engine.Cast, and never to a
+    -- supply.
+    --
+    -- Unprinted: such a clause outside a SpendScope.Casting scope, over a
+    -- ManaFilter other than Any, as other than every type or as `only`; the
+    -- lint "no card writes a mana-cost clause North Star does not" keeps it
+    -- out of card data.
+    manaCost :: Bool
   }
   deriving (Eq, Ord, Show)

@@ -2,6 +2,7 @@
 
 module Parun.Types.ManaSpending where
 
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 
 -- | CR 118.14: how one player may spend mana toward ONE cost -- ordinarily as
@@ -53,4 +54,9 @@ data ManaSpending
     -- said of the mana the filter names: Any for every mana, Draugr
     -- Necromancer's "mana from snow sources" a Produced one.
     AnyColor ManaFilter.ManaFilter
+  | -- | CR 609.4b: AnyType over the symbols of a total cost that this mana cost
+    -- accounts for (North Star's "to pay that spell's mana cost"), and the
+    -- permission's own AnyColor filter, if any, over the rest. Made by
+    -- Parun.Engine.Cast for one cast; no card writes it.
+    AnyTypeOn ManaCost.ManaCost (Maybe ManaFilter.ManaFilter)
   deriving (Eq, Ord, Show)

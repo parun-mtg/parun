@@ -513,6 +513,7 @@ import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SetOwner as SetOwner
 import qualified Parun.Types.SetX as SetX
 import qualified Parun.Types.ShownDie as ShownDie
+import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotArity as SlotArity
@@ -2602,7 +2603,7 @@ playerEffectChildren c effect = case effect of
     ForbiddenAct.BecomeMonarch -> pure effect
     ForbiddenAct.CausedTo {} -> pure effect
   PlayerEffect.Precluded _ -> pure effect
-  PlayerEffect.Shows _ -> pure effect
+  PlayerEffect.Shows grant -> (\matching -> PlayerEffect.Shows grant {Shows.matching = matching}) <$> traverse (playerFilter c) (Shows.matching grant)
   PlayerEffect.RevealsDraw _ -> pure effect
 
 -- | An "only the first (or nth) each turn" limit's children: the turn it
@@ -4265,14 +4266,16 @@ manaRiderEffectChildren c effect = case effect of
   ManaRiderEffect.EntersWithCounters (WithCounters.MkWithCounters counters) -> ManaRiderEffect.EntersWithCounters . WithCounters.MkWithCounters <$> traverse (manaQuantity c) counters
 
 -- | A spend-as-though clause's children (CR 609.4b). Whether it is the only
--- way that mana pays is left as it is.
+-- way that mana pays, and whether it speaks only about a mana cost, are left
+-- as they are.
 spendManaAsThoughChildren :: (Applicative f) => ManaChildren f -> SpendManaAsThough.SpendManaAsThough -> f SpendManaAsThough.SpendManaAsThough
-spendManaAsThoughChildren c (SpendManaAsThough.MkSpendManaAsThough which asThough only payments) =
+spendManaAsThoughChildren c (SpendManaAsThough.MkSpendManaAsThough which asThough only payments manaCost) =
   SpendManaAsThough.MkSpendManaAsThough
     <$> manaSpent c which
     <*> manaAsThough c asThough
     <*> pure only
     <*> spendScopeChildren c payments
+    <*> pure manaCost
 
 -- | A spend-as-though clause's scope's children (CR 609.4b).
 spendScopeChildren :: (Applicative f) => ManaChildren f -> SpendScope.SpendScope -> f SpendScope.SpendScope

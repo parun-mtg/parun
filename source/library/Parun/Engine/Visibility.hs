@@ -33,6 +33,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RevealWindow as RevealWindow
+import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.ShownCards as ShownCards
 import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.Teams as Teams
@@ -225,15 +226,16 @@ shownTo printed seat oid gs = case Game.lookupObject oid gs of
         -- CR 108.3, 110.2: a hidden card is its owner's, a permanent its controller's.
         holder = if zone == Just Zone.Battlefield then View.controllerOf oid gs else Just owner
         isTop = Game.shownTop owner gs == Just oid
-        reaches (controller, grant) = case Shows.to grant of
+        reaches (row, grant) = case Shows.to grant of
           Audience.Everyone -> True
           Audience.ThatPlayer -> holder == Just seat
-          Audience.Controller -> controller == Just seat
-        covers (_, grant) = case (Shows.cards grant, zone) of
-          (ShownCards.Hand, Just Zone.Hand) -> True
-          (ShownCards.TopOfLibrary, Just Zone.Library) -> isTop
-          (ShownCards.FaceDownCreatures, Just Zone.Battlefield) -> Projection.isCreatureOf oid gs && not (Map.member oid (GameState.phasedOut gs)) -- CR 109.2, 702.26b
-          _ -> False
+          Audience.Controller -> RowSource.controller row == Just seat
+        covers (row, grant) =
+          all (\f -> PlayerEffect.matchesObjectFrom row f oid gs) (Shows.matching grant) && case (Shows.cards grant, zone) of
+            (ShownCards.Hand, Just Zone.Hand) -> True
+            (ShownCards.TopOfLibrary, Just Zone.Library) -> isTop
+            (ShownCards.FaceDownCreatures, Just Zone.Battlefield) -> Projection.isCreatureOf oid gs && not (Map.member oid (GameState.phasedOut gs)) -- CR 109.2, 702.26b
+            _ -> False
      in -- Only the top card of a library can be shown, so skip the grants below it.
         if zone == Just Zone.Library && not isTop
           then Visibility.Obscured
@@ -242,6 +244,10 @@ shownTo printed seat oid gs = case Game.lookupObject oid gs of
 -- | CR 401.6: the top card of a player's library, if a player effect reveals it
 -- to every player now. A grant showing it to its owner alone is a look, not a
 -- reveal. Over printedRows taken of this same `gs`.
+--
+-- Unprinted: a grant's matching Filter (Shows.matching), which this ignores.
+-- Parun.EffectLintSpec's "no card narrows a shown top card or face-down
+-- creature by a Filter" keeps it out of card data.
 revealedTop :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
 revealedTop printed pid gs =
   let reveals (_, grant) = Shows.cards grant == ShownCards.TopOfLibrary && Shows.to grant == Audience.Everyone
