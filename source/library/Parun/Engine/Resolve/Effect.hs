@@ -2342,7 +2342,7 @@ activateWhileRolling runSubgame pid oid ability = Common.withEnteringHeldOff . E
       gathered = Cost.activationAdjustments Set.empty (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) pid oid before
       totalled = Cost.plusComponents gathered (ActivatedAbility.cost ability)
       spendable = Cost.announcing (ActivatedAbility.cost ability) (ActivationRestriction.spendable oid (ActivatedAbility.restrictions ability) before)
-  (announced, _) <- Cost.announce (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) ManaSpending.AsProduced pid oid (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalled) Map.empty pid oid before) (Cost.totalManas gathered)) totalled
+  (announced, _, _) <- Cost.announce (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) ManaSpending.AsProduced pid oid (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalled) Map.empty pid oid before) (Cost.totalManas gathered)) totalled
   adjustments <- Cost.announceReductions pid oid before announced gathered
   (payment, _) <- Cost.paySubstituting (const False) (performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) Nothing ManaSpending.AsProduced pid oid (Cost.announceSubstitutions Cost.statedSubstitutions pid oid) (Cost.substitutesOffered Cost.statedSubstitutions pid oid (Cost.totalWith adjustments announced)) (Cost.totalWith adjustments announced)
   case payment of
@@ -2816,7 +2816,7 @@ payGateCostThen runSubgame earlier slots subject payer source cost = do
   -- `substitutedManas` posture: the gate weighs them too.
   -- Discarded, Activate's reason: rule 702.150a asks about a spell's own
   -- cost, not about a cost paid during a resolution (CR 118.13b).
-  (announced, _) <- Cost.announce subject ManaSpending.AsProduced payer source (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components cost) slots payer source gs) pure) cost
+  (announced, _, _) <- Cost.announce subject ManaSpending.AsProduced payer source (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components cost) slots payer source gs) pure) cost
   -- DuringResolution: rule 118.12's cost is paid as the spell or ability
   -- resolves, so its events keep the resolution's cause (Cost.payComponent).
   -- CR 734.1's reversal base: rule 118.12's payment IS the whole of

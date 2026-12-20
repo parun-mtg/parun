@@ -2832,24 +2832,26 @@ xValueIn context oid gs quantity =
 -- SAME cost the caller's own gate measured: against the printed cost a reduction
 -- could hide a route and this function elide the prompt. It answers a LIST
 -- because CR 118.7e's choice of half is not made until CR 601.2f. `spending` is
--- CR 118.14's permission, here for the same reason.
-announce :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, Natural.Type.Natural)
+-- CR 118.14's permission, here for the same reason, and comes back with its
+-- mana cost announced as the cost was (Mana.announce), for the payment.
+announce :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, ManaSpending.ManaSpending, Natural.Type.Natural)
 announce subject spending pid oid total_ printed = do
   gs <- State.get
   let cost = fixComputedLife pid oid gs printed
   case Cost.mana cost of
     -- CR 118.6: an object with no mana cost has no mana symbols to announce.
-    Nothing -> pure (cost, 0)
+    Nothing -> pure (cost, spending, 0)
     Just manaCost -> do
       -- The claims are read here rather than inside Mana.announce, which cannot
       -- reach claimOf -- this module imports that one, not the other way about.
-      (announced, life, paidWithLife) <- Mana.announce subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid oid total_ (lifeOwedBy pid oid gs (Cost.components cost)) (energyOwedBy (Cost.components cost)) (claimsOf Map.empty pid oid (Cost.components cost) gs) manaCost
+      (announced, announcedSpending, life, paidWithLife) <- Mana.announce subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid oid total_ (lifeOwedBy pid oid gs (Cost.components cost)) (energyOwedBy (Cost.components cost)) (claimsOf Map.empty pid oid (Cost.components cost) gs) manaCost
       pure
         ( cost
             { Cost.mana = Just announced,
               Cost.components =
                 Cost.components cost <> (if life > 0 then [CostComponent.PayLife (CostAmount.Fixed life)] else [])
             },
+          announcedSpending,
           paidWithLife
         )
 
@@ -5374,17 +5376,17 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board pid o
         claimsWith extra = if null extra then claimed else claimsOfGiven board slots pid oid (componentsWith extra) gs
         ownComponentsOk = componentsPayableGiven board slots pid oid (Cost.components cost) gs
         componentsOkWith extra = if null extra then ownComponentsOk else componentsPayableGiven board slots pid oid (componentsWith extra) gs
-        payable (completed, life) =
+        payable (completed, life, announcedSpending) =
           any
             ( any
                 ( \(residual, extra) ->
                     componentsOkWith extra
-                      && Mana.canPayCommittingGiven subject spending costClauses sources (Snapshot.projected board) pid (outside + life) outsideEnergy (claimsWith extra) residual gs
+                      && Mana.canPayCommittingGiven subject announcedSpending costClauses sources (Snapshot.projected board) pid (outside + life) outsideEnergy (claimsWith extra) residual gs
                 )
                 . substitute
             )
             (total_ (ManaCost.MkManaCost completed))
-     in any payable (Mana.completions symbols)
+     in any payable (Mana.completionsUnder spending symbols)
 
 -- CR 601.2g's other half: does this component draw on a graveyard's cards, so
 -- more of them there never make it harder to pay? Craft's materials and a
@@ -7160,7 +7162,7 @@ payAction perform before unannounced leastX pid oid printed =
           case answered of
             XDecision.Announces named
               | not (hasVariable printed && named < leastX) && payableAt named -> do
-                  (announced, _) <- announce subject ManaSpending.AsProduced pid oid pure (substituteX named printed)
+                  (announced, _, _) <- announce subject ManaSpending.AsProduced pid oid pure (substituteX named printed)
                   payment <- pay perform before PaymentMoment.OutsideResolution subject Nothing ManaSpending.AsProduced pid oid announced
                   pure $ case payment of
                     Payment.Unpaid -> Nothing
@@ -7503,7 +7505,7 @@ announceToll pid charges = do
             let others = concatMap symbolsOf done <> concatMap symbolsOf rest
                 total_ mana = [ManaCost.MkManaCost (ManaCost.unwrap mana <> others)]
                 claimed = concatMap (\(t, c) -> claimsOf Map.empty pid t (Cost.components c) gs) charges
-            (settled, life, _) <-
+            (settled, _, life, _) <-
               Mana.announce
                 (PaymentSubject.ForNeither Nothing ManaNarrowing.none)
                 (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs)))
@@ -8644,7 +8646,7 @@ tapForManaWith perform window inFlight refused activator oid = do
               --
               -- The Phyrexian life record is DISCARDED, Activate's reason: rule
               -- 702.150a reads what the player who CAST a spell announced.
-              (announcedCost, _) <- announce (PaymentSubject.Activating oid AbilityKind.ManaAbility (ActivatedAbility.name =<< ManaOption.ability chosen) Nothing narrowing) ManaSpending.AsProduced controller oid (totalManas gathered) withComponents
+              (announcedCost, _, _) <- announce (PaymentSubject.Activating oid AbilityKind.ManaAbility (ActivatedAbility.name =<< ManaOption.ability chosen) Nothing narrowing) ManaSpending.AsProduced controller oid (totalManas gathered) withComponents
               -- CR 118.7e's half of each hybrid symbol in a reduction, and CR
               -- 601.2f's order of several reductions -- both the payer's, and both
               -- elided by announceReductions wherever the answers cannot differ,

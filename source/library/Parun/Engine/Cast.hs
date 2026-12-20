@@ -1198,15 +1198,15 @@ modeCostTotal costs chosen =
 -- time castSpell asks, CR 601.2a has already moved the card to the stack, and
 -- parun offers a candidate cost BY ZONE (flashback's only from a graveyard), so
 -- the list has to come from the proposal. See castSpell.
-entwineOffer :: ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> [([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, Cost.Type.Cost Keyword.Type.Keyword)] -> PricedBoard -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
-entwineOffer spending pid oid candidates priced@(MkPricedBoard gs (MkProposalReads _ spell _) _ _ pools) = case Game.faceOf oid gs of
+entwineOffer :: PlayerId.PlayerId -> ObjectId.ObjectId -> [([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, ManaSpending.ManaSpending, Cost.Type.Cost Keyword.Type.Keyword)] -> PricedBoard -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
+entwineOffer pid oid candidates priced@(MkPricedBoard gs (MkProposalReads _ spell _) _ _ pools) = case Game.faceOf oid gs of
   Nothing -> Nothing
   Just face -> do
     cost <- costTotal (Keyword.entwineCosts (Map.keysSet (PC.keywords spell)))
     let modal = Face.spell face
         legal = Target.fillableModesGiven StackObjectKind.Spell Nothing pools (Just pid) Map.empty oid (Card.enchantSlotMap face) modal gs
     Monad.guard (Natural.length legal == Modal.modeCount modal)
-    Monad.guard (any (\(extra, narrowing, candidate) -> payableOn priced (Just (Seq.fromList (Set.toAscList legal))) extra spending narrowing pid oid (Cost.plus candidate cost)) candidates)
+    Monad.guard (any (\(extra, narrowing, spending, candidate) -> payableOn priced (Just (Seq.fromList (Set.toAscList legal))) extra spending narrowing pid oid (Cost.plus candidate cost)) candidates)
     pure cost
 
 -- CR 601.2f: one candidate cost with every optional additional payment announced
@@ -1261,14 +1261,14 @@ withOptionalPayments paid candidate =
 -- posture, and castProposed rejects a cast whose announced total nothing can pay.
 --
 -- Nothing is a withdrawal (CR 734.1), after which nothing further is asked.
-announceOptionalCosts :: [Keyword.Type.Keyword] -> Seq.Seq ModeIndex.ModeIndex -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> [(Maybe Keyword.Type.Keyword, ([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, Cost.Type.Cost Keyword.Type.Keyword))] -> [(Keyword.Type.Keyword, Natural.Type.Natural)] -> GameState.GameState -> Game.Type.Game (Maybe (Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural)))
-announceOptionalCosts held modes spending pid sid candidates offers gs =
+announceOptionalCosts :: [Keyword.Type.Keyword] -> Seq.Seq ModeIndex.ModeIndex -> PlayerId.PlayerId -> ObjectId.ObjectId -> [(Maybe Keyword.Type.Keyword, ([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, ManaSpending.ManaSpending, Cost.Type.Cost Keyword.Type.Keyword))] -> [(Keyword.Type.Keyword, Natural.Type.Natural)] -> GameState.GameState -> Game.Type.Game (Maybe (Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural)))
+announceOptionalCosts held modes pid sid candidates offers gs =
   let -- Priced on the board this one more declaration and the candidate would
       -- make (CR 601.2c's slots, castAimable).
       -- One more declaration, for the instance asked about or, for a cost
       -- asked once, the next of the object's own.
       declared keyword which paid = Map.insertWith Map.union keyword (Map.singleton (Maybe.fromMaybe (KeywordInstance.Own (Natural.length (Map.findWithDefault Map.empty keyword paid) + 1)) which) 1) paid
-      payable keyword which paid cost = any (\(castFor, (extra, narrowing, candidate)) -> let board = stampPaidCosts (declared keyword which paid) sid (proposedUnder held pid sid castFor gs) in payableCost (const id) (Just modes) extra spending narrowing (proposalReads pid sid board) pid sid board (Cost.plus (withOptionalPayments paid candidate) cost)) candidates
+      payable keyword which paid cost = any (\(castFor, (extra, narrowing, spending, candidate)) -> let board = stampPaidCosts (declared keyword which paid) sid (proposedUnder held pid sid castFor gs) in payableCost (const id) (Just modes) extra spending narrowing (proposalReads pid sid board) pid sid board (Cost.plus (withOptionalPayments paid candidate) cost)) candidates
       choose keyword which limit = Game.choose (Prompt.ChooseKicker (Decide.deciderFor pid gs) pid sid (OptionalCostSource.OfKeyword keyword) which limit)
       -- An instance asked nothing, its cost unpayable, still holds its place.
       answer keyword which limit cost paid = if payable keyword (Just which) paid cost then choose keyword (Just which) limit else pure (KickerDecision.Pays 0)
@@ -2056,7 +2056,8 @@ widerSpending one other = case (one, other) of
   (ManaSpending.AnyType, _) -> ManaSpending.AnyType
   (_, ManaSpending.AnyType) -> ManaSpending.AnyType
   -- The mana cost's widening and the rest's rider are separate symbols' (CR
-  -- 609.4a: both apply).
+  -- 609.4a: both apply). A cast pays one mana cost, and castProposed widens
+  -- each candidate for its own, so two AnyTypeOn never meet here.
   (ManaSpending.AnyTypeOn owed rest, _) -> ManaSpending.AnyTypeOn owed (riderOf (widerSpending (maybe ManaSpending.AsProduced ManaSpending.AnyColor rest) other))
   (_, ManaSpending.AnyTypeOn {}) -> widerSpending other one
   -- CR 609.4b's "any color" is narrower than CR 118.14's "any type": a {C}
@@ -4636,11 +4637,10 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           alternative <- ListUtils.nubOrd (Nothing : fmap PlayerEffect.permissionAlternative (Maybe.fromMaybe [] (permissions (CandidateCost.keyword candidate))))
           Just cost <- [underAlternative allowed face alternative candidate]
           pure (candidate {CandidateCost.cost = cost})
-      candidates = fmap (\candidate -> (CandidateCost.reductions candidate, candidateNarrowing sid gs candidate, CandidateCost.cost candidate)) offeredCosts
-      -- CR 609.4b: and a North Star row's widening where SOME offered
-      -- candidate pays the mana cost (manaCostSpending), for the offers below;
-      -- the payability check after the announcement asks the chosen one's.
-      spending = foldr (\candidate -> manaCostSpending pid sid (Just face) candidate gs) permitted offeredCosts
+      -- CR 609.4b: each with a North Star row's widening where it pays the
+      -- mana cost (manaCostSpending), for the offers below; the payability
+      -- check after the announcement asks the chosen one's.
+      candidates = fmap (\candidate -> (CandidateCost.reductions candidate, candidateNarrowing sid gs candidate, manaCostSpending pid sid (Just face) candidate gs permitted, CandidateCost.cost candidate)) offeredCosts
       decider = Decide.deciderFor pid gs
       -- CR 601.2a: the spell's keywords as it stands on the stack, printed and
       -- granted (Cost.spellKeywords), which every announcement below reads.
@@ -4696,7 +4696,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
   -- further down -- read the same value.
   --
   -- A withdrawal (CR 734.1) asks nothing further and rewinds the cast below.
-  entwineAnswer <- traverse (\extra -> (,) extra <$> Game.choose (Prompt.ChooseEntwine decider pid sid extra)) (entwineOffer spending pid sid candidates here)
+  entwineAnswer <- traverse (\extra -> (,) extra <$> Game.choose (Prompt.ChooseEntwine decider pid sid extra)) (entwineOffer pid sid candidates here)
   let entwined = case entwineAnswer of
         Just (extra, EntwineDecision.Entwines) -> Just extra
         _ -> Nothing
@@ -4809,7 +4809,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- reason: the candidate costs below and the CR 702.33d stamp read one value.
       --
       -- A withdrawal (CR 734.1) asks nothing further and rewinds the cast below.
-      announcedOptional <- announceOptionalCosts held chosenModes spending pid sid keyedCandidates optionalOffers gs
+      announcedOptional <- announceOptionalCosts held chosenModes pid sid keyedCandidates optionalOffers gs
       let paid = Maybe.fromMaybe Map.empty announcedOptional
           -- The board each candidate's keyword and the declarations make, priced
           -- once for the buyback, splice and cost offers below, which all ask it.
@@ -4823,7 +4823,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           withPrinted sofar cost = List.foldl' (\acc (optional, times) -> List.foldl' Cost.plus acc (List.genericReplicate times (OptionalCost.cost optional))) cost sofar
           withAnnounced sofar = withPrinted sofar . withOptionalPayments paid
           printedAffordable sofar extra =
-            any (\(castFor, (reduced, narrowing, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withAnnounced sofar candidate) extra)) keyedCandidates
+            any (\(castFor, (reduced, narrowing, spending, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withAnnounced sofar candidate) extra)) keyedCandidates
           -- Asked only where some candidate pays it beside what is already
           -- announced, kicker's posture; one asked nothing holds its place at 0.
           askPrinted announced (index, optional) = case announced of
@@ -4874,7 +4874,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- Collusion's discard), as the Crystal's rulings say.
       let buybackOffer = fmap (\extra -> extra {Cost.Type.mana = fmap (CostAdjustments.Engine.applyAdjustments (PlayerEffect.keywordCostAdjustments KeywordFamily.Buyback pid sid gs)) (Cost.Type.mana extra)}) (Keyword.buybackCost keywords)
           buybackAffordable extra =
-            any (\(castFor, (reduced, narrowing, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withAnnounced printedPaid candidate) extra)) keyedCandidates
+            any (\(castFor, (reduced, narrowing, spending, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withAnnounced printedPaid candidate) extra)) keyedCandidates
       --
       -- A withdrawal (CR 734.1) asks nothing further and rewinds the cast below.
       buybackAnswer <- traverse (\extra -> (,) extra <$> Game.choose (Prompt.ChooseBuyback decider pid sid extra)) (Monad.mfilter (\extra -> not (kickerWithdrawn || printedWithdrawn) && buybackAffordable extra) buybackOffer)
@@ -4898,7 +4898,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- is offered, and where one is, the player answers.
       let withBoughtBack candidate = maybe candidate (Cost.plus candidate) boughtBack
           spliceAffordable extra =
-            any (\(castFor, (reduced, narrowing, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withBoughtBack (withAnnounced printedPaid candidate)) extra)) keyedCandidates
+            any (\(castFor, (reduced, narrowing, spending, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withBoughtBack (withAnnounced printedPaid candidate)) extra)) keyedCandidates
           spliceOffers = filter (spliceAffordable . snd) (Maybe.mapMaybe (spliceOffer pid sid pools gs) (Game.zoneMembers Zone.Hand pid gs))
       spliced <- if null spliceOffers || withdrawn then pure [] else Game.choose (Prompt.ChooseSplice decider pid sid spliceOffers)
       -- CR 702.47b: "you can't splice any one card onto the same spell more than
@@ -5316,7 +5316,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                       routeTotals mana = concatMap (\g -> fmap snd (Cost.resolvedTotals confinement (Maybe.fromMaybe 0 mAmount) g mana)) aimedGathers
                   let totalledCost = Cost.plusComponents gathered announcedAtX
                       assistedTotal = Cost.assistable announcedSpell (PaymentSubject.Casting sid chosenNarrowing) pid sid announcedBoard
-                  (announcedCost, phyrexianLifePaid) <- Cost.announce (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Cost.substitutedManas (Cost.manaSubstitutions announcedSpell (Cost.Type.components totalledCost) Map.empty pid sid announcedBoard) (fmap assistedTotal . routeTotals)) totalledCost
+                  (announcedCost, announcedSpending, phyrexianLifePaid) <- Cost.announce (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Cost.substitutedManas (Cost.manaSubstitutions announcedSpell (Cost.Type.components totalledCost) Map.empty pid sid announcedBoard) (fmap assistedTotal . routeTotals)) totalledCost
                   -- CR 400.7d's cost record, stamped on the SPELL and carried
                   -- onto the permanent it becomes by
                   -- Parun.Engine.Event.Core.changeZoneAttaching, `Object.paidCosts`'s
@@ -5517,7 +5517,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- The spell's keywords on the board each is asked on,
                               -- which a mana ability in CR 601.2g's window may change.
                               substituting components named p o g = Cost.manaSubstitutions (Cost.asSpellProjected p o g) components named p o g
-                          (payment, substitutedBindings) <- Cost.paySubstituting (const False) perform before (foldMap (pure . snd) assist) PaymentMoment.OutsideResolution (PaymentSubject.Casting sid chosenNarrowing) (Just sid) chosenSpending pid sid assisting follows paidCost
+                          (payment, substitutedBindings) <- Cost.paySubstituting (const False) perform before (foldMap (pure . snd) assist) PaymentMoment.OutsideResolution (PaymentSubject.Casting sid chosenNarrowing) (Just sid) announcedSpending pid sid assisting follows paidCost
                           case payment of
                             -- CR 601.2h: the payment failed, so the cast is illegal
                             -- and CR 734.1 reverses it -- which is what takes the
@@ -5549,7 +5549,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- CR 107.3 / 601.2h: which of the spent mana paid X
                               -- (Object.manaSpentOnX), split off the total as
                               -- confineX split it.
-                              Cost.recordXShares (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Slots.hasRead StaticRead.ReadsManaSpentOnX (Card.allEffects face)) (Cost.chosenSplit chosenTotal =<< (Cost.splitX confinement <$> mAmount <*> pure adjustments <*> Cost.Type.mana announcedCost <*> Cost.Type.mana totalledPaid))
+                              Cost.recordXShares (PaymentSubject.Casting sid chosenNarrowing) announcedSpending pid sid (Slots.hasRead StaticRead.ReadsManaSpentOnX (Card.allEffects face)) (Cost.chosenSplit chosenTotal =<< (Cost.splitX confinement <$> mAmount <*> pure adjustments <*> Cost.Type.mana announcedCost <*> Cost.Type.mana totalledPaid))
                               -- CR 702.51c: the creatures tapped to pay for mana in
                               -- this spell's total cost convoked it, so the relation
                               -- is recorded at the payment and a spell that is

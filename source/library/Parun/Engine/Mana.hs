@@ -2752,30 +2752,57 @@ resolutions spending (ManaCost.MkManaCost symbols) =
 
 -- CR 118.14 / 609.4b: how `spending` widens the demand of each symbol of a
 -- total cost. ManaSpending.AnyTypeOn widens only the symbols its mana cost
--- accounts for, each claimed once: an identical symbol first, then one CR
--- 601.2b's announcement made of it (`announcedFrom`), so North Star's {G} stays
--- one symbol even where kicker adds a second {G}.
+-- accounts for, each claimed once by an identical symbol, so North Star's {G}
+-- stays one symbol even where kicker adds a second {G}. The mana cost is
+-- announced alongside the cost (`completionsUnder`, `announce`), so a symbol
+-- CR 601.2b announced away, or paid with life, claims nothing a CR 601.2f
+-- increase states.
 --
 -- Implementation-defined: where a CR 601.2f reduction took a symbol the mana
 -- cost and an additional cost both state, the one left is the mana cost's.
 symbolRelaxers :: ManaSpending.ManaSpending -> [ManaSymbol.ManaSymbol] -> [Demand -> Demand]
 symbolRelaxers spending symbols = case spending of
   ManaSpending.AnyTypeOn (ManaCost.MkManaCost owed) _ ->
-    let claim left symbol = case take 1 (Maybe.mapMaybe (\matches -> pick matches left) [(== symbol), \owing -> announcedFrom owing symbol]) of
-          rest : _ -> (rest, relax ManaSpending.AnyType)
-          [] -> (left, id)
-        pick matches left = (\i -> take i left <> drop (i + 1) left) <$> List.findIndex matches left
+    let claim left symbol = case List.elemIndex symbol left of
+          Just i -> (take i left <> drop (i + 1) left, relax ManaSpending.AnyType)
+          Nothing -> (left, id)
      in snd (List.mapAccumL claim owed symbols)
   _ -> fmap (const (relax spending)) symbols
 
--- CR 601.2b / 107.4e / 107.4f: whether `announced` is one mana of a stated type
--- that announcing `printed` made of it.
-announcedFrom :: ManaSymbol.ManaSymbol -> ManaSymbol.ManaSymbol -> Bool
-announcedFrom printed announced = case (printed, announced) of
-  (ManaSymbol.Phyrexian c, ManaSymbol.OfType t) -> t == ManaType.Colored c
-  (ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian l r), ManaSymbol.OfType t) -> t == ManaType.Colored l || t == ManaType.Colored r
-  (ManaSymbol.MonocoloredHybrid m, ManaSymbol.OfType t) -> t == m
-  _ -> False
+-- CR 601.2b: how many leading symbols of `symbols` the mana cost of a
+-- ManaSpending.AnyTypeOn accounts for -- Parun.Engine.Cast.manaCostPaid's
+-- prefix, an {X} of it read at its announced value -- and Nothing where
+-- `spending` states no mana cost or `symbols` does not start with it.
+owedPrefix :: ManaSpending.ManaSpending -> [ManaSymbol.ManaSymbol] -> Maybe Int
+owedPrefix spending symbols =
+  let statedAs printed symbol = case (printed, symbol) of
+        (ManaSymbol.Variable, ManaSymbol.Generic _) -> True
+        _ -> printed == symbol
+   in case spending of
+        ManaSpending.AnyTypeOn (ManaCost.MkManaCost owed) _
+          | length owed <= length symbols && and (zipWith statedAs owed symbols) -> Just (length owed)
+        _ -> Nothing
+
+-- `spending` with the mana cost of a ManaSpending.AnyTypeOn replaced by `owed`,
+-- the symbols CR 601.2b's announcement made of it.
+announcedOwing :: ManaSpending.ManaSpending -> [ManaSymbol.ManaSymbol] -> ManaSpending.ManaSpending
+announcedOwing spending owed = case spending of
+  ManaSpending.AnyTypeOn _ rest -> ManaSpending.AnyTypeOn (ManaCost.MkManaCost owed) rest
+  other -> other
+
+-- `completions` of `symbols`, each with the part its first `k` symbols became.
+splitCompletions :: Int -> [ManaSymbol.ManaSymbol] -> [([ManaSymbol.ManaSymbol], [ManaSymbol.ManaSymbol], Natural.Type.Natural)]
+splitCompletions k symbols = do
+  (owned, ownLife) <- completions (take k symbols)
+  (tail_, tailLife) <- completions (drop k symbols)
+  pure (owned <> tail_, owned, ownLife + tailLife)
+
+-- `completions`, each beside `spending` with its mana cost announced the way
+-- that completion announced it (`symbolRelaxers`).
+completionsUnder :: ManaSpending.ManaSpending -> [ManaSymbol.ManaSymbol] -> [([ManaSymbol.ManaSymbol], Natural.Type.Natural, ManaSpending.ManaSpending)]
+completionsUnder spending symbols = case owedPrefix spending symbols of
+  Nothing -> fmap (\(completed, life) -> (completed, life, spending)) (completions symbols)
+  Just k -> fmap (\(completed, owed, life) -> (completed, life, announcedOwing spending owed)) (splitCompletions k symbols)
 
 -- CR 601.2f: the total cost with X resolved -- each Variable symbol becomes
 -- Generic n, every other symbol unchanged, order preserved (ManaCost is a list,
@@ -3157,9 +3184,11 @@ coloredAdds symbol =
 -- question below for the reason `outside` and `claimed` do: a route this
 -- function refuses is a choice taken away from the player, and under a
 -- permission to spend mana of any type the off-colour route is a real one.
+-- It comes back with its mana cost announced as the cost was, for CR 601.2h's
+-- payment to read (symbolRelaxers).
 --
 -- FILTERED, NOT TRUSTED, the chooseSource posture.
-announce :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> Game.Type.Game (ManaCost.ManaCost, Natural.Type.Natural, Natural.Type.Natural)
+announce :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> Game.Type.Game (ManaCost.ManaCost, ManaSpending.ManaSpending, Natural.Type.Natural, Natural.Type.Natural)
 announce subject capacity spending pid oid total outside outsideEnergy claimed (ManaCost.MkManaCost symbols) =
   let -- "Payable" here means SOME completion of the remaining announcements pays
       -- it, since CR 601.2 reverses a casting at any step it cannot comply
@@ -3171,12 +3200,19 @@ announce subject capacity spending pid oid total outside outsideEnergy claimed (
       -- route would leave in place of the one being asked about, and `extra` the
       -- life it would commit on top of what is committed already. `outside` rides
       -- on every one of them, for the reason the haddock gives.
-      stillPayable done rest gs extra ways =
-        let candidate (tail_, life) =
+      --
+      -- `owing` is the mana cost a ManaSpending.AnyTypeOn accounts for
+      -- (owedPrefix): the symbols announced of it so far, reversed, and how
+      -- many of the symbols still to announce it accounts for. Each route is
+      -- asked under that mana cost as the route announces it (symbolRelaxers).
+      stillPayable done owing rest gs extra ways =
+        let candidate (tail_, owedTail, life) =
               any
-                (\totalled -> canPayCommitting subject capacity spending pid (outside + extra + life) outsideEnergy claimed totalled gs)
+                (\totalled -> canPayCommitting subject capacity (spendingOwing (advance owing ways) owedTail) pid (outside + extra + life) outsideEnergy claimed totalled gs)
                 (total (ManaCost.MkManaCost (reverse done <> ways <> tail_)))
-         in any candidate (completions rest)
+         in any candidate (splitCompletions (maybe 0 snd (advance owing ways)) rest)
+      advance owing ways = fmap (\(owedDone, left) -> if left > 0 then (reverse ways <> owedDone, left - 1) else (owedDone, 0)) owing
+      spendingOwing owing owedTail = maybe spending (\(owedDone, _) -> announcedOwing spending (reverse owedDone <> owedTail)) owing
       -- One symbol's announcement, through Game.chooseAmong.
       --
       -- With NO payable route the cost is unpayable and there is nothing to
@@ -3206,20 +3242,20 @@ announce subject capacity spending pid oid total outside outsideEnergy claimed (
       -- `paidWithLife` counts the symbols the third accumulator's haddock
       -- describes; it moves in lockstep with `committed` and is carried separately
       -- for the reason given there.
-      go done committed paidWithLife remaining = case remaining of
-        [] -> pure (ManaCost.MkManaCost (reverse done), committed, paidWithLife)
+      go done owing committed paidWithLife remaining = case remaining of
+        [] -> pure (ManaCost.MkManaCost (reverse done), spendingOwing owing [], committed, paidWithLife)
         symbol@(ManaSymbol.Phyrexian color) : rest -> do
           gs <- State.get
           let asMana = ManaSymbol.OfType (ManaType.Colored color)
               offers =
-                (if stillPayable done rest gs committed [asMana] then [PhyrexianPayment.PaysMana] else [])
-                  <> (if stillPayable done rest gs (committed + phyrexianLife) [] then [PhyrexianPayment.PaysLife] else [])
+                (if stillPayable done owing rest gs committed [asMana] then [PhyrexianPayment.PaysMana] else [])
+                  <> (if stillPayable done owing rest gs (committed + phyrexianLife) [] then [PhyrexianPayment.PaysLife] else [])
           announced <-
             choose PhyrexianPayment.PaysMana offers $ \decider who ->
               Prompt.AnnouncePhyrexianPayment decider who oid symbol
           case announced of
-            PhyrexianPayment.PaysMana -> go (asMana : done) committed paidWithLife rest
-            PhyrexianPayment.PaysLife -> go done (committed + phyrexianLife) (paidWithLife + 1) rest
+            PhyrexianPayment.PaysMana -> go (asMana : done) (advance owing [asMana]) committed paidWithLife rest
+            PhyrexianPayment.PaysLife -> go done (advance owing []) (committed + phyrexianLife) (paidWithLife + 1) rest
         -- CR 107.4f's hybrid Phyrexian symbol, whose three ways are the arm above's
         -- two with the mana one split in half. TWO PROMPTS, in that order: mana or
         -- life, then which colour -- and the second is asked only of the mana
@@ -3234,20 +3270,20 @@ announce subject capacity spending pid oid total outside outsideEnergy claimed (
         symbol@(ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian l r)) : rest -> do
           gs <- State.get
           let halves = hybridHalves (ManaType.Colored l) (ManaType.Colored r)
-              payableHalves = filter (\half -> stillPayable done rest gs committed [ManaSymbol.OfType half]) halves
+              payableHalves = filter (\half -> stillPayable done owing rest gs committed [ManaSymbol.OfType half]) halves
               offers =
                 (if not (null payableHalves) then [PhyrexianPayment.PaysMana] else [])
-                  <> (if stillPayable done rest gs (committed + phyrexianLife) [] then [PhyrexianPayment.PaysLife] else [])
+                  <> (if stillPayable done owing rest gs (committed + phyrexianLife) [] then [PhyrexianPayment.PaysLife] else [])
           announced <-
             choose PhyrexianPayment.PaysMana offers $ \decider who ->
               Prompt.AnnouncePhyrexianPayment decider who oid symbol
           case announced of
-            PhyrexianPayment.PaysLife -> go done (committed + phyrexianLife) (paidWithLife + 1) rest
+            PhyrexianPayment.PaysLife -> go done (advance owing []) (committed + phyrexianLife) (paidWithLife + 1) rest
             PhyrexianPayment.PaysMana -> do
               half <-
                 choose (ManaType.Colored l) payableHalves $ \decider who ->
                   Prompt.AnnounceHybridHalf decider who oid symbol
-              go (ManaSymbol.OfType half : done) committed paidWithLife rest
+              go (ManaSymbol.OfType half : done) (advance owing [ManaSymbol.OfType half]) committed paidWithLife rest
         -- CR 107.4e: "a monocolored hybrid symbol such as {2/B} can be paid with
         -- either one black mana or two mana of any type." Neither way commits life,
         -- so both are measured at the life already committed; what they differ in is
@@ -3258,14 +3294,14 @@ announce subject capacity spending pid oid total outside outsideEnergy claimed (
           let asTyped = ManaSymbol.OfType manaType
               asGeneric = ManaSymbol.Generic monocoloredHybridGeneric
               offers =
-                (if stillPayable done rest gs committed [asTyped] then [HybridPayment.PaysTyped] else [])
-                  <> (if stillPayable done rest gs committed [asGeneric] then [HybridPayment.PaysGeneric] else [])
+                (if stillPayable done owing rest gs committed [asTyped] then [HybridPayment.PaysTyped] else [])
+                  <> (if stillPayable done owing rest gs committed [asGeneric] then [HybridPayment.PaysGeneric] else [])
           announced <-
             choose HybridPayment.PaysTyped offers $ \decider who ->
               Prompt.AnnounceHybridPayment decider who oid manaType
           case announced of
-            HybridPayment.PaysTyped -> go (asTyped : done) committed paidWithLife rest
-            HybridPayment.PaysGeneric -> go (asGeneric : done) committed paidWithLife rest
+            HybridPayment.PaysTyped -> go (asTyped : done) (advance owing [asTyped]) committed paidWithLife rest
+            HybridPayment.PaysGeneric -> go (asGeneric : done) (advance owing [asGeneric]) committed paidWithLife rest
         -- CR 107.4e: "a hybrid symbol such as {W/U} can be paid with either white
         -- or blue mana." Both ways spend ONE mana and commit no life, so this
         -- announcement moves neither CR 601.2f's total nor any reduction -- which
@@ -3274,13 +3310,13 @@ announce subject capacity spending pid oid total outside outsideEnergy claimed (
         -- left floating afterwards.
         symbol@(ManaSymbol.Hybrid (Hybrid.MkHybrid a b)) : rest -> do
           gs <- State.get
-          let offers = filter (\half -> stillPayable done rest gs committed [ManaSymbol.OfType half]) (hybridHalves a b)
+          let offers = filter (\half -> stillPayable done owing rest gs committed [ManaSymbol.OfType half]) (hybridHalves a b)
           announced <-
             choose a offers $ \decider who ->
               Prompt.AnnounceHybridHalf decider who oid symbol
-          go (ManaSymbol.OfType announced : done) committed paidWithLife rest
-        other : rest -> go (other : done) committed paidWithLife rest
-   in go [] 0 0 symbols
+          go (ManaSymbol.OfType announced : done) (advance owing [ManaSymbol.OfType announced]) committed paidWithLife rest
+        other : rest -> go (other : done) (advance owing [other]) committed paidWithLife rest
+   in go [] (fmap (\k -> ([], k)) (owedPrefix spending symbols)) 0 0 symbols
 
 -- Every way the announcements of a cost's UNANNOUNCED tail could go, as the
 -- symbols that leaves and the life those choices commit -- CR 601.2b's own

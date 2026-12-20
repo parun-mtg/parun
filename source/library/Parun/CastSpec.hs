@@ -558,9 +558,9 @@ entwineSpec s registry = Spec.describe s "Entwine" $ do
     Spec.assertEqWith
       s
       "two Islands: the additional cost is {1}"
-      (Cast.entwineOffer ManaSpending.AsProduced S.alice richSpell (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName dreamsGrip) richSpell rich)) (Cast.pricedBoard S.alice richSpell rich))
+      (Cast.entwineOffer S.alice richSpell (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName dreamsGrip) richSpell rich)) (Cast.pricedBoard S.alice richSpell rich))
       (Just (Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.Type.components = []}))
-    Spec.assertEqWith s "one Island: unaffordable, so not offered" (Cast.entwineOffer ManaSpending.AsProduced S.alice poorSpell (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName dreamsGrip) poorSpell poor)) (Cast.pricedBoard S.alice poorSpell poor)) Nothing
+    Spec.assertEqWith s "one Island: unaffordable, so not offered" (Cast.entwineOffer S.alice poorSpell (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName dreamsGrip) poorSpell poor)) (Cast.pricedBoard S.alice poorSpell poor)) Nothing
   -- CR 702.42 states no limit on how many entwine abilities an object has --
   -- contrast CR 702.41b for affinity and CR 702.43b for modular, which each say
   -- what multiple instances do -- and CR 118.8a's "any number of additional
@@ -614,7 +614,7 @@ entwineSpec s registry = Spec.describe s "Entwine" $ do
     Spec.assertEqWith
       s
       "five Forests: the additional cost is {1}{G} plus {2}"
-      (Cast.entwineOffer ManaSpending.AsProduced S.alice spellId (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName braid) spellId gs)) (Cast.pricedBoard S.alice spellId gs))
+      (Cast.entwineOffer S.alice spellId (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName braid) spellId gs)) (Cast.pricedBoard S.alice spellId gs))
       ( Just
           ( Cost.Type.MkCost
               { Cost.Type.mana =
@@ -1570,8 +1570,8 @@ theBlue = ManaSymbol.OfType (ManaType.Colored Color.Blue)
 -- Cast.entwineOffer's and Cast.announceOptionalCosts' candidate list: each
 -- candidate cost beside the CR 601.2f reductions it brings, which is empty for
 -- every candidate but CR 702.119a's emerge, and its spend rule, which none here has.
-candidatePairs :: [CandidateCost.CandidateCost] -> [([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, Cost.Type.Cost Keyword.Keyword)]
-candidatePairs = fmap (\candidate -> (CandidateCost.reductions candidate, ManaNarrowing.none, CandidateCost.cost candidate))
+candidatePairs :: [CandidateCost.CandidateCost] -> [([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, ManaSpending.ManaSpending, Cost.Type.Cost Keyword.Keyword)]
+candidatePairs = fmap (\candidate -> (CandidateCost.reductions candidate, ManaNarrowing.none, ManaSpending.AsProduced, CandidateCost.cost candidate))
 
 -- CR 601.2b's announcement answered by naming a cost's mana.
 payingFor :: [ManaSymbol.ManaSymbol] -> Prompt.Prompt r -> r
