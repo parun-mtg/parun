@@ -23,65 +23,35 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "Blocks",
-            "value": {
-              "count": {
-                "type": "EachCreature",
+            "type": "AnyOf",
+            "value": [
+              {
+                "type": "Blocks",
                 "value": {
-                  "type": "HasCardType",
-                  "value": "Creature"
+                  "count": {
+                    "type": "EachCreature",
+                    "value": {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    }
+                  },
+                  "role": "Blocker"
                 }
               },
-              "role": "Blocker"
-            }
-          },
-          "modal": {
-            "modes": [
               {
-                "clauses": [
-                  {
-                    "effects": [
-                      {
-                        "type": "ModifyTarget",
-                        "value": {
-                          "duration": {
-                            "type": "Indefinite"
-                          },
-                          "modification": {
-                            "type": "Colors",
-                            "value": {
-                              "colors": [
-                                "Green"
-                              ],
-                              "mode": "Replace"
-                            }
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "thatAttacker"
-                          }
-                        }
-                      }
-                    ]
-                  }
-                ]
+                "type": "Blocks",
+                "value": {
+                  "count": {
+                    "type": "EachCreature",
+                    "value": {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    }
+                  },
+                  "role": "Attacker"
+                }
               }
             ]
-          }
-        },
-        {
-          "condition": {
-            "type": "Blocks",
-            "value": {
-              "count": {
-                "type": "EachCreature",
-                "value": {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                }
-              },
-              "role": "Attacker"
-            }
           },
           "modal": {
             "modes": [
@@ -105,8 +75,31 @@
                             }
                           },
                           "ref": {
-                            "type": "InSlot",
-                            "value": "thatBlocker"
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "IsSource"
+                                  }
+                                },
+                                {
+                                  "type": "Or",
+                                  "value": [
+                                    {
+                                      "type": "IsBound",
+                                      "value": "thatAttacker"
+                                    },
+                                    {
+                                      "type": "IsBound",
+                                      "value": "thatBlocker"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
                           }
                         }
                       }
