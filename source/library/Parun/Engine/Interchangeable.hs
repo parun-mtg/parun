@@ -768,9 +768,9 @@ affectedNames oid source gs affected = case affected of
 --     triggerings), instructionsTakenThisTurn (CR 603.2h),
 --     activationsThisTurn (CR 602.2), rollsThisTurn (CR 706.1) and each
 --     player's own last turn's attacks
---     (Game.attacksInOwnLastTurn, CR 508.1a) and the earlier turns' attacks and
---     blocks since each player's last upkeep (declaredBeforeThisTurn, CR
---     503.1), by the object each entry names.
+--     (Game.attacksInOwnLastTurn, CR 508.1a) and the earlier turns' attacks,
+--     blocks and blocked attackers since each player's last upkeep
+--     (declaredBeforeThisTurn, CR 503.1), by the object each entry names.
 --
 -- phasedOut and a crowning or planeswalk watch can never name a CANDIDATE
 -- through their keys in the one caller (Parun.Engine.Cost's mana-source window):
@@ -980,13 +980,18 @@ declaredBeforeThisTurn gs pid =
   let window = Game.declarationWindow gs AttackedDuring.SinceTheirLastUpkeep pid
    in Seq.take (Seq.length window - Seq.length (Turn.eventsThisTurn gs)) window
 
--- Whether a declaration of an earlier turn (CR 508.1a, 509.1a) names this
--- object, as the attacker, the planeswalker or battle attacked, or the blocker.
+-- Whether a declaration of an earlier turn (CR 508.1a, 509.1a, 509.1h) names
+-- this object, as the attacker, the planeswalker or battle attacked, the
+-- blocker, or the creature blocked. The last is read apart from the
+-- attacker's declaration: a creature attacking without being declared (CR
+-- 508.4) and then blocked has no other row here, and GameState.enteredWith
+-- cannot tell two such put by one source apart. A fence: no board in the
+-- suite reaches it.
 declaredEarlierNames :: ObjectId.ObjectId -> GameEvent.GameEvent -> Bool
 declaredEarlierNames oid event = case event of
   GameEvent.AttackerDeclared entry -> attackedLastTurnNames oid entry
   GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker _blocked) -> blocker == oid
-  _ -> False
+  _ -> Game.blockedAttacker event == Just oid
 
 -- Whether an attack declared in its player's last turn (CR 508.1a) names this
 -- object, as the attacker or the planeswalker or battle attacked. Positional
