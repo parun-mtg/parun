@@ -639,6 +639,8 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.HasSingleTarget {} -> True
   Filter.Type.TargetsOnlyOne {} -> True
   Filter.Type.TargetsMatching {} -> True
+  -- Another object's targets, never the candidate's own.
+  Filter.Type.TargetedBy {} -> False
   Filter.Type.TargetsPlayer {} -> True
   -- Through the Context rather than a view field, but what a spell would
   -- destroy turns on its targets.
@@ -2411,6 +2413,22 @@ heldByMatchingOffends card =
   let (framed, elsewhere) = heldByMatchingCounts card
    in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedAtoms (Text.pack "HeldByMatching") card
 
+-- How many Filter.TargetedBy atoms this card asks where `sourceFramed` admits
+-- them, and how many elsewhere: the positions
+-- Parun.Engine.SourceContext.framedWith fills Filter.Context's stackViews in.
+targetedByCounts :: CardSpec.Surveyed -> (Int, Int)
+targetedByCounts card =
+  let atoms framing =
+        sum
+          (fmap (\(_, f) -> jsonAtoms (Text.pack "TargetedBy") (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
+   in (atoms sourceFramed, atoms (not . sourceFramed))
+
+-- heldByMatchingOffends for TargetedBy.
+targetedByOffends :: CardSpec.Surveyed -> Bool
+targetedByOffends card =
+  let (framed, elsewhere) = targetedByCounts card
+   in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedAtoms (Text.pack "TargetedBy") card
+
 -- How many Holder.Putter atoms (Filter.HeldBy, Filter.HeldByMatching) this
 -- card asks in an EntryR's own `matching`, and how many elsewhere. Only the
 -- CR 614.1c entry loop records a putter (Scratch.enteringPutters), so the atom
@@ -4127,6 +4145,30 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted atom in a scry amount is an offence" (heldByMatchingCounts (CardSpec.survey counting)) (0, 1)
     Spec.assertBool s (heldByMatchingOffends (CardSpec.survey counting)) "and the lint says so"
     Spec.assertBool s (not (heldByMatchingOffends (CardSpec.survey slotted))) "a target slot is framed by its source"
+  -- Unprinted: Filter.TargetedBy outside the positions `sourceFramed` admits,
+  -- where Filter.contextFor leaves stackViews empty and the atom is a silent
+  -- False.
+  Spec.it s "CR 115.1 no card asks TargetedBy outside a source-framed position" $ do
+    let offenders = fmap fst (filter (any targetedByOffends . snd) pool)
+    Spec.assertEqWith s "the atom sits only where the views are supplied" (fmap (S.nameOf . Printing.card) offenders) []
+    assertAuthors s registry pool "each author's atoms are framed" targetedByCounts [("Goblin Artisans", 1)]
+    -- The rejected side: the atom in a spell's scry amount, which no source
+    -- frames, beside the same atom in a target slot, which one does.
+    piker <- S.printingOf s registry "Goblin Piker"
+    let atom = Filter.Type.TargetedBy Filter.Type.IsAbility
+        counting =
+          (S.combinedFace piker)
+            { Face.spell =
+                Mint.oneMode (Seq.singleton (Effect.Scry (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And [Filter.Type.Not atom]) Aggregation.Members)))))
+            }
+        slotted =
+          (S.combinedFace piker)
+            { Face.spell =
+                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Spells (Just atom))) Seq.empty
+            }
+    Spec.assertEqWith s "a planted atom in a scry amount is an offence" (targetedByCounts (CardSpec.survey counting)) (0, 1)
+    Spec.assertBool s (targetedByOffends (CardSpec.survey counting)) "and the lint says so"
+    Spec.assertBool s (not (targetedByOffends (CardSpec.survey slotted))) "a target slot is framed by its source"
   -- Unprinted: Holder.Putter outside an entry replacement's own filter, where
   -- no putter is recorded (putterCounts).
   Spec.it s "CR 110.2a no card names a putter outside an entry replacement's own filter" $ do

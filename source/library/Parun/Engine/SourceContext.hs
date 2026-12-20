@@ -107,6 +107,8 @@ framedWith viewOf choices source gs context =
       -- CR 601.2i / 801.11: every spell cast this turn in range, for a group anchor over that
       -- pool (Mana Maze); framedBySlots reads it too.
       Filter.castViews = Count.castViewsThisTurn viewOf context gs,
+      -- CR 405.1: every stack's objects (Game.allStacks), for TargetedBy.
+      Filter.stackViews = Seq.fromList (Maybe.mapMaybe viewOf (Game.allStacks gs)),
       -- CR 109.2: the permanents the reader sees (seenPermanents), for a
       -- group anchor over that pool, whose nest reads sourceAttachedTo above
       -- (Konda's Banner's "equipped creature"); framedBySlots' reading, which
