@@ -1,0 +1,226 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Hazezon Tamar",
+      "oracleText": "When Hazezon enters, create X 1/1 Sand Warrior creature tokens that are red, green, and white at the beginning of your next upkeep, where X is the number of lands you control at that time.\nWhen Hazezon leaves the battlefield, exile all Sand Warriors.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ArmDelayedTrigger",
+                        "value": {
+                          "ability": {
+                            "type": "Triggered",
+                            "value": {
+                              "condition": {
+                                "type": "StepBegins",
+                                "value": {
+                                  "phase": {
+                                    "type": "Beginning",
+                                    "value": "Upkeep"
+                                  },
+                                  "scope": {
+                                    "type": "PlayersTurn",
+                                    "value": {
+                                      "type": "Relative",
+                                      "value": "You"
+                                    }
+                                  }
+                                }
+                              },
+                              "modal": {
+                                "modes": [
+                                  {
+                                    "clauses": [
+                                      {
+                                        "effects": [
+                                          {
+                                            "type": "Create",
+                                            "value": {
+                                              "card": {
+                                                "faces": [
+                                                  {
+                                                    "colorIndicator": [
+                                                      "White",
+                                                      "Red",
+                                                      "Green"
+                                                    ],
+                                                    "name": "Sand Warrior Token",
+                                                    "power": {
+                                                      "type": "Literal",
+                                                      "value": 1
+                                                    },
+                                                    "toughness": {
+                                                      "type": "Literal",
+                                                      "value": 1
+                                                    },
+                                                    "typeLine": {
+                                                      "subtypes": [
+                                                        "Sand",
+                                                        "Warrior"
+                                                      ],
+                                                      "types": [
+                                                        "Creature"
+                                                      ]
+                                                    }
+                                                  }
+                                                ]
+                                              },
+                                              "quantity": {
+                                                "type": "Count",
+                                                "value": {
+                                                  "aggregation": {
+                                                    "type": "Members"
+                                                  },
+                                                  "filter": {
+                                                    "type": "And",
+                                                    "value": [
+                                                      {
+                                                        "type": "HasCardType",
+                                                        "value": "Land"
+                                                      },
+                                                      {
+                                                        "type": "HeldBy",
+                                                        "value": {
+                                                          "holder": "Controller",
+                                                          "relation": "You"
+                                                        }
+                                                      }
+                                                    ]
+                                                  },
+                                                  "scope": {
+                                                    "type": "InZone",
+                                                    "value": {
+                                                      "player": {
+                                                        "type": "Relative",
+                                                        "value": "AnyPlayer"
+                                                      },
+                                                      "zone": "Battlefield"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "name": "create the Sand Warriors"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "Leaves",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasSubtype",
+                                  "value": "Sand"
+                                },
+                                {
+                                  "type": "HasSubtype",
+                                  "value": "Warrior"
+                                },
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Battlefield"
+                                }
+                              ]
+                            }
+                          },
+                          "zone": "Exile"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Warrior"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
