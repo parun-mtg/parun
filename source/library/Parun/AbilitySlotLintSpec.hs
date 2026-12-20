@@ -61,6 +61,7 @@ import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
+import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Resolve as Resolve
 import qualified Parun.Engine.Resolve.Slots as Resolve
@@ -646,6 +647,16 @@ stillResolvesOffends face =
         let slots = foldMap (Map.elems . Mode.targetSlots) (Modal.modes modal)
          in any rides slots && (length (Modal.modes modal) /= 1 || length slots /= 1)
    in any rides (Face.enchant face) || any rides (Modal.allTargetSlots (Face.spell face)) || any shared abilities
+
+-- CR 601.2b / 107.3c: does a face's own defined X (Face.definedX) read one of
+-- its spell's target slots?
+--
+-- Unprinted: Parun.Engine.Cost.spellDefinedX binds no target, so such an X
+-- would read nothing; Parun.Engine.Cost.definingSlots binds them for an
+-- activated ability alone (Reflecting Mirror). Scryfall `mana:{X} o:"X is"
+-- o:target (t:instant or t:sorcery)`, 2026-12-20, no such spell.
+spellXReadsTargetOffends :: Face.Face Card.Type.Card -> Bool
+spellXReadsTargetOffends face = any (\quantity -> not (Set.null (Set.intersection (Quantity.objectSlots quantity) (Map.keysSet (Modal.allTargetSlots (Face.spell face)))))) (Face.definedX face)
 
 -- CR 601.2f: does a face write CostComponent.PayManaCostOf naming the moved
 -- card anywhere but beside exactly one MoveCardsFromGraveyard component moving
@@ -1346,6 +1357,20 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (stillResolvesOffends (onTrigger twoModes)) "a second, untargeted mode is rejected"
     Spec.assertBool s (stillResolvesOffends asSpell) "a spell's slot is rejected"
     Spec.assertBool s (stillResolvesOffends face {Face.enchant = foldMap (Map.elems . Mode.targetSlots) (foldMap (Modal.modes . TriggeredAbility.modal) (Face.triggeredAbilities face))}) "an enchant slot is rejected"
+  -- See spellXReadsTargetOffends. When a printed card trips this, its PR binds
+  -- the targets in Parun.Engine.Cost.spellDefinedX and deletes the lint.
+  Spec.it s "CR 601.2b no card writes a spell whose defined X reads its own target" $ do
+    ps <- S.allPrintings s corpus
+    let offenders = filter (CardSpec.anyFaceOrMinted spellXReadsTargetOffends . Printing.card) ps
+    Spec.assertEqWith s "no spell's defined X reads its target" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The lint itself, on a doctored Spoils of War whose X reads its targets'
+  -- mana value.
+  Spec.it s "the lint itself catches a spell whose defined X reads its own target" $ do
+    spoils <- S.printingOf s registry "Spoils of War"
+    let face = S.combinedFace spoils
+        reading = Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot (SlotName.MkSlotName (Text.pack "targets")) (Quantity.Type.Measure Measure.ManaValue))
+    Spec.assertBool s (not (spellXReadsTargetOffends face)) "the real Spoils of War is accepted"
+    Spec.assertBool s (spellXReadsTargetOffends face {Face.definedX = Just reading}) "an X reading its target is rejected"
   -- See manaYieldSlotOffends. When a printed card trips this, its PR prices
   -- that yield in Parun.Engine.Mana.manaSuppliesGiven, proves it on that card
   -- and deletes the lint.

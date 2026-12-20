@@ -660,9 +660,9 @@ candidateSlotsGiven reader pools pid srcId seed modal fillable gs =
 -- its cost's printed floor (Cost.variableFloor) -- or, for an X its own text
 -- defines (Cost.definedX), that X, which is then the only one. Where a choice
 -- defines it (Cost.definingCandidates), or a player chosen before X
--- (ActivatedAbility.chosenPlayer) is read by it, the least any candidate
--- gives: CR 601.2b makes the choice as X is announced, so the gate asks
--- whether SOME choice is payable.
+-- (ActivatedAbility.chosenPlayer) or a target (Cost.definingSlots) is read by
+-- it, the least any candidate gives: CR 601.2b makes the choice as X is
+-- announced, so the gate asks whether SOME choice is payable.
 leastX :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility card ability -> GameState.GameState -> Natural.Type.Natural
 leastX pid srcId ability gs =
   let players = case ActivatedAbility.chosenPlayer ability of
@@ -671,7 +671,14 @@ leastX pid srcId ability gs =
       cards = case Cost.definingCandidates pid srcId ability gs of
         Just candidates@(_ : _) -> fmap Just candidates
         _ -> [Nothing]
-   in case Maybe.catMaybes (Cost.definedX <$> players <*> cards <*> pure pid <*> pure srcId <*> pure ability <*> pure gs) of
+      -- One recipient per slot X reads, from every mode's slots before any
+      -- announcement.
+      slots = Target.announcedSlots pid srcId gs (Modal.allTargetSlots (ActivatedAbility.modal ability))
+      reading = Cost.definingSlots ability slots
+      aimed
+        | Set.null reading = [Map.empty]
+        | otherwise = traverse (fmap Set.singleton . Set.toList) (Target.legalSets StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Just pid) True Map.empty srcId (Map.restrictKeys slots reading) gs)
+   in case Maybe.catMaybes (Cost.definedX <$> players <*> cards <*> aimed <*> pure pid <*> pure srcId <*> pure ability <*> pure gs) of
         [] -> Cost.variableFloor (ActivatedAbility.cost ability)
         xs -> minimum xs
 

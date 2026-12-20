@@ -336,9 +336,18 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
         Just (first : rest@(_ : _)) -> Just <$> Game.choose (Prompt.ChoosePermanent decider pid srcId (first :| rest) Seq.empty Nothing)
         Just [only] -> pure (Just only)
         _ -> pure Nothing
+      -- CR 601.2b: a target the defined X reads (Cost.definingSlots) is a
+      -- choice made later in the announcement, so the targets are announced
+      -- here instead, against no X, and reused at CR 601.2c's position below.
+      -- data/scenarios/reflecting-mirror-x-is-twice-its-target-spell-s-mana-value.json
+      -- proves the read.
+      earlyTargets <-
+        if Set.null (Cost.definingSlots ability slots)
+          then pure Nothing
+          else Just <$> Target.chooseTargets (ActivatedAbility.name ability) pid abilId srcId chosenSeed 0 slots unannouncedSets
       let -- CR 107.3c: the X the ability's own text defines, which its activator
           -- does not get to choose -- read here and once, the ceiling's timing.
-          defined = Cost.definedX (sequence =<< announcedPlayer) mDefining pid srcId ability gs
+          defined = Cost.definedX (sequence =<< announcedPlayer) mDefining (maybe Map.empty (\(aimed, _, _) -> aimed) earlyTargets) pid srcId ability gs
           -- CR 107.3c: no card to define X leaves it undefined, and an answer
           -- outside the offer is rejected. A fence: Activatable's gate and the
           -- offer keep both out of reach, so no test observes it.
@@ -462,7 +471,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- CR 601.2b leaves to the payer rather than to the fallback.
           let totalledCost = Cost.plusComponents gathered announcedAtX
           (announcedCost, _) <- Cost.announce (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp paying) ManaSpending.AsProduced pid srcId (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalledCost) Map.empty pid srcId gs) (Cost.totalManas gathered)) totalledCost
-          (chosen, drawn, seats) <- Target.chooseTargets (ActivatedAbility.name ability) pid abilId srcId seed (Maybe.fromMaybe 0 mAmount) slots sets
+          (chosen, drawn, seats) <- maybe (Target.chooseTargets (ActivatedAbility.name ability) pid abilId srcId seed (Maybe.fromMaybe 0 mAmount) slots sets) pure earlyTargets
           if not (Target.selectionLegal StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Just pid) seed srcId (Maybe.fromMaybe 0 mAmount) slots sets chosen gs)
             then reject -- the whole activation is a no-op
             else do
