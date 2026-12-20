@@ -92,7 +92,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Elephant Graveyard: {T}: regenerate target Elephant (CR 701.19, 601.2c), so a non-Elephant is not a legal target",
+  "description": "Elephant Graveyard: {T}: regenerate target Elephant (CR 701.19a, 601.2c), so a non-Elephant is not a legal target",
   "note": "Activating at Grizzly Bears is refused first, with two War Elephants legal. A Shock on the other, untargeted Elephant kills it; a Shock on the targeted one is replaced by a tap.",
   "timeline": [
     {
