@@ -210,6 +210,7 @@ import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.JoinAttack as JoinAttack
@@ -5208,18 +5209,30 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the printed windows are accepted"
-      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame, arrived WhichTurn.ThisTurn, arrived WhichTurn.LastTurn])
-      [False, False, False, False, False, False, False, False, False, False, False, False, False]
+      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame, arrived WhichTurn.ThisTurn, arrived WhichTurn.LastTurn, cast WhichTurn.TheirLastTurn, arrived WhichTurn.TheirLastTurn, drawn WhichTurn.TheirLastTurn])
+      [False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False]
     Spec.assertEqWith
       s
       "the unprinted windows are rejected"
-      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn, arrived WhichTurn.SinceOwnLastTurn, arrived WhichTurn.ThisGame])
-      [True, True, True, True, True, True, True, True, True, True, True, True, True, True]
+      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn, arrived WhichTurn.SinceOwnLastTurn, arrived WhichTurn.ThisGame, lost WhichTurn.TheirLastTurn, dealt WhichTurn.TheirLastTurn, discarded DiscardWay.AnyDiscard WhichTurn.TheirLastTurn, times Happening.Attacked WhichTurn.TheirLastTurn])
+      [True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True]
     Spec.assertEqWith
       s
       "an arrival window is read in every position"
       (fmap (fmap (tallyWindowOffends . CardSpec.survey) . scopePlantings . Scope.InHistory . EventShape.CardArrivedIn . CardArrivedIn.MkCardArrivedIn Zone.Battlefield Set.empty) [WhichTurn.ThisTurn, WhichTurn.ThisGame])
       [[False, False, False], [True, True, True]]
+  -- CR 110.2a, swept over the pool. See putterOffends.
+  Spec.it s "CR 110.2a no card reads a putter outside an arrival look-back" $ do
+    let offenders = fmap fst (filter (any putterOffends . snd) pool)
+    Spec.assertEqWith s "every putter is read off an arrival" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The REJECTING direction, against planted faces: the holder over an arrival
+  -- look-back and over the battlefield.
+  Spec.it s "the lint itself catches a putter outside an arrival look-back" $ do
+    let putter = Filter.Type.HeldByRecipient Holder.Putter
+        arrivals = Scope.InHistory (EventShape.CardArrivedIn (CardArrivedIn.MkCardArrivedIn Zone.Battlefield Set.empty WhichTurn.ThisTurn))
+        battlefield = Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))
+        planted scope = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count (Count.Type.MkCount scope putter Aggregation.Members)) Nothing Nothing)))}
+    Spec.assertEqWith s "accepted over arrivals, rejected over the battlefield" (fmap (putterOffends . CardSpec.survey . planted) [arrivals, battlefield]) [False, True]
   -- CR 508.1a / 509.1a, swept over the pool. See combatWindowOffends.
   Spec.it s "CR 508.1a no card writes a combat-declaration window nothing prints" $ do
     let offenders = fmap fst (filter (any combatWindowOffends . snd) pool)
@@ -5436,7 +5449,10 @@ controllerOfDealtToOffends card =
 -- turn; any tally but a discard tally this game; a discard tally last turn or
 -- since your last turn, or counting madness's exiles; an arrival tally since
 -- your last turn or this game (Scryfall `o:"entered" o:"since your last turn"`
--- and `o:"entered" o:"this game"`, 2026-12-06, no arrival tally).
+-- and `o:"entered" o:"this game"`, 2026-12-06, no arrival tally); a life,
+-- damage, discard or times-happened tally during their last turn (Scryfall
+-- `o:"their last turn"`, 2026-12-20: Arboria's spells and arrivals and Simic,
+-- Value Engine's arrivals and draws, beside combat-declaration windows).
 tallyWindowOffends :: CardSpec.Surveyed -> Bool
 tallyWindowOffends card =
   let arrivalOffends scope = case scope of
@@ -5444,13 +5460,38 @@ tallyWindowOffends card =
         _ -> False
       quantityOffends = writesQuantity ["CardsDrawn", "LifeChanged", "SpellsCast", "PlayersDealtDamage", "CardsDiscarded", "TimesHappened"] $ \quantity -> case quantity of
         Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> which == WhichTurn.SinceOwnLastTurn || which == WhichTurn.ThisGame
-        Quantity.Type.LifeChanged tally -> LifeTally.turn tally == WhichTurn.SinceOwnLastTurn || LifeTally.turn tally == WhichTurn.ThisGame
+        Quantity.Type.LifeChanged tally -> elem (LifeTally.turn tally) [WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn, WhichTurn.ThisGame]
         Quantity.Type.SpellsCast tally -> SpellTally.turn tally == WhichTurn.ThisGame
-        Quantity.Type.PlayersDealtDamage tally -> DamageTally.turn tally == WhichTurn.ThisGame
-        Quantity.Type.Tallied (TurnTally.CardsDiscarded tally) _ -> DiscardTally.turn tally == WhichTurn.LastTurn || DiscardTally.turn tally == WhichTurn.SinceOwnLastTurn || DiscardTally.way tally == DiscardWay.ExiledForMadness
+        Quantity.Type.PlayersDealtDamage tally -> elem (DamageTally.turn tally) [WhichTurn.TheirLastTurn, WhichTurn.ThisGame]
+        Quantity.Type.Tallied (TurnTally.CardsDiscarded tally) _ -> elem (DiscardTally.turn tally) [WhichTurn.LastTurn, WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn] || DiscardTally.way tally == DiscardWay.ExiledForMadness
         Quantity.Type.TimesHappened times -> TimesHappened.turn times /= (if TimesHappened.happening times == Happening.Mutated then WhichTurn.ThisGame else WhichTurn.ThisTurn)
         _ -> False
    in quantityOffends card || writesScope arrivalOffends card
+
+-- Unprinted: Holder.Putter read anywhere but in an arrival look-back's count,
+-- the one place Count.snapshotView fills it (MTGJSON AtomicCards, 2026-12-20,
+-- `put a (nontoken )?permanent onto`: Arboria alone). Read off the encoding:
+-- a Count whose scope is CardArrivedIn is skipped whole.
+putterOffends :: CardSpec.Surveyed -> Bool
+putterOffends card =
+  let field name value = case value of
+        Value.Object o -> fmap Pair.value (List.find (\(Pair.MkPair (String.MkString k) _) -> k == Text.pack name) (Object.unwrap o))
+        _ -> Nothing
+      tagOf value = case field "type" value of
+        Just (Value.String (String.MkString t)) -> Just t
+        _ -> Nothing
+      payloadOf = field "value"
+      arrivalCount value = case field "scope" value of
+        Just scope -> tagOf scope == Just (Text.pack "InHistory") && (payloadOf scope >>= tagOf) == Just (Text.pack "CardArrivedIn")
+        Nothing -> False
+      sweep value = case value of
+        Value.Object o -> not (arrivalCount value) && any (sweep . Pair.value) (Object.unwrap o)
+        Value.Array a -> any sweep (Array.unwrap a)
+        Value.String (String.MkString t) -> t == Text.pack "Putter"
+        Value.Null _ -> False
+        Value.Boolean _ -> False
+        Value.Number _ -> False
+   in sweep (CardSpec.surveyedEncoding card)
 
 -- Unprinted: a combat-declaration window no printing words (Scryfall `o:"since
 -- your last upkeep"`, `o:"been blocked"`, `o:"blocked since"`, `o:"blocked

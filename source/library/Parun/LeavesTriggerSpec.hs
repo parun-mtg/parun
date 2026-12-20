@@ -930,7 +930,7 @@ warpedDevotionSpec s registry =
               moves =
                 Maybe.mapMaybe
                   ( \logged -> case LoggedEvent.event logged of
-                      ev@(GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _ _)) | ZoneChange.departed zc == pikerId -> Just ev
+                      ev@(GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _ _ _)) | ZoneChange.departed zc == pikerId -> Just ev
                       _ -> Nothing
                   )
                   (Foldable.toList (TurnRegisters.events (GameState.turn gone)))

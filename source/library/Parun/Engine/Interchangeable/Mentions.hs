@@ -332,13 +332,14 @@ damagedPartyNames asking party = case party of
   DamagedParty.Candidate -> mempty
 
 -- A history read of the turn a tally or an arrival count names: the turn in progress is read
--- (CR 733.3), as is a window reaching it, and last turn's log, which no loop of
--- this turn can grow, is not.
+-- (CR 733.3), as is a window reaching it, and a finished turn's log, last turn's
+-- or a player's own last, which no loop of this turn can grow, is not.
 turnHistory :: (Monoid r) => Asking r -> WhichTurn.WhichTurn -> HistoryRead.HistoryRead -> r
 turnHistory asking which reading = case which of
   WhichTurn.ThisTurn -> history asking reading
   WhichTurn.LastTurn -> mempty
   WhichTurn.SinceOwnLastTurn -> history asking reading
+  WhichTurn.TheirLastTurn -> mempty
   WhichTurn.ThisGame -> history asking reading
 
 -- Whether an atom reading the resolution context -- an enclosing target slot's

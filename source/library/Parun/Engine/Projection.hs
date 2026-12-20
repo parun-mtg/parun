@@ -5178,6 +5178,7 @@ holderReads holder = case holder of
   Holder.PlayedBy -> Set.empty
   Holder.Protector -> Set.empty
   Holder.Exiler -> Set.empty
+  Holder.Putter -> Set.empty
 
 -- What a comparison's operand reads off a projection: the source's or the
 -- candidate's own other measure. A bound object's number arrives on the Context

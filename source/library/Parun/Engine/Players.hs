@@ -219,6 +219,8 @@ namedUncut given gs ref =
         Holder.Protector -> \oid -> Monad.join (Game.liveOrLastKnown Object.protector LastKnown.protector oid gs)
         -- CR 406.3 / 607.2a: off the card in exile; a departed one was exiled by nobody.
         Holder.Exiler -> \oid -> Object.exiledBy =<< Game.lookupObject oid gs
+        -- An arrival's, read off no object (Holder.Putter).
+        Holder.Putter -> const Nothing
       -- CR 303.4b: the object a slot names, or what it is attached to.
       hopped hop = case hop of
         Hop.Itself -> Just

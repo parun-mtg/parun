@@ -659,6 +659,7 @@ lifeChanged tally =
         WhichTurn.ThisTurn -> "this turn"
         WhichTurn.LastTurn -> "last turn"
         WhichTurn.SinceOwnLastTurn -> "since your last turn"
+        WhichTurn.TheirLastTurn -> "during their last turn"
         WhichTurn.ThisGame -> "this game"
    in Text.pack (" " <> verb <> " life " <> which)
 

@@ -1408,9 +1408,9 @@ cantBlockCreatures reaching defending blockers attackers gs =
 
 -- CR 508.1c through CR 802.3a: which (creature, player, kind) rows an effect in
 -- force right now forbids -- the announcements a creature may not make against
--- those players (CR 508.1b). Blazing Archon's "creatures can't attack you" and
--- Vow of Flight's "can't attack you or planeswalkers you control" are the pool's
--- producers.
+-- those players (CR 508.1b). Blazing Archon's "creatures can't attack you",
+-- Vow of Flight's "can't attack you or planeswalkers you control" and Arboria's
+-- gated "can't attack a player unless" are among the pool's producers.
 --
 -- CR 506.3's kind is the third component and not a second call, because one
 -- printed sentence can name several: the row is the ANNOUNCEMENT it forbids, and
@@ -1483,7 +1483,8 @@ cantAttackPlayer candidates players gs =
       -- CR 508.5 through CR 802.3a: this arm's own gate is read at the seat the
       -- row names, which is the player being attacked and so the defending player
       -- of that announcement. One gather, one gate reading per seat,
-      -- cantAttackDefender's shape. No printing gates this arm today.
+      -- cantAttackDefender's shape: Arboria's "that player", whose scenarios
+      -- in data/scenarios/arboria prove it.
       forSeat player = concatMap (fromRestriction player) (filter (not . lifted (Just player) gs) rows)
    in Set.fromList (concatMap forSeat players <> concatMap stored (liveAttackProhibitions gs))
 

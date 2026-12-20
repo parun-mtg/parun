@@ -131,6 +131,7 @@ import qualified Parun.Types.Ties as Ties
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.WhichCounters as WhichCounters
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
 -- The characteristics a Filter atom consults. Supplied by the projection on the
@@ -284,6 +285,11 @@ data View = MkView
     -- candidate, what Holder.Exiler reads, off Object.exiledBy. Nothing for
     -- anything not in exile.
     exiledBy :: Maybe PlayerId.PlayerId,
+    -- CR 110.2a / 116.2a / 608.3a: who put the candidate onto the battlefield,
+    -- what Holder.Putter reads, off its arrival's Moved.putBy
+    -- (Parun.Engine.Count.snapshotView). Nothing for every view built
+    -- otherwise.
+    putBy :: Maybe PlayerId.PlayerId,
     -- CR 115.1: what the candidate TARGETS, for a spell or ability on the stack
     -- -- the recipients CR 601.2c (602.2b, 603.3d) chose, read live off the
     -- object's target-slot bindings by Parun.Engine.Projection.View.targetsOfStackObject
@@ -1231,6 +1237,7 @@ nobodyView =
       landPlayedBy = Nothing,
       protector = Nothing,
       exiledBy = Nothing,
+      putBy = Nothing,
       -- CR 115.1: a player is never on the stack, so targets nothing.
       targets = Set.empty,
       targetViews = Map.empty,
@@ -2638,6 +2645,7 @@ heldBy holder view = case holder of
   Holder.PlayedBy -> Foldable.asum [landPlayedBy view, castBy view]
   Holder.Protector -> protector view
   Holder.Exiler -> exiledBy view
+  Holder.Putter -> putBy view
 
 -- CR 105.2 / 202.3 / 205.3i / 205.3m / 709.4a: Filter.Shares' reading of each pair, as
 -- the test of a candidate against the anchored object's values, or against each member's
@@ -2689,6 +2697,7 @@ sharesAnchored trait anchor =
         Anchor.Bound (Just Holder.PlayedBy) _ -> Nothing
         Anchor.Bound (Just Holder.Protector) _ -> Nothing
         Anchor.Bound (Just Holder.Exiler) _ -> Nothing
+        Anchor.Bound (Just Holder.Putter) _ -> Nothing
         Anchor.Bound Nothing slot -> case trait of
           -- A slot naming nothing leaves the bound side empty.
           Trait.Name -> Just (\context view -> meets (names view) (Map.findWithDefault Set.empty slot (slotNames context)))
@@ -3934,6 +3943,18 @@ matches context view predicate = case predicate of
   Filter.Or fs -> any (matches context view) fs
   Filter.Not f -> not (matches context view f)
   Filter.Unwritten f -> matches context view f
+
+-- | CR 608.2i: the player a turn window relative to a player is relative to
+-- (Parun.Engine.Game.turnLog): the perspective for SinceOwnLastTurn's "your",
+-- the fold member a quantity is read for (`recipient`) for TheirLastTurn's
+-- "their", and nobody for a window relative to no player.
+windowPlayer :: WhichTurn.WhichTurn -> Context -> Maybe PlayerId.PlayerId
+windowPlayer which context = case which of
+  WhichTurn.ThisTurn -> Nothing
+  WhichTurn.LastTurn -> Nothing
+  WhichTurn.SinceOwnLastTurn -> perspective context
+  WhichTurn.TheirLastTurn -> recipient context
+  WhichTurn.ThisGame -> Nothing
 
 -- | The players the Context hands a role: its active players (CR 102.1 / 805.4a)
 -- or its defending players (CR 506.2 / 508.5). The one reading

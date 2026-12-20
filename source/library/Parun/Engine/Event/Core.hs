@@ -6124,7 +6124,13 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                         -- (Rest in Peace's ruling of 2018-03-16).
                         Moved.destroyed = destroying == Just oid && fromZone == Zone.Battlefield,
                         Moved.arrived = arrivedAs,
-                        Moved.whileActivating = underWay
+                        Moved.whileActivating = underWay,
+                        -- CR 110.2a / 608.3a / 116.2a: `under` is the player
+                        -- instructed, the resolving spell's controller or the
+                        -- land's player; Nothing where the effect states
+                        -- otherwise (EntryController.Owner), whose controller
+                        -- puts it (CR 608.2c).
+                        Moved.putBy = if dest == Zone.Battlefield then Foldable.asum [under, fmap Cause.controller causer] else Nothing
                       }
                   -- CR 713.8's second clause: "two cards are put into the
                   -- appropriate zone". One event per card AFTER the leading one,
