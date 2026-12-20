@@ -4676,7 +4676,7 @@ changeZonesTogether settle = changeZonesPutTogether settle Map.empty
 -- that is not the player it enters under (CR 110.2a, puttingBy): CR 610.3's
 -- returns (MoveDuration.returnDue).
 changeZonesPutTogether :: Settle.Settle -> Map.Map ObjectId.ObjectId PlayerId.PlayerId -> [(ObjectId.ObjectId, Zone.Zone)] -> Game.Type.Game [Seq.Seq ObjectId.ObjectId]
-changeZonesPutTogether settle putters batch = Record.simultaneously . Record.together $ do
+changeZonesPutTogether settle putters batch = (<* Settle.entryEffects settle (const True)) . Record.simultaneously . Record.together $ do
   -- Lich's Mirror's ruling, asked of the whole batch before any of it moves.
   kept <- Entry.contestedKept (fmap fst batch)
   before <- State.get
@@ -4687,7 +4687,8 @@ changeZonesPutTogether settle putters batch = Record.simultaneously . Record.tog
       -- CR 614.1c with CR 616.1g's Voice of All example: each member's as-enters
       -- effects run before the next member's entry applies, in the order
       -- orderEntries settled. What follows an entry waits for the batch (CR
-      -- 614.12, 616.1).
+      -- 614.12, 616.1), run once the bracket has closed, each its own event
+      -- (docs/decisions/what-follows-a-replaced-entry-is-its-own-event.md).
       step (sofar, acc) (oid, dest) = do
         State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringPending = Map.delete oid (Scratch.enteringPending (GameState.scratch g))}})
         new <- puttingBy (Map.lookup oid putters) (changeZoneAttaching settle (Just before) sofar oid dest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty)
@@ -4703,7 +4704,6 @@ changeZonesPutTogether settle putters batch = Record.simultaneously . Record.tog
   arrived <- fmap (reverse . snd) (Record.amongPending Nothing entering (Monad.foldM step (Set.empty, []) fold))
   -- CR 613.7m: noted here, ordered as `together` ends.
   Restamp.settle (Bookkeeping.nextTimestamp (GameState.bookkeeping before)) (concatMap (Foldable.toList . snd) arrived)
-  Settle.entryEffects settle (const True)
   -- One answer per member of `batch`, a kept one's empty, so a caller can
   -- line them up with what it asked for (MoveDuration.returnDue).
   let byMember = Map.fromList arrived

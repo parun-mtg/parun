@@ -309,7 +309,9 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
         -- CR 614.1c with CR 616.1g's Voice of All example: the member's
         -- as-enters effects run before the next member's entry applies, in the
         -- order Event.orderEntries settled. What follows an entry waits for
-        -- the batch (CR 614.12, 616.1), run as the event ends below.
+        -- the batch (CR 614.12, 616.1), run below once the bracket has closed,
+        -- each its own event
+        -- (docs/decisions/what-follows-a-replaced-entry-is-its-own-event.md).
         -- CR 614.13b's exclusion of later members still in a library from a
         -- mill is not needed: every as-enters mill asks a kicker (Monstrous
         -- War-Leech, Urborg Lhurgoyf), and only a spell is kicked (CR
@@ -600,7 +602,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
               | oneAtATime -> fmap concat . Monad.forM arrivals $ \arrival -> do
                   now <- State.get
                   let riders = Common.freezeRiders (Slots.effectViewOf resolving source legal now) (chooseContext now) now resolving source entry
-                  fmap (reverse . snd) (Event.simultaneously (moveOne mover mAttack mBlocked riders now (Set.empty, []) arrival <* Settle.entryEffects settle (const True)))
+                  fmap (reverse . snd) (Event.simultaneously (moveOne mover mAttack mBlocked riders now (Set.empty, []) arrival) <* Settle.entryEffects settle (const True))
               | otherwise -> do
                   -- CR 616.1 / 101.4c: the order the members' entries apply in.
                   ordered <-

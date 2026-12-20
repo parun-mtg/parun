@@ -49,6 +49,7 @@ exist and on an entry the index misses.
 - [A rider ability regained from one granter stays spent](a-rider-ability-regained-from-one-granter-stays-spent.md)
 - [Whether Chorus of the Conclave's counters need Chorus as the creature enters](whether-chorus-of-the-conclaves-counters-need-chorus-as-the-creature-enters.md)
 - [Whether two "an additional time" grants stack](whether-two-an-additional-time-grants-stack.md)
+- [What follows a replaced entry is its own event](what-follows-a-replaced-entry-is-its-own-event.md)
 - [A state trigger watching several objects triggers per object](a-state-trigger-watching-several-objects-triggers-per-object.md)
 - [Which targets trigger Psychic Battle](which-targets-trigger-psychic-battle.md)
 - [Whether a Chain Veil grant adds to a twice-each-turn loyalty grant](whether-a-chain-veil-grant-adds-to-a-twice-each-turn-loyalty-grant.md)
