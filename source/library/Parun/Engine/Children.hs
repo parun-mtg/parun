@@ -4262,14 +4262,16 @@ manaRiderEffectChildren c effect = case effect of
   ManaRiderEffect.EntersWithCounters (WithCounters.MkWithCounters counters) -> ManaRiderEffect.EntersWithCounters . WithCounters.MkWithCounters <$> traverse (manaQuantity c) counters
 
 -- | A spend-as-though clause's children (CR 609.4b). Whether it is the only
--- way that mana pays is left as it is.
+-- way that mana pays, and whether it speaks only about a mana cost, are left
+-- as they are.
 spendManaAsThoughChildren :: (Applicative f) => ManaChildren f -> SpendManaAsThough.SpendManaAsThough -> f SpendManaAsThough.SpendManaAsThough
-spendManaAsThoughChildren c (SpendManaAsThough.MkSpendManaAsThough which asThough only payments) =
+spendManaAsThoughChildren c (SpendManaAsThough.MkSpendManaAsThough which asThough only payments manaCost) =
   SpendManaAsThough.MkSpendManaAsThough
     <$> manaSpent c which
     <*> manaAsThough c asThough
     <*> pure only
     <*> spendScopeChildren c payments
+    <*> pure manaCost
 
 -- | A spend-as-though clause's scope's children (CR 609.4b).
 spendScopeChildren :: (Applicative f) => ManaChildren f -> SpendScope.SpendScope -> f SpendScope.SpendScope

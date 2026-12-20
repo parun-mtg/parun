@@ -5411,7 +5411,11 @@ precludes outcome pid gs =
 spendManaAsThoughRows :: PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, SpendManaAsThough.SpendManaAsThough)]
 spendManaAsThoughRows pid gs =
   let spends effect = case effect of
-        PlayerEffect.SpendManaAsThough clause -> Just clause
+        -- A mana-cost clause speaks about a cost's demands, not a supply
+        -- (SpendManaAsThough.manaCost): manaCostGrants reads it.
+        PlayerEffect.SpendManaAsThough clause
+          | SpendManaAsThough.manaCost clause -> Nothing
+          | otherwise -> Just clause
         PlayerEffect.DontLoseUnspentMana {} -> Nothing
         PlayerEffect.LoseLifeForUnspentMana -> Nothing
         PlayerEffect.MayPayLifeForMana {} -> Nothing
@@ -5531,7 +5535,7 @@ spendManaAsThoughCasting here pid oid gs =
           Monad.guard (namesSpell (contextFor (Just pid) source gs) clause)
           pure clause
       )
-        <> filter (namesSpell (Filter.contextIn gs (Just pid) Nothing)) (PC.grantedSpendManaAsThough here)
+        <> filter (\clause -> not (SpendManaAsThough.manaCost clause) && namesSpell (Filter.contextIn gs (Just pid) Nothing) clause) (PC.grantedSpendManaAsThough here)
 
 -- CR 609.4b / 602.2b: the clauses among `rows` (spendManaAsThoughRows' own
 -- answer) naming an activation of an ability of `oid` lent by `lender`
@@ -6355,6 +6359,25 @@ rollModifiers pid gs =
 spentByCast :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ActivePlayerEffect.ActivePlayerEffect]
 spentByCast = spentGrants castUse
 
+-- CR 611.2a / 609.4b: the one-shot rows letting `pid` spend mana as though it
+-- were mana of any type on the mana cost of `oid` (North Star), which the
+-- caster may use up on this spell or keep (manaCostUse).
+manaCostGrants :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ActivePlayerEffect.ActivePlayerEffect]
+manaCostGrants = spentGrants manaCostUse
+
+-- CR 611.2a: the criterion naming the spells a one-shot row on this axis may
+-- be used up by, at its controller's choice as the spell is cast, rather than
+-- by the next one cast (castUse): North Star's "for one spell this turn, you
+-- may spend mana as though it were mana of any type to pay that spell's mana
+-- cost". Nothing on every other axis. Parun.EffectLintSpec reads it too.
+manaCostUse :: PlayerEffect.PlayerEffect -> Maybe (Filter.Type.Filter Keyword.Type.Keyword)
+manaCostUse effect = case effect of
+  PlayerEffect.SpendManaAsThough clause
+    | SpendManaAsThough.manaCost clause,
+      SpendScope.Casting spell <- SpendManaAsThough.scope clause ->
+        Just spell
+  _ -> Nothing
+
 -- CR 611.2a: the criterion naming the spells whose CAST uses up a one-shot row
 -- on this effect's axis, or Nothing where no cast does: castFlashGrant's axis,
 -- CR 601.2f's spell-cost modifier (Hardened Berserker's "the next spell you
@@ -6364,8 +6387,8 @@ spentByCast = spentGrants castUse
 -- likewise whichever cost that spell is cast for, and PlayerEffect.NextSpell,
 -- which is nothing but this axis. The fallthrough is to
 -- castFlashGrant, whose own is exhaustive. Parun.EffectLintSpec reads it too: a
--- card may write Duration.UntilUsed on a player effect only on an axis this
--- answers for.
+-- card may write Duration.UntilUsed on a player effect only on an axis this,
+-- manaCostUse or adaptUse answers for.
 -- data/scenarios/expiry's "the Berserker's {1} off is used up by the first
 -- spell" is the proof.
 castUse :: PlayerEffect.PlayerEffect -> Maybe (Filter.Type.Filter Keyword.Type.Keyword)

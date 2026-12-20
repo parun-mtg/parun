@@ -1,11 +1,15 @@
+{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ManaSpending where
 
 import qualified Data.Maybe as Maybe
+import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.ManaFilter as ManaFilter
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.ManaCost as ManaCost.Type
 import qualified Parun.Types.ManaFilter as ManaFilter.Type
 import qualified Parun.Types.ManaSpending as ManaSpending
 
@@ -17,8 +21,15 @@ codec =
     tagOf
     [ Arm.nullary "AsProduced" ManaSpending.AsProduced,
       Arm.nullary "AnyType" ManaSpending.AnyType,
-      Arm.optionalPayload "AnyColor" ManaFilter.codec (ManaSpending.AnyColor . Maybe.fromMaybe ManaFilter.Type.Any) anyColor
+      Arm.optionalPayload "AnyColor" ManaFilter.codec (ManaSpending.AnyColor . Maybe.fromMaybe ManaFilter.Type.Any) anyColor,
+      Arm.payload "AnyTypeOn" anyTypeOnCodec (uncurry ManaSpending.AnyTypeOn) (\x -> case x of ManaSpending.AnyTypeOn c f -> Just (c, f); _ -> Nothing)
     ]
+
+anyTypeOnCodec :: Codec.Codec (ManaCost.Type.ManaCost, Maybe ManaFilter.Type.ManaFilter)
+anyTypeOnCodec = Fields.object $ do
+  manaCost <- Fields.required "manaCost" ManaCost.codec fst
+  otherwise_ <- Fields.optional "otherwise" ManaFilter.codec snd
+  pure (manaCost, otherwise_)
 
 anyColor :: ManaSpending.ManaSpending -> Maybe (Maybe ManaFilter.Type.ManaFilter)
 anyColor x = case x of
@@ -31,3 +42,4 @@ tagOf x = case x of
   ManaSpending.AsProduced -> "AsProduced"
   ManaSpending.AnyType -> "AnyType"
   ManaSpending.AnyColor {} -> "AnyColor"
+  ManaSpending.AnyTypeOn {} -> "AnyTypeOn"

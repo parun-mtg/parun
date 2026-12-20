@@ -27,7 +27,8 @@ spec s = Spec.describe s "Parun.Codec.SpendManaAsThough" $ do
           { SpendManaAsThough.which = ManaFilter.OfType (ManaType.Colored Color.White),
             SpendManaAsThough.asThough = Set.fromList (fmap ManaType.Colored [Color.White, Color.Blue]),
             SpendManaAsThough.only = False,
-            SpendManaAsThough.scope = SpendScope.EveryPayment
+            SpendManaAsThough.scope = SpendScope.EveryPayment,
+            SpendManaAsThough.manaCost = False
           }
       )
       " {\"which\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}},\"asThough\":[{\"type\":\"Colored\",\"value\":\"White\"},{\"type\":\"Colored\",\"value\":\"Blue\"}],\"only\":false} "
@@ -40,7 +41,8 @@ spec s = Spec.describe s "Parun.Codec.SpendManaAsThough" $ do
           { SpendManaAsThough.which = ManaFilter.NotOfType (ManaType.Colored Color.White),
             SpendManaAsThough.asThough = Set.singleton ManaType.Colorless,
             SpendManaAsThough.only = True,
-            SpendManaAsThough.scope = SpendScope.EveryPayment
+            SpendManaAsThough.scope = SpendScope.EveryPayment,
+            SpendManaAsThough.manaCost = False
           }
       )
       " {\"which\":{\"type\":\"NotOfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}},\"asThough\":[{\"type\":\"Colorless\"}],\"only\":true} "
@@ -53,8 +55,23 @@ spec s = Spec.describe s "Parun.Codec.SpendManaAsThough" $ do
           { SpendManaAsThough.which = ManaFilter.Any,
             SpendManaAsThough.asThough = Set.singleton ManaType.Colorless,
             SpendManaAsThough.only = False,
-            SpendManaAsThough.scope = SpendScope.Casting (Filter.HasCardType CardType.Creature)
+            SpendManaAsThough.scope = SpendScope.Casting (Filter.HasCardType CardType.Creature),
+            SpendManaAsThough.manaCost = False
           }
       )
       " {\"which\":{\"type\":\"Any\"},\"asThough\":[{\"type\":\"Colorless\"}],\"only\":false,\"scope\":{\"type\":\"Casting\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
+  -- North Star's "to pay that spell's mana cost".
+  Spec.it s "a clause about a spell's mana cost" $
+    Common.assertCodec
+      s
+      SpendManaAsThough.codec
+      ( SpendManaAsThough.MkSpendManaAsThough
+          { SpendManaAsThough.which = ManaFilter.Any,
+            SpendManaAsThough.asThough = Set.singleton ManaType.Colorless,
+            SpendManaAsThough.only = False,
+            SpendManaAsThough.scope = SpendScope.Casting (Filter.HasCardType CardType.Creature),
+            SpendManaAsThough.manaCost = True
+          }
+      )
+      " {\"which\":{\"type\":\"Any\"},\"asThough\":[{\"type\":\"Colorless\"}],\"only\":false,\"scope\":{\"type\":\"Casting\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"manaCost\":true} "
   Spec.it s "has a schema" $ Common.assertHasSchema s SpendManaAsThough.codec
