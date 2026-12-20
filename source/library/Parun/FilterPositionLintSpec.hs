@@ -474,6 +474,18 @@ payGatePayers value = case value of
   Value.Boolean _ -> []
   Value.Number _ -> []
 
+-- Every value an encoding holds under this key, at any depth.
+valuesUnder :: Text.Text -> Value.Value -> [Value.Value]
+valuesUnder key value = case value of
+  Value.Array a -> concatMap (valuesUnder key) (Array.unwrap a)
+  Value.Object o ->
+    let pairs = Object.unwrap o
+     in fmap Pair.value (filter ((== key) . String.unwrap . Pair.name) pairs) <> concatMap (valuesUnder key . Pair.value) pairs
+  Value.String _ -> []
+  Value.Null _ -> []
+  Value.Boolean _ -> []
+  Value.Number _ -> []
+
 -- Every "loses all abilities" a face's encoding carries that takes only the
 -- mana abilities.
 manaOnlyLosses :: CardSpec.Surveyed -> Int
@@ -5701,6 +5713,20 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted random pile about an object is seen" (length (found (plant about))) 1
   -- CR 601.2c's baked "that player's graveyard", for HeldByPlayer's reason:
   -- Parun.Engine.Target.bakePerPlayer writes it, and no card may name a seat.
+  -- Unprinted: a target pool scoped to a controller as of a block, whose
+  -- candidates would turn on a second slot where Target.scopeSlot names one.
+  Spec.it s "CR 601.2c no card scopes a target pool to a controller as of a block" $ do
+    let tag = Text.pack "ControllerWhenBlockedByBound"
+        inPools = sum . fmap (jsonAtoms tag) . valuesUnder (Text.pack "targetSlots") . CardSpec.surveyedEncoding
+        offenders = fmap fst (filter (any ((/= 0) . inPools) . snd) pool)
+    Spec.assertEqWith s "no target pool reads a block's controller" (fmap (S.nameOf . Printing.card) offenders) []
+    glyph <- S.printingOf s registry "Glyph of Reincarnation"
+    let glyphFace = CardSpec.survey (S.combinedFace glyph)
+    Spec.assertEqWith s "NOT vacuous: Glyph of Reincarnation's choice is accepted" (CardSpec.surveyedAtoms tag glyphFace, inPools glyphFace) (1, 0)
+    let scope = ZoneScope.ControllerOfBound (SlotName.MkSlotName (Text.pack "victim")) (Just (SlotName.MkSlotName (Text.pack "wall")))
+        targetSlot = TargetSlot.required (Pool.CardsInGraveyard scope) Nothing
+        planted = (S.combinedFace glyph) {Face.spell = Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "card")) targetSlot) Seq.empty}
+    Spec.assertEqWith s "a planted pool is seen" (inPools (CardSpec.survey planted)) 1
   Spec.it s "CR 601.2c no card writes ZoneScope.BoundPlayer" $ do
     let atomsIn = jsonAtoms (Text.pack "BoundPlayer")
         atoms = atomsIn . CardSpec.encodeFace
@@ -6308,7 +6334,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- resolution's context (Resolve.Slots.objectRefObjects), where the
     -- EachMatching set planted above is not a position slotNames reaches -- the
     -- two sit in the same field of the same effect and answer differently.
-    let sweptHand = base {Face.spell = spellOf [Effect.Reveal (Reveal.MkReveal (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Hand (ZoneScope.ControllerOfBound slot) (Just buried))) Nothing Nothing)] Map.empty}
+    let sweptHand = base {Face.spell = spellOf [Effect.Reveal (Reveal.MkReveal (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Hand (ZoneScope.ControllerOfBound slot Nothing) (Just buried))) Nothing Nothing)] Map.empty}
     Spec.assertEqWith
       s
       "a buried atom in a hand sweep's filter is accepted"

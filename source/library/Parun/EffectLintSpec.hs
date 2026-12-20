@@ -5853,7 +5853,7 @@ namesOneGraveyard scope = case scope of
   -- Several opponents may each have attacked you.
   ZoneScope.Scoped PlayerScope.AttackedYou {} -> False
   ZoneScope.InSlot _ -> True
-  ZoneScope.ControllerOfBound _ -> True
+  ZoneScope.ControllerOfBound _ _ -> True
   ZoneScope.BoundPlayer _ -> True
 
 -- Does a stored player effect except several seats (Unprinted, see its

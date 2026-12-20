@@ -31,8 +31,14 @@ spec s = Spec.describe s "Parun.Codec.ZoneScope" $ do
     Common.assertCodec
       s
       ZoneScope.codec
-      (ZoneScope.ControllerOfBound (SlotName.MkSlotName (Text.pack "target")))
+      (ZoneScope.ControllerOfBound (SlotName.MkSlotName (Text.pack "target")) Nothing)
       " {\"type\":\"ControllerOfBound\",\"value\":\"target\"} "
+  Spec.it s "ControllerWhenBlockedByBound" $
+    Common.assertCodec
+      s
+      ZoneScope.codec
+      (ZoneScope.ControllerOfBound (SlotName.MkSlotName (Text.pack "victim")) (Just (SlotName.MkSlotName (Text.pack "wall"))))
+      " {\"type\":\"ControllerWhenBlockedByBound\",\"value\":{\"blocked\":\"victim\",\"blocker\":\"wall\"}} "
   -- Runtime-only for Filter.HeldByPlayer's reason, and round-tripped for
   -- its reason: the codec is total.
   Spec.it s "BoundPlayer" $

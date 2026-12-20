@@ -598,8 +598,8 @@ zoneScopeSlots scope = case scope of
   -- Arity ONE, where the arm above is Many: Hour of Glory's "its controller"
   -- names the controller of the ONE object the slot holds, so a plural slot
   -- aimed here would have no singular answer -- PlayerRef.HolderOfBound's
-  -- reading, one type over.
-  ZoneScope.ControllerOfBound slot -> Map.singleton slot SlotArity.One
+  -- reading, one type over. A blocker slot names one object too.
+  ZoneScope.ControllerOfBound slot blocker -> joinSlots (fmap oneSlot (slot : Foldable.toList blocker))
   -- Already resolved: names no slot.
   ZoneScope.BoundPlayer _ -> Map.empty
 
@@ -4170,7 +4170,7 @@ poolSlot pool = case pool of
   Pool.CardsInGraveyard scope -> case scope of
     ZoneScope.Scoped _ -> Map.empty
     ZoneScope.InSlot slot -> oneSlot slot
-    ZoneScope.ControllerOfBound slot -> oneSlot slot
+    ZoneScope.ControllerOfBound slot blocker -> joinSlots (fmap oneSlot (slot : Foldable.toList blocker))
     ZoneScope.BoundPlayer _ -> Map.empty
   Pool.CardsInExile -> Map.empty
   Pool.CardsInAnte -> Map.empty
@@ -4178,7 +4178,7 @@ poolSlot pool = case pool of
   Pool.CardsInGraveyardAnd _ scope -> case scope of
     ZoneScope.Scoped _ -> Map.empty
     ZoneScope.InSlot slot -> oneSlot slot
-    ZoneScope.ControllerOfBound slot -> oneSlot slot
+    ZoneScope.ControllerOfBound slot blocker -> joinSlots (fmap oneSlot (slot : Foldable.toList blocker))
     ZoneScope.BoundPlayer _ -> Map.empty
 
 -- Every slot a TRIGGERED ability reads: each mode's (modeSlots), its shared
