@@ -245,6 +245,7 @@ import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextDamageOutcome as NextDamageOutcome
+import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.NextWindow as NextWindow
 import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.ObjectDamage as ObjectDamage
@@ -344,6 +345,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpellTally as SpellTally
+import qualified Parun.Types.StepEdge as StepEdge
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Superlative as Superlative
@@ -5304,6 +5306,24 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton requirement)}
     Spec.assertBool s (not (CardSpec.anyFace combatPhaseSeatOffends (Printing.card soloist))) "the real Sizzling Soloist is accepted"
     Spec.assertBool s (combatPhaseSeatOffends planted) "a window counted against an opponent is rejected"
+  -- Swept over the pool. See boundStepEnds.
+  Spec.it s "no card ends a duration at the end of a bound object's controller's step" $ do
+    let offenders = fmap fst (filter (any ((/= 0) . boundStepEnds) . snd) pool)
+    Spec.assertEqWith s "a step's end is counted against a seat" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The REJECTING direction: Halfdane's duration counted against a bound
+  -- object's controller, beside Orcish Farmer's, which begins the step.
+  Spec.it s "the lint itself catches the end of a bound object's controller's step" $ do
+    halfdane <- S.printingOf s registry "Halfdane"
+    farmer <- S.printingOf s registry "Orcish Farmer"
+    let ref = PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "target"))
+        lasting edge = Duration.UntilNextStepOf (NextStepOf.MkNextStepOf (Phase.Beginning BeginningStep.Upkeep) ref edge)
+        pump edge = Effect.ModifyTarget (ModifyTarget.MkModifyTarget (lasting edge) (Modification.GainKeyword Keyword.Flying) (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Nothing)
+        planted edge = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (pump edge))}
+        offends = (/= 0) . boundStepEnds . CardSpec.survey
+    Spec.assertBool s (not (CardSpec.anyFace offends (Printing.card halfdane))) "the real Halfdane is accepted"
+    Spec.assertBool s (not (CardSpec.anyFace offends (Printing.card farmer))) "the real Orcish Farmer is accepted"
+    Spec.assertBool s (not (offends (planted StepEdge.Begins))) "a bound controller's step beginning is accepted"
+    Spec.assertBool s (offends (planted StepEdge.Ends)) "a bound controller's step end is rejected"
   -- CR 500.8, swept over the pool. See thatCombatPhaseOffends.
   Spec.it s "CR 500.8 no card writes during or at that combat phase without adding one" $ do
     let writes = (/= 0) . CardSpec.surveyedAtoms (Text.pack "DuringThatCombatPhase")
@@ -5541,6 +5561,38 @@ combatPhaseSeatOffends card =
           _ -> True
         _ -> False
    in any offends (askingDurations card)
+
+-- How many UntilNextStepOf durations end at a step's end of a bound object's
+-- controller's turn, which Parun.Engine.Expiry.arm stores nothing for. A walk of
+-- the encoding, since a Duration sits in many payloads.
+boundStepEnds :: CardSpec.Surveyed -> Int
+boundStepEnds =
+  let named k pairs = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) pairs)
+      is tag v = case v of
+        Value.String t -> String.unwrap t == Text.pack tag
+        _ -> False
+      keyed k tag v = case v of
+        Value.Object x -> any (is tag) (named k (Object.unwrap x))
+        _ -> False
+      bound v = case v of
+        Value.Object x ->
+          any (is "HolderOfBound") (named "type" (Object.unwrap x))
+            && any (\w -> keyed "holder" "Controller" w && keyed "hop" "Itself" w) (named "value" (Object.unwrap x))
+        _ -> False
+      offends next = keyed "edge" "Ends" next && any bound (named "player" (case next of Value.Object x -> Object.unwrap x; _ -> []))
+      walk value = case value of
+        Value.Array a -> sum (fmap walk (Array.unwrap a))
+        Value.Object o ->
+          let pairs = Object.unwrap o
+              here = do
+                Monad.guard (any (is "UntilNextStepOf") (named "type" pairs))
+                filter offends (named "value" pairs)
+           in length here + sum (fmap (walk . Pair.value) pairs)
+        Value.String _ -> 0
+        Value.Null _ -> 0
+        Value.Boolean _ -> 0
+        Value.Number _ -> 0
+   in CardSpec.surveyedWalk (Text.pack "UntilNextStepOf") walk
 
 -- The duration of each effect this face writes on a carrier that asks
 -- Expiry.begun.

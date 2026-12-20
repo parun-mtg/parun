@@ -29,6 +29,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StepEdge as StepEdge
 import qualified Parun.Types.UntilPaid as UntilPaid
 import qualified Parun.Types.WhileLimit as WhileLimit
 
@@ -74,7 +75,7 @@ spec s = Spec.describe s "Parun.Codec.Duration" $ do
     Common.assertCodec
       s
       Duration.codec
-      (Duration.UntilNextStepOf (NextStepOf.MkNextStepOf (Phase.Ending EndingStep.EndStep) (PlayerRef.Relative PlayerRelation.You)))
+      (Duration.UntilNextStepOf (NextStepOf.MkNextStepOf (Phase.Ending EndingStep.EndStep) (PlayerRef.Relative PlayerRelation.You) StepEdge.Begins))
       " {\"type\":\"UntilNextStepOf\",\"value\":{\"step\":{\"type\":\"Ending\",\"value\":\"EndStep\"}}} "
   -- CR 611.2a: until the END of your next turn, a whole turn later.
   Spec.it s "UntilEndOfYourNextTurn" $

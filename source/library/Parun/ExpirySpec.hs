@@ -644,7 +644,7 @@ cannonadeSpec s = Spec.describe s "BrazenCannonade" $ do
   Spec.it s "CR 800.4m a step of several seats' turns outlives one of them departing" $ do
     let gone = S.departs Departure.Type.Conceded S.bob S.threePlayerGame
         endStep = Phase.Ending EndingStep.EndStep
-        armed seats = effectWith (Expiry.Type.AtStepOf (StepOfSeats.MkStepOfSeats endStep (Set.fromList seats))) gone
+        armed seats = effectWith (Expiry.Type.AtStepOf (StepOfSeats.MkStepOfSeats endStep (Set.fromList seats) Nothing)) gone
         remaining = length . StoredEffects.continuousEffects . GameState.stored . handoff . armed
     Spec.assertEqWith s "bob's alone ends at his seat" (remaining [S.bob]) 0
     Spec.assertEqWith s "every seat's survives it" (remaining [S.alice, S.bob, S.carol]) 1
