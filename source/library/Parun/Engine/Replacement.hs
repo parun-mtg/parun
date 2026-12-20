@@ -1697,7 +1697,7 @@ admitsEntry gs oid rewrite = case rewrite of
   -- kicked" is the CARD's and rides the clause (CR 611.3a) on
   -- Parun.Types.PrintedReplacement, which Parun.Engine.Projection.replacementsOf
   -- has already asked before this row was ever collected.
-  EntryRewrite.RunEffects _ -> True
+  EntryRewrite.RunEffects _ _ -> True
   -- CR 702.145b's own two conditions, both of them the ability's rather than the
   -- pattern's: "IF IT IS NIGHT and this permanent is REPRESENTED BY A
   -- DOUBLE-FACED CARD, it enters transformed."
@@ -1778,7 +1778,7 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.OrTapped _ -> Nothing
   EntryRewrite.PayAnyLife _ -> Nothing
   EntryRewrite.EntersTransformed -> Nothing
-  EntryRewrite.RunEffects _ -> Nothing
+  EntryRewrite.RunEffects _ _ -> Nothing
   EntryRewrite.InOrder rewrites -> Foldable.asum (fmap entryCostOf rewrites)
 
 -- Every way to take exactly `n` of the candidates, in their order.
@@ -2297,17 +2297,29 @@ matchesFiltered viewOf gs candidate filter_ oid =
 -- every row: Parun.Types.LastKnown records no chosen player, and rule
 -- 702.16k's carrier is a permanent on the battlefield whenever its own static
 -- ability mints a row.
+--
+-- CR 614.12: inside an entry loop a holder's board atoms read the board as
+-- entering, so Land Equilibrium's "controls at least as many lands" does not
+-- count the land being put there. The scenario
+-- cr-614-1a-an-opponent-with-fewer-lands-before-the-new-one-keeps-every-land
+-- proves it.
 candidateContext :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Filter.Context
 candidateContext gs candidate =
   let source = ReplacementCandidate.source candidate
       choices = Maybe.fromMaybe (SourceContext.choicesOf (Game.acquisitionOf source gs) source gs) (ReplacementCandidate.choices candidate)
-   in Projection.framedBySlots
-        gs
-        (ReplacementCandidate.slots candidate)
-        (Projection.framedWith choices source gs (Projection.sourceContext gs (ReplacementCandidate.controller candidate) source))
-          { Filter.carrierChosenPlayer = Game.chosenPlayerOf source gs,
-            Filter.carrierStickers = Game.stickersOn source gs
-          }
+      scratch = GameState.scratch gs
+      entering = not (Map.null (Scratch.enteringSubjects scratch) && Set.null (Scratch.enteringBeside scratch))
+      base =
+        Projection.framedBySlots
+          gs
+          (ReplacementCandidate.slots candidate)
+          (Projection.framedWith choices source gs (Projection.sourceContext gs (ReplacementCandidate.controller candidate) source))
+            { Filter.carrierChosenPlayer = Game.chosenPlayerOf source gs,
+              Filter.carrierStickers = Game.stickersOn source gs
+            }
+   in if entering
+        then base {Filter.holderMatches = \matchContext pid f -> Count.playerMatches (Projection.viewAsEntering Projection.fullView gs) matchContext (Projection.boardAsEntering gs) f pid}
+        else base
 
 -- CR 614.16: whether a token row's "an effect would create" reaches `lot`: a
 -- lot made as CR 118.12's cost is no effect's (Library of Leng's ruling, "costs
@@ -2533,7 +2545,7 @@ bucketOfEffect re = case re of
   -- it is not a self-replacement, does not change the permanent's controller, is
   -- not a copy and shows no other face -- so it falls to the catch-all bucket
   -- with every other entry rewrite that merely does something.
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _)) -> ReplacementBucket.Other
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ _)) -> ReplacementBucket.Other
   -- CR 616.1: one effect, so it ranks where its most-favoured member would.
   ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> minimum (fmap (bucketOfEffect . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites)
   ReplacementEffect.DamageR {} -> ReplacementBucket.Other
@@ -2752,7 +2764,7 @@ readsApplier re = case re of
   -- for their reason: Parun.Engine.Event's arm reads CR 109.5's "you" off the
   -- ENTERING object rather than off the candidate, so two rows alike in `effect`
   -- run the same effects for the same player whoever holds the row.
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _)) -> False
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ _)) -> False
   -- Reads the applier when any member does.
   ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> any (readsApplier . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   -- The rewritten amount is the effect's (Galvanic Blast, Furnace of Rath), and
@@ -3485,7 +3497,7 @@ entryAccess gs seat oid =
            in paid <> foldMap conditionAccess (OrTapped.unless orTapped) <> countsFrom (OrTapped.counters orTapped)
         EntryRewrite.PayAnyLife _ -> spending [LifeTotals] []
         EntryRewrite.EntersTransformed -> mempty
-        EntryRewrite.RunEffects _ -> touchesEverything
+        EntryRewrite.RunEffects _ _ -> touchesEverything
       reading pools = mempty {records = Set.fromList pools}
       spending from to = mempty {removes = Set.fromList from, adds = Set.fromList to, shared = Set.fromList from}
       sacrificing criterion = leaving InGraveyards (sacrificeCandidates (Just seat) Map.empty seat (Just oid) criterion gs)
@@ -3678,7 +3690,7 @@ recordsAChoice effect = case effect of
     -- Records the amount, but spends life to do it.
     EntryRewrite.PayAnyLife _ -> False
     EntryRewrite.EntersTransformed -> False
-    EntryRewrite.RunEffects _ -> False
+    EntryRewrite.RunEffects _ _ -> False
     EntryRewrite.InOrder rewrites -> all (recordsAChoice . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   ReplacementEffect.ZoneChangeR {} -> False
   ReplacementEffect.DamageR {} -> False

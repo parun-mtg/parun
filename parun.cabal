@@ -983,6 +983,8 @@ library
     Parun.Codec.EntryRiders
     Parun.Codec.EntryRidersSpec
     Parun.Codec.EntryRSpec
+    Parun.Codec.EntryRun
+    Parun.Codec.EntryRunSpec
     Parun.Codec.EntrySpec
     Parun.Codec.EntryTriggering
     Parun.Codec.EntryTriggeringSpec
@@ -3252,6 +3254,7 @@ library
     Parun.Types.EntryRestriction
     Parun.Types.EntryRewrite
     Parun.Types.EntryRiders
+    Parun.Types.EntryRun
     Parun.Types.EntryTriggering
     Parun.Types.EntryWindow
     Parun.Types.EntwineDecision

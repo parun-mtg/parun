@@ -11,6 +11,7 @@ import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.EntryFlip as EntryFlip
 import qualified Parun.Types.EntryOption as EntryOption
+import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -199,8 +200,9 @@ data EntryRewrite ability effect
     -- order as ONE replacement effect, so the first cannot remove the rest.
     InOrder (NonEmpty.NonEmpty (EntryRewrite ability effect))
   | -- | CR 614.1c / Monstrous War-Leech: "As [this permanent] enters, [do
-    -- something]" -- the one arm that RUNS effects, in printed order, deferred onto
-    -- StoredEffects.pendingEntryEffects for Parun.Engine.Resolve.Effect.runEntryEffects to
-    -- drain.
-    RunEffects (Seq.Seq effect)
+    -- something]", or CR 614.1a / Land Equilibrium: "instead puts [it] onto the
+    -- battlefield then [does something]" -- the one arm that RUNS effects, in
+    -- printed order, deferred onto StoredEffects.pendingEntryEffects for
+    -- Parun.Engine.Resolve.Effect.runEntryEffects to drain.
+    RunEffects EntryRun.EntryRun (Seq.Seq effect)
   deriving (Eq, Ord, Show)

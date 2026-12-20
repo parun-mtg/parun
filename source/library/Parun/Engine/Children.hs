@@ -2812,7 +2812,7 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.OrTapped (OrTapped.MkOrTapped price unless_ counters) -> fmap EntryRewrite.OrTapped (OrTapped.MkOrTapped <$> entryPriceChildren c price <*> traverse (replacementCondition c) unless_ <*> traverse (replacementCounters c) counters)
   EntryRewrite.PayAnyLife cap -> EntryRewrite.PayAnyLife <$> traverse (replacementQuantity c) cap
   EntryRewrite.EntersTransformed -> pure rewrite
-  EntryRewrite.RunEffects effects -> EntryRewrite.RunEffects <$> traverse (replacementEffect c) effects
+  EntryRewrite.RunEffects run effects -> EntryRewrite.RunEffects run <$> traverse (replacementEffect c) effects
   EntryRewrite.InOrder rewrites -> EntryRewrite.InOrder <$> traverse (entryRewriteChildren c) rewrites
 
 -- | The seat a Parun.Types.QualityChooser names.
@@ -3653,11 +3653,12 @@ preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets con
 
 -- | A pending entry effect's children: the entering object and what it runs.
 pendingEntryEffectChildren :: (Applicative f) => StoredChildren f -> PendingEntryEffect.PendingEntryEffect -> f PendingEntryEffect.PendingEntryEffect
-pendingEntryEffectChildren c (PendingEntryEffect.MkPendingEntryEffect entering controller effects attacking) =
+pendingEntryEffectChildren c (PendingEntryEffect.MkPendingEntryEffect entering controller effects run attacking) =
   PendingEntryEffect.MkPendingEntryEffect
     <$> storedObject c entering
     <*> pure controller
     <*> traverse (storedEffect c) effects
+    <*> pure run
     <*> pure attacking
 
 -- | A pending replacement effect's children: what it runs, in its environment (CR 608.2c).

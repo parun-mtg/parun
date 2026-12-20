@@ -1970,7 +1970,7 @@ entryRewriteReads rewrite = case rewrite of
   EntryRewrite.EntersTransformed -> ([], [])
   -- The nested effects' reads are replacementRowEffects' answer rather than this
   -- one's, for the reason replacementRowReads' header gives.
-  EntryRewrite.RunEffects _ -> ([], [])
+  EntryRewrite.RunEffects _ _ -> ([], [])
   EntryRewrite.InOrder rewrites -> foldMap entryRewriteReads rewrites
 
 -- What a TURN-UP rewrite reads. entryRewriteReads' two shapes and its discipline:
@@ -2211,7 +2211,7 @@ replacementRowEffects re = case re of
 -- so a second arm that nests one is asked here rather than losing its reads.
 entryRewriteEffects :: EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 entryRewriteEffects rewrite = case rewrite of
-  EntryRewrite.RunEffects effects -> Foldable.toList effects
+  EntryRewrite.RunEffects _ effects -> Foldable.toList effects
   -- CR 707.9g's linked trigger is not run by the rewrite: it resolves as its own
   -- ability, under the bindings Parun.Engine.Event.Copy.becomeCopyAs stamps on it, so
   -- nothing it reads is the row's to capture.

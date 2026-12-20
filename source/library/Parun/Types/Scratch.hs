@@ -74,6 +74,15 @@ data Scratch = MkScratch
     -- `enteringBeside`, what Parun.Engine.Projection.boardAsEntering subtracts.
     -- Empty at every priority window.
     enteringSubjects :: !(Map.Map ObjectId.ObjectId (Maybe EntryOrigin.EntryOrigin)),
+    -- | CR 110.2a: who is putting each subject of `enteringSubjects` onto the
+    -- battlefield (Holder.Putter), held for the same span. Empty at every
+    -- priority window.
+    enteringPutters :: !(Map.Map ObjectId.ObjectId PlayerId.PlayerId),
+    -- | CR 110.2a: the player the door under way is putting its object onto
+    -- the battlefield by, where it enters under somebody else -- a search
+    -- putting its find under another player's control, a return under its
+    -- owner's. Nothing otherwise, which is at every priority window.
+    putting :: !(Maybe PlayerId.PlayerId),
     -- | CR 400.7d: the spell each entering permanent is becoming as it
     -- resolves, which a count its entry makes reads the cast off before the
     -- move is logged (Quantity.Convokers). Empty at every priority window.

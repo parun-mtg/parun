@@ -1648,6 +1648,7 @@ lastKnownView peers oid gs lastKnown =
           -- CR 310.9e / 608.2h: who protected it as it left.
           Filter.protector = LastKnown.protector lastKnown,
           Filter.exiledBy = Nothing,
+          Filter.putter = Nothing,
           Filter.paidCosts = LastKnown.paidCosts lastKnown,
           Filter.castUsing = LastKnown.castUsing lastKnown,
           Filter.enteredUsing = LastKnown.enteredUsing lastKnown,
@@ -2136,6 +2137,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.landPlayedBy = Nothing,
       Filter.protector = Nothing,
       Filter.exiledBy = Nothing,
+      Filter.putter = Nothing,
       -- CR 115.1: a snapshot is of an object that has left the stack or never
       -- was on it, and records no announcement -- `zone` above's reason.
       Filter.targets = Set.empty,
