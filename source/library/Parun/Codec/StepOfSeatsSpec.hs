@@ -11,6 +11,7 @@ import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.StepOccurrence as StepOccurrence
 import qualified Parun.Types.StepOfSeats as StepOfSeats
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -34,8 +35,8 @@ spec s = Spec.describe s "Parun.Codec.StepOfSeats" $ do
       ( StepOfSeats.MkStepOfSeats
           { StepOfSeats.step = Phase.Beginning BeginningStep.Upkeep,
             StepOfSeats.seats = Set.singleton (PlayerId.MkPlayerId 1),
-            StepOfSeats.endsAfter = Just 3
+            StepOfSeats.endsAfter = Just (StepOccurrence.MkStepOccurrence {StepOccurrence.turn = 3, StepOccurrence.begun = 1})
           }
       )
-      " {\"step\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"},\"seats\":[1],\"endsAfter\":3} "
+      " {\"step\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"},\"seats\":[1],\"endsAfter\":{\"turn\":3,\"begun\":1}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s StepOfSeats.codec

@@ -2021,6 +2021,8 @@ library
     Parun.Codec.StepBeginsSpec
     Parun.Codec.StepEdge
     Parun.Codec.StepEdgeSpec
+    Parun.Codec.StepOccurrence
+    Parun.Codec.StepOccurrenceSpec
     Parun.Codec.StepOfControllerOf
     Parun.Codec.StepOfSeats
     Parun.Codec.StepOfSeatsSpec
@@ -3876,6 +3878,7 @@ library
     Parun.Types.StepBegan
     Parun.Types.StepBegins
     Parun.Types.StepEdge
+    Parun.Types.StepOccurrence
     Parun.Types.StepOfControllerOf
     Parun.Types.StepOfSeats
     Parun.Types.StickerContent
