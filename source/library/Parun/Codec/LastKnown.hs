@@ -37,6 +37,7 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Mana as Mana
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Zone as Zone
 
 -- | Every axis, none derivable from another: the type's own haddock says why
@@ -72,6 +73,7 @@ codec = Fields.object $ do
   paidCosts <- Fields.defaulted "paidCosts" Map.empty (Common.keyedList (Common.keyValue Keyword.codec (Common.keyedList (Common.keyValue KeywordInstance.codec Common.natural)))) LastKnown.paidCosts
   castUsing <- Fields.defaulted "castUsing" Nothing (Common.maybe Keyword.codec) LastKnown.castUsing
   spliced <- Fields.defaulted "spliced" Seq.empty (Common.seq PrintingId.codec) LastKnown.spliced
+  targets <- Fields.defaulted "targets" Map.empty (Common.textMap SlotName.unwrap (Right . SlotName.MkSlotName) (Common.set Recipient.codec)) LastKnown.targets
   enteredUsing <- Fields.defaulted "enteredUsing" Nothing (Common.maybe Keyword.codec) LastKnown.enteredUsing
   prototyped <- Fields.defaulted "prototyped" False Common.boolean LastKnown.prototyped
   announcedX <- Fields.defaulted "announcedX" Nothing (Common.maybe Common.natural) LastKnown.announcedX
@@ -121,6 +123,7 @@ codec = Fields.object $ do
         LastKnown.paidCosts = paidCosts,
         LastKnown.castUsing = castUsing,
         LastKnown.spliced = spliced,
+        LastKnown.targets = targets,
         LastKnown.enteredUsing = enteredUsing,
         LastKnown.prototyped = prototyped,
         LastKnown.announcedX = announcedX,

@@ -30,6 +30,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -109,7 +110,9 @@ damageEvent gs kind cause source target amount =
             DamageEvent.dealtByColors = PC.colors characteristics,
             DamageEvent.dealtByNames = PC.names characteristics,
             DamageEvent.dealtFromZone = Game.zoneOf source gs,
-            DamageEvent.dealtByTargets = Projection.targetSlotsOfStackObject gs source,
+            -- CR 608.2h: a spell countered before it deals the damage aims as it
+            -- last did.
+            DamageEvent.dealtByTargets = maybe (Projection.targetSlotsOfStackObject gs source) LastKnown.targets (Game.lastKnownOf source gs),
             DamageEvent.causeTargets = foldMap (Projection.targetSlotsOfStackObject gs) cause,
             -- The batch's to stamp, with the excess.
             DamageEvent.recipientCardTypes = Set.empty,

@@ -26,6 +26,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.StickerPlacement as StickerPlacement
@@ -271,6 +272,13 @@ data LastKnown = MkLastKnown
     -- Object.spliced as it left, which CR 702.47e strips from what follows but
     -- not from what the spell was; Minamo's Meddling's scenario proves it.
     spliced :: !(Seq.Seq PrintingId.PrintingId),
+    -- | CR 115.1 / 608.2h: its targets by slot as it left the stack --
+    -- Projection.targetSlotsOfStackObject, empty off the stack. What a spell
+    -- countered under Sorcerer Class's trigger still aims at as it deals the
+    -- damage (DamageEvent.dealtByTargets); the scenario
+    -- imodane-the-pyrohammer-triggers-for-damage-its-countered-spell-still-deals
+    -- is the proof.
+    targets :: !(Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)),
     -- | CR 400.7 / 608.2h: the keyword whose ability put it onto the battlefield
     -- -- Object.enteredUsing as it left, for Malfegor Avatar's "is exiled, if it
     -- was unearthed".
