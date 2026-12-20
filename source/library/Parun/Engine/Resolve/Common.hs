@@ -1718,7 +1718,7 @@ preventionRider chosen controller source kind obligation riderEffects =
 -- CR 615.3: install one floating damage row, for a duration. Shared by
 -- Effect.PreventNextDamage, Effect.PreventAllDamage,
 -- Effect.NextDamageInstance and Effect.RedirectDamage, which differ only
--- in the DamageRewrite and the use count -- CR 615.7's countdown, CR 615.1's
+-- in the DamageRewrite, whether it is optional and the use count -- CR 615.7's countdown, CR 615.1's
 -- unbounded shield, that same shield with CR 614.3's single use beside it (CR
 -- 615.8), its floor (Forcefield) or its replacement (Eye for an Eye), or CR
 -- 614.9's redirection.
@@ -1766,8 +1766,8 @@ preventionRider chosen controller source kind obligation riderEffects =
 --
 -- `resolving` is the object resolving, which picks the acquisition the duration
 -- reads its source's choices under (Expiry.arm, Game.readingAcquisition).
-installDamageRow :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Duration.Duration -> Maybe DamageKind.DamageKind -> DamageRewrite.DamageRewrite (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Uses.Uses -> Maybe PreventionRider.PreventionRider -> Filter.Type.Filter Keyword.Type.Keyword -> (Maybe (Filter.Type.Filter Keyword.Type.Keyword), Maybe PlayerRelation.PlayerRelation) -> GameState.GameState -> (Maybe Recipient.Recipient, Maybe (Filter.Type.Filter Keyword.Type.Keyword, ObjectId.ObjectId)) -> GameState.GameState
-installDamageRow resolving targets slots controller source duration kind rewrite uses rider printed describedRecipient g (recipient, sourceChoice) = case Expiry.arm (Just resolving) targets controller source duration g of
+installDamageRow :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Duration.Duration -> Maybe DamageKind.DamageKind -> DamageRewrite.DamageRewrite (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool -> Uses.Uses -> Maybe PreventionRider.PreventionRider -> Filter.Type.Filter Keyword.Type.Keyword -> (Maybe (Filter.Type.Filter Keyword.Type.Keyword), Maybe PlayerRelation.PlayerRelation) -> GameState.GameState -> (Maybe Recipient.Recipient, Maybe (Filter.Type.Filter Keyword.Type.Keyword, ObjectId.ObjectId)) -> GameState.GameState
+installDamageRow resolving targets slots controller source duration kind rewrite optional uses rider printed describedRecipient g (recipient, sourceChoice) = case Expiry.arm (Just resolving) targets controller source duration g of
   -- CR 611.2b: the duration never started, so no shield is installed.
   Nothing -> g
   Just expiry ->
@@ -1819,8 +1819,9 @@ installDamageRow resolving targets slots controller source duration kind rewrite
                 -- CR 615.5's rider on this carrier is the snapshotted one
                 -- on the row below; the authored field here stays empty.
                 Seq.empty
-                -- A resolving prevention has no "may" in the pool.
-                False
+                -- CR 614.9's optional redirection (Blood of the Martyr); every
+                -- prevention opcode passes False.
+                optional
             )
         active =
           ActiveReplacement.MkActiveReplacement
