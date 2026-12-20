@@ -5232,13 +5232,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the printed DeclaredDuring windows are accepted"
-      (fmap (combatWindowOffends . CardSpec.survey) [declared AttackedDuring.TheirLastTurn [CombatPart.Attacker], declared AttackedDuring.SinceTheirLastUpkeep both])
-      [False, False]
+      (fmap (combatWindowOffends . CardSpec.survey) [declared AttackedDuring.TheirLastTurn [CombatPart.Attacker], declared AttackedDuring.SinceTheirLastUpkeep both, declared AttackedDuring.SinceTheirLastUpkeep [CombatPart.Blocker, CombatPart.BlockedCreature]])
+      [False, False, False]
     Spec.assertEqWith
       s
       "the unprinted DeclaredDuring windows are rejected"
-      (fmap (combatWindowOffends . CardSpec.survey) [declared AttackedDuring.ThisTurn both, declared AttackedDuring.TheirLastTurn []])
-      [True, True]
+      (fmap (combatWindowOffends . CardSpec.survey) [declared AttackedDuring.ThisTurn both, declared AttackedDuring.TheirLastTurn [], declared AttackedDuring.TheirLastTurn [CombatPart.BlockedCreature], declared AttackedDuring.TheirLastTurn both, declared AttackedDuring.SinceTheirLastUpkeep [CombatPart.Attacker, CombatPart.BlockedCreature]])
+      [True, True, True, True, True]
     Spec.assertEqWith
       s
       "AttackedYou is accepted over a printed window and rejected since an upkeep"
@@ -5432,17 +5432,27 @@ tallyWindowOffends card =
    in quantityOffends card || writesScope arrivalOffends card
 
 -- Unprinted: a combat-declaration window no printing words (Scryfall `o:"since
--- your last upkeep"`, 2026-12-11, Shape of the Wiitigo and Wiitigo alone):
--- PlayerScope.AttackedYou since an upkeep; Quantity.DeclaredDuring counting no
--- parts, or this turn, which Filter.DeclaredThisTurn words (Inferno
--- Hellion's "attacked or blocked this turn").
+-- your last upkeep"`, `o:"been blocked"`, `o:"blocked since"`, `o:"blocked
+-- during"` and `o:"during your last turn" (o:attacked or o:blocked)`,
+-- 2026-12-20, Giant Turtle, Goblin Rock Sled, Shape of the Wiitigo and
+-- Wiitigo alone): PlayerScope.AttackedYou since an upkeep; and any
+-- Quantity.DeclaredDuring but "attacked during your last turn", "attacked or
+-- blocked since your last upkeep" and "has blocked or been blocked since your
+-- last upkeep" -- among them this turn, which Filter.DeclaredThisTurn words
+-- (Inferno Hellion's "attacked or blocked this turn"), no parts, and "was
+-- blocked during your last turn".
 combatWindowOffends :: CardSpec.Surveyed -> Bool
 combatWindowOffends card =
   let scopeOffends = writesTagged PlayerScope.Codec.codec ["AttackedYou"] $ \scope -> case scope of
         PlayerScope.AttackedYou during _ -> during == AttackedDuring.SinceTheirLastUpkeep
         _ -> False
+      printed =
+        [ (AttackedDuring.TheirLastTurn, Set.fromList [CombatPart.Attacker]),
+          (AttackedDuring.SinceTheirLastUpkeep, Set.fromList [CombatPart.Attacker, CombatPart.Blocker]),
+          (AttackedDuring.SinceTheirLastUpkeep, Set.fromList [CombatPart.Blocker, CombatPart.BlockedCreature])
+        ]
       quantityOffends = writesQuantity ["DeclaredDuring"] $ \quantity -> case quantity of
-        Quantity.Type.DeclaredDuring during declarations _ -> during == AttackedDuring.ThisTurn || Set.null declarations
+        Quantity.Type.DeclaredDuring during declarations _ -> notElem (during, declarations) printed
         _ -> False
    in scopeOffends card || quantityOffends card
 
