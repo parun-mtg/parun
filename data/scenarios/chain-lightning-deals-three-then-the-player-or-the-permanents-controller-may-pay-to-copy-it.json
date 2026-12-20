@@ -35,7 +35,7 @@
             "card": "Island"
           }
         ],
-        "manaPool": "RRR",
+        "manaPool": "RR",
         "name": "alice"
       },
       {
@@ -79,7 +79,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 707.10 / 118.12: Chain Lightning deals 3 damage, then that player or that permanent's controller may pay {R}{R} and, if they do, copy it",
-  "note": "Bob, the destroyed Hill Giant's controller, pays and copies onto alice herself, who pays and declines to copy: both halves of 'that player or that permanent's controller' with mana as the cost.",
+  "note": "Bob, the destroyed Hill Giant's controller, pays {R}{R} from his pool and copies onto alice herself; alice, left with one red after casting, cannot pay {R}{R} for the copy and is not asked: both halves of 'that player or that permanent's controller', with mana as the cost.",
   "timeline": [
     {
       "do": {
@@ -138,24 +138,6 @@
     },
     {
       "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "ChooseToPay": {
-          "decision": "Pays"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "ChooseOptional": "Declines"
-      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
