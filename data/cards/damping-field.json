@@ -1,0 +1,41 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Damping Field",
+      "oracleText": "Players can't untap more than one artifact during their untap steps.",
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      },
+      "untapRestrictions": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "HasCardType",
+              "value": "Artifact"
+            }
+          },
+          "hold": {
+            "type": "AtMost",
+            "value": 1
+          }
+        }
+      ]
+    }
+  ]
+}
