@@ -1586,6 +1586,18 @@ exilesCardAsCost =
         _ -> False
    in any isExile . Cost.Type.components
 
+-- Does this cost EXILE permanents the payer CHOOSES? sacrificesAsCost's shape:
+-- CR 601.2h's payment binds Binding.exiledPermanent (Cost.payComponent's
+-- ExilePermanents arm, folded on by Activate and Cast), so Food Chain's "the
+-- exiled creature's mana value" and Soul Exchange's "if the exiled creature was
+-- a Thrull" are ordinary slot reads. Asked of both halves of the lint.
+exilesPermanentsAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
+exilesPermanentsAsCost =
+  let isExile component = case component of
+        CostComponent.ExilePermanents {} -> True
+        _ -> False
+   in any isExile . Cost.Type.components
+
 -- Every effect a card AUTHORS: the ones its carriers hold, plus everything
 -- nested inside one of those effects' own payloads, transitively. The nested
 -- half is what makes this a CLOSURE rather than the flat concatenation the
@@ -7274,6 +7286,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         --     `exilesCardAsCost`: Parun.Engine.Cast folds it onto the spell, so
         --     Corpse Explosion's "the exiled card's power" is an ordinary slot
         --     read.
+        --   * Binding.exiledPermanent, and only when the cost exiles permanents
+        --     the payer chooses, per `exilesPermanentsAsCost`: Soul Exchange's
+        --     "if the exiled creature was a Thrull".
         --   * Binding.tappedPermanent or Binding.untappedPermanent, and only
         --     when the cost taps or untaps permanents the payer chooses, per
         --     `turnedAsCost`: Swallow Whole's "the creature tapped to pay this
@@ -7312,6 +7327,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                 if any exilesCardAsCost (spellCostsOf card)
                   then Set.singleton Binding.exiledCard
                   else Set.empty
+              exiledPermanents =
+                if any exilesPermanentsAsCost (spellCostsOf card)
+                  then Set.singleton Binding.exiledPermanent
+                  else Set.empty
               tapped = foldMap turnedAsCost (spellCostsOf card)
               recorded = Set.unions (fmap Cost.announcedRecords (spellCostsOf card))
               chooser =
@@ -7323,7 +7342,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                   then Set.empty
                   else Set.singleton Binding.printedAlternativeCost
               optional = Set.fromList (zipWith const (fmap Binding.optionalCostPaid [0 ..]) (Face.optionalCosts card))
-           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, tapped, recorded, chooser, alternative, optional, payGateBound (Face.spell card)]) (Face.spell card)
+           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, exiledPermanents, tapped, recorded, chooser, alternative, optional, payGateBound (Face.spell card)]) (Face.spell card)
         sweeps = anyFaceOrMinted cardOffends
         offenders = fmap fst (filter (anySurveyedOrMinted cardOffends . snd) pool)
         slot = SlotName.MkSlotName (Text.pack "creature")
