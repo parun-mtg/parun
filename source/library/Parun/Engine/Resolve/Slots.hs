@@ -4560,6 +4560,7 @@ destroyedRef effect = case effect of
   Effect.Forage {} -> Nothing
   Effect.ForbidAttack {} -> Nothing
   Effect.ForbidBeingBlocked {} -> Nothing
+  Effect.WaiveRule {} -> Nothing
   Effect.FromOutsideTheGame {} -> Nothing
   Effect.GainControl {} -> Nothing
   Effect.GainLife {} -> Nothing
