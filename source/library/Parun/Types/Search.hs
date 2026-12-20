@@ -127,8 +127,8 @@ data Search = MkSearch
     -- player's control" -- or 'Nothing' for the searcher, who is the player the
     -- instruction has put it there (Tempt with Discovery's opponents), where an
     -- EntryRiders' default is the resolving controller. BattlefieldTapped only,
-    -- never beside outsideTheGame, and never EntryController.Owner, which
-    -- Parun.EffectLintSpec fences.
+    -- never beside outsideTheGame, and only a named player's control
+    -- (EntryController.Stated (Just _)), which Parun.EffectLintSpec fences.
     under :: Maybe EntryController.EntryController,
     -- | The object or player this one instruction fixes for CR 701.3a -- the
     -- "it" in Auratouched Mage's "an Aura card that could enchant it", the "that

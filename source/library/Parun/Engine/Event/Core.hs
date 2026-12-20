@@ -4663,7 +4663,13 @@ changeZoneInBatchReturning settle asOf oid requestedDest = changeZoneAttaching s
 -- data/scenarios/restamp's "orders permanents returning together" pair
 -- (Glorious Protector) proves the order.
 changeZonesTogether :: Settle.Settle -> [(ObjectId.ObjectId, Zone.Zone)] -> Game.Type.Game [Seq.Seq ObjectId.ObjectId]
-changeZonesTogether settle batch = Record.simultaneously . Record.together $ do
+changeZonesTogether settle = changeZonesPutTogether settle Map.empty
+
+-- changeZonesTogether, naming who puts a member onto the battlefield where
+-- that is not the player it enters under (CR 110.2a, puttingBy): CR 610.3's
+-- returns (MoveDuration.returnDue).
+changeZonesPutTogether :: Settle.Settle -> Map.Map ObjectId.ObjectId PlayerId.PlayerId -> [(ObjectId.ObjectId, Zone.Zone)] -> Game.Type.Game [Seq.Seq ObjectId.ObjectId]
+changeZonesPutTogether settle putters batch = Record.simultaneously . Record.together $ do
   -- Lich's Mirror's ruling, asked of the whole batch before any of it moves.
   kept <- Entry.contestedKept (fmap fst batch)
   before <- State.get
@@ -4676,7 +4682,7 @@ changeZonesTogether settle batch = Record.simultaneously . Record.together $ do
       -- orderEntries settled.
       step (sofar, acc) (oid, dest) = do
         State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringPending = Map.delete oid (Scratch.enteringPending (GameState.scratch g))}})
-        new <- changeZoneAttaching settle (Just before) sofar oid dest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+        new <- puttingBy (Map.lookup oid putters) (changeZoneAttaching settle (Just before) sofar oid dest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty)
         Settle.entryEffects settle
         pure (foldr Set.insert sofar new, (oid, new) : acc)
   ordered <- Record.orderEntries Nothing entering

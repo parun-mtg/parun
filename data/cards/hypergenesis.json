@@ -113,7 +113,7 @@
                                   },
                                   "riders": {
                                     "under": {
-                                      "type": "Owner"
+                                      "type": "EachOwner"
                                     }
                                   },
                                   "slot": "put",

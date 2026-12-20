@@ -4483,12 +4483,13 @@ searchPortionChildren c portion = case portion of
   SearchPortion.Top count -> SearchPortion.Top <$> onQuantity c count
   SearchPortion.Among named -> SearchPortion.Among <$> onSlot c named
 
--- | Whose control an entry is under (CR 110.2a): the instructed player, by the
--- walk's player visit. An owner is left as it is.
+-- | Who puts an entry there and whose control it is under (CR 110.2a): the
+-- named player, by the walk's player visit. An owner is left as it is.
 entryControllerChildren :: (Applicative f) => (PlayerRef.PlayerRef -> f PlayerRef.PlayerRef) -> EntryController.EntryController -> f EntryController.EntryController
 entryControllerChildren onWho u = case u of
   EntryController.Instructed who -> EntryController.Instructed <$> onWho who
-  EntryController.Owner -> pure u
+  EntryController.EachOwner -> pure u
+  EntryController.Stated who -> EntryController.Stated <$> traverse onWho who
 
 -- | A face-down state's listing (CR 708.2). Why it is face down and the events
 -- turning it up are left as they are.

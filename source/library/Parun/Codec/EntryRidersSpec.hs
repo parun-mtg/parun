@@ -129,7 +129,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
     Common.assertCodec
       s
       (EntryRiders.codec Common.text)
-      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Owner, EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False}
+      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Stated Nothing, EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False}
       " {\"under\":{\"type\":\"Owner\"}} "
   -- CR 110.2a: the player the effect instructs, when it is not the controller --
   -- Endless Whispers' "that player puts".

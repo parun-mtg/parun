@@ -58,7 +58,7 @@
                           "reason": "Manifested"
                         },
                         "under": {
-                          "type": "Owner"
+                          "type": "EachOwner"
                         }
                       },
                       "zone": "Battlefield"

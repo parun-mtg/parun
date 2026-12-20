@@ -245,12 +245,12 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
       -- member of a batch entering the battlefield. A card whose ZoneChangeR
       -- watched the battlefield and could match a member of such a batch would
       -- separate them.
-      moveOne mover mAttack mBlocked frozen before (sofar, acc) (target, (position, above)) = do
-        hosted <- chosenHost mover frozen sofar target
+      moveOne (under, putter) mAttack mBlocked frozen before (sofar, acc) (target, (position, above)) = do
+        hosted <- chosenHost (Maybe.fromMaybe controller under) frozen sofar target
         mNew <- case hosted of
           -- CR 303.4g: nothing it may enchant, so the Aura stays where it is.
           Nothing -> pure Seq.empty
-          Just seed -> Event.changeZoneEnteringIn settle (Just before) sofar seed source target zone position frozen (Just mover)
+          Just seed -> Event.changeZoneEnteringIn settle (Just before) sofar seed source target zone position frozen under putter
         -- CR 614.6: the move was cancelled, or the id was already gone (CR
         -- 603.7c). Nothing entered, so there is nothing to bind.
         Monad.forM_ mNew $ \newId -> do
@@ -290,7 +290,8 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                   ReturnWatch.MkReturnWatch
                     { ReturnWatch.ending = ending,
                       ReturnWatch.zone = from,
-                      ReturnWatch.link = EntryLink.MkEntryLink source (Game.readingAcquisition resolving source before source) resolving
+                      ReturnWatch.link = EntryLink.MkEntryLink source (Game.readingAcquisition resolving source before source) resolving,
+                      ReturnWatch.putter = controller
                     }
           Monad.forM_ watched $ \watch ->
             State.modify' (\g -> g {GameState.movedUntil = Map.insert newId watch (GameState.movedUntil g)})
@@ -466,9 +467,12 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                 let barred = maybe False (\from -> EntryRestriction.prohibited target from g) (Game.zoneOf target g)
                     shown = if EntryRiders.transformed entry then Attach.showingFace (fmap Face.name (Game.cardOf target g >>= Card.backFace)) target g else g
                     plainEntry = Maybe.isNothing (EntryRiders.attachedTo entry) && Maybe.isNothing (EntryRiders.faceDown entry) && Seq.null (EntryRiders.characteristics entry)
+                    owner = fmap Object.owner (Game.lookupObject target g)
                     chooser = case EntryRiders.under entry of
                       EntryController.Instructed who -> Common.oneSeat legal resolving source controller g who
-                      EntryController.Owner -> fmap Object.owner (Game.lookupObject target g)
+                      EntryController.EachOwner -> owner
+                      EntryController.Stated Nothing -> owner
+                      EntryController.Stated (Just who) -> Common.oneSeat legal resolving source controller g who
                     hostless = case chooser of
                       Just who -> plainEntry && Set.member Subtype.Aura (Projection.subtypesOf target shown) && null (Attach.entryHostsFor who target shown)
                       Nothing -> False
@@ -536,16 +540,22 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- CR 508.4's rider, read ONCE off the same pre-move board for
           -- mBlocked's reason.
           let mAttack = Common.entryAttack legal resolving entry before
-              -- CR 110.2a: the player the effect instructs to put the objects
-              -- there, and so who they enter under -- the resolving controller
-              -- unless the rider names another (Endless Whispers' "that
-              -- player", Thieves' Auction's loop member). Read once, off the
-              -- pre-move board. A reference naming no one player instructs
-              -- nobody, so nothing moves (CR 101.3). EntryController.Owner hands
-              -- every member to its owner in the funnel instead.
-              instructed = case EntryRiders.under entry of
-                EntryController.Instructed who -> Common.oneSeat legal resolving source controller before who
-                EntryController.Owner -> Just controller
+              -- CR 110.2a: whose control the objects enter under (Nothing for
+              -- each one's owner, whom the funnel names), and who puts them
+              -- there (Nothing for that same player, Holder.Putter). The
+              -- instructed player is the resolving controller unless the rider
+              -- names another (Endless Whispers' "that player", Thieves'
+              -- Auction's loop member) or each owner (Living Death); a stated
+              -- control leaves the resolving controller the putter (Verdant
+              -- Mastery, undying). Read once, off the pre-move board. A
+              -- reference naming no one player names nobody, so nothing moves
+              -- (CR 101.3).
+              seat = Common.oneSeat legal resolving source controller before
+              handover = case EntryRiders.under entry of
+                EntryController.Instructed who -> fmap (\pid -> (Just pid, Nothing)) (seat who)
+                EntryController.EachOwner -> Just (Nothing, Nothing)
+                EntryController.Stated Nothing -> Just (Nothing, Just controller)
+                EntryController.Stated (Just who) -> fmap (\pid -> (Just pid, Just controller)) (seat who)
           -- ONE event, which is what Event.simultaneously stamps on everything the
           -- fold records: CR 608.2f processes an action taken on multiple objects
           -- simultaneously, and one opcode is one such action however many objects
@@ -582,15 +592,14 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- LIBRARY, which CR 400.3 makes the owner's, so a manifest out of
           -- another player's library or out of exile (Ghastly Conscription) stays
           -- one event.
-          arrived <- case instructed of
+          arrived <- case handover of
             Nothing -> pure []
-            Just mover
+            Just mover@(under, _)
               | oneAtATime -> fmap concat . Monad.forM arrivals $ \arrival -> do
                   now <- State.get
                   let riders = Common.freezeRiders (Slots.effectViewOf resolving source legal now) (chooseContext now) now resolving source entry
                   fmap (reverse . snd) (Event.simultaneously (moveOne mover mAttack mBlocked riders now (Set.empty, []) arrival))
               | otherwise -> do
-                  let under = if EntryRiders.under frozen == EntryController.Owner then Nothing else Just mover
                   -- CR 616.1 / 101.4c: the order the members' entries apply in.
                   ordered <-
                     if zone == Zone.Battlefield

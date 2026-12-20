@@ -4,6 +4,7 @@
 module Parun.Codec.ReturnWatch where
 
 import qualified Parun.Codec.EntryLink as EntryLink
+import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.ReturnEnding as ReturnEnding
 import qualified Parun.Codec.Zone as Zone
 import qualified Parun.JsonCodec.Codec as Codec
@@ -15,9 +16,11 @@ codec = Fields.object $ do
   ending <- Fields.required "ending" ReturnEnding.codec ReturnWatch.ending
   zone <- Fields.required "zone" Zone.codec ReturnWatch.zone
   link <- Fields.required "link" EntryLink.codec ReturnWatch.link
+  putter <- Fields.required "putter" PlayerId.codec ReturnWatch.putter
   pure
     ReturnWatch.MkReturnWatch
       { ReturnWatch.ending = ending,
         ReturnWatch.zone = zone,
-        ReturnWatch.link = link
+        ReturnWatch.link = link,
+        ReturnWatch.putter = putter
       }

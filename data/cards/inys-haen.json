@@ -89,7 +89,7 @@
                           "riders": {
                             "tapped": "Tapped",
                             "under": {
-                              "type": "Owner"
+                              "type": "EachOwner"
                             }
                           },
                           "zone": "Battlefield"

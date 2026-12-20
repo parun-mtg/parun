@@ -21,7 +21,6 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CarryOver as CarryOver
-import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
@@ -84,7 +83,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- choose among, and running the entry loop first would fire CR 614.1c's
 -- as-enters abilities for a card that never enters.
 changeZoneEntering :: Settle.Settle -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> EntryRiders.EntryRiders Natural.Type.Natural (GrantedAbility.Type.GrantedAbility Card.Type.Card) -> Maybe PlayerId.PlayerId -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneEntering settle oid = changeZoneEnteringIn settle Nothing Set.empty Nothing oid oid
+changeZoneEntering settle oid zone position riders under = changeZoneEnteringIn settle Nothing Set.empty Nothing oid oid zone position riders under Nothing
 
 -- changeZoneEntering for ONE MEMBER of a CR 608.2f batch: `asOf` and `batch` are
 -- applyReplacementsIn's, and Parun.Engine.Resolve's Effect.MoveToZone arm is the
@@ -94,9 +93,12 @@ changeZoneEntering settle oid = changeZoneEnteringIn settle Nothing Set.empty No
 -- source of the CR 611.2e effects the riders' `characteristics` create; the lone
 -- doors' riders are built by rules and carry none, so they pass the moving object.
 -- `seed` is changeZoneAttaching's, the host an Aura enters attached to where the
--- MoveToZone arm already made CR 303.4f's choice (EntryHost.Chosen).
-changeZoneEnteringIn :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Recipient.Recipient -> ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> EntryRiders.EntryRiders Natural.Type.Natural (GrantedAbility.Type.GrantedAbility Card.Type.Card) -> Maybe PlayerId.PlayerId -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneEnteringIn settle asOf batch seed source oid requestedDest position riders under = do
+-- MoveToZone arm already made CR 303.4f's choice (EntryHost.Chosen). `under`
+-- is whose control it enters under (Nothing for its owner's) and `putter` who
+-- puts it there (CR 110.2a, Holder.Putter; Nothing for that same player): the
+-- MoveToZone arm reads both off EntryRiders.under.
+changeZoneEnteringIn :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Recipient.Recipient -> ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> EntryRiders.EntryRiders Natural.Type.Natural (GrantedAbility.Type.GrantedAbility Card.Type.Card) -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
+changeZoneEnteringIn settle asOf batch seed source oid requestedDest position riders under putter = do
   -- CR 614.12b: this member is moving now, so it no longer owes anything to an
   -- earlier member's choice (see amongPending).
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringPending = Map.delete oid (Scratch.enteringPending (GameState.scratch g))}})
@@ -132,11 +134,6 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
       -- other than the stack enters the battlefield with its front face up by
       -- default", which Object.face records as Nothing (CR 712.6c).
       shown = if onto then fmap Face.name mBack else Nothing
-      -- CR 110.2a: the effect states otherwise, so the player it instructed stops
-      -- being the answer and the owner it names -- which is what `Nothing` means
-      -- to the funnel -- takes over. Undying and persist are what
-      -- print it (CR 702.93a, CR 702.79a).
-      under2 = if EntryRiders.under riders == EntryController.Owner then Nothing else under
       -- CR 708.3: "objects that are put onto the battlefield face down are
       -- turned face down BEFORE they enter the battlefield". Handed to the
       -- funnel rather than written after it for the tap state's reason, and the
@@ -178,9 +175,7 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
       Monad.when (staysAsDoubleFaced && fmap Object.zone (Game.lookupObject oid gs) == Just Zone.Stack) (Core.changeZone settle oid Zone.Graveyard)
       pure Seq.empty
     else do
-      -- CR 110.2a: under its owner's control, but still put there by the
-      -- player the effect instructed (Holder.Putter).
-      entered <- Core.puttingBy (if under2 == under then Nothing else under) (Core.changeZoneAttaching settle asOf batch oid requestedDest position seed (EntryRiders.tapped riders) (EntryRiders.counters riders) under2 shown facing flipped (EntryRiders.exiledFaceDown riders) CarryOver.NotCarried False (fmap ((,) source) (EntryRiders.characteristics riders)))
+      entered <- Core.puttingBy putter (Core.changeZoneAttaching settle asOf batch oid requestedDest position seed (EntryRiders.tapped riders) (EntryRiders.counters riders) under shown facing flipped (EntryRiders.exiledFaceDown riders) CarryOver.NotCarried False (fmap ((,) source) (EntryRiders.characteristics riders)))
       Monad.forM_ noted $ \printingId ->
         State.modify' $ \g -> g {GameState.notedCards = foldr (\x -> Map.insert x printingId) (GameState.notedCards g) entered}
       pure entered

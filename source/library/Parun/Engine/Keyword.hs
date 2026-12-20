@@ -1974,8 +1974,8 @@ transmute cost = searchForSameManaValue (cost {Cost.components = Cost.components
 -- could not otherwise refer to -- and the materials component binds nothing.
 --
 -- THE RETURN names Zone.Exile as its origin (CR 113.6m) and rides
--- EntryRiders.transformed and EntryRiders.under's Owner, which are rule 702.167a's
--- "transformed under its owner's control".
+-- EntryRiders.transformed and EntryRiders.under's stated owner's control,
+-- which are rule 702.167a's "transformed under its owner's control".
 craft :: Craft.Craft Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 craft spec =
   let printed = Craft.cost spec
@@ -1985,7 +1985,7 @@ craft spec =
             { MoveToZone.ref = ObjectRef.InSlot Binding.exiledCard,
               MoveToZone.zone = Zone.Battlefield,
               MoveToZone.riders =
-                EntryRiders.defaultValue {EntryRiders.transformed = True, EntryRiders.under = EntryController.Owner},
+                EntryRiders.defaultValue {EntryRiders.transformed = True, EntryRiders.under = EntryController.Stated Nothing},
               MoveToZone.slot = Nothing,
               MoveToZone.origin = Just Zone.Exile,
               MoveToZone.placement = LibraryPlacement.defaultValue,
@@ -7200,7 +7200,7 @@ returns kind =
           ( MoveToZone.MkMoveToZone
               (ObjectRef.InSlot Binding.became)
               Zone.Battlefield
-              EntryRiders.defaultValue {EntryRiders.counters = Map.singleton (EntryCounter.unconditional kind) (Quantity.Literal 1), EntryRiders.under = EntryController.Owner}
+              EntryRiders.defaultValue {EntryRiders.counters = Map.singleton (EntryCounter.unconditional kind) (Quantity.Literal 1), EntryRiders.under = EntryController.Stated Nothing}
               Nothing
               Nothing
               LibraryPlacement.defaultValue
@@ -9607,7 +9607,7 @@ championLeaves =
           ( MoveToZone.MkMoveToZone
               (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False))
               Zone.Battlefield
-              championRiders {EntryRiders.under = EntryController.Owner}
+              championRiders {EntryRiders.under = EntryController.Stated Nothing}
               Nothing
               Nothing
               LibraryPlacement.defaultValue
