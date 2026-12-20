@@ -77,8 +77,12 @@ import qualified Parun.Types.RestrictedAction as RestrictedAction
 -- of its own -- CR 903.3's designation sits on the OWNER (Parun.Types.Player), so
 -- it survives the object, but Game.componentsOf needs the object to find the
 -- card, which is why the answer is frozen here.
-damageEvent :: GameState.GameState -> DamageKind.DamageKind -> ObjectId.ObjectId -> Recipient.Recipient -> Natural.Type.Natural -> DamageEvent.DamageEvent
-damageEvent gs kind source target amount =
+--
+-- `cause` is CR 609.1's spell or ability whose effect deals the damage, the
+-- object resolving; Nothing for damage no effect deals (CR 510's combat
+-- damage) or one a replacement adds.
+damageEvent :: GameState.GameState -> DamageKind.DamageKind -> Maybe ObjectId.ObjectId -> ObjectId.ObjectId -> Recipient.Recipient -> Natural.Type.Natural -> DamageEvent.DamageEvent
+damageEvent gs kind cause source target amount =
   let -- One projection for the keyword and creature-type riders.
       characteristics = Projection.projectWithLastKnown Map.empty source gs
       -- CR 608.2h once for the two riders that ask it: rule 702.15b's payee and
@@ -105,7 +109,7 @@ damageEvent gs kind source target amount =
             DamageEvent.dealtByColors = PC.colors characteristics,
             DamageEvent.dealtByNames = PC.names characteristics,
             DamageEvent.dealtFromZone = Game.zoneOf source gs,
-            DamageEvent.dealtByTargets = Projection.targetSlotsOfStackObject gs source,
+            DamageEvent.dealtByTargets = foldMap (Projection.targetSlotsOfStackObject gs) cause,
             -- The batch's to stamp, with the excess.
             DamageEvent.recipientCardTypes = Set.empty,
             DamageEvent.recipientController = Nothing,
@@ -242,7 +246,7 @@ alsoDealt :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate ->
 alsoDealt gs candidate de = case ReplacementCandidate.effect candidate of
   ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.AlsoToSourceController _ _) -> do
     target <- Replacement.redirectDestination gs candidate de (RedirectDestination.ControllerOf DamageDirection.DealtBy)
-    pure (damageEvent gs DamageKind.Noncombat (ReplacementCandidate.source candidate) target (DamageEvent.amount de))
+    pure (damageEvent gs DamageKind.Noncombat Nothing (ReplacementCandidate.source candidate) target (DamageEvent.amount de))
   _ -> Nothing
 
 -- The damage event a rewrite moved onto a different recipient, read off the
@@ -294,7 +298,8 @@ asDealt :: GameState.GameState -> GameState.GameState -> DamageEvent.DamageEvent
 asDealt before after de =
   let faceDown gs = maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject (DamageEvent.source de) gs)
    in if faceDown before && not (faceDown after)
-        then damageEvent after (DamageEvent.kind de) (DamageEvent.source de) (DamageEvent.target de) (DamageEvent.amount de)
+        -- The cause's targets are no rider of the source, and are kept.
+        then (damageEvent after (DamageEvent.kind de) Nothing (DamageEvent.source de) (DamageEvent.target de) (DamageEvent.amount de)) {DamageEvent.dealtByTargets = DamageEvent.dealtByTargets de}
         else de
 
 -- Which threads settle this round. A row that adds damage or moves it (CR

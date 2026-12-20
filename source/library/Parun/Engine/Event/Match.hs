@@ -1362,8 +1362,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
       -- that same sample. Scenario
       -- taii-wakeen-draws-for-damage-equal-to-toughness-not-less-or-more.
       --
-      -- IsTarget in the qualifier asks whether the source aimed at it as it dealt
-      -- the damage (Filter.dealtTargetsContext), Imodane, the Pyrohammer's "deals
+      -- IsTarget in the qualifier asks whether the spell or ability dealing the
+      -- damage aimed at it (Filter.dealtTargetsContext), Imodane, the Pyrohammer's "deals
       -- damage to that creature"; the same scenario proves it.
       damagedIs ev recipient =
         let amount = DamageEvent.amount ev; target = DamageEvent.target ev
