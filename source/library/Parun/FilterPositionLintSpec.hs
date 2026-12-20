@@ -3146,6 +3146,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Cabal Shrine", 1), -- its discard count's Count filter
         ("Nantuko Shrine", 1), -- its token count's Count filter
         ("Cephalid Shrine", 1), -- its pay gate's X
+        ("Invoke Prejudice", 1), -- its cast trigger's spell filter, negated, Color at AnyPermanent
         ("Haunting Echoes", 1), -- its search's filter
         ("Summoner's Bond", 1), -- its search's filter, against its trigger's spell
         ("Doubling Chant", 1), -- its search's filter, against its loop's member

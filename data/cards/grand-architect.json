@@ -73,6 +73,12 @@
                     "type": "And",
                     "value": [
                       {
+                        "type": "Not",
+                        "value": {
+                          "type": "IsTapped"
+                        }
+                      },
+                      {
                         "type": "HasColor",
                         "value": "Blue"
                       },
@@ -85,12 +91,6 @@
                         "value": {
                           "holder": "Controller",
                           "relation": "You"
-                        }
-                      },
-                      {
-                        "type": "Not",
-                        "value": {
-                          "type": "IsTapped"
                         }
                       }
                     ]
