@@ -8,6 +8,7 @@ module Parun.Engine.Resolve where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -110,6 +111,7 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerSource as TriggerSource
@@ -1238,7 +1240,47 @@ gateHolds controller resolving source chosen bindings clause = case Clause.condi
   Nothing -> pure True
   Just condition -> do
     gs <- State.get
-    pure (Condition.holds (Projection.viewWithLastKnownAnywhere gs) (Slots.effectContext gs resolving controller source chosen bindings) gs source condition)
+    -- CR 701.8a: Filter.WouldDestroy's read, filled here alone: a clause's if is
+    -- the one position Parun.FilterPositionLintSpec admits the atom in.
+    let context = (Slots.effectContext gs resolving controller source chosen bindings) {Filter.wouldDestroy = fmap (Projection.viewsOf gs) . wouldDestroyOf gs}
+    pure (Condition.holds (Projection.viewWithLastKnownAnywhere gs) context gs source condition)
+
+-- CR 701.8a / 608.2b: the permanents the spell `oid` would destroy if it
+-- resolved now, for Filter.WouldDestroy. Equinox's rulings bound it: what
+-- resolving "right then" would destroy (2013-09-20), and nothing a choice, a
+-- random pick, an indirect effect or a game rule would (2008-10-01,
+-- 2004-10-04). So a spell CR 608.2b would remove destroys nothing (kept
+-- because the CR states it: no test observes it); only a
+-- clause with no "may", "or", payment or "if you do" counts, its printed "if"
+-- asked now; and only a top-level destroy (Slots.destroyedRef) whose reference
+-- needs no choice (Slots.namesWithoutChoice), against the targets still legal.
+--
+-- Unprinted: an activated or triggered ability as the candidate answers
+-- nothing. Scryfall o:"would destroy", 2026-12-20, finds Equinox alone, whose
+-- target is a spell.
+wouldDestroyOf :: GameState.GameState -> ObjectId.ObjectId -> [ObjectId.ObjectId]
+wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf oid gs) of
+  (Just obj, Just face)
+    | Object.zone obj == Zone.Stack && Slots.resolvingKind oid gs == StackObjectKind.Spell && not (targetsAllIllegal oid gs) ->
+        let bindings = Object.bindings obj
+            controller = spellController obj oid gs
+            slots = Slots.targetSlotsOf obj oid gs face
+            modeOwnedSlots = Map.union (Modal.modesTargetSlots (Binding.modesOf bindings) (Face.spell face)) (Game.splicedTargetSlots obj gs)
+            legalSlot slot recipients = case Map.lookup slot slots of
+              Nothing -> recipients
+              Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind oid gs) Nothing (Just controller) bindings (Game.acquisitionOf oid gs) oid targetSlot recipients gs
+            legal = Map.mapWithKey legalSlot (Binding.targetsOf bindings)
+            unconditional clause = case Clause.optionality clause of
+              Optionality.Mandatory -> Maybe.isNothing (Clause.orElse clause) && Maybe.isNothing (Clause.payGate clause) && Maybe.isNothing (Clause.ifTaken clause)
+              Optionality.Optional _ _ -> False
+            destroys (mi, mode) clause =
+              let legalHere = Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) legal
+                  gated = all (Condition.holds (Projection.viewWithLastKnownAnywhere gs) (Slots.effectContext gs oid controller oid legalHere bindings) gs oid) (Clause.condition clause)
+               in if unconditional clause && gated
+                    then concatMap (Slots.objectRefObjects legalHere oid controller oid gs) (filter Slots.namesWithoutChoice (Maybe.mapMaybe Slots.destroyedRef (Foldable.toList (Clause.effects clause))))
+                    else []
+         in filter (\x -> Set.member x (GameState.battlefield gs)) (ListUtils.nubOrd (concatMap (\m -> concatMap (destroys m) (Mode.clauses (snd m))) (modesOf oid gs)))
+  _ -> []
 
 -- CR 608.2d: which branch of an either-or clause pair happens -- Twiddle's "you
 -- may tap or untap target artifact, creature, or land", or Shifting Ceratops's

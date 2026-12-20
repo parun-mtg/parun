@@ -688,6 +688,7 @@ filterChildren children predicate = case predicate of
   Filter.TargetsOnlyOne f -> fmap Filter.TargetsOnlyOne (nest children f)
   Filter.HasSingleTarget -> pure predicate
   Filter.TargetsMatching f -> fmap Filter.TargetsMatching (nest children f)
+  Filter.WouldDestroy f -> fmap Filter.WouldDestroy (nest children f)
   Filter.TargetsPlayer _ -> pure predicate
   -- MANY: the whole bound set, so a group is every one of its members.
   Filter.IsBound name -> fmap Filter.IsBound (slot children SlotArity.Many name)
