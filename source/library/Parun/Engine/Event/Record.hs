@@ -141,8 +141,18 @@ fileBoardOn field board gs =
 -- and Khârn the Betrayer scenario proves it.
 sampleControl :: Game.Type.Game Bool
 sampleControl = do
-  gs <- State.get
-  let grants = Projection.controlGrants gs
+  current <- State.get
+  let -- CR 101.2: who this board bars from gaining control of each permanent,
+      -- which this sample and the next projection's layer 2 are held to
+      -- (Snapshots.controlBarred). Stored before sampling, so a hold that
+      -- lapsed on this board (Guardian Beast tapping) changes control on this
+      -- sample and not the next, as CR 603.2 asks. Kept because the CR states
+      -- it: no path observes the later sample, since another sample precedes
+      -- every priority (data/scenarios's Guardian Beast and Zidane scenario
+      -- stays green without it).
+      barred = ObjectRestriction.barredGainers (Set.toList (GameState.battlefield current)) current
+      gs = current {GameState.snapshots = (GameState.snapshots current) {Snapshots.controlBarred = barred}}
+      grants = Projection.controlGrants gs
       sampled =
         Map.fromList $ do
           oid <- Set.toList (GameState.battlefield gs)
@@ -161,10 +171,7 @@ sampleControl = do
         Just obj -> Map.insert oid obj {Object.controlClock = Map.insert who ControlClock.Gained (Object.controlClock obj)} objs
         Nothing -> objs
       board = gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAfterEvent = Map.empty, Snapshots.boardBeforeEvent = Map.empty, Snapshots.boardAtControlSample = Nothing}}
-      -- CR 101.2: who this board bars from gaining control of each permanent,
-      -- which the next projection's layer 2 is held to (Snapshots.controlBarred).
-      barred = ObjectRestriction.barredGainers (Set.toList (GameState.battlefield gs)) gs
-  State.put gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.controlSample = sampled, Snapshots.boardAtControlSample = Just board, Snapshots.controlBarred = barred}, GameState.objects = foldr gain (GameState.objects gs) arrivals}
+  State.put gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.controlSample = sampled, Snapshots.boardAtControlSample = Just board}, GameState.objects = foldr gain (GameState.objects gs) arrivals}
   -- CR 603.2's simultaneity: two permanents whose control reverted in the same CR
   -- 514.2 sweep changed hands at the same moment, so the batch is one event group.
   -- CR 603.10d: the batch looks back to the board the previous sample read.
