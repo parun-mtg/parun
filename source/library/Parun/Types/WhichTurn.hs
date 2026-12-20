@@ -4,7 +4,8 @@ module Parun.Types.WhichTurn where
 
 -- | CR 500.1 / 608.2i: which turn's history a tally reads -- the turn in progress, the
 -- one before it, whoever's it was ("last turn", Feast on the Fallen), every turn
--- since the perspective's own last one, or the whole game.
+-- since the perspective's own last one, the tallied player's own last turn, or
+-- the whole game.
 data WhichTurn
   = -- | The turn in progress, TurnRegisters.events.
     ThisTurn
@@ -22,6 +23,14 @@ data WhichTurn
     -- reading this window; Parun.EffectLintSpec's "no card writes a tally
     -- window nothing prints" keeps it out of card data.
     SinceOwnLastTurn
+  | -- | CR 500.1 / 608.2i: the most recent finished turn of the player the tally
+    -- is read for, a fold over players' member (Filter.windowPlayer) --
+    -- Arboria's "that player ... during their last turn".
+    --
+    -- Unprinted: a life, damage, discard or times-happened tally reading this
+    -- window; Parun.EffectLintSpec's "no card writes a tally window nothing
+    -- prints" keeps it out of card data.
+    TheirLastTurn
   | -- | CR 608.2i: every turn of this game, the live one included -- Yidaro,
     -- Wandering Monster's "this game".
     --

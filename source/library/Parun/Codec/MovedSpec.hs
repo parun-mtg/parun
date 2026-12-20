@@ -42,7 +42,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.causedBy = Nothing,
             Moved.destroyed = False,
             Moved.arrived = Nothing,
-            Moved.whileActivating = []
+            Moved.whileActivating = [],
+            Moved.putBy = Nothing
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Battlefield\",\"to\":\"Graveyard\"},\"characteristics\":"
@@ -66,7 +67,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.causedBy = Nothing,
             Moved.destroyed = False,
             Moved.arrived = Nothing,
-            Moved.whileActivating = []
+            Moved.whileActivating = [],
+            Moved.putBy = Nothing
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Battlefield\",\"to\":\"Graveyard\"},\"characteristics\":"
@@ -90,7 +92,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.causedBy = Nothing,
             Moved.destroyed = False,
             Moved.arrived = Nothing,
-            Moved.whileActivating = []
+            Moved.whileActivating = [],
+            Moved.putBy = Nothing
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Exile\",\"to\":\"Battlefield\"},\"characteristics\":"
@@ -114,7 +117,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.causedBy = Nothing,
             Moved.destroyed = False,
             Moved.arrived = Nothing,
-            Moved.whileActivating = []
+            Moved.whileActivating = [],
+            Moved.putBy = Nothing
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Stack\",\"to\":\"Graveyard\"},\"characteristics\":"
@@ -138,7 +142,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.causedBy = Nothing,
             Moved.destroyed = False,
             Moved.arrived = Nothing,
-            Moved.whileActivating = []
+            Moved.whileActivating = [],
+            Moved.putBy = Nothing
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Hand\",\"to\":\"Library\"},\"characteristics\":"
@@ -162,7 +167,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.causedBy = Nothing,
             Moved.destroyed = False,
             Moved.arrived = Nothing,
-            Moved.whileActivating = []
+            Moved.whileActivating = [],
+            Moved.putBy = Nothing
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Library\",\"to\":\"Battlefield\"},\"characteristics\":"
@@ -186,7 +192,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.causedBy = Just (Cause.MkCause (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) (Just KeywordFamily.Champion) Nothing),
             Moved.destroyed = False,
             Moved.arrived = Nothing,
-            Moved.whileActivating = []
+            Moved.whileActivating = [],
+            Moved.putBy = Nothing
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Battlefield\",\"to\":\"Graveyard\"},\"characteristics\":"
@@ -220,7 +227,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
                     ObjectSnapshot.home = Zone.Battlefield,
                     ObjectSnapshot.lapsedGrants = Set.empty
                   },
-            Moved.whileActivating = []
+            Moved.whileActivating = [],
+            Moved.putBy = Nothing
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Hand\",\"to\":\"Battlefield\"},\"characteristics\":"
@@ -238,6 +246,17 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Battlefield\",\"to\":\"Graveyard\"},\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"otherArrivals\":[],\"destroyed\":true}"
+      )
+  -- CR 110.2a's player putting it onto the battlefield, the defaulted key's one
+  -- shape: Arboria's look-back reads it.
+  Spec.it s "MkMoved, CR 110.2a's player who put it onto the battlefield" $
+    Common.assertCodec
+      s
+      Moved.codec
+      ((Moved.moved (ZoneChange.MkZoneChange (ObjectId.MkObjectId 1) (ObjectId.MkObjectId 2) Zone.Hand Zone.Battlefield) ProjectedCharacteristicsSpec.testCharacteristics) {Moved.putBy = Just (PlayerId.MkPlayerId 1)})
+      ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Hand\",\"to\":\"Battlefield\"},\"characteristics\":"
+          <> ProjectedCharacteristicsSpec.testCharacteristicsJson
+          <> ",\"otherArrivals\":[],\"putBy\":1}"
       )
   -- CR 602.2's activation under way, the one shape the defaulted key appears
   -- in: Market Gnome exiled to pay a craft cost.

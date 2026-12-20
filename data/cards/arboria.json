@@ -1,0 +1,132 @@
+{
+  "faces": [
+    {
+      "combatRestrictions": [
+        {
+          "type": "CantAttackPlayer",
+          "value": {
+            "affected": {
+              "type": "Matching",
+              "value": {
+                "type": "HasCardType",
+                "value": "Creature"
+              }
+            },
+            "defenders": {
+              "type": "AnyPlayer"
+            },
+            "kinds": [
+              "OfPlayer"
+            ],
+            "unless": {
+              "type": "Compares",
+              "value": {
+                "comparison": "AtLeast",
+                "measured": {
+                  "type": "Count",
+                  "value": {
+                    "aggregation": {
+                      "type": "Total",
+                      "value": {
+                        "type": "Plus",
+                        "value": {
+                          "left": {
+                            "type": "SpellsCast",
+                            "value": {
+                              "player": {
+                                "type": "Candidate"
+                              },
+                              "turn": "TheirLastTurn"
+                            }
+                          },
+                          "right": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "IsToken"
+                                    }
+                                  },
+                                  {
+                                    "type": "HeldByRecipient",
+                                    "value": "Putter"
+                                  }
+                                ]
+                              },
+                              "scope": {
+                                "type": "InHistory",
+                                "value": {
+                                  "type": "CardArrivedIn",
+                                  "value": {
+                                    "to": "Battlefield",
+                                    "turn": "TheirLastTurn"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "filter": {
+                      "type": "IsPlayerInRole",
+                      "value": "Defending"
+                    },
+                    "scope": {
+                      "type": "OverPlayers",
+                      "value": {
+                        "type": "Relative",
+                        "value": "AnyPlayer"
+                      }
+                    }
+                  }
+                },
+                "threshold": {
+                  "type": "Literal",
+                  "value": 1
+                }
+              }
+            }
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Arboria",
+      "oracleText": "Creatures can't attack a player unless that player cast a spell or put a nontoken permanent onto the battlefield during their last turn.",
+      "typeLine": {
+        "supertypes": [
+          "World"
+        ],
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

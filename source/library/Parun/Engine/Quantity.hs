@@ -199,7 +199,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
       -- the reader under both this fold and the Filter.DealtDamageThisTurn atom
       -- a player candidate answers, so they cannot come apart; see it for CR
       -- 120.3a's recipient and for CR 120.8's zero.
-      wasDealtDamage which kind by = Game.wasDealtDamage which (Filter.perspective context) kind by gs
+      wasDealtDamage which kind by = Game.wasDealtDamage which (Filter.windowPlayer which context) kind by gs
       -- CR 102.1's reference, resolved by Count.playersFor for every arm but the
       -- fold's own candidate. That one is answered HERE because this is where the
       -- candidate is: Count.evaluate's Scope.OverPlayers arm hands each candidate
@@ -1109,7 +1109,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- An EMPTY log answers 0 rather than Nothing, as Tallied's does.
         -- What is unanswered is only the reference.
         Quantity.LifeChanged tally -> case historyPlayersOf (LifeTally.player tally) of
-          Just pids -> Just (toInteger (Game.lifeChangedAmong (LifeTally.direction tally) (Game.turnLog (LifeTally.turn tally) (Filter.perspective context) gs) (\x -> elem x pids)))
+          Just pids -> Just (toInteger (Game.lifeChangedAmong (LifeTally.direction tally) (Game.turnLog (LifeTally.turn tally) (Filter.windowPlayer (LifeTally.turn tally) context) gs) (\x -> elem x pids)))
           Nothing -> Nothing
         -- CR 120.1 / 608.2i: how many of the players this reference names were dealt
         -- damage during the turn the tally names. LifeChanged's arm in footing -- a
@@ -1159,7 +1159,8 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           Nothing -> Nothing
           Just pids -> Just (toInteger (sum (fmap (Game.damageDealtToPlayerThisTurn (DealtDamage.kind tally) (DealtDamage.by tally) gs) pids)))
         -- CR 601.2i / 608.2i: how many spells that player cast during the turn the
-        -- tally names, folded off that turn's log (Game.turnLog). LifeTotal's arm in
+        -- tally names, folded off that turn's log (Game.turnLog), TheirLastTurn
+        -- read as each tallied player's own. LifeTotal's arm in
         -- ARITY -- one player's tally, so a reference naming several answers "whose?"
         -- rather than a sum.
         --
@@ -1169,6 +1170,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- two or more spells last turn" and Ertai's Scorn's "an opponent cast two or
         -- more spells this turn" the same maximum compared to 2. Summing the seats
         -- would answer those wrongly when two players cast one spell each.
+        -- Arboria's sums one seat, the defending player, so its Total is theirs.
         --
         -- An ABSENT entry answers 0 rather than Nothing, as Tallied's
         -- empty log does: nobody having cast is an answered question. What is
@@ -1177,16 +1179,16 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- The history roster, LifeChanged's: a spell cast by a player who has since
         -- left the game was still cast (CR 800.4i).
         Quantity.SpellsCast tally -> case yoursOf historyPlayersOf (SpellTally.player tally) of
-          Just pids -> Just (toInteger (sum (fmap (\pid -> Map.findWithDefault 0 pid (Game.castsPerPlayer (Game.turnLog (SpellTally.turn tally) (Filter.perspective context) gs))) pids)))
+          Just pids -> Just (toInteger (sum (fmap (\pid -> Map.findWithDefault 0 pid (Game.castsPerPlayer (Game.turnLog (SpellTally.turn tally) (Filter.windowPlayer (SpellTally.turn tally) context {Filter.recipient = Just pid}) gs))) pids)))
           _ -> Nothing
         -- CR 701.26a's taps, CR 508.1a's declarations, CR 702.140d's mutations and
         -- CR 701.19a's regenerations counted off the log of the turns named (Game.turnLog), WasBlockedThisTurn's
         -- look-back. Keyed by id, so CR 400.7's new object starts again at 0, and a
         -- merged permanent, the object it was (CR 731.2c), keeps its count.
-        Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.BecameTapped which) -> fmap (Game.timesIn (Game.turnLog which (Filter.perspective context) gs) Game.tappedOf) mOid
-        Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Attacked which) -> fmap (Game.timesIn (Game.turnLog which (Filter.perspective context) gs) Game.declaredAttackerOf) mOid
-        Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Mutated which) -> fmap (Game.timesIn (Game.turnLog which (Filter.perspective context) gs) Game.mutatedOf) mOid
-        Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Regenerated which) -> fmap (Game.timesIn (Game.turnLog which (Filter.perspective context) gs) Game.regeneratedOf) mOid
+        Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.BecameTapped which) -> fmap (Game.timesIn (Game.turnLog which (Filter.windowPlayer which context) gs) Game.tappedOf) mOid
+        Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Attacked which) -> fmap (Game.timesIn (Game.turnLog which (Filter.windowPlayer which context) gs) Game.declaredAttackerOf) mOid
+        Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Mutated which) -> fmap (Game.timesIn (Game.turnLog which (Filter.windowPlayer which context) gs) Game.mutatedOf) mOid
+        Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Regenerated which) -> fmap (Game.timesIn (Game.turnLog which (Filter.windowPlayer which context) gs) Game.regeneratedOf) mOid
         -- CR 608.2n / 608.2i: how many times the ability this evaluation is aimed at
         -- has resolved during the turns named, activated or triggered, folded off
         -- their log (Game.turnLog).
@@ -1233,7 +1235,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           obj <- Foldable.asum [Game.lookupObject oid gs, Map.lookup oid (Snapshots.stackArchive (GameState.snapshots gs))]
           pure . toInteger $ case act of
             AbilityAct.Resolved ->
-              length (filter (== Object.source obj) (Maybe.mapMaybe (Game.abilityResolved . LoggedEvent.event) (Foldable.toList (Game.turnLog which (Filter.perspective context) gs))))
+              length (filter (== Object.source obj) (Maybe.mapMaybe (Game.abilityResolved . LoggedEvent.event) (Foldable.toList (Game.turnLog which (Filter.windowPlayer which context) gs))))
             AbilityAct.Activated -> case Object.source obj of
               Source.OfAbility activated ->
                 let this past =
@@ -2234,10 +2236,10 @@ controlGainedThisTurn gs pid oid current =
 -- names the zone (CR 305.1).
 tallied :: Count.ViewOf -> Filter.Context -> TurnTally.TurnTally -> PlayerId.PlayerId -> GameState.GameState -> Integer
 tallied viewOf context tally pid gs =
-  let perspective = Filter.perspective context
+  let windowOf which = Filter.windowPlayer which context {Filter.recipient = Just pid}
    in case tally of
         TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way f which) ->
-          let events = fmap LoggedEvent.event (Foldable.toList (Game.turnLog which perspective gs))
+          let events = fmap LoggedEvent.event (Foldable.toList (Game.turnLog which (windowOf which) gs))
               leftHand =
                 Map.fromList
                   ( do
@@ -2249,7 +2251,7 @@ tallied viewOf context tally pid gs =
                   && Game.discardAdmits way discarded
                   && maybe False (\view -> Filter.matches context view f) (Map.lookup (Discarded.card discarded) leftHand >>= Count.snapshotView viewOf context gs (EventShape.MovedFrom Zone.Hand))
            in toInteger (length (filter admits (Maybe.mapMaybe Game.discardOf events)))
-        TurnTally.CardsDrawn which -> toInteger (Game.drawsDuring which perspective pid gs)
+        TurnTally.CardsDrawn which -> toInteger (Game.drawsDuring which (windowOf which) pid gs)
         TurnTally.ActionsDone acts -> toInteger (Game.actionsDoneThisTurn acts gs pid)
         TurnTally.DilemmasFaced -> toInteger (Game.doneThisTurn Game.dilemmaFacer gs pid)
         TurnTally.CrimesCommitted -> toInteger (Game.doneThisTurn Game.criminal gs pid)

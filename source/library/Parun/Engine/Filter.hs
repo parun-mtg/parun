@@ -131,6 +131,7 @@ import qualified Parun.Types.Ties as Ties
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.WhichCounters as WhichCounters
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
 -- The characteristics a Filter atom consults. Supplied by the projection on the
@@ -285,8 +286,9 @@ data View = MkView
     -- anything not in exile.
     exiledBy :: Maybe PlayerId.PlayerId,
     -- CR 110.2a: who is putting the candidate onto the battlefield, what
-    -- Holder.Putter reads, off Scratch.enteringPutters. Nothing outside the
-    -- candidate's own entry loop.
+    -- Holder.Putter reads, off Scratch.enteringPutters, or who put it there,
+    -- off its arrival's Moved.putBy (Parun.Engine.Count.snapshotView).
+    -- Nothing outside the candidate's own entry loop and an arrival look-back.
     putter :: Maybe PlayerId.PlayerId,
     -- CR 115.1: what the candidate TARGETS, for a spell or ability on the stack
     -- -- the recipients CR 601.2c (602.2b, 603.3d) chose, read live off the
@@ -3944,6 +3946,18 @@ matches context view predicate = case predicate of
   Filter.Or fs -> any (matches context view) fs
   Filter.Not f -> not (matches context view f)
   Filter.Unwritten f -> matches context view f
+
+-- | CR 608.2i: the player a turn window relative to a player is relative to
+-- (Parun.Engine.Game.turnLog): the perspective for SinceOwnLastTurn's "your",
+-- the fold member a quantity is read for (`recipient`) for TheirLastTurn's
+-- "their", and nobody for a window relative to no player.
+windowPlayer :: WhichTurn.WhichTurn -> Context -> Maybe PlayerId.PlayerId
+windowPlayer which context = case which of
+  WhichTurn.ThisTurn -> Nothing
+  WhichTurn.LastTurn -> Nothing
+  WhichTurn.SinceOwnLastTurn -> perspective context
+  WhichTurn.TheirLastTurn -> recipient context
+  WhichTurn.ThisGame -> Nothing
 
 -- | The players the Context hands a role: its active players (CR 102.1 / 805.4a)
 -- or its defending players (CR 506.2 / 508.5). The one reading

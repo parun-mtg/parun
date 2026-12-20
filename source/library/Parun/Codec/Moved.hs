@@ -8,6 +8,7 @@ import qualified Parun.Codec.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Codec.Cause as Cause
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.ObjectSnapshot as ObjectSnapshot
+import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Codec.ZoneChange as ZoneChange
 import qualified Parun.JsonCodec.Codec as Codec
@@ -44,6 +45,8 @@ codec = Fields.object $ do
   -- Defaulted for the same reason: only a move made while an ability is
   -- being activated sets it.
   whileActivating <- Fields.defaulted "whileActivating" [] (Common.list AbilityWasActivated.codec) Moved.whileActivating
+  -- Defaulted for the same reason: only a move onto the battlefield sets it.
+  putBy <- Fields.defaulted "putBy" Nothing (Common.maybe PlayerId.codec) Moved.putBy
   pure
     Moved.MkMoved
       { Moved.change = change,
@@ -56,5 +59,6 @@ codec = Fields.object $ do
         Moved.causedBy = causedBy,
         Moved.destroyed = destroyed,
         Moved.arrived = arrived,
-        Moved.whileActivating = whileActivating
+        Moved.whileActivating = whileActivating,
+        Moved.putBy = putBy
       }

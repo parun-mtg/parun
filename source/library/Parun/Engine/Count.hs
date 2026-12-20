@@ -200,7 +200,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
                 EventShape.SpellCast CastWindow.OtherThanEvaluated -> List.filter (not . isEvaluatedCast) thisTurn
                 EventShape.SpellCast CastWindow.ThisGame -> fmap GameEvent.SpellCast (Foldable.toList (Game.castsThisGame gs))
                 EventShape.AttackerDeclared AttackWindow.ThisCombat -> fmap GameEvent.AttackerDeclared (declaredThisCombat gs)
-                EventShape.CardArrivedIn arrival -> fmap LoggedEvent.event (Foldable.toList (Game.turnLog (CardArrivedIn.turn arrival) (Filter.perspective context) gs))
+                EventShape.CardArrivedIn arrival -> fmap LoggedEvent.event (Foldable.toList (Game.turnLog (CardArrivedIn.turn arrival) (Filter.windowPlayer (CardArrivedIn.turn arrival) context) gs))
                 _ -> thisTurn
               thisTurn = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
               -- CR 400.7d: the spell that became the evaluated permanent is its
@@ -1000,7 +1000,7 @@ castViewsThisTurn viewOf context gs =
 -- count's own, which a damage recipient is judged in (CR 109.5's "you").
 snapshotView :: ViewOf -> Filter.Context -> GameState.GameState -> EventShape.EventShape Keyword.Type.Keyword -> GameEvent.GameEvent -> Maybe Filter.View
 snapshotView viewOf context gs shape event = case event of
-  GameEvent.Moved (Moved.MkMoved zc snapshot _ _ _ _ seenArriving causer destroyed arrivedAs _) -> case shape of
+  GameEvent.Moved (Moved.MkMoved zc snapshot _ _ _ _ seenArriving causer destroyed arrivedAs _ putter) -> case shape of
     EventShape.MovedBetween (MovedBetween.MkMovedBetween from to) ->
       if ZoneChange.from zc == from && ZoneChange.to zc == to then Just (departedView viewOf gs zc snapshot) else Nothing
     -- CR 603.6c: to another zone, so Event.recordMintedArrival's same-zone
@@ -1026,13 +1026,14 @@ snapshotView viewOf context gs shape event = case event of
     --
     -- Face down as it entered, too, which CR 400.2 makes the one way onto the
     -- battlefield nobody sees: one since turned face up still entered face
-    -- down, and one since turned face down did not (Oblivious Bookworm).
+    -- down, and one since turned face down did not (Oblivious Bookworm). And
+    -- put there by the player the event names (Holder.Putter).
     EventShape.CardArrivedIn arrival ->
       if arrivalMatches arrival zc
         then
           let current = Maybe.fromMaybe (departedView viewOf gs zc snapshot) (orLastKnown viewOf gs (ZoneChange.object zc))
               entered = maybe (asArrived gs (ZoneChange.object zc) current) (\arrived -> asSnapshotted gs arrived current) arrivedAs
-           in Just entered {Filter.faceDown = ZoneChange.to zc == Zone.Battlefield && not seenArriving}
+           in Just entered {Filter.faceDown = ZoneChange.to zc == Zone.Battlefield && not seenArriving, Filter.putter = putter}
         else Nothing
     EventShape.SpellCast _ -> Nothing
     EventShape.AttackerDeclared _ -> Nothing
@@ -1390,9 +1391,11 @@ snapshotView viewOf context gs shape event = case event of
     -- half.
     EventShape.CardArrivedIn arrival ->
       if arrivalMatches arrival zc
-        then case orLastKnown viewOf gs (ZoneChange.object zc) of
-          Just view -> Just view
-          Nothing -> fmap (lastKnownView viewOf (ZoneChange.departed zc) gs) (Map.lookup (ZoneChange.departed zc) (Snapshots.lastKnown (GameState.snapshots gs)))
+        then
+          let viewed = case orLastKnown viewOf gs (ZoneChange.object zc) of
+                Just view -> Just view
+                Nothing -> fmap (lastKnownView viewOf (ZoneChange.departed zc) gs) (Map.lookup (ZoneChange.departed zc) (Snapshots.lastKnown (GameState.snapshots gs)))
+           in fmap (\view -> view {Filter.putter = Game.putterOf (ZoneChange.object zc) gs}) viewed
         else Nothing
     EventShape.MovedBetween {} -> Nothing
     EventShape.MovedFrom {} -> Nothing

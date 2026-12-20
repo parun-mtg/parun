@@ -3947,8 +3947,10 @@ castsPerPlayer events =
 -- last one (ownLastTurn), then the live log; the whole game before their first
 -- turn has ended
 -- (docs/decisions/what-since-your-last-turn-ended-spans-before-your-first-turn.md),
--- and none for a reading no perspective frames. ThisGame is every past turn's
--- log, then the live one.
+-- and none for a reading no perspective frames. TheirLastTurn is the named
+-- player's own last turn (lastTurnOf), none for a reading naming nobody.
+-- ThisGame is every past turn's log, then the live one. `perspective` is the
+-- player a relative window names (Filter.windowPlayer).
 turnLog :: WhichTurn.WhichTurn -> Maybe PlayerId.PlayerId -> GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
 turnLog which perspective gs =
   let past = History.pastTurns (GameState.history gs)
@@ -3961,7 +3963,18 @@ turnLog which perspective gs =
         WhichTurn.SinceOwnLastTurn -> case perspective of
           Just you -> foldMap PastTurn.events (Seq.drop (maybe 0 (+ 1) (ownLastTurn you gs)) past) <> live
           Nothing -> Seq.empty
+        WhichTurn.TheirLastTurn -> maybe Seq.empty PastTurn.events (perspective >>= \them -> lastTurnOf them gs)
         WhichTurn.ThisGame -> foldMap PastTurn.events past <> live
+
+-- CR 500.1: this player's own most recent finished turn (ownLastTurn), none
+-- before it has ended or once a departed player's next turn would have begun
+-- (CR 800.4i, History.expiredLastTurns).
+lastTurnOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe PastTurn.PastTurn
+lastTurnOf pid gs =
+  let history = GameState.history gs
+   in if Set.member pid (History.expiredLastTurns history)
+        then Nothing
+        else fmap (Seq.index (History.pastTurns history)) (ownLastTurn pid gs)
 
 -- | CR 121.1: how many cards the player drew during the turn named, turnLog's
 -- turns: the live one off Turn.drawsThisTurn, a finished one off its
@@ -3984,6 +3997,7 @@ drawsDuring which perspective pid gs =
         WhichTurn.SinceOwnLastTurn -> case perspective of
           Just you -> sum (fmap drawn (Seq.drop (maybe 0 (+ 1) (ownLastTurn you gs)) past)) + live
           Nothing -> 0
+        WhichTurn.TheirLastTurn -> maybe 0 drawn (perspective >>= \them -> lastTurnOf them gs)
         WhichTurn.ThisGame -> sum (fmap drawn past) + live
 
 -- CR 102.1 / 805.4: the player's own most recent finished turn, as its index
@@ -4475,6 +4489,15 @@ arrivalsOf which oid gs =
         _ -> []
    in concatMap (arrivedFrom . LoggedEvent.event) (turnLog which Nothing gs)
 
+-- CR 110.2a / 713.8e: who put this arrival onto the battlefield, off the move
+-- announcing it (Moved.arrivals), a melded permanent's later cards included.
+putterOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
+putterOf oid gs =
+  let putter event = case event of
+        GameEvent.Moved m | elem oid (Moved.arrivals m) -> Moved.putBy m
+        _ -> Nothing
+   in Foldable.asum (fmap (putter . LoggedEvent.event) (Foldable.toList (turnLog WhichTurn.ThisGame Nothing gs)))
+
 -- CR 400.7: arrivalsOf read from the other end, each logged arrival keyed to
 -- the id it departed as, over turnLog's span.
 departures :: WhichTurn.WhichTurn -> GameState.GameState -> Map.Map ObjectId.ObjectId ObjectId.ObjectId
@@ -4540,7 +4563,7 @@ hostAsLastExisted bearer gs = do
 -- classified once rather than in each of them.
 movedChange :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
 movedChange event = case event of
-  GameEvent.Moved (Moved.MkMoved change _ _ _ _ _ _ _ _ _ _) -> Just change
+  GameEvent.Moved (Moved.MkMoved change _ _ _ _ _ _ _ _ _ _ _) -> Just change
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.SpellCast {} -> Nothing
@@ -5185,9 +5208,7 @@ attacksInOwnLastTurn :: GameState.GameState -> PlayerId.PlayerId -> Seq.Seq Atta
 attacksInOwnLastTurn gs = attacksInLog . declarationWindow gs AttackedDuring.TheirLastTurn
 
 -- CR 508.1a / 509.1a: the log a window relative to this player spans.
--- TheirLastTurn is their own most recent turn's (ownLastTurn), empty before it
--- has ended or once a departed player's next turn would have begun (CR 800.4i,
--- History.expiredLastTurns).
+-- TheirLastTurn is their own most recent turn's (lastTurnOf).
 --
 -- Unprinted: PlayerScope.AttackedYou since an upkeep, and
 -- Quantity.DeclaredDuring this turn or over no parts;
@@ -5195,11 +5216,7 @@ attacksInOwnLastTurn gs = attacksInLog . declarationWindow gs AttackedDuring.The
 -- prints" keeps them out of card data.
 declarationWindow :: GameState.GameState -> AttackedDuring.AttackedDuring -> PlayerId.PlayerId -> Seq.Seq LoggedEvent.LoggedEvent
 declarationWindow gs during pid = case during of
-  AttackedDuring.TheirLastTurn ->
-    let history = GameState.history gs
-     in if Set.member pid (History.expiredLastTurns history)
-          then Seq.empty
-          else maybe Seq.empty (PastTurn.events . Seq.index (History.pastTurns history)) (ownLastTurn pid gs)
+  AttackedDuring.TheirLastTurn -> maybe Seq.empty PastTurn.events (lastTurnOf pid gs)
   AttackedDuring.ThisTurn -> Turn.eventsThisTurn gs
   AttackedDuring.SinceTheirLastUpkeep -> sinceLastUpkeep gs pid
 

@@ -8,6 +8,7 @@ import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.ZoneChange as ZoneChange
 
@@ -90,14 +91,21 @@ data Moved = MkMoved
     -- | CR 602.2: the activations under way as the object moved
     -- (Scratch.activating), innermost first -- Market Gnome's "while you're
     -- activating a craft ability". Empty for a move made outside one.
-    whileActivating :: [AbilityWasActivated.AbilityWasActivated]
+    whileActivating :: [AbilityWasActivated.AbilityWasActivated],
+    -- | CR 110.2a / 116.2a / 608.3a: the player who put the object onto the
+    -- battlefield -- the player the effect instructed, else the controller of
+    -- the effect putting it (CR 608.2c), the player playing it as a land, or
+    -- the controller of the permanent spell resolving (Arboria's ruling of
+    -- 2022-12-08: who put it, not under whose control it entered). Nothing for
+    -- any other destination.
+    putBy :: Maybe PlayerId.PlayerId
   }
   deriving (Eq, Ord, Show)
 
 -- | The ordinary move: one departure, one arrival, no CR 713.8 split. Every
 -- construction site but Parun.Engine.Event's zone-change funnel uses this.
 moved :: ZoneChange.ZoneChange -> ProjectedCharacteristics.ProjectedCharacteristics -> Moved
-moved zc pc = MkMoved {change = zc, characteristics = pc, otherArrivals = Seq.empty, otherDepartures = Seq.empty, duringResolution = False, revealed = False, seenArriving = False, causedBy = Nothing, destroyed = False, arrived = Nothing, whileActivating = []}
+moved zc pc = MkMoved {change = zc, characteristics = pc, otherArrivals = Seq.empty, otherDepartures = Seq.empty, duringResolution = False, revealed = False, seenArriving = False, causedBy = Nothing, destroyed = False, arrived = Nothing, whileActivating = [], putBy = Nothing}
 
 -- | CR 400.7e's "the new object it became", in the plural CR 713.8c asks for:
 -- every incarnation this move minted, first arrival first. A singleton for every
