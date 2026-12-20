@@ -45,6 +45,7 @@ import qualified Parun.Codec.Keyword as Keyword.Codec
 import qualified Parun.Codec.PhaseSelector as PhaseSelector.Codec
 import qualified Parun.Codec.PlayerScope as PlayerScope.Codec
 import qualified Parun.Codec.Quantity as Quantity.Codec
+import qualified Parun.Codec.RuleWaiver as RuleWaiver.Codec
 import qualified Parun.Codec.Scope as Scope.Codec
 import qualified Parun.Codec.SourcePlayer as SourcePlayer.Codec
 import qualified Parun.Codec.TargetedSubject as TargetedSubject.Codec
@@ -5442,7 +5443,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.WaiveRule waive -> Effect.WaiveRule waive {WaiveRule.waives = waiver}
           other -> other
         planted waiver = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList (fmap (doctor waiver) (CardSpec.cardAuthoredEffects face)))}
-        others = filter (/= RuleWaiver.AttackTap) [minBound .. maxBound]
+        others = filter (/= RuleWaiver.AttackTap) RuleWaiver.Codec.values
     Spec.assertBool s (not (storedWaiverOffends (CardSpec.survey face))) "the real Johan is accepted"
     Spec.assertBool s (not (storedWaiverOffends (CardSpec.survey (planted RuleWaiver.AttackTap)))) "Johan's waiver planted as written is accepted"
     Spec.assertEqWith s "Johan's waiver doctored to any other rule is rejected" (fmap (storedWaiverOffends . CardSpec.survey . planted) others) (True <$ others)

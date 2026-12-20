@@ -772,6 +772,8 @@ misfiledWaiverField field readers value = case value of
         keyed k = fmap Pair.value . List.find (\p -> String.unwrap (Pair.name p) == Text.pack k)
         reading v = case v of
           Just (Value.String w) -> elem (String.unwrap w) (fmap Text.pack readers)
+          -- A keyed waiver, RuleWaiver.LandwalkEvasion naming one landwalk.
+          Just (Value.Object w) -> any (\p -> elem (String.unwrap (Pair.name p)) (fmap Text.pack readers)) (Object.unwrap w)
           Nothing -> elem "Defender" readers
           _ -> False
         misfiled v = case v of

@@ -59,12 +59,18 @@ waivers candidates gs = Map.fromListWith (liftA2 Set.union) (fmap (\(candidate, 
 -- attacker's defending player; Parun.FilterPositionLintSpec's "CR 508.1b no
 -- card writes an against on a waiver attacking does not ask" keeps it out.
 blockWaived :: RuleWaiver.RuleWaiver -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
-blockWaived waiver blockers attackers gs = Set.fromList $ do
+blockWaived waiver blockers attackers gs = Map.keysSet (blockWaivedBy (\waives -> if waives == waiver then Just () else Nothing) blockers attackers gs)
+
+-- blockWaived over the waivers `select` picks, each pair keyed to what it
+-- picked from them: the landwalk criteria RuleWaiver.LandwalkEvasion names
+-- (Gosta Dirk's islandwalk), Nothing for every landwalk (Street Savvy).
+blockWaivedBy :: (Ord a) => (RuleWaiver.RuleWaiver -> Maybe a) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) (Set.Set a)
+blockWaivedBy select blockers attackers gs = Map.fromListWith Set.union $ do
   (blocker, waives, _, wanted) <- granted blockers gs
-  Monad.guard (waives == waiver)
+  picked <- Maybe.maybeToList (select waives)
   attacker <- attackers
   Monad.guard (Maybe.maybe True (Filter.matches (Projection.pairwiseContext gs blocker) (Projection.viewOfObject attacker gs)) wanted)
-  pure (blocker, attacker)
+  pure ((blocker, attacker), Set.singleton picked)
 
 -- Every (candidate, waiver, reach, attackers) row in force: `waivers`' walk,
 -- the attackers filter under the source's CR 612.1 word swap. A stored row
@@ -123,8 +129,13 @@ granted candidates gs =
       fromPermission source changes permission =
         let affected = RulePermission.affected permission
             attackers = (if null changes then id else Filter.rewrite changes) <$> RulePermission.attackers permission
+            -- CR 612.2: a land type word in the landwalk named is a word a
+            -- text change reaches, as in the attackers filter.
+            waives = case RulePermission.waives permission of
+              RuleWaiver.LandwalkEvasion criterion | not (null changes) -> RuleWaiver.LandwalkEvasion (Filter.rewrite changes <$> criterion)
+              waiver -> waiver
          in if gated source changes permission
-              then (\candidate -> (candidate, RulePermission.waives permission, reach source permission, attackers)) <$> filter (named source (if null changes then affected else Projection.rewriteAffected changes affected)) candidates
+              then (\candidate -> (candidate, waives, reach source permission, attackers)) <$> filter (named source (if null changes then affected else Projection.rewriteAffected changes affected)) candidates
               else []
       -- CR 611.2c: a stored row's class and gate re-read live, CR 109.5's "you"
       -- the STORED controller (Parun.Types.ActiveRuleWaiver). A gate naming a

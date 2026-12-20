@@ -827,11 +827,11 @@ barredAnnouncements candidates gs =
       waived = RulePermission.waivers candidates gs
       outOfReach oid target =
         any
-          ( \waiver -> case Map.lookup (oid, waiver) waived of
-              Just (Just reach) -> needs oid waiver && Maybe.maybe True (\d -> not (Set.member (d, Game.attackTargetKind target) reach)) (targetDefender target gs)
+          ( \((holder, waiver), granted) -> case granted of
+              Just reach | holder == oid -> needs oid waiver && Maybe.maybe True (\d -> not (Set.member (d, Game.attackTargetKind target) reach)) (targetDefender target gs)
               _ -> False
           )
-          [minBound .. maxBound]
+          (Map.toList waived)
       needs oid waiver = case waiver of
         RuleWaiver.AttackSickness -> not (Maybe.maybe False (\pid -> Summoning.settledOrHasty pid oid gs) (Projection.controllerOf oid gs))
         RuleWaiver.Defender -> Projection.hasKeyword Keyword.Defender oid gs
@@ -839,7 +839,7 @@ barredAnnouncements candidates gs =
         RuleWaiver.CleanupDamage -> False
         RuleWaiver.FlyingEvasion -> False
         RuleWaiver.ShadowEvasion -> False
-        RuleWaiver.LandwalkEvasion -> False
+        RuleWaiver.LandwalkEvasion {} -> False
         RuleWaiver.UntappedBlocker -> False
         RuleWaiver.AttackTap -> False
       -- CR 801.3 / 809.3c under CR 805.10a: a defending player only a
@@ -1578,20 +1578,21 @@ skulkAllowsGiven pcs blocker attacker gs =
 -- evasionAllows' asymmetry; membership over the keyword map and never its counts
 -- (CR 702.14e). The MAP rather than hasKeywordGiven, because CR 702.14a's [type]
 -- rides the constructor, so there is no single Keyword value to ask about. All
--- four of CR 702.14c's clauses, the keyword carrying a Filter. A permission
--- lifting every landwalk for one blocker (Street Savvy) is pairAllowedGiven's
--- `unwalked`, beside this.
+-- four of CR 702.14c's clauses, the keyword carrying a Filter. `waived` is what
+-- permissions lift for the pair asking (landwalkWaived): Nothing every landwalk
+-- (Street Savvy), Just a criterion that one alone (Gosta Dirk's islandwalk), so
+-- an attacker's other landwalk still counts.
 landwalkAllows :: ObjectId.ObjectId -> GameState.GameState -> Bool
-landwalkAllows attacker gs = landwalkAllowsGiven (Snapshot.onDemand gs) attacker gs
+landwalkAllows attacker gs = landwalkAllowsGiven (Snapshot.onDemand gs) Set.empty attacker gs
 
-landwalkAllowsGiven :: Snapshot.Snapshot -> ObjectId.ObjectId -> GameState.GameState -> Bool
-landwalkAllowsGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants}) attacker gs =
+landwalkAllowsGiven :: Snapshot.Snapshot -> Set.Set (Maybe (Filter.Type.Filter Keyword.Keyword)) -> ObjectId.ObjectId -> GameState.GameState -> Bool
+landwalkAllowsGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants}) waived attacker gs =
   let -- A wildcard rather than an exhaustive case: this asks about ONE named
       -- constructor rather than classifying every keyword.
       landCriterionOf keyword = case keyword of
-        Keyword.Landwalk criterion -> Just criterion
+        Keyword.Landwalk criterion | not (Set.member (Just criterion) waived) -> Just criterion
         _ -> Nothing
-      walked = Maybe.mapMaybe landCriterionOf (Map.keys (Projection.keywordsGiven pcs attacker gs))
+      walked = if Set.member Nothing waived then [] else Maybe.mapMaybe landCriterionOf (Map.keys (Projection.keywordsGiven pcs attacker gs))
       -- CR 508.5, in Parun.Engine.Defender: landwalk is an ability of an attacking
       -- creature referring to a defending player, so the player is read off the
       -- ATTACK and not off the blocker's controller -- CR 310.9d breaks the two
@@ -1618,6 +1619,13 @@ landwalkAllowsGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.gra
         let view = Projection.viewOfObjectGiven pcs grants oid gs
          in Set.member CardType.Land (Filter.cardTypes view) && Filter.matches context view criterion
    in not (any (\criterion -> any (matchesCriterion criterion) defendersLands) walked)
+
+-- The landwalk a RuleWaiver.LandwalkEvasion names, RulePermission.blockWaivedBy's
+-- selector: a wildcard, since it asks about one constructor.
+landwalkWaived :: RuleWaiver.RuleWaiver -> Maybe (Maybe (Filter.Type.Filter Keyword.Keyword))
+landwalkWaived waiver = case waiver of
+  RuleWaiver.LandwalkEvasion criterion -> Just criterion
+  _ -> Nothing
 
 -- CR 509.1b's restrictions on HOW MANY creatures block one attacker, both
 -- directions: CR 702.111b's menace, which can't be blocked except by two or
@@ -1661,7 +1669,7 @@ pairAllowed :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -
 pairAllowed candidates attackers blocker attacker gs =
   let reaching = RulePermission.blockWaived RuleWaiver.FlyingEvasion candidates attackers gs
       unshadowed = RulePermission.blockWaived RuleWaiver.ShadowEvasion candidates attackers gs
-      unwalked = RulePermission.blockWaived RuleWaiver.LandwalkEvasion candidates attackers gs
+      unwalked = RulePermission.blockWaivedBy landwalkWaived candidates attackers gs
    in pairAllowedGiven (Snapshot.onDemand gs) (CombatRestriction.barredBlocks reaching candidates attackers gs, reaching, unshadowed, unwalked) candidates attackers blocker attacker gs
 
 -- pairAllowed against a pre-projected board: this is asked once per (blocker,
@@ -1675,9 +1683,9 @@ pairAllowed candidates attackers blocker attacker gs =
 -- `reaching` is the pairs a permission lets block as though the blocker had
 -- reach (CR 702.9b; RulePermission.blockWaived), on the same terms; `barred`
 -- already reads such a pair's blocker with reach (CR 609.4). `unshadowed` is
--- shadowAllowsGiven's. `unwalked` is the pairs a permission lets block as
--- though the attacker had no landwalk (CR 702.14c; Street Savvy).
-pairAllowedGiven :: Snapshot.Snapshot -> (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+-- shadowAllowsGiven's. `unwalked` is, per pair, the landwalks a permission
+-- lets it block as though the attacker lacked (CR 702.14c; landwalkAllowsGiven).
+pairAllowedGiven :: Snapshot.Snapshot -> (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) (Set.Set (Maybe (Filter.Type.Filter Keyword.Keyword)))) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred, reaching, unshadowed, unwalked) candidates attackers blocker attacker gs =
   -- CR 509.1a: the blocker must be one this player could block with at all, and
   -- the attacker must actually be attacking.
@@ -1689,7 +1697,7 @@ pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred,
     && shadowAllowsGiven pcs unshadowed blocker attacker gs
     && horsemanshipAllowsGiven pcs blocker attacker gs
     && skulkAllowsGiven pcs blocker attacker gs
-    && (landwalkAllowsGiven board attacker gs || Set.member (blocker, attacker) unwalked)
+    && landwalkAllowsGiven board (Map.findWithDefault Set.empty (blocker, attacker) unwalked) attacker gs
     && not (Set.member (blocker, attacker) barred)
 
 -- CR 509.1b: the defending player checks each creature for RESTRICTIONS, and if
@@ -2080,7 +2088,7 @@ forbiddenBlocks pid declaration gs =
 -- per-attacker bound at the seat that attacker is attacking.
 -- One walk for the whole search: CR 509.1b's pairwise restrictions are decided
 -- once here and read by every pair the caller judges.
-blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)), (CombatRestriction.Counted, Map.Map ObjectId.ObjectId CombatRestriction.Counted, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
+blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) (Set.Set (Maybe (Filter.Type.Filter Keyword.Keyword)))), (CombatRestriction.Counted, Map.Map ObjectId.ObjectId CombatRestriction.Counted, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
 blockScopeGiven board pid gs =
   let side = sideOf pid gs
       attackers = concatMap (\x -> attackersOn x gs) side
@@ -2106,7 +2114,7 @@ blockScopeGiven board pid gs =
       alone = Map.unionsWith (<>) (fmap (\(p, theirs) -> CombatRestriction.cantBlockAlone (Just p) theirs candidates gs) seats)
       reaching = RulePermission.blockWaived RuleWaiver.FlyingEvasion candidates attackers gs
       unshadowed = RulePermission.blockWaived RuleWaiver.ShadowEvasion candidates attackers gs
-      unwalked = RulePermission.blockWaived RuleWaiver.LandwalkEvasion candidates attackers gs
+      unwalked = RulePermission.blockWaivedBy landwalkWaived candidates attackers gs
    in (candidates, attackers, (barred, reaching, unshadowed, unwalked), (limit, most, alone))
 
 -- CR 509.1a: how many attacking creatures each of `candidates` may be declared
