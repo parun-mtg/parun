@@ -27,6 +27,7 @@ spec s = Spec.describe s "Parun.Codec.TargetRestriction" $ do
           { TargetRestriction.affected = Affected.Matching (Filter.HasCardType CardType.Creature),
             TargetRestriction.kind = StackObjectKind.Spell,
             TargetRestriction.aimers = Filter.And [],
+            TargetRestriction.canTargetOnly = Nothing,
             TargetRestriction.stance = TargetStance.CantBeChosen
           }
       )
@@ -41,6 +42,7 @@ spec s = Spec.describe s "Parun.Codec.TargetRestriction" $ do
           { TargetRestriction.affected = Affected.Matching Filter.IsSource,
             TargetRestriction.kind = StackObjectKind.Spell,
             TargetRestriction.aimers = Filter.Or [Filter.HasColor Color.Blue, Filter.HasColor Color.Black],
+            TargetRestriction.canTargetOnly = Nothing,
             TargetRestriction.stance = TargetStance.CantBeChosen
           }
       )
@@ -55,8 +57,24 @@ spec s = Spec.describe s "Parun.Codec.TargetRestriction" $ do
           { TargetRestriction.affected = Affected.Matching (Filter.HasSubtype Subtype.Flagbearer),
             TargetRestriction.kind = StackObjectKind.Spell,
             TargetRestriction.aimers = Filter.And [],
+            TargetRestriction.canTargetOnly = Nothing,
             TargetRestriction.stance = TargetStance.OneMustBeChosen
           }
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Flagbearer\"}},\"kind\":\"Spell\",\"stance\":\"OneMustBeChosen\"} "
+  -- Wall of Shadows' "can't be the target of spells that can target only
+  -- Walls".
+  Spec.it s "canTargetOnly" $
+    Common.assertCodec
+      s
+      (TargetRestriction.codec Affected.codec)
+      ( TargetRestriction.MkTargetRestriction
+          { TargetRestriction.affected = Affected.Matching Filter.IsSource,
+            TargetRestriction.kind = StackObjectKind.Spell,
+            TargetRestriction.aimers = Filter.And [],
+            TargetRestriction.canTargetOnly = Just (Filter.HasSubtype Subtype.Wall),
+            TargetRestriction.stance = TargetStance.CantBeChosen
+          }
+      )
+      " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"canTargetOnly\":{\"type\":\"HasSubtype\",\"value\":\"Wall\"},\"kind\":\"Spell\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s (TargetRestriction.codec Affected.codec)

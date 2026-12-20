@@ -559,7 +559,7 @@ targetable seed castFor here pid oid name gs = case proposedFace oid name gs of
         -- judged.
         given = Map.union (Card.enchantSlotMapGiven (PC.enchant here)) (Card.mutateSlotMapGiven (maybe False Object.mutating (Game.lookupObject oid gs)))
         pools = Target.wholePools gs
-        fillableWhen chosen paid = Target.fillableModesGiven StackObjectKind.Spell Nothing pools (Just pid) (Map.union seed (printedReadings paid chosen)) oid given (trimModalForCandidate castFor paid (Face.spell chosen)) gs
+        fillableWhen chosen paid = Target.fillableModesGiven StackObjectKind.Spell Nothing (Target.requirementsOf given (Face.spell face)) pools (Just pid) (Map.union seed (printedReadings paid chosen)) oid given (trimModalForCandidate castFor paid (Face.spell chosen)) gs
         -- CR 700.2e: castable when SOME player the caster could have choose
         -- has a selection to make, each reading the slots as that player's
         -- "that player" bakes them. The bake is a REGRESSION FENCE: Fatal
@@ -961,7 +961,9 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
         -- CR 601.2c's per-player copies, as castProposed offers them. A REGRESSION
         -- FENCE: no card pairs a per-player slot with a target-reading cost.
         slotsOf modal chosen = Target.announcedSlots pid oid gs (Card.modesTargetSlotsGiven enchants mutating chosen face {Face.spell = modal})
-        setsOf slots = Target.legalSets StackObjectKind.Spell Nothing (Just pid) True Map.empty oid slots gs
+        -- CR 115.1: what the spell can target, whatever this cast trims away.
+        requirements = Target.requirementsOf enchant (Face.spell face)
+        setsOf slots = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) True Map.empty oid slots gs
         -- CR 601.2c's joint check, asked as `setsOf` asks: ahead of the X, so a
         -- bound reading it states none. The sets are measured slot by slot and
         -- let one object answer both of "target" and "another target";
@@ -969,7 +971,7 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
         -- Parun.TargetSpec's Synthetic Borrowed Exhumation under Kopala that it
         -- reads neither an X nor a stand-in for the player slot.
         pools = Target.wholePools gs
-        coherent slots aiming = Target.jointlyCoherentGiven StackObjectKind.Spell Nothing pools (Just pid) True Map.empty oid slots aiming gs
+        coherent slots aiming = Target.jointlyCoherentGiven StackObjectKind.Spell Nothing requirements pools (Just pid) True Map.empty oid slots aiming gs
         -- Every aiming of one selection's slots, at the counts CR 601.2c admits
         -- for the X this gate is asking about (Target.aimingRanges), and whether
         -- the walk was cut short. Recipients the cost cannot tell apart may
@@ -992,7 +994,7 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
           let sets = setsOf slots
               rangesOf legal = Target.aimingRanges Nothing (Just pid) oid (Just x) slots legal gs
               ranges = rangesOf sets
-              legalUnder bindings slot = Target.legalRecipientsGiven StackObjectKind.Spell Nothing pools (Just pid) True bindings (Game.acquisitionFor Nothing oid gs) oid slot gs
+              legalUnder bindings slot = Target.legalRecipientsGiven StackObjectKind.Spell Nothing requirements pools (Just pid) True bindings (Game.acquisitionFor Nothing oid gs) oid slot gs
               (split, splits) = Target.poolSplits legalUnder ranges slots sets
               apart = Target.apartSlots split slots
               matched = Target.matchedSlots ranges slots sets
@@ -1018,7 +1020,7 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
         -- CR 700.2: the modes CR 601.2b announced, or every selection the printed
         -- instruction admits among the fillable modes -- a "choose two" spell
         -- (Ojutai's Command) aims across both.
-        selected modal = maybe (Modal.selections (Target.fillableModesGiven StackObjectKind.Spell Nothing pools (Just pid) Map.empty oid enchant modal gs) (Modal.Type.selection modal)) pure announced
+        selected modal = maybe (Modal.selections (Target.fillableModesGiven StackObjectKind.Spell Nothing requirements pools (Just pid) Map.empty oid enchant modal gs) (Modal.Type.selection modal)) pure announced
         walks = do
           modal <- readings
           chosen <- selected modal
@@ -1204,7 +1206,7 @@ entwineOffer pid oid candidates priced@(MkPricedBoard gs (MkProposalReads _ spel
   Just face -> do
     cost <- costTotal (Keyword.entwineCosts (Map.keysSet (PC.keywords spell)))
     let modal = Face.spell face
-        legal = Target.fillableModesGiven StackObjectKind.Spell Nothing pools (Just pid) Map.empty oid (Card.enchantSlotMap face) modal gs
+        legal = Target.fillableModesGiven StackObjectKind.Spell Nothing (Target.requirementsOf (Card.enchantSlotMap face) modal) pools (Just pid) Map.empty oid (Card.enchantSlotMap face) modal gs
     Monad.guard (Natural.length legal == Modal.modeCount modal)
     Monad.guard (any (\(extra, narrowing, spending, candidate) -> payableOn priced (Just (Seq.fromList (Set.toAscList legal))) extra spending narrowing pid oid (Cost.plus candidate cost)) candidates)
     pure cost
@@ -1363,7 +1365,9 @@ spliceOffer pid sid pools gs cid = do
   face <- Game.faceOf cid gs
   splicing <- List.find (\splicing -> PlayerEffect.matchesObjectFrom (PlayerEffect.liveSource (Just cid)) (Splice.onto splicing) sid gs) (Keyword.splices (Map.keysSet (Projection.keywordsOf cid gs)))
   let modal = Face.spell face
-      fillable = Target.fillableModesGiven StackObjectKind.Spell Nothing pools (Just pid) Map.empty sid Map.empty modal gs
+      -- CR 702.47c: the spell it is spliced onto keeps its own targets beside these.
+      requirements = foldMap (\host -> Target.requirementsOf (Card.enchantSlotMap host) (Face.spell host)) (Game.faceOf sid gs) <> Target.requirementsOf Map.empty modal
+      fillable = Target.fillableModesGiven StackObjectKind.Spell Nothing requirements pools (Just pid) Map.empty sid Map.empty modal gs
       every = List.genericTake (Modal.modeCount modal) (fmap ModeIndex.MkModeIndex [0 ..])
   Monad.guard (all (\x -> Set.member x fillable) every)
   pure (cid, Splice.cost splicing)
@@ -4647,10 +4651,12 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       instances = Cost.spellKeywords pid sid gs
       keywords = Map.keysSet instances
       modal = Face.spell face
+      -- CR 115.1: everything the spell could target, in every mode.
+      requirements = Target.requirementsOf (Card.enchantSlotMap face) modal
       -- `gs`'s reads, shared by the entwine offer, the mode and splice
       -- fillability below and every candidate asked of them.
       here@(MkPricedBoard _ _ _ _ pools) = pricedBoard pid sid gs
-      fillable m = Target.fillableModesGiven StackObjectKind.Spell Nothing pools (Just pid) Map.empty sid (Card.enchantSlotMap face) m gs
+      fillable m = Target.fillableModesGiven StackObjectKind.Spell Nothing requirements pools (Just pid) Map.empty sid (Card.enchantSlotMap face) m gs
       -- CR 700.2a asked one step before CR 601.2b's cost is announced, which is
       -- the order rule 601.2b fixes -- modes, then the cost. CR 702.96b's spell
       -- requires no targets, so a mode unfillable as printed is still choosable
@@ -5294,7 +5300,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- route the payer is entitled to. Parun.ManaSymbolSpec's "CR
                   -- 601.2f Dismember under Hinata offers both mana routes" proves
                   -- it.
-                  let aimedSets = Target.legalSets StackObjectKind.Spell Nothing (Just pid) False (Binding.fromChoices Map.empty mAmount Seq.empty) sid slots announcedBoard
+                  let aimedSets = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) False (Binding.fromChoices Map.empty mAmount Seq.empty) sid slots announcedBoard
                       gatheredFor targets = CostAdjustments.Engine.plusReductions chosenReductions (Cost.spellAdjustments announcedSpell (Cost.announcedRecords announcedAtX) targets pid sid announcedBoard)
                       gathered = gatheredFor Map.empty
                       -- Merged by value: aimings counting alike total alike. The
@@ -5359,9 +5365,9 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- "CR 601.2c the joint check re-derives a jointly judged slot
                   -- against the announced X" is what proves the two agree.
                   let seed = Map.union paidOptional (Binding.fromChoices Map.empty mAmount Seq.empty)
-                      sets = Target.legalSets StackObjectKind.Spell Nothing (Just pid) False seed sid slots bestowedGs
+                      sets = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) False seed sid slots bestowedGs
                   (chosen, drawn, seats) <- Target.chooseTargets Nothing pid sid sid seed (Maybe.fromMaybe 0 mAmount) slots sets
-                  if not (Target.selectionLegal StackObjectKind.Spell Nothing (Just pid) seed sid (Maybe.fromMaybe 0 mAmount) slots sets chosen bestowedGs)
+                  if not (Target.selectionLegal StackObjectKind.Spell Nothing requirements (Just pid) seed sid (Maybe.fromMaybe 0 mAmount) slots sets chosen bestowedGs)
                     then reject
                     else do
                       Target.announceChosenSubtype pid sid slots chosen

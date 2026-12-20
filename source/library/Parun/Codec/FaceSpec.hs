@@ -661,7 +661,7 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         s
         encodeFace
         decodeFace
-        baseFace {Face.targetRestrictions = [TargetRestriction.MkTargetRestriction Affected.Attached StackObjectKind.Spell (Filter.And []) TargetStance.CantBeChosen]}
+        baseFace {Face.targetRestrictions = [TargetRestriction.MkTargetRestriction Affected.Attached StackObjectKind.Spell (Filter.And []) Nothing TargetStance.CantBeChosen]}
         (Common.withMembers baseFaceJson "\"targetRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"kind\":\"Spell\"}]")
     Spec.it s "rulePermissions" $
       Common.assertJsonCodec

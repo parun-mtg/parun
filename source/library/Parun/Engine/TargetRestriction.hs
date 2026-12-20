@@ -30,6 +30,7 @@ import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristic
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.TargetRestriction as TargetRestriction
+import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TargetStance as TargetStance
 
 -- One prohibition or requirement in force: the permanent whose ability states
@@ -40,6 +41,7 @@ data Row = MkRow
     kind :: StackObjectKind.StackObjectKind,
     affected :: Affected.Affected,
     aimers :: Filter.Type.Filter Keyword.Keyword,
+    canTargetOnly :: Maybe (Filter.Type.Filter Keyword.Keyword),
     stance :: TargetStance.TargetStance
   }
 
@@ -57,11 +59,13 @@ rows gs =
       row src changes restriction =
         let printed = TargetRestriction.affected restriction
             printedAimers = TargetRestriction.aimers restriction
+            rewritten = if null changes then id else Filter.rewrite changes
          in MkRow
               { source = src,
                 kind = TargetRestriction.kind restriction,
                 affected = if null changes then printed else Projection.rewriteAffected changes printed,
-                aimers = if null changes then printedAimers else Filter.rewrite changes printedAimers,
+                aimers = rewritten printedAimers,
+                canTargetOnly = fmap rewritten (TargetRestriction.canTargetOnly restriction),
                 stance = TargetRestriction.stance restriction
               }
       fromGrant src = fmap (row src []) (RuleAbilities.targetRestrictions (grantedRules src))
@@ -76,14 +80,15 @@ rows gs =
    in concatMap (\src -> fromPermanent src <> fromGrant src) (GameState.battlefield gs)
 
 -- CR 115 with CR 101.2: may a spell or ability of this kind, whose projection
--- is `aimerView`, NOT target the candidate? Asked against the caller's
+-- is `aimerView` and whose every target requirement is `requirements`, NOT
+-- target the candidate? Asked against the caller's
 -- whole-board projection and control grants, for CR 613.11's reason: the
 -- affected set is read after every layer.
-stops :: Strict.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [Row] -> StackObjectKind.StackObjectKind -> Filter.View -> ObjectId.ObjectId -> GameState.GameState -> Bool
-stops pcs grants rowsInForce aimer aimerView candidate gs =
+stops :: Strict.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [Row] -> StackObjectKind.StackObjectKind -> [TargetSlot.TargetSlot] -> Filter.View -> ObjectId.ObjectId -> GameState.GameState -> Bool
+stops pcs grants rowsInForce aimer requirements aimerView candidate gs =
   any
     (\r -> Projection.affectsOn pcs grants (source r) candidate (affected r) gs)
-    (binding TargetStance.CantBeChosen rowsInForce aimer aimerView gs)
+    (binding TargetStance.CantBeChosen rowsInForce aimer requirements aimerView gs)
 
 -- CR 601.2c: the requirements a spell or ability of this kind, whose
 -- projection is `aimerView`, must obey, each as the test of whether a chosen
@@ -94,21 +99,36 @@ stops pcs grants rowsInForce aimer aimerView candidate gs =
 -- is within the range of influence of the requiring permanent's controller.
 -- data/scenarios/target's
 -- standard-bearer-does-not-bind-a-player-outside-its-controller-s-range proves it.
-demands :: Strict.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [Row] -> StackObjectKind.StackObjectKind -> Filter.View -> GameState.GameState -> [ObjectId.ObjectId -> Bool]
-demands pcs grants rowsInForce aimer aimerView gs =
+demands :: Strict.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [Row] -> StackObjectKind.StackObjectKind -> [TargetSlot.TargetSlot] -> Filter.View -> GameState.GameState -> [ObjectId.ObjectId -> Bool]
+demands pcs grants rowsInForce aimer requirements aimerView gs =
   let reaches r = and ((\you chooser -> Game.inRangeOf you chooser gs) <$> Projection.controllerOf (source r) gs <*> Filter.controller aimerView)
    in fmap
         (\r candidate -> Projection.affectsOn pcs grants (source r) candidate (affected r) gs)
-        (filter reaches (binding TargetStance.OneMustBeChosen rowsInForce aimer aimerView gs))
+        (filter reaches (binding TargetStance.OneMustBeChosen rowsInForce aimer requirements aimerView gs))
 
 -- The rows of one stance that bind a spell or ability of this kind, whose
--- projection is `aimerView`.
-binding :: TargetStance.TargetStance -> [Row] -> StackObjectKind.StackObjectKind -> Filter.View -> GameState.GameState -> [Row]
-binding wanted rowsInForce aimer aimerView gs =
+-- projection is `aimerView` and whose target requirements are `requirements`.
+binding :: TargetStance.TargetStance -> [Row] -> StackObjectKind.StackObjectKind -> [TargetSlot.TargetSlot] -> Filter.View -> GameState.GameState -> [Row]
+binding wanted rowsInForce aimer requirements aimerView gs =
   filter
     ( \r ->
         stance r == wanted
           && kind r == aimer
           && Filter.matches (Projection.sourceContext gs (Projection.controllerOf (source r) gs) (source r)) aimerView (aimers r)
+          && all (\only -> canTargetOnlyMatching only requirements) (canTargetOnly r)
     )
     rowsInForce
+
+-- CR 115.1: can a spell or ability whose every target requirement, in every
+-- mode, is `requirements` target only objects this Filter matches? Each
+-- requirement must name it outright or among its conjuncts (Glyph of
+-- Destruction's "blocking Wall you control"), so a modal spell with one mode
+-- that can target something else is not one (Wall of Shadows' ruling, Chaos
+-- Charm), nor is a spell with no target at all.
+canTargetOnlyMatching :: Filter.Type.Filter Keyword.Keyword -> [TargetSlot.TargetSlot] -> Bool
+canTargetOnlyMatching only requirements =
+  let names f =
+        f == only || case f of
+          Filter.Type.And fs -> any names fs
+          _ -> False
+   in not (null requirements) && all (maybe False names . TargetSlot.filter) requirements

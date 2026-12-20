@@ -27,5 +27,6 @@ codec affectedCodec = Fields.object $ do
   affected <- Fields.required "affected" affectedCodec TargetRestriction.affected
   kind <- Fields.required "kind" StackObjectKind.codec TargetRestriction.kind
   aimers <- Fields.defaulted "aimers" (Filter.And []) (Filter.codec Keyword.codec) TargetRestriction.aimers
+  canTargetOnly <- Fields.optional "canTargetOnly" (Filter.codec Keyword.codec) TargetRestriction.canTargetOnly
   stance <- Fields.defaulted "stance" TargetStance.CantBeChosen TargetStance.codec TargetRestriction.stance
-  pure TargetRestriction.MkTargetRestriction {TargetRestriction.affected = affected, TargetRestriction.kind = kind, TargetRestriction.aimers = aimers, TargetRestriction.stance = stance}
+  pure TargetRestriction.MkTargetRestriction {TargetRestriction.affected = affected, TargetRestriction.kind = kind, TargetRestriction.aimers = aimers, TargetRestriction.canTargetOnly = canTargetOnly, TargetRestriction.stance = stance}

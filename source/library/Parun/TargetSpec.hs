@@ -202,7 +202,7 @@ countedBoard s registry name mine theirs k = do
 offeredVictims :: Printing.Printing -> GameState.GameState -> Set.Set Recipient.Recipient
 offeredVictims verdict board =
   let slots = Modal.allTargetSlots (Face.spell (S.combinedFace verdict))
-   in Map.findWithDefault Set.empty (SlotName.MkSlotName (Text.pack "victim")) (Target.legalSets StackObjectKind.Spell Nothing (Just S.alice) False Map.empty S.noSource slots board)
+   in Map.findWithDefault Set.empty (SlotName.MkSlotName (Text.pack "victim")) (Target.legalSets StackObjectKind.Spell Nothing [] (Just S.alice) False Map.empty S.noSource slots board)
 
 -- Is the Verdict offered on this board?
 verdictOffered :: ObjectId.ObjectId -> GameState.GameState -> Bool
@@ -318,7 +318,7 @@ beholdSpec s registry = Spec.describe s "Behold the Sinister Six!" $ do
         (_, g4) = S.addObjectIn Zone.Graveyard wurm S.alice g3
         (board, spellId) = S.handOne behold g4
         slots = Modal.allTargetSlots (Face.spell (S.combinedFace behold))
-        offered = Target.legalSets StackObjectKind.Spell Nothing (Just S.alice) False Map.empty spellId slots board
+        offered = Target.legalSets StackObjectKind.Spell Nothing [] (Just S.alice) False Map.empty spellId slots board
     Spec.assertEqWith s "all four are offered" (fmap Set.size (Map.elems offered)) [4]
     Spec.assertEqWith s "at most three are announced" (Map.elems (Target.aimingRanges Nothing (Just S.alice) spellId Nothing slots offered board)) [(0, 3)]
 
@@ -807,7 +807,7 @@ celestineSpec s registry = Spec.describe s "EnclosingAmount (CR 202.3)" $ do
             (sourceId, board) = S.addPermanent piker S.alice noGain
             name = SlotName.MkSlotName (Text.pack "target")
             slotted = theSlot {TargetSlot.amount = Just (Quantity.Type.InSlot Binding.eventAmount)}
-            offer seed = Map.findWithDefault Set.empty name (Target.legalSets StackObjectKind.Spell Nothing (Just S.alice) False seed sourceId (Map.singleton name slotted) board)
+            offer seed = Map.findWithDefault Set.empty name (Target.legalSets StackObjectKind.Spell Nothing [] (Just S.alice) False seed sourceId (Map.singleton name slotted) board)
             announcing n = Map.singleton Binding.eventAmount (Binding.toAmount n)
         Spec.assertEqWith s "an announcement of 2 reaches the mana value 2 card alone" (offer (announcing 2)) (Set.singleton (Recipient.ToObject pikerId))
         Spec.assertEqWith s "and one of 4 reaches the mana value 4 card as well" (offer (announcing 4)) (Set.fromList [Recipient.ToObject pikerId, Recipient.ToObject wolvesId])
@@ -912,7 +912,7 @@ borrowedExhumationSpec s registry = Spec.describe s "EnclosingAmount (CR 202.3)"
         -- insensitive to the joint check -- which is what lets the pair say the
         -- offer and the re-check agree rather than merely that something was
         -- rejected.
-        offered = Target.legalSets StackObjectKind.Spell Nothing (Just S.alice) False (Binding.fromChoices Map.empty (Just 2) mempty) S.noSource slots board
+        offered = Target.legalSets StackObjectKind.Spell Nothing [] (Just S.alice) False (Binding.fromChoices Map.empty (Just 2) mempty) S.noSource slots board
         slotNamed name = Map.findWithDefault Set.empty (SlotName.MkSlotName (Text.pack name)) offered
         run oid =
           let cast = S.runPure (aimingExhumation 2 oid) board (S.cast S.alice spellId)

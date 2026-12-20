@@ -3208,7 +3208,7 @@ chooseNewTargetsFor unannounced source chooser controller copyId = do
         -- source. Parun.TargetSpec's "a Lithoform Engine copy of the Paladin's
         -- ability" is the proof.
         aimer = Maybe.fromMaybe copyId (Game.abilitySourceOf copyId gs)
-        fresh = Target.withoutItself copyId (Target.legalSets (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Just controller) False seed aimer slots gs)
+        fresh = Target.withoutItself copyId (Target.legalSets (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Slots.resolvingRequirements copyId gs) (Just controller) False seed aimer slots gs)
         -- CR 406.4: what this player may not name specifically is offered as
         -- the pile it sits in, exactly as at CR 601.2c. The targets already
         -- CHOSEN are offered unchanged whatever they are, rule 707.10c letting
@@ -3255,9 +3255,9 @@ chooseNewTargetsFor unannounced source chooser controller copyId = do
         -- target already illegal stands, one legal before must stay legal.
         -- Parun.TargetSpec's Bioshift cases prove both halves.
         let stands slot picked = Set.isSubsetOf picked (Set.union (Map.findWithDefault Set.empty slot current) (Map.findWithDefault Set.empty slot fresh))
-            already = Target.jointlyIllegal (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Just controller) seed aimer slots current gs
+            already = Target.jointlyIllegal (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Slots.resolvingRequirements copyId gs) (Just controller) seed aimer slots current gs
             caused slot refused = not (Set.isSubsetOf refused (Map.findWithDefault Set.empty slot already))
-            coherent = not (or (Map.mapWithKey caused (Target.jointlyIllegal (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Just controller) seed aimer slots drawn gs)))
+            coherent = not (or (Map.mapWithKey caused (Target.jointlyIllegal (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Slots.resolvingRequirements copyId gs) (Just controller) seed aimer slots drawn gs)))
         Monad.when (and (Map.elems (Map.mapWithKey stands drawn)) && coherent) $ do
           rebound <- reaimDivisions chooser copyId movable (Object.bindings copy) (Map.filter (not . Set.null) drawn)
           Monad.forM_ rebound $ \bindings -> do
@@ -3349,7 +3349,7 @@ changeTargetsFor count onto selection source chooser controller oid = do
         current = Map.filter (not . Set.null) (Slots.targetsOnStack oid gs)
         seed = Map.withoutKeys (Object.bindings obj) (Map.keysSet slots)
         aimer = Maybe.fromMaybe oid (Game.abilitySourceOf oid gs)
-        fresh = Target.withoutItself oid (Target.legalSets (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Just controller) False seed aimer slots gs)
+        fresh = Target.withoutItself oid (Target.legalSets (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Slots.resolvingRequirements oid gs) (Just controller) False seed aimer slots gs)
         another old = Set.filter (\r -> not (any (Recipient.sameReferent r) old))
         named = Maybe.fromMaybe (const True) onto
         rebind divide picked = do
@@ -3377,7 +3377,7 @@ changeTargetsFor count onto selection source chooser controller oid = do
       -- takes the first, Game.chooseAmong's posture. The Spellskite scenario
       -- answering its targets unchanged proves it.
       ChangeCount.One -> do
-        let refused = Target.jointlyIllegal (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Just controller) seed aimer slots
+        let refused = Target.jointlyIllegal (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Slots.resolvingRequirements oid gs) (Just controller) seed aimer slots
             already = refused current gs
             causes picked = or (Map.mapWithKey (\slot r -> not (Set.isSubsetOf r (Map.findWithDefault Set.empty slot already))) (refused picked gs))
             swapsIn slot olds = Set.filter named (Target.inChooserRange source chooser gs (another olds (Map.findWithDefault Set.empty slot fresh)))
@@ -3402,7 +3402,7 @@ changeTargetsFor count onto selection source chooser controller oid = do
             asked = Map.mapWithKey offer current
         Monad.when (not (Map.null asked) && all (\(n, offered) -> Natural.length offered >= n) asked) $ do
           drawn <- traverse (\(n, offered) -> fmap Set.fromList (Game.drawDistinct Prompt.RandomTarget n offered)) asked
-          let coherent = all Set.null (Target.jointlyIllegal (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Just controller) seed aimer slots drawn gs)
+          let coherent = all Set.null (Target.jointlyIllegal (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Slots.resolvingRequirements oid gs) (Just controller) seed aimer slots drawn gs)
           Monad.when coherent (rebind (changeDivisions chooser oid) drawn)
       ChangeCount.Every -> do
         let -- CR 406.4's draws capped at the slot's count, chooseNewTargetsFor's
@@ -3429,7 +3429,7 @@ changeTargetsFor count onto selection source chooser controller oid = do
                   Set.isSubsetOf picked (Map.findWithDefault Set.empty slot fresh)
                     && all named picked
                     && candidates (Map.findWithDefault Set.empty slot current) picked == picked
-                coherent = all Set.null (Target.jointlyIllegal (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Just controller) seed aimer slots drawn gs)
+                coherent = all Set.null (Target.jointlyIllegal (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Slots.resolvingRequirements oid gs) (Just controller) seed aimer slots drawn gs)
             Monad.when (and (Map.elems (Map.mapWithKey stands drawn)) && coherent) (rebind (changeDivisions chooser oid) drawn)
 
 -- CR 115.7f: each re-aimed slot's new binding, "the original division can't be
