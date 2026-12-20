@@ -684,6 +684,13 @@ player context ref = case ref of
             announced <- target context s
             Just noun <- [Text.stripPrefix (Text.pack "target ") (wording announced)]
             pure (MkReference (Text.pack "that " <> noun <> Text.pack "'s " <> Text.pack (holderWord holder)) [] Filter.Singular [], Third)
+            <> do
+              -- Free: a qualified spell is "that spell's controller" once the
+              -- announcement has said "target black spell" (Thrull Wizard).
+              announced <- target context s
+              Just stem <- [Text.stripPrefix (Text.pack "target ") (wording announced)]
+              Monad.guard (Text.isSuffixOf (Text.pack " spell") stem && stem /= Text.pack "spell")
+              pure (MkReference (Text.pack "that spell's " <> Text.pack (holderWord holder)) [] Filter.Singular [], Third)
         -- Free: "its controller" or "that player" (Massacre Wurm), "its owner"
         -- or "that player" (Recoil).
         thatPlayer = [(MkReference (Text.pack "that player") [] Filter.Singular [], Third)]
