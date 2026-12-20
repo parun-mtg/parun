@@ -3727,16 +3727,16 @@ effectIsImpossible :: Feasibility.Feasibility -> ObjectId.ObjectId -> ObjectId.O
 effectIsImpossible asked resolving source controller legal gs effect =
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      -- The two arms' own reads: the sweep names something, and frozenAffected
-      -- leaves none of it still there, or the duration Expiry.arm stores has not
-      -- begun.
+      -- The two arms' own reads: the sweep names something, and frozenAffected,
+      -- narrowed by `keep`, leaves none of it, or the duration Expiry.arm stores
+      -- has not begun.
       --
       -- Unprinted: a duration a later instruction of the resolution would begin
       -- (CR 611.2b) needs that instruction foreseen here; asked as of now, the
       -- offer is withheld.
-      noneCanBeHeld duration ref =
+      noneCanBeHeld keep duration ref =
         let named = Slots.objectRefObjects legal resolving controller source gs ref
-            held = frozenAffected gs named
+            held = keep (frozenAffected gs named)
          in not (null named) && (null held || all Expiry.unbegun (Expiry.arm (Just resolving) legal controller source duration gs))
       nothingTurnsOver ref =
         let named = Slots.objectRefObjects legal resolving controller source gs ref
@@ -3834,9 +3834,9 @@ effectIsImpossible asked resolving source controller legal gs effect =
            in not (null (DealDamage.parts payload)) && all onlyUndamageable (DealDamage.parts payload)
         Effect.Fight {} -> False
         -- Cloak of Confusion's "you may have it assign no combat damage" and Orcish
-        -- Squatters' "you may gain control": neither can be had of what has gone, nor
-        -- for a duration that cannot begin (CR 611.2b).
-        Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration _ ref _) -> noneCanBeHeld duration ref
+        -- Squatters' "you may gain control" (GainControl's arm): neither can be had
+        -- of what has gone, nor for a duration that cannot begin (CR 611.2b).
+        Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration _ ref _) -> noneCanBeHeld id duration ref
         Effect.ChangeText {} -> False
         Effect.AddMana {} -> False
         Effect.Firebend {} -> False
@@ -4104,7 +4104,13 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.AddStep {} -> False
         Effect.EndTurn {} -> False
         Effect.EndCombatPhase {} -> False
-        Effect.GainControl (GainControl.MkGainControl duration ref _ _) -> noneCanBeHeld duration ref
+        -- installControl's narrowing too: Guardian Beast leaves Kukemssa Pirates'
+        -- gainer nothing to take (CR 101.2), so the "may" is not offered.
+        Effect.GainControl (GainControl.MkGainControl duration ref _ to) ->
+          let keep = case Slots.playerRefPlayers legal resolving source controller gs to of
+                [recipient] -> controllable recipient gs
+                _ -> id
+           in noneCanBeHeld keep duration ref
         -- CR 701.12a: an exchange left with fewer than two sides, or with both
         -- under one controller, does nothing. A side's slot no instruction has
         -- bound yet is the haddock's empty sweep, never impossible.
@@ -5570,34 +5576,39 @@ installControl :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Obj
 installControl legal resolving controller source recipient duration ref mSlot gs =
   -- Enumerated ONCE by the shared sweep; a player recipient, an illegal slot
   -- (CR 608.2b) and a set that matched nothing all change nothing.
-  -- CR 101.2: less what `recipient` can't gain control of (Guardian Beast).
-  let frozen = frozenAffected gs (Slots.objectRefObjects legal resolving controller source gs ref)
-      barred = ObjectRestriction.uncontrollable recipient frozen gs
-   in case filter (\x -> Set.notMember x barred) frozen of
-        [] -> gs
-        targets
-          -- CR 800.4b: an object doesn't change to the control of a player who has
-          -- left the game. A recipient read relative to `controller` is baked at
-          -- trigger time (CR 113.8), and CR 800.4a's exile clause is not a state-based
-          -- action, so it has already run and does not run again; without this guard
-          -- the permanent would sit on the battlefield controlled by a player not in
-          -- the game.
-          | List.notElem recipient (Game.stillPlaying gs) -> gs
-          -- CR 611.2b's condition is baked against `legal` rather than `chosen`, so a
-          -- slot CR 608.2b has emptied never starts the duration.
-          | otherwise -> case Expiry.arm (Just resolving) legal controller source duration gs of
-              -- CR 611.2b: the duration never started, so nothing is stored and
-              -- control never changed.
-              Nothing -> gs
-              -- CR 613.1b / 608.2h: the new controller is baked in now. CR 302.6
-              -- re-Sicks it, unless control does not actually move, which is why
-              -- Cost.storeControl asks PER OBJECT and against the PROJECTED
-              -- controller rather than against Object.owner.
-              --
-              -- CR 611.2b: a duration that has yet to begin moves nothing now;
-              -- Engine.checkControlContinuity re-Sicks once a later instruction
-              -- begins it.
-              Just expiry -> objectsBound resolving mSlot targets (Cost.storeControl source recipient expiry targets gs)
+  case controllable recipient gs (frozenAffected gs (Slots.objectRefObjects legal resolving controller source gs ref)) of
+    [] -> gs
+    targets
+      -- CR 800.4b: an object doesn't change to the control of a player who has
+      -- left the game. A recipient read relative to `controller` is baked at
+      -- trigger time (CR 113.8), and CR 800.4a's exile clause is not a state-based
+      -- action, so it has already run and does not run again; without this guard
+      -- the permanent would sit on the battlefield controlled by a player not in
+      -- the game.
+      | List.notElem recipient (Game.stillPlaying gs) -> gs
+      -- CR 611.2b's condition is baked against `legal` rather than `chosen`, so a
+      -- slot CR 608.2b has emptied never starts the duration.
+      | otherwise -> case Expiry.arm (Just resolving) legal controller source duration gs of
+          -- CR 611.2b: the duration never started, so nothing is stored and
+          -- control never changed.
+          Nothing -> gs
+          -- CR 613.1b / 608.2h: the new controller is baked in now. CR 302.6
+          -- re-Sicks it, unless control does not actually move, which is why
+          -- Cost.storeControl asks PER OBJECT and against the PROJECTED
+          -- controller rather than against Object.owner.
+          --
+          -- CR 611.2b: a duration that has yet to begin moves nothing now;
+          -- Engine.checkControlContinuity re-Sicks once a later instruction
+          -- begins it.
+          Just expiry -> objectsBound resolving mSlot targets (Cost.storeControl source recipient expiry targets gs)
+
+-- CR 101.2: `oids` less what `gainer` can't gain control of (Guardian Beast) --
+-- installControl's narrowing and effectIsImpossible's, so the "may" offered and
+-- the control gained cannot disagree.
+controllable :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
+controllable gainer gs oids =
+  let barred = ObjectRestriction.uncontrollable gainer oids gs
+   in filter (\oid -> Set.notMember oid barred) oids
 
 -- CR 701.12a / 701.12b: the two sides a control exchange runs between, each
 -- its objects and their one controller now, or Nothing where the exchange does

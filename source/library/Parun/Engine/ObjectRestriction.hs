@@ -33,8 +33,9 @@
 -- Regeneration is a replacement, not an offer, so its one place is the
 -- destruction funnel's Parun.Engine.Event.Damage.strengthen, beside the
 -- stored Prohibition.Regenerate. A control change is never offered as such:
--- its places are the three that install one, Resolve.Common.installControl,
--- Resolve.Common.exchangeSides and the GainControl cost's pool
+-- its places are the three that install one, Resolve.Common.controllable
+-- (installControl's narrowing and its "may"), Resolve.Common.exchangeSides
+-- and the GainControl cost's pool
 -- (Parun.Engine.Cost.controllablePoolGiven), through `uncontrollable`, and
 -- layer 2's outcome (Projection.View.controllerOfGiven), through
 -- `barredGainers` as Parun.Engine.Event.Record.sampleControl stores it.
