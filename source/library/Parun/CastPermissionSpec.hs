@@ -484,7 +484,7 @@ garruksHordeSpec s registry =
           (herTop, _, _, _, herHand, without) <- board "Llanowar Elves" False
           Spec.assertBool s (not (any (S.isCastOf herTop) (Action.legalActions S.alice without))) "the top card is not offered"
           Spec.assertBool s (not (S.castable S.alice herTop without)) "nor castable"
-          Spec.assertBool s (not (PlayerEffect.mayCastFrom S.alice Zone.Library herTop without)) "and the typed question says no"
+          Spec.assertBool s (not (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library herTop without)) "and the typed question says no"
           Spec.assertBool s (any (S.isCastOf herHand) (Action.legalActions S.alice without)) "though her hand is offered on the same board"
 
         -- PermissionVerb.Cast: the Filter admits Dryad Arbor, a land creature,
@@ -493,7 +493,7 @@ garruksHordeSpec s registry =
         Spec.it s "CR 305.1 a creature land on top is not playable under a cast permission" $ do
           (herTop, _, _, _, _, gs) <- board "Dryad Arbor" True
           Spec.assertBool s (notElem (herTop, Nothing) (Action.playableLands S.alice gs)) "Dryad Arbor on top is not playable"
-          Spec.assertBool s (PlayerEffect.mayCastFrom S.alice Zone.Library herTop gs) "though the permission's Filter matches it"
+          Spec.assertBool s (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library herTop gs) "though the permission's Filter matches it"
 
         -- The Filter half: "creature spells". The refusal is not cost or timing,
         -- which the identical card in her HAND on the same board shows.
@@ -501,7 +501,7 @@ garruksHordeSpec s registry =
           (herTop, _, _, _, herHand, gs) <- board "Rampant Growth" True
           Spec.assertBool s (not (any (S.isCastOf herTop) (Action.legalActions S.alice gs))) "the sorcery on top is not offered"
           Spec.assertBool s (not (S.castable S.alice herTop gs)) "nor castable"
-          Spec.assertBool s (not (PlayerEffect.mayCastFrom S.alice Zone.Library herTop gs)) "the permission does not match it"
+          Spec.assertBool s (not (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library herTop gs)) "the permission does not match it"
           Spec.assertBool s (any (S.isCastOf herHand) (Action.legalActions S.alice gs)) "while the same card in her hand is offered"
 
         -- The zone half: "the TOP of your library". The second Llanowar Elves is
@@ -511,7 +511,7 @@ garruksHordeSpec s registry =
           (herTop, herDeep, _, _, _, gs) <- board "Llanowar Elves" True
           Spec.assertBool s (not (any (S.isCastOf herDeep) (Action.legalActions S.alice gs))) "the creature one card down is not offered"
           Spec.assertBool s (not (S.castable S.alice herDeep gs)) "nor castable"
-          Spec.assertBool s (PlayerEffect.mayCastFrom S.alice Zone.Library herDeep gs) "so the refusal is not the permission's own filter"
+          Spec.assertBool s (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library herDeep gs) "so the refusal is not the permission's own filter"
           Spec.assertBool s (any (S.isCastOf herTop) (Action.legalActions S.alice gs)) "while the card above it is offered"
 
         -- CR 109.5 at three seats. Each opponent is asked in their OWN main
@@ -536,9 +536,9 @@ garruksHordeSpec s registry =
                   }
           Spec.assertBool s (not (any (S.isCastOf hisTop) (Action.legalActions S.bob bobsTurn))) "bob is not offered his own top card"
           Spec.assertBool s (not (any (S.isCastOf theirTop) (Action.legalActions S.carol carolsTurn))) "nor carol hers"
-          Spec.assertBool s (PlayerEffect.mayCastFrom S.alice Zone.Library herTop gs) "alice has the permission"
-          Spec.assertBool s (not (PlayerEffect.mayCastFrom S.bob Zone.Library hisTop gs)) "bob does not"
-          Spec.assertBool s (not (PlayerEffect.mayCastFrom S.carol Zone.Library theirTop gs)) "nor carol"
+          Spec.assertBool s (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library herTop gs) "alice has the permission"
+          Spec.assertBool s (not (PlayerEffect.mayCastFrom VariableChoice.Announced S.bob Zone.Library hisTop gs)) "bob does not"
+          Spec.assertBool s (not (PlayerEffect.mayCastFrom VariableChoice.Announced S.carol Zone.Library theirTop gs)) "nor carol"
           -- And a library is a per-player pile (CR 400.1), so the player who
           -- HOLDS the permission cannot reach anybody else's top card either.
           Spec.assertBool s (not (any (S.isCastOf hisTop) (Action.legalActions S.alice gs))) "and alice cannot cast bob's top card"
@@ -733,7 +733,7 @@ johannSpec s registry =
         Spec.it s "CR 601.3 without Johann the top card is not castable" $ do
           (top, _, bare) <- board Nothing
           Spec.assertBool s (not (any (S.isCastOf top) (Action.legalActions S.alice bare))) "the top card is not offered"
-          Spec.assertBool s (not (PlayerEffect.mayCastFrom S.alice Zone.Library top bare)) "and the typed question says no"
+          Spec.assertBool s (not (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library top bare)) "and the typed question says no"
 
 -- Jared Carthalion, True Heir {R}{G}{W} Legendary Creature -- Human Warrior 3/3
 -- (Commander Legends, 281): "When Jared Carthalion enters, target opponent

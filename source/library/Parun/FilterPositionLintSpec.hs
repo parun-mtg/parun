@@ -1023,6 +1023,18 @@ castBanFloors criterion = case criterion of
     | elem comparison [Comparison.GreaterThan, Comparison.AtLeast] -> [criterion]
   _ -> []
 
+-- A cast permission's conjuncts bounding the mana value from ABOVE by its
+-- amount (Maralen, Fae Ascendant's "less than or equal to the number of ..."):
+-- an X only raises a mana value, so the unraised view
+-- PlayerEffect.castPermissionsFrom samples is the most lenient, and the mana
+-- value lint exempts them. Every other shape is the lint's.
+permissionCeilings :: Filter.Type.Filter keyword -> [Filter.Type.Filter keyword]
+permissionCeilings criterion = case criterion of
+  Filter.Type.And fs -> concatMap permissionCeilings fs
+  Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue comparison Operand.EnclosingAmount)
+    | elem comparison [Comparison.LessThan, Comparison.AtMost] -> [criterion]
+  _ -> []
+
 -- CR 702.122d's atom, which no card may write.
 cantPayKeywordCostTag :: Text.Text
 cantPayKeywordCostTag = Text.pack "CantPayKeywordCost"
@@ -3528,10 +3540,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.Engine.PlayerEffect's freeCastAdmits reaches neither choiceCouldEscape
   -- nor choiceCouldApply,
   -- and CR 107.3b fixes X at 0 under the grant, so the hand's mana value is the
-  -- spell's (Omnipresence's EnclosingAmount). So is a cast permission's
-  -- `matching` beside an `amount`: castPermissionsFrom reaches neither as well,
-  -- and admitsAtManaValue re-judges the announced X against the same bound
-  -- (CR 601.2e; Maralen, Fae Ascendant). So is a cast ban's lower bound on the
+  -- spell's (Omnipresence's EnclosingAmount). So is a cast permission's upper
+  -- bound on the mana value beside an `amount` (permissionCeilings): an X only
+  -- raises the mana value, so the view as it stands, which castPermissionsFrom
+  -- samples, is the bound's most lenient, and admitsAtManaValue re-judges the
+  -- announced X against it (CR 601.2e; Maralen, Fae Ascendant). So is a cast ban's lower bound on the
   -- mana value beside an `amount` (castBanFloors): an X only raises the mana
   -- value, so choiceCouldEscape has nothing to sample, and prohibitsAtManaValue
   -- re-judges the announced X against the bound (Lavinia, Azorius Renegade). So
@@ -3548,7 +3561,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             <> ( do
                    PlayerEffect.CastFrom grant <- fmap PlayerStaticAbility.effect (Face.playerAbilities c)
                    Monad.guard (Maybe.isJust (CastFromZone.amount grant))
-                   pure (CastFromZone.matching grant)
+                   permissionCeilings (CastFromZone.matching grant)
                )
             <> do
               PlayerEffect.CantCastMatching criterion (Just _) <- fmap PlayerStaticAbility.effect (Face.playerAbilities c)
@@ -3583,6 +3596,19 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ceilinged = (S.combinedFace lavinia) {Face.playerAbilities = fmap capped (Face.playerAbilities (S.combinedFace lavinia))}
     Spec.assertEqWith s "Lavinia's floor is exempt" (inPlayerEffects nonLiteral (CardSpec.survey (S.combinedFace lavinia))) 0
     Spec.assertEqWith s "a cast ban's ceiling is counted" (inPlayerEffects nonLiteral (CardSpec.survey ceilinged)) 1
+    -- And the mirror on a cast permission: Maralen's ceiling is exempt, the
+    -- same bound turned to a floor is counted.
+    maralen <- S.printingOf s registry "Maralen, Fae Ascendant"
+    let raised comparison = if comparison == Comparison.AtMost then Comparison.AtLeast else comparison
+        floored ability = case PlayerStaticAbility.effect ability of
+          PlayerEffect.CastFrom grant -> ability {PlayerStaticAbility.effect = PlayerEffect.CastFrom grant {CastFromZone.matching = Filter.Type.And (fmap (\f -> case f of Filter.Type.Measures m -> Filter.Type.Measures m {Measures.comparison = raised (Measures.comparison m)}; _ -> f) (andConjuncts (CastFromZone.matching grant)))}}
+          _ -> ability
+        andConjuncts f = case f of
+          Filter.Type.And fs -> fs
+          _ -> [f]
+        flooredMaralen = (S.combinedFace maralen) {Face.playerAbilities = fmap floored (Face.playerAbilities (S.combinedFace maralen))}
+    Spec.assertEqWith s "Maralen's ceiling is exempt" (inPlayerEffects nonLiteral (CardSpec.survey (S.combinedFace maralen))) 0
+    Spec.assertEqWith s "a cast permission's floor is counted" (inPlayerEffects nonLiteral (CardSpec.survey flooredMaralen)) 1
   -- CR 202.3's computed bound is CR 709.4a's atom one axis over once more, and the
   -- axis is the SLOT rather than the Framing: Parun.Engine.Target.slotContext fills
   -- Filter.Context.slotAmount off the target slot's own Quantity, so an

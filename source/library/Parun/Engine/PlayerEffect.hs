@@ -2188,7 +2188,8 @@ permissionContext pid source grant oid gs =
 -- stores a cast permission that reads a choice.
 --
 -- The grant's `amount` is framed in here as at the gate, also a fence: Maralen,
--- Fae Ascendant's cast is free, so CR 107.3b announces no X to re-ask about.
+-- Fae Ascendant's cast is free, so CR 107.3b announces no X to re-ask about,
+-- and the gate already judged a defined X's values (castPermissionsFrom).
 admitsAtManaValue :: PlayerId.PlayerId -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> ObjectId.ObjectId -> Integer -> GameState.GameState -> Bool
 admitsAtManaValue pid permission oid manaValue gs = case permission of
   Nothing -> True
@@ -3158,8 +3159,8 @@ inGraveyardAsYours pid oid gs =
 -- the STATE, exactly as mayCastAsThoughItHadFlash does above: the callers stamp
 -- the proposal through Parun.Engine.Cast.asProposed first, so the same
 -- matchesObject reads the chosen half rather than CR 709.4's combined view.
-mayCastFrom :: PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> Bool
-mayCastFrom pid zone oid gs = not (null (castPermissionsFrom pid (CastOrigin.FromZone zone) oid gs))
+mayCastFrom :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> Bool
+mayCastFrom variable pid zone oid gs = not (null (castPermissionsFrom variable pid (CastOrigin.FromZone zone) oid gs))
 
 -- CR 400.11: the objects granting a CastFrom row applying to `pid` that opens
 -- their cards outside the game (The Holodeck), for
@@ -3177,8 +3178,8 @@ outsideGrants pid gs =
 -- (prototypedReading), for a gate asked before the candidate is chosen.
 -- Parun.Engine.Cast.candidateInZone asks each candidate exactly, on its own
 -- board.
-couldCastFrom :: PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> Bool
-couldCastFrom pid zone oid gs = any (mayCastFrom pid zone oid) (gs : prototypedReading (Projection.project oid gs) oid gs)
+couldCastFrom :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> Bool
+couldCastFrom variable pid zone oid gs = any (mayCastFrom variable pid zone oid) (gs : prototypedReading (Projection.project oid gs) oid gs)
 
 -- The CR 601.3 CastFrom grant a player effect is, if it is one: the one
 -- exhaustive list castPermissionsFrom and anyCastFromRow read.
@@ -3276,12 +3277,21 @@ anyCastFromRow printed gs =
 -- to `pid` that opens `origin` for `oid` and has a use left, paired with the object
 -- that granted it, in `applying`'s timestamp order.
 --
+-- CR 601.3 / 202.3e: a row's `matching` is asked of the views `variable` leaves
+-- the spell (proposedViews), any one enough: Glarb, Calamity's Augur's ruling
+-- has the caster choose an X that makes the spell's mana value 4 or greater,
+-- and Spoils of War is judged at its defined X alone (CR 107.3c), per
+-- docs/decisions/whether-a-cast-permission-judges-a-defined-x-at-the-spells-mana-value.md.
+-- CR 601.2e re-asks the X announced (admitsAtManaValue). The scenario
+-- spoils-of-war-on-top-under-glarb-is-cast-where-its-defined-x-reaches-mana-value-4
+-- and its -control prove it.
+--
 -- A row whose limit is spent is ABSENT rather than flagged, which is what makes
 -- one function serve both the gate and the spend: castPermissionOptions below
 -- reads this same list, so the permission the cast is offered under and the one
 -- it consumes cannot disagree.
-castPermissionsFrom :: PlayerId.PlayerId -> CastOrigin.CastOrigin -> ObjectId.ObjectId -> GameState.GameState -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)]
-castPermissionsFrom pid origin oid gs =
+castPermissionsFrom :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> CastOrigin.CastOrigin -> ObjectId.ObjectId -> GameState.GameState -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)]
+castPermissionsFrom variable pid origin oid gs =
   let opens grant = case origin of
         CastOrigin.FromZone zone -> any (\inZone -> opensZoneOf pid zone oid inZone gs) (CastFromZone.from grant)
         -- CR 400.11: a card outside the game is offered as the object
@@ -3296,7 +3306,7 @@ castPermissionsFrom pid origin oid gs =
       allows (source, grant) =
         opens grant
           && inPool source (CastFromZone.pool grant)
-          && Filter.matches (permissionContext pid source grant oid gs) (Projection.viewOfObject oid gs) (CastFromZone.matching grant)
+          && any (\view -> Filter.matches (permissionContext pid source grant oid gs) view (CastFromZone.matching grant)) (proposedViews (CastFromZone.matching grant) oid variable gs)
           && unspentPermission pid source grant gs
       grantOf (source, effect) = fmap ((,) source) (castFromGrantOf effect)
       -- CR 109.5: the Filter's "you" is the granting ability's controller, not
@@ -3377,11 +3387,11 @@ unspentPermission pid source grant gs =
 -- `own` is a permission the card carries for itself that adds a cost or entry
 -- counters of its own, and so is a way like a player's
 -- (Parun.Engine.Cast.ownPayingWays).
-castPermissionOptions :: (ObjectId.ObjectId -> Bool) -> Bool -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)] -> PlayerId.PlayerId -> CastOrigin.CastOrigin -> ObjectId.ObjectId -> GameState.GameState -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
-castPermissionOptions rides open own pid origin oid gs =
+castPermissionOptions :: VariableChoice.VariableChoice -> (ObjectId.ObjectId -> Bool) -> Bool -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)] -> PlayerId.PlayerId -> CastOrigin.CastOrigin -> ObjectId.ObjectId -> GameState.GameState -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
+castPermissionOptions variable rides open own pid origin oid gs =
   let owner = fmap Object.owner (Game.lookupObject oid gs)
       exiles relation = PlayerRelation.holdsFor (Game.teams gs) relation (Just pid) owner
-   in permissionOptions rides exiles (open || (origin == CastOrigin.FromZone Zone.Hand && owner == Just pid)) (castPermissionsFrom pid origin oid gs <> own)
+   in permissionOptions rides exiles (open || (origin == CastOrigin.FromZone Zone.Hand && owner == Just pid)) (castPermissionsFrom variable pid origin oid gs <> own)
 
 -- CR 601.3 / 305.1: the ways a play admitted by `usable` can be made, one per
 -- distinguishable outcome -- Nothing, where `open` says the play needs none of
@@ -3488,7 +3498,7 @@ spendCastPermission pid spent gs = case spent of
 -- narrowed to the ones that name a land play, so the budget the two sides spend
 -- is one key.
 landPermissionsFrom :: PlayerId.PlayerId -> CastOrigin.CastOrigin -> ObjectId.ObjectId -> GameState.GameState -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)]
-landPermissionsFrom pid origin oid gs = filter (\(_, grant) -> CastFromZone.verb grant == PermissionVerb.Play) (castPermissionsFrom pid origin oid gs)
+landPermissionsFrom pid origin oid gs = filter (\(_, grant) -> CastFromZone.verb grant == PermissionVerb.Play) (castPermissionsFrom VariableChoice.Announced pid origin oid gs)
 
 -- The (zone, owner) piles some Play-verb permission opens to `pid`, for
 -- Parun.Engine.Action.playableLands to draw candidates from; which of their
