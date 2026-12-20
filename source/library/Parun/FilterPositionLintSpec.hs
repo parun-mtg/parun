@@ -4269,7 +4269,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Shield of the Oversoul", 2), -- Edge of the Divinity's wording
         ("Steel of the Godhead", 2), -- Edge of the Divinity's wording
         ("Oppressive Rays", 1), -- a printed player ability's own effect (Parun.PlayerEffectSpec)
+        ("Power Artifact", 1), -- Oppressive Rays' wording: a printed player ability's own effect
         ("Pariah", 1), -- a CR 614.1 replacement row's own Filter (Parun.ReplacementSpec)
+        ("Artifact Ward", 1), -- Pariah's wording: a CR 614.1 replacement row's own Filter
         ("Pariah's Shield", 1), -- Pariah's wording on an Equipment (CR 301.5a)
         ("With Great Power . . .", 1), -- Pariah's wording
         ("Kumano's Blessing", 1), -- a CR 614.1 replacement row's own Filter, `DealtDamageThisTurn` by the host
