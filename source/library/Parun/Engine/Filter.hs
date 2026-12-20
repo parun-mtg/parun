@@ -2984,8 +2984,8 @@ protectsFromColor c quality = case quality of
   Filter.Or qs -> any (protectsFromColor c) qs
   _ -> False
 
--- CR 107.5: whether these costs, an activation prohibition's or
--- Filter.HasActivatedAbility's, reach this one. {Q} is CR 107.6's own symbol,
+-- CR 107.5: whether these costs, an activation prohibition's,
+-- Filter.HasActivatedAbility's or ActivationCriteria.whichCost's, reach this one. {Q} is CR 107.6's own symbol,
 -- and tapping OTHER permanents names no symbol.
 reachesCost :: ProhibitedCost.ProhibitedCost -> Cost.Cost Keyword.Type.Keyword -> Bool
 reachesCost reach cost = case reach of
@@ -3957,6 +3957,7 @@ abilityMeets criteria facts =
     && maybe True ((== Binding.asWritten (AbilityFacts.name facts)) . Just) (ActivationCriteria.whichAbility criteria)
     && maybe True (== AbilityFacts.kind facts) (ActivationCriteria.whichKind criteria)
     && maybe True (== AbilityFacts.loyalty facts) (ActivationCriteria.whichLoyalty criteria)
+    && Set.member (ActivationCriteria.whichCost criteria) (AbilityFacts.costs facts)
 
 -- | CR 123.6-123.9: a sticker's kind, from what it says.
 stickerKindOf :: StickerContent.StickerContent -> StickerKind.StickerKind

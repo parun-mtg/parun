@@ -15,6 +15,7 @@ import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CostSubject" $ do
@@ -29,14 +30,14 @@ spec s = Spec.describe s "Parun.Codec.CostSubject" $ do
     Common.assertCodec
       s
       CostSubject.codec
-      (CostSubject.Type.Activations (ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing))
+      (CostSubject.Type.Activations (ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing ProhibitedCost.EveryCost))
       " {\"type\":\"Activations\",\"value\":{}} "
   Spec.it s "Activations, every criterion" $
     Common.assertCodec
       s
       CostSubject.codec
-      (CostSubject.Type.Activations (ActivationCriteria.MkActivationCriteria (Just (KeywordDesignator.OfFamily KeywordFamily.Equip)) (Just AbilityKind.NonManaAbility) (Just LoyaltyKind.LoyaltyAbility) (Just (AbilityName.MkAbilityName (Text.pack "tap")))))
-      " {\"type\":\"Activations\",\"value\":{\"grantedBy\":{\"type\":\"OfFamily\",\"value\":\"Equip\"},\"whichAbility\":\"tap\",\"whichKind\":\"NonManaAbility\",\"whichLoyalty\":\"LoyaltyAbility\"}} "
+      (CostSubject.Type.Activations (ActivationCriteria.MkActivationCriteria (Just (KeywordDesignator.OfFamily KeywordFamily.Equip)) (Just AbilityKind.NonManaAbility) (Just LoyaltyKind.LoyaltyAbility) (Just (AbilityName.MkAbilityName (Text.pack "tap"))) ProhibitedCost.WithTapSymbol))
+      " {\"type\":\"Activations\",\"value\":{\"grantedBy\":{\"type\":\"OfFamily\",\"value\":\"Equip\"},\"whichAbility\":\"tap\",\"whichCost\":\"WithTapSymbol\",\"whichKind\":\"NonManaAbility\",\"whichLoyalty\":\"LoyaltyAbility\"}} "
   Spec.it s "SpecialActions" $
     Common.assertCodec
       s

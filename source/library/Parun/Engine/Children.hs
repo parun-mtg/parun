@@ -1066,7 +1066,7 @@ inZoneChildren children from = case from of
 -- designated by.
 activationCriteriaChildren :: (Applicative f) => Children keyword f -> ActivationCriteria.ActivationCriteria keyword -> f (ActivationCriteria.ActivationCriteria keyword)
 activationCriteriaChildren children criteria = case criteria of
-  ActivationCriteria.MkActivationCriteria grantedBy whichKind whichLoyalty whichAbility -> fmap (\renamed -> ActivationCriteria.MkActivationCriteria renamed whichKind whichLoyalty whichAbility) (traverse (designatorChildren children) grantedBy)
+  ActivationCriteria.MkActivationCriteria grantedBy whichKind whichLoyalty whichAbility whichCost -> fmap (\renamed -> ActivationCriteria.MkActivationCriteria renamed whichKind whichLoyalty whichAbility whichCost) (traverse (designatorChildren children) grantedBy)
 
 -- | One visitor per kind of child an Effect holds. A payload this slice
 -- reaches through is matched positionally in effectChildren; one visited
