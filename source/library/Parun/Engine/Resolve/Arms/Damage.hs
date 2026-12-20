@@ -1399,10 +1399,15 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         -- shuffle, the card's next instruction. The scenario
         -- cr-614-6-rampant-growth-shuffles-in-the-land-wheel-of-sun-and-moon-put-on-the-bottom
         -- proves it. Inside a ForEach pass it waits for the pass to end
-        -- (Resolve.Effect.runEntryEffects). Not implemented: that pass's
-        -- shuffles deferred past it, Natural Balance's (#13834).
+        -- (Resolve.Effect.runEntryEffects), and so does the shuffle
+        -- (Common.runPendingShuffles). A search putting its finds on top
+        -- shuffles at once, its put being after the shuffle: no ForEach in
+        -- data/cards/ (2026-12-20) searches to the top.
         Settle.entryEffects settle (const True)
-        Monad.forM_ shuffled (Event.shuffleLibraryExcept leftOut)
+        open <- State.gets Event.eventOpen
+        if open && Maybe.isNothing (Common.putsOnTop destination)
+          then State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.pendingShuffles = Scratch.pendingShuffles (GameState.scratch gs) <> Seq.fromList shuffled}})
+          else Monad.forM_ shuffled (Event.shuffleLibraryExcept leftOut)
         placed <- case Common.putsOnTop destination of
           Just beneath -> do
             onTop <- concat <$> traverse (\oid -> Foldable.toList <$> Event.changeZoneAttaching settle Nothing Set.empty oid Zone.Library LibraryPosition.Top Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty) (reverse arrivals)

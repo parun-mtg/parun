@@ -632,6 +632,8 @@ applyEffectWith runSubgame resolving source controller legal chosen effect = cau
   -- battlefield, before the next instruction reads the board. After the window
   -- above, so what they exile is filed by their own windows, not this one's.
   runEntryEffects runSubgame (const True)
+  -- CR 608.2c: then the shuffles a ForEach pass's searches left for after it.
+  Common.runPendingShuffles
   -- CR 614.1a: what a replacement put in a lost game's place (Lich's Mirror),
   -- before the next instruction reads the board. A fence rather than a proof:
   -- no test loses a player the game mid-resolution and reads the board after,

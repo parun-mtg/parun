@@ -271,6 +271,7 @@ codec resolve = Fields.object $ do
   throwing <- Fields.defaulted "throwing" Nothing (Common.maybe ThrowResult.codec) (Scratch.throwing . GameState.scratch)
   rethrowRequested <- Fields.defaulted "rethrowRequested" False Common.boolean (Scratch.rethrowRequested . GameState.scratch)
   rerolling <- Fields.defaulted "rerolling" Set.empty (Common.set ObjectId.codec) (Scratch.rerolling . GameState.scratch)
+  pendingShuffles <- Fields.defaulted "pendingShuffles" Seq.empty (Common.seq PlayerId.codec) (Scratch.pendingShuffles . GameState.scratch)
   destroying <- Fields.defaulted "destroying" Nothing (Common.maybe ObjectId.codec) (Scratch.destroying . GameState.scratch)
   activating <- Fields.defaulted "activating" [] (Common.list AbilityWasActivated.codec) (Scratch.activating . GameState.scratch)
   casting <- Fields.defaulted "casting" [] (Common.list (Common.tuple PlayerId.codec ObjectId.codec)) (Scratch.casting . GameState.scratch)
@@ -334,6 +335,7 @@ codec resolve = Fields.object $ do
               Scratch.throwing = throwing,
               Scratch.rethrowRequested = rethrowRequested,
               Scratch.rerolling = rerolling,
+              Scratch.pendingShuffles = pendingShuffles,
               Scratch.activating = activating,
               Scratch.casting = casting,
               Scratch.replacementAcquisitions = replacementAcquisitions,

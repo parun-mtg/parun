@@ -163,6 +163,11 @@ data Scratch = MkScratch
     -- ability activated inside that throw may choose to reroll
     -- (Parun.Engine.Resolve.Arms.Damage.rerollShownDie).
     rerolling :: !(Set.Set ObjectId.ObjectId),
+    -- | CR 608.2c / 608.2e: the libraries a search found from while an event
+    -- was open, shuffled once it closes
+    -- (Parun.Engine.Resolve.Common.runPendingShuffles). Empty at every priority
+    -- window.
+    pendingShuffles :: !(Seq.Seq PlayerId.PlayerId),
     -- | CR 602.2: the activations under way, innermost first, as each will be
     -- recorded once activated (Parun.Engine.Event.Caused.activating), which
     -- Moved.whileActivating records. Empty outside one. A mana ability's is
