@@ -142,7 +142,7 @@
                               "type": "Source"
                             },
                             "party": {
-                              "type": "CandidatePlayer"
+                              "type": "Candidate"
                             },
                             "window": "AsThisObject"
                           }
