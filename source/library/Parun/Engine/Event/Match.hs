@@ -2148,12 +2148,20 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- roll window's, and
         -- unbound-flourishing-triggers-on-wizard-s-rockets-mana-ability-and-copies-nothing
         -- the activation cost the event carries.
+        --
+        -- CR 603.10: activating looks back in time under no CR 603.10a-g
+        -- exception, so a source the costs took away has nothing attached to
+        -- it once they are paid -- its characteristics are last known, its
+        -- attachments the board's (`unattachedIfGone`). Imprison's scenario
+        -- imprison-ignores-a-t-ability-whose-cost-sacrificed-the-enchanted-creature
+        -- proves it.
         TriggerCondition.AbilityActivated f -> case event of
           GameEvent.AbilityActivated activated ->
             let activator = AbilityWasActivated.player activated
+                admits view = Filter.matches bearerContext (unattachedIfGone gs view) f
              in case AbilityWasActivated.ability activated of
-                  Just abilId -> Maybe.isJust (Game.lookupObject abilId gs) && Filter.matches bearerContext (Projection.viewOfSpell activator abilId gs) f
-                  Nothing -> Filter.matches bearerContext (Projection.viewOfUnstackedAbility activator (AbilityWasActivated.source activated) (AbilityWasActivated.facts activated) (AbilityWasActivated.activationCost activated) gs) f
+                  Just abilId -> Maybe.isJust (Game.lookupObject abilId gs) && admits (Projection.viewOfSpell activator abilId gs)
+                  Nothing -> admits (Projection.viewOfUnstackedAbility activator (AbilityWasActivated.source activated) (AbilityWasActivated.facts activated) (AbilityWasActivated.activationCost activated) gs)
           _ -> False
         -- CR 601.2i / 602.2b / 603.3 / 707.10: whatever arrived on the stack, read live off
         -- the stack for SpellCast's reason, as its controller sees it -- a cast,
@@ -3089,3 +3097,14 @@ leftPile :: GameState.GameState -> ObjectId.ObjectId -> Maybe ExileLink.ExileLin
 leftPile gs bearer link arrived context = case Game.linkSeenBy bearer gs =<< link of
   Just l -> context {Filter.sourceExiled = Map.insert arrived l (Filter.sourceExiled context)}
   Nothing -> context
+
+-- CR 603.10: an activated ability's view with its source's last-known
+-- attachments dropped once the source has left, since nothing is attached to an
+-- object that no longer exists after the activation. A live source's view
+-- already reads the board's.
+unattachedIfGone :: GameState.GameState -> Filter.View -> Filter.View
+unattachedIfGone gs view =
+  let detach source = case Filter.identity source of
+        Just oid | Maybe.isNothing (Game.lookupObject oid gs) -> source {Filter.attachedViews = []}
+        _ -> source
+   in view {Filter.abilitySource = fmap detach (Filter.abilitySource view)}
