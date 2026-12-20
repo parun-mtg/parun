@@ -2381,7 +2381,7 @@ costComponentChildren c component = case component of
   -- costSubtype. Parun.Codec.CostComponent refuses it.
   CostComponent.ChooseQuality quality -> CostComponent.ChooseQuality <$> chosenQualityChildren pure (costColor c) (costFilter c) quality
   CostComponent.Waterbend amount -> CostComponent.Waterbend <$> costAmountChildren c amount
-  CostComponent.WaterbendInstead _ -> pure component
+  CostComponent.WaterbendInstead amounts -> CostComponent.WaterbendInstead <$> traverse (costAmountChildren c) amounts
   CostComponent.TapInsteadOfMana criterion -> CostComponent.TapInsteadOfMana <$> costFilter c criterion
   CostComponent.VariableAtLeast _ -> pure component
   CostComponent.PayManaCostOf source ->

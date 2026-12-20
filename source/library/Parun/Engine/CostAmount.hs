@@ -114,7 +114,7 @@ traverseAmount f component = case component of
   CostComponent.AddMana _ -> pure component
   CostComponent.GainControl _ -> pure component
   CostComponent.ChooseQuality _ -> pure component
-  CostComponent.WaterbendInstead _ -> pure component
+  CostComponent.WaterbendInstead amounts -> CostComponent.WaterbendInstead <$> traverse f amounts
   CostComponent.TapInsteadOfMana _ -> pure component
   CostComponent.VariableAtLeast _ -> pure component
   -- Chorus of the Conclave's "any amount of mana" (CR 601.2b).

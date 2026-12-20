@@ -320,8 +320,9 @@ data CostComponent keyword
     Waterbend CostAmount.CostAmount
   | -- | CR 118.9 / 701.67a: Waterbend's licence and CR 701.67c event, paid as an
     -- alternative cost rather than an additional one, so it binds no record
-    -- (Hama, the Bloodbender; Parun.Engine.Cost.permissionCost).
-    WaterbendInstead Natural.Natural
+    -- (Hama, the Bloodbender; Parun.Engine.Cost.permissionCost). The amounts
+    -- are summed: a mana value, and an X per {X} a face's text defines (CR 107.3c).
+    WaterbendInstead [CostAmount.CostAmount]
   | -- | CR 602.1e / Heirloom Epic: the payer may tap a permanent the Filter admits rather than pay each mana of the total cost.
     TapInsteadOfMana (Filter.Filter keyword)
   | -- | CR 101.1 / Katara, Water Tribe's Hope, Light Up the Night: the X announced for this cost can't be less than this; a limit and not a payment.

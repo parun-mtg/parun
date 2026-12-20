@@ -579,8 +579,8 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     Common.assertCodec
       s
       codec
-      (CostComponent.WaterbendInstead 3)
-      " {\"type\":\"WaterbendInstead\",\"value\":3} "
+      (CostComponent.WaterbendInstead [CostAmount.Fixed 1, CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))])
+      " {\"type\":\"WaterbendInstead\",\"value\":[{\"type\":\"Fixed\",\"value\":1},{\"type\":\"Announced\",\"value\":\"X\"}]} "
   -- CR 602.1e's offer: a bare criterion.
   Spec.it s "TapInsteadOfMana" $
     Common.assertCodec
