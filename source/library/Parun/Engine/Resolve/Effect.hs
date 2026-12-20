@@ -1034,8 +1034,11 @@ recopyAbility runSubgame row = Monad.forM_ (ActiveCopyCast.recopy row) $ \condit
 -- alone: EntryRun.ThenByPutter's effects follow the whole event (CR 614.12,
 -- 616.1), so they run once the batch has entered, and the scenario
 -- cr-614-12-splendid-reclamation-s-two-lands-are-both-replaced-before-either-sacrifice
--- proves it. Only the effects `which` admits run; the rest stay queued, in
--- order. applyEffectWith runs it as each instruction
+-- proves it. Only the effects `which` admits run; the rest wait, held out of
+-- the queue while those run so that no drain nested in them (applyEffectWith's)
+-- runs them inside the batch, and are queued again after, in order --
+-- cr-614-12-rise-of-the-dark-realms-judges-both-arbors-around-an-as-enters-bodyguard
+-- proves it. applyEffectWith runs it as each instruction
 -- finishes, so a later instruction of the same resolution reads the board the
 -- effects left (CR 608.2h) -- Parun.FaceDownSpec's "CR 614.1c / 608.2h the
 -- reanimated Ixidron's power is read after its own sweep" proves it.
@@ -1045,13 +1048,15 @@ recopyAbility runSubgame row = Monad.forM_ (ActiveCopyCast.recopy row) $ \condit
 runEntryEffects :: Game.Type.Game Result.Result -> (EntryRun.EntryRun -> Bool) -> Game.Type.Game ()
 runEntryEffects runSubgame which = do
   (queued, waiting) <- State.gets (Seq.partition (which . PendingEntryEffect.run) . StoredEffects.pendingEntryEffects . GameState.stored)
-  State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingEntryEffects = waiting}})
+  let setQueue q gs = gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingEntryEffects = q}}
+  State.modify' (setQueue Seq.empty)
   -- CR 603.4 / 614.12: the effects are part of the entry, so a board their own
   -- instructions file (Trigger.fileBoards) is dropped, the entry not yet over:
   -- its siblings are still held off the battlefield. The filing after the drain
   -- stands. data/scenarios/trigger's Battering Krasis scenario proves it.
   filed <- State.gets (Snapshots.boardAfterEvent . GameState.snapshots)
   Foldable.traverse_ (runEntryEffect runSubgame) queued
+  State.modify' (\gs -> setQueue (waiting <> StoredEffects.pendingEntryEffects (GameState.stored gs)) gs)
   State.modify' (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAfterEvent = filed}})
 
 -- One entered permanent's as-enters effects, in printed order.
