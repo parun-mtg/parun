@@ -19,11 +19,11 @@
 -- pool going through, which is what Arrest's sentence forbids and
 -- Realmbreaker's Grasp's exempts.
 --
--- CR 605.1a's kind is therefore the caller's to state rather than this module's
--- to derive: only the caller holds the ability. Compared and never inspected
--- further, the posture Parun.Engine.PlayerEffect's cost adjustments take with the
--- same type -- which side of a rulebook classification the ability falls on,
--- never what it does.
+-- The ability's facts (CR 605.1a's kind among them) are therefore the caller's
+-- to state rather than this module's to derive: only the caller holds the
+-- ability. A row's criteria are asked of them by Filter.abilityMeets, the
+-- reading Parun.Engine.PlayerEffect's CantActivateAbilities shares -- which
+-- side of a rulebook classification the ability falls on, never what it does.
 module Parun.Engine.ActivationProhibition where
 
 import qualified Data.Map.Strict as Map
@@ -34,12 +34,10 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
-import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition
-import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
@@ -53,9 +51,9 @@ import qualified Parun.Types.TextWord as TextWord
 -- differently, and restating the CR 305.7 and CR 604.2 gates in the second one
 -- is how the two come to disagree.
 --
--- CR 605.1a's kind is NOT applied here. `cantActivate` asks about one activation
--- window and `namedSubjects` about the whole ability, so which rows survive is
--- the reader's question rather than the walk's.
+-- A row's criteria are NOT applied here. `cantActivate` asks about one
+-- activation window and `namedSubjects` about the whole ability, so which rows
+-- survive is the reader's question rather than the walk's.
 gathered :: GameState.GameState -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)]
 gathered gs =
   let -- Hoisted out of the walk as ObjectRestriction.restricted hoists
@@ -96,8 +94,7 @@ gathered gs =
    in concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
 
 -- CR 602.5 with CR 101.2: which of `candidates` an effect in force right now
--- says can't have an activated ability of this CR 605.1a kind and this cost
--- activated. Arrest,
+-- says can't have an activated ability with these facts activated. Arrest,
 -- Realmbreaker's Grasp and Volrath's Curse are the pool's printed rows; Deadlock
 -- Trap's is the stored one.
 --
@@ -105,19 +102,18 @@ gathered gs =
 -- Parun.Engine.CombatRestriction.restricted gives: a caller narrowing a whole
 -- battlefield asks this once and tests against the answer, where a predicate
 -- would re-walk the battlefield per candidate.
-cantActivate :: AbilityKind.AbilityKind -> Cost.Cost Keyword.Keyword -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
-cantActivate asked cost candidates gs = cantActivateGiven (Projection.projectAll gs) (Projection.controlGrants gs) (gathered gs) asked cost candidates gs
+cantActivate :: AbilityFacts.AbilityFacts -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
+cantActivate facts candidates gs = cantActivateGiven (Projection.projectAll gs) (Projection.controlGrants gs) (gathered gs) facts candidates gs
 
 -- The same question given a board the caller has already walked: `rows` MUST be
 -- `gathered gs`'s own answer, and `pcs` and `grants` the same board's, which a
 -- per-ability loop takes once rather than per ability.
-cantActivateGiven :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)] -> AbilityKind.AbilityKind -> Cost.Cost Keyword.Keyword -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
-cantActivateGiven pcs grants rows asked cost candidates gs =
-  let -- CR 605.1a's division, asked of the row rather than of the ability:
-      -- Nothing is every activated ability (Arrest, Volrath's Curse), and a
-      -- named kind is only the abilities on that side of the rule
-      -- (Realmbreaker's Grasp, whose "unless they're mana abilities" leaves
-      -- NonManaAbility).
+cantActivateGiven :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)] -> AbilityFacts.AbilityFacts -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
+cantActivateGiven pcs grants rows facts candidates gs =
+  let -- The row's criteria asked of the ability's facts (Filter.abilityMeets):
+      -- every activated ability for Arrest and Volrath's Curse, only those on
+      -- one side of CR 605.1a for Realmbreaker's Grasp, whose "unless they're
+      -- mana abilities" leaves NonManaAbility.
       --
       -- CR 116.2d: a permanent whose CONTROLLER has paid to ignore the ability
       -- stating this prohibition may have its abilities activated again --
@@ -126,7 +122,7 @@ cantActivateGiven pcs grants rows asked cost candidates gs =
       -- Parun.Engine.CombatRestriction.restrictedIn applies to the other half of
       -- that one sentence.
       fromProhibition (source, changes, prohibition) =
-        if maybe True (== asked) (ActivationProhibition.kind prohibition) && Filter.reachesCost (ActivationProhibition.costs prohibition) cost
+        if Filter.abilityMeets (ActivationProhibition.criteria prohibition) facts
           then
             filter
               (\candidate -> named pcs grants source changes prohibition candidate gs && not (IgnoredAbility.ignoredForSubject candidate source (ActivationProhibition.name prohibition) gs))
@@ -136,8 +132,8 @@ cantActivateGiven pcs grants rows asked cost candidates gs =
       -- the way Parun.Engine.CombatRestriction unions the stored Block rows into
       -- `cantBlock` -- so neither gate learns which road a prohibition took.
       --
-      -- EVERY CR 605.1a kind and cost, unlike a printed row: Parun.Types.Prohibit
-      -- carries neither, both printings of the sentence naming every activated
+      -- EVERY activated ability, unlike a printed row: Parun.Types.Prohibit
+      -- carries no criteria, both printings of the sentence naming every activated
       -- ability.
       -- And no CR 116.2d filter: a stored row carries no name for a payment to
       -- refer to, which Parun.Types.ActiveObjectProhibition argues is exact
@@ -152,7 +148,7 @@ cantActivateGiven pcs grants rows asked cost candidates gs =
 -- under one name, so either reaching a permanent offers that permanent's
 -- controller the action.
 --
--- EVERY CR 605.1a kind and cost, unlike `cantActivate`: what is offered is the ability
+-- EVERY activated ability whatever the row's criteria, unlike `cantActivate`: what is offered is the ability
 -- rather than one activation window, and one payment lifts whatever the ability
 -- states.
 --
@@ -188,13 +184,13 @@ named pcs grants source changes prohibition candidate gs =
         gs
 
 -- The same question about ONE permanent, which is what both gates hold: an
--- activation window is asked about the ability's own source and printed cost.
+-- activation window is asked about the ability's own source and facts.
 --
 -- Not a cheaper computation, just a narrower one -- the walk above is over the
 -- battlefield either way, and the candidate list it filters is the singleton.
-prohibited :: AbilityKind.AbilityKind -> Cost.Cost Keyword.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
-prohibited kind cost oid gs = Set.member oid (cantActivate kind cost [oid] gs)
+prohibited :: AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> Bool
+prohibited facts oid gs = Set.member oid (cantActivate facts [oid] gs)
 
 -- `prohibited` given a board the caller has already walked (cantActivateGiven).
-prohibitedGiven :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)] -> AbilityKind.AbilityKind -> Cost.Cost Keyword.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
-prohibitedGiven pcs grants rows kind cost oid gs = Set.member oid (cantActivateGiven pcs grants rows kind cost [oid] gs)
+prohibitedGiven :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)] -> AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> Bool
+prohibitedGiven pcs grants rows facts oid gs = Set.member oid (cantActivateGiven pcs grants rows facts [oid] gs)

@@ -924,7 +924,7 @@ activatableGiven pools sources pid srcId ability gs =
         -- Realmbreaker's Grasp's "unless they're mana abilities" an exemption
         -- rather than a second reading: its row names this kind, so the mana
         -- window's question -- ManaAbility -- never matches it.
-        && not (ActivationProhibition.prohibitedGiven pcs grants (Target.activationProhibitionRows pools) AbilityKind.NonManaAbility (ActivatedAbility.cost ability) srcId gs)
+        && not (ActivationProhibition.prohibitedGiven pcs grants (Target.activationProhibitionRows pools) (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) srcId gs)
         -- CR 602.5's player-axis prohibition (Sen Triplets), beside detain for
         -- its reason: rule 701.35a stamps one object and this names a player, and
         -- Sen Triplets carves no mana ability out -- so Cost.manaActivationsGiven

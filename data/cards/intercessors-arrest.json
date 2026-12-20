@@ -6,7 +6,9 @@
           "affected": {
             "type": "Attached"
           },
-          "kind": "NonManaAbility"
+          "criteria": {
+            "whichKind": "NonManaAbility"
+          }
         }
       ],
       "combatRestrictions": [

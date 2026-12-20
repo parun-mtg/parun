@@ -19,7 +19,9 @@
               ]
             }
           },
-          "kind": "NonManaAbility"
+          "criteria": {
+            "whichKind": "NonManaAbility"
+          }
         }
       ],
       "manaCost": [
