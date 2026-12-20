@@ -1,5 +1,5 @@
 {
-  "description": "Ramses Overdark: its {T} ability destroys only the targeted enchanted creature (CR 303.4)",
+  "description": "Ramses Overdark: its {T} ability destroys only the targeted enchanted creature (CR 303.4b)",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",

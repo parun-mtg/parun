@@ -1,5 +1,5 @@
 {
-  "description": "Reverberation: damage target sorcery spell would deal this turn is dealt to that spell's controller instead",
+  "description": "CR 614.9: Reverberation: damage target sorcery spell would deal this turn is dealt to that spell's controller instead",
   "board": {
     "active": "bob",
     "step": "PrecombatMain",

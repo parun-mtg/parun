@@ -1,5 +1,5 @@
 {
-  "description": "Shimian Night Stalker: all damage the targeted attacker would deal to its controller's opponent... to you is dealt to Shimian instead, other attackers still hit you",
+  "description": "Shimian Night Stalker: CR 614.9: all damage the targeted attacker would deal to you is dealt to Shimian instead, other attackers still hit you",
   "board": {
     "active": "bob",
     "step": "PrecombatMain",
