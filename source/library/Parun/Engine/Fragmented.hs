@@ -603,7 +603,7 @@ records reading event = case reading of
   HistoryRead.Resolutions -> Maybe.isJust (Game.abilityResolved event)
   HistoryRead.Sacrifices -> sacrificed event
   HistoryRead.PermanentActs action -> permanentActed action event
-  HistoryRead.Saddles -> saddled event
+  HistoryRead.TapsToPay -> tappedToPay event
   HistoryRead.StepBegins -> stepBegan event
   HistoryRead.Targetings -> becameTarget event
   HistoryRead.Taps -> Maybe.isJust (Game.tappedOf event)
@@ -702,9 +702,9 @@ sacrificed event = case event of
   GameEvent.PermanentSacrificed {} -> True
   _ -> False
 
-saddled :: GameEvent.GameEvent -> Bool
-saddled event = case event of
-  GameEvent.Saddled {} -> True
+tappedToPay :: GameEvent.GameEvent -> Bool
+tappedToPay event = case event of
+  GameEvent.TappedToPay {} -> True
   _ -> False
 
 loyaltyActivated :: GameEvent.GameEvent -> Bool

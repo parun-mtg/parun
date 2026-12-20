@@ -100,7 +100,8 @@
                                     "value": "Creature"
                                   },
                                   {
-                                    "type": "SaddledSourceThisTurn"
+                                    "type": "TappedToPaySourceThisTurn",
+                                    "value": "Saddle"
                                   }
                                 ]
                               }

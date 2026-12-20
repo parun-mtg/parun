@@ -744,7 +744,7 @@ filterChildren children predicate = case predicate of
   Filter.CantPayKeywordCost _ -> pure predicate
   Filter.CrewedThisTurn crewer -> fmap Filter.CrewedThisTurn (actorChildren children crewer)
   Filter.ConvokedSourceThisTurn -> pure predicate
-  Filter.SaddledSourceThisTurn -> pure predicate
+  Filter.TappedToPaySourceThisTurn _ -> pure predicate
   Filter.DealtDamageThisTurn kind by excess n -> fmap (\by' -> Filter.DealtDamageThisTurn kind by' excess n) (traverse (nest children) by)
   Filter.LostLifeThisTurn -> pure predicate
   Filter.ActivatedThisTurn -> pure predicate

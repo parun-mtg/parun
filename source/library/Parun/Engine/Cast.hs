@@ -5456,7 +5456,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                                   paidTaps = do
                                     family <- Set.toAscList tappingFamilies
                                     tapped <- Set.toAscList tappedToPay
-                                    pure (GameEvent.TappedToPay TappedToPay.MkTappedToPay {TappedToPay.permanent = tapped, TappedToPay.keyword = family})
+                                    pure (GameEvent.TappedToPay TappedToPay.MkTappedToPay {TappedToPay.permanent = tapped, TappedToPay.source = sid, TappedToPay.keyword = Just family})
                               Monad.unless (null paidTaps) (Event.simultaneously (Monad.mapM_ (State.modify' . Event.recordEvent) paidTaps))
                               -- CR 601.2i / 611.3d: the permission's rider is an
                               -- effect that modifies the spell as it is cast, so it

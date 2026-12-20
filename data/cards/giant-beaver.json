@@ -83,7 +83,8 @@
                 "targetSlots": {
                   "target": {
                     "filter": {
-                      "type": "SaddledSourceThisTurn"
+                      "type": "TappedToPaySourceThisTurn",
+                      "value": "Saddle"
                     },
                     "pool": {
                       "type": "Creatures"

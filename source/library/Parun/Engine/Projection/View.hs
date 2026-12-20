@@ -259,7 +259,7 @@ viewOfCardLapsed lapsed face =
           Filter.convokedThisTurn = Set.empty,
           -- CR 702.171c relates a creature to a Mount it saddled; the field
           -- above's reason.
-          Filter.saddledThisTurn = Set.empty,
+          Filter.tappedToPayThisTurn = Set.empty,
           Filter.countersMovedThisTurn = Map.empty,
           -- CR 120.1: an OBJECT deals damage; the field above's reason.
           Filter.dealtDamageTo = Set.empty,
@@ -840,7 +840,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.beforeMoveView = Count.departedAs gs oid >>= Count.orLastZoned peers gs,
       Filter.crewedThisTurn = Count.crewedThisTurn oid gs,
       Filter.convokedThisTurn = Count.convokedThisTurn oid gs,
-      Filter.saddledThisTurn = Count.saddledThisTurn oid gs,
+      Filter.tappedToPayThisTurn = Count.tappedToPayThisTurn oid gs,
       Filter.countersMovedThisTurn = Count.countersMovedThisTurn oid gs,
       Filter.dealtDamageTo = Count.dealtDamageTo oid gs,
       Filter.dealtDamageEarlier = Count.dealtDamageEarlier oid gs,

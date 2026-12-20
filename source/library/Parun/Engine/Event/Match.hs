@@ -1759,9 +1759,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
            in holdsThen && case event of
                 -- CR 601.2h: a paying keyword narrows the tap to TappedToPay's for
                 -- that keyword (Agent Maria Hill), and one paying none reads only
-                -- BecameTapped, which the same tap also wrote.
+                -- BecameTapped, which the same tap also wrote -- so a TappedToPay
+                -- naming no keyword matches nothing here.
                 GameEvent.BecameTapped tapped -> BecomesTapState.status watched == TapState.Tapped && Maybe.isNothing (BecomesTapState.paying watched) && tappedBy (BecameTapped.tapper tapped) && causedBy (BecameTapped.cause tapped) && watches (BecameTapped.permanent tapped)
-                GameEvent.TappedToPay paid -> BecomesTapState.status watched == TapState.Tapped && BecomesTapState.paying watched == Just (TappedToPay.keyword paid) && watches (TappedToPay.permanent paid)
+                GameEvent.TappedToPay paid -> BecomesTapState.status watched == TapState.Tapped && Maybe.isJust (TappedToPay.keyword paid) && BecomesTapState.paying watched == TappedToPay.keyword paid && watches (TappedToPay.permanent paid)
                 GameEvent.BecameUntapped untapped -> BecomesTapState.status watched == TapState.Untapped && watches untapped
                 -- CR 106.12a's event is a DIFFERENT one, and stated rather than folded
                 -- into the arm above: a mana activation writes both, and matching this

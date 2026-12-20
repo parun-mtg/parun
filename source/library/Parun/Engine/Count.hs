@@ -90,6 +90,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeftTheGame as LeftTheGame
@@ -119,7 +120,6 @@ import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Revealed as Revealed
-import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SlotName as SlotName
@@ -129,6 +129,7 @@ import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.TappedForMana as TappedForMana
+import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -1680,7 +1681,7 @@ lastKnownView peers oid gs lastKnown =
           -- CR 601.2i: a countered spell keeps its place in the turn's casts.
           Filter.castOrdinal = Game.castOrdinalOf oid gs,
           Filter.convokedThisTurn = convokedThisTurn oid gs,
-          Filter.saddledThisTurn = saddledThisTurn oid gs,
+          Filter.tappedToPayThisTurn = tappedToPayThisTurn oid gs,
           Filter.countersMovedThisTurn = countersMovedThisTurn oid gs,
           Filter.dealtDamageTo = dealtDamageTo oid gs,
           Filter.dealtDamageEarlier = dealtDamageEarlier oid gs,
@@ -1868,15 +1869,16 @@ crewedThisTurn oid gs =
         _ -> Nothing
    in Set.fromList (Maybe.mapMaybe (crewedByIt . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
--- CR 702.171c: crewedThisTurn one keyword over, for the Mounts this object
--- saddled.
-saddledThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
-saddledThisTurn oid gs =
-  let saddledByIt event = case event of
-        GameEvent.Saddled saddled
-          | Set.member oid (Saddling.saddledBy saddled) -> Just (Saddling.mount saddled)
+-- CR 602.2b / 601.2h: crewedThisTurn over every tap cost, for the sources
+-- whose abilities this object was tapped to pay for, each beside the keyword
+-- whose cost it was (CR 702.171c's saddling).
+tappedToPayThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (ObjectId.ObjectId, Maybe KeywordFamily.KeywordFamily)
+tappedToPayThisTurn oid gs =
+  let paidByIt event = case event of
+        GameEvent.TappedToPay paid
+          | TappedToPay.permanent paid == oid -> Just (TappedToPay.source paid, TappedToPay.keyword paid)
         _ -> Nothing
-   in Set.fromList (Maybe.mapMaybe (saddledByIt . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
+   in Set.fromList (Maybe.mapMaybe (paidByIt . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
 -- CR 122.6 / 122.6a: how many counters of each kind moved on this object
 -- this turn, a put beside its putter and a removal beside Nothing.
@@ -2175,7 +2177,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- rather than one -- `leftLibraryThisTurn` above's reason again.
       Filter.crewedThisTurn = Set.empty,
       Filter.convokedThisTurn = Set.empty,
-      Filter.saddledThisTurn = Set.empty,
+      Filter.tappedToPayThisTurn = Set.empty,
       Filter.countersMovedThisTurn = Map.empty,
       Filter.dealtDamageTo = Set.empty,
       Filter.dealtDamageEarlier = Set.empty,
