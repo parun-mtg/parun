@@ -213,6 +213,7 @@ import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerated as Regenerated
+import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.ReplacedDestruction as ReplacedDestruction
 import qualified Parun.Types.ReplacementBucket as ReplacementBucket
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
@@ -6143,7 +6144,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                     Monad.forM_ (Object.attachedTo obj) (Caused.unattach lki oid)
                   seenArriving <- State.gets (Visibility.seenByEveryone newId)
                   causer <- State.gets (Scratch.causing . GameState.scratch)
-                  destroying <- State.gets (Scratch.destroying . GameState.scratch)
+                  removing_ <- State.gets (Scratch.removing . GameState.scratch)
                   underWay <- State.gets (Scratch.activating . GameState.scratch)
                   -- CR 608.2i: the arrival as it stands, after runEntry above.
                   arrivedAs <- State.gets (Projection.objectSnapshot newId)
@@ -6164,9 +6165,9 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                         Moved.revealed = revealedLeaving,
                         Moved.seenArriving = seenArriving,
                         Moved.causedBy = causer,
-                        -- CR 701.8b / 614.6: wherever a replacement sends it
-                        -- (Rest in Peace's ruling of 2018-03-16).
-                        Moved.destroyed = destroying == Just oid && fromZone == Zone.Battlefield,
+                        -- CR 701.8a / 701.21a / 614.6: wherever a replacement
+                        -- sends it (Rest in Peace's ruling of 2018-03-16).
+                        Moved.removal = if fromZone == Zone.Battlefield then fmap snd (Foldable.find ((== oid) . fst) removing_) else Nothing,
                         Moved.arrived = arrivedAs,
                         Moved.whileActivating = underWay,
                         -- CR 110.2a / 608.3a / 116.2a: runEntry's putter
@@ -6389,7 +6390,7 @@ sacrificeIn settle cause asOf victims = Record.simultaneously $ do
               -- now, the moment the sacrifice happens.
               let underWay = fmap (\(caster, spell) -> CastUnderWay.MkCastUnderWay caster (Map.keysSet (Projection.keywordsOf spell live))) (Scratch.casting (GameState.scratch live))
               State.modify' (Record.recordEvent (GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed pid oid cause underWay)))
-              changeZoneInBatch settle gs oid Zone.Graveyard
+              removing Removal.Sacrifice oid (changeZoneInBatch settle gs oid Zone.Graveyard)
         Zone.Library -> pure ()
         Zone.Hand -> pure ()
         Zone.Graveyard -> pure ()
@@ -6401,6 +6402,19 @@ sacrificeIn settle cause asOf victims = Record.simultaneously $ do
         -- CR 407 / 110.1: a card in the ante is not a permanent, so it is never
         -- sacrificed.
         Zone.Ante -> pure ()
+
+-- CR 701.8a / 701.21a: run `move`, the graveyard move of `oid`'s destruction
+-- or sacrifice, under Scratch.removing, which Moved.removal records.
+-- Parun.Engine.Event.Destruction.destroyIn, Parun.Engine.Sba's CR 704.5g/h
+-- move and sacrificeIn are the callers.
+removing :: Removal.Removal -> ObjectId.ObjectId -> Game.Type.Game a -> Game.Type.Game a
+removing removal oid move = do
+  let setRemoving x g = g {GameState.scratch = (GameState.scratch g) {Scratch.removing = x}}
+  saved <- State.gets (Scratch.removing . GameState.scratch)
+  State.modify' (setRemoving (Just (oid, removal)))
+  result <- move
+  State.modify' (setRemoving saved)
+  pure result
 
 -- CR 614.1a / 614.12: offer an object's arrival on the battlefield from `from`
 -- to the zone-change redirects bound there (Hallowed Moonlight's "exile it

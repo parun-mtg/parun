@@ -19,6 +19,7 @@ import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.ThrowResult as ThrowResult
 
@@ -45,10 +46,10 @@ data Scratch = MkScratch
     -- record as their cause. Nothing outside one, and inside a cost's payment outside a
     -- resolution (Parun.Engine.Cost.payComponent).
     causing :: !(Maybe Cause.Cause),
-    -- | CR 701.8a: the permanent whose destruction's move is under
-    -- way (Parun.Engine.Event.Destruction.destroying), which Moved.destroyed
-    -- records. Nothing outside one.
-    destroying :: !(Maybe ObjectId.ObjectId),
+    -- | CR 701.8a / 701.21a: the permanent whose destruction or sacrifice is
+    -- moving it, and which of the two (Parun.Engine.Event.Core.removing), which
+    -- Moved.removal records. Nothing outside one.
+    removing :: !(Maybe (ObjectId.ObjectId, Removal.Removal)),
     -- | CR 616.1 and Lich's Mirror's ruling: the objects a state-based action
     -- check moves, keyed to the source of the replacement whose effects run in
     -- place of a loss in that check, or to Nothing once kept for the check. A

@@ -10,6 +10,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
+import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.ZoneChange as ZoneChange
 
 -- | CR 400.7's zone change, plus the moving object's characteristics as of the
@@ -79,11 +80,12 @@ data Moved = MkMoved
     -- resolving spell or ability (Tamiyo, Collector of Tales'
     -- ruling of 2019-05-03).
     causedBy :: Maybe Cause.Cause,
-    -- | CR 701.8a / 614.6: this move is a destruction, the permanent leaving
-    -- the battlefield for its owner's graveyard or wherever a replacement sends
-    -- it (Scratch.destroying; Rest in Peace's ruling of 2018-03-16). False for
-    -- a sacrifice and a CR 704.5 put-into-graveyard.
-    destroyed :: Bool,
+    -- | CR 701.8a / 701.21a / 614.6: the keyword action this move performs,
+    -- the permanent leaving the battlefield for its owner's graveyard or
+    -- wherever a replacement sends it (Scratch.removing; Rest in Peace's ruling
+    -- of 2018-03-16). Nothing for a CR 704.5 put-into-graveyard and every other
+    -- move.
+    removal :: Maybe Removal.Removal,
     -- | CR 608.2i: the leading arrival as it stood once the move finished,
     -- which `characteristics`, the departing object's, is not (CR 707.5's copy
     -- entering). Nothing where it no longer existed, and on a hand-built event.
@@ -105,7 +107,7 @@ data Moved = MkMoved
 -- | The ordinary move: one departure, one arrival, no CR 713.8 split. Every
 -- construction site but Parun.Engine.Event's zone-change funnel uses this.
 moved :: ZoneChange.ZoneChange -> ProjectedCharacteristics.ProjectedCharacteristics -> Moved
-moved zc pc = MkMoved {change = zc, characteristics = pc, otherArrivals = Seq.empty, otherDepartures = Seq.empty, duringResolution = False, revealed = False, seenArriving = False, causedBy = Nothing, destroyed = False, arrived = Nothing, whileActivating = [], putBy = Nothing}
+moved zc pc = MkMoved {change = zc, characteristics = pc, otherArrivals = Seq.empty, otherDepartures = Seq.empty, duringResolution = False, revealed = False, seenArriving = False, causedBy = Nothing, removal = Nothing, arrived = Nothing, whileActivating = [], putBy = Nothing}
 
 -- | CR 400.7e's "the new object it became", in the plural CR 713.8c asks for:
 -- every incarnation this move minted, first arrival first. A singleton for every

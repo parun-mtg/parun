@@ -3969,6 +3969,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Guards against a vacuous sweep. Magar of the Magic Strings notes one.
     Spec.assertBool s (any (any (any notes . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card noting the card it moves"
     Spec.assertEqWith s "only a move onto the battlefield notes a card (CR 707.14)" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Unprinted: CR 122.6's countersOf rider anywhere but a move onto the
+  -- battlefield -- a Create, or a move elsewhere, where no counter lands.
+  Spec.it s "only a move onto the battlefield enters with a slot's counters" $ do
+    let offends effect = case effect of
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.countersOf riders) && zone /= Zone.Battlefield
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> Maybe.isJust (EntryRiders.countersOf riders)
+          _ -> False
+        copies effect = case effect of
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.countersOf riders)
+          _ -> False
+        offenders = fmap fst (filter (any (any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
+    -- Guards against a vacuous sweep. Tawnos's Coffin returns its creature so.
+    Spec.assertBool s (any (any (any copies . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card returning a creature with its noted counters"
+    Spec.assertEqWith s "only a move onto the battlefield enters with a slot's counters (CR 122.6)" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 101.1's override of CR 400.4a is about a CARD entering the battlefield,
   -- so it rides the MoveToZone road alone and only to the battlefield.
   Spec.it s "only a move onto the battlefield admits an instant or sorcery" $ do

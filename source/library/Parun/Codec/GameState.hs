@@ -69,6 +69,7 @@ import qualified Parun.Codec.Prevention as Prevention
 import qualified Parun.Codec.Printing as Printing
 import qualified Parun.Codec.PrintingId as PrintingId
 import qualified Parun.Codec.ProjectedCharacteristics as ProjectedCharacteristics
+import qualified Parun.Codec.Removal as Removal
 import qualified Parun.Codec.RepeatPicks as RepeatPicks
 import qualified Parun.Codec.ReplacedDestruction as ReplacedDestruction
 import qualified Parun.Codec.RestartSignal as RestartSignal
@@ -272,7 +273,7 @@ codec resolve = Fields.object $ do
   rethrowRequested <- Fields.defaulted "rethrowRequested" False Common.boolean (Scratch.rethrowRequested . GameState.scratch)
   rerolling <- Fields.defaulted "rerolling" Set.empty (Common.set ObjectId.codec) (Scratch.rerolling . GameState.scratch)
   pendingShuffles <- Fields.defaulted "pendingShuffles" Seq.empty (Common.seq PlayerId.codec) (Scratch.pendingShuffles . GameState.scratch)
-  destroying <- Fields.defaulted "destroying" Nothing (Common.maybe ObjectId.codec) (Scratch.destroying . GameState.scratch)
+  removing <- Fields.defaulted "removing" Nothing (Common.maybe (Common.tuple ObjectId.codec Removal.codec)) (Scratch.removing . GameState.scratch)
   activating <- Fields.defaulted "activating" [] (Common.list AbilityWasActivated.codec) (Scratch.activating . GameState.scratch)
   casting <- Fields.defaulted "casting" [] (Common.list (Common.tuple PlayerId.codec ObjectId.codec)) (Scratch.casting . GameState.scratch)
   replacementAcquisitions <- Fields.defaulted "replacementAcquisitions" Map.empty (Common.naturalMap ObjectId.codec Acquisition.codec) (Scratch.replacementAcquisitions . GameState.scratch)
@@ -311,7 +312,7 @@ codec resolve = Fields.object $ do
               Scratch.arrivals = arrivals,
               Scratch.payingOnResolution = payingOnResolution,
               Scratch.causing = causing,
-              Scratch.destroying = destroying,
+              Scratch.removing = removing,
               Scratch.contested = contested,
               Scratch.ambientAmounts = ambientAmounts,
               Scratch.enteringBeside = enteringBeside,

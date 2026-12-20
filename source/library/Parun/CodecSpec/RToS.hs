@@ -14,6 +14,8 @@ import qualified Parun.Codec.RedirectDestinationSpec
 import qualified Parun.Codec.ReferenceSpec
 import qualified Parun.Codec.RegenerabilitySpec
 import qualified Parun.Codec.ReinforceSpec
+import qualified Parun.Codec.RemovalIsSpec
+import qualified Parun.Codec.RemovalSpec
 import qualified Parun.Codec.RemoveCountersSpec
 import qualified Parun.Codec.RemoveFromCombatSpec
 import qualified Parun.Codec.RemovePlayerCountersSpec
@@ -164,6 +166,8 @@ spec s = do
   Parun.Codec.ReferenceSpec.spec s
   Parun.Codec.RegenerabilitySpec.spec s
   Parun.Codec.ReinforceSpec.spec s
+  Parun.Codec.RemovalSpec.spec s
+  Parun.Codec.RemovalIsSpec.spec s
   Parun.Codec.RemoveCountersSpec.spec s
   Parun.Codec.ReselectAttackSpec.spec s
   Parun.Codec.RemoveFromCombatSpec.spec s

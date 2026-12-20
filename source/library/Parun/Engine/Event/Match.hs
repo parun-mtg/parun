@@ -177,6 +177,8 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerated as Regenerated
+import qualified Parun.Types.Removal as Removal
+import qualified Parun.Types.RemovalIs as RemovalIs
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealTiming as RevealTiming
 import qualified Parun.Types.Revealed as Revealed
@@ -775,9 +777,12 @@ enters context board gs bearer you t event =
 -- a named one admits neither, since leaving the game reaches no zone. An
 -- excluded destination refuses a move into it alone, so "without dying" admits
 -- leaving the game. The `/= Battlefield` guard is against recordMintedArrival's
--- pseudo-move. LeavesTrigger.destroyed admits only a move Moved.destroyed
--- marks (CR 701.8b), never leaving the game; the Karmic Justice scenarios
--- prove it.
+-- pseudo-move. LeavesTrigger.removal reads the keyword action Moved.removal
+-- records: Destroyed admits only a destruction (CR 701.8a), never leaving the
+-- game, which the Karmic Justice scenarios prove; NotSacrificed refuses a
+-- sacrifice (CR 701.21a), which the Urza's Miter scenarios prove. CR 603.4
+-- checks that intervening "if" again on resolution, where the move it reads
+-- cannot have changed.
 --
 -- Matched on ZoneChange.departed, never the CR 400.7 incarnation the card
 -- became: CR 603.10a makes leaves-the-battlefield abilities look back in time,
@@ -870,10 +875,18 @@ leaves bindings context before gs bearer you t event =
                 && not (any (reaches (ZoneChange.to zc) (ZoneChange.departed zc)) (LeavesTrigger.excluded t))
                 && deathTriggers before before you bearer zc
                 && all (\designator -> any (activatedBy designator) (Moved.whileActivating moved)) (LeavesTrigger.whileActivating t)
-                && (Moved.destroyed moved || not (LeavesTrigger.destroyed t))
+                && removalAdmitted (LeavesTrigger.removal t) (Moved.removal moved)
                 && watched (ZoneChange.departed zc)
-        GameEvent.LeftTheGame l -> Set.null destinations && not (LeavesTrigger.destroyed t) && LeftTheGame.from l == Zone.Battlefield && watched (LeftTheGame.object l)
+        GameEvent.LeftTheGame l -> Set.null destinations && removalAdmitted (LeavesTrigger.removal t) Nothing && LeftTheGame.from l == Zone.Battlefield && watched (LeftTheGame.object l)
         _ -> False
+
+-- CR 701.8a / 701.21a: whether a departure made by `removal` (Nothing for
+-- none, leaving the game included) is one the trigger admits.
+removalAdmitted :: RemovalIs.RemovalIs -> Maybe Removal.Removal -> Bool
+removalAdmitted admits removal = case admits of
+  RemovalIs.AnyRemoval -> True
+  RemovalIs.Destroyed -> removal == Just Removal.Destruction
+  RemovalIs.NotSacrificed -> removal /= Just Removal.Sacrifice
 
 -- CR 400.7: a card left the zone the trigger names, for the destination it
 -- names or any, from the pile it names or any, on a turn the scope admits.

@@ -11,6 +11,7 @@ import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator
 import qualified Parun.Codec.LeavingPermanent as LeavingPermanent
 import qualified Parun.Codec.OwnedZone as OwnedZone
+import qualified Parun.Codec.RemovalIs as RemovalIs
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -31,7 +32,7 @@ codec = Fields.objectWith activationHasDestination $ do
   excluded <- Fields.defaulted "excluded" (LeavesTrigger.excluded LeavesTrigger.defaultValue) (Common.set OwnedZone.codec) LeavesTrigger.excluded
   batching <- Fields.defaulted "batching" (LeavesTrigger.batching LeavesTrigger.defaultValue) Batching.codec LeavesTrigger.batching
   whileActivating <- Fields.defaulted "whileActivating" Nothing (Common.maybe (KeywordDesignator.codec Keyword.codec)) LeavesTrigger.whileActivating
-  destroyed <- Fields.defaulted "destroyed" (LeavesTrigger.destroyed LeavesTrigger.defaultValue) Common.boolean LeavesTrigger.destroyed
+  removal <- Fields.defaulted "removal" (LeavesTrigger.removal LeavesTrigger.defaultValue) RemovalIs.codec LeavesTrigger.removal
   pure
     LeavesTrigger.MkLeavesTrigger
       { LeavesTrigger.permanent = permanent,
@@ -39,7 +40,7 @@ codec = Fields.objectWith activationHasDestination $ do
         LeavesTrigger.excluded = excluded,
         LeavesTrigger.batching = batching,
         LeavesTrigger.whileActivating = whileActivating,
-        LeavesTrigger.destroyed = destroyed
+        LeavesTrigger.removal = removal
       }
 
 activationHasDestination :: LeavesTrigger.LeavesTrigger -> Either Text.Text LeavesTrigger.LeavesTrigger

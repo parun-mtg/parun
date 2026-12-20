@@ -119,6 +119,7 @@ import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
@@ -1000,7 +1001,7 @@ castViewsThisTurn viewOf context gs =
 -- count's own, which a damage recipient is judged in (CR 109.5's "you").
 snapshotView :: ViewOf -> Filter.Context -> GameState.GameState -> EventShape.EventShape Keyword.Type.Keyword -> GameEvent.GameEvent -> Maybe Filter.View
 snapshotView viewOf context gs shape event = case event of
-  GameEvent.Moved (Moved.MkMoved zc snapshot _ _ _ _ seenArriving causer destroyed arrivedAs _ putter) -> case shape of
+  GameEvent.Moved (Moved.MkMoved zc snapshot _ _ _ _ seenArriving causer removal arrivedAs _ putter) -> case shape of
     EventShape.MovedBetween (MovedBetween.MkMovedBetween from to) ->
       if ZoneChange.from zc == from && ZoneChange.to zc == to then Just (departedView viewOf gs zc snapshot) else Nothing
     -- CR 603.6c: to another zone, so Event.recordMintedArrival's same-zone
@@ -1048,7 +1049,7 @@ snapshotView viewOf context gs shape event = case event of
     -- cause and counts under no relation. The permanent as it last existed, so
     -- "under your control" is its controller as it was destroyed.
     EventShape.Destroyed relation ->
-      if destroyed && any (PlayerRelation.holdsFor (Game.teams gs) relation (Filter.perspective context) . Just . Cause.controller) causer
+      if removal == Just Removal.Destruction && any (PlayerRelation.holdsFor (Game.teams gs) relation (Filter.perspective context) . Just . Cause.controller) causer
         then Just (departedView viewOf gs zc snapshot)
         else Nothing
   -- CR 120.1 / 608.2i: the source as it dealt the damage, off the event's

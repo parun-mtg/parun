@@ -1794,7 +1794,11 @@ library
     Parun.Codec.Regenerated
     Parun.Codec.Reinforce
     Parun.Codec.ReinforceSpec
+    Parun.Codec.Removal
     Parun.Codec.RemovalCount
+    Parun.Codec.RemovalIs
+    Parun.Codec.RemovalIsSpec
+    Parun.Codec.RemovalSpec
     Parun.Codec.RemoveCounters
     Parun.Codec.RemoveCountersAmong
     Parun.Codec.RemoveCountersSpec
@@ -3746,7 +3750,9 @@ library
     Parun.Types.Regenerability
     Parun.Types.Regenerated
     Parun.Types.Reinforce
+    Parun.Types.Removal
     Parun.Types.RemovalCount
+    Parun.Types.RemovalIs
     Parun.Types.RemoveCounters
     Parun.Types.RemoveCountersAmong
     Parun.Types.RemoveFromCombat
