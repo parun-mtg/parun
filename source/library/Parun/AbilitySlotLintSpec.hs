@@ -505,7 +505,7 @@ activatedAbilityOffendsGiven armed ability =
           then Set.singleton Binding.exiledCard
           else Set.empty
       exiledPermanents =
-        if exilesPermanentsAsCost (ActivatedAbility.cost ability)
+        if CardSpec.exilesPermanentsAsCost (ActivatedAbility.cost ability)
           then Set.singleton Binding.exiledPermanent
           else Set.empty
       totalled =
@@ -584,18 +584,7 @@ millsAsCost =
         _ -> False
    in any isMill . Cost.Type.components
 
--- Does this cost EXILE permanents the payer CHOOSES? sacrificesAsCost's shape:
--- CR 601.2h's payment binds Binding.exiledPermanent (Cost.payComponent's
--- ExilePermanents arm), so Food Chain's "the exiled creature's mana value" is an
--- ordinary slot read.
-exilesPermanentsAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
-exilesPermanentsAsCost =
-  let isExile component = case component of
-        CostComponent.ExilePermanents {} -> True
-        _ -> False
-   in any isExile . Cost.Type.components
-
--- Does this cost exile cards to reach a THRESHOLD? exilesPermanentsAsCost's
+-- Does this cost exile cards to reach a THRESHOLD? CardSpec.exilesPermanentsAsCost's
 -- shape: CR 601.2h's payment binds Binding.totalledExiles (Cost.payComponent's
 -- ExileCardsTotalling arm), so Baron Helmut Zemo's "copy those exiled cards" is
 -- an ordinary slot read.
