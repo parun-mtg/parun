@@ -1769,9 +1769,10 @@ legalSets kind reader perspective unannounced seed source slots gs =
 -- The same map on a board the caller already walked -- see legalRecipientsGiven.
 --
 -- TWO PASSES, because a card may make one slot's legal set depend on another's:
--- a ZoneScope.InSlot pool names a slot and so may a CR 202.3 computed bound, so
--- the first pass answers every slot with no bindings at all and the second
--- re-answers only the slots that name one (secondPass), against the first pass.
+-- a ZoneScope.InSlot pool names a slot, and so may a CR 202.3 computed bound or
+-- a filter, so the first pass answers every slot with no bindings at all and the
+-- second re-answers only the slots that name one (secondPass, filterNamesSibling),
+-- against the first pass.
 -- CR 601.2c states no order among targets, so there is none to consult -- what
 -- a dependent slot is offered is the UNION over the answers the slot it names
 -- could still take, and selectionLegal is where the announcement is judged as one
@@ -1784,7 +1785,8 @@ legalSets kind reader perspective unannounced seed source slots gs =
 --
 -- Ordinary cards pay nothing: `dependent` is empty for every slot map secondPass
 -- reports nothing for, so the second pass is a Map.filter over a map with at
--- most a handful of keys. A slot whose BOUND names a sibling pays one bound
+-- most a handful of keys. A slot whose FILTER names a sibling ("another") pays
+-- one more answer. A slot whose BOUND names a sibling pays one bound
 -- evaluation per announcement that sibling could make, up to subsetBudget, and
 -- one answer per distinct value (`rebound` below).
 legalSetsGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
@@ -1836,8 +1838,15 @@ legalSetsGiven kind reader pools perspective unannounced seed source slots gs =
                     Set.unions (fmap (\k -> answer widened slot {TargetSlot.amount = Just (Quantity.Type.Literal k)}) values)
               Nothing -> legalRecipientsGiven kind reader pools perspective True (Map.delete openSlot widened) (Game.acquisitionFor reader source gs) source slot {TargetSlot.amount = fmap (const openBound) (TargetSlot.amount slot)} gs
       dependent = fmap rebound (Map.filter (secondPass declared) slots)
-   in -- Map.union is left-biased, so the second pass wins wherever it answered.
-      Map.union dependent independent
+      -- A FILTER naming a sibling, answered against every candidate the sibling
+      -- could take at once and joined to the first pass: Glyph of Delusion's
+      -- "target creature that target Wall blocked" reads the Wall positively, so
+      -- the seed alone admits nothing, while "another" reads it negatively, so the
+      -- seed alone is already the wider answer. The joint check narrows either.
+      -- data/scenarios/glyph-of-delusion/ proves the positive read.
+      filtered = Map.mapWithKey (\name slot -> Set.union (Map.findWithDefault Set.empty name independent) (answer widened slot)) (Map.filter (filterNamesSibling declared) slots)
+   in -- Map.unions is left-biased, so the second pass wins wherever it answered.
+      Map.unions [dependent, filtered, independent]
 
 -- Every way ONE announcement could bind these siblings (CR 601.2c): each
 -- sibling's candidates in `sets`, every subset at every size finiteRange allows
@@ -1963,12 +1972,16 @@ choose n k
 -- `rebound`) is the widening every other dependent slot gets, and
 -- jointlyJudged below is where the announcement is narrowed back.
 --
--- The FILTER's dependency is deliberately not here -- see jointlyJudged, whose
--- own note says why "another" cannot be handed the union.
+-- The FILTER's dependency is not here: legalSetsGiven's `filtered` widens it
+-- once, against the union, rather than once per sibling announcement.
 secondPass :: Set.Set SlotName.SlotName -> TargetSlot.TargetSlot -> Bool
 secondPass declared slot =
   dependsOnSlot (TargetSlot.pool slot)
     || boundNamesSibling declared slot
+
+-- Does this slot's FILTER read one of the announcement's own slots?
+filterNamesSibling :: Set.Set SlotName.SlotName -> TargetSlot.TargetSlot -> Bool
+filterNamesSibling declared slot = not (Set.disjoint declared (foldMap BoundSlots.boundSlots (TargetSlot.filter slot)))
 
 -- Does this slot's CR 202.3 computed bound read one of the announcement's OWN
 -- slots? The Bool half of boundSiblings below, and the whole of it -- the gates
@@ -2056,15 +2069,12 @@ siblingReads declared slot =
 -- triggered ability, whose announcement is re-derived under the trigger's own
 -- bindings either way, so dropping `declared` reddens nothing.
 --
--- The FILTER half is what only the JOINT CHECK reads, never legalSetsGiven's
--- second pass. That pass is a WIDENING -- it offers the union over what a named
--- slot could still take -- and "another" is a NARROWING, so handing it every
--- sibling candidate at once would exclude every candidate and leave the slot
--- unfillable. The other two halves the second pass does read; secondPass is which.
+-- legalSetsGiven's offer is a WIDENING of all three -- the union over what a
+-- named slot could still take -- so this is where the announcement narrows it.
 jointlyJudged :: Set.Set SlotName.SlotName -> TargetSlot.TargetSlot -> Bool
 jointlyJudged declared slot =
   dependsOnSlot (TargetSlot.pool slot)
-    || not (Set.disjoint declared (foldMap BoundSlots.boundSlots (TargetSlot.filter slot)))
+    || filterNamesSibling declared slot
     -- The third read of a sibling slot, beside the pool's and the filter's: CR
     -- 202.3's computed bound. legalSetsGiven's second pass answers such a slot
     -- against the UNION of what the named slot could take, which for a bound is a
@@ -3053,9 +3063,9 @@ zoneHolding gs recipient = do
 -- measures against that.
 --
 -- TWO WAYS a slot reads a sibling reach this search, and they are the two
--- legalSetsGiven's second pass cannot narrow by itself: the FILTER's ("another"),
--- and the CR 202.3 computed BOUND's, which the second pass answers against the
--- union of everything the named slot could take at once and so OVERSTATES --
+-- legalSetsGiven's second pass answers against the union of everything the
+-- named slot could take at once and so OVERSTATES: the FILTER's ("another"), and
+-- the CR 202.3 computed BOUND's --
 -- Synthetic Measured Refrain's victim slot measured against three creatures its
 -- "up to two" gauge slot can never all hold. Without the bound half a mode with
 -- no legal announcement is offered and every announcement reverses at CR 601.2e,
