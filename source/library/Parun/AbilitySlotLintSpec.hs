@@ -649,14 +649,29 @@ stillResolvesOffends face =
    in any rides (Face.enchant face) || any rides (Modal.allTargetSlots (Face.spell face)) || any shared abilities
 
 -- CR 601.2b / 107.3c: does a face's own defined X (Face.definedX) read one of
--- its spell's target slots?
+-- its spell's target slots (an Aura's enchant slot among them), by any path
+-- (QuantitySlot.allSlots)?
 --
 -- Unprinted: Parun.Engine.Cost.spellDefinedX binds no target, so such an X
 -- would read nothing; Parun.Engine.Cost.definingSlots binds them for an
 -- activated ability alone (Reflecting Mirror). Scryfall `mana:{X} o:"X is"
 -- o:target (t:instant or t:sorcery)`, 2026-12-20, no such spell.
 spellXReadsTargetOffends :: Face.Face Card.Type.Card -> Bool
-spellXReadsTargetOffends face = any (\quantity -> not (Set.null (Set.intersection (Quantity.objectSlots quantity) (Map.keysSet (Modal.allTargetSlots (Face.spell face)))))) (Face.definedX face)
+spellXReadsTargetOffends face = any (\quantity -> not (Set.null (Set.intersection (QuantitySlot.allSlots quantity) (Map.keysSet (Card.allTargetSlots face))))) (Face.definedX face)
+
+-- CR 601.2b / 107.3c: does an activated ability's defined X
+-- (ActivatedAbility.definedX) read one of its target slots by a path
+-- Parun.Engine.Cost.definingSlots does not bind before X (a PlayerRef.InSlot,
+-- a Filter.IsBound, any read Quantity.objectSlots skips)?
+--
+-- Unprinted: such an X would read an empty slot. Scryfall `o:/\{X\}.*:.*target.*X
+-- is/ -t:instant -t:sorcery`, 2026-12-20: Reflecting Mirror and Voodoo Doll
+-- alone, neither with the shape.
+activatedXReadsUnboundTargetOffends :: ActivatedAbility.ActivatedAbility Card.Type.Card ability -> Bool
+activatedXReadsUnboundTargetOffends ability =
+  let targets = Map.keysSet (Modal.allTargetSlots (ActivatedAbility.modal ability))
+      unbound quantity = Set.difference (Set.intersection (QuantitySlot.allSlots quantity) targets) (Quantity.objectSlots quantity)
+   in not (all (Set.null . unbound . DefinedX.quantity) (ActivatedAbility.definedX ability))
 
 -- CR 601.2f: does a face write CostComponent.PayManaCostOf naming the moved
 -- card anywhere but beside exactly one MoveCardsFromGraveyard component moving
@@ -1371,6 +1386,32 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         reading = Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot (SlotName.MkSlotName (Text.pack "targets")) (Quantity.Type.Measure Measure.ManaValue))
     Spec.assertBool s (not (spellXReadsTargetOffends face)) "the real Spoils of War is accepted"
     Spec.assertBool s (spellXReadsTargetOffends face {Face.definedX = Just reading}) "an X reading its target is rejected"
+    Spec.assertBool s (spellXReadsTargetOffends face {Face.definedX = Just (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.IsBound (SlotName.MkSlotName (Text.pack "targets"))) Aggregation.Members))}) "an X counting its bound target is rejected"
+    pacifism <- S.printingOf s registry "Pacifism"
+    let aura = S.combinedFace pacifism
+        enchanted = fmap (\slot -> Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Type.Measure Measure.ManaValue))) (Set.lookupMin (Map.keysSet (Card.enchantSlotMap aura)))
+    Spec.assertBool s (spellXReadsTargetOffends aura {Face.definedX = enchanted}) "an X reading its enchant slot is rejected"
+  -- See activatedXReadsUnboundTargetOffends. When a printed card trips this,
+  -- its PR widens Parun.Engine.Cost.definingSlots to the read and deletes the
+  -- lint.
+  Spec.it s "CR 601.2b no card writes an activated ability whose defined X reads a target it does not bind first" $ do
+    ps <- S.allPrintings s corpus
+    let abilities face = Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face
+        offenders = filter (CardSpec.anyFaceOrMinted (any activatedXReadsUnboundTargetOffends . abilities) . Printing.card) ps
+    Spec.assertEqWith s "no activated ability's defined X reads an unbound target" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The lint itself, on a doctored Reflecting Mirror whose X counts the cards
+  -- in the hand of a player its spell slot names, or the permanents bound to
+  -- that slot.
+  Spec.it s "the lint itself catches an activated ability whose defined X reads a target it does not bind first" $ do
+    mirror <- S.printingOf s registry "Reflecting Mirror"
+    let spell = SlotName.MkSlotName (Text.pack "spell")
+        counting scope which = Quantity.Type.Count (Count.Type.MkCount scope which Aggregation.Members)
+        inHand = counting (Scope.InZone (InZone.MkInZone Zone.Hand (PlayerRef.InSlot spell))) (Filter.Type.And [])
+        bound = counting (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.IsBound spell)
+        verdicts quantity = fmap (\ability -> activatedXReadsUnboundTargetOffends ability {ActivatedAbility.definedX = fmap (\defined -> defined {DefinedX.quantity = quantity defined}) (ActivatedAbility.definedX ability)}) (Face.activatedAbilities (S.combinedFace mirror))
+    Spec.assertEqWith s "the real Reflecting Mirror is accepted" (verdicts DefinedX.quantity) [False]
+    Spec.assertEqWith s "an X reading a player through the slot is rejected" (verdicts (const inHand)) [True]
+    Spec.assertEqWith s "an X counting the bound slot is rejected" (verdicts (const bound)) [True]
   -- See manaYieldSlotOffends. When a printed card trips this, its PR prices
   -- that yield in Parun.Engine.Mana.manaSuppliesGiven, proves it on that card
   -- and deletes the lint.
