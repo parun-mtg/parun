@@ -37,6 +37,7 @@ import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.ChangeTargets as ChangeTargets
 import qualified Parun.Codec.ChangeText as ChangeText
 import qualified Parun.Codec.ChooseCardName as ChooseCardName
+import qualified Parun.Codec.ChooseCastSpell as ChooseCastSpell
 import qualified Parun.Codec.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Codec.ChooseGroup as ChooseGroup
 import qualified Parun.Codec.ChooseNewTargets as ChooseNewTargets
@@ -348,6 +349,7 @@ codec cardCodec abilityCodec =
           Arm.payload "ChoosePlayerAtRandom" ChoosePlayerAtRandom.codec Effect.ChoosePlayerAtRandom (\x -> case x of Effect.ChoosePlayerAtRandom y -> Just y; _ -> Nothing),
           Arm.payload "ChoosePermanents" ChoosePermanents.codec Effect.ChoosePermanents (\x -> case x of Effect.ChoosePermanents y -> Just y; _ -> Nothing),
           Arm.payload "ChooseDamageSource" ChooseDamageSource.codec Effect.ChooseDamageSource (\x -> case x of Effect.ChooseDamageSource y -> Just y; _ -> Nothing),
+          Arm.payload "ChooseCastSpell" ChooseCastSpell.codec Effect.ChooseCastSpell (\x -> case x of Effect.ChooseCastSpell y -> Just y; _ -> Nothing),
           Arm.payload "ChooseGroup" ChooseGroup.codec Effect.ChooseGroup (\x -> case x of Effect.ChooseGroup y -> Just y; _ -> Nothing),
           Arm.payload "RollDie" RollDie.codec Effect.RollDie (\x -> case x of Effect.RollDie y -> Just y; _ -> Nothing),
           Arm.payload "FlipCoin" FlipCoin.codec Effect.FlipCoin (\x -> case x of Effect.FlipCoin y -> Just y; _ -> Nothing),
@@ -551,6 +553,7 @@ tagOf x = case x of
   Effect.ChoosePlayerAtRandom {} -> "ChoosePlayerAtRandom"
   Effect.ChoosePermanents {} -> "ChoosePermanents"
   Effect.ChooseDamageSource {} -> "ChooseDamageSource"
+  Effect.ChooseCastSpell {} -> "ChooseCastSpell"
   Effect.ChooseGroup {} -> "ChooseGroup"
   Effect.RollDie {} -> "RollDie"
   Effect.FlipCoin {} -> "FlipCoin"

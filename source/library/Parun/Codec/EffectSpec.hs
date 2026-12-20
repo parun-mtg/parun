@@ -55,6 +55,7 @@ import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCardName as ChooseCardName
+import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
@@ -2639,6 +2640,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) (SlotName.MkSlotName (Text.pack "source"))))
       " {\"type\":\"ChooseDamageSource\",\"value\":{\"filter\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},\"slot\":\"source\"}} "
+  Spec.it s "ChooseCastSpell" $
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell (Filter.HasCardType CardType.Sorcery) (SlotName.MkSlotName (Text.pack "caster")) (SlotName.MkSlotName (Text.pack "sorcery"))))
+      " {\"type\":\"ChooseCastSpell\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Sorcery\"},\"player\":\"caster\",\"spell\":\"sorcery\"}} "
   Spec.it s "ChoosePermanents" $
     Common.assertJsonCodec
       s

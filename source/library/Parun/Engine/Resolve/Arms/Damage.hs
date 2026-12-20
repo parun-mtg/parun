@@ -71,6 +71,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChangeWord as ChangeWord
+import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
@@ -1630,6 +1631,27 @@ chooseDamageSource resolving source controller legal (ChooseDamageSource.MkChoos
   let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
   picked <- Common.chooseDamageSource controller resolving context gs (Just filter_)
   Monad.forM_ picked $ \(_, oid) -> State.modify' (Common.bindObjectsSlot resolving slot (Seq.singleton oid))
+
+-- CR 608.2d / 608.2i: the resolving controller chooses a player who cast a
+-- spell this turn the payload's Filter admits as it became cast (Filter.castViews,
+-- in range per CR 801.11), then one of that player's such spells, each elided
+-- at one candidate. The spell is bound as the object it was on the stack, the
+-- id the damage log names as the source, so Quantity.DamageDealtThisTurn aimed at
+-- it reads what that spell dealt (Backdraft). Nobody to choose binds nothing,
+-- so the instruction after it names nobody (CR 101.3). Proved by the backdraft
+-- scenarios.
+chooseCastSpell :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChooseCastSpell.ChooseCastSpell -> Game.Type.Game ()
+chooseCastSpell resolving source controller legal (ChooseCastSpell.MkChooseCastSpell filter_ playerSlot spellSlot) = do
+  gs <- State.get
+  let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+      cast = Maybe.mapMaybe (\view -> (,) <$> Filter.controller view <*> Filter.identity view) (filter (\view -> Filter.matches context view filter_) (Foldable.toList (Filter.castViews context)))
+  chosenPlayer <- Players.chooseOne controller source Nothing (ListUtils.nubOrd (fmap fst cast))
+  Monad.forM_ chosenPlayer $ \caster -> do
+    State.modify' (Common.bindPlayerSlot resolving playerSlot (Set.singleton caster))
+    chosenSpell <- Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who resolving) controller (fmap snd (filter ((== caster) . fst) cast))
+    Monad.forM_ chosenSpell $ \oid -> do
+      State.modify' (Common.bindObjectsSlot resolving spellSlot (Seq.singleton oid))
+      Event.announce controller source [AnnouncedChoice.MkPlayer caster, AnnouncedChoice.MkCard oid]
 
 -- CR 608.2d: the seat the payload names picks any number of the matching
 -- permanents -- Archfiend of Depravity's "that player chooses up to two

@@ -4119,6 +4119,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.ChoosePlayer {} -> False
         Effect.ChooseGroup {} -> False
         Effect.ChoosePlayerAtRandom {} -> False
+        Effect.ChooseCastSpell {} -> False
         -- CR 609.7a's pool, the arm's own ask.
         Effect.ChooseDamageSource choice -> null (damageSourceCandidates context gs (ChooseDamageSource.filter choice))
         -- The ask askingObjects makes of the same choice, so "choose a creature"
