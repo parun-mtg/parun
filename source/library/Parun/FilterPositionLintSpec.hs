@@ -4324,7 +4324,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Mantle of Leadership", 1), -- an entering trigger pumping its host, Ephara's Enlightenment's position
         ("Spellweaver Volute", 2), -- its exile and the other card its re-attach chooses
         ("Stonehands", 1), -- Crown of Flames's wording
-        ("Soul Kiss", 1) -- Armor of Faith's activated pump, for {B} and 1 life, three times each turn
+        ("Soul Kiss", 1), -- Armor of Faith's activated pump, for {B} and 1 life, three times each turn
+        ("Cocoon", 3), -- an entering trigger's tap, and its upkeep trigger's counter put and flying grant on its host
+        ("Dream Coat", 1) -- an activated ability recolouring its host, Armor of Faith's shape
       ]
     -- The rejected side, which the sweep above cannot show while the pool has no
     -- offender: the same atom planted in a SPELL's target slot -- the position a

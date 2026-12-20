@@ -3179,6 +3179,9 @@ namedTokens =
       -- Sliversmith's "a 1/1 colorless Sliver artifact creature token named
       -- Metallic Sliver".
       CardName.MkCardName (Text.pack "Metallic Sliver"),
+      -- Boris Devilboon's "a 1/1 black and red Demon creature token named Minor
+      -- Demon".
+      CardName.MkCardName (Text.pack "Minor Demon"),
       -- CR 111.10k's Monster Role (Become Brutes).
       CardName.MkCardName (Text.pack "Monster"),
       -- Weapons Manufacturing's "a colorless artifact token named Munitions".
