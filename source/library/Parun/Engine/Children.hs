@@ -512,6 +512,7 @@ import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SetOwner as SetOwner
 import qualified Parun.Types.SetX as SetX
 import qualified Parun.Types.ShownDie as ShownDie
+import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotArity as SlotArity
@@ -2600,7 +2601,7 @@ playerEffectChildren c effect = case effect of
     ForbiddenAct.BecomeMonarch -> pure effect
     ForbiddenAct.CausedTo {} -> pure effect
   PlayerEffect.Precluded _ -> pure effect
-  PlayerEffect.Shows _ -> pure effect
+  PlayerEffect.Shows grant -> (\matching -> PlayerEffect.Shows grant {Shows.matching = matching}) <$> traverse (playerFilter c) (Shows.matching grant)
   PlayerEffect.RevealsDraw _ -> pure effect
 
 -- | An "only the first (or nth) each turn" limit's children: the turn it

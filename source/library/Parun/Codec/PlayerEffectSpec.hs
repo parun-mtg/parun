@@ -832,7 +832,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.Shows (Shows.MkShows ShownCards.Hand Audience.Everyone))
+      (PlayerEffect.Shows (Shows.MkShows ShownCards.Hand Audience.Everyone Nothing))
       " {\"type\":\"Shows\",\"value\":{\"cards\":\"Hand\",\"to\":\"Everyone\"}} "
   Spec.it s "RevealsDraw, Rowen's reveal" $
     Common.assertCodec

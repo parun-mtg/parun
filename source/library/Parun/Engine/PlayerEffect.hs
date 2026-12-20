@@ -4670,10 +4670,11 @@ drawReveals pid nth gs =
    in Maybe.mapMaybe rowOf (applying pid gs)
 
 -- CR 401.5 / 400.2 / 708.5: the grants showing this player's hidden cards,
--- each naming whom it shows them to, beside its row's controller (CR 109.5).
--- Read by Parun.Engine.Visibility's shownTo and revealedTop, over printedRows
--- taken of this same `gs`.
-shownGrantsGiven :: [PrintedRow] -> PlayerId.PlayerId -> GameState.GameState -> [(Maybe PlayerId.PlayerId, Shows.Shows)]
+-- each naming whom it shows them to, beside its row (CR 109.5's controller,
+-- and the frame its `matching` Filter is read in). Read by
+-- Parun.Engine.Visibility's shownTo and revealedTop, over printedRows taken of
+-- this same `gs`.
+shownGrantsGiven :: [PrintedRow] -> PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, Shows.Shows)]
 shownGrantsGiven printed pid gs =
   let grantOf effect = case effect of
         PlayerEffect.CantCastSpells -> Nothing
@@ -4742,7 +4743,7 @@ shownGrantsGiven printed pid gs =
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
         PlayerEffect.Shows grant -> Just grant
-   in Maybe.mapMaybe (\(source, effect) -> (,) (RowSource.controller source) <$> grantOf effect) (applyingGiven printed pid gs)
+   in Maybe.mapMaybe (\(source, effect) -> (,) source <$> grantOf effect) (applyingGiven printed pid gs)
 
 -- CR 402.2: a player's maximum hand size, normally seven cards. NOT CR 103.5's
 -- starting hand size, which is a different seven (Mulligan.openingHand) that

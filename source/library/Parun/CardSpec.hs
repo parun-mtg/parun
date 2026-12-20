@@ -556,6 +556,7 @@ import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SetOwner as SetOwner
 import qualified Parun.Types.SetX as SetX
 import qualified Parun.Types.ShownDie as ShownDie
+import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SkipWindow as SkipWindow
@@ -5072,7 +5073,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.Cant _ -> []
   PlayerEffect.RevealsDraw _ -> []
   PlayerEffect.Precluded _ -> []
-  PlayerEffect.Shows _ -> []
+  PlayerEffect.Shows grant -> Foldable.toList (Shows.matching grant)
 
 -- CR 707.9's "except ..." clauses. The GainKeywords arm reaches a Filter
 -- through the keyword it names, and a defined power and toughness through its

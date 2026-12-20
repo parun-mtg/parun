@@ -335,6 +335,8 @@ import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SetOwner as SetOwner
 import qualified Parun.Types.SetX as SetX
+import qualified Parun.Types.ShownCards as ShownCards
+import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SkipWindow as SkipWindow
@@ -1612,6 +1614,18 @@ anyDamage =
       DamagePattern.boundRecipient = Nothing,
       DamagePattern.whatAmount = Nothing
     }
+
+-- A Shows grant's matching Filter, if any.
+shownMatching :: PlayerEffect.PlayerEffect -> Maybe (Filter.Type.Filter Keyword.Keyword)
+shownMatching effect = case effect of
+  PlayerEffect.Shows grant -> Shows.matching grant
+  _ -> Nothing
+
+-- A matching Filter on a grant over anything but a hand.
+showsOffends :: PlayerEffect.PlayerEffect -> Bool
+showsOffends effect = case effect of
+  PlayerEffect.Shows grant -> Maybe.isJust (Shows.matching grant) && Shows.cards grant /= ShownCards.Hand
+  _ -> False
 
 -- Every (scope, player effect) pair a card authors, on BOTH of the carriers
 -- Parun.Engine.PlayerEffect.applying folds together: the printed static ability
@@ -4650,6 +4664,22 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (any isAllBut scopes) "setup: Choose Your Champion stores an AllBut player effect"
     Spec.assertBool s (not (any allButOffends scopes)) "its one chosen player is accepted"
     Spec.assertBool s (any (allButOffends . plural) scopes) "and the same effect excepting every player its slot names is rejected"
+  -- Unprinted: a Shows grant narrowed by a Filter over anything but a hand,
+  -- which Parun.Engine.Visibility.revealedTop would read unnarrowed.
+  Spec.it s "no card narrows a shown top card or face-down creature by a Filter" $ do
+    ps <- S.allPrintings s corpus
+    let offends = any (showsOffends . snd) . cardPlayerScopes
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
+    Spec.assertEqWith s "only a hand grant carries a matching Filter" (fmap (S.nameOf . Printing.card) offenders) []
+    phoenix <- S.printingOf s registry "Firestorm Phoenix"
+    let effects = fmap snd (CardSpec.overFaces cardPlayerScopes (Printing.card phoenix))
+        narrowed = Maybe.isJust . shownMatching
+        retarget effect = case effect of
+          PlayerEffect.Shows grant -> PlayerEffect.Shows grant {Shows.cards = ShownCards.TopOfLibrary}
+          other -> other
+    Spec.assertBool s (any narrowed effects) "setup: Firestorm Phoenix stores a narrowed Shows grant"
+    Spec.assertBool s (not (any showsOffends effects)) "its hand grant is accepted"
+    Spec.assertBool s (any (showsOffends . retarget) effects) "and the same grant over the top of a library is rejected"
   -- The rejecting direction, proven against Spider-Punk rescoped rather than
   -- against a card file, exactly as the two cases above are.
   Spec.it s "the lint itself catches a narrowed unpreventable-damage carrier" $ do

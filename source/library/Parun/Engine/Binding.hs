@@ -365,8 +365,10 @@ became = SlotName.MkSlotName (Text.pack "became")
 -- that reach it anyway -- Kithkin Brinefarer's "conjure a duplicate of that
 -- card", Volatile Rift's "it perpetually gets +X/+0" -- so the paper rule on
 -- `became` stands unchanged. Stamped by Parun.Engine.Event.Binding.eventBindings
--- for TriggerCondition.LeavesZone; reserved and not a target, `became`'s
--- posture.
+-- for TriggerCondition.LeavesZone, and for a ZoneChangeR rider by
+-- Parun.Engine.Resolve.Effect.runDamageRewriteEffect, whose replacement names
+-- the card itself (Firestorm Phoenix's "that card"); reserved and not a
+-- target, `became`'s posture.
 handArrival :: SlotName.SlotName
 handArrival = SlotName.MkSlotName (Text.pack "handArrival")
 
