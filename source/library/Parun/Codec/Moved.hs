@@ -10,6 +10,7 @@ import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.ProjectedCharacteristics as ProjectedCharacteristics
+import qualified Parun.Codec.Removal as Removal
 import qualified Parun.Codec.ZoneChange as ZoneChange
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -38,8 +39,8 @@ codec = Fields.object $ do
   seenArriving <- Fields.defaulted "seenArriving" False Common.boolean Moved.seenArriving
   -- Defaulted for the same reason: only a move an effect made sets it.
   causedBy <- Fields.defaulted "causedBy" Nothing (Common.maybe Cause.codec) Moved.causedBy
-  -- Defaulted for the same reason: only a destruction sets it.
-  destroyed <- Fields.defaulted "destroyed" False Common.boolean Moved.destroyed
+  -- Defaulted for the same reason: only a destruction or a sacrifice sets it.
+  removal <- Fields.defaulted "removal" Nothing (Common.maybe Removal.codec) Moved.removal
   -- Defaulted for the same reason: a hand-built event leaves it unset.
   arrived <- Fields.defaulted "arrived" Nothing (Common.maybe ObjectSnapshot.codec) Moved.arrived
   -- Defaulted for the same reason: only a move made while an ability is
@@ -57,7 +58,7 @@ codec = Fields.object $ do
         Moved.revealed = revealed,
         Moved.seenArriving = seenArriving,
         Moved.causedBy = causedBy,
-        Moved.destroyed = destroyed,
+        Moved.removal = removal,
         Moved.arrived = arrived,
         Moved.whileActivating = whileActivating,
         Moved.putBy = putBy

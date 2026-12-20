@@ -9,6 +9,7 @@ import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.RemovalIs as RemovalIs
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 603.6c: a permanent leaving the battlefield -- which one, for which
@@ -27,10 +28,9 @@ data LeavesTrigger = MkLeavesTrigger
     -- Market Gnome's "while you're activating a craft ability". Nothing for
     -- every departure.
     whileActivating :: Maybe (KeywordDesignator.KeywordDesignator Keyword.Keyword),
-    -- | CR 701.8a / 701.8b: True admits only a destruction (Moved.destroyed),
-    -- not a sacrifice or another departure -- Karmic Justice's "destroys a
-    -- noncreature permanent you control". False for every departure.
-    destroyed :: Bool
+    -- | CR 701.8a / 701.21a: the departures admitted by the keyword action
+    -- that made them (Moved.removal).
+    removal :: RemovalIs.RemovalIs
   }
   deriving (Eq, Ord, Show)
 
@@ -44,7 +44,7 @@ defaultValue =
       excluded = Set.empty,
       batching = Batching.EachOccurrence,
       whileActivating = Nothing,
-      destroyed = False
+      removal = RemovalIs.AnyRemoval
     }
 
 -- | CR 700.4's "dies": the permanent is put into a graveyard, anyone's.
