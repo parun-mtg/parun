@@ -290,26 +290,31 @@ asDealt before after de =
         else de
 
 -- Which threads settle this round. A row that adds damage or moves it (CR
--- 614.9) and is its event's only effect asks no one anything (CR 616.1's "two
--- or more"), so it goes ahead of every question. Otherwise the adding row's
--- chooser has a choice, which takes its APNAP turn (CR 101.4): the earliest
--- such seat's adding threads settle, behind every thread whose first question
--- or CR 616.1 choice is an earlier seat's (`threadShapes`). A thread with
--- neither waits, its shield free to meet what is added.
+-- 614.9), is its event's only effect and that nobody may decline asks no one
+-- anything (CR 616.1's "two or more"), so it goes ahead of every question.
+-- Otherwise the adding thread's first question or choice -- its chooser's CR
+-- 616.1 choice, else the row's "may" (Blood of the Martyr) -- takes its APNAP
+-- turn (CR 101.4): the earliest such seat's adding threads settle, behind
+-- every thread whose first question or choice is an earlier seat's
+-- (`threadShapes`). A thread with neither waits, its shield free to meet what
+-- is added.
 -- docs/decisions/whether-damage-a-replacement-adds-joins-a-division-already-owed.md.
--- Seats rank by `order` (settleThreads).
+-- Seats rank by `order` (settleThreads). Proved for a "may" by the scenarios
+-- blood-of-the-martyr-lone-waits-for-an-earlier-seat-s-battletide-alchemist
+-- and blood-of-the-martyr-lone-waits-for-an-earlier-seat-s-order-choice.
 settlesFirst :: [PlayerId.PlayerId] -> Replacement.Tally -> GameState.GameState -> [Replacement.DamageThread] -> Replacement.DamageThread -> Bool
 settlesFirst order tally gs threads =
   let (adds, lone, _, _, turn) = threadShapes order tally gs threads
-      rank = Replacement.apnapRank order gs . fst
+      -- settlingSeat's, off this walk's `turn` (#11568).
+      seat thread = Maybe.fromMaybe (Replacement.apnapRank order gs (fst thread)) (turn thread)
       adding = filter adds threads
-      seat = minimum (fmap rank adding)
+      earliest = minimum (fmap seat adding)
    in if any lone threads
         then lone
         else
           if null adding
             then const True
-            else \thread -> (rank thread == seat && adds thread) || maybe False (< seat) (turn thread)
+            else \thread -> (seat thread == earliest && adds thread) || maybe False (< earliest) (turn thread)
 
 -- Where a thread settling this round takes its turn (CR 101.4): the seat of its
 -- first question or CR 616.1 choice, else its chooser's. Seats rank by `order`
@@ -322,11 +327,12 @@ settlingSeat order tally gs threads =
    in \thread -> Maybe.fromMaybe (Replacement.apnapRank order gs (fst thread)) (turn thread)
 
 -- What settlesFirst reads of each thread: whether a row of it adds or moves
--- damage; whether that row is its only one; whether its chooser has a question
--- or a CR 616.1 choice there; who has a question there, CR 616.1's order choice
--- aside, being its chooser for a CR 615.7 division and the controller of each
--- row it may decline (Battletide Alchemist's "may", CR 615.1a), whoever chooses
--- there; and the seat of its first question or choice. The chooser's comes
+-- damage; whether that row is its only one and nobody may decline it; whether
+-- its chooser has a question or a CR 616.1 choice there; who has a question
+-- there, CR 616.1's order choice aside, being its chooser for a CR 615.7
+-- division and the controller of each row it may decline (Battletide
+-- Alchemist's "may", CR 615.1a), whoever chooses there; and the seat of its
+-- first question or choice. The chooser's comes
 -- first when it has one, since its order choice precedes every row's "may";
 -- otherwise the earliest seat with a "may" there; Nothing with no question.
 threadShapes :: [PlayerId.PlayerId] -> Replacement.Tally -> GameState.GameState -> [Replacement.DamageThread] -> (Replacement.DamageThread -> Bool, Replacement.DamageThread -> Bool, Replacement.DamageThread -> Bool, Replacement.DamageThread -> [PlayerId.PlayerId], Replacement.DamageThread -> Maybe Int)
@@ -336,7 +342,10 @@ threadShapes order tally gs threads =
       affecting = Projection.replacementsAffecting gs
       rowsOf = threadRows affecting tally gs
       adds thread = any (delivers (fst thread)) (rowsOf thread)
-      lone thread = adds thread && length (rowsOf thread) == 1
+      lone thread =
+        adds thread && case rowsOf thread of
+          [row] -> Maybe.isNothing (decliner row)
+          _ -> False
       asked = Replacement.questioned order tally gs threads
       chooserOf = Replacement.chooserOf gs . ProposedEvent.WouldDealDamage . fst
       ownQuestion thread = if elem thread asked then Maybe.maybeToList (chooserOf thread) else []
@@ -382,9 +391,9 @@ threadRows affecting tally gs (de, spent) =
 -- thread waits for what the first's adds or moves (settlesFirst), and that is
 -- observable only where the damage lands on a recipient whose thread holds a
 -- question of the second's (CR 616.1, `landsFor`) or, choosing there, rows whose
--- order shows (Replacement.interchangeable): a lone row goes ahead of every
--- question, damage landing elsewhere meets none of the second's choices, and
--- rows that commute are no choice. The team scenarios
+-- order shows (Replacement.interchangeable): a lone row nobody may decline
+-- goes ahead of every question, damage landing elsewhere meets none of the
+-- second's choices, and rows that commute are no choice. The team scenarios
 -- cr-805-6-damage-eye-for-an-eye-adds-elsewhere-raises-no-order,
 -- cr-805-6-damage-eye-for-an-eye-adds-onto-its-own-chooser-raises-no-order,
 -- cr-805-6-damage-onto-a-teammate-s-commuting-furnaces-raises-no-order,

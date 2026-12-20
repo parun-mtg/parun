@@ -7,12 +7,13 @@
   whose question comes first? Harm's Way moving damage onto the shielded
   recipient asks the same.
 - **Rules**: CR 101.4, 101.4b, 615.7, 616.1, 616.1f, 805.6; CR of 2026-11-06.
-- **Decision**: A row that adds or moves damage and is its event's only effect
-  asks no one anything, so it applies first and the division spans what it
-  adds or moves. A row beside another effect is its chooser's choice, which
-  takes its APNAP turn: earlier seats' questions and CR 616.1 choices come
-  first and cannot see what it may add, and whatever of a shield they leave is
-  divided afterwards. A player with neither waits, keeping a shield for the
+- **Decision**: A row that adds or moves damage, is its event's only effect
+  and that nobody may decline asks no one anything, so it applies first and
+  the division spans what it adds or moves. A row beside another effect is its
+  chooser's choice, and a lone row its controller may decline (Blood of the
+  Martyr) is that player's question; either takes its APNAP turn: earlier
+  seats' questions and CR 616.1 choices come first and cannot see what it may
+  add, and whatever of a shield they leave is divided afterwards. A player with neither waits, keeping a shield for the
   added damage. A row's "may" (Battletide Alchemist) is its controller's
   question, asked in that seat's turn whoever chooses for the event, unless
   the chooser has a CR 616.1 choice there, which comes first; the answer
@@ -41,9 +42,12 @@
   its answer covering what joins at `Parun.Engine.Replacement.earlierAnswer`,
   proved by `battletide-alchemist-asks-once-per-player-though-more-damage-joins-hers`
   and `battletide-alchemist-declined-once-stays-declined-for-more-damage-joining-it`;
+  for a lone row its controller may decline,
+  `blood-of-the-martyr-lone-waits-for-an-earlier-seat-s-battletide-alchemist`
+  and `blood-of-the-martyr-lone-waits-for-an-earlier-seat-s-order-choice`;
   for a team,
   `cr-805-6-the-active-team-names-which-teammate-s-damage-choice-comes-first`
   and its `--control`,
   `cr-805-6-damage-a-teammate-s-own-battletide-alchemist-raises-the-order` and
   `cr-805-6-damage-a-teammate-s-alchemist-on-an-opponent-s-damage-raises-the-order`.
-- **Issue**: #5991, #6047, #9273, #11775, #11780, #11783.
+- **Issue**: #5991, #6047, #9273, #11775, #11780, #11783, #13738.
