@@ -1183,9 +1183,9 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               -- spell, discardCandidates' Source.
               freeCast =
                 do
-                  (price, instead, budget) <- PlayerEffect.ratherThanManaCost (castChoice pid oid gs) pid oid gs
+                  offer@(price, instead, _) <- PlayerEffect.ratherThanManaCost (castChoice pid oid gs) pid oid gs
                   let free = permissionCost price face
-                  pure ((untagged (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just budget})
+                  pure ((untagged (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just offer})
               -- `freeCast` applied to a prototyped cast, which is not itself an
               -- alternative cost (Blitz Automaton's and Phyrexian Fleshgorger's
               -- rulings of 2022-10-14): asked on the prototyped board and priced
@@ -1198,9 +1198,9 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                 do
                   prototype <- Keyword.prototypes keywords
                   board <- PlayerEffect.prototypedReading projected oid gs
-                  (price, instead, budget) <- PlayerEffect.ratherThanManaCost (castChoice pid oid board) pid oid board
+                  offer@(price, instead, _) <- PlayerEffect.ratherThanManaCost (castChoice pid oid board) pid oid board
                   let free = permissionCost price face {Face.manaCost = Just (Prototype.cost prototype)}
-                  pure ((CandidateCost.plain (Just (Keyword.Type.Prototype prototype)) (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just budget})
+                  pure ((CandidateCost.plain (Just (Keyword.Type.Prototype prototype)) (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just offer})
               ordinary = untagged printed : alternatives <> bestowed <> prototyped <> mutated <> evoked <> emerged <> surged <> spectacled <> prowled <> freerun <> freeCast <> prototypedFree
            in -- CR 118.8 / 601.2b: every candidate below owes this face's choice
               -- costs, whichever of them the caster announces, so the expansion

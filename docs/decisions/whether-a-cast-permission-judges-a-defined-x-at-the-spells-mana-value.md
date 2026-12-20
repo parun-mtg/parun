@@ -24,5 +24,8 @@
   `-control`; a free-cast grant's bound likewise
   (`Parun.Engine.PlayerEffect.freeCastAdmits`), proved by
   `spoils-of-war-under-fires-of-invention-is-judged-at-its-defined-x` and its
-  `-control`.
+  `-control`, and re-asked at the value cast (`Parun.Engine.Cast.grantAdmits`),
+  proved by
+  `spoils-of-war-under-fires-of-invention-is-re-asked-at-the-chosen-opponent-s-x`
+  and its `-control`.
 - **Issue**: #13691.
