@@ -176,6 +176,7 @@ withoutAnnouncement before entry between closed =
         boardAfterEvent <- mapOf (Snapshots.boardAfterEvent . GameState.snapshots)
         boardBeforeEvent <- mapOf (Snapshots.boardBeforeEvent . GameState.snapshots)
         controlSample <- mapOf (Snapshots.controlSample . GameState.snapshots)
+        controlBarred <- mapOf (Snapshots.controlBarred . GameState.snapshots)
         -- A sample, retaken at every check either side ran.
         boardAtControlSample <- newest (Snapshots.boardAtControlSample . GameState.snapshots)
         heldBoards <- one (Snapshots.heldBoards . GameState.snapshots)
@@ -451,6 +452,7 @@ withoutAnnouncement before entry between closed =
                     Snapshots.boardBeforeEvent = boardBeforeEvent,
                     Snapshots.controlSample = controlSample,
                     Snapshots.boardAtControlSample = boardAtControlSample,
+                    Snapshots.controlBarred = controlBarred,
                     Snapshots.heldBoards = heldBoards,
                     Snapshots.boardAsCast = boardAsCast,
                     Snapshots.replacedDestruction = replacedDestruction,
@@ -626,6 +628,7 @@ objectWith before entry between closed =
         acquisition <- field Object.acquisition
         paidCosts <- field Object.paidCosts
         tributePaid <- field Object.tributePaid
+        attachedInDefiance <- field Object.attachedInDefiance
         bestowed <- field Object.bestowed
         mutating <- field Object.mutating
         prototyped <- field Object.prototyped
@@ -710,6 +713,7 @@ objectWith before entry between closed =
               Object.acquisition = acquisition,
               Object.paidCosts = paidCosts,
               Object.tributePaid = tributePaid,
+              Object.attachedInDefiance = attachedInDefiance,
               Object.bestowed = bestowed,
               Object.mutating = mutating,
               Object.prototyped = prototyped,

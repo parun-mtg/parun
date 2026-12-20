@@ -205,6 +205,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
               (Keyword.Squad Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 24]), Cost.components = []})
               (Map.fromList [(KeywordInstance.Own 1, 25), (KeywordInstance.Own 2, 0), (KeywordInstance.Granted (ObjectId.MkObjectId 4) (Timestamp.MkTimestamp 6) 1, 3)]),
           Object.tributePaid = True,
+          Object.attachedInDefiance = True,
           Object.bestowed = True,
           Object.mutating = True,
           Object.prototyped = True,
@@ -280,6 +281,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           <> ",\"acquisition\":{\"type\":\"Copied\",\"value\":42}"
           <> ",\"paidCosts\":[{\"key\":{\"type\":\"Squad\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":24}]}},\"value\":[{\"key\":{\"type\":\"Own\",\"value\":1},\"value\":25},{\"key\":{\"type\":\"Own\",\"value\":2},\"value\":0},{\"key\":{\"type\":\"Granted\",\"value\":[[4,6],1]},\"value\":3}]}]"
           <> ",\"tributePaid\":true"
+          <> ",\"attachedInDefiance\":true"
           <> ",\"bestowed\":true"
           <> ",\"mutating\":true"
           <> ",\"prototyped\":true"

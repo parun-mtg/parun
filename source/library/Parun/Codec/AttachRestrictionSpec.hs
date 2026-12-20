@@ -27,8 +27,24 @@ spec s = Spec.describe s "Parun.Codec.AttachRestriction" $ do
               Filter.And
                 [ Filter.HasSubtype Subtype.Aura,
                   Filter.Not Filter.IsSource
-                ]
+                ],
+            AttachRestriction.while = Nothing,
+            AttachRestriction.spares = Nothing
           }
       )
       " {\"affected\":{\"type\":\"Attached\"},\"attachers\":{\"type\":\"And\",\"value\":[{\"type\":\"HasSubtype\",\"value\":\"Aura\"},{\"type\":\"Not\",\"value\":{\"type\":\"IsSource\"}}]}} "
+  -- Guardian Beast's "doesn't remove Auras already attached" (CR 702.16n's
+  -- spare on a printed row).
+  Spec.it s "spares" $
+    Common.assertCodec
+      s
+      AttachRestriction.codec
+      ( AttachRestriction.MkAttachRestriction
+          { AttachRestriction.affected = Affected.Attached,
+            AttachRestriction.attachers = Filter.HasSubtype Subtype.Aura,
+            AttachRestriction.while = Nothing,
+            AttachRestriction.spares = Just (Filter.HasSubtype Subtype.Aura)
+          }
+      )
+      " {\"affected\":{\"type\":\"Attached\"},\"attachers\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"},\"spares\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s AttachRestriction.codec

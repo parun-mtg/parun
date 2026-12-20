@@ -5436,13 +5436,15 @@ printedReplacementFilters printedReplacement =
 -- The SIZE-BOUNDING arms have no subject, so they contribute only their gate.
 -- Nothing stands in for the missing Affected on purpose: a `Matching Anything`
 -- there would report a filter Silent Arbiter does not print.
--- BOTH of an attachment prohibition's Filter positions -- CR 303.4's restricted
--- permanents and the attachers barred from them -- the pairing
--- combatRestrictionFilters' CantBeBlockedBy arm takes over its own two.
+-- EVERY one of an attachment prohibition's Filter positions -- CR 303.4's
+-- restricted permanents, the attachers barred from them and those CR 702.16n's
+-- spare leaves standing -- the pairing combatRestrictionFilters'
+-- CantBeBlockedBy arm takes over its own two. Its "as long as" is read beside it.
 attachRestrictionFilters :: AttachRestriction.AttachRestriction -> [Filter.Type.Filter Keyword.Keyword]
 attachRestrictionFilters restriction =
   affectedFilters (AttachRestriction.affected restriction)
     <> [AttachRestriction.attachers restriction]
+    <> Maybe.maybeToList (AttachRestriction.spares restriction)
 
 -- CR 502.3's affected set, plus the CR 611.3a "as long as" it applies under
 -- (Static Orb's "as long as this artifact is untapped"), whose Count holds a
@@ -6652,6 +6654,9 @@ ruleAbilitiesFilters rules =
         <> concatMap (concatMap conditionFilters . Maybe.maybeToList . BlockCost.while) (RuleAbilities.blockCosts rules)
         <> concatMap (frame Unframed . combatRestrictionFilters) (RuleAbilities.combatRestrictions rules)
         <> concatMap (unframed . affectedFilters . ObjectRestriction.affected) (RuleAbilities.objectRestrictions rules)
+        -- CR 611.3a's "as long as" on either prohibition (Guardian Beast).
+        <> concatMap (concatMap conditionFilters . Maybe.maybeToList . ObjectRestriction.while) (RuleAbilities.objectRestrictions rules)
+        <> concatMap (concatMap conditionFilters . Maybe.maybeToList . AttachRestriction.while) (RuleAbilities.attachRestrictions rules)
         <> concatMap untapRestrictionFilters (RuleAbilities.untapRestrictions rules)
         <> concatMap (unframed . affectedFilters . KeywordCostRestriction.affected) (RuleAbilities.keywordCostRestrictions rules)
         <> concatMap (unframed . affectedFilters . TargetRestriction.affected) (RuleAbilities.targetRestrictions rules)

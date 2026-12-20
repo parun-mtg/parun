@@ -3,6 +3,7 @@
 module Parun.Types.Snapshots where
 
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.LastKnown as LastKnown
@@ -72,6 +73,12 @@ data Snapshots state = MkSnapshots
     -- (`boardBeforeEvent`). Its own copy of this field and of the filed boards is
     -- empty.
     boardAtControlSample :: !(Maybe state),
+    -- | CR 101.2 / 613.1b: the players `boardAtControlSample` bars from gaining
+    -- control of each permanent (Guardian Beast), taken with `controlSample`.
+    -- Projection.View.controllerOfGiven keeps a sampled controller a layer-2
+    -- change would hand to one of them; held here because that module sits
+    -- below Parun.Engine.ObjectRestriction, which answers it.
+    controlBarred :: !(Map.Map ObjectId.ObjectId (Set.Set PlayerId.PlayerId)),
     -- | CR 603.8 across CR 725.1c's or 725.2c's check: the board before each
     -- pass of it that performed a state-based action, oldest first, which the
     -- next settle opens with (Parun.Engine.Engine.performSettle). Each entry's

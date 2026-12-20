@@ -3,6 +3,7 @@
 module Parun.Types.AttachRestriction where
 
 import qualified Parun.Types.Affected as Affected
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
@@ -57,7 +58,8 @@ import qualified Parun.Types.Keyword as Keyword
 --
 -- NO "unless" gate, the narrowing Parun.Types.ObjectRestriction takes and for
 -- its reason: CR 508.1c writes a gate into the rule Parun.Types.CombatRestriction
--- serves, and CR 701.3a has no counterpart.
+-- serves, and CR 701.3a has no counterpart. CR 611.3a's "as long as" is the
+-- `while` that type also takes.
 --
 -- Gathered LIVE from the battlefield on every read and never captured, the
 -- posture every sibling above takes -- so CR 611.3a lets the prohibition reach
@@ -87,6 +89,16 @@ data AttachRestriction = MkAttachRestriction
     -- Asked of the moving permanent's PROJECTION, so a Consecrate Land under a
     -- CR 613 layer-4 effect that removes the Aura subtype stops barring
     -- anything.
-    attachers :: Filter.Filter Keyword.Keyword
+    attachers :: Filter.Filter Keyword.Keyword,
+    -- | CR 611.3a's "as long as" -- Guardian Beast's "as long as this creature
+    -- is untapped". Nothing is the ungated prohibition;
+    -- Parun.Types.ObjectRestriction's `while`.
+    while :: Maybe Condition.Condition,
+    -- | The attachers this effect doesn't remove once attached -- Guardian
+    -- Beast's "doesn't remove Auras already attached" -- in `attachers`' frame,
+    -- or Nothing where it removes all it refuses. CR 702.16n's spare
+    -- (Parun.Types.Protection's `spares`) on a printed row: CR 704.5m and CR
+    -- 704.5n stop asking, and CR 701.3a still refuses.
+    spares :: Maybe (Filter.Filter Keyword.Keyword)
   }
   deriving (Eq, Ord, Show)

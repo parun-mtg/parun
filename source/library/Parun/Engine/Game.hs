@@ -596,6 +596,7 @@ blankSnapshots =
       Snapshots.boardBeforeEvent = Map.empty,
       Snapshots.controlSample = Map.empty,
       Snapshots.boardAtControlSample = Nothing,
+      Snapshots.controlBarred = Map.empty,
       Snapshots.heldBoards = [],
       Snapshots.boardAsCast = Map.empty,
       Snapshots.replacedDestruction = Nothing,

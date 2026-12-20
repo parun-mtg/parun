@@ -55,6 +55,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.LinkReaders as LinkReaders
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
 import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Planechase as Planechase
@@ -5569,31 +5570,34 @@ installControl :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Obj
 installControl legal resolving controller source recipient duration ref mSlot gs =
   -- Enumerated ONCE by the shared sweep; a player recipient, an illegal slot
   -- (CR 608.2b) and a set that matched nothing all change nothing.
-  case frozenAffected gs (Slots.objectRefObjects legal resolving controller source gs ref) of
-    [] -> gs
-    targets
-      -- CR 800.4b: an object doesn't change to the control of a player who has
-      -- left the game. A recipient read relative to `controller` is baked at
-      -- trigger time (CR 113.8), and CR 800.4a's exile clause is not a state-based
-      -- action, so it has already run and does not run again; without this guard
-      -- the permanent would sit on the battlefield controlled by a player not in
-      -- the game.
-      | List.notElem recipient (Game.stillPlaying gs) -> gs
-      -- CR 611.2b's condition is baked against `legal` rather than `chosen`, so a
-      -- slot CR 608.2b has emptied never starts the duration.
-      | otherwise -> case Expiry.arm (Just resolving) legal controller source duration gs of
-          -- CR 611.2b: the duration never started, so nothing is stored and
-          -- control never changed.
-          Nothing -> gs
-          -- CR 613.1b / 608.2h: the new controller is baked in now. CR 302.6
-          -- re-Sicks it, unless control does not actually move, which is why
-          -- Cost.storeControl asks PER OBJECT and against the PROJECTED
-          -- controller rather than against Object.owner.
-          --
-          -- CR 611.2b: a duration that has yet to begin moves nothing now;
-          -- Engine.checkControlContinuity re-Sicks once a later instruction
-          -- begins it.
-          Just expiry -> objectsBound resolving mSlot targets (Cost.storeControl source recipient expiry targets gs)
+  -- CR 101.2: less what `recipient` can't gain control of (Guardian Beast).
+  let frozen = frozenAffected gs (Slots.objectRefObjects legal resolving controller source gs ref)
+      barred = ObjectRestriction.uncontrollable recipient frozen gs
+   in case filter (\x -> Set.notMember x barred) frozen of
+        [] -> gs
+        targets
+          -- CR 800.4b: an object doesn't change to the control of a player who has
+          -- left the game. A recipient read relative to `controller` is baked at
+          -- trigger time (CR 113.8), and CR 800.4a's exile clause is not a state-based
+          -- action, so it has already run and does not run again; without this guard
+          -- the permanent would sit on the battlefield controlled by a player not in
+          -- the game.
+          | List.notElem recipient (Game.stillPlaying gs) -> gs
+          -- CR 611.2b's condition is baked against `legal` rather than `chosen`, so a
+          -- slot CR 608.2b has emptied never starts the duration.
+          | otherwise -> case Expiry.arm (Just resolving) legal controller source duration gs of
+              -- CR 611.2b: the duration never started, so nothing is stored and
+              -- control never changed.
+              Nothing -> gs
+              -- CR 613.1b / 608.2h: the new controller is baked in now. CR 302.6
+              -- re-Sicks it, unless control does not actually move, which is why
+              -- Cost.storeControl asks PER OBJECT and against the PROJECTED
+              -- controller rather than against Object.owner.
+              --
+              -- CR 611.2b: a duration that has yet to begin moves nothing now;
+              -- Engine.checkControlContinuity re-Sicks once a later instruction
+              -- begins it.
+              Just expiry -> objectsBound resolving mSlot targets (Cost.storeControl source recipient expiry targets gs)
 
 -- CR 701.12a / 701.12b: the two sides a control exchange runs between, each
 -- its objects and their one controller now, or Nothing where the exchange does
@@ -5648,11 +5652,15 @@ exchangeSides legal resolving controller source sides gs =
         -- (docs/decisions/whether-cultural-exchanges-unequal-groups-exchange.md).
         ControlSides.BetweenSlots (ControlSlots.MkControlSlots one two) ->
           (,) <$> group (named one) <*> group (named two)
+      -- CR 101.2 / 701.12a: a side the other side's controller can't gain
+      -- control of (Guardian Beast) leaves the exchange incomplete.
+      barred (oids, _) (_, to) = not (Set.null (ObjectRestriction.uncontrollable to oids gs))
    in case twoSides of
         -- CR 701.12b: controlled by the same player, the exchange effect does
         -- nothing. data/scenarios/board-effect's Switcheroo scenarios are the
         -- proof.
-        Just pair@((_, first), (_, second)) | first /= second -> Just pair
+        Just pair@(one@(_, first), two@(_, second))
+          | first /= second && not (barred one two) && not (barred two one) -> Just pair
         _ -> Nothing
 
 -- CR 608.2d: the seats a branch's own questions are offered to. A clause naming

@@ -3,6 +3,7 @@
 module Parun.Types.ObjectRestriction where
 
 import qualified Parun.Types.Affected as Affected
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 
 -- | CR 101.2: one printed OBJECT PROHIBITION -- an effect saying a permanent
@@ -47,9 +48,10 @@ import qualified Parun.Types.RestrictedAction as RestrictedAction
 -- NO "unless" gate beside the subject, where every CombatRestriction arm
 -- carries one: CR 508.1c writes the clause into the rule, and CR 701.21a has no
 -- counterpart -- so a gate here would be a field no rule and no card asks for.
--- The pool's conditional prohibitions (Zurgo, Thunder's Decree; Stilt-Man,
--- Towering Terror) print theirs as a GRANTED ability with its own duration
--- rather than as a clause on the sentence, which is a different shape again.
+-- An "as long as" is another matter, CR 611.3a's rather than a declaration's:
+-- Guardian Beast prints one on the sentence itself, so it is `while`. Zurgo,
+-- Thunder's Decree and Stilt-Man, Towering Terror instead GRANT the
+-- prohibition, which is a different shape again.
 --
 -- Gathered LIVE from the battlefield on every read and never captured, the
 -- posture all six siblings take -- so a Garland leaving the battlefield lifts
@@ -68,6 +70,10 @@ data ObjectRestriction = MkObjectRestriction
     -- control of a creature changes. The field name Parun.Types.CombatRestriction's arms
     -- spell "affected", and for its reason: this names the restricted
     -- permanents, never an object they act on.
-    affected :: Affected.Affected
+    affected :: Affected.Affected,
+    -- | CR 611.3a's "as long as" -- Guardian Beast's "as long as this creature
+    -- is untapped". Nothing is the ungated prohibition;
+    -- Parun.Types.AttackCost's `while`, with its polarity.
+    while :: Maybe Condition.Condition
   }
   deriving (Eq, Ord, Show)

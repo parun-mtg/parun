@@ -452,15 +452,17 @@ expansionOf keyword = case keyword of
         -- Parun.Engine.Attach.attachmentFor and Parun.Engine.Sba.fallsOff through
         -- Parun.Engine.PlayerEffect.protectedFrom. Rule 702.16d has no player half.
         --
-        -- The QUALITY alone, rule 702.16n's and rule 702.16p's exceptions being about
-        -- removal, and rule 702.16p's "other permanents with the stated quality can't
-        -- become attached" being this row unnarrowed: mintedRemovalRestrictionsFor
-        -- narrows it for the state-based halves, and Spectra Ward, White Ward
-        -- and Benevolent Blessing are the cards.
+        -- The QUALITY alone refuses, rule 702.16p's "other permanents with the
+        -- stated quality can't become attached" being this row unnarrowed. Rule
+        -- 702.16n's "this effect doesn't remove" is the row's `spares`, which
+        -- narrows only the state-based halves; Spectra Ward, White Ward and
+        -- Benevolent Blessing are the cards.
         KeywordExpansion.attachRestrictions =
           [ AttachRestriction.MkAttachRestriction
               { AttachRestriction.affected = Affected.Matching Filter.IsSource,
-                AttachRestriction.attachers = Protection.quality protection
+                AttachRestriction.attachers = Protection.quality protection,
+                AttachRestriction.while = Nothing,
+                AttachRestriction.spares = Protection.spares protection
               }
           ]
       }
@@ -5077,42 +5079,9 @@ mintsCombatRestriction = not . null . mintedCombatRestrictionsFor
 mintedAttachRestrictionsOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [AttachRestriction.AttachRestriction]
 mintedAttachRestrictionsOf = concatMap mintedAttachRestrictionsFor . Map.keys
 
--- The same rows asked of the STANDING halves instead -- CR 704.5m's bury and CR
--- 704.5n's detach, which Parun.Engine.AttachRestriction.removesGiven serves,
--- where the function above serves CR 701.3a's move. The two questions differ only on
--- rules 702.16n and 702.16p, so this narrows those rows rather than
--- restating two hundred keyword arms.
-mintedRemovalRestrictionsOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [AttachRestriction.AttachRestriction]
-mintedRemovalRestrictionsOf = concatMap mintedRemovalRestrictionsFor . Map.keys
-
--- CR 702.16n: an Aura that grants protection and says "this effect doesn't
--- remove" the named Auras means they "aren't put into their owners' graveyards
--- as a state-based action" -- and says nothing about what may BECOME attached,
--- which is why this is a second mint rather than a change to the row above. Rule
--- 702.16p, which does state a becoming-attached sentence, is the contrast.
---
--- A Not conjoined into the row's attachers, in the HOST's frame -- the frame
--- Parun.Engine.AttachRestriction.refuses's haddock states for a minted row.
--- Rule 702.16n's last sentence needs nothing here: a second protection instance
--- from the same quality is a distinct key in the keyword map when its exception
--- differs, so its own unnarrowed row still removes what this one spares.
---
--- The WILDCARD is right rather than absorbing: rules 702.16n and 702.16p are the
--- only sentences in rule 702 that part removal from refusal, so every other
--- keyword removes exactly what it refuses.
-mintedRemovalRestrictionsFor :: Keyword.Keyword -> [AttachRestriction.AttachRestriction]
-mintedRemovalRestrictionsFor keyword =
-  let rows = mintedAttachRestrictionsFor keyword
-      sparing spared row = row {AttachRestriction.attachers = Filter.And [AttachRestriction.attachers row, Filter.Not spared]}
-   in case keyword of
-        Keyword.Protection protection -> case Protection.spares protection of
-          Nothing -> rows
-          Just spared -> fmap (sparing spared) rows
-        _ -> rows
-
 -- CR 702.16n's "this effect doesn't remove this Aura": the keyword as
 -- `granter` grants it. The card writes the spare in the GRANTER's frame, where
--- Filter.IsSource is the Aura, but mintedRemovalRestrictionsFor reads it in the
+-- Filter.IsSource is the Aura, but the minted row's `spares` is read in the
 -- host's, so the grant bakes the granter's id in. Two White Wards then grant
 -- distinct keys, each sparing only itself, which is rule 702.16n's last
 -- sentence.
