@@ -1069,10 +1069,10 @@ data Prompt r where
   -- Parun.Engine.Resolve.Common.clauseIsImpossible leaves nothing to choose.
   -- Answers as Response.ChosePreventionRider.
   ChoosePreventionRider :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Natural.Natural -> Prompt OptionalDecision.OptionalDecision
-  -- | CR 615.1a: whether an optional prevention ("you may prevent", Battletide
-  -- Alchemist) whose source is the first ObjectId applies to the damage the
-  -- source the second names would deal the Recipient, the Natural being that
-  -- amount. Never elided, ChooseDredge's reason. Answers as
+  -- | CR 615.1a / 614.9: whether an optional prevention ("you may prevent",
+  -- Battletide Alchemist) or redirection (Blood of the Martyr) whose source is
+  -- the first ObjectId applies to the damage the source the second names would
+  -- deal the Recipient, the Natural being that amount. Never elided, ChooseDredge's reason. Answers as
   -- Response.ChosePrevention.
   ChoosePrevention :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Recipient.Recipient -> Natural.Natural -> Prompt OptionalDecision.OptionalDecision
   -- | CR 613.7m: the relative order of the timestamps one player's objects

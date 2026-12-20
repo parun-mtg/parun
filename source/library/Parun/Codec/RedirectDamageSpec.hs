@@ -42,7 +42,8 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
             RedirectDamage.chosenSource = Nothing,
             RedirectDamage.uses = Uses.Unlimited,
             RedirectDamage.whatSource = Filter.And [],
-            RedirectDamage.direction = DamageDirection.DealtTo
+            RedirectDamage.direction = DamageDirection.DealtTo,
+            RedirectDamage.optional = False
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"kind\":\"Combat\",\"from\":{\"type\":\"InSlot\",\"value\":\"you\"},\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"InSlot\",\"value\":\"attacker\"}}} "
@@ -62,7 +63,8 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
             RedirectDamage.chosenSource = Nothing,
             RedirectDamage.uses = Uses.Unlimited,
             RedirectDamage.whatSource = Filter.And [],
-            RedirectDamage.direction = DamageDirection.DealtTo
+            RedirectDamage.direction = DamageDirection.DealtTo,
+            RedirectDamage.optional = False
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"from\":{\"type\":\"InSlot\",\"value\":\"you\"},\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"InSlot\",\"value\":\"attacker\"}}} "
@@ -85,7 +87,8 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
             RedirectDamage.chosenSource = Just (Filter.And []),
             RedirectDamage.uses = Uses.Unlimited,
             RedirectDamage.whatSource = Filter.And [],
-            RedirectDamage.direction = DamageDirection.DealtTo
+            RedirectDamage.direction = DamageDirection.DealtTo,
+            RedirectDamage.optional = False
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"from\":{\"type\":\"InSlot\",\"value\":\"target\"},\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}},\"chosenSource\":{\"type\":\"And\",\"value\":[]}} "
@@ -106,7 +109,8 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
             RedirectDamage.chosenSource = Just (Filter.And []),
             RedirectDamage.uses = Uses.Unlimited,
             RedirectDamage.whatSource = Filter.And [],
-            RedirectDamage.direction = DamageDirection.DealtTo
+            RedirectDamage.direction = DamageDirection.DealtTo,
+            RedirectDamage.optional = False
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"amount\":{\"type\":\"Literal\",\"value\":2},\"whatRecipient\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},\"whoRecipient\":\"You\",\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}},\"chosenSource\":{\"type\":\"And\",\"value\":[]}} "
@@ -128,7 +132,8 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
             RedirectDamage.chosenSource = Nothing,
             RedirectDamage.uses = Uses.Once,
             RedirectDamage.whatSource = Filter.HasBlockStatus BlockStatus.Unblocked,
-            RedirectDamage.direction = DamageDirection.DealtTo
+            RedirectDamage.direction = DamageDirection.DealtTo,
+            RedirectDamage.optional = False
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"from\":{\"type\":\"InSlot\",\"value\":\"target\"},\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"InSlot\",\"value\":\"you\"}},\"uses\":\"Once\",\"whatSource\":{\"type\":\"HasBlockStatus\",\"value\":\"Unblocked\"}} "
@@ -149,8 +154,31 @@ spec s = Spec.describe s "Parun.Codec.RedirectDamage" $ do
             RedirectDamage.chosenSource = Nothing,
             RedirectDamage.uses = Uses.Unlimited,
             RedirectDamage.whatSource = Filter.And [],
-            RedirectDamage.direction = DamageDirection.DealtBy
+            RedirectDamage.direction = DamageDirection.DealtBy,
+            RedirectDamage.optional = False
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"kind\":\"Combat\",\"from\":{\"type\":\"InSlot\",\"value\":\"target\"},\"whoRecipient\":\"You\",\"to\":{\"type\":\"ControllerOf\",\"value\":\"DealtBy\"},\"direction\":\"DealtBy\"} "
+  -- Blood of the Martyr's "you may have that damage dealt to you instead": the
+  -- flag is written only when True.
+  Spec.it s "MkRedirectDamage, optional" $
+    Common.assertCodec
+      s
+      RedirectDamage.codec
+      ( RedirectDamage.MkRedirectDamage
+          { RedirectDamage.duration = Duration.UntilEndOfTurn,
+            RedirectDamage.kind = Nothing,
+            RedirectDamage.amount = Nothing,
+            RedirectDamage.from = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))),
+            RedirectDamage.whatRecipient = Nothing,
+            RedirectDamage.whoRecipient = Nothing,
+            RedirectDamage.to = RedirectDestination.Fixed (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "you"))),
+            RedirectDamage.chosenSource = Nothing,
+            RedirectDamage.uses = Uses.Unlimited,
+            RedirectDamage.whatSource = Filter.And [],
+            RedirectDamage.direction = DamageDirection.DealtTo,
+            RedirectDamage.optional = True
+          }
+      )
+      " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"from\":{\"type\":\"InSlot\",\"value\":\"target\"},\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"InSlot\",\"value\":\"you\"}},\"optional\":true} "
   Spec.it s "has a schema" $ Common.assertHasSchema s RedirectDamage.codec

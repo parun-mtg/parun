@@ -1297,7 +1297,7 @@ shieldNamingNothingOffends effect = case effect of
   -- Harm's Way describes it -- and one saying neither installs nothing. Beside
   -- DealtBy `from` is the SOURCE (Mirror Strike) and the description only
   -- narrows its rows, the unbounded shield's reading.
-  Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ _ from whatRecipient whoRecipient _ _ _ _ direction) ->
+  Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ _ from whatRecipient whoRecipient _ _ _ _ direction _) ->
     Maybe.isNothing from && case direction of
       DamageDirection.DealtBy -> True
       DamageDirection.DealtTo -> Maybe.isNothing whatRecipient && Maybe.isNothing whoRecipient
@@ -1964,7 +1964,7 @@ effectObjectRefs effect =
         Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ ref _ _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
         Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ ref _ _ _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
         Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ ref _ _ _ _ _ _ _) -> read_ (Maybe.maybeToList ref)
-        Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ _ srcRef _ _ destRef _ _ _ _) -> read_ (Maybe.maybeToList srcRef <> Foldable.toList destRef)
+        Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ _ srcRef _ _ destRef _ _ _ _ _) -> read_ (Maybe.maybeToList srcRef <> Foldable.toList destRef)
         -- A READ and not an ask: CR 708.2's turning-over takes no choice of its own, and
         -- this arm never reaches the Game monad, so a ChosenPermanents ref written
         -- here would name nothing. inertChoosers is what says so at load time.

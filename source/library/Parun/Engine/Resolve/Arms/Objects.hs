@@ -1490,7 +1490,7 @@ preventNextDamage resolving source controller legal chosen (PreventNextDamage.Mk
       (Just _, Nothing) -> pure ()
       _ ->
         State.modify' $ \g0 ->
-          List.foldl' (\g (row, amount) -> Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind (DamageRewrite.PreventNext amount) Uses.Unlimited rider printedSource describedRecipient g (row, sourceChoice)) g0 shields
+          List.foldl' (\g (row, amount) -> Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind (DamageRewrite.PreventNext amount) False Uses.Unlimited rider printedSource describedRecipient g (row, sourceChoice)) g0 shields
 
 preventAllDamage :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PreventAllDamage.PreventAllDamage (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 preventAllDamage resolving source controller legal chosen (PreventAllDamage.MkPreventAllDamage duration kind ref whatRecipient whoRecipient direction sourceFilter printedSource riderEffects riderObligation) = do
@@ -1558,7 +1558,7 @@ preventAllDamage resolving source controller legal chosen (PreventAllDamage.MkPr
     -- over the ids the ref named, and each row bakes CR 601.2c's source beside
     -- the live predicate.
     DamageDirection.DealtBy ->
-      State.modify' $ \g0 -> List.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind DamageRewrite.PreventAll Uses.Unlimited rider printedSource (whatRecipient, Nothing)) g0 (fmap (\oid -> (Nothing, Just (Filter.Type.And [], oid))) (Maybe.mapMaybe Recipient.objectOf named))
+      State.modify' $ \g0 -> List.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind DamageRewrite.PreventAll False Uses.Unlimited rider printedSource (whatRecipient, Nothing)) g0 (fmap (\oid -> (Nothing, Just (Filter.Type.And [], oid))) (Maybe.mapMaybe Recipient.objectOf named))
     DamageDirection.DealtTo ->
       -- No row is CR 608.2b's gone target -- a named recipient that left -- so
       -- there is nothing to shield and CR 609.7a's choice, a choice existing
@@ -1577,7 +1577,7 @@ preventAllDamage resolving source controller legal chosen (PreventAllDamage.MkPr
           -- stricter than printed rather than weaker, which a row watching
           -- every source would be.
           (Just _, Nothing) -> pure ()
-          _ -> State.modify' $ \g0 -> List.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind DamageRewrite.PreventAll Uses.Unlimited rider printedSource (whatRecipient, whoRecipient)) g0 (fmap (\recipient -> (recipient, sourceChoice)) rows)
+          _ -> State.modify' $ \g0 -> List.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind DamageRewrite.PreventAll False Uses.Unlimited rider printedSource (whatRecipient, whoRecipient)) g0 (fmap (\recipient -> (recipient, sourceChoice)) rows)
 
 nextDamageInstance :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> NextDamageInstance.NextDamageInstance (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 nextDamageInstance resolving source controller legal chosen (NextDamageInstance.MkNextDamageInstance duration kind ref whatRecipient whoRecipient direction sourceFilter printedSource riderEffects outcome) = do
@@ -1624,7 +1624,7 @@ nextDamageInstance resolving source controller legal chosen (NextDamageInstance.
         NextDamageOutcome.PreventedHalf rounding -> DamageRewrite.PreventHalf rounding
         NextDamageOutcome.AlsoToSourceController -> DamageRewrite.AlsoToSourceController
         NextDamageOutcome.Multiplied times -> DamageRewrite.Scale (Scaling.Multiply times)
-      install shields = State.modify' (\g0 -> List.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind rewrite Uses.Once rider printedSource describedRecipient) g0 shields)
+      install shields = State.modify' (\g0 -> List.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind rewrite False Uses.Once rider printedSource describedRecipient) g0 shields)
   case direction of
     -- Awe Strike's "the next time target creature would deal damage": the ref
     -- names CR 120.1's source, always an object, so CR 609.7a's choice is not
@@ -1653,7 +1653,7 @@ nextDamageInstance resolving source controller legal chosen (NextDamageInstance.
           _ -> install (fmap (\recipient -> (recipient, sourceChoice)) rows)
 
 redirectDamage :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RedirectDamage.RedirectDamage -> Game.Type.Game ()
-redirectDamage resolving source controller legal (RedirectDamage.MkRedirectDamage duration kind amount srcRef whatRecipient whoRecipient destRef sourceFilter uses whatSource direction) = do
+redirectDamage resolving source controller legal (RedirectDamage.MkRedirectDamage duration kind amount srcRef whatRecipient whoRecipient destRef sourceFilter uses whatSource direction optional) = do
   -- CR 614.9: install a floating redirection effect. BOTH sides are baked here,
   -- both being known only at resolution: `from` into
   -- DamagePattern.whichRecipient (whichSource beside DealtBy), the destination
@@ -1699,7 +1699,7 @@ redirectDamage resolving source controller legal (RedirectDamage.MkRedirectDamag
   let destinations = case destRef of
         RedirectDestination.Fixed ref -> fmap RedirectDestination.Fixed (recipientsOf ref)
         RedirectDestination.ControllerOf direction' -> [RedirectDestination.ControllerOf direction']
-      install rewrite = State.modify' . flip (List.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind rewrite uses Nothing whatSource describedRecipient))
+      install rewrite = State.modify' . flip (List.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind rewrite optional uses Nothing whatSource describedRecipient))
   case (direction, fmap rewriteTo destinations) of
     -- Mirror Strike's "by target unblocked creature": `from` names CR 120.1's
     -- SOURCE, so each row bakes that id beside the recipient description,

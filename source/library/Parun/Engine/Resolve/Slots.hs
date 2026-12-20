@@ -1510,7 +1510,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- cannot carry: the recipient and source descriptions ride the row, CR
   -- 609.7a's chosen-source predicate is asked once here, and the counted amount
   -- is evaluated once here too.
-  Effect.RedirectDamage (RedirectDamage.MkRedirectDamage duration _ amount _ whatRecipient _ _ chosenSource _ whatSource _) ->
+  Effect.RedirectDamage (RedirectDamage.MkRedirectDamage duration _ amount _ whatRecipient _ _ chosenSource _ whatSource _ _) ->
     joinSlots
       [ durationSlots duration,
         joinSlots (fmap quantitySlots (Maybe.maybeToList amount)),
@@ -2490,7 +2490,7 @@ ownSlotsAreExhaustive effect = case effect of
     durationSlotsAreExhaustive duration && all slotsAreExhaustive rider
   Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance duration _ _ _ _ _ _ _ rider _) ->
     durationSlotsAreExhaustive duration && all slotsAreExhaustive rider
-  Effect.RedirectDamage (RedirectDamage.MkRedirectDamage duration _ amount _ _ _ _ _ _ _ _) -> durationSlotsAreExhaustive duration && all Quantity.slotsAreExhaustive amount
+  Effect.RedirectDamage (RedirectDamage.MkRedirectDamage duration _ amount _ _ _ _ _ _ _ _ _) -> durationSlotsAreExhaustive duration && all Quantity.slotsAreExhaustive amount
   Effect.Counter {} -> True
   Effect.PutCounters (PutCounters.MkPutCounters _ _ quantity _ _ _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Divide divide -> Quantity.slotsAreExhaustive (Divide.quantity divide)
@@ -2805,7 +2805,7 @@ hasRead wanted =
         Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ effects) -> hasRead wanted (Foldable.toList effects)
         Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ _ _ _ rider _) -> hasRead wanted (Foldable.toList rider)
         Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ _ _ _ _ _ _ rider _) -> hasRead wanted (Foldable.toList rider)
-        Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ amount _ _ _ _ _ _ _ _) -> any (Quantity.hasRead wanted) amount
+        Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ amount _ _ _ _ _ _ _ _ _) -> any (Quantity.hasRead wanted) amount
         Effect.Counter {} -> False
         Effect.PutCounters (PutCounters.MkPutCounters _ _ quantity _ _ _ _) -> Quantity.hasRead wanted quantity
         Effect.Divide divide -> Quantity.hasRead wanted (Divide.quantity divide)

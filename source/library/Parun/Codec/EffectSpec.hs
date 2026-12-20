@@ -1389,7 +1389,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               RedirectDamage.chosenSource = Nothing,
               RedirectDamage.uses = Uses.Unlimited,
               RedirectDamage.whatSource = Filter.And [],
-              RedirectDamage.direction = DamageDirection.DealtTo
+              RedirectDamage.direction = DamageDirection.DealtTo,
+              RedirectDamage.optional = False
             }
       )
       " {\"type\":\"RedirectDamage\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"kind\":\"Combat\",\"from\":{\"type\":\"InSlot\",\"value\":\"you\"},\"to\":{\"type\":\"Fixed\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}}} "

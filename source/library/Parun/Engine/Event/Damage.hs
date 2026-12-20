@@ -349,8 +349,8 @@ threadShapes order tally gs threads =
             pids -> Just (minimum (fmap (Replacement.seatOf order) pids))
    in (adds, lone, chooses, askers, turn)
 
--- CR 615.1a: who may decline this row (Battletide Alchemist's "may"), its
--- controller; Nothing for a row nobody may decline.
+-- CR 615.1a / 614.9: who may decline this row (Battletide Alchemist's or Blood
+-- of the Martyr's "may"), its controller; Nothing for a row nobody may decline.
 decliner :: ReplacementCandidate.ReplacementCandidate -> Maybe PlayerId.PlayerId
 decliner row = case ReplacementCandidate.effect row of
   ReplacementEffect.DamageR r | DamageR.optional r -> ReplacementCandidate.controller row

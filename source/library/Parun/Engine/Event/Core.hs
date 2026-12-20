@@ -2519,8 +2519,9 @@ apply settle batch applied batchPrevented candidate event =
     -- Unreachable: `applies` admits EntryR only against WouldEnter.
     (ReplacementEffect.EntryR {}, _) -> pure (Just event)
     (ReplacementEffect.DamageR damageR@(DamageR.MkDamageR _ rewrite _ optional), ProposedEvent.WouldDealDamage de) -> do
-      -- CR 615.1a's "you may prevent" (Battletide Alchemist): the row's
-      -- controller is asked as it applies, ZoneChangeR's posture above, unless
+      -- CR 615.1a's "you may prevent" (Battletide Alchemist) or CR 614.9's
+      -- optional redirection (Blood of the Martyr): the row's controller is
+      -- asked as it applies, ZoneChangeR's posture above, unless
       -- they already answered for this source and recipient in the batch
       -- (Replacement.earlierAnswer; an earlier "no" keeps the row out of CR
       -- 616.1's offer, Replacement.declinedEarlier). Declining leaves the event

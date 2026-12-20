@@ -73,6 +73,10 @@ data RedirectDamage = MkRedirectDamage
     -- creature"), whose id is baked into DamagePattern.whichSource beside the
     -- recipient description, as Parun.Types.PreventAllDamage's field of the same
     -- name. @chosenSource@ is not read beside DealtBy.
-    direction :: DamageDirection.DamageDirection
+    direction :: DamageDirection.DamageDirection,
+    -- | CR 614.9's redirection offered rather than imposed: Blood of the
+    -- Martyr's "you may have that damage dealt to you instead", the effect's
+    -- controller asked as each damage event is replaced (DamageR.optional).
+    optional :: Bool
   }
   deriving (Eq, Ord, Show)

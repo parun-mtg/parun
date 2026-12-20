@@ -29,8 +29,8 @@ import qualified Parun.Types.Uses as Uses.Type
 -- CR 609.7a's chosen source is 'Fields.defaulted', as Parun.Codec.PreventAllDamage
 -- writes the same field: a redirection naming no source (Turn the Tables) writes
 -- exactly the keys it wrote before this field existed. So are CR 614.3's use
--- count, CR 609.7b's described source and the DealtTo direction, for the same
--- reason.
+-- count, CR 609.7b's described source, the DealtTo direction and the
+-- optional flag, for the same reason.
 codec :: Codec.Codec RedirectDamage.RedirectDamage
 codec = Fields.object $ do
   duration <- Fields.required "duration" Duration.codec RedirectDamage.duration
@@ -44,6 +44,7 @@ codec = Fields.object $ do
   uses <- Fields.defaulted "uses" Uses.Type.Unlimited Uses.codec RedirectDamage.uses
   whatSource <- Fields.defaulted "whatSource" (Filter.And []) (Filter.codec Keyword.codec) RedirectDamage.whatSource
   direction <- Fields.defaulted "direction" DamageDirection.DealtTo DamageDirection.codec RedirectDamage.direction
+  optional <- Fields.defaulted "optional" False Common.boolean RedirectDamage.optional
   pure
     RedirectDamage.MkRedirectDamage
       { RedirectDamage.duration = duration,
@@ -56,5 +57,6 @@ codec = Fields.object $ do
         RedirectDamage.chosenSource = chosenSource,
         RedirectDamage.uses = uses,
         RedirectDamage.whatSource = whatSource,
-        RedirectDamage.direction = direction
+        RedirectDamage.direction = direction,
+        RedirectDamage.optional = optional
       }
