@@ -3983,13 +3983,15 @@ roleHolders context role = case role of
 -- compared as written (Binding.asWritten), so The Dominion Bracelet's "this
 -- ability" finds the ability it lends under the lender's name; its cost
 -- scenario cr-607-2a-fear-of-abduction-* proves it.
+-- EveryCost reaches every ability whatever its facts list, as reachesCost
+-- answers it, so a decoded event's facts without it still meet the default.
 abilityMeets :: ActivationCriteria.ActivationCriteria Keyword.Type.Keyword -> AbilityFacts.AbilityFacts -> Bool
 abilityMeets criteria facts =
   maybe True (\g -> any (Keyword.designates g) (AbilityFacts.keyword facts)) (ActivationCriteria.grantedBy criteria)
     && maybe True ((== Binding.asWritten (AbilityFacts.name facts)) . Just) (ActivationCriteria.whichAbility criteria)
     && maybe True (== AbilityFacts.kind facts) (ActivationCriteria.whichKind criteria)
     && maybe True (== AbilityFacts.loyalty facts) (ActivationCriteria.whichLoyalty criteria)
-    && Set.member (ActivationCriteria.whichCost criteria) (AbilityFacts.costs facts)
+    && (ActivationCriteria.whichCost criteria == ProhibitedCost.EveryCost || Set.member (ActivationCriteria.whichCost criteria) (AbilityFacts.costs facts))
 
 -- | CR 123.6-123.9: a sticker's kind, from what it says.
 stickerKindOf :: StickerContent.StickerContent -> StickerKind.StickerKind

@@ -3087,6 +3087,15 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (not (tapsWith elves (Just AbilityKind.NonManaAbility))) "not the non-mana one"
       Spec.assertBool s (not (tapsWith (has [AbilityKind.NonManaAbility]) Nothing)) "none without {T}"
 
+    -- CR 107.5: EveryCost asks nothing of the facts, so an activation event
+    -- decoded with no costs listed still meets the default criterion.
+    Spec.it s "abilityMeets: EveryCost needs no listed cost" $ do
+      let facts costs = AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility (Set.fromList costs)
+          criteria = ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing
+      Spec.assertBool s (Filter.abilityMeets (criteria ProhibitedCost.EveryCost) (facts [])) "none listed"
+      Spec.assertBool s (Filter.abilityMeets (criteria ProhibitedCost.EveryCost) (facts [ProhibitedCost.WithTapSymbol])) "only {T} listed"
+      Spec.assertBool s (not (Filter.abilityMeets (criteria ProhibitedCost.WithTapSymbol) (facts [ProhibitedCost.EveryCost]))) "no {T}"
+
 -- Void Winnower's "even mana values".
 evenManaValue :: Filter.Type.Filter keyword
 evenManaValue = Filter.Type.ManaValueParity (ParityOperand.Printed Parity.Even)

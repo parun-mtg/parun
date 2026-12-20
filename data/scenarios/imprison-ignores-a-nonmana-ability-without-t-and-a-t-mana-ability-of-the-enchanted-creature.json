@@ -15,7 +15,7 @@
             "label": "imp1"
           },
           {
-            "attached": "fan",
+            "attached": "boa",
             "card": "Imprison",
             "label": "imp2"
           }
@@ -56,8 +56,8 @@
             "ready": true
           },
           {
-            "card": "Mogg Fanatic",
-            "label": "fan",
+            "card": "River Boa",
+            "label": "boa",
             "ready": true
           }
         ],
@@ -93,7 +93,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 602.1a, 107.5, 605.1a: Imprison ignores a nonmana ability without {T} in its cost, and a mana ability with one",
-  "note": "Bob taps the imprisoned Llanowar Elves for mana and sacrifices the imprisoned Mogg Fanatic; neither Imprison triggers, so the Fanatic's ability is alone on the stack and no pay prompt comes.",
+  "note": "Bob taps the imprisoned Llanowar Elves for mana and spends it on the imprisoned River Boa's regeneration; neither Imprison triggers, so the Boa's ability is alone on the stack and no pay prompt comes.",
   "timeline": [
     {
       "do": {
@@ -120,10 +120,7 @@
       "do": {
         "Activate": {
           "ability": 0,
-          "object": "$fan",
-          "targets": [
-            "$alice"
-          ]
+          "object": "$boa"
         }
       },
       "player": "bob",
@@ -134,7 +131,7 @@
       "check": {
         "View": {
           "is": [
-            "ability of $fan"
+            "ability of $boa"
           ],
           "of": "Stack"
         }
@@ -151,9 +148,9 @@
     },
     {
       "check": {
-        "Life": {
-          "life": 19,
-          "player": "alice"
+        "View": {
+          "is": [],
+          "of": "Stack"
         }
       },
       "player": "bob",
