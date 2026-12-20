@@ -4226,12 +4226,12 @@ runEntry settle diverting origin given oid = do
   -- entry leaves the outer subject uncountable too, and restored wholesale
   -- below for the reason `before` is.
   beforeSubjects <- State.gets (Scratch.enteringSubjects . GameState.scratch)
-  -- CR 110.2a: who puts the subject there, for the same span -- the player it
-  -- enters under unless the door said otherwise (Scratch.putting), read before
-  -- any rewrite (UnderControlOf) hands it to somebody else. Consumed here, so
-  -- an entry nested inside this loop is put by its own door's player.
+  -- CR 110.2a: who puts the subject there, for the same span (entryPutter),
+  -- read before any rewrite (UnderControlOf) hands it to somebody else.
+  -- Consumed here, so an entry nested inside this loop is put by its own
+  -- door's player.
   beforePutters <- State.gets (Scratch.enteringPutters . GameState.scratch)
-  putter <- State.gets (\gs -> Foldable.asum [Scratch.putting (GameState.scratch gs), Projection.controllerOf oid gs])
+  putter <- State.gets (\gs -> fmap (\obj -> entryPutter (Scratch.putting (GameState.scratch gs)) (Object.enteredUnder obj) (Object.owner obj)) (Game.lookupObject oid gs))
   State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = batch, Scratch.enteringSubjects = Map.insert oid origin beforeSubjects, Scratch.enteringPutters = maybe id (Map.insert oid) putter beforePutters, Scratch.putting = Nothing}})
   since <- State.gets (Bookkeeping.nextTimestamp . GameState.bookkeeping)
   -- The entry undone before it happened: its pending counters dropped, the
@@ -4618,6 +4618,13 @@ puttingBy putter act = case putter of
     result <- act
     State.modify' (set outer)
     pure result
+
+-- CR 110.2a / 608.2c: who puts an object onto the battlefield -- the door's
+-- putter (Scratch.putting) where it enters under somebody else, else the player
+-- it enters under, else its owner. The one answer runEntry's putter and
+-- Moved.putBy both read.
+entryPutter :: Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerId.PlayerId
+entryPutter putting under owner = Maybe.fromMaybe owner (Foldable.asum [putting, under])
 
 changeZone :: Settle.Settle -> ObjectId.ObjectId -> Zone.Zone -> Game.Type.Game ()
 changeZone settle oid requestedDest = Monad.void (changeZoneReturning settle oid requestedDest)
@@ -6160,13 +6167,13 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                         Moved.destroyed = destroying == Just oid && fromZone == Zone.Battlefield,
                         Moved.arrived = arrivedAs,
                         Moved.whileActivating = underWay,
-                        -- CR 110.2a / 608.3a / 116.2a: runEntry's putter --
-                        -- the door's (Scratch.putting) where the object enters
-                        -- under somebody else, else `under`, the player
-                        -- instructed, the resolving spell's controller or the
-                        -- land's player -- and failing both the controller of
-                        -- the effect (CR 608.2c).
-                        Moved.putBy = if dest == Zone.Battlefield then Foldable.asum [putting, under, fmap Cause.controller causer] else Nothing
+                        -- CR 110.2a / 608.3a / 116.2a: runEntry's putter
+                        -- (entryPutter): `under` is the player instructed, the
+                        -- resolving spell's controller or the land's player,
+                        -- and Nothing for each owner (Myr Servitor's "each
+                        -- player returns"). Proved by
+                        -- data/scenarios/arboria/cr-110-2a-arboria-credits-each-owner-a-myr-servitor-returns.json.
+                        Moved.putBy = if dest == Zone.Battlefield then Just (entryPutter putting under pid) else Nothing
                       }
                   -- CR 713.8's second clause: "two cards are put into the
                   -- appropriate zone". One event per card AFTER the leading one,

@@ -3981,9 +3981,9 @@ lastTurnOf pid gs =
 -- PastTurn.draws, since the log's GameEvent.Drew counts CR 103.5's opening
 -- hands into the first turn's.
 --
--- Unprinted: a draw tally reading WhichTurn.SinceOwnLastTurn or ThisGame;
--- Parun.EffectLintSpec's "no card writes a tally window nothing prints" keeps
--- it out of card data.
+-- Unprinted: a draw tally reading WhichTurn.SinceOwnLastTurn, TheirLastTurn or
+-- ThisGame; Parun.EffectLintSpec's "no card writes a tally window nothing
+-- prints" keeps it out of card data.
 drawsDuring :: WhichTurn.WhichTurn -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
 drawsDuring which perspective pid gs =
   let past = History.pastTurns (GameState.history gs)
