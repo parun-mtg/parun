@@ -2415,10 +2415,8 @@ perTargetTimes pid source gs perTarget target = case PerTarget.each perTarget of
 -- (docs/decisions/whether-a-cast-permission-judges-a-defined-x-at-the-spells-mana-value.md);
 -- an announced X is CR 107.3b's 0 under a free cast, the view as it stands.
 -- The scenario spoils-of-war-under-fires-of-invention-is-judged-at-its-defined-x
--- and its -control prove it.
---
--- Not implemented: re-asking the grant at the X the chosen opponent gives
--- (#13717).
+-- and its -control prove it. Parun.Engine.Cast.grantAdmits re-asks it at the
+-- X announced.
 freeCastAdmits :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> RowSource.RowSource -> FreeCast.FreeCast -> ObjectId.ObjectId -> GameState.GameState -> Bool
 freeCastAdmits variable pid source grant oid gs =
   let views = case variable of

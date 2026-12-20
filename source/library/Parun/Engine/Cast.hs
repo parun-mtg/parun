@@ -1677,11 +1677,29 @@ candidateChoice pid oid board candidate = case Cost.castChoice pid oid board of
 wayAdmits :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> Bool
 wayAdmits x pid oid proposed candidate way =
   let board = proposedFor pid oid (CandidateCost.keyword candidate) proposed
-      choice = case (candidateChoice pid oid board candidate, x) of
-        (VariableChoice.FixedAtZero, _) -> VariableChoice.FixedAtZero
-        (_, Just at) -> VariableChoice.Defined (Set.singleton at)
-        (own, Nothing) -> own
-   in PlayerEffect.admitsUnder choice pid way oid board
+   in PlayerEffect.admitsUnder (choiceAt x pid oid board candidate) pid way oid board
+
+-- CR 118.9 / 601.2e: does the effect that applied `candidate`'s alternative
+-- cost (CandidateCost.granted) still apply it at the announced X `x`, on the
+-- board candidateAllowed judged it on? True for a candidate no effect
+-- applied. Fires of Invention admits Spoils of War through carol's X 1 and
+-- not through bob's X 3: the scenario
+-- spoils-of-war-under-fires-of-invention-is-re-asked-at-the-chosen-opponent-s-x
+-- and its -control prove it.
+grantAdmits :: Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> Bool
+grantAdmits x pid oid proposed candidate = case CandidateCost.granted candidate of
+  Nothing -> True
+  Just offer ->
+    let board = proposedFor pid oid (CandidateCost.keyword candidate) proposed
+     in elem offer (PlayerEffect.ratherThanManaCost (choiceAt (Just x) pid oid board candidate) pid oid board)
+
+-- CR 107.3: the X a candidate is judged at: the X `x` where one is named,
+-- else every X it leaves (candidateChoice); CR 107.3b's fixed 0 either way.
+choiceAt :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> VariableChoice.VariableChoice
+choiceAt x pid oid board candidate = case (candidateChoice pid oid board candidate, x) of
+  (VariableChoice.FixedAtZero, _) -> VariableChoice.FixedAtZero
+  (_, Just at) -> VariableChoice.Defined (Set.singleton at)
+  (own, Nothing) -> own
 
 -- CR 601.2c asked of ONE candidate, on the same board rule 702.103d judges it on:
 -- a bestowed Nyxborn Rollicker is an Aura spell with enchant creature, so it is
@@ -3440,14 +3458,16 @@ castSpellWith perform timed offered applied widened pid oid name facing = Event.
           -- CR 723.3d's "a spell cast as a prepare spell", carried across the
           -- move for `castFrom`'s reason, off `preparedFor`.
           State.modify' (stampCastPrepared sid (Maybe.isJust preparedFor))
-          -- CR 601.2e's re-asking, at the announced mana value, of a prohibition
-          -- and of the permission the cast is made under, judged on the same
+          -- CR 601.2e's re-asking, at the announced mana value, of a prohibition,
+          -- of the permission the cast is made under and of the effect applying
+          -- its alternative cost, judged on the same
           -- proposal board candidateAllowed judged them on, and of a flash
           -- window where a window times the cast at all, the chosen candidate's.
           let refusedAt candidate permission lapsed x manaValue =
                 let board = proposedFor pid oid (CandidateCost.keyword candidate) proposed
                  in PlayerEffect.prohibitsAtManaValue pid oid manaValue board
                       || not (wayAdmits (Just x) pid oid proposed candidate permission)
+                      || not (grantAdmits x pid oid proposed candidate)
                       || (timed && flashRefusedAt pid oid name candidate lapsed manaValue board)
           -- CR 601.2: from here to CR 601.2i the spell is being cast
           -- (Event.casting).

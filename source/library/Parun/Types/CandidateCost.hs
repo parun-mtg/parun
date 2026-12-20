@@ -2,16 +2,17 @@
 
 module Parun.Types.CandidateCost where
 
-import qualified Control.Monad as Monad
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.WithCounters as WithCounters
 
 -- | CR 601.2b: one of the costs a spell may be cast for, together with WHAT
@@ -75,10 +76,11 @@ data CandidateCost = MkCandidateCost
     -- paid".
     printedAlternative :: Maybe Natural.Natural,
     -- | CR 118.9: the alternative cost an effect applies (Omniscience, Leyline
-    -- of Mutation), with the budget it spends: Just Nothing for an unlimited
-    -- grant, Just its key under the granting object for a budgeted one (Warped
-    -- Space's "Once each turn"); Nothing for every other candidate.
-    granted :: Maybe (Maybe (ObjectId.ObjectId, FreeCast.FreeCast)),
+    -- of Mutation), as Parun.Engine.PlayerEffect.ratherThanManaCost offered it,
+    -- re-asked at the announced X (CR 601.2e); its budget is Nothing for an
+    -- unlimited grant, its key under the granting object for a budgeted one
+    -- (Warped Space's "Once each turn"). Nothing for every other candidate.
+    granted :: Maybe (PermissionCost.PermissionCost, [CostComponent.CostComponent Keyword.Keyword], Maybe (ObjectId.ObjectId, FreeCast.FreeCast)),
     -- | CR 601.3d / 601.2e: the condition `instantSpeed`'s window holds under,
     -- re-asked once X is announced; Nothing where it holds under none.
     windowIf :: Maybe Condition.Condition,
@@ -114,4 +116,6 @@ widened condition candidate
 -- | CR 118.9: the budgeted grant this candidate spends, recorded in
 -- Parun.Types.TurnRegisters.freeCastsUsedThisTurn once the spell becomes cast.
 spends :: CandidateCost -> Maybe (ObjectId.ObjectId, FreeCast.FreeCast)
-spends = Monad.join . granted
+spends candidate = do
+  (_, _, budget) <- granted candidate
+  budget
