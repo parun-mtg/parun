@@ -254,3 +254,4 @@ exist and on an entry the index misses.
 - [Which opponent's graveyard Spoils of War's X counts](which-opponents-graveyard-spoils-of-wars-x-counts.md)
 - [Which type Jeweled Amulet adds after a payment of several types](which-type-jeweled-amulet-adds-after-a-payment-of-several-types.md)
 - [Whether a cast permission judges a defined X at the spell's mana value](whether-a-cast-permission-judges-a-defined-x-at-the-spells-mana-value.md)
+- [Which range bounds a damage redirection's destination](which-range-bounds-a-damage-redirections-destination.md)

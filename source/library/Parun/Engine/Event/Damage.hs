@@ -265,6 +265,14 @@ movedDamage before after = case (before, after) of
 dealing :: DamageEvent.DamageEvent -> Maybe ProposedEvent.ProposedEvent
 dealing de = if DamageEvent.amount de == 0 then Nothing else Just (ProposedEvent.WouldDealDamage de)
 
+-- CR 614.9 / 801.13a: this damage moved to a live destination, or dealt to no
+-- one when the destination is outside the damage source's controller's range
+-- (Replacement.sourceReaches).
+redirected :: GameState.GameState -> DamageEvent.DamageEvent -> Recipient.Recipient -> Maybe ProposedEvent.ProposedEvent
+redirected gs de live
+  | Replacement.sourceReaches gs de live = dealing de {DamageEvent.target = live}
+  | otherwise = Nothing
+
 -- CR 120.3 / 613.11: the keywords an effect has this damage dealt as though its
 -- source had (Phyrexian Unlife), asked on the board the damage is dealt on, after
 -- replacement (CR 120.4b) and before any of the batch is applied, so the pattern

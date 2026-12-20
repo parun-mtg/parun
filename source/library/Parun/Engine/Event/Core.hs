@@ -2694,12 +2694,17 @@ apply settle batch applied batchPrevented candidate event =
           -- by the loop, and hands the event straight back. Returning Nothing here
           -- would DROP the damage, which is weaker than printed: the rule leaves it
           -- on its original recipient.
+          --
+          -- A live destination outside the damage source's controller's range is
+          -- the other answer: CR 801.13a's "that portion of the event does
+          -- nothing", so the redirected damage is dealt to no one
+          -- (Replacement.sourceReaches).
           DamageRewrite.Redirect dest -> do
             Replacement.consume (ReplacementCandidate.identity candidate)
             gs <- State.get
-            pure . Just $ case Replacement.redirectDestination gs candidate de dest of
-              Nothing -> event
-              Just live -> ProposedEvent.WouldDealDamage de {DamageEvent.target = live}
+            pure $ case Replacement.redirectDestination gs candidate de dest of
+              Nothing -> Just event
+              Just live -> Damage.redirected gs de live
           -- The arm above with a countdown: Harm's Way moves as much of THIS event
           -- as it has left and writes the rest back, PreventNext's CR 615.7
           -- arithmetic borrowed onto a rule-614 rewrite (that rule governs only
@@ -2722,7 +2727,7 @@ apply settle batch applied batchPrevented candidate event =
               Just live -> do
                 let moved = min remaining (DamageEvent.amount de)
                 Replacement.setShield (ReplacementCandidate.identity candidate) damageR (DamageRewrite.RedirectNext (remaining - moved) dest)
-                pure (Damage.dealing de {DamageEvent.amount = moved, DamageEvent.target = live})
+                pure $ Damage.redirected gs de {DamageEvent.amount = moved} live
           -- CR 614.9 with the destination PRINTED rather than baked -- Pariah's
           -- "all damage that would be dealt to you is dealt to enchanted creature
           -- instead". The arm above with `dest` found by description instead of read
@@ -2736,9 +2741,9 @@ apply settle batch applied batchPrevented candidate event =
           DamageRewrite.RedirectMatching filter_ -> do
             Replacement.consume (ReplacementCandidate.identity candidate)
             gs <- State.get
-            pure . Just $ case Replacement.printedDestination gs candidate filter_ of
-              Nothing -> event
-              Just live -> ProposedEvent.WouldDealDamage de {DamageEvent.target = live}
+            pure $ case Replacement.printedDestination gs candidate filter_ of
+              Nothing -> Just event
+              Just live -> Damage.redirected gs de live
           -- CR 614.1a's "instead" with an ACTION rather than an amount or a
           -- destination -- Kill-Suit Cultist's "destroy that creature instead". The
           -- damage event does not happen, which is PreventAll's Nothing above, and

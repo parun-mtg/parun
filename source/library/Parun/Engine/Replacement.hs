@@ -4510,8 +4510,10 @@ recipientInRange gs you recipient = case (Recipient.objectOf recipient, Recipien
 -- to a departed player (CR 102.1), so none is redirected away from one --
 -- Parun.DepartureSpec's Fanatic of Mogis proves it for each opponent.
 --
--- CR 801.13a: a destination outside the redirecting effect's controller's
--- range is no destination either, so that portion does nothing.
+-- CR 801.10: a destination outside the redirecting effect's controller's
+-- range is no destination either, so the effect does nothing; one outside the
+-- damage source's controller's range is `sourceReaches`' instead.
+-- docs/decisions/which-range-bounds-a-damage-redirections-destination.md.
 --
 -- A destination naming a controller is settled against this event first.
 redirectDestination :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> RedirectDestination.RedirectDestination Recipient.Recipient -> Maybe Recipient.Recipient
@@ -4542,6 +4544,18 @@ sourceController gs de = case DamageEvent.dealtByController de of
   Just controller -> Just controller
   Nothing -> Filter.owner =<< Projection.viewWithLastKnownAnywhere gs (DamageEvent.source de)
 
+-- CR 801.13a / 801.18: is this redirected destination within the range of the
+-- damage source's controller (CR 108.4a, `sourceController`)? Captain's
+-- Maneuver's example: when it is not, the redirected portion is dealt to no one
+-- (Parun.Engine.Event.Core.apply), where CR 614.9's guard leaves it on the
+-- original recipient. Always for a planar source, or one with no controller.
+-- Proved by
+-- data/scenarios/range-of-influence/cr-801-13a-a-redirection-outside-the-damage-source-s-range-deals-nothing.json.
+sourceReaches :: GameState.GameState -> DamageEvent.DamageEvent -> Recipient.Recipient -> Bool
+sourceReaches gs de dest
+  | Plane.exemptFromRange (DamageEvent.source de) gs = True
+  | otherwise = maybe True (\controller -> recipientInRange gs controller dest) (sourceController gs de)
+
 -- CR 801.13a / 801.18: whose range of influence bounds this replacement's
 -- reach -- its controller's, or nobody's for a planar card's
 -- (Plane.exemptFromRange), which every reader then treats as a row with no
@@ -4553,7 +4567,7 @@ reachOf gs candidate
   | Plane.exemptFromRange (ReplacementCandidate.source candidate) gs = Nothing
   | otherwise = ReplacementCandidate.controller candidate
 
--- CR 801.13a: may a redirection controlled by this player send damage here?
+-- CR 801.10: may a redirection controlled by this player send damage here?
 -- Always for a row with no controller.
 withinRangeOf :: GameState.GameState -> Maybe PlayerId.PlayerId -> Recipient.Recipient -> Bool
 withinRangeOf gs controller dest = maybe True (\you -> recipientInRange gs you dest) controller
@@ -4592,7 +4606,7 @@ liveDestination gs oid
 -- own guard puts a destination; liveDestination then answers the rest.
 --
 -- The Filter is read in the candidate's Context (candidateContext), and CR
--- 801.13a asked as redirectDestination asks it.
+-- 801.10 asked as redirectDestination asks it.
 printedDestination :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Filter.Type.Filter Keyword.Type.Keyword -> Maybe Recipient.Recipient
 printedDestination gs candidate filter_ =
   let viewOf = Projection.viewsOf gs

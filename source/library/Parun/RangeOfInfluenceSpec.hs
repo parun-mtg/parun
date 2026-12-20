@@ -14,8 +14,8 @@
 -- controlNames (CR 801.10 for a layer-2 grant), Parun.Engine.CombatRestriction's
 -- attackLimit and blockLimit (CR 801.10 for a declaration's bound) and Sba's
 -- worldVictims (CR 801.12), Parun.Engine.Event.Trigger's eventWithinRange (CR
--- 801.7), Parun.Engine.Replacement's reaches, preventsInRange and
--- redirectDestination (CR 801.13), Parun.Engine.Resolve.Slots'
+-- 801.7), Parun.Engine.Replacement's reaches, preventsInRange,
+-- redirectDestination and sourceReaches (CR 801.13), Parun.Engine.Resolve.Slots'
 -- playerRefPlayers and battlefieldMatching, Parun.Engine.Target.zoneScopePlayers,
 -- Parun.Engine.Resolve.Common's objectRefRecipients, Parun.Engine.Count's
 -- playersFor and historyPlayersFor and the choice offers Parun.Engine.Players.offer and
