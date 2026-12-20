@@ -39,6 +39,7 @@ exist and on an entry the index misses.
 
 - [The format of a game whose lists' headers disagree](the-format-of-a-game-whose-lists-headers-disagree.md)
 - [What a creature an effect makes block may block](what-a-creature-an-effect-makes-block-may-block.md)
+- [Whether a control effect ending is gaining control](whether-a-control-effect-ending-is-gaining-control.md)
 - [Where a player's event team comes from](where-a-players-event-team-comes-from.md)
 - [Who is the active player while a turn is skipped](who-is-the-active-player-while-a-turn-is-skipped.md)
 - [What "since your last turn ended" spans before your first turn](what-since-your-last-turn-ended-spans-before-your-first-turn.md)

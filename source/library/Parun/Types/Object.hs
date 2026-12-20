@@ -687,6 +687,10 @@ data Object = MkObject
     -- Per-incarnation, and not copiable (CR 707.2): it records a choice rather
     -- than a characteristic, `paidCosts`'s argument.
     tributePaid :: Bool,
+    -- | CR 608.3c / 702.16p: this Aura arrived attached to a host that refused
+    -- it, so a restriction's `spares` does not cover it. Set by
+    -- Parun.Engine.Stack, read and cleared by Parun.Engine.Sba's next pass.
+    attachedInDefiance :: Bool,
     -- | CR 702.103b: is this object BESTOWED? Stamped by Parun.Engine.Cast at CR
     -- 601.2b, and read by Parun.Engine.Projection.bestowGathered, which mints the
     -- three modifications that rule names on every projection.
@@ -1160,6 +1164,7 @@ new o s z t =
       -- functions only as the creature ENTERS, and the permanent it produces is
       -- the incarnation the answer was stamped on.
       tributePaid = False,
+      attachedInDefiance = False,
       -- CR 702.103b's record is written back by
       -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj for the one move that
       -- keeps it, `paidCosts` above's route.

@@ -1001,6 +1001,12 @@ checkOnce instead boards = do
   -- and not an event: CR 310.9a's designation is a mark on the object, and neither
   -- rule 704.5x nor 704.5y makes it trigger anything.
   State.modify' (\g -> g {GameState.objects = List.foldl' (\m (oid, picked) -> Map.adjust (\o -> o {Object.protector = picked}) oid m) (GameState.objects g) redesignated})
+  -- CR 702.16p: this pass has read every Aura's defiance mark (fallsOff,
+  -- through AttachRestriction.removesGiven), so each is cleared; an Aura it
+  -- left standing was attached when its host stopped refusing it.
+  State.modify' $ \g ->
+    let marked = Map.keys (Map.filter Object.attachedInDefiance (GameState.objects g))
+     in g {GameState.objects = List.foldl' (flip (Map.adjust (\o -> o {Object.attachedInDefiance = False}))) (GameState.objects g) marked}
   -- CR 704.5u: another state-based action that ASKS, in the same window and for
   -- the same reason as the legend rule: each creature in no sector, while a
   -- space sculptor is on the battlefield, is given one by its controller. Lives

@@ -66,6 +66,7 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.AttachRestriction as AttachRestriction
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -120,7 +121,11 @@ refuses = barredBy id Map.empty
 -- `refuses` throw: no Parun.Benchmark scenario reaches it, the Aura pair included,
 -- since CR 608.3c attaches an Aura spell without going through attachmentFor.
 removesGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-removesGiven = barredBy removal
+removesGiven pcs subject host gs =
+  -- CR 702.16p: an Aura CR 608.3c attached in defiance of its host was not
+  -- "already attached", so no `spares` covers it (Parun.Engine.Stack marks it).
+  let defiant = any Object.attachedInDefiance (Game.lookupObject subject gs)
+   in barredBy (if defiant then id else removal) pcs subject host gs
 
 -- CR 702.16n: a row asked as CR 704.5m's or CR 704.5n's question rather than CR
 -- 701.3a's -- its attachers less its `spares`, a Not conjoined in the row's own

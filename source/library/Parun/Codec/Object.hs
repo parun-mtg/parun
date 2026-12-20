@@ -155,6 +155,7 @@ codec = Fields.object $ do
   acquisition <- Fields.defaulted "acquisition" (Object.acquisition defaults) Acquisition.codec Object.acquisition
   paidCosts <- Fields.defaulted "paidCosts" (Object.paidCosts defaults) (Common.keyedList (Common.keyValue Keyword.codec (Common.keyedList (Common.keyValue KeywordInstance.codec Common.natural)))) Object.paidCosts
   tributePaid <- Fields.defaulted "tributePaid" (Object.tributePaid defaults) Common.boolean Object.tributePaid
+  attachedInDefiance <- Fields.defaulted "attachedInDefiance" (Object.attachedInDefiance defaults) Common.boolean Object.attachedInDefiance
   bestowed <- Fields.defaulted "bestowed" (Object.bestowed defaults) Common.boolean Object.bestowed
   mutating <- Fields.defaulted "mutating" (Object.mutating defaults) Common.boolean Object.mutating
   prototyped <- Fields.defaulted "prototyped" (Object.prototyped defaults) Common.boolean Object.prototyped
@@ -241,6 +242,7 @@ codec = Fields.object $ do
         Object.acquisition = acquisition,
         Object.paidCosts = paidCosts,
         Object.tributePaid = tributePaid,
+        Object.attachedInDefiance = attachedInDefiance,
         Object.bestowed = bestowed,
         Object.mutating = mutating,
         Object.prototyped = prototyped,

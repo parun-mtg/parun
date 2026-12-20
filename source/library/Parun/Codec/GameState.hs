@@ -169,6 +169,7 @@ codec resolve = Fields.object $ do
   boardAfterEvent <- Fields.defaulted "boardAfterEvent" Map.empty (Common.naturalMap EventGroup.codec (codec resolve)) (Snapshots.boardAfterEvent . GameState.snapshots)
   boardBeforeEvent <- Fields.defaulted "boardBeforeEvent" Map.empty (Common.naturalMap EventGroup.codec (codec resolve)) (Snapshots.boardBeforeEvent . GameState.snapshots)
   controlSample <- Fields.defaulted "controlSample" Map.empty (Common.naturalMap ObjectId.codec PlayerId.codec) (Snapshots.controlSample . GameState.snapshots)
+  controlBarred <- Fields.defaulted "controlBarred" Map.empty (Common.naturalMap ObjectId.codec (Common.set PlayerId.codec)) (Snapshots.controlBarred . GameState.snapshots)
   boardAtControlSample <- Fields.defaulted "boardAtControlSample" Nothing (Common.maybe (codec resolve)) (Snapshots.boardAtControlSample . GameState.snapshots)
   heldBoards <- Fields.defaulted "heldBoards" [] (Common.list (codec resolve)) (Snapshots.heldBoards . GameState.snapshots)
   boardAsCast <- Fields.defaulted "boardAsCast" Map.empty (Common.naturalMap ObjectId.codec (Common.tuple ObjectId.codec (codec resolve))) (Snapshots.boardAsCast . GameState.snapshots)
@@ -372,6 +373,7 @@ codec resolve = Fields.object $ do
               Snapshots.boardBeforeEvent = boardBeforeEvent,
               Snapshots.controlSample = controlSample,
               Snapshots.boardAtControlSample = boardAtControlSample,
+              Snapshots.controlBarred = controlBarred,
               Snapshots.heldBoards = heldBoards,
               Snapshots.boardAsCast = boardAsCast,
               Snapshots.replacedDestruction = replacedDestruction,

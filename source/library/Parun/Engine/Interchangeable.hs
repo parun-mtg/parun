@@ -312,6 +312,7 @@ alike gs x y =
       -- WHO played the object, so it is compared rather than searched too.
       sameSamples =
         sameSample (Snapshots.controlSample (GameState.snapshots gs))
+          && sameSample (Snapshots.controlBarred (GameState.snapshots gs))
           && sameSample (GameState.cardsPlayed gs)
           && all (\m -> sameSample m && all namesOne m) (Map.elems (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs)))
    in loneProjected x == loneProjected y
@@ -422,7 +423,7 @@ representatives pcs gs candidates =
 --     their ability is named for (Binding.acquiredFrom), as are the counted
 --     activations of TurnRegisters.activatedThisTurn and Object.activatedOnce.
 --     TurnRegisters.couldAttackThisTurn is read through the same two views.
---     Snapshots.controlSample (CR 603.2's control diff),
+--     Snapshots.controlSample (CR 603.2's control diff), Snapshots.controlBarred,
 --     Snapshots.battlefieldWhenTriggered (CR 603.10's look-back) and
 --     GameState.cardsPlayed (CR 305.1, every permanent a play made) are keyed
 --     by permanents alike, so objects COMPARES the two entries in each

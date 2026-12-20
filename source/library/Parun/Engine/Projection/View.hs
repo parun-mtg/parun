@@ -97,6 +97,7 @@ import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -3002,7 +3003,21 @@ controllerOfGiven grants oid gs = case Game.lookupObject oid gs of
     -- Implementation-defined: in Grand Melee, the worked turn's planar
     -- controller, CR 901.10b naming one "new planar controller" of several.
     | Object.zone obj == Zone.Stack && Plane.isOrphanedPhenomenonAbility oid gs -> Just (Plane.planarController gs)
-    | otherwise -> Just (Maybe.fromMaybe (defaultControllerOf obj) (Map.lookup oid (layerTwo grants gs)))
+    | otherwise ->
+        let folded = Maybe.fromMaybe (defaultControllerOf obj) (Map.lookup oid (layerTwo grants gs))
+            snapshots = GameState.snapshots gs
+         in -- CR 101.2 / 110.2: a change of controller the last sample's board
+            -- forbade (Guardian Beast's "other players can't gain control")
+            -- leaves the sampled controller in place, a control effect ending
+            -- included (docs/decisions/whether-a-control-effect-ending-is-gaining-control.md).
+            -- The next sample stores the held answer, so the hold lasts while
+            -- the prohibition does.
+            Just $ case Map.lookup oid (Snapshots.controlSample snapshots) of
+              Just held
+                | held /= folded,
+                  any (Set.member folded) (Map.lookup oid (Snapshots.controlBarred snapshots)) ->
+                    held
+              _ -> folded
 
 -- One layer-2 control effect as the fold applies it: a stored
 -- Modification.SetController names its player, a control-granting static

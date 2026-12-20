@@ -13,6 +13,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.AbilityZone as AbilityZone
+import qualified Parun.Engine.AttachRestriction as AttachRestriction
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Combat as Combat
@@ -537,13 +538,16 @@ resolveCardBacked runSubgame oid rest printingId = do
           -- refusing mutate branch below reach the same move rather than
           -- restating it. `seed` is CR 303.4's host and `facing` CR 708.4's
           -- status, the two things those branches differ in.
-          entersAs seed facing = do
+          entersAs seed facing defiant = do
             Monad.void (Resolve.noteResolved oid (Resolve.spellController obj oid gs1))
             -- CR 400.7b, stored against the spell so the move's CarryOver.Carried
             -- re-keys it onto the permanent before CR 614.12's entry loop reads
             -- it.
             State.modify' (carryGrants oid)
             arrivals <- Event.changeZoneAttaching (Resolve.settleWith runSubgame) Nothing Set.empty oid Zone.Battlefield LibraryPosition.defaultValue seed (maybe TapState.Untapped EntryRiders.tapped sneak) Map.empty (Just controller) entering facing False False CarryOver.Carried False Seq.empty
+            -- CR 608.3c / 702.16p: an Aura the host refused enters anyway, and
+            -- is marked so that no `spares` keeps it there (Parun.Engine.Sba).
+            Monad.when defiant (State.modify' (\g -> g {GameState.objects = foldr (Map.adjust (\o -> o {Object.attachedInDefiance = True})) (GameState.objects g) arrivals}))
             -- After the move, against the instances the permanent has.
             State.modify' (\g -> foldr settlePromises g arrivals)
             -- CR 400.7d / 707.2: once it has entered as whatever it copied,
@@ -555,7 +559,7 @@ resolveCardBacked runSubgame oid rest printingId = do
             -- CR 506.3a-c are guards inside that function rather than here.
             Monad.forM_ sneakAttack (\choice -> Monad.mapM_ (Combat.putOntoBattlefieldAttacking choice) arrivals)
             armBecame oid obj gs1 arrivals
-          entersOrdinarily = entersAs Nothing (Object.facing obj)
+          entersOrdinarily = entersAs Nothing (Object.facing obj) False
        in if not (Card.isPermanent face)
             then Resolve.resolveSpellWith runSubgame oid
             else
@@ -648,7 +652,14 @@ resolveCardBacked runSubgame oid rest printingId = do
                           -- CR 303.4: an Aura ENTERS attached, so the target is
                           -- seeded into the new incarnation rather than written
                           -- after the move (see Event.changeZoneAttaching).
-                          entersAs (enchantedBy oid gs1) Facing.FaceUp
+                          --
+                          -- Judged on `gs1`, BEFORE the Aura entered: whether the
+                          -- host refused it then is what "already attached"
+                          -- asks (CR 702.16p), so a restriction the Aura itself
+                          -- starts is no defiance.
+                          let host = enchantedBy oid gs1
+                              defiant = maybe False (\h -> AttachRestriction.refuses oid h gs1) (host >>= Recipient.objectOf)
+                           in entersAs host Facing.FaceUp defiant
     _ ->
       State.put
         gs

@@ -35,9 +35,12 @@
 -- stored Prohibition.Regenerate. A control change is never offered as such:
 -- its places are the three that install one, Resolve.Common.installControl,
 -- Resolve.Common.exchangeSides and the GainControl cost's pool
--- (Parun.Engine.Cost.controllablePool), all through `uncontrollable`.
+-- (Parun.Engine.Cost.controllablePoolGiven), through `uncontrollable`, and
+-- layer 2's outcome (Projection.View.controllerOfGiven), through
+-- `barredGainers` as Parun.Engine.Event.Record.sampleControl stores it.
 module Parun.Engine.ObjectRestriction where
 
+import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Game as Game
@@ -62,22 +65,29 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- battlefield asks this once and tests against the answer, where a predicate
 -- would re-walk the battlefield per candidate.
 restricted :: RestrictedAction.RestrictedAction -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
-restricted action = restrictedWhere (\_ printed -> printed == action)
+restricted action candidates gs = Set.fromList (fmap fst (restrictedWhere (\_ printed -> if printed == action then Just () else Nothing) candidates gs))
 
 -- CR 613.1b with CR 101.2: which of `candidates` `gainer` can't gain control of
--- -- Guardian Beast's "other players can't gain control of them", the
--- relation read from the prohibition's controller, its CR 109.5 "you".
--- The guardian-beast scenarios under data/scenarios prove it.
+-- -- Guardian Beast's "other players can't gain control of them".
 uncontrollable :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
-uncontrollable gainer candidates gs =
-  let bars you printed = case printed of
-        RestrictedAction.GainControl relation -> maybe False (\y -> PlayerRelation.holds (Game.teams gs) relation y gainer) you
-        _ -> False
-   in restrictedWhere bars candidates gs
+uncontrollable gainer candidates gs = Map.keysSet (Map.filter (Set.member gainer) (barredGainers candidates gs))
 
--- The walk both questions share: `bars` is asked of each printed action with
--- the prohibition's controller.
-restrictedWhere :: (Maybe PlayerId.PlayerId -> RestrictedAction.RestrictedAction -> Bool) -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
+-- The players each of `candidates` bars from gaining control of it, those still
+-- in the game in the printed relation to the prohibition's controller, its CR
+-- 109.5 "you". One walk for every player, which is what
+-- Parun.Engine.Event.Record.sampleControl asks at every sample. The
+-- guardian-beast scenarios under data/scenarios prove it.
+barredGainers :: [ObjectId.ObjectId] -> GameState.GameState -> Map.Map ObjectId.ObjectId (Set.Set PlayerId.PlayerId)
+barredGainers candidates gs =
+  let bars you printed = case (printed, you) of
+        (RestrictedAction.GainControl relation, Just y) -> Just (Set.fromList (filter (PlayerRelation.holds (Game.teams gs) relation y) (Game.stillPlaying gs)))
+        _ -> Nothing
+   in Map.fromListWith Set.union (restrictedWhere bars candidates gs)
+
+-- The walk every question shares: `bars` is asked of each printed action with
+-- the prohibition's controller, and what it answers is paired with each
+-- candidate the prohibition names.
+restrictedWhere :: (Maybe PlayerId.PlayerId -> RestrictedAction.RestrictedAction -> Maybe a) -> [ObjectId.ObjectId] -> GameState.GameState -> [(ObjectId.ObjectId, a)]
 restrictedWhere bars candidates gs =
   let -- Hoisted out of the walk as AttackRequirement.instances hoists them, and
       -- both unforced until some permanent actually declares a prohibition.
@@ -126,15 +136,16 @@ restrictedWhere bars candidates gs =
               -- prohibition.
               concatMap (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
             else []
-      fromRestriction source changes restriction
-        | not (bars (Projection.controllerOf source gs) (ObjectRestriction.action restriction)) = []
-        -- CR 611.3a: an "as long as" is asked live, AttackCost.inForce's
-        -- reading, with the restricting permanent as source and "you".
-        | not (inForce source (ObjectRestriction.while restriction)) = []
-        | otherwise =
-            let affected = ObjectRestriction.affected restriction
-             in filter (named source (if null changes then affected else Projection.rewriteAffected changes affected)) candidates
-   in Set.fromList (concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs)))
+      fromRestriction source changes restriction = case bars (Projection.controllerOf source gs) (ObjectRestriction.action restriction) of
+        Nothing -> []
+        Just answer
+          -- CR 611.3a: an "as long as" is asked live, AttackCost.inForce's
+          -- reading, with the restricting permanent as source and "you".
+          | not (inForce source (ObjectRestriction.while restriction)) -> []
+          | otherwise ->
+              let affected = ObjectRestriction.affected restriction
+               in fmap (\x -> (x, answer)) (filter (named source (if null changes then affected else Projection.rewriteAffected changes affected)) candidates)
+   in concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
 
 -- The same question about ONE permanent, for the callers that hold a victim
 -- rather than a candidate list: the CR 701.21 funnel itself, the two cost
