@@ -162,14 +162,8 @@
                             "value": 1
                           },
                           "ref": {
-                            "type": "HostOfBound",
-                            "value": {
-                              "filter": {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              },
-                              "slot": "self"
-                            }
+                            "type": "InSlot",
+                            "value": "thatBlockingOrBlockedCreature"
                           }
                         }
                       }
