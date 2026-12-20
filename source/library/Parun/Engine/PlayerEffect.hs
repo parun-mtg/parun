@@ -2409,10 +2409,24 @@ perTargetTimes pid source gs perTarget target = case PerTarget.each perTarget of
 -- number of creatures you control"), and its ordinal asked of nthCast with the
 -- filter as criterion (Weftwalking's "the first spell"), as flashFirst asks
 -- Radagast of Rhosgobel's.
-freeCastAdmits :: PlayerId.PlayerId -> RowSource.RowSource -> FreeCast.FreeCast -> ObjectId.ObjectId -> GameState.GameState -> Bool
-freeCastAdmits pid source grant oid gs =
-  Filter.matches (amountFramed (targetPerspective pid source gs) source (FreeCast.amount grant) oid gs (contextFrom source oid gs)) (Projection.viewOfObject oid gs) (FreeCast.spells grant)
-    && maybe True (nthCast pid source (FreeCast.spells grant) Nothing oid gs) (FreeCast.onlyNth grant)
+--
+-- CR 107.3c / 202.3e: a defined X (`variable`) is judged at the values it
+-- can take, any one enough, as castPermissionsFrom judges it
+-- (docs/decisions/whether-a-cast-permission-judges-a-defined-x-at-the-spells-mana-value.md);
+-- an announced X is CR 107.3b's 0 under a free cast, the view as it stands.
+-- The scenario spoils-of-war-under-fires-of-invention-is-judged-at-its-defined-x
+-- and its -control prove it.
+--
+-- Not implemented: re-asking the grant at the X the chosen opponent gives
+-- (#13717).
+freeCastAdmits :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> RowSource.RowSource -> FreeCast.FreeCast -> ObjectId.ObjectId -> GameState.GameState -> Bool
+freeCastAdmits variable pid source grant oid gs =
+  let views = case variable of
+        VariableChoice.Defined _ -> proposedViews (FreeCast.spells grant) oid variable gs
+        VariableChoice.Announced -> [Projection.viewOfObject oid gs]
+        VariableChoice.FixedAtZero -> [Projection.viewOfObject oid gs]
+   in any (\view -> Filter.matches (amountFramed (targetPerspective pid source gs) source (FreeCast.amount grant) oid gs (contextFrom source oid gs)) view (FreeCast.spells grant)) views
+        && maybe True (nthCast pid source (FreeCast.spells grant) Nothing oid gs) (FreeCast.onlyNth grant)
 
 -- CR 118.9: the budget a cast paying `grant`'s cost spends -- Just Nothing for
 -- an unlimited grant, Just its key while a use is left, and Nothing once it is
@@ -3658,14 +3672,15 @@ mayPlotFrom pid zone oid gs =
 --
 -- A grant's `from` is the GRANTEE's zone: Omniscience's "from YOUR hand" says
 -- nothing of alice's cast from bob's hand under Sen Triplets (see #2169), so
--- the card's owner is asked beside its zone.
-ratherThanManaCost :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(PermissionCost.PermissionCost, [CostComponent.CostComponent Keyword.Type.Keyword], Maybe (ObjectId.ObjectId, FreeCast.FreeCast))]
-ratherThanManaCost pid oid gs =
+-- the card's owner is asked beside its zone. `variable` is the cast's
+-- Cost.castChoice, which freeCastAdmits judges a defined X by.
+ratherThanManaCost :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(PermissionCost.PermissionCost, [CostComponent.CostComponent Keyword.Type.Keyword], Maybe (ObjectId.ObjectId, FreeCast.FreeCast))]
+ratherThanManaCost variable pid oid gs =
   let inTheirOwn zone = Game.zoneOf oid gs == Just zone && fmap Object.owner (Game.lookupObject oid gs) == Just pid
       allows (source, effect) = case effect of
         PlayerEffect.PayRatherThanManaCost grant -> do
           budget <- freeCastBudget pid source grant gs
-          if all inTheirOwn (FreeCast.from grant) && freeCastAdmits pid source grant oid gs then Just (FreeCast.price grant, FreeCast.instead grant, budget) else Nothing
+          if all inTheirOwn (FreeCast.from grant) && freeCastAdmits variable pid source grant oid gs then Just (FreeCast.price grant, FreeCast.instead grant, budget) else Nothing
         PlayerEffect.CantGetCounters _ -> Nothing
         PlayerEffect.StateCoinFlip _ -> Nothing
         PlayerEffect.ModifyDieRoll _ -> Nothing

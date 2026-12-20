@@ -3539,8 +3539,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- bound-object one out of a printed one; this keeps the rest out too. A printed free-cast grant's spells are exempt:
   -- Parun.Engine.PlayerEffect's freeCastAdmits reaches neither choiceCouldEscape
   -- nor choiceCouldApply,
-  -- and CR 107.3b fixes X at 0 under the grant, so the hand's mana value is the
-  -- spell's (Omnipresence's EnclosingAmount). So is a cast permission's upper
+  -- and CR 107.3b fixes an announced X at 0 under the grant, so the hand's mana
+  -- value is the spell's, while a defined X's every value is asked (CR 107.3c)
+  -- (Omnipresence's EnclosingAmount). So is a cast permission's upper
   -- bound on the mana value beside an `amount` (permissionCeilings): an X only
   -- raises the mana value, so the view as it stands, which castPermissionsFrom
   -- samples, is the bound's most lenient, and admitsUnder re-judges the
