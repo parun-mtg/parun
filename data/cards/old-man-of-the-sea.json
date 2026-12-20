@@ -76,23 +76,54 @@
                                   "value": {
                                     "comparison": "AtMost",
                                     "measured": {
-                                      "type": "AgainstSlot",
+                                      "type": "Count",
                                       "value": {
-                                        "quantity": {
-                                          "type": "Measure",
-                                          "value": "Power"
+                                        "aggregation": {
+                                          "type": "Total",
+                                          "value": {
+                                            "type": "Measure",
+                                            "value": "Power"
+                                          }
                                         },
-                                        "slot": "target"
+                                        "filter": {
+                                          "type": "IsBound",
+                                          "value": "target"
+                                        },
+                                        "scope": {
+                                          "type": "InZone",
+                                          "value": {
+                                            "player": {
+                                              "type": "Relative",
+                                              "value": "AnyPlayer"
+                                            },
+                                            "zone": "Battlefield"
+                                          }
+                                        }
                                       }
                                     },
                                     "threshold": {
-                                      "type": "AgainstSlot",
+                                      "type": "Count",
                                       "value": {
-                                        "quantity": {
-                                          "type": "Measure",
-                                          "value": "Power"
+                                        "aggregation": {
+                                          "type": "Total",
+                                          "value": {
+                                            "type": "Measure",
+                                            "value": "Power"
+                                          }
                                         },
-                                        "slot": "self"
+                                        "filter": {
+                                          "type": "IsSource"
+                                        },
+                                        "scope": {
+                                          "type": "InZone",
+                                          "value": {
+                                            "player": {
+                                              "type": "Relative",
+                                              "value": "AnyPlayer"
+                                            },
+                                            "zone": "Battlefield"
+                                          }
+                                        }
                                       }
                                     }
                                   }
