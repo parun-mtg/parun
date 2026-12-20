@@ -34,7 +34,15 @@
                       "type": "IsAttacking"
                     },
                     {
-                      "type": "IsSource"
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "IsSource"
+                        },
+                        {
+                          "type": "BandmateOfSource"
+                        }
+                      ]
                     }
                   ]
                 },

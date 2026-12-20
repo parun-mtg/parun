@@ -5378,8 +5378,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
     Spec.assertEqWith s "a planted atom in an affected set is seen" (outside (CardSpec.survey planted)) 1
   -- CR 702.22c: the SOURCE's bandmates are filled where what it crewed is
-  -- (Projection.withCharacteristicsFrom); empty in the CR 613 layer fold and a
-  -- bare Filter.contextFor, so a card's affected set would be a silent False.
+  -- (Projection.withCharacteristicsFrom), and in a replacement row's own Filters
+  -- (Replacement.candidateContext, Camel's recipient); empty in the CR 613 layer
+  -- fold and a bare Filter.contextFor, so a card's affected set would be a
+  -- silent False.
   -- BlockPartnerOfSource needs no fence: its sourceBlocked half is only the
   -- departed source's fallback, and the live half reads Context.source, which
   -- every position fills (Alms Beast's affected set).
@@ -5387,12 +5389,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let atoms = decodedAtoms "BandmateOfSource" (const True)
         admitted c =
           sum
-            (fmap (\(_, f) -> atoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed]) (CardSpec.surveyedFilters c)))
+            (fmap (\(_, f) -> atoms (atomJson f)) (filter (\(framing, _) -> elem framing [CardSpec.SourceHostFramed, CardSpec.ReplacementRowFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed]) (CardSpec.surveyedFilters c)))
         outside c = atoms (CardSpec.surveyedEncoding c) - admitted c
         offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only where the source's bandmates are filled" (fmap (S.nameOf . Printing.card) offenders) []
     engine <- S.printingOf s registry "Urza's Engine"
     Spec.assertEqWith s "NOT vacuous: Urza's Engine's is accepted" (admitted (CardSpec.survey (S.combinedFace engine)), outside (CardSpec.survey (S.combinedFace engine))) (1, 0)
+    camel <- S.printingOf s registry "Camel"
+    Spec.assertEqWith s "NOT vacuous: Camel's recipient is accepted" (admitted (CardSpec.survey (S.combinedFace camel)), outside (CardSpec.survey (S.combinedFace camel))) (1, 0)
     let planted =
           (S.combinedFace engine)
             { Face.staticAbilities =
