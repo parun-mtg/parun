@@ -199,5 +199,5 @@
       }
     }
   ],
-  "note": "Bob's Deserts each ping an attacker at end of combat: Camel takes 0, Hill Giant takes 1. Creatures banded with Camel are not covered (see the issue filed for Camel)."
+  "note": "Bob's Deserts each ping an attacker at end of combat: Camel takes 0, Hill Giant takes 1. Creatures banded with Camel are not covered (gap #13854)."
 }
