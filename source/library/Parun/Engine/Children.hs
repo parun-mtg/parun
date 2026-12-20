@@ -1904,8 +1904,8 @@ triggerConditionChildren c condition = case condition of
           <*> triggerTurn c turn
       )
   TriggerCondition.SelfBecomesClassLevel _ -> pure condition
-  TriggerCondition.SpellCast (SpellCast.MkSpellCast spell turn zone ordinal phase copies while_) ->
-    fmap TriggerCondition.SpellCast (SpellCast.MkSpellCast <$> actingChildren c spell <*> triggerTurn c turn <*> pure zone <*> traverse (triggerOrdinal c HistoryRead.Casts) ordinal <*> pure phase <*> pure copies <*> traverse (triggerState c) while_)
+  TriggerCondition.SpellCast (SpellCast.MkSpellCast spell turn zone ordinal comparison phase copies while_) ->
+    fmap TriggerCondition.SpellCast (SpellCast.MkSpellCast <$> actingChildren c spell <*> triggerTurn c turn <*> pure zone <*> traverse (triggerOrdinal c HistoryRead.Casts) ordinal <*> pure comparison <*> pure phase <*> pure copies <*> traverse (triggerState c) while_)
   TriggerCondition.AbilityActivated filter_ -> fmap TriggerCondition.AbilityActivated (triggerFilter c filter_)
   TriggerCondition.PutOntoStack filter_ -> fmap TriggerCondition.PutOntoStack (triggerFilter c filter_)
   TriggerCondition.BecomesTargeted (BecomesTargetedTrigger.MkBecomesTargetedTrigger subject relation kinds batching zones frequency sourceKeyword sourceFilter exceptChangedBy chosenOnly) ->

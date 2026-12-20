@@ -2079,7 +2079,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- exactly that incarnation. Its scope is @Relative AnyPlayer@ (CR 601.2i says nothing
         -- about whose turn it is, and no printing narrows its own cast by one), and a
         -- spell's own cast is the first of its kind, so its ordinal is one.
-        TriggerCondition.SpellCast (SpellCast.MkSpellCast subject scope fromZone ordinal window copies while_) ->
+        TriggerCondition.SpellCast (SpellCast.MkSpellCast subject scope fromZone ordinal comparison window copies while_) ->
           let -- What a cast and a copy are both asked: whose turn, which phase,
               -- which spell -- the bearer, or one the Filter admits as its
               -- controller sees it -- and the state the cast happens in.
@@ -2122,8 +2122,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                       && maybe True (\z -> castFrom == Just z) fromZone
                       -- Clarion Spirit's "your SECOND spell each turn", asked LAST so the
                       -- log walk happens only for a cast the rest of the condition
-                      -- already admits.
-                      && maybe True ((ordinalOf caster spell ==) . Just) ordinal
+                      -- already admits. Ichneumon Druid's "other than the first"
+                      -- compares AtLeast 2.
+                      && maybe True (\n -> maybe False (\k -> Filter.compares comparison (toInteger k) (toInteger n)) (ordinalOf caster spell)) ordinal
                 -- Magecraft's "or copy" (CR 707.10): the player who copied the spell,
                 -- the copy's controller, is the one whose "you copy" this is -- not
                 -- the copied spell's. data/scenarios/copy's

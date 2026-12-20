@@ -4,6 +4,7 @@ module Parun.Types.SpellCast where
 
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ActingPermanent as ActingPermanent
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Copies as Copies
 import qualified Parun.Types.Filter as Filter
@@ -57,9 +58,9 @@ data SpellCast = MkSpellCast
     -- two abilities watching the same cast can be counting different sets. The
     -- count is taken where the Filter is, at Parun.Engine.Event.Match.castOrdinal.
     --
-    -- Parun.Types.PlayerDrawsNthCard is the same question over CR 121's draw, and
-    -- answers it the same way: EQUALITY, not "at least", so a turn with four
-    -- casts fires a second-spell trigger once.
+    -- Parun.Types.PlayerDrawsNthCard is the same question over CR 121's draw;
+    -- both default to EQUALITY, so a turn with four casts fires a second-spell
+    -- trigger once. The comparison below widens it.
     --
     -- INCLUSIVE of the cast being matched, which is what makes the second cast
     -- the one that answers 2: CR 601.2i has already filed the event by the time
@@ -71,6 +72,11 @@ data SpellCast = MkSpellCast
     -- Zero has no printing and needs no rejection: an inclusive count starts at
     -- one, so an ordinal of zero matches no cast.
     ordinal :: Maybe Natural.Natural,
+    -- | How the cast's place among the turn's matching casts relates to
+    -- `ordinal`: Exactly for Clarion Spirit, AtLeast 2 for Ichneumon Druid's
+    -- "other than the first instant spell that player casts each turn". The
+    -- codec rejects anything but Exactly beside no ordinal.
+    comparison :: Comparison.Comparison,
     -- | Zuko, Firebending Master's "whenever you cast a spell DURING COMBAT": the
     -- phase or step the game must be in as the cast happens (CR 500.1). Nothing
     -- for a cast at any time.
@@ -104,6 +110,7 @@ self =
       scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer),
       zone = Nothing,
       ordinal = Nothing,
+      comparison = Comparison.Exactly,
       phase = Nothing,
       copies = Copies.NoCopies,
       while = Nothing
