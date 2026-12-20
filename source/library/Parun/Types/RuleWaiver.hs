@@ -2,6 +2,9 @@
 
 module Parun.Types.RuleWaiver where
 
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Keyword as Keyword
+
 -- | The rule a Parun.Types.RulePermission lifts.
 data RuleWaiver
   = -- | CR 702.3b: "can attack as though it didn't have defender".
@@ -16,10 +19,10 @@ data RuleWaiver
     FlyingEvasion
   | -- | CR 702.28b: "can block creatures with shadow as though they didn't have shadow".
     ShadowEvasion
-  | -- | CR 702.14c: "can block creatures with landwalk abilities as though they didn't have those abilities".
-    LandwalkEvasion
+  | -- | CR 702.14c: "can be blocked as though they didn't have [type]walk", the Keyword.Landwalk criterion named; Nothing is every landwalk (Staff of the Ages).
+    LandwalkEvasion (Maybe (Filter.Filter Keyword.Keyword))
   | -- | CR 509.1a's "must be untapped": "can block as though they were untapped".
     UntappedBlocker
   | -- | CR 508.1f / 702.20b: "attacking doesn't cause it to tap", vigilance's effect without the keyword.
     AttackTap
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Eq, Ord, Show)
