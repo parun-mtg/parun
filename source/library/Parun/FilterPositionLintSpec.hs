@@ -4159,6 +4159,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Tangle Kelp", 1), -- the tap in its entering trigger, Runner's Bane's shape
         ("Carry Away", 1), -- a CR 603.4 Effect.Unattach
         ("Tamiyo's Compleation", 2), -- its tap and its unattach
+        ("Imprison", 2), -- the tap and the removal from combat in its attacks-or-blocks trigger
         ("Bronzehide Lion", 1), -- the quoted ability its CR 611.2e return grants
         ("Freed from the Real", 2), -- an activated tap and untap
         ("Instill Energy", 1), -- an activated untap

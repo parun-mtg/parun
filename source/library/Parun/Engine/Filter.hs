@@ -2985,8 +2985,9 @@ protectsFromColor c quality = case quality of
   _ -> False
 
 -- CR 107.5: whether these costs, an activation prohibition's,
--- Filter.HasActivatedAbility's or ActivationCriteria.whichCost's, reach this one. {Q} is CR 107.6's own symbol,
--- and tapping OTHER permanents names no symbol.
+-- Filter.HasActivatedAbility's or ActivationCriteria.whichCost's, reach this
+-- one. {Q} is CR 107.6's own symbol, and tapping OTHER permanents names no
+-- symbol.
 reachesCost :: ProhibitedCost.ProhibitedCost -> Cost.Cost Keyword.Type.Keyword -> Bool
 reachesCost reach cost = case reach of
   ProhibitedCost.EveryCost -> True

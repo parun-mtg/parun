@@ -16,8 +16,9 @@ import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost.Type
 
 -- | A bare object keyed by the record's field names, every one DEFAULTED to
--- Nothing or EveryCost -- every activated ability of a matching source, which is what most
--- printings say -- so a card file writes only the criteria it prints.
+-- Nothing or EveryCost -- every activated ability of a matching source, which
+-- is what most printings say -- so a card file writes only the criteria it
+-- prints.
 --
 -- The keyword codec is a PARAMETER for Parun.Codec.Filter's reason.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (ActivationCriteria.ActivationCriteria keyword)

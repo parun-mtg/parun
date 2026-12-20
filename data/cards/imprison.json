@@ -29,7 +29,10 @@
                 {
                   "type": "FromSource",
                   "value": {
-                    "type": "IsHostOfSource"
+                    "type": "HasAttached",
+                    "value": {
+                      "type": "IsSource"
+                    }
                   }
                 },
                 {
