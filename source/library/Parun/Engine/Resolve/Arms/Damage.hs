@@ -1634,10 +1634,11 @@ chooseDamageSource resolving source controller legal (ChooseDamageSource.MkChoos
 
 -- CR 608.2d / 608.2i: the resolving controller chooses a player who cast a
 -- spell this turn the payload's Filter admits as it became cast (Filter.castViews,
--- in range per CR 801.11), then one of that player's such spells, each elided
--- at one candidate. The spell is bound as the object it was on the stack, the
--- id the damage log names as the source, so Quantity.DamageDealtThisTurn aimed at
--- it reads what that spell dealt (Backdraft). Nobody to choose binds nothing,
+-- in range per CR 801.11) and is still in the game (CR 102.1, 800.4a), then
+-- one of that player's such spells, each elided at one candidate. The spell is
+-- bound as the object it was on the stack, the id the damage log names as the
+-- source, so Quantity.DamageDealtThisTurn aimed at it reads what that spell
+-- dealt (Backdraft). Nobody to choose binds nothing,
 -- so the instruction after it names nobody (CR 101.3). Proved by the backdraft
 -- scenarios.
 chooseCastSpell :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChooseCastSpell.ChooseCastSpell -> Game.Type.Game ()
@@ -1645,7 +1646,8 @@ chooseCastSpell resolving source controller legal (ChooseCastSpell.MkChooseCastS
   gs <- State.get
   let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       cast = Maybe.mapMaybe (\view -> (,) <$> Filter.controller view <*> Filter.identity view) (filter (\view -> Filter.matches context view filter_) (Foldable.toList (Filter.castViews context)))
-  chosenPlayer <- Players.chooseOne controller source Nothing (ListUtils.nubOrd (fmap fst cast))
+      casters = filter (\pid -> elem pid (Game.stillPlaying gs)) (ListUtils.nubOrd (fmap fst cast))
+  chosenPlayer <- Players.chooseOne controller source Nothing casters
   Monad.forM_ chosenPlayer $ \caster -> do
     State.modify' (Common.bindPlayerSlot resolving playerSlot (Set.singleton caster))
     chosenSpell <- Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who resolving) controller (fmap snd (filter ((== caster) . fst) cast))
