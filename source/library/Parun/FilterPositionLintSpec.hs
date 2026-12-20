@@ -956,7 +956,7 @@ isTargetTag = Text.pack "IsTarget"
 -- only positions Binding.announcedTargets is stamped for: a spell's additional
 -- costs, an activated ability's cost (an object with a "cost" beside a
 -- "modal"), the components a cost modifier's CostChange.Add adds, and the
--- deal-time targets of the spell or ability dealing the damage
+-- deal-time targets of the damage's source or cause respectively
 -- (Parun.Engine.Filter.dealtTargetsContext). Anywhere else -- a triggered
 -- ability's effects above all, which are never stamped -- the atom is a silent
 -- False, isBoundOffends' offence one atom over. Counted off the encoding, so a

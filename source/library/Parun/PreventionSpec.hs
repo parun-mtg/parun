@@ -357,7 +357,7 @@ packLeaderSpec s registry = Spec.describe s "Pack Leader (CR 611.2c)" $ do
         atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) S.aggressiveAnswer gs
         (latecomer, board) = S.addPermanent kinGuard S.alice atBlockers
         hit src recipient n =
-          DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat False
+          DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing DamageKind.Combat False
         strike src oid n = S.damageOf oid (S.runPure S.identityAnswer board (Damage.applyDamage Settle.none [hit src (Recipient.ToCreature oid) n]))
     case (mine, theirs) of
       (_ : _, theirPiker : _) ->

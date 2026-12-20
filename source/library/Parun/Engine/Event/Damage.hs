@@ -109,7 +109,8 @@ damageEvent gs kind cause source target amount =
             DamageEvent.dealtByColors = PC.colors characteristics,
             DamageEvent.dealtByNames = PC.names characteristics,
             DamageEvent.dealtFromZone = Game.zoneOf source gs,
-            DamageEvent.dealtByTargets = foldMap (Projection.targetSlotsOfStackObject gs) cause,
+            DamageEvent.dealtByTargets = Projection.targetSlotsOfStackObject gs source,
+            DamageEvent.causeTargets = foldMap (Projection.targetSlotsOfStackObject gs) cause,
             -- The batch's to stamp, with the excess.
             DamageEvent.recipientCardTypes = Set.empty,
             DamageEvent.recipientController = Nothing,
@@ -299,7 +300,7 @@ asDealt before after de =
   let faceDown gs = maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject (DamageEvent.source de) gs)
    in if faceDown before && not (faceDown after)
         -- The cause's targets are no rider of the source, and are kept.
-        then (damageEvent after (DamageEvent.kind de) Nothing (DamageEvent.source de) (DamageEvent.target de) (DamageEvent.amount de)) {DamageEvent.dealtByTargets = DamageEvent.dealtByTargets de}
+        then (damageEvent after (DamageEvent.kind de) Nothing (DamageEvent.source de) (DamageEvent.target de) (DamageEvent.amount de)) {DamageEvent.causeTargets = DamageEvent.causeTargets de}
         else de
 
 -- Which threads settle this round. A row that adds damage or moves it (CR
