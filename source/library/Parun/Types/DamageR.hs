@@ -38,8 +38,8 @@ data DamageR effect = MkDamageR
     riders :: Seq.Seq effect,
     -- | CR 615.1a's "you MAY prevent" (Battletide Alchemist) or CR 614.9's "you
     -- may have that damage dealt to you instead" (Blood of the Martyr): the
-    -- row's controller is asked as it applies, and declining leaves the event
-    -- standing.
+    -- row's controller is asked as it applies, unless CR 614.9 makes the
+    -- redirection do nothing, and declining leaves the event standing.
     -- Elided when False, `riders`' posture.
     optional :: Bool
   }
