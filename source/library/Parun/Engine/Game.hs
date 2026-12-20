@@ -65,6 +65,7 @@ import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageEvent as DamageEvent
@@ -91,7 +92,6 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder
 import qualified Parun.Types.History as History
 import qualified Parun.Types.HowMany as HowMany
-import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -3214,13 +3214,13 @@ abilityFacts kind ability =
       AbilityFacts.name = ActivatedAbility.name =<< ability,
       AbilityFacts.kind = kind,
       AbilityFacts.loyalty = maybe LoyaltyKind.NonLoyaltyAbility (Loyalty.loyaltyKindOf . ActivatedAbility.cost) ability,
-      AbilityFacts.costs = maybe (Set.fromList [minBound .. maxBound]) (costsReaching . ActivatedAbility.cost) ability
+      AbilityFacts.costs = costsReaching (maybe True (elem CostComponent.TapThis . Cost.components . ActivatedAbility.cost) ability)
     }
 
--- | Every ProhibitedCost reaching this printed activation cost
--- (Filter.reachesCost), AbilityFacts.costs.
-costsReaching :: Cost.Cost Keyword.Type.Keyword -> Set.Set ProhibitedCost.ProhibitedCost
-costsReaching cost = Set.fromList (filter (\reach -> Filter.reachesCost reach cost) [minBound .. maxBound])
+-- | Every ProhibitedCost reaching a printed activation cost with or without
+-- {T} (Filter.reachesTapping), AbilityFacts.costs.
+costsReaching :: Bool -> Set.Set ProhibitedCost.ProhibitedCost
+costsReaching tapping = Set.fromList (filter (\reach -> Filter.reachesTapping reach tapping) [minBound .. maxBound])
 
 -- CR 602.2b: the mana in the activation cost of the activated ability on the
 -- stack `oid` names, read off its Source as activatedAbilityFacts reads its facts.

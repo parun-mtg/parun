@@ -589,8 +589,10 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- put nothing on the stack leaves "that ability" unbound, so a copy of it
   -- copies nothing
   -- (docs/decisions/whether-copying-an-activation-that-never-reached-the-stack-copies-anything.md).
+  -- And CR 113.7's source under CR 400.7e's slot, the thing the event names,
+  -- as watchedAbilityBindings binds it: Haunting Wind's "that artifact".
   (TriggerCondition.AbilityActivated _, GameEvent.AbilityActivated activated) ->
-    Binding.setTriggerPlayer (AbilityWasActivated.player activated) (maybe id Binding.setThatAbility (AbilityWasActivated.ability activated) Map.empty)
+    Binding.setTriggerPlayer (AbilityWasActivated.player activated) (Binding.setBecame (AbilityWasActivated.source activated) (maybe id Binding.setThatAbility (AbilityWasActivated.ability activated) Map.empty))
   -- CR 601.2i / 602.2b / 603.3 / 707.10's arrival and its controller, the object under
   -- the cast spell's slot whichever kind it is: Grip of Chaos's "it" is one
   -- slot for every road (eventBindingSlots). A match leaves the arrival on the
@@ -2087,9 +2089,9 @@ eventBindingSlots cond = case cond of
   TriggerCondition.SpellCast c -> case SpellCast.spell c of
     ActingPermanent.Self -> Set.empty
     ActingPermanent.Matching _ -> Set.fromList [Binding.castSpell, Binding.castSpellTargets, Binding.castSpellX, Binding.triggerPlayer]
-  -- The activated ability and its activator, both on every event the condition
-  -- admits.
-  TriggerCondition.AbilityActivated _ -> Set.fromList [Binding.thatAbility, Binding.triggerPlayer]
+  -- The activated ability, its source and its activator, each on every event
+  -- the condition admits.
+  TriggerCondition.AbilityActivated _ -> Set.fromList [Binding.became, Binding.thatAbility, Binding.triggerPlayer]
   -- The arrival and its controller, on every event the condition admits.
   TriggerCondition.PutOntoStack _ -> Set.fromList [Binding.castSpell, Binding.triggerPlayer]
   TriggerCondition.BecomesTargeted c -> fst (becomesTargetedSlots c)
@@ -2231,12 +2233,12 @@ eventBindingSlotsSometimes cond = case cond of
   -- The ceiling minus the floor, each branch contributing its own ceiling, so a
   -- branch that itself binds a slot only sometimes is carried through.
   --
-  -- WHAT THIS COSTS THE CARD LINT is a shape no printing has: a payload reading
-  -- `became` under an AnyOf only one branch binds it for would now pass. The
-  -- printed text cannot be written -- "it" has to name something under BOTH
-  -- halves of a rule 603.1b sentence, which is why the pool's disjoint pairs
-  -- (Balemurk Leech, Bartered Cow) all read nothing at all -- so the floor is
-  -- what every real card of this shape needs and this is slack, not a hole.
+  -- WHAT THIS COSTS THE CARD LINT: a payload reading `became` under an AnyOf
+  -- only one branch binds it for now passes. "It" has to name something under
+  -- BOTH halves of a rule 603.1b sentence, so a printing either reads nothing
+  -- (Balemurk Leech, Bartered Cow) or reads each branch's slot together through
+  -- PlayerRef.HoldersOfBound, an unbound slot adding nobody (Haunting Wind's
+  -- "that artifact's controller"); a lone read is slack, not a hole.
   TriggerCondition.AnyOf conditions ->
     Set.difference
       (Set.unions (fmap (\c -> Set.union (eventBindingSlots c) (eventBindingSlotsSometimes c)) conditions))

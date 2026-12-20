@@ -3076,8 +3076,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
 
     -- CR 107.5 / 602.1a: WithTapSymbol asks the cost of the SAME ability the
     -- kind does, so a {T} mana ability beside a non-mana one costing no {T} is no
-    -- non-mana ability with {T} in its cost.
-    Spec.it s "WithTapSymbol reads the cost of the ability the kind names" $ do
+    -- non-mana ability with {T} in its cost, and WithoutTapSymbol is its mirror.
+    Spec.it s "WithTapSymbol and WithoutTapSymbol read the cost of the ability the kind names" $ do
       let tap = Cost.MkCost Nothing [CostComponent.TapThis]
           free = Cost.MkCost Nothing []
           elves = blackCreature {Filter.activatedAbilityCosts = [(AbilityKind.ManaAbility, tap), (AbilityKind.NonManaAbility, free)]}
@@ -3086,6 +3086,9 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (tapsWith elves (Just AbilityKind.ManaAbility)) "and it is the mana ability"
       Spec.assertBool s (not (tapsWith elves (Just AbilityKind.NonManaAbility))) "not the non-mana one"
       Spec.assertBool s (not (tapsWith (has [AbilityKind.NonManaAbility]) Nothing)) "none without {T}"
+      let tapsWithout view kind = Filter.matches self view (Filter.Type.HasActivatedAbility kind ProhibitedCost.WithoutTapSymbol)
+      Spec.assertBool s (tapsWithout elves (Just AbilityKind.NonManaAbility)) "the non-mana one lacks {T}"
+      Spec.assertBool s (not (tapsWithout elves (Just AbilityKind.ManaAbility))) "the mana one has it"
 
     -- CR 107.5: EveryCost asks nothing of the facts, so an activation event
     -- decoded with no costs listed still meets the default criterion.

@@ -3008,9 +3008,14 @@ protectsFromColor c quality = case quality of
 -- ActivationCriteria.whichCost's, reach this one. {Q} is CR 107.6's own
 -- symbol, and tapping OTHER permanents names no symbol.
 reachesCost :: ProhibitedCost.ProhibitedCost -> Cost.Cost Keyword.Type.Keyword -> Bool
-reachesCost reach cost = case reach of
+reachesCost reach cost = reachesTapping reach (elem CostComponent.TapThis (Cost.components cost))
+
+-- reachesCost given whether the cost holds CR 107.5's {T}, which is all it asks.
+reachesTapping :: ProhibitedCost.ProhibitedCost -> Bool -> Bool
+reachesTapping reach tapping = case reach of
   ProhibitedCost.EveryCost -> True
-  ProhibitedCost.WithTapSymbol -> elem CostComponent.TapThis (Cost.components cost)
+  ProhibitedCost.WithTapSymbol -> tapping
+  ProhibitedCost.WithoutTapSymbol -> not tapping
 
 -- The one generic matcher. A pure fold over the Filter tree; it never inspects
 -- which effect produced the Filter. Identity checks like IsSource consult the
