@@ -35,6 +35,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.EnteringTogether as EnteringTogether
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryRefusal as EntryRefusal
+import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
@@ -431,13 +432,15 @@ enterLots settle start lots = do
         pure (first, lot)
   orderedFirsts <- Record.orderEntries Nothing (fmap fst firsts)
   -- CR 614.1c: each lot's as-enters effects run before the next lot's
-  -- entries apply, changeZonesTogether's step. The last lot's wait for the
+  -- entries apply, changeZonesTogether's step, and what follows an entry
+  -- waits with the last lot's. That wait is a fence: no board creates two
+  -- land lots at once under Land Equilibrium. The last lot's wait for the
   -- instruction to end, as a lone lot's do, so a caller's CR 508.4 attack is
   -- made first.
   let enterLot :: [ObjectId.ObjectId] -> Game.Type.Game [(ObjectId.ObjectId, Maybe EntryRefusal.EntryRefusal)]
       enterLot = traverse (\oid -> (,) oid <$> Core.runEntry settle (Just Zone.Battlefield) Nothing (siblingsOf oid) oid)
       inOrder = Maybe.mapMaybe (\x -> List.lookup x firsts) orderedFirsts
-  refusals <- concat <$> traverse (\(i, lot) -> enterLot lot <* Monad.when (i < length inOrder) (Settle.entryEffects settle)) (zip [1 :: Int ..] inOrder)
+  refusals <- concat <$> traverse (\(i, lot) -> enterLot lot <* Monad.when (i < length inOrder) (Settle.entryEffects settle (== EntryRun.AsEnters))) (zip [1 :: Int ..] inOrder)
   let entered = filter (\oid -> Just Nothing == List.lookup oid refusals) kept
   Monad.mapM_
     Mint.unmake
