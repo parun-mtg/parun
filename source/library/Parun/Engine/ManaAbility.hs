@@ -627,6 +627,7 @@ manaProduced effect = case effect of
   Effect.ChoosePlayer _ -> Nothing
   Effect.ChoosePlayerAtRandom _ -> Nothing
   Effect.ChooseDamageSource _ -> Nothing
+  Effect.ChooseCastSpell _ -> Nothing
   Effect.ChoosePermanents _ -> Nothing
   Effect.ChooseGroup _ -> Nothing
   Effect.RollDie {} -> Nothing
@@ -847,6 +848,7 @@ playerChoice effect = case effect of
   Effect.ChoosePlayer choice -> Just choice
   Effect.ChoosePlayerAtRandom _ -> Nothing
   Effect.ChooseDamageSource _ -> Nothing
+  Effect.ChooseCastSpell _ -> Nothing
   Effect.ChoosePermanents _ -> Nothing
   Effect.ChooseGroup _ -> Nothing
   Effect.RollDie {} -> Nothing
@@ -1060,6 +1062,7 @@ slotFromRef effect = case effect of
   Effect.ChoosePlayer _ -> Nothing
   Effect.ChoosePlayerAtRandom _ -> Nothing
   Effect.ChooseDamageSource _ -> Nothing
+  Effect.ChooseCastSpell _ -> Nothing
   Effect.ChoosePermanents _ -> Nothing
   Effect.ChooseGroup _ -> Nothing
   Effect.RollDie {} -> Nothing
@@ -1373,6 +1376,7 @@ movesLibraryCard effect = case effect of
   Effect.ChoosePlayer _ -> False
   Effect.ChoosePlayerAtRandom _ -> False
   Effect.ChooseDamageSource _ -> False
+  Effect.ChooseCastSpell _ -> False
   Effect.ChoosePermanents _ -> False
   Effect.ChooseGroup _ -> False
   Effect.RollDie {} -> False

@@ -1506,9 +1506,11 @@ preventAllDamage resolving source controller legal chosen (PreventAllDamage.MkPr
   -- control"), PreventNextDamage's split exactly: CR
   -- 611.2c leaves that set live, so the row carries the predicate and
   -- Replacement re-asks it at each damage event rather than sweeping it here.
-  -- A DealtTo card writing both spellings is read as the description alone;
-  -- beside DealtBy the two are not alternatives at all, the ref naming the
-  -- SOURCE there and the description the recipients, so both ride the row.
+  -- A card writing both conjoins them: a DealtTo ref bakes one row per named
+  -- recipient, each also re-asking the description (Silhouette's "that
+  -- creature", only when a spell or ability targeting it deals the damage);
+  -- beside DealtBy the ref names the SOURCE and the description the
+  -- recipients, so both ride the row.
   gs <- State.get
   let named = foldMap (Common.objectRefRecipients legal resolving controller source gs) ref
       -- Through effectContext rather than Filter.contextFor, so CR 609.7a's
@@ -1516,16 +1518,14 @@ preventAllDamage resolving source controller legal chosen (PreventAllDamage.MkPr
       -- and CR 109.5's "you" rather than against an empty slot map.
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       recipients = Maybe.mapMaybe (Damage.damageRecipient gs) named
-      -- The recipient each row this resolution installs bakes: one row naming
-      -- nobody for a described shield, and one per named recipient otherwise.
-      --
-      -- A shield naming NO recipient side at all -- Pay No Heed's "prevent all
-      -- damage a source of your choice would deal this turn" -- gets that same
-      -- lone row, whose Nothing recipient is DamagePattern's "every recipient".
-      -- The empty `ref` is what tells it apart from CR 608.2b's gone target,
-      -- which is a card that DID name a recipient and lost it: that one keeps
-      -- installing nothing.
-      rows = if Maybe.isJust whatRecipient || Maybe.isJust whoRecipient || Maybe.isNothing ref then [Nothing] else fmap Just recipients
+      -- The recipient each row this resolution installs bakes: one per named
+      -- recipient, and one row naming nobody for a shield whose card names
+      -- none -- a described one, or Pay No Heed's "prevent all damage a source
+      -- of your choice would deal this turn", whose Nothing recipient is
+      -- DamagePattern's "every recipient". The `ref` is what tells that apart
+      -- from CR 608.2b's gone target, which is a card that DID name a
+      -- recipient and lost it: that one installs nothing.
+      rows = maybe [Nothing] (const (fmap Just recipients)) ref
       -- CR 615.5's additional effect. With no amount to count down, "this way"
       -- is what THIS application prevented, which Prevention.amounts carries.
       rider = Common.preventionRider chosen controller source (Common.onStackKind resolving gs) riderObligation riderEffects

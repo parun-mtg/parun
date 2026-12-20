@@ -112,9 +112,12 @@ data DamageEvent = MkDamageEvent
     -- "a ... spell you controlled dealt damage"). Nothing for a source already
     -- gone.
     dealtFromZone :: Maybe Zone.Zone,
-    -- | CR 115.1 / 601.2c: the source's targets by slot when this damage was
-    -- dealt, empty for a source not on the stack (Imodane, the Pyrohammer's
-    -- "targets only a single creature"). Captured for dealtByCardTypes's
+    -- | CR 115.1 / 609.1: the targets by slot of the spell or ability on the
+    -- stack whose effect dealt this damage, as it was dealt; empty for damage
+    -- none dealt (combat). The source's own where the source is that spell
+    -- (Imodane, the Pyrohammer's "targets only a single creature"); the
+    -- ability's or fight spell's where it is not (Silhouette's "a spell or
+    -- ability that targets that creature"). Captured for dealtByCardTypes's
     -- reason: a spell has left the stack, and its targets their zones, by the
     -- time a trigger is matched.
     dealtByTargets :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient),

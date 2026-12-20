@@ -173,6 +173,7 @@ import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseCardName as ChooseCardName
+import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseInstead as ChooseInstead
@@ -2063,7 +2064,7 @@ replacementPrintedEffects =
 -- (riderWithoutPreventionOffends) and these are not one.
 replacementRewriteEffects :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 replacementRewriteEffects replacement = case replacement of
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects effects)) -> Foldable.toList effects
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ effects)) -> Foldable.toList effects
   -- CR 707.9g's linked trigger runs these when a copy is made, so a card
   -- authored them on this row.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy asCopy)) -> Foldable.toList (AsCopy.whenYouDo asCopy)
@@ -5215,7 +5216,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber f _ _) -> unframed [f]
   -- CR 614.1c's as-enters effects hold no Filter of their own; the ones inside
   -- them are reached as ordinary effect filters, through cardResolutionEffects.
-  EntryRewrite.RunEffects _ -> []
+  EntryRewrite.RunEffects _ _ -> []
   EntryRewrite.InOrder rewrites -> foldMap entryRewriteFilters rewrites
 
 -- A row with CR 614.1c's sequence of rewrites, as one row per member, for a
@@ -6518,6 +6519,9 @@ effectFilters effect = case effect of
   Effect.ChooseGroup _ -> []
   -- CR 609.7a's candidates, framed as the shields' chosenSource is.
   Effect.ChooseDamageSource choice -> [(ChosenSourceFramed, ChooseDamageSource.filter choice)]
+  -- CR 608.2i: matched against each cast's snapshot in the resolution's own
+  -- context, ChoosePermanents' posture.
+  Effect.ChooseCastSpell choice -> unframed [ChooseCastSpell.filter choice]
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) -> unframed [ChosenPermanents.filter choice] <> frame Unframed (foldMap quantityFilters (Resolve.chosenPermanentsQuantities choice))
   -- CR 706.2's modifier is a Quantity, so its filters are reachable here.
   Effect.RollDie rollDie -> frame Unframed (quantityFilters (RollDie.count rollDie) <> foldMap quantityFilters (RollDie.modifier rollDie))
@@ -8825,7 +8829,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         entryEffectsReadX rows =
           or $ do
             effects <- do
-              ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects e)) <- rows
+              ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ e)) <- rows
               pure e
             pure (Resolve.hasRead StaticRead.ReadsX (Foldable.toList effects))
         -- The same rule's reader in a CR 614.1c as-enters exile: Frankenstein's

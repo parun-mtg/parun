@@ -35,6 +35,7 @@ import qualified Parun.Types.EntryFlip as EntryFlip
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.HowMany as HowMany
@@ -390,8 +391,16 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
     Common.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.RunEffects (Seq.fromList [Effect.Type.Mill (Mill.MkMill (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 4) Nothing Nothing)]))
+      (EntryRewrite.RunEffects EntryRun.AsEnters (Seq.fromList [Effect.Type.Mill (Mill.MkMill (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 4) Nothing Nothing)]))
       " {\"type\":\"RunEffects\",\"value\":[{\"type\":\"Mill\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":4}}}]} "
+  -- CR 614.1a: the same effects run after the entry, by the player who put
+  -- the permanent there -- Land Equilibrium's "then sacrifices a land".
+  Spec.it s "ThenPutterRuns" $
+    Common.assertCodec
+      s
+      (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      (EntryRewrite.RunEffects EntryRun.ThenByPutter (Seq.fromList [Effect.Type.Mill (Mill.MkMill (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 4) Nothing Nothing)]))
+      " {\"type\":\"ThenPutterRuns\",\"value\":[{\"type\":\"Mill\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":4}}}]} "
   -- CR 614.1c: one ability's rewrites in printed order, Multiversal Passage's
   -- choice and then its life payment.
   Spec.it s "InOrder (Multiversal Passage)" $

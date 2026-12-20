@@ -16,8 +16,10 @@ codec :: Codec.Codec StepOfSeats.StepOfSeats
 codec = Fields.object $ do
   step <- Fields.required "step" Phase.codec StepOfSeats.step
   seats <- Fields.required "seats" (Common.set PlayerId.codec) StepOfSeats.seats
+  endsAfter <- Fields.optional "endsAfter" Common.natural StepOfSeats.endsAfter
   pure
     StepOfSeats.MkStepOfSeats
       { StepOfSeats.step = step,
-        StepOfSeats.seats = seats
+        StepOfSeats.seats = seats,
+        StepOfSeats.endsAfter = endsAfter
       }

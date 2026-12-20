@@ -1648,6 +1648,7 @@ lastKnownView peers oid gs lastKnown =
           -- CR 310.9e / 608.2h: who protected it as it left.
           Filter.protector = LastKnown.protector lastKnown,
           Filter.exiledBy = Nothing,
+          Filter.putter = Nothing,
           Filter.paidCosts = LastKnown.paidCosts lastKnown,
           Filter.castUsing = LastKnown.castUsing lastKnown,
           Filter.enteredUsing = LastKnown.enteredUsing lastKnown,
@@ -1760,6 +1761,18 @@ blockPartnersThisTurn oid gs =
             <> (Monad.guard (BecameBlocking.attacker b == oid) *> [(window, BlockRole.Attacker, BecameBlocking.blockerSnapshot b)])
         _ -> []
    in foldMap partnered (windowedEventsThisTurn gs)
+
+-- CR 509.1h / 509.3d: who controlled an attacker the last time this turn it
+-- became blocked by a given creature, by any road, off the block's snapshot.
+-- Glyph of Reincarnation's scenario proves it. Taking the last block rather
+-- than the first is unobserved: CR 508.1a gives every attacker to the active
+-- player, so only CR 805's shared team turns could tell them apart.
+controllerWhenLastBlockedBy :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
+controllerWhenLastBlockedBy attacker blocker gs =
+  Maybe.listToMaybe . List.reverse $ do
+    GameEvent.BecameBlocking b <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
+    Monad.guard (BecameBlocking.attacker b == attacker && BecameBlocking.blocker b == blocker)
+    Maybe.maybeToList (ObjectSnapshot.controller (BecameBlocking.attackerSnapshot b))
 
 -- CR 508.1a / 511.3: each of Combat.declaredAttackers' creatures at its LAST
 -- AttackerDeclared this turn, which is this combat's, in log order: one declared
@@ -2124,6 +2137,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.landPlayedBy = Nothing,
       Filter.protector = Nothing,
       Filter.exiledBy = Nothing,
+      Filter.putter = Nothing,
       -- CR 115.1: a snapshot is of an object that has left the stack or never
       -- was on it, and records no announcement -- `zone` above's reason.
       Filter.targets = Set.empty,

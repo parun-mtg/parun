@@ -5,6 +5,7 @@ module Parun.Types.PendingEntryEffect where
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -20,7 +21,8 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- "you" -- the entering permanent's controller, settled by CR 614.12's "as it
 -- would exist on the battlefield" -- and it cannot wait, because a rewrite later
 -- in the same CR 616.1 loop may hand the permanent to somebody else
--- (EntryRewrite.UnderControlOf).
+-- (EntryRewrite.UnderControlOf). Under EntryRun.ThenByPutter it is CR 110.2a's
+-- putter instead (Land Equilibrium's "that player").
 --
 -- `object` is the permanent that entered, which is both the effects' source and
 -- the object every Filter.IsSource in them resolves against.
@@ -31,6 +33,10 @@ data PendingEntryEffect = MkPendingEntryEffect
   { object :: ObjectId.ObjectId,
     controller :: PlayerId.PlayerId,
     effects :: Seq.Seq (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)),
+    -- | CR 614.1c / 614.1a: whether the effects run with the permanent still
+    -- entering, or after it has entered; `controller` is the putter for the
+    -- latter (EntryRun.ThenByPutter).
+    run :: EntryRun.EntryRun,
     -- | CR 508.4: put the permanent into combat attacking, after the effects
     -- (EntryRewrite.EntersAttacking); Parun.Engine.Combat sits above the module
     -- applying the rewrite, as Resolve does. Cleared by an effect's own

@@ -18,4 +18,6 @@ data Holder
   | -- | CR 406.3 / 607.2a: the player the instruction that exiled it instructed
     -- to exile it (Shared Fate's "cards they exiled").
     Exiler
+  | -- | CR 110.2a: the player putting it onto the battlefield, during its entry loop (Scratch.enteringPutters).
+    Putter
   deriving (Bounded, Enum, Eq, Ord, Show)

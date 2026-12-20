@@ -28,7 +28,9 @@ import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostModifier as CostModifier
@@ -94,6 +96,12 @@ modifications origin number each context ms =
         [Modification.ModifyPowerToughness pt] -> do
           (change, trailing) <- powerToughness context (ModifyPowerToughness.power pt) (ModifyPowerToughness.toughness pt)
           [(verb "gets " (if each then "each get " else "get ") <> change, trailing)]
+        -- CR 105.3, 613.1e: one colour replacing the object's own (Dwarven
+        -- Song's "become red").
+        [Modification.Colors ColorScope.AsCharacteristic ChangeMode.Replace colors]
+          | origin == Created,
+            [c] <- Set.toList colors ->
+              [(verb "becomes " "become " <> Filter.color c, MkTrailing Text.empty Text.empty)]
         [Modification.GainAbility a] | Just blockers <- unblockable a -> do
           by <- blockedBy context blockers
           [(Text.pack "can't be blocked", MkTrailing by Text.empty)]

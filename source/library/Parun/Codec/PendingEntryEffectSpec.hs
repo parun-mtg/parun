@@ -8,6 +8,7 @@ import qualified Parun.Codec.PendingEntryEffect as PendingEntryEffect
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PendingEntryEffect as PendingEntryEffect
 import qualified Parun.Types.PlayerId as PlayerId
@@ -25,9 +26,22 @@ spec s = Spec.describe s "Parun.Codec.PendingEntryEffect" $ do
         { PendingEntryEffect.object = ObjectId.MkObjectId 3,
           PendingEntryEffect.controller = PlayerId.MkPlayerId 1,
           PendingEntryEffect.effects = Seq.fromList [Effect.Proliferate Nothing],
+          PendingEntryEffect.run = EntryRun.AsEnters,
           PendingEntryEffect.attacking = False
         }
       " {\"object\":3,\"controller\":1,\"effects\":[{\"type\":\"Proliferate\"}]} "
+  Spec.it s "a queued effect its putter runs after the entry (CR 614.1a)" $
+    Common.assertCodec
+      s
+      PendingEntryEffect.codec
+      PendingEntryEffect.MkPendingEntryEffect
+        { PendingEntryEffect.object = ObjectId.MkObjectId 3,
+          PendingEntryEffect.controller = PlayerId.MkPlayerId 2,
+          PendingEntryEffect.effects = Seq.fromList [Effect.Proliferate Nothing],
+          PendingEntryEffect.run = EntryRun.ThenByPutter,
+          PendingEntryEffect.attacking = False
+        }
+      " {\"object\":3,\"controller\":2,\"effects\":[{\"type\":\"Proliferate\"}],\"run\":\"ThenByPutter\"} "
   Spec.it s "a queued entry into combat (CR 508.4)" $
     Common.assertCodec
       s
@@ -36,6 +50,7 @@ spec s = Spec.describe s "Parun.Codec.PendingEntryEffect" $ do
         { PendingEntryEffect.object = ObjectId.MkObjectId 3,
           PendingEntryEffect.controller = PlayerId.MkPlayerId 1,
           PendingEntryEffect.effects = Seq.empty,
+          PendingEntryEffect.run = EntryRun.AsEnters,
           PendingEntryEffect.attacking = True
         }
       " {\"object\":3,\"controller\":1,\"effects\":[],\"attacking\":true} "

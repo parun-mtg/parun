@@ -112,6 +112,7 @@ import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseCardName as ChooseCardName
+import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseInstead as ChooseInstead
@@ -1443,6 +1444,7 @@ effectChildren c effect = case effect of
   Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool named excluding attaching linked chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> onSlot c named <*> traverse (onSlot c) excluding <*> pure attaching <*> pure linked <*> onPlayer c chooser <*> onPlayer c perspective)
   Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named) -> fmap (Effect.ChoosePlayerAtRandom . ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool) (onSlot c named)
   Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource filter_ named) -> fmap Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource <$> onFilter c filter_ <*> onSlot c named)
+  Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell filter_ caster cast) -> fmap Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell <$> onFilter c filter_ <*> onSlot c caster <*> onSlot c cast)
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents permanents named pileChooser rest linked) ->
     fmap Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents <$> onChosenPermanents c permanents <*> onSlot c named <*> traverse (onPlayer c) pileChooser <*> traverse (onSlot c) rest <*> pure linked)
   Effect.ChooseGroup (ChooseGroup.MkChooseGroup among named about chooser selection) -> fmap Effect.ChooseGroup (ChooseGroup.MkChooseGroup <$> groupingChildren c among <*> onSlot c named <*> traverse (onObjectRef c) about <*> onPlayer c chooser <*> pure selection)
@@ -2810,7 +2812,7 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.OrTapped (OrTapped.MkOrTapped price unless_ counters) -> fmap EntryRewrite.OrTapped (OrTapped.MkOrTapped <$> entryPriceChildren c price <*> traverse (replacementCondition c) unless_ <*> traverse (replacementCounters c) counters)
   EntryRewrite.PayAnyLife cap -> EntryRewrite.PayAnyLife <$> traverse (replacementQuantity c) cap
   EntryRewrite.EntersTransformed -> pure rewrite
-  EntryRewrite.RunEffects effects -> EntryRewrite.RunEffects <$> traverse (replacementEffect c) effects
+  EntryRewrite.RunEffects run effects -> EntryRewrite.RunEffects run <$> traverse (replacementEffect c) effects
   EntryRewrite.InOrder rewrites -> EntryRewrite.InOrder <$> traverse (entryRewriteChildren c) rewrites
 
 -- | The seat a Parun.Types.QualityChooser names.
@@ -3051,7 +3053,7 @@ durationChildren c duration = case duration of
   Duration.Indefinite -> pure duration
   Duration.Perpetual -> pure duration
   Duration.UntilNextTurnOf whose -> Duration.UntilNextTurnOf <$> durationPlayer c whose
-  Duration.UntilNextStepOf (NextStepOf.MkNextStepOf step whose) -> fmap Duration.UntilNextStepOf (NextStepOf.MkNextStepOf step <$> durationPlayer c whose)
+  Duration.UntilNextStepOf (NextStepOf.MkNextStepOf step whose edge) -> fmap Duration.UntilNextStepOf ((\x -> NextStepOf.MkNextStepOf step x edge) <$> durationPlayer c whose)
   Duration.UntilEndOfYourNextTurn -> pure duration
   Duration.UntilEndOfNextTurn -> pure duration
   Duration.UntilEndOfNextTurnOf whose -> Duration.UntilEndOfNextTurnOf <$> durationPlayer c whose
@@ -3651,11 +3653,12 @@ preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets con
 
 -- | A pending entry effect's children: the entering object and what it runs.
 pendingEntryEffectChildren :: (Applicative f) => StoredChildren f -> PendingEntryEffect.PendingEntryEffect -> f PendingEntryEffect.PendingEntryEffect
-pendingEntryEffectChildren c (PendingEntryEffect.MkPendingEntryEffect entering controller effects attacking) =
+pendingEntryEffectChildren c (PendingEntryEffect.MkPendingEntryEffect entering controller effects run attacking) =
   PendingEntryEffect.MkPendingEntryEffect
     <$> storedObject c entering
     <*> pure controller
     <*> traverse (storedEffect c) effects
+    <*> pure run
     <*> pure attacking
 
 -- | A pending replacement effect's children: what it runs, in its environment (CR 608.2c).

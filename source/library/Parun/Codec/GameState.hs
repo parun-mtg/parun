@@ -189,6 +189,8 @@ codec resolve = Fields.object $ do
   enteringSubjects <- Fields.defaulted "enteringSubjects" Map.empty (Common.naturalMap ObjectId.codec (Common.maybe EntryOrigin.codec)) (Scratch.enteringSubjects . GameState.scratch)
   enteringSpells <- Fields.defaulted "enteringSpells" Map.empty (Common.naturalMap ObjectId.codec ObjectId.codec) (Scratch.enteringSpells . GameState.scratch)
   enteredFrom <- Fields.defaulted "enteredFrom" Map.empty (Common.naturalMap ObjectId.codec EntryOrigin.codec) (Scratch.enteredFrom . GameState.scratch)
+  enteringPutters <- Fields.defaulted "enteringPutters" Map.empty (Common.naturalMap ObjectId.codec PlayerId.codec) (Scratch.enteringPutters . GameState.scratch)
+  putting <- Fields.defaulted "putting" Nothing (Common.maybe PlayerId.codec) (Scratch.putting . GameState.scratch)
   enteringPending <- Fields.defaulted "enteringPending" Map.empty (Common.naturalMap ObjectId.codec PlayerId.codec) (Scratch.enteringPending . GameState.scratch)
   enteringSince <- Fields.defaulted "enteringSince" Nothing (Common.maybe ObjectId.codec) (Scratch.enteringSince . GameState.scratch)
   deferredLots <- Fields.defaulted "deferredLots" Nothing (Common.maybe (Common.seq DeferredLot.codec)) (Scratch.deferredLots . GameState.scratch)
@@ -311,6 +313,8 @@ codec resolve = Fields.object $ do
               Scratch.ambientAmounts = ambientAmounts,
               Scratch.enteringBeside = enteringBeside,
               Scratch.enteringSubjects = enteringSubjects,
+              Scratch.enteringPutters = enteringPutters,
+              Scratch.putting = putting,
               Scratch.enteringSpells = enteringSpells,
               Scratch.enteredFrom = enteredFrom,
               Scratch.enteringPending = enteringPending,

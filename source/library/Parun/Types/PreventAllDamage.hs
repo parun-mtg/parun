@@ -29,12 +29,12 @@ data PreventAllDamage effect = MkPreventAllDamage
     kind :: Maybe DamageKind.DamageKind,
     -- | The objects or players this RESOLUTION names -- Selfless Squire's
     -- "you", swept as the effect is created. Nothing for a
-    -- shield that DESCRIBES its recipients in @whatRecipient@ below instead; on
-    -- the DealtTo side the two spellings are alternatives, and a card writing
-    -- both is read as the description alone (Parun.Engine.Resolve's arm) -- but
-    -- beside DealtBy this field names the SOURCE and the two are read together,
-    -- which is @whatRecipient@'s own note. That alternation is exactly how
-    -- Parun.Types.PreventNextDamage reads its pair. A shield writing NEITHER
+    -- shield that DESCRIBES its recipients in @whatRecipient@ below instead. A
+    -- card writing both has them read together on either side: beside DealtTo
+    -- each recipient this names gets its own row, which also asks the
+    -- description (Silhouette's "that creature" when "a spell or ability that
+    -- targets" it deals the damage); beside DealtBy this names the SOURCE,
+    -- @whatRecipient@'s own note. A shield writing NEITHER
     -- covers EVERY recipient (Pay No Heed), the row's Nothing recipient having
     -- meant that all along; it names a SOURCE instead, since a shield naming
     -- neither end is Fog's shape and is authored as an Effect.Replace. That is
@@ -53,8 +53,8 @@ data PreventAllDamage effect = MkPreventAllDamage
     -- creatures", printed as a STATIC ability and so carried by
     -- Parun.Types.PrintedReplacement rather than by this opcode. Beside DealtBy
     -- this description and @ref@ are the two ends rather than two spellings of
-    -- one, which Synthetic Selective Muzzle is what proves. What that costs on the DealtTo side
-    -- is that the two ARE alternatives there, @ref@ being a recipient too.
+    -- one, which Synthetic Selective Muzzle is what proves. Beside DealtTo it
+    -- narrows each recipient @ref@ names.
     whatRecipient :: Maybe (Filter.Filter Keyword.Keyword),
     -- | The PLAYER half of that same description -- Comeuppance's "dealt to you"
     -- -- as CR 109.5's relation, DISJOINED with @whatRecipient@ on the one row

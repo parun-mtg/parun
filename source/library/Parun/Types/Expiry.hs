@@ -50,7 +50,8 @@ data Expiry
     AtTurnOf PlayerId.PlayerId
   | -- | CR 611.2a: Duration.UntilNextStepOf, as concrete players. Ends as that
     -- step of any of their turns next begins, before anything triggered then is
-    -- put on the stack (CR 117.3a); every seat is "the next end step".
+    -- put on the stack (CR 117.3a), or next ends (CR 500.5); every seat is "the
+    -- next end step".
     AtStepOf StepOfSeats.StepOfSeats
   | -- | CR 611.2a: AtStepOf with its seat not yet known: "until its controller's
     -- next untap step" (Orcish Farmer), read as the step begins. It tracks the

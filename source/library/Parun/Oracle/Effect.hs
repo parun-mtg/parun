@@ -1587,6 +1587,7 @@ effect context e = case e of
   Effect.ChoosePlayer {} -> []
   Effect.ChoosePlayerAtRandom {} -> []
   Effect.ChooseDamageSource {} -> []
+  Effect.ChooseCastSpell {} -> []
   Effect.ChooseGroup {} -> []
   Effect.RollDie {} -> []
   Effect.Rethrow {} -> []

@@ -80,6 +80,7 @@ import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseCardName as ChooseCardName
+import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
@@ -598,8 +599,8 @@ zoneScopeSlots scope = case scope of
   -- Arity ONE, where the arm above is Many: Hour of Glory's "its controller"
   -- names the controller of the ONE object the slot holds, so a plural slot
   -- aimed here would have no singular answer -- PlayerRef.HolderOfBound's
-  -- reading, one type over.
-  ZoneScope.ControllerOfBound slot -> Map.singleton slot SlotArity.One
+  -- reading, one type over. A blocker slot names one object too.
+  ZoneScope.ControllerOfBound slot blocker -> joinSlots (fmap oneSlot (slot : Foldable.toList blocker))
   -- Already resolved: names no slot.
   ZoneScope.BoundPlayer _ -> Map.empty
 
@@ -1081,6 +1082,7 @@ effectPlayerRefs effect = case effect of
   Effect.ChoosePlayer choice -> [ChoosePlayer.chooser choice, ChoosePlayer.perspective choice]
   Effect.ChoosePlayerAtRandom {} -> []
   Effect.ChooseDamageSource {} -> []
+  Effect.ChooseCastSpell {} -> []
   -- The seat that picks -- Archfiend of Depravity's "that player" -- and the
   -- one that picks a pile (CR 700.3).
   Effect.ChoosePermanents choice -> ChosenPermanents.chooser (ChoosePermanents.permanents choice) : Foldable.toList (ChoosePermanents.pileChooser choice)
@@ -1491,7 +1493,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     joinSlots
       [ durationSlots duration,
         quantitySlots quantity,
-        joinSlots (fmap filterSlotsOf (Maybe.maybeToList whatRecipient <> Maybe.maybeToList chosenSource <> [whatSource])),
+        joinSlots (damageRecipientSlotsOf whatRecipient : fmap filterSlotsOf (Maybe.maybeToList chosenSource <> [whatSource])),
         riderSlotsOf rider
       ]
   -- The same reads, minus the shield size this opcode does not carry; the
@@ -1499,13 +1501,13 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration _ _ whatRecipient _ _ chosenSource whatSource rider _) ->
     joinSlots
       [ durationSlots duration,
-        joinSlots (fmap filterSlotsOf (Maybe.maybeToList whatRecipient <> Maybe.maybeToList chosenSource <> [whatSource])),
+        joinSlots (damageRecipientSlotsOf whatRecipient : fmap filterSlotsOf (Maybe.maybeToList chosenSource <> [whatSource])),
         riderSlotsOf rider
       ]
   -- The arm above's reads: a duration, the recipient description, CR
   -- 609.7a's chosen-source predicate, CR 609.7b's printed one, and the rider.
   Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance duration _ _ whatRecipient _ _ chosenSource whatSource rider _) ->
-    joinSlots [durationSlots duration, joinSlots (fmap filterSlotsOf (Maybe.maybeToList whatRecipient <> Maybe.maybeToList chosenSource <> [whatSource])), riderSlotsOf rider]
+    joinSlots [durationSlots duration, joinSlots (damageRecipientSlotsOf whatRecipient : fmap filterSlotsOf (Maybe.maybeToList chosenSource <> [whatSource])), riderSlotsOf rider]
   -- CR 614.9's redirection reads what PreventNextDamage reads, minus a rider it
   -- cannot carry: the recipient and source descriptions ride the row, CR
   -- 609.7a's chosen-source predicate is asked once here, and the counted amount
@@ -1514,7 +1516,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     joinSlots
       [ durationSlots duration,
         joinSlots (fmap quantitySlots (Maybe.maybeToList amount)),
-        joinSlots (fmap filterSlotsOf (Maybe.maybeToList whatRecipient <> Maybe.maybeToList chosenSource <> [whatSource]))
+        joinSlots (damageRecipientSlotsOf whatRecipient : fmap filterSlotsOf (Maybe.maybeToList chosenSource <> [whatSource]))
       ]
   -- The bound slot is a DEFINITION, not a read: see boundSlots below.
   Effect.Counter {} -> Map.empty
@@ -1646,6 +1648,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ChoosePlayerAtRandom _ -> Map.empty
   -- The slot is a DEFINITION; the reads are the Filter's.
   Effect.ChooseDamageSource choice -> filterSlotsOf (ChooseDamageSource.filter choice)
+  Effect.ChooseCastSpell choice -> filterSlotsOf (ChooseCastSpell.filter choice)
   -- The slot is a DEFINITION; the reads are the ceiling's and the Filter's, and
   -- the chooser is a PlayerRef, reported at the head with every other one.
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) ->
@@ -1967,7 +1970,7 @@ entryRewriteReads rewrite = case rewrite of
   EntryRewrite.EntersTransformed -> ([], [])
   -- The nested effects' reads are replacementRowEffects' answer rather than this
   -- one's, for the reason replacementRowReads' header gives.
-  EntryRewrite.RunEffects _ -> ([], [])
+  EntryRewrite.RunEffects _ _ -> ([], [])
   EntryRewrite.InOrder rewrites -> foldMap entryRewriteReads rewrites
 
 -- What a TURN-UP rewrite reads. entryRewriteReads' two shapes and its discipline:
@@ -2208,7 +2211,7 @@ replacementRowEffects re = case re of
 -- so a second arm that nests one is asked here rather than losing its reads.
 entryRewriteEffects :: EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 entryRewriteEffects rewrite = case rewrite of
-  EntryRewrite.RunEffects effects -> Foldable.toList effects
+  EntryRewrite.RunEffects _ effects -> Foldable.toList effects
   -- CR 707.9g's linked trigger is not run by the rewrite: it resolves as its own
   -- ability, under the bindings Parun.Engine.Event.Copy.becomeCopyAs stamps on it, so
   -- nothing it reads is the row's to capture.
@@ -2306,6 +2309,13 @@ damageRewriteReads rewrite = case rewrite of
 -- Binding.objectsBySlot is every target of a multi-target slot at resolution too.
 filterSlotsOf :: Filter.Type.Filter Keyword.Type.Keyword -> Map.Map SlotName.SlotName SlotArity.SlotArity
 filterSlotsOf = BoundSlots.slotArities
+
+-- filterSlotsOf over a damage shield's described recipient, less IsTarget's
+-- Binding.announcedTargets: the damage event frames that one with the targets
+-- of the spell or ability dealing it (Filter.dealtTargetsContext), not this
+-- resolution.
+damageRecipientSlotsOf :: Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> Map.Map SlotName.SlotName SlotArity.SlotArity
+damageRecipientSlotsOf = foldMap (Map.delete Binding.announcedTargets . filterSlotsOf)
 
 -- filterSlotsOf over a per-quality bound's Filter, and quantitySlots over its
 -- tally's members Count: every card type names no slot.
@@ -2589,6 +2599,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ChooseGroup _ -> True
   Effect.ChoosePlayerAtRandom _ -> True
   Effect.ChooseDamageSource _ -> True
+  Effect.ChooseCastSpell _ -> True
   Effect.ChoosePermanents choice -> all Quantity.slotsAreExhaustive (chosenPermanentsQuantities (ChoosePermanents.permanents choice))
   Effect.RollDie rollDie -> Quantity.slotsAreExhaustive (RollDie.count rollDie) && all Quantity.slotsAreExhaustive (RollDie.modifier rollDie)
   Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
@@ -2881,6 +2892,7 @@ hasRead wanted =
         Effect.ChooseGroup _ -> False
         Effect.ChoosePlayerAtRandom _ -> False
         Effect.ChooseDamageSource _ -> False
+        Effect.ChooseCastSpell _ -> False
         Effect.ChoosePermanents choice -> any (Quantity.hasRead wanted) (chosenPermanentsQuantities (ChoosePermanents.permanents choice))
         -- CR 706.2's modifier and CR 706.1's count are ordinary Quantities, so
         -- either may be the X the caster announced (CR 601.2b; Neverwinter
@@ -2963,6 +2975,7 @@ boundSlots effect = case effect of
   Effect.ChoosePlayer choice -> Set.singleton (ChoosePlayer.slot choice)
   Effect.ChoosePlayerAtRandom choice -> Set.singleton (ChoosePlayerAtRandom.slot choice)
   Effect.ChooseDamageSource choice -> Set.singleton (ChooseDamageSource.slot choice)
+  Effect.ChooseCastSpell choice -> Set.fromList [ChooseCastSpell.player choice, ChooseCastSpell.spell choice]
   -- CR 608.2d: the permanents this effect's chooser picked.
   Effect.ChoosePermanents choice -> Set.singleton (ChoosePermanents.slot choice) <> foldMap Set.singleton (ChoosePermanents.rest choice)
   Effect.ChooseGroup choice -> Set.singleton (ChooseGroup.slot choice)
@@ -4170,7 +4183,7 @@ poolSlot pool = case pool of
   Pool.CardsInGraveyard scope -> case scope of
     ZoneScope.Scoped _ -> Map.empty
     ZoneScope.InSlot slot -> oneSlot slot
-    ZoneScope.ControllerOfBound slot -> oneSlot slot
+    ZoneScope.ControllerOfBound slot blocker -> joinSlots (fmap oneSlot (slot : Foldable.toList blocker))
     ZoneScope.BoundPlayer _ -> Map.empty
   Pool.CardsInExile -> Map.empty
   Pool.CardsInAnte -> Map.empty
@@ -4178,7 +4191,7 @@ poolSlot pool = case pool of
   Pool.CardsInGraveyardAnd _ scope -> case scope of
     ZoneScope.Scoped _ -> Map.empty
     ZoneScope.InSlot slot -> oneSlot slot
-    ZoneScope.ControllerOfBound slot -> oneSlot slot
+    ZoneScope.ControllerOfBound slot blocker -> joinSlots (fmap oneSlot (slot : Foldable.toList blocker))
     ZoneScope.BoundPlayer _ -> Map.empty
 
 -- Every slot a TRIGGERED ability reads: each mode's (modeSlots), its shared

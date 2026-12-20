@@ -46,7 +46,12 @@ data ZoneScope
     -- first and CR 108.4 leaves a card that is neither permanent nor spell with
     -- no controller at all; Parun.Types.PlayerRef.HolderOfBound is the same
     -- read one type over.
-    ControllerOfBound SlotName.SlotName
+    --
+    -- With Just a second slot, the controller as the object last became
+    -- blocked this turn by the object that slot names instead (CR 509.1h,
+    -- 509.3d), Glyph of Reincarnation's "the player who controlled that
+    -- creature the last time it became blocked by that Wall".
+    ControllerOfBound SlotName.SlotName (Maybe SlotName.SlotName)
   | -- | CR 601.2c: InSlot with its player resolved -- one copy of a "for each
     -- opponent" slot's "that player's graveyard" (Parun.Engine.Target.announcedSlots).
     -- Runtime-only, Parun.Types.Filter.HeldByPlayer's posture.

@@ -1415,5 +1415,5 @@ zoneScopeNames :: (Monoid r) => Asking r -> ZoneScope.ZoneScope -> r
 zoneScopeNames asking x = case x of
   ZoneScope.Scoped _playerScope -> mempty
   ZoneScope.InSlot slotName -> slotNames asking slotName
-  ZoneScope.ControllerOfBound slotName -> slotNames asking slotName
+  ZoneScope.ControllerOfBound slotName blocker -> slotNames asking slotName <> foldMap (slotNames asking) blocker
   ZoneScope.BoundPlayer _playerId -> mempty

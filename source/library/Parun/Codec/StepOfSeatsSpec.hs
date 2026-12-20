@@ -7,6 +7,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.StepOfSeats as StepOfSeats
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
@@ -21,8 +22,20 @@ spec s = Spec.describe s "Parun.Codec.StepOfSeats" $ do
       StepOfSeats.codec
       ( StepOfSeats.MkStepOfSeats
           { StepOfSeats.step = Phase.Ending EndingStep.EndStep,
-            StepOfSeats.seats = Set.fromList [PlayerId.MkPlayerId 2, PlayerId.MkPlayerId 0]
+            StepOfSeats.seats = Set.fromList [PlayerId.MkPlayerId 2, PlayerId.MkPlayerId 0],
+            StepOfSeats.endsAfter = Nothing
           }
       )
       " {\"step\":{\"type\":\"Ending\",\"value\":\"EndStep\"},\"seats\":[0,2]} "
+  Spec.it s "MkStepOfSeats ending a later turn's step" $
+    Common.assertCodec
+      s
+      StepOfSeats.codec
+      ( StepOfSeats.MkStepOfSeats
+          { StepOfSeats.step = Phase.Beginning BeginningStep.Upkeep,
+            StepOfSeats.seats = Set.singleton (PlayerId.MkPlayerId 1),
+            StepOfSeats.endsAfter = Just 3
+          }
+      )
+      " {\"step\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"},\"seats\":[1],\"endsAfter\":3} "
   Spec.it s "has a schema" $ Common.assertHasSchema s StepOfSeats.codec

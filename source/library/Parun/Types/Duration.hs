@@ -31,7 +31,8 @@ data Duration
   | -- | CR 611.2a: "until the beginning of your next upkeep" (Grinning Totem),
     -- "until its controller's next untap step" (Orcish Farmer), "until the next
     -- end step" (Niko, Light of Hope): ends as that step of a named player's turn
-    -- next begins. Parun.Engine.Expiry.arm reads the seats.
+    -- next begins, or, "until the end of your next upkeep" (Halfdane), as it next
+    -- ends (CR 500.5). Parun.Engine.Expiry.arm reads the seats.
     UntilNextStepOf NextStepOf.NextStepOf
   | -- | CR 611.2a: "until the end of your next turn" (Soulfire Eruption), which
     -- ends a whole turn later than the arm above: as that turn ENDS, in its

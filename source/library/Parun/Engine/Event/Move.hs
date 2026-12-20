@@ -178,7 +178,9 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
       Monad.when (staysAsDoubleFaced && fmap Object.zone (Game.lookupObject oid gs) == Just Zone.Stack) (Core.changeZone settle oid Zone.Graveyard)
       pure Seq.empty
     else do
-      entered <- Core.changeZoneAttaching settle asOf batch oid requestedDest position seed (EntryRiders.tapped riders) (EntryRiders.counters riders) under2 shown facing flipped (EntryRiders.exiledFaceDown riders) CarryOver.NotCarried False (fmap ((,) source) (EntryRiders.characteristics riders))
+      -- CR 110.2a: under its owner's control, but still put there by the
+      -- player the effect instructed (Holder.Putter).
+      entered <- Core.puttingBy (if under2 == under then Nothing else under) (Core.changeZoneAttaching settle asOf batch oid requestedDest position seed (EntryRiders.tapped riders) (EntryRiders.counters riders) under2 shown facing flipped (EntryRiders.exiledFaceDown riders) CarryOver.NotCarried False (fmap ((,) source) (EntryRiders.characteristics riders)))
       Monad.forM_ noted $ \printingId ->
         State.modify' $ \g -> g {GameState.notedCards = foldr (\x -> Map.insert x printingId) (GameState.notedCards g) entered}
       pure entered

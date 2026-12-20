@@ -284,6 +284,10 @@ data View = MkView
     -- candidate, what Holder.Exiler reads, off Object.exiledBy. Nothing for
     -- anything not in exile.
     exiledBy :: Maybe PlayerId.PlayerId,
+    -- CR 110.2a: who is putting the candidate onto the battlefield, what
+    -- Holder.Putter reads, off Scratch.enteringPutters. Nothing outside the
+    -- candidate's own entry loop.
+    putter :: Maybe PlayerId.PlayerId,
     -- CR 115.1: what the candidate TARGETS, for a spell or ability on the stack
     -- -- the recipients CR 601.2c (602.2b, 603.3d) chose, read live off the
     -- object's target-slot bindings by Parun.Engine.Projection.View.targetsOfStackObject
@@ -1162,10 +1166,13 @@ dealtByView ev =
 -- CR 115.1 / 603.10: `view`, a damage event's source, aiming at what it aimed
 -- at as it dealt the damage (DamageEvent.dealtByTargets), each target seen as
 -- `viewOf` answers -- so TargetsOnlyOne reads a spell that has since left the
--- stack, and a target the damage killed.
+-- stack, and a target the damage killed. Only a source dealing from the stack
+-- is the spell whose targets those are: a permanent an ability or a fight
+-- spell made deal the damage aims at nothing (CR 115.1). A fence: no card's
+-- source filter asks a permanent's targets.
 withDealtTargets :: (Recipient.Recipient -> Maybe View) -> DamageEvent.DamageEvent -> View -> View
 withDealtTargets viewOf ev view =
-  let bySlot = DamageEvent.dealtByTargets ev
+  let bySlot = if DamageEvent.dealtFromZone ev == Just Zone.Stack then DamageEvent.dealtByTargets ev else Map.empty
       aimed = Set.unions (Map.elems bySlot)
    in view
         { targets = aimed,
@@ -1179,10 +1186,11 @@ withDealtTargets viewOf ev view =
           targetCount = sum (fmap Natural.Extra.length (Map.elems bySlot))
         }
 
--- CR 115.1: `context` framed so IsTarget asks whether a candidate was a target
--- of a damage event's source as it dealt the damage -- Imodane, the
--- Pyrohammer's "deals damage to that creature". Every object it aimed at, under
--- Binding.announcedTargets.
+-- CR 115.1 / 609.1: `context` framed so IsTarget asks whether a candidate was
+-- a target of the spell or ability whose effect dealt a damage event, as it
+-- dealt it -- Imodane, the Pyrohammer's "deals damage to that creature",
+-- Silhouette's "a spell or ability that targets that creature". Every object
+-- it aimed at, under Binding.announcedTargets.
 dealtTargetsContext :: DamageEvent.DamageEvent -> Context -> Context
 dealtTargetsContext ev context =
   let aimed = Set.fromList (Maybe.mapMaybe Recipient.objectOf (Set.toList (Set.unions (Map.elems (DamageEvent.dealtByTargets ev)))))
@@ -1231,6 +1239,7 @@ nobodyView =
       landPlayedBy = Nothing,
       protector = Nothing,
       exiledBy = Nothing,
+      putter = Nothing,
       -- CR 115.1: a player is never on the stack, so targets nothing.
       targets = Set.empty,
       targetViews = Map.empty,
@@ -2638,6 +2647,7 @@ heldBy holder view = case holder of
   Holder.PlayedBy -> Foldable.asum [landPlayedBy view, castBy view]
   Holder.Protector -> protector view
   Holder.Exiler -> exiledBy view
+  Holder.Putter -> putter view
 
 -- CR 105.2 / 202.3 / 205.3i / 205.3m / 709.4a: Filter.Shares' reading of each pair, as
 -- the test of a candidate against the anchored object's values, or against each member's
@@ -2689,6 +2699,7 @@ sharesAnchored trait anchor =
         Anchor.Bound (Just Holder.PlayedBy) _ -> Nothing
         Anchor.Bound (Just Holder.Protector) _ -> Nothing
         Anchor.Bound (Just Holder.Exiler) _ -> Nothing
+        Anchor.Bound (Just Holder.Putter) _ -> Nothing
         Anchor.Bound Nothing slot -> case trait of
           -- A slot naming nothing leaves the bound side empty.
           Trait.Name -> Just (\context view -> meets (names view) (Map.findWithDefault Set.empty slot (slotNames context)))

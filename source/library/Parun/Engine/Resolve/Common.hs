@@ -4119,6 +4119,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.ChoosePlayer {} -> False
         Effect.ChooseGroup {} -> False
         Effect.ChoosePlayerAtRandom {} -> False
+        Effect.ChooseCastSpell {} -> False
         -- CR 609.7a's pool, the arm's own ask.
         Effect.ChooseDamageSource choice -> null (damageSourceCandidates context gs (ChooseDamageSource.filter choice))
         -- The ask askingObjects makes of the same choice, so "choose a creature"
@@ -5032,84 +5033,88 @@ distinctlyAssigned =
 -- put onto the battlefield enters with (CR 122.6). `under` is Search.under's
 -- player, the searcher where the card names none (CR 110.2a).
 putFound :: Settle.Settle -> ObjectId.ObjectId -> GameState.GameState -> PlayerId.PlayerId -> PlayerId.PlayerId -> Maybe Recipient.Recipient -> SearchDestination.SearchDestination -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
-putFound settle resolving asOf searcher under subject destination counters cardId = case destination of
-  -- Nature's Lore's "put that card onto the battlefield", and Evolving Wilds'
-  -- "put it onto the battlefield tapped": CR 110.5b's default, or the card's
-  -- own rider, is the one difference between the two arms. Yavimaya Dryad's
-  -- find enters under its target player (Search.under); the scenario
-  -- yavimaya-dryad-puts-its-forest-under-the-target-opponent is the proof. The
-  -- untapped arm's `under` is a fence: Parun.EffectLintSpec keeps it the
-  -- searcher.
-  SearchDestination.Battlefield -> putOntoBattlefield settle asOf under TapState.Untapped counters cardId
-  SearchDestination.BattlefieldTapped -> putOntoBattlefield settle asOf under TapState.Tapped counters cardId
-  -- The reveal comes FIRST, in the card's own order, and CR 701.20b makes that an
-  -- order rather than decoration: revealing does not move the card. The two lines
-  -- do not commute -- swapped, CR 400.7 has already ceased `cardId` and the
-  -- reveal shows nothing.
-  SearchDestination.RevealThenHand -> do
-    Event.revealResolving resolving searcher cardId
-    Foldable.toList <$> Event.changeZoneInBatchReturning settle asOf cardId Zone.Hand
-  -- Hoarding Dragon's "exile it": the move alone, with NO Event.reveal ahead of
-  -- it (CR 701.23e). Which card this instruction exiled is CR 607.2a's link,
-  -- filed by recordExiledWith off the effect that ran rather than here.
-  SearchDestination.Exile -> Foldable.toList <$> Event.changeZoneInBatchReturning settle asOf cardId Zone.Exile
-  -- Auratouched Mage's "put that Aura card onto the battlefield attached to it",
-  -- and Sovereigns of Lost Alara's "put it onto the battlefield attached to that
-  -- creature", and Curse of Misfortunes' "attached to that player". WHICH
-  -- object or player "it" is, is Search.subject, resolved by the arm that ran
-  -- the search -- the same value its filter asked CR 701.3a about, so the offer
-  -- and the move cannot name different hosts. A subject naming nothing is
-  -- attachFound's undefined host.
-  SearchDestination.BattlefieldAttached -> attachFound settle asOf searcher subject counters cardId
-  -- The arm above with the card's second sentence added: "If this creature is
-  -- still on the battlefield ... Otherwise, reveal the Aura card and put it into
-  -- your hand."
-  --
-  -- The OUTER branch is that printed "If ... Otherwise", asked of the SUBJECT's
-  -- liveness rather than of attachmentFor's Nothing. The two are different
-  -- questions and the rules give them opposite answers: an Aura a LIVE host
-  -- cannot legally hold stays in the library (CR 303.4i), while an Aura whose
-  -- host has gone is revealed and put into its owner's hand (CR 608.2h; CR 113.7a
-  -- is what keeps the ability resolving at all with its source gone). Branching
-  -- on Nothing alone would send the first of those to the hand.
-  --
-  -- The ORDER of those two questions is a REGRESSION FENCE rather than a proven
-  -- behaviour: rule 303.4i's Nothing is unreachable for the one card that reaches
-  -- this arm, whose filter names Filter.CanAttachToSubject, so both readings
-  -- produce the same board and swapping them reddens nothing. A card whose search
-  -- filter did NOT ask rule 701.3a would be its observer.
-  --
-  -- A player host is never on the battlefield, so it takes the hand branch.
-  SearchDestination.BattlefieldAttachedOrHand -> do
-    gs <- State.get
-    if maybe False (\host -> Set.member host (GameState.battlefield gs)) (Recipient.objectOf =<< subject)
-      then attachFound settle asOf searcher subject counters cardId
-      else do
-        -- CR 701.20b makes the order matter, for RevealThenHand's reason above:
-        -- swapped, CR 400.7 has already ceased `cardId` and the reveal shows
-        -- nothing. The reveal is the CARD's own instruction (CR 701.23e), which
-        -- is why it is written here rather than in the searching rule.
-        Event.revealResolving resolving searcher cardId
-        Foldable.toList <$> Event.changeZoneInBatchReturning settle asOf cardId Zone.Hand
-  -- Grim Reminder's "reveal it": CR 701.20b leaves the card in the library, so the
-  -- object found is the object a later clause names.
-  SearchDestination.Reveal -> do
-    Event.revealResolving resolving searcher cardId
-    pure [cardId]
-  -- Doomsday's: the same, with no reveal (CR 701.23e).
-  SearchDestination.Stay -> pure [cardId]
-  -- Mystical Tutor's "reveal it": the card stays in the library through the
-  -- Search arm's shuffle, which leaves it out, until the move to the top after it.
-  SearchDestination.RevealThenTop -> do
-    Event.revealResolving resolving searcher cardId
-    pure [cardId]
-  -- Cruel Tutor's: the same, with no reveal (CR 701.23e). The scenario
-  -- visibility/cr-701-23e-private-look-cruel-tutor-puts-its-find-on-top-unrevealed
-  -- is the proof.
-  SearchDestination.Top {} -> pure [cardId]
-  -- Rhystic Tutor's "put that card into your hand": the move alone, with no
-  -- reveal, CR 701.23e.
-  SearchDestination.Hand -> Foldable.toList <$> Event.changeZoneInBatchReturning settle asOf cardId Zone.Hand
+putFound settle resolving asOf searcher under subject destination counters cardId =
+  -- CR 110.2a: the searcher puts the find there, whoever it enters under
+  -- (Holder.Putter).
+  let putting = Event.puttingBy (if under == searcher then Nothing else Just searcher)
+   in case destination of
+        -- Nature's Lore's "put that card onto the battlefield", and Evolving Wilds'
+        -- "put it onto the battlefield tapped": CR 110.5b's default, or the card's
+        -- own rider, is the one difference between the two arms. Yavimaya Dryad's
+        -- find enters under its target player (Search.under); the scenario
+        -- yavimaya-dryad-puts-its-forest-under-the-target-opponent is the proof. The
+        -- untapped arm's `under` is a fence: Parun.EffectLintSpec keeps it the
+        -- searcher.
+        SearchDestination.Battlefield -> putting (putOntoBattlefield settle asOf under TapState.Untapped counters cardId)
+        SearchDestination.BattlefieldTapped -> putting (putOntoBattlefield settle asOf under TapState.Tapped counters cardId)
+        -- The reveal comes FIRST, in the card's own order, and CR 701.20b makes that an
+        -- order rather than decoration: revealing does not move the card. The two lines
+        -- do not commute -- swapped, CR 400.7 has already ceased `cardId` and the
+        -- reveal shows nothing.
+        SearchDestination.RevealThenHand -> do
+          Event.revealResolving resolving searcher cardId
+          Foldable.toList <$> Event.changeZoneInBatchReturning settle asOf cardId Zone.Hand
+        -- Hoarding Dragon's "exile it": the move alone, with NO Event.reveal ahead of
+        -- it (CR 701.23e). Which card this instruction exiled is CR 607.2a's link,
+        -- filed by recordExiledWith off the effect that ran rather than here.
+        SearchDestination.Exile -> Foldable.toList <$> Event.changeZoneInBatchReturning settle asOf cardId Zone.Exile
+        -- Auratouched Mage's "put that Aura card onto the battlefield attached to it",
+        -- and Sovereigns of Lost Alara's "put it onto the battlefield attached to that
+        -- creature", and Curse of Misfortunes' "attached to that player". WHICH
+        -- object or player "it" is, is Search.subject, resolved by the arm that ran
+        -- the search -- the same value its filter asked CR 701.3a about, so the offer
+        -- and the move cannot name different hosts. A subject naming nothing is
+        -- attachFound's undefined host.
+        SearchDestination.BattlefieldAttached -> attachFound settle asOf searcher subject counters cardId
+        -- The arm above with the card's second sentence added: "If this creature is
+        -- still on the battlefield ... Otherwise, reveal the Aura card and put it into
+        -- your hand."
+        --
+        -- The OUTER branch is that printed "If ... Otherwise", asked of the SUBJECT's
+        -- liveness rather than of attachmentFor's Nothing. The two are different
+        -- questions and the rules give them opposite answers: an Aura a LIVE host
+        -- cannot legally hold stays in the library (CR 303.4i), while an Aura whose
+        -- host has gone is revealed and put into its owner's hand (CR 608.2h; CR 113.7a
+        -- is what keeps the ability resolving at all with its source gone). Branching
+        -- on Nothing alone would send the first of those to the hand.
+        --
+        -- The ORDER of those two questions is a REGRESSION FENCE rather than a proven
+        -- behaviour: rule 303.4i's Nothing is unreachable for the one card that reaches
+        -- this arm, whose filter names Filter.CanAttachToSubject, so both readings
+        -- produce the same board and swapping them reddens nothing. A card whose search
+        -- filter did NOT ask rule 701.3a would be its observer.
+        --
+        -- A player host is never on the battlefield, so it takes the hand branch.
+        SearchDestination.BattlefieldAttachedOrHand -> do
+          gs <- State.get
+          if maybe False (\host -> Set.member host (GameState.battlefield gs)) (Recipient.objectOf =<< subject)
+            then attachFound settle asOf searcher subject counters cardId
+            else do
+              -- CR 701.20b makes the order matter, for RevealThenHand's reason above:
+              -- swapped, CR 400.7 has already ceased `cardId` and the reveal shows
+              -- nothing. The reveal is the CARD's own instruction (CR 701.23e), which
+              -- is why it is written here rather than in the searching rule.
+              Event.revealResolving resolving searcher cardId
+              Foldable.toList <$> Event.changeZoneInBatchReturning settle asOf cardId Zone.Hand
+        -- Grim Reminder's "reveal it": CR 701.20b leaves the card in the library, so the
+        -- object found is the object a later clause names.
+        SearchDestination.Reveal -> do
+          Event.revealResolving resolving searcher cardId
+          pure [cardId]
+        -- Doomsday's: the same, with no reveal (CR 701.23e).
+        SearchDestination.Stay -> pure [cardId]
+        -- Mystical Tutor's "reveal it": the card stays in the library through the
+        -- Search arm's shuffle, which leaves it out, until the move to the top after it.
+        SearchDestination.RevealThenTop -> do
+          Event.revealResolving resolving searcher cardId
+          pure [cardId]
+        -- Cruel Tutor's: the same, with no reveal (CR 701.23e). The scenario
+        -- visibility/cr-701-23e-private-look-cruel-tutor-puts-its-find-on-top-unrevealed
+        -- is the proof.
+        SearchDestination.Top {} -> pure [cardId]
+        -- Rhystic Tutor's "put that card into your hand": the move alone, with no
+        -- reveal, CR 701.23e.
+        SearchDestination.Hand -> Foldable.toList <$> Event.changeZoneInBatchReturning settle asOf cardId Zone.Hand
 
 -- CR 303.4's entry-attached move, shared by putFound's two attaching arms so the
 -- sentence they have in common is written once.
