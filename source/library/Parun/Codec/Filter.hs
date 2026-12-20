@@ -192,7 +192,7 @@ codec keywordCodec =
       Arm.payload "LeftLibraryThisTurn" LibraryDeparture.codec Filter.LeftLibraryThisTurn (\x -> case x of Filter.LeftLibraryThisTurn y -> Just y; _ -> Nothing),
       Arm.payload "CrewedThisTurn" Actor.codec Filter.CrewedThisTurn (\x -> case x of Filter.CrewedThisTurn y -> Just y; _ -> Nothing),
       Arm.nullary "ConvokedSourceThisTurn" Filter.ConvokedSourceThisTurn,
-      Arm.nullary "SaddledSourceThisTurn" Filter.SaddledSourceThisTurn,
+      Arm.optionalPayload "TappedToPaySourceThisTurn" KeywordFamily.codec Filter.TappedToPaySourceThisTurn (\x -> case x of Filter.TappedToPaySourceThisTurn y -> Just y; _ -> Nothing),
       Arm.payload "CantPayKeywordCost" KeywordCostPart.codec Filter.CantPayKeywordCost (\x -> case x of Filter.CantPayKeywordCost y -> Just y; _ -> Nothing),
       Arm.optionalPayload "DealtDamageThisTurn" (dealtDamageThisTurn keywordCodec) (maybe (Filter.DealtDamageThisTurn Nothing Nothing False 1) (\(k, b, e, n) -> Filter.DealtDamageThisTurn k b e n)) (\x -> case x of Filter.DealtDamageThisTurn Nothing Nothing False 1 -> Just Nothing; Filter.DealtDamageThisTurn k b e n -> Just (Just (k, b, e, n)); _ -> Nothing),
       Arm.nullary "LostLifeThisTurn" Filter.LostLifeThisTurn,
@@ -483,7 +483,7 @@ tagOf x = case x of
   Filter.LeftLibraryThisTurn {} -> "LeftLibraryThisTurn"
   Filter.CrewedThisTurn {} -> "CrewedThisTurn"
   Filter.ConvokedSourceThisTurn {} -> "ConvokedSourceThisTurn"
-  Filter.SaddledSourceThisTurn {} -> "SaddledSourceThisTurn"
+  Filter.TappedToPaySourceThisTurn {} -> "TappedToPaySourceThisTurn"
   Filter.CantPayKeywordCost {} -> "CantPayKeywordCost"
   Filter.DealtDamageThisTurn {} -> "DealtDamageThisTurn"
   Filter.LostLifeThisTurn {} -> "LostLifeThisTurn"

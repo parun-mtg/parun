@@ -398,7 +398,7 @@ filterNames asking criterion = case criterion of
   Filter.CantPayKeywordCost _ -> contextNames asking
   Filter.CrewedThisTurn crewer -> keyed asking <> history asking HistoryRead.Crews <> actorNames asking crewer
   Filter.ConvokedSourceThisTurn -> keyed asking <> history asking HistoryRead.Convokes <> history asking HistoryRead.Moves
-  Filter.SaddledSourceThisTurn -> keyed asking <> history asking HistoryRead.Saddles
+  Filter.TappedToPaySourceThisTurn _ -> keyed asking <> history asking HistoryRead.TapsToPay
   Filter.DealtDamageThisTurn _ nested _ _ -> keyed asking <> history asking HistoryRead.Damage <> foldMap (filterNames asking) nested
   Filter.ActivatedThisTurn -> keyed asking <> history asking HistoryRead.Activations
   Filter.ActedThisTurn action -> keyed asking <> history asking (HistoryRead.PermanentActs action)

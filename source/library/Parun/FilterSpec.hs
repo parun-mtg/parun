@@ -4,6 +4,7 @@
 -- Covers Parun.Types.Filter, Parun.Types.PlayerRelation, Parun.Engine.Filter.
 module Parun.FilterSpec where
 
+import qualified Data.Bifunctor as Bifunctor
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -171,7 +172,7 @@ blackCreature =
       Filter.discardedThisTurn = False,
       Filter.crewedThisTurn = Set.empty,
       Filter.convokedThisTurn = Set.empty,
-      Filter.saddledThisTurn = Set.empty,
+      Filter.tappedToPayThisTurn = Set.empty,
       Filter.countersMovedThisTurn = Map.empty,
       Filter.dealtDamageTo = Set.empty,
       Filter.dealtDamageEarlier = Set.empty,
@@ -299,7 +300,7 @@ devoidBigCreature =
       Filter.discardedThisTurn = False,
       Filter.crewedThisTurn = Set.empty,
       Filter.convokedThisTurn = Set.empty,
-      Filter.saddledThisTurn = Set.empty,
+      Filter.tappedToPayThisTurn = Set.empty,
       Filter.countersMovedThisTurn = Map.empty,
       Filter.dealtDamageTo = Set.empty,
       Filter.dealtDamageEarlier = Set.empty,
@@ -2162,28 +2163,40 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "a player candidate is vacuously false" $ do
       Spec.assertBool s (not (Filter.matches (asked 21) aPlayer Filter.Type.ConvokedSourceThisTurn)) "player"
 
-  -- CR 702.171c, the CrewedThisTurn group's shape: Mount 31 is the source
-  -- and Mount 32 the one the candidate saddled instead. The last case is the
-  -- separation from crew, in both directions.
-  Spec.describe s "SaddledSourceThisTurn" $ do
-    let saddledBy ns = blackCreature {Filter.saddledThisTurn = Set.fromList (fmap ObjectId.MkObjectId ns)}
+  -- CR 602.2b / 702.171c, the CrewedThisTurn group's shape: source 31 is the
+  -- source and 32 the one the candidate paid for instead. The keyword cases
+  -- are the saddle narrowing, and the last case the separation from crew, in
+  -- both directions.
+  Spec.describe s "TappedToPaySourceThisTurn" $ do
+    let paidFor ps = blackCreature {Filter.tappedToPayThisTurn = Set.fromList (fmap (Bifunctor.first ObjectId.MkObjectId) ps)}
+        saddle = Just KeywordFamily.Saddle
+        anyAbility = Filter.Type.TappedToPaySourceThisTurn Nothing
+        saddled = Filter.Type.TappedToPaySourceThisTurn saddle
         asked n = self {Filter.source = Just (ObjectId.MkObjectId n)}
 
-    Spec.it s "matches a creature that saddled the source this turn" $ do
-      Spec.assertBool s (Filter.matches (asked 31) (saddledBy [31]) Filter.Type.SaddledSourceThisTurn) "saddled it"
+    Spec.it s "matches a creature tapped to pay for the source's ability this turn" $ do
+      Spec.assertBool s (Filter.matches (asked 31) (paidFor [(31, Nothing)]) anyAbility) "paid for it"
 
-    Spec.it s "does not match a creature that saddled another Mount" $ do
-      Spec.assertBool s (not (Filter.matches (asked 31) (saddledBy [32]) Filter.Type.SaddledSourceThisTurn)) "saddled something else"
+    Spec.it s "any ability includes a keyword's" $ do
+      Spec.assertBool s (Filter.matches (asked 31) (paidFor [(31, saddle)]) anyAbility) "saddled it"
+
+    Spec.it s "a keyword admits only that keyword's cost" $ do
+      Spec.assertBool s (Filter.matches (asked 31) (paidFor [(31, saddle)]) saddled) "saddled it"
+      Spec.assertBool s (not (Filter.matches (asked 31) (paidFor [(31, Nothing)]) saddled)) "paid for another ability"
+
+    Spec.it s "does not match a creature that paid for another source" $ do
+      Spec.assertBool s (not (Filter.matches (asked 31) (paidFor [(32, Nothing), (32, saddle)]) anyAbility)) "paid for something else"
+      Spec.assertBool s (not (Filter.matches (asked 31) (paidFor [(32, saddle)]) saddled)) "saddled something else"
 
     Spec.it s "is vacuously false where the context has no source" $ do
-      Spec.assertBool s (not (Filter.matches self (saddledBy [31]) Filter.Type.SaddledSourceThisTurn)) "no source"
+      Spec.assertBool s (not (Filter.matches self (paidFor [(31, saddle)]) anyAbility)) "no source"
 
     Spec.it s "a player candidate is vacuously false" $ do
-      Spec.assertBool s (not (Filter.matches (asked 31) aPlayer Filter.Type.SaddledSourceThisTurn)) "player"
+      Spec.assertBool s (not (Filter.matches (asked 31) aPlayer anyAbility)) "player"
 
     Spec.it s "saddling is not crewing, nor crewing saddling" $ do
-      Spec.assertBool s (not (Filter.matches (asked 31) (saddledBy [31]) (Filter.Type.CrewedThisTurn Actor.Candidate))) "a saddler did not crew it"
-      Spec.assertBool s (not (Filter.matches (asked 31) (blackCreature {Filter.crewedThisTurn = Set.singleton (ObjectId.MkObjectId 31)}) Filter.Type.SaddledSourceThisTurn)) "a crewer did not saddle it"
+      Spec.assertBool s (not (Filter.matches (asked 31) (paidFor [(31, saddle)]) (Filter.Type.CrewedThisTurn Actor.Candidate))) "a saddler did not crew it"
+      Spec.assertBool s (not (Filter.matches (asked 31) (blackCreature {Filter.crewedThisTurn = Set.singleton (ObjectId.MkObjectId 31)}) saddled)) "a crewer did not saddle it"
 
   Spec.describe s "DealtDamageThisTurn" $ do
     Spec.it s "matches a view whose history says so" $ do

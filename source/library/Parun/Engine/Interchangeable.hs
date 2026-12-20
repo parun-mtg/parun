@@ -99,7 +99,6 @@ import qualified Parun.Types.RepeatPicks as RepeatPicks
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
-import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.SlotName as SlotName
@@ -108,6 +107,7 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.StoredKind as StoredKind
+import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -175,7 +175,7 @@ data Lone = MkLone
     loneView :: Filter.Engine.View,
     loneBlockPartners :: [(AttackWindow.AttackWindow, BlockRole.BlockRole, ObjectSnapshot.ObjectSnapshot)],
     loneDealtAmounts :: [Natural.Natural],
-    loneActedOnBy :: (Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId),
+    loneActedOnBy :: (Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set (ObjectId.ObjectId, Maybe KeywordFamily.KeywordFamily)),
     loneBeforeRecord :: Maybe LastKnown.LastKnown,
     loneBeforeNamed :: Bool,
     -- | namedByRelation, namedByAnother or namedByStored.
@@ -293,7 +293,7 @@ alike gs x y =
               (Filter.Engine.arrivalSinceOwnLastTurn view, Filter.Engine.arrivalThisCombat view),
               Filter.Engine.crewedThisTurn view,
               Filter.Engine.convokedThisTurn view,
-              Filter.Engine.saddledThisTurn view,
+              Filter.Engine.tappedToPayThisTurn view,
               Filter.Engine.countersMovedThisTurn view,
               Filter.Engine.dealtDamageTo view,
               Filter.Engine.dealtDamageEarlier view
@@ -326,15 +326,16 @@ alike gs x y =
 -- CR 608.2i from the other end: which objects the turn's log, or an earlier
 -- turn's (Game.damageBeforeThisTurn), says dealt this one damage (CR
 -- 120.1), crewed it (CR 702.122c), convoked it or the spell it was (CR
--- 702.51c, 400.7d), and saddled it (CR 702.171c). Each is a relation atom's
+-- 702.51c, 400.7d), and was tapped to pay for its abilities (CR 602.2b,
+-- 702.171c). Each is a relation atom's
 -- answer read off ANOTHER object's view with this one as the source --
 -- DealtDamageTo's Source party, CrewedThisTurn,
--- ConvokedSourceThisTurn, SaddledSourceThisTurn -- so two candidates whose own
+-- ConvokedSourceThisTurn, TappedToPaySourceThisTurn -- so two candidates whose own
 -- views agree are still different options when these differ. Compared rather
 -- than searched, so two objects the same creature damaged stay alike.
 -- Parun.ManaSourceSpec's "CR 120.1 Elves damaged by different Bears" case
 -- proves the damage arm, both ways; the other three are regression fences.
-actedOnBy :: ObjectId.ObjectId -> GameState.GameState -> (Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId)
+actedOnBy :: ObjectId.ObjectId -> GameState.GameState -> (Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set (ObjectId.ObjectId, Maybe KeywordFamily.KeywordFamily))
 actedOnBy oid gs =
   let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
       damagers =
@@ -354,14 +355,14 @@ actedOnBy oid gs =
               pure (Crewing.crewedBy crewed)
           )
       convokers = Count.convokersOf oid events
-      saddlers =
-        Set.unions
+      payers =
+        Set.fromList
           ( do
-              GameEvent.Saddled saddled <- events
-              Monad.guard (Saddling.mount saddled == oid)
-              pure (Saddling.saddledBy saddled)
+              GameEvent.TappedToPay paid <- events
+              Monad.guard (TappedToPay.source paid == oid)
+              pure (TappedToPay.permanent paid, TappedToPay.keyword paid)
           )
-   in (damagers, crewers, convokers, saddlers)
+   in (damagers, crewers, convokers, payers)
 
 -- | One candidate per interchangeability class, keeping the FIRST of each in the
 -- order it was offered. Deterministic, because Parun.Engine.Replay.defaultAnswer

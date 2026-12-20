@@ -77,8 +77,6 @@ data HistoryRead
   | -- | Acts of this kind a permanent performed (CR 603.2),
     -- Parun.Types.PermanentAction.
     PermanentActs PermanentAction.PermanentAction
-  | -- | Mounts saddled, and creatures saddling them (CR 702.171a).
-    Saddles
   | -- | Steps and phases that began (CR 500.1).
     StepBegins
   | -- | Objects and players that became targets (CR 601.2c).
@@ -87,6 +85,8 @@ data HistoryRead
     Taps
   | -- | Permanents tapped for mana (CR 106.12a).
     TapsForMana
+  | -- | Permanents tapped to pay a cost, and what for (CR 601.2h).
+    TapsToPay
   | -- | Abilities that triggered (CR 603.2).
     Triggers
   deriving (Eq, Ord, Show)

@@ -543,8 +543,9 @@ data GameEvent
     -- transitioned. Carries who tapped it (Hylda of the Icy Crown's "whenever
     -- you tap"); TappedToPay below is the one cause a card asks about.
     BecameTapped BecameTapped.BecameTapped
-  | -- | CR 601.2h / 701.26a: this permanent became tapped to pay a keyword
-    -- ability's cost, recorded by Parun.Engine.Cast beside its BecameTapped.
+  | -- | CR 601.2h / 602.2b / 701.26a: this permanent became tapped to pay a
+    -- keyword ability's cost or an activated ability's, recorded beside its
+    -- BecameTapped by Parun.Engine.Cast and Parun.Engine.Activate.
     TappedToPay TappedToPay.TappedToPay
   | -- | CR 701.26b: this permanent BECAME UNTAPPED. Appended by
     -- Parun.Engine.Event.Propose.untap and by CR 502.3's batch in

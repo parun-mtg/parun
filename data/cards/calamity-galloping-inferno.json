@@ -167,7 +167,8 @@
                                   }
                                 },
                                 {
-                                  "type": "SaddledSourceThisTurn"
+                                  "type": "TappedToPaySourceThisTurn",
+                                  "value": "Saddle"
                                 }
                               ]
                             }
@@ -223,7 +224,8 @@
                                   }
                                 },
                                 {
-                                  "type": "SaddledSourceThisTurn"
+                                  "type": "TappedToPaySourceThisTurn",
+                                  "value": "Saddle"
                                 }
                               ]
                             }
