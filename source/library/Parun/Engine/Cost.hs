@@ -324,12 +324,10 @@ fixedXUnlessPaid face cost
 -- (CR 202.3e) and is fixed at 0 (CR 107.3b, fixedXUnlessPaid's), as the rulings
 -- of Hama, the Bloodbender (2025-10-02) and Nashi, Moon Sage's Scion
 -- (2022-02-18) force: "the only legal choice for X is 0". An X the face's text
--- defines counts (CR 107.3c), so life pays it once per {X} as the cast binds
--- it: the scenario
+-- defines counts (CR 107.3c), so each payment carries it once per {X} as the
+-- cast binds it: the scenarios
 -- spoils-of-war-from-bolas-s-citadel-pays-life-equal-to-its-defined-mana-value
--- proves it.
---
--- Not implemented: a waterbend counting a defined X (#13718).
+-- and spoils-of-war-exiled-by-hama-waterbends-its-defined-mana-value prove it.
 permissionCost :: PermissionCost.PermissionCost -> Face.Face card -> Cost.Cost Keyword.Type.Keyword
 permissionCost alternative face = paidInstead alternative face Cost.MkCost {Cost.mana = Nothing, Cost.components = Face.additionalCosts face}
 
@@ -341,14 +339,14 @@ paidInstead alternative face cost =
   let manaValue = Integer.toNaturalSaturating (maybe 0 Quantity.manaCostValue (Face.manaCost face))
       defined :: Int
       defined = if Maybe.isJust (Face.definedX face) then maybe 0 (Integer.toIntSaturating . Quantity.variablesOf) (Face.manaCost face) else 0
-      generic = ManaCost.MkManaCost (Monad.guard (manaValue > 0) *> [ManaSymbol.Generic manaValue])
+      generic = ManaCost.MkManaCost ((Monad.guard (manaValue > 0) *> [ManaSymbol.Generic manaValue]) <> replicate defined ManaSymbol.Variable)
    in fixedXUnlessPaid face $ case alternative of
         PermissionCost.InsteadOfManaCost mana -> cost {Cost.mana = Just mana}
         PermissionCost.PayManaValue ManaValuePayment.GenericMana -> cost {Cost.mana = Just generic}
         PermissionCost.PayManaValue ManaValuePayment.Waterbend ->
           Cost.MkCost
             { Cost.mana = Just generic,
-              Cost.components = CostComponent.WaterbendInstead manaValue : Cost.components cost
+              Cost.components = CostComponent.WaterbendInstead (CostAmount.Fixed manaValue : replicate defined (CostAmount.Announced Binding.variableX)) : Cost.components cost
             }
         PermissionCost.PayManaValue ManaValuePayment.Life ->
           Cost.MkCost
@@ -2141,7 +2139,8 @@ statedOffers components symbol =
           )
           + sum
             ( do
-                CostComponent.WaterbendInstead n <- components
+                CostComponent.WaterbendInstead amounts <- components
+                CostAmount.Fixed n <- amounts
                 pure n
             )
       waterbent = case symbol of

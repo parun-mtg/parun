@@ -117,7 +117,7 @@ codec keywordCodec =
       Arm.payload "ChooseOpponent" Gift.codec CostComponent.ChooseOpponent (\x -> case x of CostComponent.ChooseOpponent y -> Just y; _ -> Nothing),
       Arm.payload "ChooseQuality" (chosenQuality keywordCodec) CostComponent.ChooseQuality (\x -> case x of CostComponent.ChooseQuality y -> Just y; _ -> Nothing),
       Arm.payload "Waterbend" CostAmount.codec CostComponent.Waterbend (\x -> case x of CostComponent.Waterbend y -> Just y; _ -> Nothing),
-      Arm.payload "WaterbendInstead" Common.natural CostComponent.WaterbendInstead (\x -> case x of CostComponent.WaterbendInstead y -> Just y; _ -> Nothing),
+      Arm.payload "WaterbendInstead" (Common.list CostAmount.codec) CostComponent.WaterbendInstead (\x -> case x of CostComponent.WaterbendInstead y -> Just y; _ -> Nothing),
       Arm.payload "TapInsteadOfMana" (Filter.codec keywordCodec) CostComponent.TapInsteadOfMana (\x -> case x of CostComponent.TapInsteadOfMana y -> Just y; _ -> Nothing),
       Arm.payload "VariableAtLeast" Common.natural CostComponent.VariableAtLeast (\x -> case x of CostComponent.VariableAtLeast y -> Just y; _ -> Nothing),
       Arm.payload "PayManaCostOf" (ManaCostSource.codec keywordCodec) CostComponent.PayManaCostOf (\x -> case x of CostComponent.PayManaCostOf y -> Just y; _ -> Nothing)
