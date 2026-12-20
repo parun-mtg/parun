@@ -475,6 +475,8 @@ representatives pcs gs candidates =
 --   * Scratch.ambientAmounts is keyed by slot and valued at a number, and
 --     Bookkeeping.referenceNames and Bookkeeping.referenceCards are keyed by a
 --     Filter and valued at names and printings.
+--   * Scratch.putting names a player and no object (CR 110.2a), and is empty
+--     outside a door, as Scratch.enteringPutters is outside an entry loop.
 --   * The turn, phase, priority, result, daytime, signal, supply, printing,
 --     event-group, scan-cursor, subgame and die-roll fields describe the GAME
 --     rather than any object.
@@ -484,12 +486,12 @@ representatives pcs gs candidates =
 -- filterNames answers for it.
 --
 -- Scratch.enteringCounters, Scratch.copyExceptionCounters,
--- Scratch.enteringTogether, Scratch.arrivals, Scratch.enteredFrom,
--- Scratch.contested, GameState.detachedBindings and GameState.broughtIn are
--- listed below because each holds ObjectIds, and NOT because any board reaches
--- this with one of them non-empty: the first two are empty outside an entry
--- loop, the next three outside a CR 608.2f action or an arrival, the sixth
--- outside a state-based action check, and the last two are CR 730's subgame
+-- Scratch.enteringPutters, Scratch.enteringTogether, Scratch.arrivals,
+-- Scratch.enteredFrom, Scratch.contested, GameState.detachedBindings and
+-- GameState.broughtIn are listed below because each holds ObjectIds, and NOT
+-- because any board reaches this with one of them non-empty: the first three
+-- are empty outside an entry loop, the next three outside a CR 608.2f action or
+-- an arrival, the seventh outside a state-based action check, and the last two are CR 730's subgame
 -- bookkeeping. They are in the list rather than in the account above because
 -- requiring a field empty is the direction that cannot make a player's choice,
 -- so an unreachable row is the cheap side to be wrong on.
@@ -502,6 +504,7 @@ quiet gs =
   Seq.null (GameState.broughtIn gs)
     && Set.null (Scratch.enteringBeside (GameState.scratch gs))
     && Map.null (Scratch.enteringSubjects (GameState.scratch gs))
+    && Map.null (Scratch.enteringPutters (GameState.scratch gs))
     && Map.null (Scratch.enteringSpells (GameState.scratch gs))
     && Map.null (Scratch.enteredFrom (GameState.scratch gs))
     && Map.null (Scratch.enteringPending (GameState.scratch gs))
@@ -902,7 +905,7 @@ phasedOutNames row = case row of
 -- phasedOutNames' reason.
 returnWatchNames :: ReturnWatch.ReturnWatch -> Set.Set ObjectId.ObjectId
 returnWatchNames watch = case watch of
-  ReturnWatch.MkReturnWatch ending _zone link -> Set.insert (EntryLink.source link) (endingNames ending)
+  ReturnWatch.MkReturnWatch ending _zone link _putter -> Set.insert (EntryLink.source link) (endingNames ending)
 
 -- The objects an "until" ending names: CR 610.3's and CR 610.4's watched object, and
 -- nothing for a crowning or a planeswalk, whose values are a player and an

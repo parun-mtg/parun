@@ -507,12 +507,13 @@ riderPlayerRefs riders =
         Nothing -> []
    in instructed <> chooser
 
--- CR 110.2a's instructed player, the one reference whose control an entry is
--- under holds. An owner is none.
+-- CR 110.2a's named player, the one reference an entry's putter or control
+-- holds. An owner is none.
 entryControllerRefs :: EntryController.EntryController -> [PlayerRef.PlayerRef]
 entryControllerRefs under = case under of
   EntryController.Instructed who -> [who]
-  EntryController.Owner -> []
+  EntryController.EachOwner -> []
+  EntryController.Stated who -> Maybe.maybeToList who
 
 riderSlots :: EntryRiders.EntryRiders count ability -> Map.Map SlotName.SlotName SlotArity.SlotArity
 riderSlots riders =

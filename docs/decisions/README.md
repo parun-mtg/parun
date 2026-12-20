@@ -255,3 +255,4 @@ exist and on an entry the index misses.
 - [Which type Jeweled Amulet adds after a payment of several types](which-type-jeweled-amulet-adds-after-a-payment-of-several-types.md)
 - [Whether a cast permission judges a defined X at the spell's mana value](whether-a-cast-permission-judges-a-defined-x-at-the-spells-mana-value.md)
 - [Which range bounds a damage redirection's destination](which-range-bounds-a-damage-redirections-destination.md)
+- [The controller of an until move puts the object back](the-controller-of-an-until-move-puts-the-object-back.md)

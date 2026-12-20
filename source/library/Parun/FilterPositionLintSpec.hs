@@ -2390,6 +2390,24 @@ heldByMatchingOffends card =
   let (framed, elsewhere) = heldByMatchingCounts card
    in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedAtoms (Text.pack "HeldByMatching") card
 
+-- How many Holder.Putter atoms (Filter.HeldBy, Filter.HeldByMatching) this
+-- card asks in an EntryR's own `matching`, and how many elsewhere. Only the
+-- CR 614.1c entry loop records a putter (Scratch.enteringPutters), so the atom
+-- anywhere else answers False.
+putterCounts :: CardSpec.Surveyed -> (Int, Int)
+putterCounts card =
+  let atoms = putterAtoms . atomJson
+      matchingOf replacement = case replacement of
+        ReplacementEffect.EntryR (EntryR.MkEntryR matching _) -> atoms matching
+        _ -> 0
+      matched = sum (fmap matchingOf (CardSpec.surveyedReplacementEffects card))
+   in (matched, putterAtoms (CardSpec.surveyedEncoding card) - matched)
+
+putterAtoms :: Value.Value -> Int
+putterAtoms value =
+  decodedAtoms "HeldBy" (\atom -> case atom of Filter.Type.HeldBy Holder.Putter _ -> True; _ -> False) value
+    + decodedAtoms "HeldByMatching" (\atom -> case atom of Filter.Type.HeldByMatching Holder.Putter _ -> True; _ -> False) value
+
 -- How many atoms aimed at a quantity's object an encoding carries:
 -- Filter.IsEvaluated by tag, and Filter.Shares and Filter.IsAttachedTo at the
 -- Evaluated anchor.
@@ -4060,6 +4078,21 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted atom in a scry amount is an offence" (heldByMatchingCounts (CardSpec.survey counting)) (0, 1)
     Spec.assertBool s (heldByMatchingOffends (CardSpec.survey counting)) "and the lint says so"
     Spec.assertBool s (not (heldByMatchingOffends (CardSpec.survey slotted))) "a target slot is framed by its source"
+  -- Unprinted: Holder.Putter outside an entry replacement's own filter, where
+  -- no putter is recorded (putterCounts).
+  Spec.it s "CR 110.2a no card names a putter outside an entry replacement's own filter" $ do
+    let offenders = fmap fst (filter (any ((/= 0) . snd . putterCounts) . snd) pool)
+    Spec.assertEqWith s "the atom sits only in an EntryR's matching" (fmap (S.nameOf . Printing.card) offenders) []
+    assertAuthors s registry pool "each author's atoms are in an EntryR's matching" putterCounts [("Land Equilibrium", 1)]
+    -- The rejected side: the atom in a target slot, beside Land
+    -- Equilibrium's own.
+    piker <- S.printingOf s registry "Goblin Piker"
+    let slotted =
+          (S.combinedFace piker)
+            { Face.spell =
+                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just (Filter.Type.HeldBy Holder.Putter (ControllerRelation.Related PlayerRelation.You))))) Seq.empty
+            }
+    Spec.assertEqWith s "a planted atom in a target slot is an offence" (putterCounts (CardSpec.survey slotted)) (0, 1)
   -- CR 406.1's exiled pool and CR 401.2's library tops are answerable only
   -- where Filter.Context.exiledViews and libraryTopViews are filled, which
   -- Parun.Engine.SourceContext.framedWith fills: the positions `sourceFramed`

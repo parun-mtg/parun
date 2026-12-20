@@ -216,7 +216,7 @@
                           },
                           "riders": {
                             "under": {
-                              "type": "Instructed",
+                              "type": "Under",
                               "value": {
                                 "type": "InSlot",
                                 "value": "opponent"

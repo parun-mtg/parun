@@ -19,6 +19,14 @@ spec s = Spec.describe s "Parun.Codec.EntryController" $ do
       EntryController.codec
       (EntryController.Instructed (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"Instructed\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
+  Spec.it s "EachOwner" $
+    Common.assertCodec s EntryController.codec EntryController.EachOwner " {\"type\":\"EachOwner\"} "
+  Spec.it s "Under" $
+    Common.assertCodec
+      s
+      EntryController.codec
+      (EntryController.Stated (Just (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "opponent")))))
+      " {\"type\":\"Under\",\"value\":{\"type\":\"InSlot\",\"value\":\"opponent\"}} "
   Spec.it s "Owner" $
-    Common.assertCodec s EntryController.codec EntryController.Owner " {\"type\":\"Owner\"} "
+    Common.assertCodec s EntryController.codec (EntryController.Stated Nothing) " {\"type\":\"Owner\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s EntryController.codec

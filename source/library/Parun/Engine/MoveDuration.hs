@@ -202,7 +202,10 @@ dueIn ending gs = case ending of
 -- takes the rules' default and the object comes back to its owner. The board-effect scenario "CR 610.3c Banisher Priest: the Priest's death returns the Giant to bob" fences that (a creature
 -- exiled by another seat's ability comes back to its owner, not to the exiler),
 -- but it is a fence and not a proof: a ReturnWatch records no controller, so the
--- other reading cannot be spelled here to mutate against.
+-- other reading cannot be spelled here to mutate against. Who puts it back is
+-- the watch's putter (CR 110.2a,
+-- docs/decisions/the-controller-of-an-until-move-puts-the-object-back.md), proved
+-- by data/scenarios/land-equilibrium's Banisher Priest scenario.
 --
 -- Parun.Engine.Event.Leave.leaveTheGame drops a watch whose KEY (the moved object)
 -- leaves the game, never one whose source or controller does, so either
@@ -224,7 +227,7 @@ returnDue settle = do
     then pure False
     else do
       Monad.forM_ (Map.elems batches) $ \batch -> do
-        arrived <- Event.changeZonesTogether settle (fmap (fmap ReturnWatch.zone) batch)
+        arrived <- Event.changeZonesPutTogether settle (Map.fromList (fmap (fmap ReturnWatch.putter) (filter ((== Zone.Battlefield) . ReturnWatch.zone . snd) batch))) (fmap (fmap ReturnWatch.zone) batch)
         State.modify' (\g -> Foldable.foldl' discharge g (fmap fst batch))
         State.modify' (\g -> Foldable.foldl' linkArrival g (zip (fmap (ReturnWatch.link . snd) batch) arrived))
       pure True

@@ -927,14 +927,18 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             -- whose one target is gone does not resolve (CR 608.2b), and no
             -- card prints a ref naming several.
             --
-            -- Unprinted: EntryController.Owner on a search, which hands the find
-            -- to the owner of the zones searched; Parun.EffectLintSpec keeps it
-            -- out of card data.
+            -- Unprinted: a search's EntryController naming anything but a
+            -- player's control -- an owner's, which hands the find to the owner
+            -- of the zones searched, or an instructed player or each owner,
+            -- either of whom would put it there in the searcher's place;
+            -- Parun.EffectLintSpec keeps them out of card data.
             underFor searcher owner = case underRef of
-              Just (EntryController.Instructed who) -> case inApnapOrder who of
+              Just (EntryController.Stated (Just who)) -> case inApnapOrder who of
                 [player] -> player
                 _ -> searcher
-              Just EntryController.Owner -> owner
+              Just (EntryController.Stated Nothing) -> owner
+              Just (EntryController.Instructed _) -> searcher
+              Just EntryController.EachOwner -> searcher
               Nothing -> searcher
             ownersFor searcher = case ownerRef of
               PlayerRef.Candidate -> [searcher]

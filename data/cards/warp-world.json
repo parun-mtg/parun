@@ -164,7 +164,7 @@
                       },
                       "riders": {
                         "under": {
-                          "type": "Owner"
+                          "type": "EachOwner"
                         }
                       },
                       "zone": "Battlefield"
@@ -185,7 +185,7 @@
                       },
                       "riders": {
                         "under": {
-                          "type": "Owner"
+                          "type": "EachOwner"
                         }
                       },
                       "zone": "Battlefield"

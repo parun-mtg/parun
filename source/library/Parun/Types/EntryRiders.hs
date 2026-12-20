@@ -142,9 +142,12 @@ import qualified Parun.Types.TapState as TapState
 -- onto the battlefield, which by default is the resolving controller and for a
 -- dies trigger whoever controlled the permanent as it left (CR 603.3a) --
 -- Endless Whispers' "that player puts", Thieves' Auction's "each player ...
--- puts" -- or, where the effect states otherwise, each object's owner (undying's
--- and persist's "under its OWNER's control"). The Instructed reference is
--- read by Parun.Engine.Resolve's MoveToZone arm; the funnel sees only Owner.
+-- puts" -- or each object's owner (Living Death's "each player ... puts"), or,
+-- where the effect states otherwise, the control it states (undying's and
+-- persist's "under its OWNER's control", Verdant Mastery's "under an
+-- opponent's control"). Parun.Engine.Resolve's MoveToZone arm reads it into the
+-- player each object enters under and the one putting it there; the funnel sees
+-- only those.
 -- Inert under a Create, and correctly so: CR 111.2 makes a token's owner the
 -- player who created it, which is who CR 110.2a hands it to regardless, and
 -- Create names that player in a field of its own. Parun.EffectLintSpec fences it.
