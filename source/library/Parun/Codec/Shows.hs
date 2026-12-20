@@ -4,6 +4,8 @@
 module Parun.Codec.Shows where
 
 import qualified Parun.Codec.Audience as Audience
+import qualified Parun.Codec.Filter as Filter
+import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.ShownCards as ShownCards
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Fields as Fields
@@ -14,4 +16,5 @@ codec :: Codec.Codec Shows.Shows
 codec = Fields.object $ do
   cards <- Fields.required "cards" ShownCards.codec Shows.cards
   to <- Fields.required "to" Audience.codec Shows.to
-  pure Shows.MkShows {Shows.cards = cards, Shows.to = to}
+  matching <- Fields.optional "matching" (Filter.codec Keyword.codec) Shows.matching
+  pure Shows.MkShows {Shows.cards = cards, Shows.to = to, Shows.matching = matching}

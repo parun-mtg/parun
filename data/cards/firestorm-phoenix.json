@@ -1,0 +1,141 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Flying"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Firestorm Phoenix",
+      "oracleText": "Flying\nIf this creature would die, return it to its owner's hand instead. Until that player's next turn, that player plays with that card revealed in their hand and can't play it.",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "ZoneChangeR",
+            "value": {
+              "destination": "Hand",
+              "matching": {
+                "whatObject": {
+                  "type": "IsSource"
+                },
+                "whenDestination": "Graveyard"
+              },
+              "riders": [
+                {
+                  "type": "AffectPlayers",
+                  "value": {
+                    "duration": {
+                      "type": "UntilNextTurnOf",
+                      "value": {
+                        "type": "HolderOfBound",
+                        "value": {
+                          "holder": "Owner",
+                          "hop": "Itself",
+                          "slot": "handArrival"
+                        }
+                      }
+                    },
+                    "effect": {
+                      "type": "Shows",
+                      "value": {
+                        "cards": "Hand",
+                        "matching": {
+                          "type": "IsBound",
+                          "value": "handArrival"
+                        },
+                        "to": "Everyone"
+                      }
+                    },
+                    "players": {
+                      "type": "Named",
+                      "value": {
+                        "type": "HolderOfBound",
+                        "value": {
+                          "holder": "Owner",
+                          "hop": "Itself",
+                          "slot": "handArrival"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "AffectPlayers",
+                  "value": {
+                    "duration": {
+                      "type": "UntilNextTurnOf",
+                      "value": {
+                        "type": "HolderOfBound",
+                        "value": {
+                          "holder": "Owner",
+                          "hop": "Itself",
+                          "slot": "handArrival"
+                        }
+                      }
+                    },
+                    "effect": {
+                      "type": "CantCastMatching",
+                      "value": {
+                        "matching": {
+                          "type": "IsBound",
+                          "value": "handArrival"
+                        }
+                      }
+                    },
+                    "players": {
+                      "type": "Named",
+                      "value": {
+                        "type": "HolderOfBound",
+                        "value": {
+                          "holder": "Owner",
+                          "hop": "Itself",
+                          "slot": "handArrival"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "typeLine": {
+        "subtypes": [
+          "Phoenix"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
