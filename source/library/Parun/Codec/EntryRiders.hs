@@ -14,6 +14,7 @@ import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Modification as Modification
 import qualified Parun.Codec.Quantity as Quantity
+import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.Codec.TapState as TapState
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -40,6 +41,7 @@ codec abilityCodec = Fields.object $ do
   noted <- Fields.defaulted "noted" (EntryRiders.noted EntryRiders.defaultValue) Common.boolean EntryRiders.noted
   characteristics <- Fields.defaulted "characteristics" (EntryRiders.characteristics EntryRiders.defaultValue) (Common.seq (Modification.codec abilityCodec)) EntryRiders.characteristics
   admitsInstantOrSorcery <- Fields.defaulted "admitsInstantOrSorcery" (EntryRiders.admitsInstantOrSorcery EntryRiders.defaultValue) Common.boolean EntryRiders.admitsInstantOrSorcery
+  countersOf <- Fields.defaulted "countersOf" (EntryRiders.countersOf EntryRiders.defaultValue) (Common.maybe SlotName.codec) EntryRiders.countersOf
   pure
     EntryRiders.MkEntryRiders
       { EntryRiders.tapped = tapped,
@@ -54,7 +56,8 @@ codec abilityCodec = Fields.object $ do
         EntryRiders.flipped = flipped,
         EntryRiders.noted = noted,
         EntryRiders.characteristics = characteristics,
-        EntryRiders.admitsInstantOrSorcery = admitsInstantOrSorcery
+        EntryRiders.admitsInstantOrSorcery = admitsInstantOrSorcery,
+        EntryRiders.countersOf = countersOf
       }
 
 -- | One kind, the entrant it is conditioned on, and its count: WithCounters'

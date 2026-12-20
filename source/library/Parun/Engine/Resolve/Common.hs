@@ -2242,7 +2242,15 @@ freezeRiders ::
   EntryRiders.EntryRiders Natural.Type.Natural ability
 freezeRiders viewOf context gs resolving source riders =
   riders
-    { EntryRiders.counters = freezeCounters viewOf context gs resolving source (EntryRiders.counters riders),
+    { -- CR 122.6 / 122.2: EntryRiders.countersOf's tally, read off the slot's
+      -- object as it last existed and folded in kind by kind, a kind recorded
+      -- at zero dropped as freezeCounters drops a zero count.
+      EntryRiders.counters =
+        Map.unionWith
+          (+)
+          (freezeCounters viewOf context gs resolving source (EntryRiders.counters riders))
+          (maybe Map.empty (Map.mapKeys EntryCounter.unconditional . Map.filter (> 0) . Filter.counters) (EntryRiders.countersOf riders >>= \slot -> Filter.soleInSlot Filter.slotObjects slot context >>= viewOf)),
+      EntryRiders.countersOf = Nothing,
       -- CR 608.2h / 611.2d, ModifyTarget's freeze: a quantity that cannot
       -- be evaluated now leaves its effect unstored.
       EntryRiders.characteristics = Seq.fromList (Maybe.mapMaybe (Projection.freezeQuantities viewOf gs resolving source context) (Foldable.toList (EntryRiders.characteristics riders)))

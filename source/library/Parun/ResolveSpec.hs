@@ -493,6 +493,14 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "the rider is a read, beside the ref's own" (Resolve.slotsOf (move EntryRiders.defaultValue {EntryRiders.blocking = Just (EntryBlock.Specified slot)})) (Map.fromList [(moved, SlotArity.Many), (slot, SlotArity.One)])
     Spec.assertEqWith s "and a move stating no attacker names only what it moves" (Resolve.slotsOf (move EntryRiders.defaultValue)) (Map.singleton moved SlotArity.Many)
     Spec.assertEqWith s "as does one whose controller chooses the attacker" (Resolve.slotsOf (move EntryRiders.defaultValue {EntryRiders.blocking = Just EntryBlock.Chosen})) (Map.singleton moved SlotArity.Many)
+  -- The same fence for CR 122.6's countersOf rider (Tawnos's Coffin), whose
+  -- slot the card's own move also reads, so the pool cannot observe the
+  -- rider's read alone.
+  Spec.it s "CR 122.6 slotsOf finds the slot a MoveToZone's countersOf rider names" $ do
+    let slot = SlotName.MkSlotName (Text.pack "noted")
+        moved = SlotName.MkSlotName (Text.pack "self")
+        move riders = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot moved) Zone.Battlefield riders Nothing Nothing LibraryPlacement.defaultValue Nothing False)
+    Spec.assertEqWith s "the rider is a read, beside the ref's own" (Resolve.slotsOf (move EntryRiders.defaultValue {EntryRiders.countersOf = Just slot})) (Map.fromList [(moved, SlotArity.Many), (slot, SlotArity.One)])
   -- The same fence for CR 608.2h's copy domain (Mystic Reflection), whose card
   -- also names the slot in its eligible filter, so the pool cannot observe the
   -- domain's read alone.
