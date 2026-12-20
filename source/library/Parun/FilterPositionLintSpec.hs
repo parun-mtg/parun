@@ -3025,6 +3025,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Demonic Consultation", 3), -- Divining Witch's clauses, in a spell
         ("Brain Pry", 1), -- its discard's ObjectRef
         ("Cabal Therapy", 1), -- its discard's hand sweep
+        ("Nebuchadnezzar", 1), -- its discard of the revealed cards with the name
         ("Isperia the Inscrutable", 1), -- its clause gate
         ("Lost Legacy", 1), -- its own search
         ("Cranial Extraction", 1), -- Lost Legacy's search
