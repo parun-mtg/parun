@@ -110,20 +110,6 @@
     {
       "do": {
         "Answer": {
-          "prompt": "Shuffle",
-          "with": [
-            "$bi1",
-            "$bi2"
-          ]
-        }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
           "prompt": "ChooseSacrifices",
           "with": [
             "$bs"
@@ -140,6 +126,20 @@
           "prompt": "ChooseSacrifices",
           "with": [
             "Forest"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$bi1",
+            "$bi2"
           ]
         }
       },

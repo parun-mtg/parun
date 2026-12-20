@@ -1394,6 +1394,14 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             leftOut
               | Maybe.isJust (Common.putsOnTop destination) = Set.fromList arrivals
               | otherwise = Set.empty
+        -- CR 614.6 / 608.2c: what a replacement made follow an entry (Land
+        -- Equilibrium's sacrifice) is part of the put, so it runs before the
+        -- shuffle, the card's next instruction. The scenario
+        -- cr-614-6-rampant-growth-shuffles-in-the-land-wheel-of-sun-and-moon-put-on-the-bottom
+        -- proves it. Inside a ForEach pass it waits for the pass to end
+        -- (Resolve.Effect.runEntryEffects). Not implemented: that pass's
+        -- shuffles deferred past it, Natural Balance's (#13834).
+        Settle.entryEffects settle (const True)
         Monad.forM_ shuffled (Event.shuffleLibraryExcept leftOut)
         placed <- case Common.putsOnTop destination of
           Just beneath -> do

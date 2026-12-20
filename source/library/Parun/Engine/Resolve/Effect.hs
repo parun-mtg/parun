@@ -1035,9 +1035,15 @@ recopyAbility runSubgame row = Monad.forM_ (ActiveCopyCast.recopy row) $ \condit
 -- alone: EntryRun.ThenByPutter's effects follow the whole event (CR 614.12,
 -- 616.1), so they run once the batch has entered, and the scenario
 -- cr-614-12-splendid-reclamation-s-two-lands-are-both-replaced-before-either-sacrifice
--- proves it. Only the effects `which` admits run; the rest wait, held out of
--- the queue while those run so that no drain nested in them (applyEffectWith's)
--- runs them inside the batch, and are queued again after, in order --
+-- proves it. Only the effects `which` admits run, and EntryRun.ThenByPutter's
+-- only once no event is open (Event.eventOpen): a drain inside an outer
+-- bracket (a ForEach pass's applyEffectWith, a nested changeZonesPutTogether)
+-- leaves them for the drain after the outermost bracket closes, each then its
+-- own event (docs/decisions/what-follows-a-replaced-entry-is-its-own-event.md)
+-- -- cr-603-2c-natural-balance-s-sacrifices-are-two-gitrog-events proves it.
+-- The rest wait, held out of the queue while those run so that no drain nested
+-- in them (applyEffectWith's) runs them inside the batch, and are queued again
+-- after, in order --
 -- cr-614-12-rise-of-the-dark-realms-judges-both-arbors-around-an-as-enters-bodyguard
 -- proves it. applyEffectWith runs it as each instruction
 -- finishes, so a later instruction of the same resolution reads the board the
@@ -1048,7 +1054,9 @@ recopyAbility runSubgame row = Monad.forM_ (ActiveCopyCast.recopy row) $ \condit
 -- trigger scan.
 runEntryEffects :: Game.Type.Game Result.Result -> (EntryRun.EntryRun -> Bool) -> Game.Type.Game ()
 runEntryEffects runSubgame which = do
-  (queued, waiting) <- State.gets (Seq.partition (which . PendingEntryEffect.run) . StoredEffects.pendingEntryEffects . GameState.stored)
+  open <- State.gets Event.eventOpen
+  let runs run = which run && (run == EntryRun.AsEnters || not open)
+  (queued, waiting) <- State.gets (Seq.partition (runs . PendingEntryEffect.run) . StoredEffects.pendingEntryEffects . GameState.stored)
   let setQueue q gs = gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingEntryEffects = q}}
   State.modify' (setQueue Seq.empty)
   -- CR 603.4 / 614.12: the effects are part of the entry, so a board their own
@@ -1079,21 +1087,23 @@ runEntryEffect runSubgame pending = do
       before = entering >>= Map.lookup Binding.variableX . Object.bindings
   Foldable.for_ announced $ \n -> State.modify' (setX (Just (Binding.toAmount n)))
   -- CR 614.12: what entered in the same event is held off the battlefield while
-  -- the effects run, as it was when the rewrite applied (enteredBeside). CR
+  -- as-enters effects run, as it was when the rewrite applied (enteredBeside). CR
   -- 614.12a: the permanent itself is a subject with no origin to restore, so a
   -- choice among permanents can't name it (Slots.chosenCandidates).
   outer <- State.gets (Scratch.enteringBeside . GameState.scratch)
   outerSubjects <- State.gets (Scratch.enteringSubjects . GameState.scratch)
   beside <- State.gets (Common.enteredBeside oid)
   -- CR 614.1a: EntryRun.ThenByPutter's effects follow the entry, so the
-  -- permanent is on the battlefield for them -- Land Equilibrium's ruling
-  -- (2009-10-01) lets the player sacrifice the land just put there. A fence:
-  -- Effect.PlayerSacrifices' candidates ignore Scratch.enteringSubjects, so no
-  -- board observes this line.
-  let subjects = case PendingEntryEffect.run pending of
-        EntryRun.AsEnters -> Map.insert oid Nothing outerSubjects
-        EntryRun.ThenByPutter -> outerSubjects
-  State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = Set.union outer beside, Scratch.enteringSubjects = subjects}})
+  -- permanent and its batch are on the battlefield for them -- Land
+  -- Equilibrium's ruling (2009-10-01) lets the player sacrifice the land just
+  -- put there, and
+  -- cr-614-12-rise-of-the-dark-realms-s-sacrifice-sees-ashaya-s-batch-mate
+  -- proves the batch. The permanent's own line is a fence:
+  -- Effect.PlayerSacrifices' candidates ignore Scratch.enteringSubjects.
+  let (held, subjects) = case PendingEntryEffect.run pending of
+        EntryRun.AsEnters -> (Set.union outer beside, Map.insert oid Nothing outerSubjects)
+        EntryRun.ThenByPutter -> (outer, outerSubjects)
+  State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = held, Scratch.enteringSubjects = subjects}})
   Monad.void (runCarrying runSubgame oid (PendingEntryEffect.controller pending) (Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject oid))) Map.empty (PendingEntryEffect.effects pending))
   State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = outer, Scratch.enteringSubjects = outerSubjects}})
   Foldable.for_ announced $ \_ -> State.modify' (setX before)

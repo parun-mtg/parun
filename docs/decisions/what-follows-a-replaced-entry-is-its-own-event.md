@@ -17,11 +17,17 @@
   done, not one instruction's simultaneous parts
   (`each-age-counters-payment-of-a-cumulative-upkeep-is-its-own-event.md`'s
   reasoning).
-- **Site**: `Parun.Engine.Event.Core.changeZonesPutTogether` and
-  `Parun.Engine.Resolve.Arms.Zones.moveToZone`, draining after their
-  `simultaneously` bracket, and the search, drained by `applyEffectWith`;
-  proved by the scenarios
+- **Site**: `Parun.Engine.Resolve.Effect.runEntryEffects`, which runs them
+  only once no event is open (`Event.eventOpen`), so every drain inside a
+  bracket (a ForEach pass, a nested batch) leaves them for the one after the
+  outermost bracket; `runEntryEffect`, which holds no sibling off the
+  battlefield for them; and the search arm, which drains before its shuffle.
+  Proved by the scenarios
   `land-equilibrium/cr-603-2c-two-banisher-priests-returns-sacrifices-are-two-gitrog-events`,
-  `land-equilibrium/cr-603-2c-splendid-reclamation-s-sacrifices-are-two-gitrog-events`
-  and `land-equilibrium/cr-603-2c-explosive-vegetation-s-sacrifices-are-two-gitrog-events`.
-- **Issue**: #13817.
+  `land-equilibrium/cr-603-2c-splendid-reclamation-s-sacrifices-are-two-gitrog-events`,
+  `land-equilibrium/cr-603-2c-explosive-vegetation-s-sacrifices-are-two-gitrog-events`,
+  `land-equilibrium/cr-603-2c-natural-balance-s-sacrifices-are-two-gitrog-events`,
+  `land-equilibrium/cr-614-12-rise-of-the-dark-realms-s-sacrifice-sees-ashaya-s-batch-mate`
+  and
+  `land-equilibrium/cr-614-6-rampant-growth-shuffles-in-the-land-wheel-of-sun-and-moon-put-on-the-bottom`.
+- **Issue**: #13817, #13832.

@@ -25,7 +25,8 @@ data Settle = MkSettle
     -- | CR 614.1c with CR 616.1g's Voice of All example: run the effects the
     -- entries so far queued whose EntryRun the predicate admits
     -- (Resolve.runEntryEffects), so a member of a batch acts as it enters,
-    -- before the next member's entry applies; the rest wait.
+    -- before the next member's entry applies; the rest wait, and
+    -- EntryRun.ThenByPutter's while an event is open.
     entryEffects :: (EntryRun.EntryRun -> Bool) -> Game.Game (),
     -- | CR 706.1: throw and record a roll settled below Resolve -- Pokey, the
     -- Scallywagg's instead of a coin flip (CR 614.6), the planar die (CR 901.9)
