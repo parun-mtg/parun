@@ -3828,8 +3828,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> chosenAmong riders
           _ -> False
         -- A Specified move is written only where what moves enters as an
-        -- Aura: a card moving itself, or the Auras named below. Anything but
-        -- an Aura, Equipment or Fortification enters unattached (CR 303.4h).
+        -- Aura, Equipment or Fortification: an Aura card moving itself, or the
+        -- cards named below. Anything else enters unattached (CR 303.4h).
         -- The face judged is the one it enters as, its back face when
         -- transformed (CR 712.11a): Vengeful Strangler's creature front
         -- returns as Strangling Grasp, and Radiant Grace as Radiant
@@ -3840,8 +3840,16 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 let entering = if EntryRiders.transformed riders then Maybe.fromMaybe face (Card.backFace card) else face
                  in not
                       (elem ref [ObjectRef.InSlot Binding.became, ObjectRef.InSlot Binding.triggerSource] && elem Subtype.Type.Aura (TypeLine.subtypes (Face.typeLine entering)))
-                      && notElem ref (fmap ObjectRef.InSlot (auraLoopSlots face <> auraMoveSlots face))
+                      && notElem ref (fmap ObjectRef.InSlot (auraLoopSlots face <> auraMoveSlots face <> attachableTargetSlots face))
           _ -> False
+        -- Or for a target slot only an Aura, Equipment or Fortification can
+        -- fill: Forum Filibuster's "target Aura or Equipment card".
+        attachableTargetSlots face = do
+          modal <- CardSpec.faceModals face
+          mode <- Foldable.toList (Modal.modes modal)
+          (name, slot) <- Map.toList (Mode.targetSlots mode)
+          Monad.guard (maybe False (requires [Subtype.Type.Aura, Subtype.Type.Equipment, Subtype.Type.Fortification]) (TargetSlot.filter slot))
+          pure name
         -- Or for a loop member drawn only from Auras that were attached to a
         -- host: Cass, Hand of Vengeance's "Aura cards that were attached to
         -- it".
@@ -3857,12 +3865,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Monad.guard (attachedAuras (MoveToZone.ref move))
           Maybe.maybeToList (MoveToZone.slot move)
         attachedAuras ref = case ref of
-          ObjectRef.AttachedToBound bound -> requiresAura (AttachedToBound.filter bound)
+          ObjectRef.AttachedToBound bound -> requires [Subtype.Type.Aura] (AttachedToBound.filter bound)
           ObjectRef.AllOf refs -> any attachedAuras refs
           _ -> False
-        requiresAura filter_ = case filter_ of
-          Filter.Type.HasSubtype Subtype.Type.Aura -> True
-          Filter.Type.And filters -> any requiresAura filters
+        -- Does every object the filter admits have one of these subtypes?
+        requires subtypes filter_ = case filter_ of
+          Filter.Type.HasSubtype subtype -> elem subtype subtypes
+          Filter.Type.And filters -> any (requires subtypes) filters
+          Filter.Type.Or filters -> not (null filters) && all (requires subtypes) filters
           _ -> False
         offendsOn card face = any (\effect -> offends effect || selfAuraMove card face effect) (CardSpec.cardResolutionEffects face)
         offenders = filter ((\card -> CardSpec.anyFace (offendsOn card) card) . Printing.card) ps
@@ -3918,6 +3928,19 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "a companion move is refused unless over the slot that took the Auras"
       (fmap (\name -> fmap (selfAuraMove flickerform flickerFace . overSlot name) flickerReturns) ["exiled", "enchanted"])
       [[False], [True]]
+    -- The rejecting side for a targeted move: Forum Filibuster's "target Aura
+    -- or Equipment card" passes, and the same slot admitting a creature card
+    -- does not.
+    filibuster <- Printing.card <$> S.printingOf s registry "Forum Filibuster"
+    let filibusterFace = NonEmpty.head (Card.Type.faces filibuster)
+        overModal filter_ modal = modal {Modal.modes = fmap (\mode -> mode {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.filter = Just filter_}) (Mode.targetSlots mode)}) (Modal.modes modal)}
+        overFilter filter_ = filibusterFace {Face.delayedAbilities = fmap (\ability -> ability {TriggeredAbility.modal = overModal filter_ (TriggeredAbility.modal ability)}) (Face.delayedAbilities filibusterFace)}
+        aura = Filter.Type.HasSubtype Subtype.Type.Aura
+    Spec.assertEqWith
+      s
+      "a targeted move is refused unless only an Aura, Equipment or Fortification can be its target"
+      (fmap (offendsOn filibuster . overFilter) [Filter.Type.Or [aura, Filter.Type.HasSubtype Subtype.Type.Equipment], Filter.Type.Or [aura, Filter.Type.HasCardType CardType.Creature]])
+      [False, True]
   -- The sibling lint for the OTHER face-down rider, one field over and pointed
   -- at the opposite zone: CR 708.3 is a rule about entering the BATTLEFIELD, so
   -- on any other destination it is inert card data. Inert on a Create outright,
