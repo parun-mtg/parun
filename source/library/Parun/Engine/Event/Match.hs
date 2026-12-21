@@ -159,7 +159,6 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlacesSticker as PlacesSticker
 import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.PlanarDieTrigger as PlanarDieTrigger
-import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
@@ -244,7 +243,7 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
   (AttackTrigger.Attacker t, GameEvent.AttackerDeclared d) ->
     let attacker = AttackerDeclared.attacker d
      in Event.Binding.admittedAt context board gs attacker (AttackerTrigger.creature t)
-          && attackerTargetHolds context gs bearer you (AttackerTrigger.target t) d
+          && attackerTargetHolds context atEvent gs bearer you (AttackerTrigger.target t) d
           && attackCompanyHolds context board gs attacker (AttackerTrigger.company t) d
           && case AttackerTrigger.frequency t of
             TriggerFrequency.EveryTime -> True
@@ -380,8 +379,8 @@ declarationsBy attacker gs =
    in go [] (fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs)))
 
 -- CR 508.3a: whether the declared attacker is attacking what the trigger asks.
-attackerTargetHolds :: Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> AttackerTarget.AttackerTarget -> AttackerDeclared.AttackerDeclared -> Bool
-attackerTargetHolds context gs bearer you target d = case target of
+attackerTargetHolds :: Filter.Context -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> AttackerTarget.AttackerTarget -> AttackerDeclared.AttackerDeclared -> Bool
+attackerTargetHolds context atEvent gs bearer you target d = case target of
   AttackerTarget.AnyTarget -> True
   -- CR 508.5 / 508.5a resolve an attacked planeswalker to its controller, and
   -- Combat.declareAttackers stamped that player onto the event.
@@ -395,16 +394,13 @@ attackerTargetHolds context gs bearer you target d = case target of
           AttackTarget.OfPlayer _ -> False
           AttackTarget.OfPlaneswalker attacked -> admits attacked
           AttackTarget.OfBattle attacked -> admits attacked
-  -- CR 702.105a names the PLAYER, so an attacked planeswalker does not count.
-  -- Non-strict, rule 702.105a's "or tied", over Game.stillPlaying: a player
-  -- who has left (CR 800.4a) has no life total left to be beaten.
-  AttackerTarget.PlayerWithMostLife -> case AttackerDeclared.target d of
-    AttackTarget.OfPlayer attacked ->
-      let lifeOf pid = fmap Player.life (Map.lookup pid (GameState.players gs))
-       in case lifeOf attacked of
-            Nothing -> False
-            Just theirs -> Foldable.all (maybe True (<= theirs) . lifeOf) (Game.stillPlaying gs)
-    _ -> False
+  -- CR 508.3a names the PLAYER, so an attacked planeswalker or battle does not
+  -- count. Asked of the game the event left (CR 603.2), as
+  -- AttackerTrigger.while is, never re-checked.
+  AttackerTarget.PlayerWho condition -> case AttackerDeclared.target d of
+    AttackTarget.OfPlayer attacked -> Condition.holds (Projection.viewWithLastKnownAnywhere atEvent) context atEvent bearer (Condition.forCandidate attacked condition)
+    AttackTarget.OfPlaneswalker _ -> False
+    AttackTarget.OfBattle _ -> False
 
 -- CR 506.5 / 506.6 / 702.149a: whether the rest of the declaration is what the
 -- trigger asks.

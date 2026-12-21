@@ -1,0 +1,913 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "First Family",
+      "oracleText": "You draw X cards and gain X life, where X is the number of colors among permanents you control and spells you've cast this turn.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Draw",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "You"
+                      },
+                      "quantity": {
+                        "type": "Plus",
+                        "value": {
+                          "left": {
+                            "type": "Plus",
+                            "value": {
+                              "left": {
+                                "type": "Plus",
+                                "value": {
+                                  "left": {
+                                    "type": "Plus",
+                                    "value": {
+                                      "left": {
+                                        "type": "AtMost",
+                                        "value": {
+                                          "limits": [
+                                            {
+                                              "type": "Literal",
+                                              "value": 1
+                                            }
+                                          ],
+                                          "quantity": {
+                                            "type": "Plus",
+                                            "value": {
+                                              "left": {
+                                                "type": "Count",
+                                                "value": {
+                                                  "aggregation": {
+                                                    "type": "Members"
+                                                  },
+                                                  "filter": {
+                                                    "type": "And",
+                                                    "value": [
+                                                      {
+                                                        "type": "HeldBy",
+                                                        "value": {
+                                                          "holder": "Controller",
+                                                          "relation": "You"
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "HasColor",
+                                                        "value": "White"
+                                                      }
+                                                    ]
+                                                  },
+                                                  "scope": {
+                                                    "type": "InZone",
+                                                    "value": {
+                                                      "player": {
+                                                        "type": "Relative",
+                                                        "value": "AnyPlayer"
+                                                      },
+                                                      "zone": "Battlefield"
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "right": {
+                                                "type": "Count",
+                                                "value": {
+                                                  "aggregation": {
+                                                    "type": "Members"
+                                                  },
+                                                  "filter": {
+                                                    "type": "And",
+                                                    "value": [
+                                                      {
+                                                        "type": "HeldBy",
+                                                        "value": {
+                                                          "holder": "Controller",
+                                                          "relation": "You"
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "HasColor",
+                                                        "value": "White"
+                                                      }
+                                                    ]
+                                                  },
+                                                  "scope": {
+                                                    "type": "InHistory",
+                                                    "value": {
+                                                      "type": "SpellCast",
+                                                      "value": "ThisTurn"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "AtMost",
+                                        "value": {
+                                          "limits": [
+                                            {
+                                              "type": "Literal",
+                                              "value": 1
+                                            }
+                                          ],
+                                          "quantity": {
+                                            "type": "Plus",
+                                            "value": {
+                                              "left": {
+                                                "type": "Count",
+                                                "value": {
+                                                  "aggregation": {
+                                                    "type": "Members"
+                                                  },
+                                                  "filter": {
+                                                    "type": "And",
+                                                    "value": [
+                                                      {
+                                                        "type": "HeldBy",
+                                                        "value": {
+                                                          "holder": "Controller",
+                                                          "relation": "You"
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "HasColor",
+                                                        "value": "Blue"
+                                                      }
+                                                    ]
+                                                  },
+                                                  "scope": {
+                                                    "type": "InZone",
+                                                    "value": {
+                                                      "player": {
+                                                        "type": "Relative",
+                                                        "value": "AnyPlayer"
+                                                      },
+                                                      "zone": "Battlefield"
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "right": {
+                                                "type": "Count",
+                                                "value": {
+                                                  "aggregation": {
+                                                    "type": "Members"
+                                                  },
+                                                  "filter": {
+                                                    "type": "And",
+                                                    "value": [
+                                                      {
+                                                        "type": "HeldBy",
+                                                        "value": {
+                                                          "holder": "Controller",
+                                                          "relation": "You"
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "HasColor",
+                                                        "value": "Blue"
+                                                      }
+                                                    ]
+                                                  },
+                                                  "scope": {
+                                                    "type": "InHistory",
+                                                    "value": {
+                                                      "type": "SpellCast",
+                                                      "value": "ThisTurn"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "right": {
+                                    "type": "AtMost",
+                                    "value": {
+                                      "limits": [
+                                        {
+                                          "type": "Literal",
+                                          "value": 1
+                                        }
+                                      ],
+                                      "quantity": {
+                                        "type": "Plus",
+                                        "value": {
+                                          "left": {
+                                            "type": "Count",
+                                            "value": {
+                                              "aggregation": {
+                                                "type": "Members"
+                                              },
+                                              "filter": {
+                                                "type": "And",
+                                                "value": [
+                                                  {
+                                                    "type": "HeldBy",
+                                                    "value": {
+                                                      "holder": "Controller",
+                                                      "relation": "You"
+                                                    }
+                                                  },
+                                                  {
+                                                    "type": "HasColor",
+                                                    "value": "Black"
+                                                  }
+                                                ]
+                                              },
+                                              "scope": {
+                                                "type": "InZone",
+                                                "value": {
+                                                  "player": {
+                                                    "type": "Relative",
+                                                    "value": "AnyPlayer"
+                                                  },
+                                                  "zone": "Battlefield"
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "right": {
+                                            "type": "Count",
+                                            "value": {
+                                              "aggregation": {
+                                                "type": "Members"
+                                              },
+                                              "filter": {
+                                                "type": "And",
+                                                "value": [
+                                                  {
+                                                    "type": "HeldBy",
+                                                    "value": {
+                                                      "holder": "Controller",
+                                                      "relation": "You"
+                                                    }
+                                                  },
+                                                  {
+                                                    "type": "HasColor",
+                                                    "value": "Black"
+                                                  }
+                                                ]
+                                              },
+                                              "scope": {
+                                                "type": "InHistory",
+                                                "value": {
+                                                  "type": "SpellCast",
+                                                  "value": "ThisTurn"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "right": {
+                                "type": "AtMost",
+                                "value": {
+                                  "limits": [
+                                    {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  ],
+                                  "quantity": {
+                                    "type": "Plus",
+                                    "value": {
+                                      "left": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Members"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "HeldBy",
+                                                "value": {
+                                                  "holder": "Controller",
+                                                  "relation": "You"
+                                                }
+                                              },
+                                              {
+                                                "type": "HasColor",
+                                                "value": "Red"
+                                              }
+                                            ]
+                                          },
+                                          "scope": {
+                                            "type": "InZone",
+                                            "value": {
+                                              "player": {
+                                                "type": "Relative",
+                                                "value": "AnyPlayer"
+                                              },
+                                              "zone": "Battlefield"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Members"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "HeldBy",
+                                                "value": {
+                                                  "holder": "Controller",
+                                                  "relation": "You"
+                                                }
+                                              },
+                                              {
+                                                "type": "HasColor",
+                                                "value": "Red"
+                                              }
+                                            ]
+                                          },
+                                          "scope": {
+                                            "type": "InHistory",
+                                            "value": {
+                                              "type": "SpellCast",
+                                              "value": "ThisTurn"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "type": "AtMost",
+                            "value": {
+                              "limits": [
+                                {
+                                  "type": "Literal",
+                                  "value": 1
+                                }
+                              ],
+                              "quantity": {
+                                "type": "Plus",
+                                "value": {
+                                  "left": {
+                                    "type": "Count",
+                                    "value": {
+                                      "aggregation": {
+                                        "type": "Members"
+                                      },
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HeldBy",
+                                            "value": {
+                                              "holder": "Controller",
+                                              "relation": "You"
+                                            }
+                                          },
+                                          {
+                                            "type": "HasColor",
+                                            "value": "Green"
+                                          }
+                                        ]
+                                      },
+                                      "scope": {
+                                        "type": "InZone",
+                                        "value": {
+                                          "player": {
+                                            "type": "Relative",
+                                            "value": "AnyPlayer"
+                                          },
+                                          "zone": "Battlefield"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "right": {
+                                    "type": "Count",
+                                    "value": {
+                                      "aggregation": {
+                                        "type": "Members"
+                                      },
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HeldBy",
+                                            "value": {
+                                              "holder": "Controller",
+                                              "relation": "You"
+                                            }
+                                          },
+                                          {
+                                            "type": "HasColor",
+                                            "value": "Green"
+                                          }
+                                        ]
+                                      },
+                                      "scope": {
+                                        "type": "InHistory",
+                                        "value": {
+                                          "type": "SpellCast",
+                                          "value": "ThisTurn"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "GainLife",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "You"
+                      },
+                      "quantity": {
+                        "type": "Plus",
+                        "value": {
+                          "left": {
+                            "type": "Plus",
+                            "value": {
+                              "left": {
+                                "type": "Plus",
+                                "value": {
+                                  "left": {
+                                    "type": "Plus",
+                                    "value": {
+                                      "left": {
+                                        "type": "AtMost",
+                                        "value": {
+                                          "limits": [
+                                            {
+                                              "type": "Literal",
+                                              "value": 1
+                                            }
+                                          ],
+                                          "quantity": {
+                                            "type": "Plus",
+                                            "value": {
+                                              "left": {
+                                                "type": "Count",
+                                                "value": {
+                                                  "aggregation": {
+                                                    "type": "Members"
+                                                  },
+                                                  "filter": {
+                                                    "type": "And",
+                                                    "value": [
+                                                      {
+                                                        "type": "HeldBy",
+                                                        "value": {
+                                                          "holder": "Controller",
+                                                          "relation": "You"
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "HasColor",
+                                                        "value": "White"
+                                                      }
+                                                    ]
+                                                  },
+                                                  "scope": {
+                                                    "type": "InZone",
+                                                    "value": {
+                                                      "player": {
+                                                        "type": "Relative",
+                                                        "value": "AnyPlayer"
+                                                      },
+                                                      "zone": "Battlefield"
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "right": {
+                                                "type": "Count",
+                                                "value": {
+                                                  "aggregation": {
+                                                    "type": "Members"
+                                                  },
+                                                  "filter": {
+                                                    "type": "And",
+                                                    "value": [
+                                                      {
+                                                        "type": "HeldBy",
+                                                        "value": {
+                                                          "holder": "Controller",
+                                                          "relation": "You"
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "HasColor",
+                                                        "value": "White"
+                                                      }
+                                                    ]
+                                                  },
+                                                  "scope": {
+                                                    "type": "InHistory",
+                                                    "value": {
+                                                      "type": "SpellCast",
+                                                      "value": "ThisTurn"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "AtMost",
+                                        "value": {
+                                          "limits": [
+                                            {
+                                              "type": "Literal",
+                                              "value": 1
+                                            }
+                                          ],
+                                          "quantity": {
+                                            "type": "Plus",
+                                            "value": {
+                                              "left": {
+                                                "type": "Count",
+                                                "value": {
+                                                  "aggregation": {
+                                                    "type": "Members"
+                                                  },
+                                                  "filter": {
+                                                    "type": "And",
+                                                    "value": [
+                                                      {
+                                                        "type": "HeldBy",
+                                                        "value": {
+                                                          "holder": "Controller",
+                                                          "relation": "You"
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "HasColor",
+                                                        "value": "Blue"
+                                                      }
+                                                    ]
+                                                  },
+                                                  "scope": {
+                                                    "type": "InZone",
+                                                    "value": {
+                                                      "player": {
+                                                        "type": "Relative",
+                                                        "value": "AnyPlayer"
+                                                      },
+                                                      "zone": "Battlefield"
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "right": {
+                                                "type": "Count",
+                                                "value": {
+                                                  "aggregation": {
+                                                    "type": "Members"
+                                                  },
+                                                  "filter": {
+                                                    "type": "And",
+                                                    "value": [
+                                                      {
+                                                        "type": "HeldBy",
+                                                        "value": {
+                                                          "holder": "Controller",
+                                                          "relation": "You"
+                                                        }
+                                                      },
+                                                      {
+                                                        "type": "HasColor",
+                                                        "value": "Blue"
+                                                      }
+                                                    ]
+                                                  },
+                                                  "scope": {
+                                                    "type": "InHistory",
+                                                    "value": {
+                                                      "type": "SpellCast",
+                                                      "value": "ThisTurn"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "right": {
+                                    "type": "AtMost",
+                                    "value": {
+                                      "limits": [
+                                        {
+                                          "type": "Literal",
+                                          "value": 1
+                                        }
+                                      ],
+                                      "quantity": {
+                                        "type": "Plus",
+                                        "value": {
+                                          "left": {
+                                            "type": "Count",
+                                            "value": {
+                                              "aggregation": {
+                                                "type": "Members"
+                                              },
+                                              "filter": {
+                                                "type": "And",
+                                                "value": [
+                                                  {
+                                                    "type": "HeldBy",
+                                                    "value": {
+                                                      "holder": "Controller",
+                                                      "relation": "You"
+                                                    }
+                                                  },
+                                                  {
+                                                    "type": "HasColor",
+                                                    "value": "Black"
+                                                  }
+                                                ]
+                                              },
+                                              "scope": {
+                                                "type": "InZone",
+                                                "value": {
+                                                  "player": {
+                                                    "type": "Relative",
+                                                    "value": "AnyPlayer"
+                                                  },
+                                                  "zone": "Battlefield"
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "right": {
+                                            "type": "Count",
+                                            "value": {
+                                              "aggregation": {
+                                                "type": "Members"
+                                              },
+                                              "filter": {
+                                                "type": "And",
+                                                "value": [
+                                                  {
+                                                    "type": "HeldBy",
+                                                    "value": {
+                                                      "holder": "Controller",
+                                                      "relation": "You"
+                                                    }
+                                                  },
+                                                  {
+                                                    "type": "HasColor",
+                                                    "value": "Black"
+                                                  }
+                                                ]
+                                              },
+                                              "scope": {
+                                                "type": "InHistory",
+                                                "value": {
+                                                  "type": "SpellCast",
+                                                  "value": "ThisTurn"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "right": {
+                                "type": "AtMost",
+                                "value": {
+                                  "limits": [
+                                    {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  ],
+                                  "quantity": {
+                                    "type": "Plus",
+                                    "value": {
+                                      "left": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Members"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "HeldBy",
+                                                "value": {
+                                                  "holder": "Controller",
+                                                  "relation": "You"
+                                                }
+                                              },
+                                              {
+                                                "type": "HasColor",
+                                                "value": "Red"
+                                              }
+                                            ]
+                                          },
+                                          "scope": {
+                                            "type": "InZone",
+                                            "value": {
+                                              "player": {
+                                                "type": "Relative",
+                                                "value": "AnyPlayer"
+                                              },
+                                              "zone": "Battlefield"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Members"
+                                          },
+                                          "filter": {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "HeldBy",
+                                                "value": {
+                                                  "holder": "Controller",
+                                                  "relation": "You"
+                                                }
+                                              },
+                                              {
+                                                "type": "HasColor",
+                                                "value": "Red"
+                                              }
+                                            ]
+                                          },
+                                          "scope": {
+                                            "type": "InHistory",
+                                            "value": {
+                                              "type": "SpellCast",
+                                              "value": "ThisTurn"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "type": "AtMost",
+                            "value": {
+                              "limits": [
+                                {
+                                  "type": "Literal",
+                                  "value": 1
+                                }
+                              ],
+                              "quantity": {
+                                "type": "Plus",
+                                "value": {
+                                  "left": {
+                                    "type": "Count",
+                                    "value": {
+                                      "aggregation": {
+                                        "type": "Members"
+                                      },
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HeldBy",
+                                            "value": {
+                                              "holder": "Controller",
+                                              "relation": "You"
+                                            }
+                                          },
+                                          {
+                                            "type": "HasColor",
+                                            "value": "Green"
+                                          }
+                                        ]
+                                      },
+                                      "scope": {
+                                        "type": "InZone",
+                                        "value": {
+                                          "player": {
+                                            "type": "Relative",
+                                            "value": "AnyPlayer"
+                                          },
+                                          "zone": "Battlefield"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "right": {
+                                    "type": "Count",
+                                    "value": {
+                                      "aggregation": {
+                                        "type": "Members"
+                                      },
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HeldBy",
+                                            "value": {
+                                              "holder": "Controller",
+                                              "relation": "You"
+                                            }
+                                          },
+                                          {
+                                            "type": "HasColor",
+                                            "value": "Green"
+                                          }
+                                        ]
+                                      },
+                                      "scope": {
+                                        "type": "InHistory",
+                                        "value": {
+                                          "type": "SpellCast",
+                                          "value": "ThisTurn"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}
