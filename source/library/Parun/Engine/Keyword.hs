@@ -5144,7 +5144,7 @@ grantedBy granter chosen colorless subtype cardType number you already shared ke
 -- (Riders of Gavony's "creatures of the chosen type"). A bare
 -- Filter.HasChosenCardType protection quality with the card type its ordinal names
 -- written in, and the empty Or where none was (Serra's Emissary). A bare
--- Filter.MeasureParity ParityOperand.ChosenParity protection quality with
+-- Filter.MeasureParity measure ParityOperand.ChosenParity protection quality with
 -- the parity of the chosen number written in, and the empty Or where none was
 -- (Lavabrink Venturer): unbaked, CR 702.16a's quality is read with the OTHER
 -- object as the filter's source, which chose nothing. A quality comparing a

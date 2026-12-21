@@ -384,6 +384,8 @@ filterNames asking criterion = case criterion of
   -- The operand may read the enclosing amount as well as a slot.
   Filter.Measures measures -> measuresNames asking measures
   Filter.HasCounters _comparison operand _kind -> operandNames asking operand
+  -- The parity, printed or the source's choice, is the same for every candidate.
+  Filter.MeasureParity measure _parity -> measureNames asking measure
   Filter.IsTarget -> slotNames asking Binding.Engine.announcedTargets
   Filter.DeclaredThisTurn _ role ->
     keyed asking <> case role of

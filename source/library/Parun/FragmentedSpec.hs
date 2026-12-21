@@ -43,6 +43,7 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Monoid as Monoid
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -51,6 +52,8 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Fragmented as Fragmented
+import qualified Parun.Engine.Interchangeable as Interchangeable
+import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Turn as Turn
@@ -75,17 +78,22 @@ import qualified Parun.Types.Countering as Countering
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.ExileLink as ExileLink
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.HistoryRead as HistoryRead
 import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Noted as Noted
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.Parity as Parity
+import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
@@ -174,6 +182,15 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
            in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.SpellCast cast] gs2)
     Spec.assertEqWith s "CR 733.3 Backdraft reads the lap's cast" (lap (Just backdraft)) True
     Spec.assertEqWith s "CR 733.3 with no reader the lap's cast is unread" (lap Nothing) False
+
+  Spec.it s "a parity filter on the cast ordinal reads the turn's casts, by id" $ do
+    -- A doctored filter: data/cards/, 2026-12-21, writes MeasureParity only of
+    -- ManaValue and Power.
+    let parityOf measure = Filter.MeasureParity measure (ParityOperand.Printed Parity.Odd)
+        keyed = Mentions.filterNames (Interchangeable.unread (ObjectId.MkObjectId 1)) . parityOf
+    Spec.assertEqWith s "CR 601.2i the cast ordinal reads the casts" (Mentions.filterNames Fragmented.historyReads (parityOf Measure.CastOrdinal)) (Set.singleton HistoryRead.Casts)
+    Spec.assertEqWith s "CR 601.2i the cast ordinal might name an object" (Monoid.getAny (keyed Measure.CastOrdinal)) True
+    Spec.assertEqWith s "a mana value names no object" (Monoid.getAny (keyed Measure.ManaValue)) False
 
   Spec.it s "a count of the turn's sacrifices reads the sacrifice a lap appends" $ do
     dargo <- S.printingOf s registry "Dargo, the Shipwrecker"
