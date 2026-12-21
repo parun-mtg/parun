@@ -1,0 +1,76 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "You Cannot Pass!",
+      "oracleText": "Destroy target creature that blocked or was blocked by a legendary creature this turn.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Destroy",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      },
+                      "regenerability": "Regenerable"
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "filter": {
+                  "type": "Or",
+                  "value": [
+                    {
+                      "type": "DeclaredThisTurn",
+                      "value": {
+                        "type": "Blocked",
+                        "value": {
+                          "type": "HasSupertype",
+                          "value": "Legendary"
+                        }
+                      }
+                    },
+                    {
+                      "type": "DeclaredThisTurn",
+                      "value": {
+                        "type": "BlockedBy",
+                        "value": {
+                          "type": "HasSupertype",
+                          "value": "Legendary"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "pool": {
+                  "type": "Creatures"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}
