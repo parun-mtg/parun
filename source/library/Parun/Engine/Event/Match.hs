@@ -1180,8 +1180,10 @@ additionalAttackTriggers gs you bearer group looksBack causers = case bearerBoar
 -- (docs/decisions/a-crime-or-an-expend-is-the-cast-making-it.md); a card put
 -- into a hand from a library is the draw when it was drawn (CR 121.1), read off
 -- the live turn's tally (Turn.drawsThisTurn), which the draw writes after the
--- move. The bearer and the effects are read off `additionalTriggers`' board,
--- the spell off the board after the event, where it is on the stack.
+-- move. A card revealed as it is drawn is no draw
+-- (docs/decisions/a-reveal-as-you-draw-is-not-the-draw.md). The bearer and the
+-- effects are read off `additionalTriggers`' board, the spell off the board
+-- after the event, where it is on the stack.
 additionalPlayerTriggers :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> EventGroup.EventGroup -> Bool -> GameEvent.GameEvent -> Natural.Type.Natural
 additionalPlayerTriggers gs you bearer group looksBack event =
   let yours player = player == Just you
