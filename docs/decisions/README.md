@@ -128,6 +128,8 @@ exist and on an entry the index misses.
 - [Two Plots That Span Centuries set five schemes in motion](two-plots-that-span-centuries-set-five-schemes-in-motion.md)
 - [Who turns up a creature Illusionary Mask's effect turns face up](who-turns-up-a-creature-illusionary-masks-effect-turns-face-up.md)
 - [Whether Enduring Renewal draws when it reveals nothing](whether-enduring-renewal-draws-when-it-reveals-nothing.md)
+- [Whether a draw made in the first draw's place is Reed Richards's first time](whether-a-draw-made-in-the-first-draws-place-is-reed-richards-first-time.md)
+- [Whether a draw that is not made spends Reed Richards's first time](whether-a-draw-that-is-not-made-spends-reed-richards-first-time.md)
 - [How many times a prevention's additional effect runs](how-many-times-a-preventions-additional-effect-runs.md)
 - [Whether an ability's own "prevent" is a self-replacement](whether-an-abilitys-own-prevent-is-a-self-replacement.md)
 - [Whether a phased-out permanent exiled with its departed controller leaves visibly](whether-a-phased-out-permanent-exiled-with-its-departed-controller-leaves-visibly.md)

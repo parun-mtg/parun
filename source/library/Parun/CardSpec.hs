@@ -2098,7 +2098,7 @@ replacementRewriteEffects replacement = case replacement of
   ReplacementEffect.LifeLossR {} -> []
   ReplacementEffect.LifeGainR {} -> []
   ReplacementEffect.CounterLossR {} -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
   ReplacementEffect.DrawR {} -> []
   ReplacementEffect.DrawCountR {} -> []
   ReplacementEffect.InstructionR {} -> []

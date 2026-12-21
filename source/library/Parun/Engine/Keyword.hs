@@ -4777,7 +4777,7 @@ handReplacementsOf keywords = Monad.guard (not (null (madnessCosts keywords))) *
 graveyardReplacementsOf :: Set.Set Keyword.Keyword -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 graveyardReplacementsOf keywords =
   let rowFor keyword = case keyword of
-        Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False Nothing Nothing (DrawRewrite.Dredge n)))
+        Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False Nothing Nothing (DrawRewrite.Dredge n)))
         _ -> Nothing
    in Maybe.mapMaybe rowFor (Set.toAscList keywords)
 

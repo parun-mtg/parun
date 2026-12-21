@@ -267,6 +267,7 @@ withoutAnnouncement before entry between closed =
         departedThisTurn <- setOf GameState.departedThisTurn
         couldAttackThisTurn <- setOf (TurnRegisters.couldAttackThisTurn . GameState.turn)
         wouldCreateTokens <- setOf (TurnRegisters.wouldCreateTokens . GameState.turn)
+        wouldDraw <- setOf (TurnRegisters.wouldDraw . GameState.turn)
         -- CR 602.5b: Manaforge Cinder's "no more than three times" counts each
         -- kept activation, so the two sides' counts add up.
         activatedThisTurn <- tallies (TurnRegisters.activatedThisTurn . GameState.turn)
@@ -370,6 +371,7 @@ withoutAnnouncement before entry between closed =
                     TurnRegisters.drawsThisTurn = drawsThisTurn,
                     TurnRegisters.couldAttackThisTurn = couldAttackThisTurn,
                     TurnRegisters.wouldCreateTokens = wouldCreateTokens,
+                    TurnRegisters.wouldDraw = wouldDraw,
                     TurnRegisters.activatedThisTurn = activatedThisTurn,
                     TurnRegisters.activationsThisTurn = activationsThisTurn,
                     TurnRegisters.castPermissionsUsedThisTurn = castPermissionsUsedThisTurn,

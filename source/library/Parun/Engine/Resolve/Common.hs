@@ -688,7 +688,8 @@ happenedBetween before after =
           { GameState.turn =
               (GameState.turn gs)
                 { TurnRegisters.events = Seq.empty,
-                  TurnRegisters.wouldCreateTokens = Set.empty
+                  TurnRegisters.wouldCreateTokens = Set.empty,
+                  TurnRegisters.wouldDraw = Set.empty
                 },
             GameState.bookkeeping = GameState.bookkeeping before,
             GameState.snapshots = GameState.snapshots before,

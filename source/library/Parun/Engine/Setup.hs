@@ -324,6 +324,7 @@ blankGame match order active =
             TurnRegisters.drawsThisTurn = mempty,
             TurnRegisters.couldAttackThisTurn = mempty,
             TurnRegisters.wouldCreateTokens = mempty,
+            TurnRegisters.wouldDraw = mempty,
             TurnRegisters.activatedThisTurn = mempty,
             TurnRegisters.activationsThisTurn = mempty,
             TurnRegisters.castPermissionsUsedThisTurn = mempty,

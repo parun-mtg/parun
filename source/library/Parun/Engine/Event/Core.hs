@@ -3190,7 +3190,7 @@ apply settle batch applied batchPrevented candidate event =
     -- CR 609.1 / 614.1: what a rewrite does in the draw's place is the effect of
     -- the row's ability (candidateCause), but a gain or a draw it substitutes
     -- is substitutedCause's, of the replaced draw's cause.
-    (ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ rewrite), ProposedEvent.WouldDraw pid drawKind) -> Caused.asRowEffect candidate $ \replaced -> case rewrite of
+    (ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ rewrite), ProposedEvent.WouldDraw pid drawKind) -> Caused.asRowEffect candidate $ \replaced -> case rewrite of
       -- Through resolveLifeGain, CR 614.1's funnel for the gain class: the life
       -- this rewrite substitutes for the draw is a life gain event like any
       -- other, so a LifeGainR row resizes it. CR 609.1 / 614.1: caused as
@@ -6439,12 +6439,16 @@ divertEntry batch from oid =
 -- is the first draw's kind, every later one's being DrawKind.Other: a draw step
 -- whose one draw a replacement made several still draws its turn-based card
 -- first (CR 504.1).
+--
+-- CR 614.6: a draw is noted (Record.noteWouldDraw) once it and all made in its
+-- place are done, so the first of those is still the turn's first; see
+-- docs/decisions/whether-a-draw-made-in-the-first-draws-place-is-reed-richards-first-time.md.
 drawSeries :: DrawKind.DrawKind -> Settle.Settle -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game [ObjectId.ObjectId]
 drawSeries first settle spent pid n =
   let one kind = do
         playing <- State.gets (List.elem pid . Game.stillPlaying)
         if playing
-          then drawCardSpentReturning kind settle spent pid <* Settle.queued settle
+          then drawCardSpentReturning kind settle spent pid <* Settle.queued settle <* State.modify' (Record.noteWouldDraw pid kind)
           else pure Nothing
    in Maybe.catMaybes <$> traverse one (List.genericTake n (first : List.repeat DrawKind.Other))
 

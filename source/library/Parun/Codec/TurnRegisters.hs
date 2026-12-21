@@ -10,6 +10,7 @@ import qualified Parun.Codec.ActivatedAbility as ActivatedAbility
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.CastFromZone as CastFromZone
 import qualified Parun.Codec.Combat as Combat
+import qualified Parun.Codec.DrawKind as DrawKind
 import qualified Parun.Codec.EndTurnSignal as EndTurnSignal
 import qualified Parun.Codec.EventGroup as EventGroup
 import qualified Parun.Codec.FreeCast as FreeCast
@@ -42,7 +43,7 @@ import qualified Parun.Types.TurnResume as TurnResume.Type
 codec :: Codec.Codec TurnRegisters.TurnRegisters
 codec =
   Fields.object $
-    ( \activePlayer phase remaining phasesReversed stack stackedIn priority passed combat events stackCaused scannedThrough damageScannedThrough turnNumber turnAnchor extraTurnUnderWay asTurnBegan endTurnSignal drawsThisTurn couldAttackThisTurn wouldCreateTokens activatedThisTurn activationsThisTurn castPermissionsUsedThisTurn rollModifiersUsedThisTurn freeCastsUsedThisTurn instructionsTakenThisTurn rollsThisTurn turnResume ->
+    ( \activePlayer phase remaining phasesReversed stack stackedIn priority passed combat events stackCaused scannedThrough damageScannedThrough turnNumber turnAnchor extraTurnUnderWay asTurnBegan endTurnSignal drawsThisTurn couldAttackThisTurn wouldCreateTokens wouldDraw activatedThisTurn activationsThisTurn castPermissionsUsedThisTurn rollModifiersUsedThisTurn freeCastsUsedThisTurn instructionsTakenThisTurn rollsThisTurn turnResume ->
         TurnRegisters.MkTurnRegisters
           { TurnRegisters.activePlayer = activePlayer,
             TurnRegisters.phase = phase,
@@ -65,6 +66,7 @@ codec =
             TurnRegisters.drawsThisTurn = drawsThisTurn,
             TurnRegisters.couldAttackThisTurn = couldAttackThisTurn,
             TurnRegisters.wouldCreateTokens = wouldCreateTokens,
+            TurnRegisters.wouldDraw = wouldDraw,
             TurnRegisters.activatedThisTurn = activatedThisTurn,
             TurnRegisters.activationsThisTurn = activationsThisTurn,
             TurnRegisters.castPermissionsUsedThisTurn = castPermissionsUsedThisTurn,
@@ -98,6 +100,7 @@ codec =
       <*> Fields.defaulted "drawsThisTurn" Map.empty (Common.naturalMap PlayerId.codec (Common.seq ObjectId.codec)) TurnRegisters.drawsThisTurn
       <*> Fields.defaulted "couldAttackThisTurn" Set.empty (Common.set ObjectId.codec) TurnRegisters.couldAttackThisTurn
       <*> Fields.defaulted "wouldCreateTokens" Set.empty (Common.set PlayerId.codec) TurnRegisters.wouldCreateTokens
+      <*> Fields.defaulted "wouldDraw" Set.empty (Common.set (Common.tuple PlayerId.codec DrawKind.codec)) TurnRegisters.wouldDraw
       <*> Fields.defaulted "activatedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.repeats (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec)))) TurnRegisters.activatedThisTurn
       <*> Fields.defaulted "activationsThisTurn" Seq.empty (Common.seq PastActivation.codec) TurnRegisters.activationsThisTurn
       <*> Fields.defaulted "castPermissionsUsedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set CastFromZone.codec)) TurnRegisters.castPermissionsUsedThisTurn
