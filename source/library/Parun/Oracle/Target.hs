@@ -467,13 +467,14 @@ object context determiner ref = case ref of
         ObjectRef.EachMatching Filter.Type.IsHostOfSource -> do
           h <- host context
           MkReference (Text.pack "it") [] Filter.Singular [] : fmap (\noun -> MkReference (Text.pack "that " <> noun) [] Filter.Singular []) (Maybe.maybeToList (Text.stripPrefix (Text.pack "enchanted ") h))
-        -- A plural slot named again: "those creatures" (Colossal Heroics).
+        -- A plural slot named again: "those creatures" (Colossal Heroics), or
+        -- free, "them" (Leo's Guidance).
         ObjectRef.InSlot s
           | determiner == All,
             Just slot <- Map.lookup s (slots context),
             fmap number (target context s) == [Filter.Plural],
             nouns@(_ : _) <- pooled slot ->
-              fmap (\noun -> MkReference (Text.pack "those " <> Filter.pluralOf noun) [] Filter.Plural [s]) nouns
+              fmap (\noun -> MkReference (Text.pack "those " <> Filter.pluralOf noun) [] Filter.Plural [s]) nouns <> [MkReference (Text.pack "them") [] Filter.Plural [s]]
         -- Objects a continuous effect changes again: "They get an
         -- additional +0/+2" (Rhystic Shield), or, free, "those creatures"
         -- of the card type the filter names (Kytheon's Tactics). Several
