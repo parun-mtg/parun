@@ -10,6 +10,8 @@ import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.FaceDownState as FaceDownState
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -123,7 +125,8 @@ import qualified Parun.Types.TapState as TapState
 -- 614.12): Chief Montgomery Scott's "+1/+1 counters on it if it's a creature
 -- and ... charge counters on it if it's a Spacecraft". Event.placeRiderCounters
 -- reads each gate once the entrant is materialized, so a creature Spacecraft
--- gets both kinds. Lint-fenced to MoveToZone (Parun.EffectLintSpec).
+-- gets both kinds, and the entry loop asks an unmet one again (CR 616.1f).
+-- Lint-fenced to MoveToZone (Parun.EffectLintSpec).
 --
 -- The COUNT is the type parameter, and the two instantiations are the two sides
 -- of CR 608.2h. A card writes EntryRiders Quantity -- Printlifter Ooze's "the
@@ -276,7 +279,13 @@ data EntryRiders count ability = MkEntryRiders
     -- Coffin's "the noted number and kind of counters"), folded into
     -- `counters` by Parun.Engine.Resolve.Common.freezeRiders. Battlefield-only
     -- and on a MoveToZone alone, both fenced by Parun.EffectLintSpec.
-    countersOf :: Maybe SlotName.SlotName
+    countersOf :: Maybe SlotName.SlotName,
+    -- | CR 614.15: the permanent enters tapped if it matches as it would exist
+    -- on the battlefield (CR 614.12), Silver Surfer, Cosmic Voyager's "If a
+    -- land enters this way, it enters tapped". `tapped` is the same status with
+    -- no condition. Battlefield-only and on a MoveToZone alone, both fenced by
+    -- Parun.EffectLintSpec.
+    tappedIf :: Maybe (Filter.Filter Keyword.Keyword)
   }
   deriving (Eq, Ord, Show)
 
@@ -306,5 +315,6 @@ defaultValue =
       noted = False,
       characteristics = Seq.empty,
       admitsInstantOrSorcery = False,
-      countersOf = Nothing
+      countersOf = Nothing,
+      tappedIf = Nothing
     }

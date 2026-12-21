@@ -6288,11 +6288,15 @@ asPhaseBegin event = case event of
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
 -- CR 614.3: one floating row from `src`, controlled by `controller`, with
--- `slot` bound to `oid`, and the timestamp it was stored at. Uses.Once with
+-- `slot` bound to `oid`, and the timestamp it was stored at.
+replacementRow :: ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> ObjectId.ObjectId -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
+replacementRow src controller slot oid = floatingRow ReplacementOrigin.Other src controller (Map.singleton slot oid)
+
+-- replacementRow with its CR 614.15 origin and its slots given. Uses.Once with
 -- expiry Never, since the object it names enters or leaves the stack once and
 -- the rider states no duration.
-replacementRow :: ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> ObjectId.ObjectId -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
-replacementRow src controller slot oid effect gs =
+floatingRow :: ReplacementOrigin.ReplacementOrigin -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName ObjectId.ObjectId -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
+floatingRow origin src controller slots effect gs =
   let (ts, stamped) = Game.freshTimestamp gs
       active =
         ActiveReplacement.MkActiveReplacement
@@ -6302,13 +6306,30 @@ replacementRow src controller slot oid effect gs =
             ActiveReplacement.timestamp = ts,
             ActiveReplacement.expiry = Expiry.Never,
             ActiveReplacement.uses = Uses.Once,
-            ActiveReplacement.origin = ReplacementOrigin.Other,
+            ActiveReplacement.origin = origin,
             ActiveReplacement.condition = Nothing,
             ActiveReplacement.rider = Nothing,
-            ActiveReplacement.slots = Map.singleton slot (Set.singleton (Recipient.ToObject oid)),
+            ActiveReplacement.slots = fmap (Set.singleton . Recipient.ToObject) slots,
             ActiveReplacement.choices = SourceContext.choicesOf (Game.acquisitionOf src gs) src gs
           }
    in (ts, stamped {GameState.stored = (GameState.stored stamped) {StoredEffects.replacements = active : StoredEffects.replacements (GameState.stored stamped)}})
+
+-- Drop the row `floatingRow` stored at `ts`, spent or not: the event it was
+-- minted for is over.
+forgetRow :: Timestamp.Timestamp -> GameState.GameState -> GameState.GameState
+forgetRow ts gs = gs {GameState.stored = (GameState.stored gs) {StoredEffects.replacements = filter ((/= ts) . ActiveReplacement.timestamp) (StoredEffects.replacements (GameState.stored gs))}}
+
+-- CR 614.15: a rider the instruction conditions on the entrant ("if a land
+-- enters this way"), over `entrant`, already materialized. A self-replacement, so
+-- CR 616.1a applies it ahead of every other entry rewrite (Spelunking's untaps a
+-- land after it), and offered through CR 616.1f's loop, so an entrant that comes
+-- to match by copying is rewritten too (CR 614.12, 616.2). Scoped by
+-- Filter.IsSource, installSpellMoveRow's way. The silver-surfer scenarios prove
+-- all three.
+installEntrantRow :: ObjectId.ObjectId -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
+installEntrantRow entrant controller gate rewrite =
+  floatingRow ReplacementOrigin.SelfReplacement entrant controller Map.empty $
+    ReplacementEffect.EntryR (EntryR.MkEntryR (Filter.Type.And [Filter.Type.IsSource, gate]) rewrite)
 
 -- CR 614.1d: rewriting the entry of the object `slot` binds.
 entryRewriting :: SlotName.SlotName -> EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))

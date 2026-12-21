@@ -43,6 +43,7 @@ codec abilityCodec =
       <*> Fields.defaulted "characteristics" (EntryRiders.characteristics EntryRiders.defaultValue) (Common.seq (Modification.codec abilityCodec)) EntryRiders.characteristics
       <*> Fields.defaulted "admitsInstantOrSorcery" (EntryRiders.admitsInstantOrSorcery EntryRiders.defaultValue) Common.boolean EntryRiders.admitsInstantOrSorcery
       <*> Fields.defaulted "countersOf" (EntryRiders.countersOf EntryRiders.defaultValue) (Common.maybe SlotName.codec) EntryRiders.countersOf
+      <*> Fields.defaulted "tappedIf" (EntryRiders.tappedIf EntryRiders.defaultValue) (Common.maybe (Filter.codec Keyword.codec)) EntryRiders.tappedIf
 
 -- | One kind, the entrant it is conditioned on, and its count: WithCounters'
 -- kind/count pair (Parun.Codec.WithCounters.counter) plus an elided `onlyIf`
