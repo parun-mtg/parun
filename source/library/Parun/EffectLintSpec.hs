@@ -4039,6 +4039,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Guards against a vacuous sweep. Tawnos's Coffin returns its creature so.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any copies . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card returning a creature with its noted counters"
     Spec.assertEqWith s "only a move onto the battlefield enters with a slot's counters (CR 122.6)" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Unprinted: EntryRiders.tappedIf anywhere but a move onto the battlefield.
+  -- Nothing reads it on a Create, whose token's characteristics the effect
+  -- already fixes, and no tap state exists off the battlefield (CR 110.5d).
+  Spec.it s "only a move onto the battlefield enters tapped on a condition" $ do
+    let offends effect = case effect of
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.tappedIf riders) && zone /= Zone.Battlefield
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> Maybe.isJust (EntryRiders.tappedIf riders)
+          _ -> False
+        conditions effect = case effect of
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.tappedIf riders)
+          _ -> False
+        offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
+    -- Guards against a vacuous sweep. Silver Surfer, Cosmic Voyager prints one.
+    Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any conditions . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card returning its lands tapped"
+    Spec.assertEqWith s "only a move onto the battlefield enters tapped on a condition (CR 614.12)" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 101.1's override of CR 400.4a is about a CARD entering the battlefield,
   -- so it rides the MoveToZone road alone and only to the battlefield.
   Spec.it s "only a move onto the battlefield admits an instant or sorcery" $ do

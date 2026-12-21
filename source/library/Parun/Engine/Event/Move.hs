@@ -176,7 +176,7 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
       Monad.when (staysAsDoubleFaced && fmap Object.zone (Game.lookupObject oid gs) == Just Zone.Stack) (Core.changeZone settle oid Zone.Graveyard)
       pure Seq.empty
     else do
-      entered <- Core.puttingBy putter (Core.changeZoneAttaching settle asOf batch oid requestedDest position seed (EntryRiders.tapped riders) (EntryRiders.counters riders) under shown facing flipped (EntryRiders.exiledFaceDown riders) CarryOver.NotCarried False (fmap ((,) source) (EntryRiders.characteristics riders)))
+      entered <- Core.puttingBy putter (Core.changeZoneWithCause settle Nothing (EntryRiders.tappedIf riders) asOf batch oid requestedDest position seed (EntryRiders.tapped riders) (EntryRiders.counters riders) under shown facing flipped (EntryRiders.exiledFaceDown riders) CarryOver.NotCarried False (fmap ((,) source) (EntryRiders.characteristics riders)))
       Foldable.for_ noted $ \printingId ->
         State.modify' $ \g -> g {GameState.notedCards = Foldable.foldr (\x -> Map.insert x printingId) (GameState.notedCards g) entered}
       pure entered

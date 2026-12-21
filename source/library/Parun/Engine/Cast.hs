@@ -3708,7 +3708,7 @@ playLandAs settle offered asCopy pid oid mName = do
   -- CR 614.3: the row watched this one entry, so one the entry left unapplied
   -- (a CR 614.6 redirect, PayToEnter's CR 614.1a graveyard) goes with it.
   Foldable.for_ entryRow $ \ts ->
-    State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.replacements = filter ((/= ts) . ActiveReplacement.timestamp) (StoredEffects.replacements (GameState.stored g))}})
+    State.modify' (Replacement.forgetRow ts)
   refused <- State.gets (maybe False (Set.member oid) . Scratch.refusedEntries . GameState.scratch)
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.refusedEntries = Nothing}})
   Monad.unless (Seq.null moved && not refused) $ do

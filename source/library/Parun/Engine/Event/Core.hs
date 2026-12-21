@@ -159,6 +159,7 @@ import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
+import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameLossR as GameLossR
@@ -4828,10 +4829,12 @@ changeZoneReturning settle oid requestedDest = changeZoneAttaching settle Nothin
 --
 -- `settle` is runEntry's, which every door carries.
 changeZoneAttaching :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe Recipient.Recipient -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe CardName.CardName -> Facing.Facing -> Bool -> Bool -> CarryOver.CarryOver -> Bool -> Seq.Seq (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneAttaching settle = changeZoneWithCause settle Nothing
+changeZoneAttaching settle = changeZoneWithCause settle Nothing Nothing
 
-changeZoneWithCause :: Settle.Settle -> Maybe DiscardCause.DiscardCause -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe Recipient.Recipient -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe CardName.CardName -> Facing.Facing -> Bool -> Bool -> CarryOver.CarryOver -> Bool -> Seq.Seq (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosition seed tapped entering under shown facing flipped concealed carrying resolving defining = do
+-- changeZoneAttaching with the two things only one door each states: `discarded`,
+-- and `tappedIf`, EntryRiders.tappedIf's condition, changeZoneEnteringIn's.
+changeZoneWithCause :: Settle.Settle -> Maybe DiscardCause.DiscardCause -> Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe Recipient.Recipient -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe CardName.CardName -> Facing.Facing -> Bool -> Bool -> CarryOver.CarryOver -> Bool -> Seq.Seq (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
+changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest requestedPosition seed tapped entering under shown facing flipped concealed carrying resolving defining = do
   yielded <- Set.member oid <$> Entry.contestedKept [oid]
   -- CR 110.2a: the door's putter, read before runEntry consumes it.
   putting <- State.gets (Scratch.putting . GameState.scratch)
@@ -5956,7 +5959,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                     -- rolls them back with the move. The Bronzehide Lion scenarios
                     -- under data/scenarios/aura prove it.
                     State.modify' (\g -> Foldable.foldl' (Entry.storeEntryEffect newId) g defining)
-                    Counters.placeRiderCounters newId entering
+                    withheld <- Counters.placeRiderCounters newId entering
                     -- CR 400.7d: for the span of the loop, the permanent names the
                     -- spell it is becoming, which the Moved event below does only
                     -- once it has entered (Ancient Imperiosaur's "each creature that
@@ -5965,7 +5968,15 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                     spellsBefore <- State.gets (Scratch.enteringSpells . GameState.scratch)
                     let withSpells spells g = g {GameState.scratch = (GameState.scratch g) {Scratch.enteringSpells = spells}}
                     Monad.when resolvedOnto (State.modify' (withSpells (Map.insert newId oid spellsBefore)))
+                    -- CR 614.15: the riders conditioned on the entrant, rows for
+                    -- this entry alone: EntryRiders.tappedIf, and each counter
+                    -- whose gate does not admit it yet.
+                    let conditions =
+                          fmap (\gate -> (gate, EntryRewrite.EntersTapState TapState.Tapped)) (Maybe.maybeToList tappedIf)
+                            <> fmap (\(gate, kind, n) -> (gate, EntryRewrite.WithCounters (WithCounters.MkWithCounters (Map.singleton kind (Quantity.Type.Literal (toInteger n)))))) withheld
+                    conditional <- Traversable.for conditions $ \(gate, rewrite) -> State.state (Replacement.installEntrantRow newId (Maybe.fromMaybe pid under) gate rewrite)
                     refusal <- runEntry settle (Just fromZone) (Game.entryOriginOf oid unentered) batch newId
+                    Foldable.for_ conditional (State.modify' . Replacement.forgetRow)
                     State.modify' (withSpells spellsBefore)
                     fallen <- case refusal of
                       Nothing -> pure Seq.empty
@@ -6003,7 +6014,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                       -- hallowed-moonlight-exiles-a-card-that-enters-as-a-copy-of-a-creature.
                       Just (EntryRefusal.Diverted zone end) -> do
                         State.modify' (Carry.unenter unentered oid newId)
-                        changeZoneWithCause settle discarded asOf batch oid zone end Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried resolving Seq.empty
+                        changeZoneWithCause settle discarded Nothing asOf batch oid zone end Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried resolving Seq.empty
                     pure (fmap (\r -> (r, if fromZone == Zone.Stack || Mint.isDiverted r then fallen else Seq.empty)) refusal)
               -- Read off the refusal and not off whether `newId` still names an
               -- object: the graveyard move above re-mints from the rolled-back
@@ -6584,7 +6595,7 @@ discardPermitted settle cause announcedX pid oid before = do
   -- READ BEFORE THE MOVE: CR 400.7 deletes this incarnation, so the hand card's
   -- own keywords are unreadable by the time the funnel returns.
   let madness = Keyword.madnessCosts (Projection.handMintingKeywordsOf oid before)
-  moved <- changeZoneWithCause settle (Just cause) Nothing Set.empty oid Zone.Graveyard LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+  moved <- changeZoneWithCause settle (Just cause) Nothing Nothing Set.empty oid Zone.Graveyard LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
   after <- State.get
   -- CR 702.35a's "exiled THIS WAY": which redirect the CR 616.1 loop applied,
   -- not where the card wound up. GameState.exiledWith is the funnel's own record

@@ -397,7 +397,7 @@ createTokens settle controller shapes die n tapped entering attached marks = do
               -- counters whenever they were written. What CR 614.12 does rest on is
               -- `Mint.placeObject` having materialized every token first, which is what
               -- enterLots' `siblingsOf` then hands each entry loop.
-              Foldable.traverse_ (\x -> Counters.placeRiderCounters x entering) kept
+              Foldable.traverse_ (\x -> Monad.void (Counters.placeRiderCounters x entering)) kept
               let keptLots = filter (not . Foldable.null) (fmap (filter (\x -> Foldable.elem x kept)) byLot)
               -- Inside enteringAtOnce the lots wait for the action's other
               -- creations, and enter with them as it ends.
