@@ -1,0 +1,242 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "GGGGG",
+        "battlefield": [
+          {
+            "card": "Eccentric Pestfinder",
+            "label": "pf",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "sw",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "fo",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Natural Spring",
+            "label": "salve"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains",
+            "label": "alib0"
+          },
+          {
+            "card": "Plains",
+            "label": "alib1"
+          },
+          {
+            "card": "Plains",
+            "label": "alib2"
+          },
+          {
+            "card": "Plains",
+            "label": "alib3"
+          },
+          {
+            "card": "Plains",
+            "label": "alib4"
+          },
+          {
+            "card": "Plains",
+            "label": "alib5"
+          },
+          {
+            "card": "Plains",
+            "label": "alib6"
+          },
+          {
+            "card": "Plains",
+            "label": "alib7"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island",
+            "label": "blib0"
+          },
+          {
+            "card": "Island",
+            "label": "blib1"
+          },
+          {
+            "card": "Island",
+            "label": "blib2"
+          },
+          {
+            "card": "Island",
+            "label": "blib3"
+          },
+          {
+            "card": "Island",
+            "label": "blib4"
+          },
+          {
+            "card": "Island",
+            "label": "blib5"
+          },
+          {
+            "card": "Island",
+            "label": "blib6"
+          },
+          {
+            "card": "Island",
+            "label": "blib7"
+          }
+        ]
+      },
+      {
+        "name": "carol",
+        "library": [
+          {
+            "card": "Island",
+            "label": "clib0"
+          },
+          {
+            "card": "Island",
+            "label": "clib1"
+          },
+          {
+            "card": "Island",
+            "label": "clib2"
+          },
+          {
+            "card": "Island",
+            "label": "clib3"
+          },
+          {
+            "card": "Island",
+            "label": "clib4"
+          },
+          {
+            "card": "Island",
+            "label": "clib5"
+          },
+          {
+            "card": "Island",
+            "label": "clib6"
+          },
+          {
+            "card": "Island",
+            "label": "clib7"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.4 / 723.3a: at an end step Eccentric Pestfinder becomes prepared if its controller gained life that turn, and the prepared copy of Turn Stones creates one Pest for each of the two opponents",
+  "note": "Alice gains 8 on turn 1 (checked unprepared before the end step), and casts the copy on her turn 4 main phase with three seats, so two Pests rather than one.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$salve",
+          "targets": [
+            "$alice"
+          ],
+          "mana": [
+            null
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "object": "$pf",
+          "of": "Designations"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Prepared"
+          ],
+          "object": "$pf",
+          "of": "Designations"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "Turn Stones#2",
+          "mana": [
+            "$sw",
+            "$fo"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 4
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 4
+    },
+    {
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Battlefield",
+          "card": "Pest Token",
+          "count": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 4
+    }
+  ]
+}
