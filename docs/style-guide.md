@@ -36,6 +36,10 @@ neither tool can state, or cannot state in full. Code compiles under
 
 - Avoid language extensions beyond the allowlist in `.hlint.yaml`; adding one
   means adding it there with the reason. No `LambdaCase` or `TupleSections`.
+  An extension HLint rejects is a sign to write the code without it, not a
+  prompt to extend the list.
+- No `GHC.Generics`, nor `DeriveGeneric`: write the instance or the list of
+  values out by hand, with a test that catches one left out.
 - Prefer ASCII in source, comments included.
 
 ## Names

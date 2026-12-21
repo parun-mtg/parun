@@ -89,7 +89,6 @@ import qualified Parun.ExpirySpec
 import qualified Parun.Extra.BuilderSpec
 import qualified Parun.Extra.EitherSpec
 import qualified Parun.Extra.ExceptionSpec
-import qualified Parun.Extra.GenericsSpec
 import qualified Parun.Extra.IntSpec
 import qualified Parun.Extra.IntegerSpec
 import qualified Parun.Extra.MonoidSpec
@@ -379,7 +378,6 @@ spec s dataRoot reference corpus = do
   Parun.Play.Match.FlagSpec.spec s
   Parun.Play.FitSpec.spec s
   Parun.Play.OpponentSpec.spec s
-  Parun.Extra.GenericsSpec.spec s
   Parun.Extra.OrdSpec.spec s
   Parun.Extra.SemigroupSpec.spec s
   Parun.Extra.TextSpec.spec s
