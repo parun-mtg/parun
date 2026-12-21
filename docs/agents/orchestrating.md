@@ -49,7 +49,7 @@ run, whose census finds the type's cards already in the pool. Its doc is
 `docs/sets/<line>.md`.
 
 A **companion** on #8355 (MTGJSON `parentCode` names an expansion or core
-set) runs only once its parent is ticked on #6476. Rank a capability issue
+set) runs only once its parent is ticked on its ladder. Rank a capability issue
 by the cards it unlocks across every censused set, not the run's alone.
 
 ## Session setup
