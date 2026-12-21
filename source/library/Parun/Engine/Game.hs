@@ -5504,7 +5504,7 @@ pickCounted named chooser one_ several amount count admits candidates =
 -- move -- is asked after CR 601.2b, and a proposal that rewinds takes the stamp
 -- back with the spell (`reject` restores the pre-move state).
 --
--- An idempotent write of a field no layer computes, Parun.Engine.Cast.stampPaidCosts' shape, and one
+-- An idempotent write of a field no layer computes, Parun.Engine.Cost.stampPaidCosts' shape, and one
 -- direction only: rule 702.103a's choice is available while casting and never
 -- after, so nothing here can set it back.
 stampBestowed :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
