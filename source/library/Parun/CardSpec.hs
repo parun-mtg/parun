@@ -2450,12 +2450,13 @@ cardGainingLifeNamesEntrant :: Face.Face Card.Type.Card -> Bool
 cardGainingLifeNamesEntrant = cardWritesEntriesTrigger $ \e ->
   EntriesTrigger.move e == TriggeringMove.GainingLife && EntriesTrigger.entrants e /= Filter.Type.And []
 
--- Unprinted: a creature attacking (CR 508.3) or a permanent leaving the
--- battlefield (CR 603.6c) that doesn't cause abilities to trigger, which
+-- Unprinted: a creature attacking (CR 508.3), a permanent leaving the
+-- battlefield (CR 603.6c) or a spell cast or copied (CR 601.2i, 707.10) that
+-- doesn't cause abilities to trigger, which
 -- Parun.Engine.Event.Match.matchesTriggerGiven never reads.
 cardSilencesUnreadMove :: Face.Face Card.Type.Card -> Bool
 cardSilencesUnreadMove = cardWritesEntriesTrigger $ \e ->
-  elem (EntriesTrigger.move e) [TriggeringMove.Attacking, TriggeringMove.Leaving] && EntriesTrigger.triggering e == EntryTriggering.NoTrigger
+  elem (EntriesTrigger.move e) [TriggeringMove.Attacking, TriggeringMove.Leaving, TriggeringMove.CastingOrCopying] && EntriesTrigger.triggering e == EntryTriggering.NoTrigger
 
 -- Unprinted: a CounterR's barsAdditional on a pattern reaching a permanent,
 -- which Parun.Engine.Event.Core.apply's object and entry arms never read; Melira,
@@ -8387,12 +8388,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardGainingLifeNamesEntrant (S.combinedFace crusher))) "Dr. Beverly Crusher, naming no entrant, is accepted"
     Spec.assertBool s (not (cardGainingLifeNamesEntrant face)) "Teysa Karlov's creature dying is accepted"
     Spec.assertBool s (cardGainingLifeNamesEntrant doctored) "her creature entrant under GainingLife is rejected"
-  -- Unprinted: an attack or a leaving that doesn't cause abilities to trigger:
-  -- the corpus half.
-  Spec.it s "CR 508.3 / 603.6c no card keeps an attack or a leaving from causing abilities to trigger" $ do
-    Spec.assertEqWith s "no NoTrigger under Attacking or Leaving" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardSilencesUnreadMove . snd) pool)) []
+  -- Unprinted: an attack, a leaving or a cast that doesn't cause abilities to
+  -- trigger: the corpus half.
+  Spec.it s "CR 508.3 / 603.6c / 601.2i no card keeps an attack, a leaving or a cast from causing abilities to trigger" $ do
+    Spec.assertEqWith s "no NoTrigger under Attacking, Leaving or CastingOrCopying" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardSilencesUnreadMove . snd) pool)) []
   -- And the rejecting direction, against Hushbringer misauthored on purpose.
-  Spec.it s "the lint itself catches an attack or a leaving that doesn't cause abilities to trigger" $ do
+  Spec.it s "the lint itself catches an attack, a leaving or a cast that doesn't cause abilities to trigger" $ do
     hushbringer <- S.printingOf s registry "Hushbringer"
     isshin <- S.printingOf s registry "Isshin, Two Heavens as One"
     gandalf <- S.printingOf s registry "Gandalf the White"
@@ -8407,6 +8408,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardSilencesUnreadMove face)) "Hushbringer's creatures entering or dying are accepted"
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.Attacking)) "its creatures attacking without triggering are rejected"
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.Leaving)) "its creatures leaving without triggering are rejected"
+    Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.CastingOrCopying)) "its spells cast without triggering are rejected"
   Spec.it s "CR 309.2c no bearer filter reaches a dungeon card unless it names one" $ do
     Spec.assertEqWith s "no bearers reaching a dungeon" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardBearersReachDungeon . snd) pool)) []
   -- And the rejecting direction, against Fractured Realm misauthored on purpose.

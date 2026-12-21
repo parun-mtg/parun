@@ -1593,10 +1593,10 @@ schemesCantBeSetInMotion gs =
 entryTriggerings :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> [EntryTriggering.EntryTriggering]
 entryTriggerings pid entrant bearer gs = moveTriggerings TriggeringMove.Entering pid [entrant] (bearer, gs) gs gs
 
--- CR 603.6a / 603.2d / 603.6c / 700.4 / 508.3 / 119.9 / 613.11 / 101.2: how the effects
+-- CR 603.6a / 603.2d / 603.6c / 700.4 / 508.3 / 119.9 / 601.2i / 707.10 / 613.11 / 101.2: how the effects
 -- applying to `pid` in `effects` change the triggering of `pid`'s abilities of
--- the bearer that `subjects` making `move`, or `pid` gaining life, cause to
--- trigger, one entry per effect admitting any of them (Windcrag Siege's "a
+-- the bearer that `subjects` making `move`, `pid` gaining life, or `pid`
+-- casting or copying `subjects`, cause to trigger, one entry per effect admitting any of them (Windcrag Siege's "a
 -- creature attacking", once however many attackers caused it), with each
 -- subject read off `board`, and the ability's bearer off the board paired with
 -- it. CR 109.5's "you" in either filter is `pid`, not the object's controller (Traveling Chocobo's "a
@@ -1683,6 +1683,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         TriggeringMove.Leaving -> anySubject source entries
         TriggeringMove.Attacking -> anySubject source entries
         TriggeringMove.GainingLife -> True
+        TriggeringMove.CastingOrCopying -> anySubject source entries
       anySubject source entries = any (\subject -> matchesObjectFor pid source (EntriesTrigger.entrants entries) subject board) subjects
    in Maybe.mapMaybe triggering (applying pid effects)
 
@@ -1705,8 +1706,8 @@ silencesDeath pid dying bearer effects before = elem EntryTriggering.NoTrigger (
 -- that `subjects` making `move` cause to trigger triggers, one per effect in
 -- `effects` (Yarok, the Desecrated's and Teysa Karlov's rulings on two), with
 -- each subject read off `board` and the bearer off the board paired with it.
--- Parun.Engine.Event.Match.additionalMoveTriggers and
--- additionalAttackTriggers are the readers.
+-- Parun.Engine.Event.Match.additionalMoveTriggers, additionalAttackTriggers,
+-- additionalLifeGainTriggers and additionalCastTriggers are the readers.
 additionalMoveTriggers :: TriggeringMove.TriggeringMove -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> (ObjectId.ObjectId, GameState.GameState) -> GameState.GameState -> GameState.GameState -> Natural.Type.Natural
 additionalMoveTriggers move pid subjects bearer effects board = List.genericLength (filter (== EntryTriggering.AnAdditionalTime) (moveTriggerings move pid subjects bearer effects board))
 

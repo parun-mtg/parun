@@ -216,10 +216,10 @@ data PlayerEffect
   | -- | CR 504.1 / 613.11 / Teferi, Who Slows the Sunset's emblem: this player
     -- draws a card during the draw step of each player in this relation to them.
     DrawsDuringDrawSteps PlayerRelation.PlayerRelation
-  | -- | CR 603.6a / 603.2d / 700.4 / 508.3 / 613.11 / Hushwing Gryff, Yarok,
-    -- the Desecrated, Hushbringer, Teysa Karlov, The Masamune, Windcrag Siege:
-    -- how entries, deaths or attacks change the triggering of this player's
-    -- abilities.
+  | -- | CR 603.6a / 603.2d / 700.4 / 508.3 / 601.2i / 613.11 / Hushwing Gryff, Yarok,
+    -- the Desecrated, Hushbringer, Teysa Karlov, The Masamune, Windcrag Siege,
+    -- Veyran, Voice of Duality: how entries, deaths, attacks or casts change the
+    -- triggering of this player's abilities.
     EntriesTrigger EntriesTrigger.EntriesTrigger
   | -- | CR 603.2d / 613.11 / Sanctum of All, Nowhere to Run: how this player's
     -- triggered abilities of matching objects trigger, whatever their event.

@@ -1180,6 +1180,22 @@ additionalLifeGainTriggers gs you bearer group looksBack event = case (event, be
   (GameEvent.LifeGained change, Just board) | LifeChange.player change == you -> PlayerEffect.additionalMoveTriggers TriggeringMove.GainingLife you [] (bearer, board) board board
   _ -> 0
 
+-- CR 603.2d / 601.2i / 707.10: how many additional times an ability of `you`'s
+-- that `event` caused `bearer` to trigger triggers, for an event of `you`
+-- casting or copying a spell (Veyran, Voice of Duality), one per effect
+-- admitting the spell; none for any other event, another player's cast
+-- included. The bearer and the effects are read off `additionalTriggers`'
+-- board, the spell off the board after the event, where it is on the stack.
+additionalCastTriggers :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> EventGroup.EventGroup -> Bool -> GameEvent.GameEvent -> Natural.Type.Natural
+additionalCastTriggers gs you bearer group looksBack event =
+  let spellOf = case event of
+        GameEvent.SpellCast cast | SpellWasCast.player cast == you -> Just (SpellWasCast.spell cast)
+        GameEvent.SpellCopied copied | SpellWasCopied.player copied == you -> Just (SpellWasCopied.copy copied)
+        _ -> Nothing
+   in case (spellOf, bearerBoard gs bearer group looksBack) of
+        (Just spell, Just board) -> PlayerEffect.additionalMoveTriggers TriggeringMove.CastingOrCopying you [spell] (bearer, board) board (gameAfter group gs)
+        _ -> 0
+
 -- The board `bearer`'s ability on the event of `group` reads, while the bearer
 -- is a permanent on it (`additionalTriggers`).
 bearerBoard :: GameState.GameState -> ObjectId.ObjectId -> EventGroup.EventGroup -> Bool -> Maybe GameState.GameState
