@@ -3,10 +3,12 @@
 module Parun.Types.Repeat where
 
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Parun.Types.Again as Again
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.SlotName as SlotName
 
 -- | A process run again after each run: CR 608.2d's "may repeat this process",
 -- a player's choice -- Kindle the Carnage's "you", Trade Secrets' "that
@@ -37,6 +39,11 @@ data Repeat effect = MkRepeat
     -- do, repeat this process". Read only beside Again.AskPlayer;
     -- Parun.EffectLintSpec rejects one beside a count or another chooser, or
     -- whose payer is not the asked player.
-    payGate :: Maybe PayGate.PayGate
+    payGate :: Maybe PayGate.PayGate,
+    -- | CR 608.2c: body slots an instruction after the loop reads joined
+    -- across every run, Dance with Calamity's "the cards exiled this way";
+    -- every other body slot keeps only the last run's. RepeatIf.across's
+    -- posture.
+    across :: Set.Set SlotName.SlotName
   }
   deriving (Eq, Ord, Show)
