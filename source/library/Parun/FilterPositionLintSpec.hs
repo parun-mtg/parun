@@ -4456,6 +4456,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Crackling Emergence", 1), -- Pariah's replacement row, on a destruction
         ("Harmonious Emergence", 1), -- Crackling Emergence's wording
         ("Cradle of Safety", 1), -- Aquitect's Defenses' entering hexproof
+        ("Accelerated Evolution", 1), -- Aquitect's Defenses' entering hexproof
         ("Saving Grace", 1), -- Aquitect's Defenses' entering trigger, redirecting damage to its host
         ("Candletrap", 1), -- Path to Redemption's wording, an exile behind coven
         ("Bind the Monster", 2), -- Claustrophobia's entering tap, and its host as the damage's dealer
