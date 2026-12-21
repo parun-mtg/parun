@@ -4,7 +4,7 @@ module Parun.Types.ParityOperand where
 
 import qualified Parun.Types.Parity as Parity
 
--- | Which parity Filter.ManaValueParity asks the candidate's mana value for.
+-- | Which parity Filter.MeasureParity asks the candidate's measure for.
 data ParityOperand
   = -- | A printed parity: Void Winnower's "even mana values".
     Printed Parity.Parity

@@ -5144,7 +5144,7 @@ grantedBy granter chosen colorless subtype cardType number you already shared ke
 -- (Riders of Gavony's "creatures of the chosen type"). A bare
 -- Filter.HasChosenCardType protection quality with the card type its ordinal names
 -- written in, and the empty Or where none was (Serra's Emissary). A bare
--- Filter.ManaValueParity ParityOperand.ChosenParity protection quality with
+-- Filter.MeasureParity ParityOperand.ChosenParity protection quality with
 -- the parity of the chosen number written in, and the empty Or where none was
 -- (Lavabrink Venturer): unbaked, CR 702.16a's quality is read with the OTHER
 -- object as the filter's source, which chose nothing. A quality comparing a
@@ -5202,10 +5202,10 @@ withChoices chosen colorless subtype cardType number keyword =
                 protection
                   { Protection.quality = subtypeWritten (Protection.quality protection)
                   }
-          | Protection.quality protection == Filter.ManaValueParity ParityOperand.ChosenParity ->
+          | Filter.MeasureParity measure ParityOperand.ChosenParity <- Protection.quality protection ->
               Keyword.Protection
                 protection
-                  { Protection.quality = maybe (Filter.Or []) (\n -> Filter.ManaValueParity (ParityOperand.Printed (if even n then Parity.Even else Parity.Odd))) number
+                  { Protection.quality = maybe (Filter.Or []) (\n -> Filter.MeasureParity measure (ParityOperand.Printed (if even n then Parity.Even else Parity.Odd))) number
                   }
           | readsChosenNumber (Protection.quality protection) ->
               Keyword.Protection

@@ -14,10 +14,13 @@
                   "value": "Land"
                 },
                 {
-                  "type": "ManaValueParity",
+                  "type": "MeasureParity",
                   "value": {
-                    "type": "Printed",
-                    "value": "Odd"
+                    "measure": "ManaValue",
+                    "parity": {
+                      "type": "Printed",
+                      "value": "Odd"
+                    }
                   }
                 }
               ]
@@ -73,10 +76,13 @@
                   "type": "And",
                   "value": [
                     {
-                      "type": "ManaValueParity",
+                      "type": "MeasureParity",
                       "value": {
-                        "type": "Printed",
-                        "value": "Odd"
+                        "measure": "ManaValue",
+                        "parity": {
+                          "type": "Printed",
+                          "value": "Odd"
+                        }
                       }
                     },
                     {

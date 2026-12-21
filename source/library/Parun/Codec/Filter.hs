@@ -42,6 +42,7 @@ import qualified Parun.Codec.Layout as Layout
 import qualified Parun.Codec.LibraryDeparture as LibraryDeparture
 import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.ManaSymbolKind as ManaSymbolKind
+import qualified Parun.Codec.Measure as Measure
 import qualified Parun.Codec.Measures as Measures
 import qualified Parun.Codec.NameChooser as NameChooser
 import qualified Parun.Codec.ObjectId as ObjectId
@@ -79,7 +80,9 @@ import qualified Parun.Types.DamageKind as DamageKind.Type
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost.Type
@@ -129,7 +132,7 @@ codec keywordCodec =
       Arm.payload "HeldByRecipient" Holder.codec Filter.HeldByRecipient (\x -> case x of Filter.HeldByRecipient y -> Just y; _ -> Nothing),
       Arm.payload "HeldByMatching" (heldByMatching keywordCodec) (uncurry Filter.HeldByMatching) (\x -> case x of Filter.HeldByMatching h f -> Just (h, f); _ -> Nothing),
       Arm.payload "Shares" (shares (codec keywordCodec)) (uncurry Filter.Shares) (\x -> case x of Filter.Shares t a -> Just (t, a); _ -> Nothing),
-      Arm.payload "ManaValueParity" ParityOperand.codec Filter.ManaValueParity (\x -> case x of Filter.ManaValueParity y -> Just y; _ -> Nothing),
+      Arm.payload "MeasureParity" measureParity (uncurry Filter.MeasureParity) (\x -> case x of Filter.MeasureParity m p -> Just (m, p); _ -> Nothing),
       Arm.nullary "ManaCostRepeatsSymbol" Filter.ManaCostRepeatsSymbol,
       Arm.payload "ManaCostHasSymbol" ManaSymbolKind.codec Filter.ManaCostHasSymbol (\x -> case x of Filter.ManaCostHasSymbol y -> Just y; _ -> Nothing),
       Arm.payload "HasManaCost" ManaCost.codec Filter.HasManaCost (\x -> case x of Filter.HasManaCost y -> Just y; _ -> Nothing),
@@ -368,6 +371,14 @@ heldBy =
       <$> Fields.required "holder" Holder.codec fst
       <*> Fields.required "relation" ControllerRelation.bare snd
 
+-- | The measure read, and the parity asked of it.
+measureParity :: Codec.Codec (Measure.Measure, ParityOperand.ParityOperand)
+measureParity =
+  Fields.object $
+    (,)
+      <$> Fields.required "measure" Measure.codec fst
+      <*> Fields.required "parity" ParityOperand.codec snd
+
 -- | CR 603.2's bound holder keyed by name: which of the candidate's players,
 -- and the slot binding the player it must be.
 heldByBound :: Codec.Codec (Holder.Holder, SlotName.SlotName)
@@ -427,7 +438,7 @@ tagOf x = case x of
   Filter.HeldByRecipient {} -> "HeldByRecipient"
   Filter.HeldByMatching {} -> "HeldByMatching"
   Filter.Shares {} -> "Shares"
-  Filter.ManaValueParity {} -> "ManaValueParity"
+  Filter.MeasureParity {} -> "MeasureParity"
   Filter.ManaCostRepeatsSymbol -> "ManaCostRepeatsSymbol"
   Filter.ManaCostHasSymbol {} -> "ManaCostHasSymbol"
   Filter.HasManaCost {} -> "HasManaCost"

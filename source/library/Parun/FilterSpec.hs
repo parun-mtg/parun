@@ -901,27 +901,37 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
 
   -- CR 202.3 read for parity: Void Winnower's "spells with even mana values",
   -- whose reminder text settles the boundary -- "(Zero is even.)"
-  Spec.it s "ManaValueParity splits the mana values by parity" $ do
+  Spec.it s "MeasureParity ManaValue splits the mana values by parity" $ do
     let at n = blackCreature {Filter.manaValue = Just n}
     Spec.assertBool s (not (Filter.matches self blackCreature evenManaValue)) "mana value 3 is odd"
     Spec.assertBool s (Filter.matches self (at 2) evenManaValue) "2 is even"
     Spec.assertBool s (Filter.matches self (at 0) evenManaValue) "and zero is even"
-    Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.ManaValueParity (ParityOperand.Printed Parity.Odd))) "and 3 is odd"
+    Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.MeasureParity Measure.ManaValue (ParityOperand.Printed Parity.Odd))) "and 3 is odd"
 
-  Spec.it s "ManaValueParity is False when there is no mana value at all" $ do
+  Spec.it s "MeasureParity ManaValue is False when there is no mana value at all" $ do
     Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.manaValue = Nothing}) evenManaValue)) "no mana value"
     Spec.assertBool s (not (Filter.matches self aPlayer evenManaValue)) "player"
 
   -- CR 607.2d: Gollum, Riddle Master's "the chosen quality", the parity of the
   -- number the source chose (Event.chooseQuality writes 0 or 1).
-  Spec.it s "ManaValueParity ChosenParity reads the parity of the source's chosen number" $ do
+  Spec.it s "MeasureParity ManaValue ChosenParity reads the parity of the source's chosen number" $ do
     let chose n = self {Filter.sourceChosenNumber = Just n}
-        chosen = Filter.Type.ManaValueParity ParityOperand.ChosenParity
+        chosen = Filter.Type.MeasureParity Measure.ManaValue ParityOperand.ChosenParity
         at n = blackCreature {Filter.manaValue = Just n}
     Spec.assertBool s (Filter.matches (chose 1) blackCreature chosen) "odd chosen, mana value 3"
     Spec.assertBool s (not (Filter.matches (chose 0) blackCreature chosen)) "even chosen, mana value 3"
     Spec.assertBool s (Filter.matches (chose 0) (at 0) chosen) "even chosen, mana value 0"
     Spec.assertBool s (not (Filter.matches self (at 0) chosen)) "nothing chosen"
+
+  -- CR 208.1 / 107.1b: Zimone's Hypothesis's "power of the chosen quality", a
+  -- negative power read as it is.
+  Spec.it s "MeasureParity Power reads the power's parity, a negative one included" $ do
+    let odd' = Filter.Type.MeasureParity Measure.Power (ParityOperand.Printed Parity.Odd)
+        withPower n = blackCreature {Filter.power = Just n, Filter.manaValue = Just 2}
+    Spec.assertBool s (Filter.matches self (withPower 3) odd') "power 3 is odd"
+    Spec.assertBool s (not (Filter.matches self (withPower 0) odd')) "power 0 is even"
+    Spec.assertBool s (Filter.matches self (withPower (-1)) odd') "power -1 is odd"
+    Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.power = Nothing, Filter.manaValue = Just 3}) odd')) "no power at all"
 
   -- CR 601.3a's bound (Parun.Engine.PlayerEffect.choiceCouldEscape): the literals
   -- the criterion compares against, and nothing else. A parity atom contributes
@@ -3101,4 +3111,4 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
 
 -- Void Winnower's "even mana values".
 evenManaValue :: Filter.Type.Filter keyword
-evenManaValue = Filter.Type.ManaValueParity (ParityOperand.Printed Parity.Even)
+evenManaValue = Filter.Type.MeasureParity Measure.ManaValue (ParityOperand.Printed Parity.Even)

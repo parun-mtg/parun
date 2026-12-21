@@ -41,6 +41,7 @@ import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LibraryDeparture as LibraryDeparture
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
 import qualified Parun.Types.ObjectId as ObjectId
@@ -139,12 +140,10 @@ data Filter keyword
   | -- | CR 208.1 / 202.3: the candidate's measure relates thus to the operand;
     -- see Parun.Engine.Filter.matches for an absent number.
     Measures Measures.Measures
-  | -- | CR 202.3 read for its PARITY rather than against a bound -- Void
-    -- Winnower's "spells with even mana values", whose reminder text settles the
-    -- boundary case: "(Zero is even.)" CR 202.3e is what makes it interesting off
-    -- the stack, where an {X} in a cost counts as zero. The operand is that
-    -- printed parity or the source's chosen one (Gollum, Riddle Master).
-    ManaValueParity ParityOperand.ParityOperand
+  | -- | CR 202.3 / 208.1: the candidate's measure read for its PARITY rather
+    -- than against a bound (Void Winnower's mana value, Zimone's Hypothesis's
+    -- power).
+    MeasureParity Measure.Measure ParityOperand.ParityOperand
   | -- | CR 107.4 / 202.1: some mana symbol appears more than once in the
     -- candidate's mana cost (Jegantha, the Wellspring).
     ManaCostRepeatsSymbol

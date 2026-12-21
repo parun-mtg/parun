@@ -606,7 +606,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.Unwritten f -> readsSpellTargets f
   Filter.Type.Controls {} -> False
   Filter.Type.Measures {} -> False
-  Filter.Type.ManaValueParity {} -> False
+  Filter.Type.MeasureParity {} -> False
   Filter.Type.ManaCostRepeatsSymbol {} -> False
   Filter.Type.ManaCostHasSymbol {} -> False
   Filter.Type.HasManaCost {} -> False
