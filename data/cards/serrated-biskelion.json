@@ -20,6 +20,21 @@
                       {
                         "type": "PutCounters",
                         "value": {
+                          "also": [
+                            {
+                              "kind": {
+                                "type": "MinusOneMinusOne"
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              },
+                              "ref": {
+                                "type": "InSlot",
+                                "value": "target"
+                              }
+                            }
+                          ],
                           "kind": {
                             "type": "MinusOneMinusOne"
                           },
@@ -30,22 +45,6 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "self"
-                          }
-                        }
-                      },
-                      {
-                        "type": "PutCounters",
-                        "value": {
-                          "kind": {
-                            "type": "MinusOneMinusOne"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "target"
                           }
                         }
                       }

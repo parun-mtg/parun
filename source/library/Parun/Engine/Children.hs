@@ -467,6 +467,7 @@ import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.QualityChooser as QualityChooser
@@ -1368,8 +1369,8 @@ effectChildren c effect = case effect of
       )
   Effect.Counter (Counter.MkCounter ref named sources instead) ->
     fmap Effect.Counter (Counter.MkCounter <$> onObjectRef c ref <*> traverse (onSlot c) named <*> traverse (onSlot c) sources <*> traverse (counterDestinationChildren c) instead)
-  Effect.PutCounters (PutCounters.MkPutCounters kind alternatives quantity ref totalAtMost placed putter) ->
-    fmap Effect.PutCounters (PutCounters.MkPutCounters <$> onCounterKind c kind <*> traverse (onCounterKind c) alternatives <*> onQuantity c quantity <*> onObjectRef c ref <*> pure totalAtMost <*> traverse (onSlot c) placed <*> traverse (onPlayer c) putter)
+  Effect.PutCounters (PutCounters.MkPutCounters kind alternatives quantity ref totalAtMost placed putter also) ->
+    fmap Effect.PutCounters (PutCounters.MkPutCounters <$> onCounterKind c kind <*> traverse (onCounterKind c) alternatives <*> onQuantity c quantity <*> onObjectRef c ref <*> pure totalAtMost <*> traverse (onSlot c) placed <*> traverse (onPlayer c) putter <*> traverse (putCountersPartChildren c) also)
   Effect.Divide (Divide.MkDivide quantity among chooser named) -> fmap Effect.Divide (Divide.MkDivide <$> onQuantity c quantity <*> onObjectRef c among <*> onPlayer c chooser <*> onSlot c named)
   Effect.RemoveCounters (RemoveCounters.MkRemoveCounters kind quantity ref tally) ->
     fmap Effect.RemoveCounters (RemoveCounters.MkRemoveCounters <$> onCounterKind c kind <*> onQuantity c quantity <*> onObjectRef c ref <*> traverse (onSlot c) tally)
@@ -1594,6 +1595,11 @@ effectChildren c effect = case effect of
 damagePartChildren :: (Applicative f) => EffectChildren card ability f -> DamagePart.DamagePart -> f DamagePart.DamagePart
 damagePartChildren c part = case part of
   DamagePart.MkDamagePart ref quantity -> DamagePart.MkDamagePart <$> onObjectRef c ref <*> onQuantity c quantity
+
+-- | One counter placement's children: its kinds, its amount and its ObjectRef.
+putCountersPartChildren :: (Applicative f) => EffectChildren card ability f -> PutCountersPart.PutCountersPart -> f PutCountersPart.PutCountersPart
+putCountersPartChildren c part = case part of
+  PutCountersPart.MkPutCountersPart kind alternatives quantity ref -> PutCountersPart.MkPutCountersPart <$> onCounterKind c kind <*> traverse (onCounterKind c) alternatives <*> onQuantity c quantity <*> onObjectRef c ref
 
 -- | An attachment's children: the attached slot and its destination's Filter.
 attachTargetChildren :: (Applicative f) => EffectChildren card ability f -> AttachTarget.AttachTarget -> f AttachTarget.AttachTarget

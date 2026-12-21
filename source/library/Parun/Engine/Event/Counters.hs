@@ -93,6 +93,11 @@ arrivalCounters candidate = case ReplacementCandidate.effect candidate of
 -- of `apply`. Going back through the door would offer every counter-scaling row a
 -- second opportunity CR 614.5 has already spent.
 --
+-- One event however many kinds (CR 122.6, 603.2c): a kicked Voidpouncer's +1/+1
+-- and trample counters trigger a kind-free "one or more counters" once. The
+-- scenario cr-122-6a-the-kinds-a-creature-enters-with-are-put-in-one-event
+-- proves it.
+--
 -- Each share by its own putter (Replacement.enteringPutter). Ascending by putter,
 -- then kind, so the CountersPut events are ordered deterministically; no rule
 -- fixes the order, and nothing between them can observe it, since a trigger scan
@@ -104,7 +109,7 @@ flushEnteringCounters :: ObjectId.ObjectId -> Game.Type.Game ()
 flushEnteringCounters oid = do
   pending <- takeEnteringCounters oid
   gs <- State.get
-  Monad.forM_ (Map.toAscList pending) $ \(named, counters) ->
+  Monad.unless (Map.null pending) . Record.simultaneously . Monad.forM_ (Map.toAscList pending) $ \(named, counters) ->
     Monad.forM_ (Replacement.enteringPutter gs oid named) $ \putter ->
       Monad.mapM_ (\(kind, n) -> Monad.void (settleCounters putter oid kind n)) (Map.toAscList counters)
 
