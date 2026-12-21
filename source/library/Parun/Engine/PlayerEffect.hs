@@ -1706,8 +1706,8 @@ silencesDeath pid dying bearer effects before = elem EntryTriggering.NoTrigger (
 -- that `subjects` making `move` cause to trigger triggers, one per effect in
 -- `effects` (Yarok, the Desecrated's and Teysa Karlov's rulings on two), with
 -- each subject read off `board` and the bearer off the board paired with it.
--- Parun.Engine.Event.Match.additionalMoveTriggers, additionalAttackTriggers,
--- additionalLifeGainTriggers and additionalCastTriggers are the readers.
+-- Parun.Engine.Event.Match.additionalMoveTriggers, additionalAttackTriggers
+-- and additionalPlayerTriggers are the readers.
 additionalMoveTriggers :: TriggeringMove.TriggeringMove -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> (ObjectId.ObjectId, GameState.GameState) -> GameState.GameState -> GameState.GameState -> Natural.Type.Natural
 additionalMoveTriggers move pid subjects bearer effects board = List.genericLength (filter (== EntryTriggering.AnAdditionalTime) (moveTriggerings move pid subjects bearer effects board))
 

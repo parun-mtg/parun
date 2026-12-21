@@ -172,6 +172,7 @@ exist and on an entry the index misses.
 - [Who owns a face-up card off the communal planar deck](who-owns-a-face-up-card-off-the-communal-planar-deck.md)
 - [A silenced entry silences its departure](a-silenced-entry-silences-its-departure.md)
 - [An entry's own triggers are the zone change's](an-entrys-own-triggers-are-the-zone-changes.md)
+- [A crime or an expend is the cast making it](a-crime-or-an-expend-is-the-cast-making-it.md)
 - [Whether assigning no combat damage beats assigning toughness](whether-assigning-no-combat-damage-beats-assigning-toughness.md)
 - [Whether a total cost of {0} opens a mana window](whether-a-total-cost-of-0-opens-a-mana-window.md)
 - [Whether a permanent's counters are divided among simultaneous damage](whether-a-permanents-counters-are-divided-among-simultaneous-damage.md)

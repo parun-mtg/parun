@@ -220,7 +220,7 @@ spec s registry = Spec.describe s "Play" $ do
             acted PlayerAction.TemptedByRing S.alice,
             look 90 "Forest",
             look 91 "Island",
-            GameEvent.Expended (Expended.MkExpended S.alice 0 3),
+            GameEvent.Expended (Expended.MkExpended S.alice (ObjectId.MkObjectId 92) 0 3),
             GameEvent.CoinFlipped (CoinFlipped.MkCoinFlipped S.alice (Just True)),
             poison S.alice S.alice 1,
             poison S.bob S.alice 2,

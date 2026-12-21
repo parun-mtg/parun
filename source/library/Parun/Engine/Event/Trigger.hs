@@ -2611,12 +2611,12 @@ eventTriggersGiven scope standing events gs =
             -- (Binding.attackCausers, Firebender Ascension's reading). So may
             -- the controller gaining life (Dr. Beverly Crusher), the gain being
             -- the event. So may the controller casting or copying a spell
-            -- (Veyran, Voice of Duality), the cast or the copy being the event.
+            -- (Veyran, Voice of Duality), the cast or the copy being the event,
+            -- and a crime or an expend the cast makes being that cast.
             additional (cond, ab) =
               Match.additionalTriggers gs (controllerFor cond) oid ab (LoggedEvent.group logged) (looksBack cond)
                 + Match.additionalAttackTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) (Event.Binding.attackCausers board gs oid (controllerFor cond) cond event)
-                + Match.additionalLifeGainTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) event
-                + Match.additionalCastTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) event
+                + Match.additionalPlayerTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) event
                 + case Game.enteredBattlefieldChange event of
                   Just zc -> Match.additionalMoveTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) zc
                   _ -> case event of

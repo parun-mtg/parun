@@ -5654,7 +5654,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               spentNow <- State.gets (maybe 0 (Natural.length . Mana.Type.unwrap . Object.manaSpent) . Game.lookupObject sid)
                               Monad.when (spentNow > 0) $ do
                                 priorTotal <- State.gets (\y -> Game.manaExpendedThisTurn y pid)
-                                State.modify' (Event.recordEvent (GameEvent.Expended Expended.MkExpended {Expended.player = pid, Expended.before = priorTotal, Expended.after = priorTotal + spentNow}))
+                                State.modify' (Event.recordEvent (GameEvent.Expended Expended.MkExpended {Expended.player = pid, Expended.spell = sid, Expended.before = priorTotal, Expended.after = priorTotal + spentNow}))
                               -- CR 601.2i: the spell has been cast. Emitted AFTER the
                               -- last step that can fail, so a rejected announcement
                               -- records nothing.
