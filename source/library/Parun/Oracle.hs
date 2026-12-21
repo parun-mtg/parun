@@ -401,7 +401,9 @@ triggered context creature kinds t
           -- named it.
           condition <- Trigger.condition after c <> (Monad.guard (Trigger.named e) *> Trigger.spent c)
           word <- Trigger.abilityWord condition
-          [(word, Text.pack ", if " <> condition)]
+          -- CR 603.4: "whenever a land enters during your turn" (Foe-liage) is
+          -- the intervening "if it's your turn" worded on the event.
+          (word, Text.pack ", if " <> condition) : ((word, Text.pack " during your turn") <$ Monad.guard (condition == Text.pack "it's your turn"))
       stated <- Effect.modal after (TriggeredAbility.modal t)
       -- Free: a triggered ability's opening draw leaves out its "you" or keeps
       -- it (Insight), and a draw step's draws "an additional card" (Howling
