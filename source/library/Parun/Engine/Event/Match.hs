@@ -240,7 +240,7 @@ declarationsOf bearer gs =
 -- CR 508.1k has already made it attacking, so an Equipment CR 704.5n has
 -- unattached since still equips it (data/scenarios's
 -- super-soldier-serum-fires-though-the-attack-toll-knocks-it-off-its-host).
-attacks :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> [GameEvent.GameEvent] -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> AttackTrigger.AttackTrigger -> GameEvent.GameEvent -> Bool
+attacks :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> AttackTrigger.AttackTrigger -> GameEvent.GameEvent -> Bool
 attacks context board atEvent groupEvents gs bearer you trigger event = case (trigger, event) of
   (AttackTrigger.Attacker t, GameEvent.AttackerDeclared d) ->
     let attacker = AttackerDeclared.attacker d
@@ -304,7 +304,7 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
             || List.find
               (Filter.relationHolds context relation you)
               ( do
-                  GameEvent.AttackersDeclared p <- groupEvents
+                  GameEvent.AttackersDeclared p <- fmap LoggedEvent.event groupEvents
                   pure p
               )
               == Just attacker
@@ -704,17 +704,29 @@ admitsPlayerKind which kind = case which of
   Right WhichCounters.OfAnyKind -> True
   Left named -> kind == named
 
--- CR 122.6: the first event this turn that put counters of a kind the trigger
--- names on this permanent, on the battlefield as countersMoved asks, or on
--- this player; Nothing for none. Stalwart Successor names any kind, U.S.S.
--- Enterprise-D, Galaxy-Class charge counters.
-firstPlacementOn :: Either PlayerCounterKind.PlayerCounterKind (WhichCounters.WhichCounters Keyword.Type.Keyword) -> Either PlayerId.PlayerId ObjectId.ObjectId -> GameState.GameState -> Maybe GameEvent.GameEvent
-firstPlacementOn which holder gs =
-  let placedOnIt event = case event of
-        GameEvent.CountersPut placed -> holder == Right (CountersPlaced.object placed) && admitsKind which (CountersPlaced.kind placed) && ObjectSnapshot.zone (CountersPlaced.snapshot placed) == Zone.Battlefield
-        GameEvent.PlayerCountersPut placed -> holder == Left (PlayerCountersPlaced.player placed) && admitsPlayerKind which (PlayerCountersPlaced.kind placed)
-        _ -> False
-   in Foldable.find placedOnIt (fmap LoggedEvent.event (Turn.eventsThisTurn gs))
+-- CR 122.6: whether this event put counters of a kind the trigger names on
+-- this permanent, on the battlefield as countersMoved asks, or on this player.
+-- Stalwart Successor names any kind, U.S.S. Enterprise-D, Galaxy-Class charge
+-- counters.
+placedOn :: Either PlayerCounterKind.PlayerCounterKind (WhichCounters.WhichCounters Keyword.Type.Keyword) -> Either PlayerId.PlayerId ObjectId.ObjectId -> GameEvent.GameEvent -> Bool
+placedOn which holder event = case event of
+  GameEvent.CountersPut placed -> holder == Right (CountersPlaced.object placed) && admitsKind which (CountersPlaced.kind placed) && ObjectSnapshot.zone (CountersPlaced.snapshot placed) == Zone.Battlefield
+  GameEvent.PlayerCountersPut placed -> holder == Left (PlayerCountersPlaced.player placed) && admitsPlayerKind which (PlayerCountersPlaced.kind placed)
+  _ -> False
+
+-- CR 603.2: "for the first time each turn" -- the turn's first logged event
+-- `admits` takes is in the matched event's group; True for none. By group,
+-- never by value: two combats can deal equal damage events, which
+-- raphael-tag-team-tough-adds-one-combat-though-it-connects-in-both proves.
+-- With no group in hand (Event.Delayed.matchesTrigger) the event is its own
+-- batch, compared by value.
+firstThisTurn :: (GameEvent.GameEvent -> Bool) -> [LoggedEvent.LoggedEvent] -> GameEvent.GameEvent -> GameState.GameState -> Bool
+firstThisTurn admits groupEvents event gs =
+  case Foldable.find (admits . LoggedEvent.event) (Turn.eventsThisTurn gs) of
+    Nothing -> True
+    Just first
+      | any ((== event) . LoggedEvent.event) groupEvents -> any ((== LoggedEvent.group first) . LoggedEvent.group) groupEvents
+      | otherwise -> LoggedEvent.event first == event
 
 -- CR 601.2c: whether the condition's road, relation, keyword and filter admit
 -- this targeting, the relation read of the targeting object's controller
@@ -1340,21 +1352,18 @@ anyTriggerReads event = case event of
 -- batch, for an arm that totals over it.
 matchesTriggerGiven :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe SourceChoices.SourceChoices -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> EventGroup.EventGroup -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Bool
 matchesTriggerGiven bindings frozen board group gs =
-  let groupEvents = do
-        logged <- Foldable.toList (Turn.eventsThisTurn gs)
-        Monad.guard (LoggedEvent.group logged == group)
-        pure (LoggedEvent.event logged)
+  let groupEvents = filter ((== group) . LoggedEvent.group) (Foldable.toList (Turn.eventsThisTurn gs))
    in matchesAt bindings frozen board (gameAfter group gs) (Map.lookup group (Snapshots.boardBeforeEvent (GameState.snapshots gs))) groupEvents gs
 
 -- matchesTriggerGiven with the two filed games and the group's events in hand,
 -- which an arm asking it again of an inner condition passes on.
-matchesAt :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe SourceChoices.SourceChoices -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe GameState.GameState -> [GameEvent.GameEvent] -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Bool
+matchesAt :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe SourceChoices.SourceChoices -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe GameState.GameState -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Bool
 matchesAt bindings frozen board atEvent beforeEvent groupEvents gs bearer you cond event =
   anyTriggerReads event && armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you cond event
 
 -- The arm for this condition, which reads the event it watches and falls through
 -- on the rest. Past anyTriggerReads, so only matchesAt calls it.
-armMatches :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe SourceChoices.SourceChoices -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe GameState.GameState -> [GameEvent.GameEvent] -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Bool
+armMatches :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe SourceChoices.SourceChoices -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe GameState.GameState -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Bool
 armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you cond event =
   let -- CR 603.7c: a delayed ability's filters read the objects its creating
       -- effect named, The Ruinous Powers' "a spell [cast] this way". `bindings`
@@ -1480,21 +1489,13 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
               && case DamageTrigger.frequency watched of
                 TriggerFrequency.EveryTime -> True
                 TriggerFrequency.FirstTimeEachTurn ->
-                  let matched = if elem event groupEvents then groupEvents else [event]
-                      judged e = case DamageTrigger.actor watched of
+                  let judged e = case DamageTrigger.actor watched of
                         ActingPermanent.Self -> True
                         ActingPermanent.Matching f -> Filter.matches bearerContext (Filter.dealtByView e) f
-                      first e = DamageEvent.source e == DamageEvent.source ev && dealtTo watched e && judged e
-                   in maybe
-                        True
-                        (\e -> elem (GameEvent.DamageDealt e) matched)
-                        ( Foldable.find
-                            first
-                            ( do
-                                GameEvent.DamageDealt e <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn atEvent))
-                                pure e
-                            )
-                        )
+                      first logged = case logged of
+                        GameEvent.DamageDealt e -> DamageEvent.source e == DamageEvent.source ev && dealtTo watched e && judged e
+                        _ -> False
+                   in firstThisTurn first groupEvents event atEvent
           _ -> False
         -- CR 120.3: the watched permanent was DEALT damage -- enrage's event, and
         -- Death Pits of Rath's. DealsDamage's arm with the check moved from the
@@ -1643,17 +1644,14 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                   admits discarded && case frequency of
                     TriggerFrequency.EveryTime -> True
                     TriggerFrequency.FirstTimeEachTurn ->
-                      let matched = if elem event groupEvents then groupEvents else [event]
-                       in maybe
-                            True
-                            (\d -> elem (GameEvent.Discarded d) matched)
-                            ( Foldable.find
-                                admits
-                                ( do
-                                    GameEvent.Discarded d <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn atEvent))
-                                    pure d
-                                )
-                            )
+                      firstThisTurn
+                        ( \logged -> case logged of
+                            GameEvent.Discarded d -> admits d
+                            _ -> False
+                        )
+                        groupEvents
+                        event
+                        atEvent
                 _ -> False
         -- CR 121.1: a card was DRAWN, by a player the scope admits, and it was that
         -- player's `nth` draw of the turn. The ordinal comes off the event, which
@@ -2061,7 +2059,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
               && case CounterTrigger.frequency counterTrigger of
                 TriggerFrequency.EveryTime -> True
                 TriggerFrequency.FirstTimeEachTurn ->
-                  maybe True (\x -> elem x (if elem event groupEvents then groupEvents else [event])) (firstPlacementOn (CounterTrigger.kind counterTrigger) holder gs)
+                  firstThisTurn (placedOn (CounterTrigger.kind counterTrigger) holder) groupEvents event gs
               -- CR 102.1: Brotherhood Scribe's "during your turn".
               && admitsTurn (CounterTrigger.scope counterTrigger)
         -- CR 717.2a: the BEARER's class level crossed N going up. "When this Class
@@ -2859,9 +2857,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- "For the first time each turn" narrows the EVENT (Parun.Types.TriggerFrequency),
         -- as Discards' does: no act the rest of the trigger admits is in the turn's
         -- log ahead of this event's group, read whether or not the bearer was there
-        -- to see it (Whispering Snitch's ruling of 2018-10-05). A count rather than
-        -- Discards' search, since two surveils by one player are equal events.
-        -- Scenarios whispering-snitch-fires-on-the-first-surveil-each-turn-only and
+        -- to see it (Whispering Snitch's ruling of 2018-10-05). Scenarios whispering-snitch-fires-on-the-first-surveil-each-turn-only and
         -- whispering-snitch-does-not-fire-when-a-surveil-before-it-entered-was-the-first
         -- prove it.
         TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched frequency) ->
@@ -2870,11 +2866,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                   PlayerActed.action acted == PlayerActed.action watched
                     && PlayerRelation.holds (Game.teams gs) (PlayerActed.player watched) you (PlayerActed.player acted)
                 Nothing -> False
-              matched = if elem event groupEvents then groupEvents else [event]
            in admits event && case frequency of
                 TriggerFrequency.EveryTime -> True
-                TriggerFrequency.FirstTimeEachTurn ->
-                  length (filter (admits . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn atEvent))) <= length (filter admits matched)
+                TriggerFrequency.FirstTimeEachTurn -> firstThisTurn admits groupEvents event atEvent
         -- CR 603.9: a player lost the game. The scope reads the loser against CR
         -- 109.5's "you", the ability's controller -- PlayerActs' shape -- and a
         -- a NamedBySource against the bearer (CR 607.2d). Game.teams is read
