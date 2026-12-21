@@ -2,7 +2,6 @@
 
 module Parun.Types.TokenPlus where
 
-import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -38,8 +37,8 @@ instance Functor TokenPlus where
     InsteadCopies copied -> InsteadCopies copied
 
 instance Foldable TokenPlus where
-  foldr f z plus = case plus of
-    One card -> f card z
-    ThatMany card -> f card z
-    Instead cards -> Foldable.foldr f z cards
-    InsteadCopies _ -> z
+  foldMap f plus = case plus of
+    One card -> f card
+    ThatMany card -> f card
+    Instead cards -> foldMap f cards
+    InsteadCopies _ -> mempty

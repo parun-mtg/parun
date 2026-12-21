@@ -72,9 +72,9 @@
     within: []
     message: "Use Data.Foldable.foldl' instead."
   # Functions named for lists that work on any Foldable or Traversable: call them
-  # through the class's module.
+  # through the class's module. The modules exempt define their own.
   - name: [Data.List.all, Prelude.all, Data.List.and, Prelude.and, Data.List.any, Prelude.any, Data.List.concat, Prelude.concat, Data.List.concatMap, Prelude.concatMap, Data.List.elem, Prelude.elem, "Data.List.foldl'", "Prelude.foldl'", Data.List.foldl1, Prelude.foldl1, Data.List.foldr, Prelude.foldr, Data.List.foldr1, Prelude.foldr1, Data.List.length, Prelude.length, Data.List.maximum, Prelude.maximum, Data.List.minimum, Prelude.minimum, Data.List.notElem, Prelude.notElem, Data.List.null, Prelude.null, Data.List.or, Prelude.or, Data.List.product, Prelude.product, Data.List.sum, Prelude.sum, Data.List.find, Data.List.maximumBy, Data.List.minimumBy]
-    within: []
+    within: [Parun.Extra.Natural.length, Parun.Json.Value.null, Parun.JsonSchema.Schema.null]
     message: "Use Data.Foldable's instead."
   - name: [Data.List.mapAccumL, Data.List.mapAccumR]
     within: []
