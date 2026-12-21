@@ -86,6 +86,7 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTrait as TurnTrait
+import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
@@ -221,7 +222,7 @@ event context creature kinds c =
           word <- ["it", that]
           subject <- also one
           [other ("Whenever " <> subject <> " becomes blocked") [(attackingCreature, word), (thatPlayer, "defending player")]]
-        TriggerCondition.Attacks (AttackTrigger.Unblocked f) -> do
+        TriggerCondition.Attacks (AttackTrigger.Unblocked (UnblockedTrigger.MkUnblockedTrigger f Batching.EachOccurrence)) -> do
           (one, that) <- described context f
           word <- ["it", that]
           subject <- also one
@@ -401,7 +402,7 @@ selfEvent context creature c = case c of
     | Filter.Type.IsSource <- creature', AttackCompany.AnyCompany <- company, TriggerFrequency.FirstTimeEachTurn <- frequency -> [(recurring, "attacks for the first time each turn", [(thatPlayer, "defending player")])]
     | Filter.Type.And [Filter.Type.IsSource, Filter.Type.HasDesignation Designation.Saddled] <- creature', AttackCompany.AnyCompany <- company, TriggerFrequency.EveryTime <- frequency -> [(recurring, "attacks while saddled", [])]
     | Filter.Type.IsSource <- creature', AttackCompany.Alone AloneAmong.EveryAttacker <- company, TriggerFrequency.EveryTime <- frequency -> [(recurring, "attacks alone", [(attackingCreature, "it")])]
-  TriggerCondition.Attacks (AttackTrigger.Unblocked Filter.Type.IsSource) -> [(recurring, "attacks and isn't blocked", [(thatPlayer, "defending player"), (attackingCreature, "it")])]
+  TriggerCondition.Attacks (AttackTrigger.Unblocked (UnblockedTrigger.MkUnblockedTrigger Filter.Type.IsSource Batching.EachOccurrence)) -> [(recurring, "attacks and isn't blocked", [(thatPlayer, "defending player"), (attackingCreature, "it")])]
   TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing) -> [(recurring, "blocks", [])]
   TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing) -> [(recurring, "becomes blocked", [(thatPlayer, "defending player"), (attackingCreature, "it")])]
   TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.EachCreature f) PairwiseFrame.Source Batching.EachOccurrence Nothing) -> do

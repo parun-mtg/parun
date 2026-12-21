@@ -69,6 +69,7 @@ import qualified Parun.Codec.TurnedFaceUpTriggerSpec
 import qualified Parun.Codec.TurnedUpOffDeckSpec
 import qualified Parun.Codec.TypeLineSpec
 import qualified Parun.Codec.TypesAreSpec
+import qualified Parun.Codec.UnblockedTriggerSpec
 import qualified Parun.Codec.UnblockingSpec
 import qualified Parun.Codec.UndesignateSpec
 import qualified Parun.Codec.UndoingSpec
@@ -180,6 +181,7 @@ spec s = do
   Parun.Codec.TurnWindowSpec.spec s
   Parun.Codec.TypeLineSpec.spec s
   Parun.Codec.TypesAreSpec.spec s
+  Parun.Codec.UnblockedTriggerSpec.spec s
   Parun.Codec.UnblockingSpec.spec s
   Parun.Codec.UndesignateSpec.spec s
   Parun.Codec.UndoingSpec.spec s

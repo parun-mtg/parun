@@ -267,6 +267,7 @@ import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
+import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
 import qualified Parun.Types.WatchedAbility as WatchedAbility
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -1565,7 +1566,8 @@ representativeEvents cond =
           -- declared, which is the ONLY thing it carries.
           AttackTrigger.Declaration _ -> one (GameEvent.AttackersDeclared S.carol)
           -- The declaration's unblocked branch, which carries the attacker and
-          -- CR 508.5's defending player.
+          -- CR 508.5's defending player. A batch reads the attacker's
+          -- controller instead, so the attacker is one with a view.
           AttackTrigger.Unblocked _ -> one (GameEvent.AttackerUnblocked (AttackerUnblocked.MkAttackerUnblocked departed S.carol))
         -- CR 509.3: one shape of event per role and count.
         TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role _ count _ _ _) -> case (role, count) of
@@ -2073,7 +2075,8 @@ everyTriggerCondition =
     TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.AnyPlayer (Just (AttackCount.MkAttackCount AttackMeasure.Creatures 2 (Filter.Type.And []))) TriggerFrequency.EveryTime Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.You (Just (AttackCount.MkAttackCount AttackMeasure.TotalPower 12 (Filter.Type.And []))) TriggerFrequency.FirstTimeEachTurn Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.You Nothing TriggerFrequency.EveryTime (Just (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 0)))))),
-    TriggerCondition.Attacks (AttackTrigger.Unblocked (Filter.Type.And [])),
+    TriggerCondition.Attacks (AttackTrigger.Unblocked (UnblockedTrigger.MkUnblockedTrigger (Filter.Type.And []) Batching.EachOccurrence)),
+    TriggerCondition.Attacks (AttackTrigger.Unblocked (UnblockedTrigger.MkUnblockedTrigger (Filter.Type.And []) Batching.OneOrMore)),
     TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing),
     TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker (Filter.Type.And []) BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing),
     TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.Type.IsSource (BlockCount.AtLeast 2 (Filter.Type.And [])) PairwiseFrame.Source Batching.EachOccurrence Nothing),

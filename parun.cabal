@@ -2193,6 +2193,8 @@ library
     Parun.Codec.TypeLineSpec
     Parun.Codec.TypesAre
     Parun.Codec.TypesAreSpec
+    Parun.Codec.UnblockedTrigger
+    Parun.Codec.UnblockedTriggerSpec
     Parun.Codec.Unblocking
     Parun.Codec.UnblockingSpec
     Parun.Codec.Undesignate
@@ -3997,6 +3999,7 @@ library
     Parun.Types.TurnWindow
     Parun.Types.TypeLine
     Parun.Types.TypesAre
+    Parun.Types.UnblockedTrigger
     Parun.Types.Unblocking
     Parun.Types.Undesignate
     Parun.Types.Undoing

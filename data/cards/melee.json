@@ -69,8 +69,10 @@
                             "value": {
                               "type": "Unblocked",
                               "value": {
-                                "type": "HasCardType",
-                                "value": "Creature"
+                                "creature": {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                }
                               }
                             }
                           },
