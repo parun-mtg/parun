@@ -102,6 +102,21 @@
   "note": "X is 2: alice sacrifices both Bears (keeping the Elves, so the sacrifice is a real choice) and destroys bob's Hill Giant and Sol Ring; bob's Forest is not a legal target and stays.",
   "timeline": [
     {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$bargain",
+          "targets": [
+            "$giant",
+            "$forest"
+          ],
+          "x": 2
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChooseSacrifices",

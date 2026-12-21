@@ -6,21 +6,13 @@
         "battlefield": [
           {
             "card": "Grizzly Bears",
-            "counters": [
-              {
-                "key": {
-                  "type": "PlusOnePlusOne"
-                },
-                "value": 2
-              }
-            ],
             "label": "bears"
           }
         ],
         "hand": [
           {
-            "card": "Kinetic Ooze",
-            "label": "ooze"
+            "card": "Inspired Skypainter",
+            "label": "sky"
           }
         ],
         "library": [
@@ -49,20 +41,10 @@
             "card": "Island"
           }
         ],
-        "manaPool": "GGGGGG",
+        "manaPool": "UURRCCC",
         "name": "alice"
       },
       {
-        "battlefield": [
-          {
-            "card": "Sol Ring",
-            "label": "ring"
-          },
-          {
-            "card": "Wurmcoil Engine",
-            "label": "wurm"
-          }
-        ],
         "library": [
           {
             "card": "Island"
@@ -94,14 +76,13 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Kinetic Ooze's enters trigger at X of 5: it draws a card, but the double-counters clause needs X of 10, and the artifact needs mana value 5 or less",
-  "note": "Wurmcoil Engine (mana value 6) is not a legal target at X of 5, so Sol Ring is the one destroyed; the Bears keep their 2 counters.",
+  "description": "Inspired Skypainter becomes prepared as it enters; its prepared copy of Maestro's Gift creates a token copy of target creature you control that gains haste until end of turn",
+  "note": "The Bears are copied; the token has haste while the original does not matter, and casting the copy unprepares the Skypainter.",
   "timeline": [
     {
       "do": {
         "Cast": {
-          "object": "$ooze",
-          "x": 5
+          "object": "$sky"
         }
       },
       "player": "alice",
@@ -110,17 +91,37 @@
     },
     {
       "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Prepared"
+          ],
+          "object": "Inspired Skypainter",
+          "of": "Designations"
+        }
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
     {
       "do": {
-        "ChooseTargets": {
-          "artifact": [
-            "$ring"
-          ],
-          "creatures": []
+        "Cast": {
+          "object": "Maestro's Gift#2",
+          "targets": [
+            "$bears"
+          ]
         }
       },
       "player": "alice",
@@ -135,11 +136,10 @@
     },
     {
       "check": {
-        "Count": {
-          "card": "Sol Ring",
-          "count": 1,
-          "player": "bob",
-          "zone": "Graveyard"
+        "View": {
+          "is": [],
+          "object": "Inspired Skypainter",
+          "of": "Designations"
         }
       },
       "player": "alice",
@@ -149,9 +149,9 @@
     {
       "check": {
         "Count": {
-          "card": "Wurmcoil Engine",
-          "count": 1,
-          "player": "bob",
+          "card": "Grizzly Bears",
+          "count": 2,
+          "player": "alice",
           "zone": "Battlefield"
         }
       },
@@ -161,11 +161,12 @@
     },
     {
       "check": {
-        "Count": {
-          "card": "Island",
+        "Keywords": {
           "count": 1,
-          "player": "alice",
-          "zone": "Hand"
+          "keyword": {
+            "type": "Haste"
+          },
+          "object": "Grizzly Bears#2"
         }
       },
       "player": "alice",
@@ -174,10 +175,10 @@
     },
     {
       "check": {
-        "Counters": {
-          "count": 2,
-          "kind": {
-            "type": "PlusOnePlusOne"
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Haste"
           },
           "object": "$bears"
         }
