@@ -1,0 +1,290 @@
+{
+    "description": "CR 605.1a / 107.3 Selvala's mana ability adds X in any combination, X the greatest power among your creatures",
+    "note": "The greatest power is 6, against 2 for Selvala and 3 for the Giant, so a count of creatures or their total differs.",
+    "board": {
+        "seats": [
+            {
+                "name": "alice",
+                "library": [
+                    {
+                        "card": "Island"
+                    },
+                    {
+                        "card": "Island"
+                    },
+                    {
+                        "card": "Island"
+                    },
+                    {
+                        "card": "Island"
+                    },
+                    {
+                        "card": "Island"
+                    },
+                    {
+                        "card": "Island"
+                    }
+                ],
+                "battlefield": [
+                    {
+                        "card": "Selvala, Heart of the Wilds",
+                        "label": "selvala",
+                        "ready": true
+                    },
+                    {
+                        "card": "Craw Wurm"
+                    },
+                    {
+                        "card": "Hill Giant"
+                    },
+                    {
+                        "card": "Forest",
+                        "label": "f"
+                    }
+                ]
+            },
+            {
+                "name": "bob",
+                "library": [
+                    {
+                        "card": "Island"
+                    },
+                    {
+                        "card": "Island"
+                    },
+                    {
+                        "card": "Island"
+                    },
+                    {
+                        "card": "Island"
+                    },
+                    {
+                        "card": "Island"
+                    },
+                    {
+                        "card": "Island"
+                    }
+                ],
+                "battlefield": [
+                    {
+                        "card": "Craw Wurm"
+                    }
+                ]
+            }
+        ],
+        "active": "alice",
+        "step": "PrecombatMain"
+    },
+    "timeline": [
+        {
+            "turn": 1,
+            "step": "PrecombatMain",
+            "player": "alice",
+            "do": {
+                "Take": {
+                    "action": "ActivateManaAbility $selvala",
+                    "mana": [
+                        "$f"
+                    ],
+                    "yields": [
+                        [
+                            {
+                                "manaType": {
+                                    "type": "Colored",
+                                    "value": "Green"
+                                },
+                                "tags": [
+                                    {
+                                        "CardType": "Creature"
+                                    }
+                                ],
+                                "retention": "Ordinary",
+                                "restriction": null,
+                                "rider": null,
+                                "sourceChoices": null
+                            },
+                            {
+                                "manaType": {
+                                    "type": "Colored",
+                                    "value": "Green"
+                                },
+                                "tags": [
+                                    {
+                                        "CardType": "Creature"
+                                    }
+                                ],
+                                "retention": "Ordinary",
+                                "restriction": null,
+                                "rider": null,
+                                "sourceChoices": null
+                            },
+                            {
+                                "manaType": {
+                                    "type": "Colored",
+                                    "value": "Green"
+                                },
+                                "tags": [
+                                    {
+                                        "CardType": "Creature"
+                                    }
+                                ],
+                                "retention": "Ordinary",
+                                "restriction": null,
+                                "rider": null,
+                                "sourceChoices": null
+                            },
+                            {
+                                "manaType": {
+                                    "type": "Colored",
+                                    "value": "Green"
+                                },
+                                "tags": [
+                                    {
+                                        "CardType": "Creature"
+                                    }
+                                ],
+                                "retention": "Ordinary",
+                                "restriction": null,
+                                "rider": null,
+                                "sourceChoices": null
+                            },
+                            {
+                                "manaType": {
+                                    "type": "Colored",
+                                    "value": "Green"
+                                },
+                                "tags": [
+                                    {
+                                        "CardType": "Creature"
+                                    }
+                                ],
+                                "retention": "Ordinary",
+                                "restriction": null,
+                                "rider": null,
+                                "sourceChoices": null
+                            },
+                            {
+                                "manaType": {
+                                    "type": "Colored",
+                                    "value": "Green"
+                                },
+                                "tags": [
+                                    {
+                                        "CardType": "Creature"
+                                    }
+                                ],
+                                "retention": "Ordinary",
+                                "restriction": null,
+                                "rider": null,
+                                "sourceChoices": null
+                            }
+                        ]
+                    ]
+                }
+            }
+        },
+        {
+            "turn": 1,
+            "step": "PrecombatMain",
+            "player": "alice",
+            "check": {
+                "View": {
+                    "of": "ManaPool",
+                    "player": "alice",
+                    "is": [
+                        {
+                            "manaType": {
+                                "type": "Colored",
+                                "value": "Green"
+                            },
+                            "tags": [
+                                {
+                                    "CardType": "Creature"
+                                }
+                            ],
+                            "retention": "Ordinary",
+                            "restriction": null,
+                            "rider": null,
+                            "sourceChoices": null
+                        },
+                        {
+                            "manaType": {
+                                "type": "Colored",
+                                "value": "Green"
+                            },
+                            "tags": [
+                                {
+                                    "CardType": "Creature"
+                                }
+                            ],
+                            "retention": "Ordinary",
+                            "restriction": null,
+                            "rider": null,
+                            "sourceChoices": null
+                        },
+                        {
+                            "manaType": {
+                                "type": "Colored",
+                                "value": "Green"
+                            },
+                            "tags": [
+                                {
+                                    "CardType": "Creature"
+                                }
+                            ],
+                            "retention": "Ordinary",
+                            "restriction": null,
+                            "rider": null,
+                            "sourceChoices": null
+                        },
+                        {
+                            "manaType": {
+                                "type": "Colored",
+                                "value": "Green"
+                            },
+                            "tags": [
+                                {
+                                    "CardType": "Creature"
+                                }
+                            ],
+                            "retention": "Ordinary",
+                            "restriction": null,
+                            "rider": null,
+                            "sourceChoices": null
+                        },
+                        {
+                            "manaType": {
+                                "type": "Colored",
+                                "value": "Green"
+                            },
+                            "tags": [
+                                {
+                                    "CardType": "Creature"
+                                }
+                            ],
+                            "retention": "Ordinary",
+                            "restriction": null,
+                            "rider": null,
+                            "sourceChoices": null
+                        },
+                        {
+                            "manaType": {
+                                "type": "Colored",
+                                "value": "Green"
+                            },
+                            "tags": [
+                                {
+                                    "CardType": "Creature"
+                                }
+                            ],
+                            "retention": "Ordinary",
+                            "restriction": null,
+                            "rider": null,
+                            "sourceChoices": null
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}
