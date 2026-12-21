@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ExilePlayPermission where
@@ -31,37 +30,21 @@ import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 -- defaults, this is a whole game state's record of a permission already
 -- granted.
 codec :: Codec.Codec ExilePlayPermission.ExilePlayPermission
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec ExilePlayPermission.player
-  source <- Fields.required "source" ObjectId.codec ExilePlayPermission.source
-  expiry <- Fields.required "expiry" Expiry.codec ExilePlayPermission.expiry
-  spending <- Fields.required "spending" ManaSpending.codec ExilePlayPermission.spending
-  alternativeCost <- Fields.required "alternativeCost" (Common.maybe PermissionCost.codec) ExilePlayPermission.alternativeCost
-  condition <- Fields.required "condition" (Common.maybe Condition.codec) ExilePlayPermission.condition
-  origin <- Fields.required "origin" PlayPermissionOrigin.codec ExilePlayPermission.origin
-  verb <- Fields.required "verb" PermissionVerb.codec ExilePlayPermission.verb
-  increase <- Fields.required "increase" Common.natural ExilePlayPermission.increase
-  increaseUnless <- Fields.required "increaseUnless" (Common.maybe (Filter.codec Keyword.codec)) ExilePlayPermission.increaseUnless
-  landEnters <- Fields.required "landEnters" TapState.codec ExilePlayPermission.landEnters
-  spellEnters <- Fields.required "spellEnters" TapState.codec ExilePlayPermission.spellEnters
-  budget <- Fields.required "budget" (Common.maybe PlayBudget.codec) ExilePlayPermission.budget
-  keywords <- Fields.required "keywords" (Common.list Keyword.codec) ExilePlayPermission.keywords
-  resolution <- Fields.required "resolution" (Common.maybe ObjectId.codec) ExilePlayPermission.resolution
-  pure
+codec =
+  Fields.object $
     ExilePlayPermission.MkExilePlayPermission
-      { ExilePlayPermission.player = player,
-        ExilePlayPermission.source = source,
-        ExilePlayPermission.expiry = expiry,
-        ExilePlayPermission.spending = spending,
-        ExilePlayPermission.alternativeCost = alternativeCost,
-        ExilePlayPermission.condition = condition,
-        ExilePlayPermission.origin = origin,
-        ExilePlayPermission.verb = verb,
-        ExilePlayPermission.increase = increase,
-        ExilePlayPermission.increaseUnless = increaseUnless,
-        ExilePlayPermission.landEnters = landEnters,
-        ExilePlayPermission.spellEnters = spellEnters,
-        ExilePlayPermission.budget = budget,
-        ExilePlayPermission.keywords = keywords,
-        ExilePlayPermission.resolution = resolution
-      }
+      <$> Fields.required "player" PlayerId.codec ExilePlayPermission.player
+      <*> Fields.required "source" ObjectId.codec ExilePlayPermission.source
+      <*> Fields.required "expiry" Expiry.codec ExilePlayPermission.expiry
+      <*> Fields.required "spending" ManaSpending.codec ExilePlayPermission.spending
+      <*> Fields.required "alternativeCost" (Common.maybe PermissionCost.codec) ExilePlayPermission.alternativeCost
+      <*> Fields.required "condition" (Common.maybe Condition.codec) ExilePlayPermission.condition
+      <*> Fields.required "origin" PlayPermissionOrigin.codec ExilePlayPermission.origin
+      <*> Fields.required "verb" PermissionVerb.codec ExilePlayPermission.verb
+      <*> Fields.required "increase" Common.natural ExilePlayPermission.increase
+      <*> Fields.required "increaseUnless" (Common.maybe (Filter.codec Keyword.codec)) ExilePlayPermission.increaseUnless
+      <*> Fields.required "landEnters" TapState.codec ExilePlayPermission.landEnters
+      <*> Fields.required "spellEnters" TapState.codec ExilePlayPermission.spellEnters
+      <*> Fields.required "budget" (Common.maybe PlayBudget.codec) ExilePlayPermission.budget
+      <*> Fields.required "keywords" (Common.list Keyword.codec) ExilePlayPermission.keywords
+      <*> Fields.required "resolution" (Common.maybe ObjectId.codec) ExilePlayPermission.resolution

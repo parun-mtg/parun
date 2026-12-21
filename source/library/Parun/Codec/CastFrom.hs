@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CastFrom where
@@ -19,8 +18,9 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- an agentless clause says @Relative AnyPlayer@ out loud rather than eliding it. An
 -- absent zone is CR 603.4's bare "if you cast it", cast from anywhere.
 codec :: Codec.Codec CastFrom.CastFrom
-codec = Fields.object $ do
-  caster <- Fields.defaulted "caster" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec CastFrom.caster
-  from <- Fields.defaulted "from" Nothing (Common.maybe InZone.codec) CastFrom.from
-  ordinal <- Fields.defaulted "ordinal" Nothing (Common.maybe Common.natural) CastFrom.ordinal
-  pure CastFrom.MkCastFrom {CastFrom.caster = caster, CastFrom.from = from, CastFrom.ordinal = ordinal}
+codec =
+  Fields.object $
+    CastFrom.MkCastFrom
+      <$> Fields.defaulted "caster" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec CastFrom.caster
+      <*> Fields.defaulted "from" Nothing (Common.maybe InZone.codec) CastFrom.from
+      <*> Fields.defaulted "ordinal" Nothing (Common.maybe Common.natural) CastFrom.ordinal

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CounterLimit where
@@ -13,7 +12,8 @@ import qualified Parun.Types.CounterLimit as CounterLimit
 -- | An object with two required keys: every limit prints both its kind and its
 -- N, so neither has a default.
 codec :: Codec.Codec CounterLimit.CounterLimit
-codec = Fields.object $ do
-  kind <- Fields.required "kind" (CounterKind.codec Keyword.codec) CounterLimit.kind
-  atMost <- Fields.required "atMost" Common.natural CounterLimit.atMost
-  pure CounterLimit.MkCounterLimit {CounterLimit.kind = kind, CounterLimit.atMost = atMost}
+codec =
+  Fields.object $
+    CounterLimit.MkCounterLimit
+      <$> Fields.required "kind" (CounterKind.codec Keyword.codec) CounterLimit.kind
+      <*> Fields.required "atMost" Common.natural CounterLimit.atMost

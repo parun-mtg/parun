@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Timed where
@@ -14,8 +13,9 @@ import qualified Parun.Types.Timed as Timed
 -- | One flat object: the moment's keys, an optional @source@, and @do@ or
 -- @check@.
 codec :: Codec.Codec Timed.Timed
-codec = Fields.object $ do
-  when <- Fields.contramap Timed.when When.fields
-  source <- Fields.defaulted "source" Nothing (Common.maybe Reference.codec) Timed.source
-  entry <- Fields.contramap Timed.entry Entry.fields
-  pure Timed.MkTimed {Timed.when = when, Timed.source = source, Timed.entry = entry}
+codec =
+  Fields.object $
+    Timed.MkTimed
+      <$> Fields.contramap Timed.when When.fields
+      <*> Fields.defaulted "source" Nothing (Common.maybe Reference.codec) Timed.source
+      <*> Fields.contramap Timed.entry Entry.fields

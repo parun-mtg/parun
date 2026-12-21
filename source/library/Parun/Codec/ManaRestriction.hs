@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ManaRestriction where
@@ -27,27 +26,16 @@ import qualified Parun.Types.ManaRestriction as ManaRestriction
 -- Hawker: the same predicate means different things depending on which payment
 -- it is about, so the wire has to say which.
 codec :: Codec.Codec ManaRestriction.ManaRestriction
-codec = Fields.object $ do
-  casts <- Fields.defaulted "casts" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.casts
-  activations <- Fields.defaulted "activations" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.activations
-  keywordAbilities <- Fields.defaulted "keywordAbilities" Nothing (Common.maybe (KeywordDesignator.codec Keyword.codec)) ManaRestriction.keywordAbilities
-  unlocks <- Fields.defaulted "unlocks" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.unlocks
-  turnsFaceUp <- Fields.defaulted "turnsFaceUp" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.turnsFaceUp
-  turnUpProcedures <- Fields.defaulted "turnUpProcedures" Set.empty (Common.set TurnUpProcedure.codec) ManaRestriction.turnUpProcedures
-  foretells <- Fields.defaulted "foretells" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.foretells
-  prohibits <- Fields.defaulted "prohibits" False Common.boolean ManaRestriction.prohibits
-  paysGeneric <- Fields.defaulted "paysGeneric" True Common.boolean ManaRestriction.paysGeneric
-  paysCostsContaining <- Fields.defaulted "paysCostsContaining" Set.empty (Common.set ManaSymbolKind.codec) ManaRestriction.paysCostsContaining
-  pure
+codec =
+  Fields.object $
     ManaRestriction.MkManaRestriction
-      { ManaRestriction.casts = casts,
-        ManaRestriction.activations = activations,
-        ManaRestriction.keywordAbilities = keywordAbilities,
-        ManaRestriction.unlocks = unlocks,
-        ManaRestriction.turnsFaceUp = turnsFaceUp,
-        ManaRestriction.turnUpProcedures = turnUpProcedures,
-        ManaRestriction.foretells = foretells,
-        ManaRestriction.prohibits = prohibits,
-        ManaRestriction.paysGeneric = paysGeneric,
-        ManaRestriction.paysCostsContaining = paysCostsContaining
-      }
+      <$> Fields.defaulted "casts" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.casts
+      <*> Fields.defaulted "activations" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.activations
+      <*> Fields.defaulted "keywordAbilities" Nothing (Common.maybe (KeywordDesignator.codec Keyword.codec)) ManaRestriction.keywordAbilities
+      <*> Fields.defaulted "unlocks" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.unlocks
+      <*> Fields.defaulted "turnsFaceUp" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.turnsFaceUp
+      <*> Fields.defaulted "turnUpProcedures" Set.empty (Common.set TurnUpProcedure.codec) ManaRestriction.turnUpProcedures
+      <*> Fields.defaulted "foretells" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.foretells
+      <*> Fields.defaulted "prohibits" False Common.boolean ManaRestriction.prohibits
+      <*> Fields.defaulted "paysGeneric" True Common.boolean ManaRestriction.paysGeneric
+      <*> Fields.defaulted "paysCostsContaining" Set.empty (Common.set ManaSymbolKind.codec) ManaRestriction.paysCostsContaining

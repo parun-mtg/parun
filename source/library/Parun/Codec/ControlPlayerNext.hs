@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ControlPlayerNext where
@@ -11,11 +10,8 @@ import qualified Parun.Types.ControlPlayerNext as ControlPlayerNext
 
 -- | An object keyed by the record's field names.
 codec :: Codec.Codec ControlPlayerNext.ControlPlayerNext
-codec = Fields.object $ do
-  slot <- Fields.required "slot" SlotName.codec ControlPlayerNext.slot
-  during <- Fields.required "during" ControlSpan.codec ControlPlayerNext.during
-  pure
+codec =
+  Fields.object $
     ControlPlayerNext.MkControlPlayerNext
-      { ControlPlayerNext.slot = slot,
-        ControlPlayerNext.during = during
-      }
+      <$> Fields.required "slot" SlotName.codec ControlPlayerNext.slot
+      <*> Fields.required "during" ControlSpan.codec ControlPlayerNext.during

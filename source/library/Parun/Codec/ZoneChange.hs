@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ZoneChange where
@@ -16,15 +15,10 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- type: CR 400.7's move has a departing id and an arriving one, and a zone it
 -- left and a zone it reached.
 codec :: Codec.Codec ZoneChange.ZoneChange
-codec = Fields.object $ do
-  departed <- Fields.required "departed" ObjectId.codec ZoneChange.departed
-  object <- Fields.required "object" ObjectId.codec ZoneChange.object
-  from <- Fields.required "from" Zone.codec ZoneChange.from
-  to <- Fields.required "to" Zone.codec ZoneChange.to
-  pure
+codec =
+  Fields.object $
     ZoneChange.MkZoneChange
-      { ZoneChange.departed = departed,
-        ZoneChange.object = object,
-        ZoneChange.from = from,
-        ZoneChange.to = to
-      }
+      <$> Fields.required "departed" ObjectId.codec ZoneChange.departed
+      <*> Fields.required "object" ObjectId.codec ZoneChange.object
+      <*> Fields.required "from" Zone.codec ZoneChange.from
+      <*> Fields.required "to" Zone.codec ZoneChange.to

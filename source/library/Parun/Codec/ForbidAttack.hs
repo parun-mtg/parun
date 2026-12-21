@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ForbidAttack where
@@ -17,13 +16,9 @@ import qualified Parun.Types.ForbidAttack as ForbidAttack
 -- elided for the restriction on attacking at all. The tag that picks it is
 -- written by Parun.Codec.Effect's ForbidAttack arm.
 codec :: Codec.Codec ForbidAttack.ForbidAttack
-codec = Fields.object $ do
-  duration <- Fields.required "duration" Duration.codec ForbidAttack.duration
-  affected <- Fields.required "affected" (RestrictedCreatures.codec ObjectRef.codec) ForbidAttack.affected
-  aimedAt <- Fields.defaulted "aimedAt" Nothing (Common.maybe AimedAt.codec) ForbidAttack.aimedAt
-  pure
+codec =
+  Fields.object $
     ForbidAttack.MkForbidAttack
-      { ForbidAttack.duration = duration,
-        ForbidAttack.affected = affected,
-        ForbidAttack.aimedAt = aimedAt
-      }
+      <$> Fields.required "duration" Duration.codec ForbidAttack.duration
+      <*> Fields.required "affected" (RestrictedCreatures.codec ObjectRef.codec) ForbidAttack.affected
+      <*> Fields.defaulted "aimedAt" Nothing (Common.maybe AimedAt.codec) ForbidAttack.aimedAt

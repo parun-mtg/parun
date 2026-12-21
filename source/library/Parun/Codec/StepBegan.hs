@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.StepBegan where
@@ -13,11 +12,8 @@ import qualified Parun.Types.StepBegan as StepBegan
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
 -- never card data.
 codec :: Codec.Codec StepBegan.StepBegan
-codec = Fields.object $ do
-  phase <- Fields.required "phase" Phase.codec StepBegan.phase
-  player <- Fields.required "player" PlayerId.codec StepBegan.player
-  pure
+codec =
+  Fields.object $
     StepBegan.MkStepBegan
-      { StepBegan.phase = phase,
-        StepBegan.player = player
-      }
+      <$> Fields.required "phase" Phase.codec StepBegan.phase
+      <*> Fields.required "player" PlayerId.codec StepBegan.player

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ExchangeOwnership where
@@ -10,11 +9,8 @@ import qualified Parun.Types.ExchangeOwnership as ExchangeOwnership
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec ExchangeOwnership.ExchangeOwnership
-codec = Fields.object $ do
-  one <- Fields.required "one" ObjectRef.codec ExchangeOwnership.one
-  other <- Fields.required "other" ObjectRef.codec ExchangeOwnership.other
-  pure
+codec =
+  Fields.object $
     ExchangeOwnership.MkExchangeOwnership
-      { ExchangeOwnership.one = one,
-        ExchangeOwnership.other = other
-      }
+      <$> Fields.required "one" ObjectRef.codec ExchangeOwnership.one
+      <*> Fields.required "other" ObjectRef.codec ExchangeOwnership.other

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DoesNotUntapNext where
@@ -13,11 +12,8 @@ import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 -- one step most cards print. The tag that picks it is written by
 -- Parun.Codec.Effect's DoesNotUntapNext arm.
 codec :: Codec.Codec DoesNotUntapNext.DoesNotUntapNext
-codec = Fields.object $ do
-  ref <- Fields.required "ref" ObjectRef.codec DoesNotUntapNext.ref
-  steps <- Fields.defaulted "steps" 1 Common.natural DoesNotUntapNext.steps
-  pure
+codec =
+  Fields.object $
     DoesNotUntapNext.MkDoesNotUntapNext
-      { DoesNotUntapNext.ref = ref,
-        DoesNotUntapNext.steps = steps
-      }
+      <$> Fields.required "ref" ObjectRef.codec DoesNotUntapNext.ref
+      <*> Fields.defaulted "steps" 1 Common.natural DoesNotUntapNext.steps

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PhasePattern where
@@ -21,11 +20,7 @@ codec = Fields.object fields
 
 -- | The keys, for Parun.Codec.PhaseR to spell beside its own.
 fields :: Fields.Fields PhasePattern.PhasePattern PhasePattern.PhasePattern
-fields = do
-  whichPhase <- Fields.required "whichPhase" SkipWindow.codec PhasePattern.whichPhase
-  whosePhase <- Fields.defaulted "whosePhase" (ControllerRelation.Related PlayerRelation.AnyPlayer) ControllerRelationCodec.codec PhasePattern.whosePhase
-  pure
-    PhasePattern.MkPhasePattern
-      { PhasePattern.whichPhase = whichPhase,
-        PhasePattern.whosePhase = whosePhase
-      }
+fields =
+  PhasePattern.MkPhasePattern
+    <$> Fields.required "whichPhase" SkipWindow.codec PhasePattern.whichPhase
+    <*> Fields.defaulted "whosePhase" (ControllerRelation.Related PlayerRelation.AnyPlayer) ControllerRelationCodec.codec PhasePattern.whosePhase

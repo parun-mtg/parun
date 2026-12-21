@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AtMost where
@@ -12,7 +11,8 @@ import qualified Parun.Types.AtMost as AtMost
 -- | A bare object keyed by the record's field names. The quantity codec is a
 -- PARAMETER for Parun.Codec.Plus's reason.
 codec :: (Typeable.Typeable quantity) => Codec.Codec quantity -> Codec.Codec (AtMost.AtMost quantity)
-codec quantityCodec = Fields.object $ do
-  quantity <- Fields.required "quantity" quantityCodec AtMost.quantity
-  limits <- Fields.required "limits" (Common.nonEmpty quantityCodec) AtMost.limits
-  pure AtMost.MkAtMost {AtMost.quantity = quantity, AtMost.limits = limits}
+codec quantityCodec =
+  Fields.object $
+    AtMost.MkAtMost
+      <$> Fields.required "quantity" quantityCodec AtMost.quantity
+      <*> Fields.required "limits" (Common.nonEmpty quantityCodec) AtMost.limits

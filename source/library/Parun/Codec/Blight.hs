@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Blight where
@@ -14,13 +13,9 @@ import qualified Parun.Types.Blight as Blight
 -- | A bare object keyed by the record's field names, the slot ELIDED when
 -- absent as Mill's is.
 codec :: Codec.Codec Blight.Blight
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec Blight.player
-  quantity <- Fields.required "quantity" Quantity.codec Blight.quantity
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Blight.slot
-  pure
+codec =
+  Fields.object $
     Blight.MkBlight
-      { Blight.player = player,
-        Blight.quantity = quantity,
-        Blight.slot = slot
-      }
+      <$> Fields.required "player" PlayerRef.codec Blight.player
+      <*> Fields.required "quantity" Quantity.codec Blight.quantity
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Blight.slot

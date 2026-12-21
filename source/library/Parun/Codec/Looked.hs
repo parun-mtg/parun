@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Looked where
@@ -14,15 +13,10 @@ import qualified Parun.Types.Looked as Looked
 -- | A bare object keyed by the record's field names. Runtime-only, as
 -- Parun.Codec.Revealed is.
 codec :: Codec.Codec Looked.Looked
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec Looked.player
-  card <- Fields.required "card" ObjectId.codec Looked.card
-  characteristics <- Fields.required "characteristics" ProjectedCharacteristics.codec Looked.characteristics
-  audience <- Fields.required "audience" (Common.set PlayerId.codec) Looked.audience
-  pure
+codec =
+  Fields.object $
     Looked.MkLooked
-      { Looked.player = player,
-        Looked.card = card,
-        Looked.characteristics = characteristics,
-        Looked.audience = audience
-      }
+      <$> Fields.required "player" PlayerId.codec Looked.player
+      <*> Fields.required "card" ObjectId.codec Looked.card
+      <*> Fields.required "characteristics" ProjectedCharacteristics.codec Looked.characteristics
+      <*> Fields.required "audience" (Common.set PlayerId.codec) Looked.audience

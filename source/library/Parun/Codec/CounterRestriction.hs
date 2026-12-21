@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CounterRestriction where
@@ -22,11 +21,8 @@ import qualified Parun.Types.CounterRestriction as CounterRestriction
 -- board -- while a missing kind is exactly what Solemnity prints, a prohibition
 -- naming no kind at all.
 codec :: Codec.Codec CounterRestriction.CounterRestriction
-codec = Fields.object $ do
-  affected <- Fields.required "affected" Affected.codec CounterRestriction.affected
-  kind <- Fields.defaulted "kind" Nothing (Common.maybe (CounterKind.codec Keyword.codec)) CounterRestriction.kind
-  pure
+codec =
+  Fields.object $
     CounterRestriction.MkCounterRestriction
-      { CounterRestriction.affected = affected,
-        CounterRestriction.kind = kind
-      }
+      <$> Fields.required "affected" Affected.codec CounterRestriction.affected
+      <*> Fields.defaulted "kind" Nothing (Common.maybe (CounterKind.codec Keyword.codec)) CounterRestriction.kind

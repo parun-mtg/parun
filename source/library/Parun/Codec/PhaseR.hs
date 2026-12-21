@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PhaseR where
@@ -14,11 +13,8 @@ import qualified Parun.Types.PhaseRewrite as PhaseRewrite.Type
 -- | The pattern's keys spelled beside the rewrite's, so a mandatory skip keeps
 -- the bare pattern it had before skips could carry an action.
 codec :: (Eq effect, Typeable.Typeable effect) => Codec.Codec effect -> Codec.Codec (PhaseR.PhaseR effect)
-codec effectCodec = Fields.object $ do
-  phases <- Fields.contramap PhaseR.phases PhasePattern.fields
-  rewrite <- Fields.defaulted "rewrite" PhaseRewrite.Type.Skip (PhaseRewrite.codec effectCodec) PhaseR.rewrite
-  pure
+codec effectCodec =
+  Fields.object $
     PhaseR.MkPhaseR
-      { PhaseR.phases = phases,
-        PhaseR.rewrite = rewrite
-      }
+      <$> Fields.contramap PhaseR.phases PhasePattern.fields
+      <*> Fields.defaulted "rewrite" PhaseRewrite.Type.Skip (PhaseRewrite.codec effectCodec) PhaseR.rewrite

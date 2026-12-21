@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ArrangedArrival where
@@ -14,11 +13,8 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- | @chooser@ defaults to "you", Parun.Codec.Arrange's reading of a
 -- printed "in any order" that names nobody (CR 608.2c).
 codec :: Codec.Codec ArrangedArrival.ArrangedArrival
-codec = Fields.object $ do
-  position <- Fields.required "position" LibraryPosition.codec ArrangedArrival.position
-  chooser <- Fields.defaulted "chooser" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec ArrangedArrival.chooser
-  pure
+codec =
+  Fields.object $
     ArrangedArrival.MkArrangedArrival
-      { ArrangedArrival.position = position,
-        ArrangedArrival.chooser = chooser
-      }
+      <$> Fields.required "position" LibraryPosition.codec ArrangedArrival.position
+      <*> Fields.defaulted "chooser" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec ArrangedArrival.chooser

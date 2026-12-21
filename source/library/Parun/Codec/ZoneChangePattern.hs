@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ZoneChangePattern where
@@ -44,19 +43,12 @@ defaultWhenDiscarded :: Maybe DiscardMatch.DiscardMatch
 defaultWhenDiscarded = Nothing
 
 codec :: Codec.Codec ZoneChangePattern.ZoneChangePattern
-codec = Fields.object $ do
-  whenDestination <- Fields.defaulted "whenDestination" defaultWhenDestination (Common.maybe Zone.codec) ZoneChangePattern.whenDestination
-  whoseObject <- Fields.defaulted "whoseObject" defaultWhoseObject ControllerRelation.codec ZoneChangePattern.whoseObject
-  whatObject <- Fields.defaulted "whatObject" defaultWhatObject (Filter.codec Keyword.codec) ZoneChangePattern.whatObject
-  whenDiscarded <- Fields.defaulted "whenDiscarded" defaultWhenDiscarded (Common.maybe DiscardMatch.codec) ZoneChangePattern.whenDiscarded
-  causedBy <- Fields.defaulted "causedBy" Nothing (Common.maybe PlayerRelation.codec) ZoneChangePattern.causedBy
-  duringResolution <- Fields.defaulted "duringResolution" False Common.boolean ZoneChangePattern.duringResolution
-  pure
+codec =
+  Fields.object $
     ZoneChangePattern.MkZoneChangePattern
-      { ZoneChangePattern.whenDestination = whenDestination,
-        ZoneChangePattern.whoseObject = whoseObject,
-        ZoneChangePattern.whatObject = whatObject,
-        ZoneChangePattern.whenDiscarded = whenDiscarded,
-        ZoneChangePattern.causedBy = causedBy,
-        ZoneChangePattern.duringResolution = duringResolution
-      }
+      <$> Fields.defaulted "whenDestination" defaultWhenDestination (Common.maybe Zone.codec) ZoneChangePattern.whenDestination
+      <*> Fields.defaulted "whoseObject" defaultWhoseObject ControllerRelation.codec ZoneChangePattern.whoseObject
+      <*> Fields.defaulted "whatObject" defaultWhatObject (Filter.codec Keyword.codec) ZoneChangePattern.whatObject
+      <*> Fields.defaulted "whenDiscarded" defaultWhenDiscarded (Common.maybe DiscardMatch.codec) ZoneChangePattern.whenDiscarded
+      <*> Fields.defaulted "causedBy" Nothing (Common.maybe PlayerRelation.codec) ZoneChangePattern.causedBy
+      <*> Fields.defaulted "duringResolution" False Common.boolean ZoneChangePattern.duringResolution

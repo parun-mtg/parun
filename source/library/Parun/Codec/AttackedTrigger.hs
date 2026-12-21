@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttackedTrigger where
@@ -15,8 +14,9 @@ import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 -- required; CR 508.3b's "is attacked" writes no attacker, and an attack by
 -- any creature writes no attackers.
 codec :: Codec.Codec AttackedTrigger.AttackedTrigger
-codec = Fields.object $ do
-  attacker <- Fields.defaulted "attacker" Nothing (Common.maybe PlayerRelation.codec) AttackedTrigger.attacker
-  attacked <- Fields.required "attacked" AttackedSubject.codec AttackedTrigger.attacked
-  attackers <- Fields.defaulted "attackers" Nothing (Common.maybe AttackCount.codec) AttackedTrigger.attackers
-  pure AttackedTrigger.MkAttackedTrigger {AttackedTrigger.attacker = attacker, AttackedTrigger.attacked = attacked, AttackedTrigger.attackers = attackers}
+codec =
+  Fields.object $
+    AttackedTrigger.MkAttackedTrigger
+      <$> Fields.defaulted "attacker" Nothing (Common.maybe PlayerRelation.codec) AttackedTrigger.attacker
+      <*> Fields.required "attacked" AttackedSubject.codec AttackedTrigger.attacked
+      <*> Fields.defaulted "attackers" Nothing (Common.maybe AttackCount.codec) AttackedTrigger.attackers

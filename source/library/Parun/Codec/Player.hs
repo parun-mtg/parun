@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Player where
@@ -40,53 +39,29 @@ import qualified Parun.Types.Status as Status.Type
 -- player with NO speed and would loop forever against one whose speed had been
 -- driven to 0 if the two were spelled alike.
 codec :: Codec.Codec Player.Player
-codec = Fields.object $ do
-  life <- Fields.required "life" Common.integer Player.life
-  startingLife <- Fields.required "startingLife" Common.integer Player.startingLife
-  status <- Fields.defaulted "status" Status.Type.Playing Status.codec Player.status
-  counters <- Fields.defaulted "counters" Map.empty (Common.multiset PlayerCounterKind.codec) Player.counters
-  ringTemptations <- Fields.defaulted "ringTemptations" 0 Common.natural Player.ringTemptations
-  speed <- Fields.required "speed" (Common.maybe Common.natural) Player.speed
-  designations <- Fields.defaulted "designations" Set.empty (Common.set PlayerDesignation.codec) Player.designations
-  eventTeam <- Fields.defaulted "eventTeam" Nothing (Common.maybe EventTeam.codec) Player.eventTeam
-  commander <- Fields.defaulted "commander" Set.empty (Common.set CardIdentity.codec) Player.commander
-  commanderCasts <- Fields.defaulted "commanderCasts" Map.empty (Common.multiset CardIdentity.codec) Player.commanderCasts
-  commanderDamage <- Fields.defaulted "commanderDamage" Map.empty (Common.multiset CardIdentity.codec) Player.commanderDamage
-  dungeons <- Fields.defaulted "dungeons" Set.empty (Common.set PrintingId.codec) Player.dungeons
-  outsideTheGame <- Fields.defaulted "outsideTheGame" Map.empty (Common.naturalMap PrintingId.codec Common.natural) Player.outsideTheGame
-  stickerSheets <- Fields.defaulted "stickerSheets" Seq.empty (Common.seq StickerSheet.codec) Player.stickerSheets
-  chosenStickerSheets <- Fields.defaulted "chosenStickerSheets" Set.empty (Common.set Common.natural) Player.chosenStickerSheets
-  completedDungeons <- Fields.defaulted "completedDungeons" 0 Common.natural Player.completedDungeons
-  completedDungeonNames <- Fields.defaulted "completedDungeonNames" Set.empty (Common.set CardName.codec) Player.completedDungeonNames
-  draftNotes <- Fields.defaulted "draftNotes" Map.empty (Common.keyedList (Common.keyValue CardName.codec (Common.seq DraftNote.codec))) Player.draftNotes
-  startingDeck <- Fields.defaulted "startingDeck" Map.empty (Common.naturalMap PrintingId.codec Common.natural) Player.startingDeck
-  companion <- Fields.defaulted "companion" Nothing (Common.maybe OutsideCard.codec) Player.companion
-  companionTaken <- Fields.defaulted "companionTaken" False Common.boolean Player.companionTaken
-  graveyardOrder <- Fields.defaulted "graveyardOrder" GraveyardOrder.Type.Indifferent GraveyardOrder.codec Player.graveyardOrder
-  crankCounter <- Fields.defaulted "crankCounter" Designation.Type.Sprocket3 Designation.codec Player.crankCounter
-  pure
+codec =
+  Fields.object $
     Player.MkPlayer
-      { Player.life = life,
-        Player.startingLife = startingLife,
-        Player.status = status,
-        Player.counters = counters,
-        Player.ringTemptations = ringTemptations,
-        Player.speed = speed,
-        Player.designations = designations,
-        Player.eventTeam = eventTeam,
-        Player.commander = commander,
-        Player.commanderCasts = commanderCasts,
-        Player.commanderDamage = commanderDamage,
-        Player.dungeons = dungeons,
-        Player.outsideTheGame = outsideTheGame,
-        Player.stickerSheets = stickerSheets,
-        Player.chosenStickerSheets = chosenStickerSheets,
-        Player.completedDungeons = completedDungeons,
-        Player.completedDungeonNames = completedDungeonNames,
-        Player.draftNotes = draftNotes,
-        Player.startingDeck = startingDeck,
-        Player.companion = companion,
-        Player.companionTaken = companionTaken,
-        Player.graveyardOrder = graveyardOrder,
-        Player.crankCounter = crankCounter
-      }
+      <$> Fields.required "life" Common.integer Player.life
+      <*> Fields.required "startingLife" Common.integer Player.startingLife
+      <*> Fields.defaulted "status" Status.Type.Playing Status.codec Player.status
+      <*> Fields.defaulted "counters" Map.empty (Common.multiset PlayerCounterKind.codec) Player.counters
+      <*> Fields.defaulted "ringTemptations" 0 Common.natural Player.ringTemptations
+      <*> Fields.required "speed" (Common.maybe Common.natural) Player.speed
+      <*> Fields.defaulted "designations" Set.empty (Common.set PlayerDesignation.codec) Player.designations
+      <*> Fields.defaulted "eventTeam" Nothing (Common.maybe EventTeam.codec) Player.eventTeam
+      <*> Fields.defaulted "commander" Set.empty (Common.set CardIdentity.codec) Player.commander
+      <*> Fields.defaulted "commanderCasts" Map.empty (Common.multiset CardIdentity.codec) Player.commanderCasts
+      <*> Fields.defaulted "commanderDamage" Map.empty (Common.multiset CardIdentity.codec) Player.commanderDamage
+      <*> Fields.defaulted "dungeons" Set.empty (Common.set PrintingId.codec) Player.dungeons
+      <*> Fields.defaulted "outsideTheGame" Map.empty (Common.naturalMap PrintingId.codec Common.natural) Player.outsideTheGame
+      <*> Fields.defaulted "stickerSheets" Seq.empty (Common.seq StickerSheet.codec) Player.stickerSheets
+      <*> Fields.defaulted "chosenStickerSheets" Set.empty (Common.set Common.natural) Player.chosenStickerSheets
+      <*> Fields.defaulted "completedDungeons" 0 Common.natural Player.completedDungeons
+      <*> Fields.defaulted "completedDungeonNames" Set.empty (Common.set CardName.codec) Player.completedDungeonNames
+      <*> Fields.defaulted "draftNotes" Map.empty (Common.keyedList (Common.keyValue CardName.codec (Common.seq DraftNote.codec))) Player.draftNotes
+      <*> Fields.defaulted "startingDeck" Map.empty (Common.naturalMap PrintingId.codec Common.natural) Player.startingDeck
+      <*> Fields.defaulted "companion" Nothing (Common.maybe OutsideCard.codec) Player.companion
+      <*> Fields.defaulted "companionTaken" False Common.boolean Player.companionTaken
+      <*> Fields.defaulted "graveyardOrder" GraveyardOrder.Type.Indifferent GraveyardOrder.codec Player.graveyardOrder
+      <*> Fields.defaulted "crankCounter" Designation.Type.Sprocket3 Designation.codec Player.crankCounter

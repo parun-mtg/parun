@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ActiveLaterPayment where
@@ -13,15 +12,10 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ActiveLaterPayment as ActiveLaterPayment
 
 codec :: Codec.Codec ActiveLaterPayment.ActiveLaterPayment
-codec = Fields.object $ do
-  cost <- Fields.required "cost" (Cost.codec Keyword.codec) ActiveLaterPayment.cost
-  payoff <- Fields.required "payoff" PreventionRider.codec ActiveLaterPayment.payoff
-  createdAt <- Fields.required "createdAt" Timestamp.codec ActiveLaterPayment.createdAt
-  expiry <- Fields.required "expiry" Expiry.codec ActiveLaterPayment.expiry
-  pure
+codec =
+  Fields.object $
     ActiveLaterPayment.MkActiveLaterPayment
-      { ActiveLaterPayment.cost = cost,
-        ActiveLaterPayment.payoff = payoff,
-        ActiveLaterPayment.createdAt = createdAt,
-        ActiveLaterPayment.expiry = expiry
-      }
+      <$> Fields.required "cost" (Cost.codec Keyword.codec) ActiveLaterPayment.cost
+      <*> Fields.required "payoff" PreventionRider.codec ActiveLaterPayment.payoff
+      <*> Fields.required "createdAt" Timestamp.codec ActiveLaterPayment.createdAt
+      <*> Fields.required "expiry" Expiry.codec ActiveLaterPayment.expiry

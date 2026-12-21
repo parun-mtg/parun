@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.SetOwner where
@@ -11,11 +10,8 @@ import qualified Parun.Types.SetOwner as SetOwner
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec SetOwner.SetOwner
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec SetOwner.player
-  ref <- Fields.required "ref" ObjectRef.codec SetOwner.ref
-  pure
+codec =
+  Fields.object $
     SetOwner.MkSetOwner
-      { SetOwner.player = player,
-        SetOwner.ref = ref
-      }
+      <$> Fields.required "player" PlayerRef.codec SetOwner.player
+      <*> Fields.required "ref" ObjectRef.codec SetOwner.ref

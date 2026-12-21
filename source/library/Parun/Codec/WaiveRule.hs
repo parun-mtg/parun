@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.WaiveRule where
@@ -14,15 +13,10 @@ import qualified Parun.Types.WaiveRule as WaiveRule
 
 -- | Parun.Types.Effect's WaiveRule arm.
 codec :: Codec.Codec WaiveRule.WaiveRule
-codec = Fields.object $ do
-  duration <- Fields.required "duration" Duration.codec WaiveRule.duration
-  affected <- Fields.required "affected" (Filter.codec Keyword.codec) WaiveRule.affected
-  waives <- Fields.required "waives" RuleWaiver.codec WaiveRule.waives
-  while <- Fields.optional "while" Condition.codec WaiveRule.while
-  pure
+codec =
+  Fields.object $
     WaiveRule.MkWaiveRule
-      { WaiveRule.duration = duration,
-        WaiveRule.affected = affected,
-        WaiveRule.waives = waives,
-        WaiveRule.while = while
-      }
+      <$> Fields.required "duration" Duration.codec WaiveRule.duration
+      <*> Fields.required "affected" (Filter.codec Keyword.codec) WaiveRule.affected
+      <*> Fields.required "waives" RuleWaiver.codec WaiveRule.waives
+      <*> Fields.optional "while" Condition.codec WaiveRule.while

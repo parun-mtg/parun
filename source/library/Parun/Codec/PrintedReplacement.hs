@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PrintedReplacement where
@@ -26,15 +25,10 @@ codec ::
   Codec.Codec ability ->
   Codec.Codec effect ->
   Codec.Codec (PrintedReplacement.PrintedReplacement card ability effect)
-codec cardCodec abilityCodec effectCodec = Fields.object $ do
-  condition <- Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) PrintedReplacement.condition
-  effect <- Fields.required "effect" (ReplacementEffect.codec cardCodec abilityCodec effectCodec) PrintedReplacement.effect
-  functionsFrom <- Fields.defaulted "functionsFrom" Set.empty (Common.set Zone.codec) PrintedReplacement.functionsFrom
-  name <- Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) PrintedReplacement.name
-  pure
+codec cardCodec abilityCodec effectCodec =
+  Fields.object $
     PrintedReplacement.MkPrintedReplacement
-      { PrintedReplacement.condition = condition,
-        PrintedReplacement.effect = effect,
-        PrintedReplacement.functionsFrom = functionsFrom,
-        PrintedReplacement.name = name
-      }
+      <$> Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) PrintedReplacement.condition
+      <*> Fields.required "effect" (ReplacementEffect.codec cardCodec abilityCodec effectCodec) PrintedReplacement.effect
+      <*> Fields.defaulted "functionsFrom" Set.empty (Common.set Zone.codec) PrintedReplacement.functionsFrom
+      <*> Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) PrintedReplacement.name

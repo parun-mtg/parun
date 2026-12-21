@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ObjectSnapshot where
@@ -17,21 +16,13 @@ import qualified Parun.Types.Zone as Zone
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec ObjectSnapshot.ObjectSnapshot
-codec = Fields.object $ do
-  object <- Fields.required "object" ObjectId.codec ObjectSnapshot.object
-  characteristics <- Fields.required "characteristics" ProjectedCharacteristics.codec ObjectSnapshot.characteristics
-  controller <- Fields.required "controller" (Common.maybe PlayerId.codec) ObjectSnapshot.controller
-  owner <- Fields.required "owner" PlayerId.codec ObjectSnapshot.owner
-  zone <- Fields.required "zone" Zone.codec ObjectSnapshot.zone
-  home <- Fields.defaulted "home" Zone.Battlefield Zone.codec ObjectSnapshot.home
-  lapsedGrants <- Fields.defaulted "lapsedGrants" Set.empty (Common.set Condition.codec) ObjectSnapshot.lapsedGrants
-  pure
+codec =
+  Fields.object $
     ObjectSnapshot.MkObjectSnapshot
-      { ObjectSnapshot.object = object,
-        ObjectSnapshot.characteristics = characteristics,
-        ObjectSnapshot.controller = controller,
-        ObjectSnapshot.owner = owner,
-        ObjectSnapshot.zone = zone,
-        ObjectSnapshot.home = home,
-        ObjectSnapshot.lapsedGrants = lapsedGrants
-      }
+      <$> Fields.required "object" ObjectId.codec ObjectSnapshot.object
+      <*> Fields.required "characteristics" ProjectedCharacteristics.codec ObjectSnapshot.characteristics
+      <*> Fields.required "controller" (Common.maybe PlayerId.codec) ObjectSnapshot.controller
+      <*> Fields.required "owner" PlayerId.codec ObjectSnapshot.owner
+      <*> Fields.required "zone" Zone.codec ObjectSnapshot.zone
+      <*> Fields.defaulted "home" Zone.Battlefield Zone.codec ObjectSnapshot.home
+      <*> Fields.defaulted "lapsedGrants" Set.empty (Common.set Condition.codec) ObjectSnapshot.lapsedGrants

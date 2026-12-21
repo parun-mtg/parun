@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.FlipCoin where
@@ -17,11 +16,12 @@ import qualified Parun.Types.FlipCoin as FlipCoin
 -- flip nothing reads is an effect with no observable outcome, where the other
 -- five fields have the value all but a few cards in data\/cards\/ print.
 codec :: Codec.Codec FlipCoin.FlipCoin
-codec = Fields.object $ do
-  count <- Fields.defaulted "count" FlipCoin.defaultCount FlipCount.codec FlipCoin.count
-  reading <- Fields.defaulted "reading" FlipCoin.defaultReading CoinReading.codec FlipCoin.reading
-  slot <- Fields.required "slot" SlotName.codec FlipCoin.slot
-  misses <- Fields.defaulted "misses" Nothing (Common.maybe SlotName.codec) FlipCoin.misses
-  flipper <- Fields.defaulted "flipper" FlipCoin.defaultFlipper PlayerRef.codec FlipCoin.flipper
-  each <- Fields.defaulted "each" Nothing (Common.maybe ObjectRef.codec) FlipCoin.each
-  pure FlipCoin.MkFlipCoin {FlipCoin.count = count, FlipCoin.reading = reading, FlipCoin.slot = slot, FlipCoin.misses = misses, FlipCoin.flipper = flipper, FlipCoin.each = each}
+codec =
+  Fields.object $
+    FlipCoin.MkFlipCoin
+      <$> Fields.defaulted "count" FlipCoin.defaultCount FlipCount.codec FlipCoin.count
+      <*> Fields.defaulted "reading" FlipCoin.defaultReading CoinReading.codec FlipCoin.reading
+      <*> Fields.required "slot" SlotName.codec FlipCoin.slot
+      <*> Fields.defaulted "misses" Nothing (Common.maybe SlotName.codec) FlipCoin.misses
+      <*> Fields.defaulted "flipper" FlipCoin.defaultFlipper PlayerRef.codec FlipCoin.flipper
+      <*> Fields.defaulted "each" Nothing (Common.maybe ObjectRef.codec) FlipCoin.each

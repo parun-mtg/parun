@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.EnteringTogether where
@@ -20,24 +19,22 @@ import qualified Parun.Types.OptionalDecision as OptionalDecision
 
 -- | Every field defaulted to empty, so a batch nothing has entered yet is `{}`.
 codec :: Codec.Codec EnteringTogether.EnteringTogether
-codec = Fields.object $ do
-  arrivals <- Fields.defaulted "arrivals" Seq.empty (Common.seq ObjectId.Codec.codec) EnteringTogether.arrivals
-  minted <- Fields.defaulted "minted" Seq.empty (Common.seq ObjectId.Codec.codec) EnteringTogether.minted
-  substitutions <- Fields.defaulted "substitutions" Map.empty (Common.keyedList substitution) EnteringTogether.substitutions
-  creationOrder <- Fields.defaulted "creationOrder" Map.empty (Common.naturalMap PlayerId.Codec.codec (Common.seq CandidateId.Codec.codec)) EnteringTogether.creationOrder
-  pure
+codec =
+  Fields.object $
     EnteringTogether.MkEnteringTogether
-      { EnteringTogether.arrivals = arrivals,
-        EnteringTogether.minted = minted,
-        EnteringTogether.substitutions = substitutions,
-        EnteringTogether.creationOrder = creationOrder
-      }
+      <$> Fields.defaulted "arrivals" Seq.empty (Common.seq ObjectId.Codec.codec) EnteringTogether.arrivals
+      <*> Fields.defaulted "minted" Seq.empty (Common.seq ObjectId.Codec.codec) EnteringTogether.minted
+      <*> Fields.defaulted "substitutions" Map.empty (Common.keyedList substitution) EnteringTogether.substitutions
+      <*> Fields.defaulted "creationOrder" Map.empty (Common.naturalMap PlayerId.Codec.codec (Common.seq CandidateId.Codec.codec)) EnteringTogether.creationOrder
 
 -- | One row's answer, keyed by the row.
 substitution :: Codec.Codec (CandidateId.CandidateId, (OptionalDecision.OptionalDecision, Maybe ObjectId.ObjectId, Natural.Natural))
-substitution = Fields.object $ do
-  by <- Fields.required "by" CandidateId.Codec.codec fst
-  decision <- Fields.required "decision" OptionalDecision.Codec.codec (\(_, (d, _, _)) -> d)
-  copied <- Fields.defaulted "copied" Nothing (Common.maybe ObjectId.Codec.codec) (\(_, (_, c, _)) -> c)
-  kind <- Fields.defaulted "kind" 0 Common.natural (\(_, (_, _, k)) -> k)
-  pure (by, (decision, copied, kind))
+substitution =
+  Fields.object $
+    ( \by decision copied kind ->
+        (by, (decision, copied, kind))
+    )
+      <$> Fields.required "by" CandidateId.Codec.codec fst
+      <*> Fields.required "decision" OptionalDecision.Codec.codec (\(_, (d, _, _)) -> d)
+      <*> Fields.defaulted "copied" Nothing (Common.maybe ObjectId.Codec.codec) (\(_, (_, c, _)) -> c)
+      <*> Fields.defaulted "kind" 0 Common.natural (\(_, (_, _, k)) -> k)

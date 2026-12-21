@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RevealAnyNumber where
@@ -14,13 +13,9 @@ import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 -- | A bare object keyed by the record's field names, as
 -- Parun.Codec.SacrificeAnyNumber's.
 codec :: Codec.Codec RevealAnyNumber.RevealAnyNumber
-codec = Fields.object $ do
-  each <- Fields.required "each" Common.natural RevealAnyNumber.each
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) RevealAnyNumber.filter
-  coEntering <- Fields.required "coEntering" CoEntering.codec RevealAnyNumber.coEntering
-  pure
+codec =
+  Fields.object $
     RevealAnyNumber.MkRevealAnyNumber
-      { RevealAnyNumber.each = each,
-        RevealAnyNumber.filter = filter_,
-        RevealAnyNumber.coEntering = coEntering
-      }
+      <$> Fields.required "filter" (Filter.codec Keyword.codec) RevealAnyNumber.filter
+      <*> Fields.required "each" Common.natural RevealAnyNumber.each
+      <*> Fields.required "coEntering" CoEntering.codec RevealAnyNumber.coEntering

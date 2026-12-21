@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AbilityWasActivated where
@@ -21,28 +20,30 @@ import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 -- event's own. Runtime-only, GameEvent serialising transcripts rather than
 -- card data.
 codec :: Codec.Codec AbilityWasActivated.AbilityWasActivated
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec AbilityWasActivated.player
-  ability <- Fields.defaulted "ability" Nothing (Common.maybe ObjectId.codec) AbilityWasActivated.ability
-  source <- Fields.required "source" ObjectId.codec AbilityWasActivated.source
-  keyword <- Fields.defaulted "keyword" Nothing (Common.maybe Keyword.codec) (AbilityFacts.keyword . AbilityWasActivated.facts)
-  name <- Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) (AbilityFacts.name . AbilityWasActivated.facts)
-  kind <- Fields.required "kind" AbilityKind.codec (AbilityFacts.kind . AbilityWasActivated.facts)
-  loyalty <- Fields.required "loyalty" LoyaltyKind.codec (AbilityFacts.loyalty . AbilityWasActivated.facts)
-  costs <- Fields.required "costs" (Common.set ProhibitedCost.codec) (AbilityFacts.costs . AbilityWasActivated.facts)
-  activationCost <- Fields.defaulted "activationCost" Nothing (Common.maybe ManaCost.codec) AbilityWasActivated.activationCost
-  pure
-    AbilityWasActivated.MkAbilityWasActivated
-      { AbilityWasActivated.player = player,
-        AbilityWasActivated.ability = ability,
-        AbilityWasActivated.source = source,
-        AbilityWasActivated.facts =
-          AbilityFacts.MkAbilityFacts
-            { AbilityFacts.keyword = keyword,
-              AbilityFacts.name = name,
-              AbilityFacts.kind = kind,
-              AbilityFacts.loyalty = loyalty,
-              AbilityFacts.costs = costs
-            },
-        AbilityWasActivated.activationCost = activationCost
-      }
+codec =
+  Fields.object $
+    ( \player ability source keyword name kind loyalty costs activationCost ->
+        AbilityWasActivated.MkAbilityWasActivated
+          { AbilityWasActivated.player = player,
+            AbilityWasActivated.ability = ability,
+            AbilityWasActivated.source = source,
+            AbilityWasActivated.facts =
+              AbilityFacts.MkAbilityFacts
+                { AbilityFacts.keyword = keyword,
+                  AbilityFacts.name = name,
+                  AbilityFacts.kind = kind,
+                  AbilityFacts.loyalty = loyalty,
+                  AbilityFacts.costs = costs
+                },
+            AbilityWasActivated.activationCost = activationCost
+          }
+    )
+      <$> Fields.required "player" PlayerId.codec AbilityWasActivated.player
+      <*> Fields.defaulted "ability" Nothing (Common.maybe ObjectId.codec) AbilityWasActivated.ability
+      <*> Fields.required "source" ObjectId.codec AbilityWasActivated.source
+      <*> Fields.defaulted "keyword" Nothing (Common.maybe Keyword.codec) (AbilityFacts.keyword . AbilityWasActivated.facts)
+      <*> Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) (AbilityFacts.name . AbilityWasActivated.facts)
+      <*> Fields.required "kind" AbilityKind.codec (AbilityFacts.kind . AbilityWasActivated.facts)
+      <*> Fields.required "loyalty" LoyaltyKind.codec (AbilityFacts.loyalty . AbilityWasActivated.facts)
+      <*> Fields.required "costs" (Common.set ProhibitedCost.codec) (AbilityFacts.costs . AbilityWasActivated.facts)
+      <*> Fields.defaulted "activationCost" Nothing (Common.maybe ManaCost.codec) AbilityWasActivated.activationCost

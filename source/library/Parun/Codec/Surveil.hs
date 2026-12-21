@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Surveil where
@@ -14,13 +13,9 @@ import qualified Parun.Types.Surveil as Surveil
 -- | Parun.Codec.PlayerQuantity's two fields, and the slot ELIDED when absent,
 -- as Parun.Codec.Mill's is.
 codec :: Codec.Codec Surveil.Surveil
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec Surveil.player
-  quantity <- Fields.required "quantity" Quantity.codec Surveil.quantity
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Surveil.slot
-  pure
+codec =
+  Fields.object $
     Surveil.MkSurveil
-      { Surveil.player = player,
-        Surveil.quantity = quantity,
-        Surveil.slot = slot
-      }
+      <$> Fields.required "player" PlayerRef.codec Surveil.player
+      <*> Fields.required "quantity" Quantity.codec Surveil.quantity
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Surveil.slot

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChoosePlayerAtRandom where
@@ -15,11 +14,8 @@ import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 -- sentences, and picking one as the default would let the other be written by
 -- omission.
 codec :: Codec.Codec ChoosePlayerAtRandom.ChoosePlayerAtRandom
-codec = Fields.object $ do
-  scope <- Fields.required "scope" PlayerScope.codec ChoosePlayerAtRandom.scope
-  slot <- Fields.required "slot" SlotName.codec ChoosePlayerAtRandom.slot
-  pure
+codec =
+  Fields.object $
     ChoosePlayerAtRandom.MkChoosePlayerAtRandom
-      { ChoosePlayerAtRandom.scope = scope,
-        ChoosePlayerAtRandom.slot = slot
-      }
+      <$> Fields.required "scope" PlayerScope.codec ChoosePlayerAtRandom.scope
+      <*> Fields.required "slot" SlotName.codec ChoosePlayerAtRandom.slot

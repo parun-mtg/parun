@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TopOfLibraryUntil where
@@ -25,19 +24,12 @@ import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 -- Capstone's is the card's mana value. @cap@ defaults to none; Thought
 -- Dissector's is X.
 codec :: Codec.Codec TopOfLibraryUntil.TopOfLibraryUntil
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec TopOfLibraryUntil.player
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) TopOfLibraryUntil.filter
-  weight <- Fields.defaulted "weight" (Quantity.Type.Literal 1) Quantity.codec TopOfLibraryUntil.weight
-  count <- Fields.required "count" Quantity.codec TopOfLibraryUntil.count
-  cap <- Fields.defaulted "cap" Nothing (Common.maybe Quantity.codec) TopOfLibraryUntil.cap
-  deck <- Fields.defaulted "deck" Nothing (Common.maybe SideDeck.codec) TopOfLibraryUntil.deck
-  pure
+codec =
+  Fields.object $
     TopOfLibraryUntil.MkTopOfLibraryUntil
-      { TopOfLibraryUntil.player = player,
-        TopOfLibraryUntil.filter = filter_,
-        TopOfLibraryUntil.weight = weight,
-        TopOfLibraryUntil.count = count,
-        TopOfLibraryUntil.cap = cap,
-        TopOfLibraryUntil.deck = deck
-      }
+      <$> Fields.required "player" PlayerRef.codec TopOfLibraryUntil.player
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) TopOfLibraryUntil.filter
+      <*> Fields.defaulted "weight" (Quantity.Type.Literal 1) Quantity.codec TopOfLibraryUntil.weight
+      <*> Fields.required "count" Quantity.codec TopOfLibraryUntil.count
+      <*> Fields.defaulted "cap" Nothing (Common.maybe Quantity.codec) TopOfLibraryUntil.cap
+      <*> Fields.defaulted "deck" Nothing (Common.maybe SideDeck.codec) TopOfLibraryUntil.deck

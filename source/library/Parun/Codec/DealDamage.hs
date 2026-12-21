@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DealDamage where
@@ -26,29 +25,20 @@ import qualified Parun.Types.DealDamage as DealDamage
 -- and Parun.Codec.DealDamageSpec's "rejects dealers beside excess" and
 -- "rejects unpreventable beside excess" prove the refusals.
 codec :: Codec.Codec DealDamage.DealDamage
-codec = Fields.objectWith sweepIsNamed $ do
-  parts <- Fields.required "parts" (Common.seq DamagePart.codec) DealDamage.parts
-  dealer <- Fields.defaulted "dealer" Nothing (Common.maybe SlotName.codec) DealDamage.dealer
-  dealers <- Fields.defaulted "dealers" Nothing (Common.maybe ObjectRef.codec) DealDamage.dealers
-  -- Defaulted to Nothing, so every card that deals damage without saying where
-  -- the excess goes -- which is every one of them but Flame Spill -- keeps
-  -- parsing unchanged.
-  excess <- Fields.defaulted "excess" Nothing (Common.maybe ExcessDestination.codec) DealDamage.excess
-  tally <- Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) DealDamage.tally
-  damaged <- Fields.defaulted "damaged" Nothing (Common.maybe SlotName.codec) DealDamage.damaged
-  excessTally <- Fields.defaulted "excessTally" Nothing (Common.maybe SlotName.codec) DealDamage.excessTally
-  unpreventable <- Fields.defaulted "unpreventable" False Common.boolean DealDamage.unpreventable
-  pure
+codec =
+  Fields.objectWith sweepIsNamed $
     DealDamage.MkDealDamage
-      { DealDamage.parts = parts,
-        DealDamage.dealer = dealer,
-        DealDamage.dealers = dealers,
-        DealDamage.excess = excess,
-        DealDamage.tally = tally,
-        DealDamage.damaged = damaged,
-        DealDamage.excessTally = excessTally,
-        DealDamage.unpreventable = unpreventable
-      }
+      <$> Fields.required "parts" (Common.seq DamagePart.codec) DealDamage.parts
+      <*> Fields.defaulted "dealer" Nothing (Common.maybe SlotName.codec) DealDamage.dealer
+      <*> Fields.defaulted "dealers" Nothing (Common.maybe ObjectRef.codec) DealDamage.dealers
+      -- Defaulted to Nothing, so every card that deals damage without saying where
+      -- the excess goes -- which is every one of them but Flame Spill -- keeps
+      -- parsing unchanged.
+      <*> Fields.defaulted "excess" Nothing (Common.maybe ExcessDestination.codec) DealDamage.excess
+      <*> Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) DealDamage.tally
+      <*> Fields.defaulted "damaged" Nothing (Common.maybe SlotName.codec) DealDamage.damaged
+      <*> Fields.defaulted "excessTally" Nothing (Common.maybe SlotName.codec) DealDamage.excessTally
+      <*> Fields.defaulted "unpreventable" False Common.boolean DealDamage.unpreventable
 
 sweepIsNamed :: DealDamage.DealDamage -> Either Text.Text DealDamage.DealDamage
 sweepIsNamed damage

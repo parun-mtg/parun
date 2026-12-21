@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayerExpends where
@@ -11,11 +10,8 @@ import qualified Parun.Types.PlayerExpends as PlayerExpends
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec PlayerExpends.PlayerExpends
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRelation.codec PlayerExpends.player
-  amount <- Fields.required "amount" Common.natural PlayerExpends.amount
-  pure
+codec =
+  Fields.object $
     PlayerExpends.MkPlayerExpends
-      { PlayerExpends.player = player,
-        PlayerExpends.amount = amount
-      }
+      <$> Fields.required "player" PlayerRelation.codec PlayerExpends.player
+      <*> Fields.required "amount" Common.natural PlayerExpends.amount

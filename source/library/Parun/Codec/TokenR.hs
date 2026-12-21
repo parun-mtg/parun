@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TokenR where
@@ -18,15 +17,10 @@ import qualified Parun.Types.TokenR as TokenR
 -- The card codec is a PARAMETER for Parun.Codec.Create's reason: `plus` is card
 -- data nested inside card data.
 codec :: (Typeable.Typeable card, Eq card) => Codec.Codec card -> Codec.Codec (TokenR.TokenR card)
-codec cardCodec = Fields.object $ do
-  matching <- Fields.required "matching" TokenPattern.codec TokenR.matching
-  scaling <- Fields.defaulted "scaling" Nothing (Common.maybe Scaling.codec) TokenR.scaling
-  plus <- Fields.defaulted "plus" Nothing (Common.maybe (TokenPlus.codec cardCodec)) TokenR.plus
-  optional <- Fields.defaulted "optional" False Common.boolean TokenR.optional
-  pure
+codec cardCodec =
+  Fields.object $
     TokenR.MkTokenR
-      { TokenR.matching = matching,
-        TokenR.scaling = scaling,
-        TokenR.plus = plus,
-        TokenR.optional = optional
-      }
+      <$> Fields.required "matching" TokenPattern.codec TokenR.matching
+      <*> Fields.defaulted "scaling" Nothing (Common.maybe Scaling.codec) TokenR.scaling
+      <*> Fields.defaulted "plus" Nothing (Common.maybe (TokenPlus.codec cardCodec)) TokenR.plus
+      <*> Fields.defaulted "optional" False Common.boolean TokenR.optional

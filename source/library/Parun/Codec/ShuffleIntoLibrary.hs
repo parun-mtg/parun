@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ShuffleIntoLibrary where
@@ -19,13 +18,9 @@ import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 -- ObjectRef from ever being an array itself. A named optional key needs no such
 -- argument.
 codec :: Codec.Codec ShuffleIntoLibrary.ShuffleIntoLibrary
-codec = Fields.object $ do
-  library <- Fields.defaulted "library" Nothing (Common.maybe PlayerRef.codec) ShuffleIntoLibrary.library
-  ref <- Fields.required "ref" ObjectRef.codec ShuffleIntoLibrary.ref
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) ShuffleIntoLibrary.slot
-  pure
+codec =
+  Fields.object $
     ShuffleIntoLibrary.MkShuffleIntoLibrary
-      { ShuffleIntoLibrary.library = library,
-        ShuffleIntoLibrary.ref = ref,
-        ShuffleIntoLibrary.slot = slot
-      }
+      <$> Fields.defaulted "library" Nothing (Common.maybe PlayerRef.codec) ShuffleIntoLibrary.library
+      <*> Fields.required "ref" ObjectRef.codec ShuffleIntoLibrary.ref
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) ShuffleIntoLibrary.slot

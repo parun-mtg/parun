@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PermanentCandidate where
@@ -17,15 +16,10 @@ import qualified Parun.Types.PermanentCandidate as PermanentCandidate
 -- | The effect codec is built from the card codec the same way every other
 -- parameterized codec in this library is.
 codec :: Codec.Codec PermanentCandidate.PermanentCandidate
-codec = Fields.object $ do
-  source <- Fields.required "source" ObjectId.codec PermanentCandidate.source
-  provenance <- Fields.required "provenance" ReplacementProvenance.codec PermanentCandidate.provenance
-  effect <- Fields.required "effect" (ReplacementEffect.codec Card.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec))) PermanentCandidate.effect
-  ordinal <- Fields.required "ordinal" InstanceOrdinal.codec PermanentCandidate.ordinal
-  pure
+codec =
+  Fields.object $
     PermanentCandidate.MkPermanentCandidate
-      { PermanentCandidate.source = source,
-        PermanentCandidate.provenance = provenance,
-        PermanentCandidate.effect = effect,
-        PermanentCandidate.ordinal = ordinal
-      }
+      <$> Fields.required "source" ObjectId.codec PermanentCandidate.source
+      <*> Fields.required "provenance" ReplacementProvenance.codec PermanentCandidate.provenance
+      <*> Fields.required "effect" (ReplacementEffect.codec Card.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec))) PermanentCandidate.effect
+      <*> Fields.required "ordinal" InstanceOrdinal.codec PermanentCandidate.ordinal

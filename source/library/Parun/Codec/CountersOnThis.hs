@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CountersOnThis where
@@ -14,8 +13,9 @@ import qualified Parun.Types.CountersOnThis as CountersOnThis
 
 -- | The keyword codec is a PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (CountersOnThis.CountersOnThis keyword)
-codec keywordCodec = Fields.object $ do
-  kind <- Fields.required "kind" (CounterKind.codec keywordCodec) CountersOnThis.kind
-  count <- Fields.required "count" CostAmount.codec CountersOnThis.count
-  holder <- Fields.defaulted "holder" Nothing (Common.maybe SlotName.codec) CountersOnThis.holder
-  pure CountersOnThis.MkCountersOnThis {CountersOnThis.kind = kind, CountersOnThis.count = count, CountersOnThis.holder = holder}
+codec keywordCodec =
+  Fields.object $
+    CountersOnThis.MkCountersOnThis
+      <$> Fields.required "kind" (CounterKind.codec keywordCodec) CountersOnThis.kind
+      <*> Fields.required "count" CostAmount.codec CountersOnThis.count
+      <*> Fields.defaulted "holder" Nothing (Common.maybe SlotName.codec) CountersOnThis.holder

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Destroy where
@@ -17,17 +16,11 @@ import qualified Parun.Types.Destroy as Destroy
 -- elision was previously a third array element recovered by JSON TYPE; as a
 -- named key it is just an absent key, and nothing has to be told apart (#1305).
 codec :: Codec.Codec Destroy.Destroy
-codec = Fields.object $ do
-  ref <- Fields.required "ref" ObjectRef.codec Destroy.ref
-  regenerability <- Fields.required "regenerability" Regenerability.codec Destroy.regenerability
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Destroy.slot
-  buried <- Fields.defaulted "buried" Nothing (Common.maybe SlotName.codec) Destroy.buried
-  permanents <- Fields.defaulted "permanents" Nothing (Common.maybe DestroyedPermanents.codec) Destroy.permanents
-  pure
+codec =
+  Fields.object $
     Destroy.MkDestroy
-      { Destroy.ref = ref,
-        Destroy.regenerability = regenerability,
-        Destroy.slot = slot,
-        Destroy.buried = buried,
-        Destroy.permanents = permanents
-      }
+      <$> Fields.required "ref" ObjectRef.codec Destroy.ref
+      <*> Fields.required "regenerability" Regenerability.codec Destroy.regenerability
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Destroy.slot
+      <*> Fields.defaulted "buried" Nothing (Common.maybe SlotName.codec) Destroy.buried
+      <*> Fields.defaulted "permanents" Nothing (Common.maybe DestroyedPermanents.codec) Destroy.permanents

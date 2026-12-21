@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RollTrigger where
@@ -22,12 +21,13 @@ import qualified Parun.Types.RollTrigger as RollTrigger
 -- Parun.Codec.RollTriggerSpec's "rejects a natural roll to visit" proves the
 -- refusal.
 codec :: Codec.Codec RollTrigger.RollTrigger
-codec = Fields.objectWith visitReadsTheResult $ do
-  roller <- Fields.required "roller" PlayerRelation.codec RollTrigger.roller
-  result <- Fields.required "result" Common.natural RollTrigger.result
-  roll <- Fields.defaulted "roll" RollKind.Type.AnyRoll RollKind.codec RollTrigger.roll
-  reading <- Fields.defaulted "reading" RollReading.Type.FinalResult RollReading.codec RollTrigger.reading
-  pure RollTrigger.MkRollTrigger {RollTrigger.roller = roller, RollTrigger.result = result, RollTrigger.roll = roll, RollTrigger.reading = reading}
+codec =
+  Fields.objectWith visitReadsTheResult $
+    RollTrigger.MkRollTrigger
+      <$> Fields.required "roller" PlayerRelation.codec RollTrigger.roller
+      <*> Fields.required "result" Common.natural RollTrigger.result
+      <*> Fields.defaulted "roll" RollKind.Type.AnyRoll RollKind.codec RollTrigger.roll
+      <*> Fields.defaulted "reading" RollReading.Type.FinalResult RollReading.codec RollTrigger.reading
 
 visitReadsTheResult :: RollTrigger.RollTrigger -> Either Text.Text RollTrigger.RollTrigger
 visitReadsTheResult watched

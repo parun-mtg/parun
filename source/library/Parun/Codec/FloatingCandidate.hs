@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.FloatingCandidate where
@@ -10,7 +9,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 
 codec :: Codec.Codec FloatingCandidate.FloatingCandidate
-codec = Fields.object $ do
-  source <- Fields.required "source" ObjectId.codec FloatingCandidate.source
-  timestamp <- Fields.required "timestamp" Timestamp.codec FloatingCandidate.timestamp
-  pure FloatingCandidate.MkFloatingCandidate {FloatingCandidate.source = source, FloatingCandidate.timestamp = timestamp}
+codec =
+  Fields.object $
+    FloatingCandidate.MkFloatingCandidate
+      <$> Fields.required "source" ObjectId.codec FloatingCandidate.source
+      <*> Fields.required "timestamp" Timestamp.codec FloatingCandidate.timestamp

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DamageIs where
@@ -10,7 +9,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.DamageIs as DamageIs
 
 codec :: Codec.Codec DamageIs.DamageIs
-codec = Fields.object $ do
-  object <- Fields.required "object" Reference.codec DamageIs.object
-  damage <- Fields.required "damage" Common.natural DamageIs.damage
-  pure DamageIs.MkDamageIs {DamageIs.object = object, DamageIs.damage = damage}
+codec =
+  Fields.object $
+    DamageIs.MkDamageIs
+      <$> Fields.required "object" Reference.codec DamageIs.object
+      <*> Fields.required "damage" Common.natural DamageIs.damage

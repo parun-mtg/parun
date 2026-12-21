@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AsCopy where
@@ -35,14 +34,15 @@ import qualified Parun.Types.Zone as Zone.Type
 -- (Clone); a printed "choose" (Metamorphic Alteration) or a mandatory "enter
 -- as a copy" (Essence of the Wild) writes False.
 codec :: (Typeable.Typeable ability, Eq ability, Typeable.Typeable effect, Eq effect) => Codec.Codec ability -> Codec.Codec effect -> Codec.Codec (AsCopy.AsCopy ability effect)
-codec abilityCodec effectCodec = Fields.object $ do
-  eligible <- Fields.required "eligible" (Filter.codec Keyword.codec) AsCopy.eligible
-  amount <- Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) AsCopy.amount
-  clauses <- Fields.defaulted "clauses" [] (Common.list (CopyClause.codec abilityCodec)) AsCopy.clauses
-  tapped <- Fields.defaulted "tapped" False Common.boolean AsCopy.tapped
-  whenYouDo <- Fields.defaulted "whenYouDo" Seq.empty (Common.seq effectCodec) AsCopy.whenYouDo
-  among <- Fields.defaulted "among" (CopyDomain.Type.InZone Zone.Type.Battlefield) CopyDomain.codec AsCopy.among
-  duration <- Fields.defaulted "duration" Nothing (Common.maybe Duration.codec) AsCopy.duration
-  recipient <- Fields.defaulted "recipient" CopyRecipient.Type.ThisObject CopyRecipient.codec AsCopy.recipient
-  optional <- Fields.defaulted "optional" True Common.boolean AsCopy.optional
-  pure AsCopy.MkAsCopy {AsCopy.eligible = eligible, AsCopy.amount = amount, AsCopy.clauses = clauses, AsCopy.tapped = tapped, AsCopy.whenYouDo = whenYouDo, AsCopy.among = among, AsCopy.duration = duration, AsCopy.recipient = recipient, AsCopy.optional = optional}
+codec abilityCodec effectCodec =
+  Fields.object $
+    AsCopy.MkAsCopy
+      <$> Fields.required "eligible" (Filter.codec Keyword.codec) AsCopy.eligible
+      <*> Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) AsCopy.amount
+      <*> Fields.defaulted "clauses" [] (Common.list (CopyClause.codec abilityCodec)) AsCopy.clauses
+      <*> Fields.defaulted "tapped" False Common.boolean AsCopy.tapped
+      <*> Fields.defaulted "whenYouDo" Seq.empty (Common.seq effectCodec) AsCopy.whenYouDo
+      <*> Fields.defaulted "among" (CopyDomain.Type.InZone Zone.Type.Battlefield) CopyDomain.codec AsCopy.among
+      <*> Fields.defaulted "duration" Nothing (Common.maybe Duration.codec) AsCopy.duration
+      <*> Fields.defaulted "recipient" CopyRecipient.Type.ThisObject CopyRecipient.codec AsCopy.recipient
+      <*> Fields.defaulted "optional" True Common.boolean AsCopy.optional

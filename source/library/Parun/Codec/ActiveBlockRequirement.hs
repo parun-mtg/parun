@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ActiveBlockRequirement where
@@ -15,21 +14,13 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ActiveBlockRequirement as ActiveBlockRequirement
 
 codec :: Codec.Codec ActiveBlockRequirement.ActiveBlockRequirement
-codec = Fields.object $ do
-  source <- Fields.required "source" ObjectId.codec ActiveBlockRequirement.source
-  controller <- Fields.required "controller" PlayerId.codec ActiveBlockRequirement.controller
-  timestamp <- Fields.required "timestamp" Timestamp.codec ActiveBlockRequirement.timestamp
-  expiry <- Fields.required "expiry" Expiry.codec ActiveBlockRequirement.expiry
-  blocker <- Fields.required "blocker" (RestrictedCreatures.codec ObjectId.codec) ActiveBlockRequirement.blocker
-  attacker <- Fields.required "attacker" (Common.maybe (RestrictedCreatures.codec ObjectId.codec)) ActiveBlockRequirement.attacker
-  arity <- Fields.required "arity" RequirementArity.codec ActiveBlockRequirement.arity
-  pure
+codec =
+  Fields.object $
     ActiveBlockRequirement.MkActiveBlockRequirement
-      { ActiveBlockRequirement.source = source,
-        ActiveBlockRequirement.controller = controller,
-        ActiveBlockRequirement.timestamp = timestamp,
-        ActiveBlockRequirement.expiry = expiry,
-        ActiveBlockRequirement.blocker = blocker,
-        ActiveBlockRequirement.attacker = attacker,
-        ActiveBlockRequirement.arity = arity
-      }
+      <$> Fields.required "source" ObjectId.codec ActiveBlockRequirement.source
+      <*> Fields.required "controller" PlayerId.codec ActiveBlockRequirement.controller
+      <*> Fields.required "timestamp" Timestamp.codec ActiveBlockRequirement.timestamp
+      <*> Fields.required "expiry" Expiry.codec ActiveBlockRequirement.expiry
+      <*> Fields.required "blocker" (RestrictedCreatures.codec ObjectId.codec) ActiveBlockRequirement.blocker
+      <*> Fields.required "attacker" (Common.maybe (RestrictedCreatures.codec ObjectId.codec)) ActiveBlockRequirement.attacker
+      <*> Fields.required "arity" RequirementArity.codec ActiveBlockRequirement.arity

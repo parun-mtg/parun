@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CastFromZone where
@@ -54,23 +53,24 @@ import qualified Parun.Types.Zone as Zone
 -- A top-card pool outside a graveyard is refused too: pileCandidates in
 -- Parun.Engine.Cast narrows a library to its top card for every permission.
 codec :: Codec.Codec CastFromZone.CastFromZone
-codec = Fields.objectWith verbIsPrinted $ do
-  from <- Fields.defaulted "from" Nothing (Common.maybe InZone.codec) CastFromZone.from
-  matching <- Fields.required "matching" (Filter.codec Keyword.codec) CastFromZone.matching
-  limit <- Fields.defaulted "limit" PermissionLimit.Unlimited PermissionLimit.codec CastFromZone.limit
-  verb <- Fields.defaulted "verb" PermissionVerb.Cast PermissionVerb.codec CastFromZone.verb
-  pool <- Fields.defaulted "pool" PermissionPool.EveryCard PermissionPool.codec CastFromZone.pool
-  additionalCosts <- Fields.defaulted "additionalCosts" [] (Common.list (CostComponent.codec Keyword.codec)) CastFromZone.additionalCosts
-  reduction <- Fields.defaulted "reduction" 0 Common.natural CastFromZone.reduction
-  spending <- Fields.defaulted "spending" ManaSpending.Type.AsProduced ManaSpending.codec CastFromZone.spending
-  alternativeCost <- Fields.defaulted "alternativeCost" Nothing (Common.maybe PermissionCost.codec) CastFromZone.alternativeCost
-  entersWith <- Fields.defaulted "entersWith" Nothing (Common.maybe WithCounters.codec) CastFromZone.entersWith
-  exiledInstead <- Fields.defaulted "exiledInstead" Nothing (Common.maybe PlayerRelation.codec) CastFromZone.exiledInstead
-  amount <- Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) CastFromZone.amount
-  creatureTypes <- Fields.defaulted "creatureTypes" Set.empty (Common.set Subtype.codec) CastFromZone.creatureTypes
-  outsideTheGame <- Fields.defaulted "outsideTheGame" False Common.boolean CastFromZone.outsideTheGame
-  asThoughYours <- Fields.defaulted "asThoughYours" False Common.boolean CastFromZone.asThoughYours
-  pure CastFromZone.MkCastFromZone {CastFromZone.from = from, CastFromZone.matching = matching, CastFromZone.limit = limit, CastFromZone.verb = verb, CastFromZone.pool = pool, CastFromZone.additionalCosts = additionalCosts, CastFromZone.reduction = reduction, CastFromZone.spending = spending, CastFromZone.alternativeCost = alternativeCost, CastFromZone.entersWith = entersWith, CastFromZone.exiledInstead = exiledInstead, CastFromZone.amount = amount, CastFromZone.creatureTypes = creatureTypes, CastFromZone.outsideTheGame = outsideTheGame, CastFromZone.asThoughYours = asThoughYours}
+codec =
+  Fields.objectWith verbIsPrinted $
+    CastFromZone.MkCastFromZone
+      <$> Fields.defaulted "from" Nothing (Common.maybe InZone.codec) CastFromZone.from
+      <*> Fields.required "matching" (Filter.codec Keyword.codec) CastFromZone.matching
+      <*> Fields.defaulted "limit" PermissionLimit.Unlimited PermissionLimit.codec CastFromZone.limit
+      <*> Fields.defaulted "verb" PermissionVerb.Cast PermissionVerb.codec CastFromZone.verb
+      <*> Fields.defaulted "pool" PermissionPool.EveryCard PermissionPool.codec CastFromZone.pool
+      <*> Fields.defaulted "additionalCosts" [] (Common.list (CostComponent.codec Keyword.codec)) CastFromZone.additionalCosts
+      <*> Fields.defaulted "reduction" 0 Common.natural CastFromZone.reduction
+      <*> Fields.defaulted "spending" ManaSpending.Type.AsProduced ManaSpending.codec CastFromZone.spending
+      <*> Fields.defaulted "alternativeCost" Nothing (Common.maybe PermissionCost.codec) CastFromZone.alternativeCost
+      <*> Fields.defaulted "entersWith" Nothing (Common.maybe WithCounters.codec) CastFromZone.entersWith
+      <*> Fields.defaulted "exiledInstead" Nothing (Common.maybe PlayerRelation.codec) CastFromZone.exiledInstead
+      <*> Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) CastFromZone.amount
+      <*> Fields.defaulted "creatureTypes" Set.empty (Common.set Subtype.codec) CastFromZone.creatureTypes
+      <*> Fields.defaulted "outsideTheGame" False Common.boolean CastFromZone.outsideTheGame
+      <*> Fields.defaulted "asThoughYours" False Common.boolean CastFromZone.asThoughYours
 
 verbIsPrinted :: CastFromZone.CastFromZone -> Either Text.Text CastFromZone.CastFromZone
 verbIsPrinted grant

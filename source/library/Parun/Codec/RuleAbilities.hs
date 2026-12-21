@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RuleAbilities where
@@ -28,39 +27,22 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- | The field names Parun.Codec.Face already writes, so a copy snapshot's
 -- bundle round-trips through the same spellings a card's own face does.
 codec :: Codec.Codec RuleAbilities.RuleAbilities
-codec = Fields.object $ do
-  activationProhibitions <- Fields.defaulted "activationProhibitions" [] (Common.list ActivationProhibition.codec) RuleAbilities.activationProhibitions
-  attachRestrictions <- Fields.defaulted "attachRestrictions" [] (Common.list AttachRestriction.codec) RuleAbilities.attachRestrictions
-  attackCosts <- Fields.defaulted "attackCosts" [] (Common.list AttackCost.codec) RuleAbilities.attackCosts
-  rulePermissions <- Fields.defaulted "rulePermissions" [] (Common.list RulePermission.codec) RuleAbilities.rulePermissions
-  attackRequirements <- Fields.defaulted "attackRequirements" [] (Common.list AttackRequirement.codec) RuleAbilities.attackRequirements
-  blockCosts <- Fields.defaulted "blockCosts" [] (Common.list BlockCost.codec) RuleAbilities.blockCosts
-  blockPermissions <- Fields.defaulted "blockPermissions" [] (Common.list BlockPermission.codec) RuleAbilities.blockPermissions
-  blockRequirements <- Fields.defaulted "blockRequirements" [] (Common.list BlockRequirement.codec) RuleAbilities.blockRequirements
-  combatRestrictions <- Fields.defaulted "combatRestrictions" [] (Common.list CombatRestriction.codec) RuleAbilities.combatRestrictions
-  counterRestrictions <- Fields.defaulted "counterRestrictions" [] (Common.list CounterRestriction.codec) RuleAbilities.counterRestrictions
-  keywordCostRestrictions <- Fields.defaulted "keywordCostRestrictions" [] (Common.list KeywordCostRestriction.codec) RuleAbilities.keywordCostRestrictions
-  entryRestrictions <- Fields.defaulted "entryRestrictions" [] (Common.list EntryRestriction.codec) RuleAbilities.entryRestrictions
-  objectRestrictions <- Fields.defaulted "objectRestrictions" [] (Common.list ObjectRestriction.codec) RuleAbilities.objectRestrictions
-  targetRestrictions <- Fields.defaulted "targetRestrictions" [] (Common.list (TargetRestriction.codec Affected.codec)) RuleAbilities.targetRestrictions
-  untapRestrictions <- Fields.defaulted "untapRestrictions" [] (Common.list UntapRestriction.codec) RuleAbilities.untapRestrictions
-  counterLimits <- Fields.defaulted "counterLimits" [] (Common.list CounterLimit.codec) RuleAbilities.counterLimits
-  pure
+codec =
+  Fields.object $
     RuleAbilities.MkRuleAbilities
-      { RuleAbilities.activationProhibitions = activationProhibitions,
-        RuleAbilities.attachRestrictions = attachRestrictions,
-        RuleAbilities.attackCosts = attackCosts,
-        RuleAbilities.rulePermissions = rulePermissions,
-        RuleAbilities.attackRequirements = attackRequirements,
-        RuleAbilities.blockCosts = blockCosts,
-        RuleAbilities.blockPermissions = blockPermissions,
-        RuleAbilities.blockRequirements = blockRequirements,
-        RuleAbilities.combatRestrictions = combatRestrictions,
-        RuleAbilities.counterRestrictions = counterRestrictions,
-        RuleAbilities.keywordCostRestrictions = keywordCostRestrictions,
-        RuleAbilities.entryRestrictions = entryRestrictions,
-        RuleAbilities.objectRestrictions = objectRestrictions,
-        RuleAbilities.targetRestrictions = targetRestrictions,
-        RuleAbilities.untapRestrictions = untapRestrictions,
-        RuleAbilities.counterLimits = counterLimits
-      }
+      <$> Fields.defaulted "activationProhibitions" [] (Common.list ActivationProhibition.codec) RuleAbilities.activationProhibitions
+      <*> Fields.defaulted "attachRestrictions" [] (Common.list AttachRestriction.codec) RuleAbilities.attachRestrictions
+      <*> Fields.defaulted "attackCosts" [] (Common.list AttackCost.codec) RuleAbilities.attackCosts
+      <*> Fields.defaulted "rulePermissions" [] (Common.list RulePermission.codec) RuleAbilities.rulePermissions
+      <*> Fields.defaulted "attackRequirements" [] (Common.list AttackRequirement.codec) RuleAbilities.attackRequirements
+      <*> Fields.defaulted "blockCosts" [] (Common.list BlockCost.codec) RuleAbilities.blockCosts
+      <*> Fields.defaulted "blockPermissions" [] (Common.list BlockPermission.codec) RuleAbilities.blockPermissions
+      <*> Fields.defaulted "blockRequirements" [] (Common.list BlockRequirement.codec) RuleAbilities.blockRequirements
+      <*> Fields.defaulted "combatRestrictions" [] (Common.list CombatRestriction.codec) RuleAbilities.combatRestrictions
+      <*> Fields.defaulted "counterRestrictions" [] (Common.list CounterRestriction.codec) RuleAbilities.counterRestrictions
+      <*> Fields.defaulted "keywordCostRestrictions" [] (Common.list KeywordCostRestriction.codec) RuleAbilities.keywordCostRestrictions
+      <*> Fields.defaulted "entryRestrictions" [] (Common.list EntryRestriction.codec) RuleAbilities.entryRestrictions
+      <*> Fields.defaulted "objectRestrictions" [] (Common.list ObjectRestriction.codec) RuleAbilities.objectRestrictions
+      <*> Fields.defaulted "targetRestrictions" [] (Common.list (TargetRestriction.codec Affected.codec)) RuleAbilities.targetRestrictions
+      <*> Fields.defaulted "untapRestrictions" [] (Common.list UntapRestriction.codec) RuleAbilities.untapRestrictions
+      <*> Fields.defaulted "counterLimits" [] (Common.list CounterLimit.codec) RuleAbilities.counterLimits

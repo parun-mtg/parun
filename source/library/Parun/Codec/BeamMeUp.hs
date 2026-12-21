@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BeamMeUp where
@@ -14,7 +13,8 @@ import qualified Parun.Types.BeamMeUp as BeamMeUp
 -- | The Cost's own keys with @unreturnable@ beside them, omitted when Nothing,
 -- so a printed beam me up is spelled as the bare Cost it states.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (BeamMeUp.BeamMeUp keyword)
-codec keywordCodec = Fields.object $ do
-  cost <- Fields.contramap BeamMeUp.cost (Cost.fields keywordCodec)
-  unreturnable <- Fields.defaulted "unreturnable" Nothing (Common.maybe (Filter.codec keywordCodec)) BeamMeUp.unreturnable
-  pure BeamMeUp.MkBeamMeUp {BeamMeUp.cost = cost, BeamMeUp.unreturnable = unreturnable}
+codec keywordCodec =
+  Fields.object $
+    BeamMeUp.MkBeamMeUp
+      <$> Fields.contramap BeamMeUp.cost (Cost.fields keywordCodec)
+      <*> Fields.defaulted "unreturnable" Nothing (Common.maybe (Filter.codec keywordCodec)) BeamMeUp.unreturnable

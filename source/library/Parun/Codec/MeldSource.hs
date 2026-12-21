@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.MeldSource where
@@ -13,11 +12,8 @@ import qualified Parun.Types.MeldSource as MeldSource
 -- | Common.nonEmpty rejects an empty array, so the wire cannot describe a
 -- melded permanent that no card represents.
 codec :: Codec.Codec MeldSource.MeldSource
-codec = Fields.object $ do
-  result <- Fields.required "result" PrintingId.codec MeldSource.result
-  components <- Fields.required "components" (Common.nonEmpty ComponentCard.codec) MeldSource.components
-  pure
+codec =
+  Fields.object $
     MeldSource.MkMeldSource
-      { MeldSource.result = result,
-        MeldSource.components = components
-      }
+      <$> Fields.required "result" PrintingId.codec MeldSource.result
+      <*> Fields.required "components" (Common.nonEmpty ComponentCard.codec) MeldSource.components

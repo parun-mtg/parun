@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ControlSlots where
@@ -9,11 +8,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ControlSlots as ControlSlots
 
 codec :: Codec.Codec ControlSlots.ControlSlots
-codec = Fields.object $ do
-  first <- Fields.required "first" SlotName.codec ControlSlots.first
-  second <- Fields.required "second" SlotName.codec ControlSlots.second
-  pure
+codec =
+  Fields.object $
     ControlSlots.MkControlSlots
-      { ControlSlots.first = first,
-        ControlSlots.second = second
-      }
+      <$> Fields.required "first" SlotName.codec ControlSlots.first
+      <*> Fields.required "second" SlotName.codec ControlSlots.second

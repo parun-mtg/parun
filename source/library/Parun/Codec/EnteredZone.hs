@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.EnteredZone where
@@ -26,13 +25,14 @@ import qualified Parun.Types.Zone as Zone.Type
 -- graveyard or a window other than this turn. Both are refused, and
 -- Parun.Codec.EnteredZoneSpec's "rejects" cases prove the refusals.
 codec :: Codec.Codec EnteredZone.EnteredZone
-codec = Fields.objectWith (discardIsPrinted <=< underIsPrinted) $ do
-  to <- Fields.required "to" Zone.codec EnteredZone.to
-  from <- Fields.defaulted "from" Set.empty (Common.set Zone.codec) EnteredZone.from
-  window <- Fields.defaulted "window" EntryWindow.Type.ThisTurn EntryWindow.codec EnteredZone.window
-  under <- Fields.defaulted "under" Nothing (Common.maybe PlayerRelation.codec) EnteredZone.under
-  discarded <- Fields.defaulted "discarded" False Common.boolean EnteredZone.discarded
-  pure EnteredZone.MkEnteredZone {EnteredZone.to = to, EnteredZone.from = from, EnteredZone.window = window, EnteredZone.under = under, EnteredZone.discarded = discarded}
+codec =
+  Fields.objectWith (discardIsPrinted <=< underIsPrinted) $
+    EnteredZone.MkEnteredZone
+      <$> Fields.required "to" Zone.codec EnteredZone.to
+      <*> Fields.defaulted "from" Set.empty (Common.set Zone.codec) EnteredZone.from
+      <*> Fields.defaulted "window" EntryWindow.Type.ThisTurn EntryWindow.codec EnteredZone.window
+      <*> Fields.defaulted "under" Nothing (Common.maybe PlayerRelation.codec) EnteredZone.under
+      <*> Fields.defaulted "discarded" False Common.boolean EnteredZone.discarded
 
 underIsPrinted :: EnteredZone.EnteredZone -> Either Text.Text EnteredZone.EnteredZone
 underIsPrinted entered

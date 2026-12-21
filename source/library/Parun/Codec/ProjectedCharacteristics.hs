@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ProjectedCharacteristics where
@@ -66,141 +65,73 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 --
 -- RECURSIVE through `flipped`, Parun.Codec.Card's knot and for its reason.
 codec :: Codec.Codec PC.ProjectedCharacteristics
-codec = Fields.object $ do
-  names <- Fields.required "names" (Common.set CardName.codec) PC.names
-  supertypes <- Fields.defaulted "supertypes" Set.empty (Common.set Supertype.codec) PC.supertypes
-  keywords <- Fields.defaulted "keywords" Map.empty (Common.multiset Keyword.codec) PC.keywords
-  colors <- Fields.defaulted "colors" Set.empty (Common.set Color.codec) PC.colors
-  strippedColors <- Fields.defaulted "strippedColors" Set.empty (Common.set Color.codec) PC.strippedColors
-  damageColors <- Fields.defaulted "damageColors" Nothing (Common.maybe (Common.set Color.codec)) PC.damageColors
-  manaCost <- Fields.defaulted "manaCost" Nothing (Common.maybe ManaCost.codec) PC.manaCost
-  manaValue <- Fields.defaulted "manaValue" Nothing (Common.maybe Common.integer) PC.manaValue
-  power <- Fields.defaulted "power" Nothing (Common.maybe Common.integer) PC.power
-  toughness <- Fields.defaulted "toughness" Nothing (Common.maybe Common.integer) PC.toughness
-  basePower <- Fields.defaulted "basePower" Nothing (Common.maybe Common.integer) PC.basePower
-  baseToughness <- Fields.defaulted "baseToughness" Nothing (Common.maybe Common.integer) PC.baseToughness
-  loyalty <- Fields.defaulted "loyalty" Nothing (Common.maybe Loyalty.codec) PC.loyalty
-  defense <- Fields.defaulted "defense" Nothing (Common.maybe Defense.codec) PC.defense
-  intensity <- Fields.defaulted "intensity" Nothing (Common.maybe Common.integer) PC.intensity
-  characteristicPT <- Fields.defaulted "characteristicPT" Nothing (Common.maybe CharacteristicPT.codec) PC.characteristicPT
-  cardTypes <- Fields.required "cardTypes" (Common.set CardType.codec) PC.cardTypes
-  subtypes <- Fields.defaulted "subtypes" Set.empty (Common.set Subtype.codec) PC.subtypes
-  printedSubtypes <- Fields.defaulted "printedSubtypes" [] (Common.distinctList Subtype.codec) PC.printedSubtypes
-  staticAbilities <- Fields.defaulted "staticAbilities" [] (Common.list (StaticAbility.codec (GrantedAbility.codec Card.codec))) PC.staticAbilities
-  playerAbilities <- Fields.defaulted "playerAbilities" [] (Common.list PlayerStaticAbility.codec) PC.playerAbilities
-  grantedPlayerAbilities <- Fields.defaulted "grantedPlayerAbilities" [] (Common.list (Common.keyValue Timestamp.codec PlayerStaticAbility.codec)) PC.grantedPlayerAbilities
-  grantedStaticAbilities <- Fields.defaulted "grantedStaticAbilities" [] (Common.list (Common.keyValue Timestamp.codec (StaticAbility.codec (GrantedAbility.codec Card.codec)))) PC.grantedStaticAbilities
-  grantedRuleAbilities <- Fields.defaulted "grantedRuleAbilities" mempty RuleAbilities.codec PC.grantedRuleAbilities
-  specialActions <- Fields.defaulted "specialActions" [] (Common.list (SpecialAction.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))) PC.specialActions
-  activatedAbilities <- Fields.defaulted "activatedAbilities" [] (Common.list (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec))) PC.activatedAbilities
-  replacementEffects <- Fields.defaulted "replacementEffects" [] (Common.list (PrintedReplacement.codec Card.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))) PC.replacementEffects
-  triggeredAbilities <- Fields.defaulted "triggeredAbilities" [] (Common.list (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec))) PC.triggeredAbilities
-  delayedAbilities <- Fields.defaulted "delayedAbilities" Map.empty (TriggeredAbility.codecDelayed Card.codec (GrantedAbility.codec Card.codec)) PC.delayedAbilities
-  enchant <- Fields.defaulted "enchant" [] (Common.list TargetSlot.codec) PC.enchant
-  castingPermissions <- Fields.defaulted "castingPermissions" [] (Common.list CastingPermission.codec) PC.castingPermissions
-  ruleAbilities <- Fields.defaulted "ruleAbilities" mempty RuleAbilities.codec PC.ruleAbilities
-  lostAbilities <- Fields.defaulted "lostAbilities" Set.empty (Common.set AbilityKind.codec) PC.lostAbilities
-  barredKeywords <- Fields.defaulted "barredKeywords" Set.empty (Common.set (KeywordDesignator.codec Keyword.codec)) PC.barredKeywords
-  lentKeywords <- Fields.defaulted "lentKeywords" [] (Common.list LentKeyword.codec) PC.lentKeywords
-  hasFullText <- Fields.defaulted "hasFullText" False Common.boolean PC.hasFullText
-  wordChanges <- Fields.defaulted "wordChanges" [] (Common.list ChangeWord.codec) PC.wordChanges
-  textChangedKeywords <- Fields.defaulted "textChangedKeywords" Map.empty (Common.multiset Keyword.codec) PC.textChangedKeywords
-  combatDamageAmount <- Fields.defaulted "combatDamageAmount" Nothing (Common.maybe CombatDamageAmount.codec) PC.combatDamageAmount
-  combatDamageOptions <- Fields.defaulted "combatDamageOptions" Map.empty (Common.keyedList (Common.keyValue CombatDamageOption.codec CombatDamageObligation.codec)) PC.combatDamageOptions
-  controllerGrants <- Fields.defaulted "controllerGrants" Set.empty (Common.set ControllerGrant.codec) PC.controllerGrants
-  goadedBy <- Fields.defaulted "goadedBy" Set.empty (Common.set PlayerId.codec) PC.goadedBy
-  tapCounts <- Fields.defaulted "tapCounts" Map.empty (Common.keyedList (Common.keyValue TapKeyword.codec (Common.list (Common.keyValue (Filter.codec Keyword.codec) TapCount.codec)))) PC.tapCounts
-  loyaltyIsToughness <- Fields.defaulted "loyaltyIsToughness" False Common.boolean PC.loyaltyIsToughness
-  lethalDamage <- Fields.defaulted "lethalDamage" Set.empty (Common.set LethalDamage.codec) PC.lethalDamage
-  additionalCosts <- Fields.defaulted "additionalCosts" [] (Common.list (CostComponent.codec Keyword.codec)) PC.additionalCosts
-  additionalCostChoices <- Fields.defaulted "additionalCostChoices" [] (Common.list CostChoice.codec) PC.additionalCostChoices
-  optionalCosts <- Fields.defaulted "optionalCosts" [] (Common.list OptionalCost.codec) PC.optionalCosts
-  alternativeCosts <- Fields.defaulted "alternativeCosts" [] (Common.list AlternativeCost.codec) PC.alternativeCosts
-  costReductions <- Fields.defaulted "costReductions" [] (Common.list CostReduction.codec) PC.costReductions
-  castingRestrictions <- Fields.defaulted "castingRestrictions" [] (Common.list CastingRestriction.codec) PC.castingRestrictions
-  grantedCostReductions <- Fields.defaulted "grantedCostReductions" [] (Common.list CostReduction.codec) PC.grantedCostReductions
-  grantedAlternativeCosts <- Fields.defaulted "grantedAlternativeCosts" [] (Common.list AlternativeCost.codec) PC.grantedAlternativeCosts
-  grantedSpendManaAsThough <- Fields.defaulted "grantedSpendManaAsThough" [] (Common.list SpendManaAsThough.codec) PC.grantedSpendManaAsThough
-  halves <- Fields.defaulted "halves" Nothing (Common.maybe Card.codec) PC.halves
-  exceptions <- Fields.defaulted "exceptions" [] (Common.list (CopyException.codec (GrantedAbility.codec Card.codec))) PC.exceptions
-  mergedDonors <- Fields.defaulted "mergedDonors" [] (Common.list codec) PC.mergedDonors
-  prepare <- Fields.defaulted "prepare" Nothing (Common.maybe (Face.codec Card.codec)) PC.prepare
-  alternativeSpell <- Fields.defaulted "alternativeSpell" Nothing (Common.maybe (Face.codec Card.codec)) PC.alternativeSpell
-  prototyped <- Fields.defaulted "prototyped" False Common.boolean PC.prototyped
-  spell <- Fields.defaulted "spell" Face.Type.defaultSpell (Modal.codec Card.codec (GrantedAbility.codec Card.codec)) PC.spell
-  counterability <- Fields.defaulted "counterability" Counterability.Type.Counterable Counterability.codec PC.counterability
-  copyability <- Fields.defaulted "copyability" Copyability.Type.Copyable Copyability.codec PC.copyability
-  circled <- Fields.defaulted "circled" Set.empty (Common.set Color.codec) PC.circled
-  definesChosenColor <- Fields.defaulted "definesChosenColor" False Common.boolean PC.definesChosenColor
-  countsAsNamedFor <- Fields.defaulted "countsAsNamedFor" Set.empty (Common.set CardName.codec) PC.countsAsNamedFor
-  flipped <- Fields.defaulted "flipped" Nothing (Common.maybe codec) PC.flipped
-  pure
+codec =
+  Fields.object $
     PC.MkProjectedCharacteristics
-      { PC.names = names,
-        PC.supertypes = supertypes,
-        PC.keywords = keywords,
-        PC.colors = colors,
-        PC.strippedColors = strippedColors,
-        PC.damageColors = damageColors,
-        PC.manaCost = manaCost,
-        PC.manaValue = manaValue,
-        PC.power = power,
-        PC.toughness = toughness,
-        PC.basePower = basePower,
-        PC.baseToughness = baseToughness,
-        PC.loyalty = loyalty,
-        PC.defense = defense,
-        PC.intensity = intensity,
-        PC.characteristicPT = characteristicPT,
-        PC.cardTypes = cardTypes,
-        PC.subtypes = subtypes,
-        PC.printedSubtypes = printedSubtypes,
-        PC.staticAbilities = staticAbilities,
-        PC.playerAbilities = playerAbilities,
-        PC.grantedPlayerAbilities = grantedPlayerAbilities,
-        PC.grantedStaticAbilities = grantedStaticAbilities,
-        PC.grantedRuleAbilities = grantedRuleAbilities,
-        PC.specialActions = specialActions,
-        PC.activatedAbilities = activatedAbilities,
-        PC.replacementEffects = replacementEffects,
-        PC.triggeredAbilities = triggeredAbilities,
-        PC.delayedAbilities = delayedAbilities,
-        PC.enchant = enchant,
-        PC.castingPermissions = castingPermissions,
-        PC.ruleAbilities = ruleAbilities,
-        PC.lostAbilities = lostAbilities,
-        PC.barredKeywords = barredKeywords,
-        PC.lentKeywords = lentKeywords,
-        PC.hasFullText = hasFullText,
-        PC.wordChanges = wordChanges,
-        PC.textChangedKeywords = textChangedKeywords,
-        PC.combatDamageAmount = combatDamageAmount,
-        PC.combatDamageOptions = combatDamageOptions,
-        PC.controllerGrants = controllerGrants,
-        PC.goadedBy = goadedBy,
-        PC.tapCounts = tapCounts,
-        PC.loyaltyIsToughness = loyaltyIsToughness,
-        PC.lethalDamage = lethalDamage,
-        PC.additionalCosts = additionalCosts,
-        PC.additionalCostChoices = additionalCostChoices,
-        PC.optionalCosts = optionalCosts,
-        PC.alternativeCosts = alternativeCosts,
-        PC.costReductions = costReductions,
-        PC.castingRestrictions = castingRestrictions,
-        PC.grantedCostReductions = grantedCostReductions,
-        PC.grantedAlternativeCosts = grantedAlternativeCosts,
-        PC.grantedSpendManaAsThough = grantedSpendManaAsThough,
-        PC.halves = halves,
-        PC.exceptions = exceptions,
-        PC.mergedDonors = mergedDonors,
-        PC.prepare = prepare,
-        PC.alternativeSpell = alternativeSpell,
-        PC.prototyped = prototyped,
-        PC.spell = spell,
-        PC.counterability = counterability,
-        PC.copyability = copyability,
-        PC.circled = circled,
-        PC.definesChosenColor = definesChosenColor,
-        PC.countsAsNamedFor = countsAsNamedFor,
-        PC.flipped = flipped
-      }
+      <$> Fields.required "names" (Common.set CardName.codec) PC.names
+      <*> Fields.defaulted "supertypes" Set.empty (Common.set Supertype.codec) PC.supertypes
+      <*> Fields.defaulted "keywords" Map.empty (Common.multiset Keyword.codec) PC.keywords
+      <*> Fields.defaulted "colors" Set.empty (Common.set Color.codec) PC.colors
+      <*> Fields.defaulted "strippedColors" Set.empty (Common.set Color.codec) PC.strippedColors
+      <*> Fields.defaulted "damageColors" Nothing (Common.maybe (Common.set Color.codec)) PC.damageColors
+      <*> Fields.defaulted "manaCost" Nothing (Common.maybe ManaCost.codec) PC.manaCost
+      <*> Fields.defaulted "manaValue" Nothing (Common.maybe Common.integer) PC.manaValue
+      <*> Fields.defaulted "power" Nothing (Common.maybe Common.integer) PC.power
+      <*> Fields.defaulted "toughness" Nothing (Common.maybe Common.integer) PC.toughness
+      <*> Fields.defaulted "basePower" Nothing (Common.maybe Common.integer) PC.basePower
+      <*> Fields.defaulted "baseToughness" Nothing (Common.maybe Common.integer) PC.baseToughness
+      <*> Fields.defaulted "loyalty" Nothing (Common.maybe Loyalty.codec) PC.loyalty
+      <*> Fields.defaulted "defense" Nothing (Common.maybe Defense.codec) PC.defense
+      <*> Fields.defaulted "intensity" Nothing (Common.maybe Common.integer) PC.intensity
+      <*> Fields.defaulted "characteristicPT" Nothing (Common.maybe CharacteristicPT.codec) PC.characteristicPT
+      <*> Fields.required "cardTypes" (Common.set CardType.codec) PC.cardTypes
+      <*> Fields.defaulted "subtypes" Set.empty (Common.set Subtype.codec) PC.subtypes
+      <*> Fields.defaulted "printedSubtypes" [] (Common.distinctList Subtype.codec) PC.printedSubtypes
+      <*> Fields.defaulted "staticAbilities" [] (Common.list (StaticAbility.codec (GrantedAbility.codec Card.codec))) PC.staticAbilities
+      <*> Fields.defaulted "playerAbilities" [] (Common.list PlayerStaticAbility.codec) PC.playerAbilities
+      <*> Fields.defaulted "grantedPlayerAbilities" [] (Common.list (Common.keyValue Timestamp.codec PlayerStaticAbility.codec)) PC.grantedPlayerAbilities
+      <*> Fields.defaulted "grantedStaticAbilities" [] (Common.list (Common.keyValue Timestamp.codec (StaticAbility.codec (GrantedAbility.codec Card.codec)))) PC.grantedStaticAbilities
+      <*> Fields.defaulted "grantedRuleAbilities" mempty RuleAbilities.codec PC.grantedRuleAbilities
+      <*> Fields.defaulted "specialActions" [] (Common.list (SpecialAction.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))) PC.specialActions
+      <*> Fields.defaulted "activatedAbilities" [] (Common.list (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec))) PC.activatedAbilities
+      <*> Fields.defaulted "replacementEffects" [] (Common.list (PrintedReplacement.codec Card.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))) PC.replacementEffects
+      <*> Fields.defaulted "triggeredAbilities" [] (Common.list (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec))) PC.triggeredAbilities
+      <*> Fields.defaulted "delayedAbilities" Map.empty (TriggeredAbility.codecDelayed Card.codec (GrantedAbility.codec Card.codec)) PC.delayedAbilities
+      <*> Fields.defaulted "enchant" [] (Common.list TargetSlot.codec) PC.enchant
+      <*> Fields.defaulted "castingPermissions" [] (Common.list CastingPermission.codec) PC.castingPermissions
+      <*> Fields.defaulted "ruleAbilities" mempty RuleAbilities.codec PC.ruleAbilities
+      <*> Fields.defaulted "lostAbilities" Set.empty (Common.set AbilityKind.codec) PC.lostAbilities
+      <*> Fields.defaulted "barredKeywords" Set.empty (Common.set (KeywordDesignator.codec Keyword.codec)) PC.barredKeywords
+      <*> Fields.defaulted "lentKeywords" [] (Common.list LentKeyword.codec) PC.lentKeywords
+      <*> Fields.defaulted "hasFullText" False Common.boolean PC.hasFullText
+      <*> Fields.defaulted "wordChanges" [] (Common.list ChangeWord.codec) PC.wordChanges
+      <*> Fields.defaulted "textChangedKeywords" Map.empty (Common.multiset Keyword.codec) PC.textChangedKeywords
+      <*> Fields.defaulted "combatDamageAmount" Nothing (Common.maybe CombatDamageAmount.codec) PC.combatDamageAmount
+      <*> Fields.defaulted "combatDamageOptions" Map.empty (Common.keyedList (Common.keyValue CombatDamageOption.codec CombatDamageObligation.codec)) PC.combatDamageOptions
+      <*> Fields.defaulted "controllerGrants" Set.empty (Common.set ControllerGrant.codec) PC.controllerGrants
+      <*> Fields.defaulted "goadedBy" Set.empty (Common.set PlayerId.codec) PC.goadedBy
+      <*> Fields.defaulted "tapCounts" Map.empty (Common.keyedList (Common.keyValue TapKeyword.codec (Common.list (Common.keyValue (Filter.codec Keyword.codec) TapCount.codec)))) PC.tapCounts
+      <*> Fields.defaulted "loyaltyIsToughness" False Common.boolean PC.loyaltyIsToughness
+      <*> Fields.defaulted "lethalDamage" Set.empty (Common.set LethalDamage.codec) PC.lethalDamage
+      <*> Fields.defaulted "additionalCosts" [] (Common.list (CostComponent.codec Keyword.codec)) PC.additionalCosts
+      <*> Fields.defaulted "additionalCostChoices" [] (Common.list CostChoice.codec) PC.additionalCostChoices
+      <*> Fields.defaulted "optionalCosts" [] (Common.list OptionalCost.codec) PC.optionalCosts
+      <*> Fields.defaulted "alternativeCosts" [] (Common.list AlternativeCost.codec) PC.alternativeCosts
+      <*> Fields.defaulted "costReductions" [] (Common.list CostReduction.codec) PC.costReductions
+      <*> Fields.defaulted "castingRestrictions" [] (Common.list CastingRestriction.codec) PC.castingRestrictions
+      <*> Fields.defaulted "grantedCostReductions" [] (Common.list CostReduction.codec) PC.grantedCostReductions
+      <*> Fields.defaulted "grantedAlternativeCosts" [] (Common.list AlternativeCost.codec) PC.grantedAlternativeCosts
+      <*> Fields.defaulted "grantedSpendManaAsThough" [] (Common.list SpendManaAsThough.codec) PC.grantedSpendManaAsThough
+      <*> Fields.defaulted "halves" Nothing (Common.maybe Card.codec) PC.halves
+      <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec (GrantedAbility.codec Card.codec))) PC.exceptions
+      <*> Fields.defaulted "mergedDonors" [] (Common.list codec) PC.mergedDonors
+      <*> Fields.defaulted "prepare" Nothing (Common.maybe (Face.codec Card.codec)) PC.prepare
+      <*> Fields.defaulted "alternativeSpell" Nothing (Common.maybe (Face.codec Card.codec)) PC.alternativeSpell
+      <*> Fields.defaulted "prototyped" False Common.boolean PC.prototyped
+      <*> Fields.defaulted "spell" Face.Type.defaultSpell (Modal.codec Card.codec (GrantedAbility.codec Card.codec)) PC.spell
+      <*> Fields.defaulted "counterability" Counterability.Type.Counterable Counterability.codec PC.counterability
+      <*> Fields.defaulted "copyability" Copyability.Type.Copyable Copyability.codec PC.copyability
+      <*> Fields.defaulted "circled" Set.empty (Common.set Color.codec) PC.circled
+      <*> Fields.defaulted "definesChosenColor" False Common.boolean PC.definesChosenColor
+      <*> Fields.defaulted "countsAsNamedFor" Set.empty (Common.set CardName.codec) PC.countsAsNamedFor
+      <*> Fields.defaulted "flipped" Nothing (Common.maybe codec) PC.flipped

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PutCountersFrom where
@@ -19,13 +18,9 @@ import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 -- so data/cards/iron-apprentice.json writes no key at all and only a card
 -- naming a kind (data/cards/selfless-police-captain.json) writes one.
 codec :: Codec.Codec PutCountersFrom.PutCountersFrom
-codec = Fields.object $ do
-  from <- Fields.required "from" SlotName.codec PutCountersFrom.from
-  kind <- Fields.defaulted "kind" Nothing (Common.maybe (CounterKind.codec Keyword.codec)) PutCountersFrom.kind
-  ref <- Fields.required "ref" ObjectRef.codec PutCountersFrom.ref
-  pure
+codec =
+  Fields.object $
     PutCountersFrom.MkPutCountersFrom
-      { PutCountersFrom.from = from,
-        PutCountersFrom.kind = kind,
-        PutCountersFrom.ref = ref
-      }
+      <$> Fields.required "from" SlotName.codec PutCountersFrom.from
+      <*> Fields.defaulted "kind" Nothing (Common.maybe (CounterKind.codec Keyword.codec)) PutCountersFrom.kind
+      <*> Fields.required "ref" ObjectRef.codec PutCountersFrom.ref

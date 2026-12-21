@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChooseQuality where
@@ -34,15 +33,9 @@ codec =
         (QualityChooser.Type.EachPlayer ChoiceDistinct.MayRepeat, ChosenQuality.Type.Number _ _ CardSelection.ByChoice)
           | ChooseQuality.secret choice -> Right choice
         (QualityChooser.Type.EachPlayer _, _) -> Left (Text.pack "ChooseQuality: each player chooses only a word or one subtype in the open, or a number in secret")
-   in Fields.objectWith printed $ do
-        quality <- Fields.required "quality" (ChosenQuality.codec Keyword.codec) ChooseQuality.quality
-        linked <- Fields.defaulted "linked" False Common.boolean ChooseQuality.linked
-        secret <- Fields.defaulted "secret" False Common.boolean ChooseQuality.secret
-        chooser <- Fields.defaulted "chooser" (QualityChooser.Type.Player (PlayerRef.Relative PlayerRelation.You)) QualityChooser.codec ChooseQuality.chooser
-        pure
-          ChooseQuality.MkChooseQuality
-            { ChooseQuality.quality = quality,
-              ChooseQuality.linked = linked,
-              ChooseQuality.secret = secret,
-              ChooseQuality.chooser = chooser
-            }
+   in Fields.objectWith printed $
+        ChooseQuality.MkChooseQuality
+          <$> Fields.required "quality" (ChosenQuality.codec Keyword.codec) ChooseQuality.quality
+          <*> Fields.defaulted "linked" False Common.boolean ChooseQuality.linked
+          <*> Fields.defaulted "secret" False Common.boolean ChooseQuality.secret
+          <*> Fields.defaulted "chooser" (QualityChooser.Type.Player (PlayerRef.Relative PlayerRelation.You)) QualityChooser.codec ChooseQuality.chooser

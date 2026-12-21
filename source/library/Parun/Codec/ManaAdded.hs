@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ManaAdded where
@@ -17,9 +16,10 @@ import qualified Parun.Types.ManaAdded as ManaAdded
 -- (Parun.Engine.Cost.tapForManaWith) always knows all three. The `cause` too:
 -- both producers state it.
 codec :: Codec.Codec ManaAdded.ManaAdded
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec ManaAdded.player
-  source <- Fields.required "source" ObjectId.codec ManaAdded.source
-  mana <- Fields.required "mana" (Common.set ManaType.codec) ManaAdded.mana
-  cause <- Fields.required "cause" ManaAddedCause.codec ManaAdded.cause
-  pure ManaAdded.MkManaAdded {ManaAdded.player = player, ManaAdded.source = source, ManaAdded.mana = mana, ManaAdded.cause = cause}
+codec =
+  Fields.object $
+    ManaAdded.MkManaAdded
+      <$> Fields.required "player" PlayerId.codec ManaAdded.player
+      <*> Fields.required "source" ObjectId.codec ManaAdded.source
+      <*> Fields.required "mana" (Common.set ManaType.codec) ManaAdded.mana
+      <*> Fields.required "cause" ManaAddedCause.codec ManaAdded.cause

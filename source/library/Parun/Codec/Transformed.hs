@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Transformed where
@@ -16,17 +15,11 @@ import qualified Parun.Types.Transformed as Transformed
 -- | Parun.Codec.HalfUnlocked's shape: a bare object keyed by the record's field
 -- names. Runtime-only, GameEvent serialising transcripts rather than card data.
 codec :: Codec.Codec Transformed.Transformed
-codec = Fields.object $ do
-  object <- Fields.required "object" ObjectId.codec Transformed.object
-  characteristics <- Fields.required "characteristics" ProjectedCharacteristics.codec Transformed.characteristics
-  controller <- Fields.defaulted "controller" Nothing (Common.maybe PlayerId.codec) Transformed.controller
-  attachments <- Fields.defaulted "attachments" Set.empty (Common.set ObjectId.codec) Transformed.attachments
-  lapsedGrants <- Fields.defaulted "lapsedGrants" Set.empty (Common.set Condition.codec) Transformed.lapsedGrants
-  pure
+codec =
+  Fields.object $
     Transformed.MkTransformed
-      { Transformed.object = object,
-        Transformed.characteristics = characteristics,
-        Transformed.controller = controller,
-        Transformed.attachments = attachments,
-        Transformed.lapsedGrants = lapsedGrants
-      }
+      <$> Fields.required "object" ObjectId.codec Transformed.object
+      <*> Fields.required "characteristics" ProjectedCharacteristics.codec Transformed.characteristics
+      <*> Fields.defaulted "controller" Nothing (Common.maybe PlayerId.codec) Transformed.controller
+      <*> Fields.defaulted "attachments" Set.empty (Common.set ObjectId.codec) Transformed.attachments
+      <*> Fields.defaulted "lapsedGrants" Set.empty (Common.set Condition.codec) Transformed.lapsedGrants

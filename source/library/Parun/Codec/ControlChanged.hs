@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ControlChanged where
@@ -13,13 +12,9 @@ import qualified Parun.Types.ControlChanged as ControlChanged
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
 -- never card data.
 codec :: Codec.Codec ControlChanged.ControlChanged
-codec = Fields.object $ do
-  object <- Fields.required "object" ObjectId.codec ControlChanged.object
-  before <- Fields.required "before" PlayerId.codec ControlChanged.before
-  after <- Fields.required "after" PlayerId.codec ControlChanged.after
-  pure
+codec =
+  Fields.object $
     ControlChanged.MkControlChanged
-      { ControlChanged.object = object,
-        ControlChanged.before = before,
-        ControlChanged.after = after
-      }
+      <$> Fields.required "object" ObjectId.codec ControlChanged.object
+      <*> Fields.required "before" PlayerId.codec ControlChanged.before
+      <*> Fields.required "after" PlayerId.codec ControlChanged.after

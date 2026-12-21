@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Meld where
@@ -18,13 +17,9 @@ import qualified Parun.Types.Meld as Meld
 -- The card codec is a PARAMETER, Parun.Codec.Create's posture: this arm is where
 -- card data nests inside card data, and Parun.Codec.Card is what ties the knot.
 codec :: (Typeable.Typeable card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (Meld.Meld card ability)
-codec cardCodec abilityCodec = Fields.object $ do
-  objects <- Fields.required "objects" ObjectRef.codec Meld.objects
-  result <- Fields.required "result" cardCodec Meld.result
-  riders <- Fields.defaulted "riders" EntryRiders.defaultValue (EntryRiders.codec abilityCodec) Meld.riders
-  pure
+codec cardCodec abilityCodec =
+  Fields.object $
     Meld.MkMeld
-      { Meld.objects = objects,
-        Meld.result = result,
-        Meld.riders = riders
-      }
+      <$> Fields.required "objects" ObjectRef.codec Meld.objects
+      <*> Fields.required "result" cardCodec Meld.result
+      <*> Fields.defaulted "riders" EntryRiders.defaultValue (EntryRiders.codec abilityCodec) Meld.riders

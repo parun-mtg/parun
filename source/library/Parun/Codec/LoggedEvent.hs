@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LoggedEvent where
@@ -10,7 +9,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 
 codec :: Codec.Codec LoggedEvent.LoggedEvent
-codec = Fields.object $ do
-  group <- Fields.required "group" EventGroup.codec LoggedEvent.group
-  event <- Fields.required "event" GameEvent.codec LoggedEvent.event
-  pure LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = event}
+codec =
+  Fields.object $
+    LoggedEvent.MkLoggedEvent
+      <$> Fields.required "group" EventGroup.codec LoggedEvent.group
+      <*> Fields.required "event" GameEvent.codec LoggedEvent.event

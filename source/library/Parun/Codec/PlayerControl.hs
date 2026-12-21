@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayerControl where
@@ -14,15 +13,10 @@ import qualified Parun.Types.PlayerControl as PlayerControl
 -- | An object keyed by the record's field names, with rule 724.7's restriction
 -- elided when it is absent -- which is every rule 724.1 control.
 codec :: Codec.Codec PlayerControl.PlayerControl
-codec = Fields.object $ do
-  decider <- Fields.required "decider" Decider.codec PlayerControl.decider
-  duration <- Fields.required "duration" ControlDuration.codec PlayerControl.duration
-  manaFromLandsOnly <- Fields.defaulted "manaFromLandsOnly" False Common.boolean PlayerControl.manaFromLandsOnly
-  timestamp <- Fields.required "timestamp" Timestamp.codec PlayerControl.timestamp
-  pure
+codec =
+  Fields.object $
     PlayerControl.MkPlayerControl
-      { PlayerControl.decider = decider,
-        PlayerControl.duration = duration,
-        PlayerControl.manaFromLandsOnly = manaFromLandsOnly,
-        PlayerControl.timestamp = timestamp
-      }
+      <$> Fields.required "decider" Decider.codec PlayerControl.decider
+      <*> Fields.required "duration" ControlDuration.codec PlayerControl.duration
+      <*> Fields.defaulted "manaFromLandsOnly" False Common.boolean PlayerControl.manaFromLandsOnly
+      <*> Fields.required "timestamp" Timestamp.codec PlayerControl.timestamp

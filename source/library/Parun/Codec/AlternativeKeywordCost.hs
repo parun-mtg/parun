@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AlternativeKeywordCost where
@@ -19,15 +18,10 @@ import qualified Parun.Types.Filter as Filter.Type
 -- `criterion` is defaulted to And [], any source; `onlyFirst` to Nothing,
 -- every matching activation.
 codec :: Codec.Codec AlternativeKeywordCost.AlternativeKeywordCost
-codec = Fields.object $ do
-  grantedBy <- Fields.required "grantedBy" (KeywordDesignator.codec Keyword.codec) AlternativeKeywordCost.grantedBy
-  criterion <- Fields.defaulted "criterion" (Filter.Type.And []) (Filter.codec Keyword.codec) AlternativeKeywordCost.criterion
-  onlyFirst <- Fields.defaulted "onlyFirst" Nothing (Common.maybe TurnScope.codec) AlternativeKeywordCost.onlyFirst
-  cost <- Fields.required "cost" (Cost.codec Keyword.codec) AlternativeKeywordCost.cost
-  pure
+codec =
+  Fields.object $
     AlternativeKeywordCost.MkAlternativeKeywordCost
-      { AlternativeKeywordCost.grantedBy = grantedBy,
-        AlternativeKeywordCost.criterion = criterion,
-        AlternativeKeywordCost.onlyFirst = onlyFirst,
-        AlternativeKeywordCost.cost = cost
-      }
+      <$> Fields.required "grantedBy" (KeywordDesignator.codec Keyword.codec) AlternativeKeywordCost.grantedBy
+      <*> Fields.defaulted "criterion" (Filter.Type.And []) (Filter.codec Keyword.codec) AlternativeKeywordCost.criterion
+      <*> Fields.defaulted "onlyFirst" Nothing (Common.maybe TurnScope.codec) AlternativeKeywordCost.onlyFirst
+      <*> Fields.required "cost" (Cost.codec Keyword.codec) AlternativeKeywordCost.cost

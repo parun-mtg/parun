@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CardArrivedIn where
@@ -17,8 +16,9 @@ import qualified Parun.Types.WhichTurn as WhichTurn.Type
 -- CR 713.8e's "changed zones" asks -- no condition on the origin -- rather than
 -- a convenience. `turn` defaults to this turn, as Parun.Codec.LifeTally's does.
 codec :: Codec.Codec CardArrivedIn.CardArrivedIn
-codec = Fields.object $ do
-  to <- Fields.required "to" Zone.codec CardArrivedIn.to
-  excluding <- Fields.defaulted "excluding" Set.empty (Common.set Zone.codec) CardArrivedIn.excluding
-  turn <- Fields.defaulted "turn" WhichTurn.Type.ThisTurn WhichTurn.codec CardArrivedIn.turn
-  pure CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = to, CardArrivedIn.excluding = excluding, CardArrivedIn.turn = turn}
+codec =
+  Fields.object $
+    CardArrivedIn.MkCardArrivedIn
+      <$> Fields.required "to" Zone.codec CardArrivedIn.to
+      <*> Fields.defaulted "excluding" Set.empty (Common.set Zone.codec) CardArrivedIn.excluding
+      <*> Fields.defaulted "turn" WhichTurn.Type.ThisTurn WhichTurn.codec CardArrivedIn.turn

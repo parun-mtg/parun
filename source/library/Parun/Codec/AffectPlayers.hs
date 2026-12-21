@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AffectPlayers where
@@ -14,13 +13,9 @@ import qualified Parun.Types.AffectPlayers as AffectPlayers
 -- | A bare object keyed by the record's field names. The tag that picks it is
 -- written by Parun.Codec.Effect's AffectPlayers arm.
 codec :: Codec.Codec AffectPlayers.AffectPlayers
-codec = Fields.object $ do
-  duration <- Fields.required "duration" Duration.codec AffectPlayers.duration
-  players <- Fields.required "players" (AffectedPlayers.codec PlayerRef.codec) AffectPlayers.players
-  effect <- Fields.required "effect" PlayerEffect.codec AffectPlayers.effect
-  pure
+codec =
+  Fields.object $
     AffectPlayers.MkAffectPlayers
-      { AffectPlayers.duration = duration,
-        AffectPlayers.players = players,
-        AffectPlayers.effect = effect
-      }
+      <$> Fields.required "duration" Duration.codec AffectPlayers.duration
+      <*> Fields.required "players" (AffectedPlayers.codec PlayerRef.codec) AffectPlayers.players
+      <*> Fields.required "effect" PlayerEffect.codec AffectPlayers.effect

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.SetClassLevel where
@@ -12,11 +11,8 @@ import qualified Parun.Types.SetClassLevel as SetClassLevel
 -- | A bare object keyed by the record's field names. The tag that picks it is
 -- written by Parun.Codec.Effect's SetClassLevel arm.
 codec :: Codec.Codec SetClassLevel.SetClassLevel
-codec = Fields.object $ do
-  level <- Fields.required "level" ClassLevel.codec SetClassLevel.level
-  slot <- Fields.required "slot" SlotName.codec SetClassLevel.slot
-  pure
+codec =
+  Fields.object $
     SetClassLevel.MkSetClassLevel
-      { SetClassLevel.level = level,
-        SetClassLevel.slot = slot
-      }
+      <$> Fields.required "level" ClassLevel.codec SetClassLevel.level
+      <*> Fields.required "slot" SlotName.codec SetClassLevel.slot

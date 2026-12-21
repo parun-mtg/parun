@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ManaR where
@@ -18,19 +17,12 @@ import qualified Parun.Types.ManaR as ManaR
 import qualified Parun.Types.ManaScale as ManaScale.Type
 
 codec :: Codec.Codec ManaR.ManaR
-codec = Fields.object $ do
-  matching <- Fields.required "matching" (Filter.codec Keyword.codec) ManaR.matching
-  produces <- Fields.defaulted "produces" Nothing (Common.maybe ManaInstead.codec) ManaR.produces
-  amount <- Fields.defaulted "amount" ManaScale.Type.Keeps ManaScale.codec ManaR.amount
-  atLeast <- Fields.defaulted "atLeast" Nothing (Common.maybe Common.natural) ManaR.atLeast
-  producer <- Fields.defaulted "producer" ManaProducer.Type.TappedForMana ManaProducer.codec ManaR.producer
-  which <- Fields.defaulted "which" ManaFilter.Type.Any ManaFilter.codec ManaR.which
-  pure
+codec =
+  Fields.object $
     ManaR.MkManaR
-      { ManaR.matching = matching,
-        ManaR.produces = produces,
-        ManaR.amount = amount,
-        ManaR.atLeast = atLeast,
-        ManaR.producer = producer,
-        ManaR.which = which
-      }
+      <$> Fields.required "matching" (Filter.codec Keyword.codec) ManaR.matching
+      <*> Fields.defaulted "produces" Nothing (Common.maybe ManaInstead.codec) ManaR.produces
+      <*> Fields.defaulted "amount" ManaScale.Type.Keeps ManaScale.codec ManaR.amount
+      <*> Fields.defaulted "atLeast" Nothing (Common.maybe Common.natural) ManaR.atLeast
+      <*> Fields.defaulted "producer" ManaProducer.Type.TappedForMana ManaProducer.codec ManaR.producer
+      <*> Fields.defaulted "which" ManaFilter.Type.Any ManaFilter.codec ManaR.which

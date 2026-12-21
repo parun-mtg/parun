@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Countering where
@@ -14,15 +13,10 @@ import qualified Parun.Types.Countering as Countering
 -- the schema. 'Countering.countered' and 'Countering.source' are both an ObjectId
 -- and are not interchangeable, which is why they are named.
 codec :: Codec.Codec Countering.Countering
-codec = Fields.object $ do
-  countered <- Fields.required "countered" ObjectId.codec Countering.countered
-  source <- Fields.required "source" ObjectId.codec Countering.source
-  controller <- Fields.required "controller" PlayerId.codec Countering.controller
-  caster <- Fields.defaulted "caster" Nothing (Common.maybe PlayerId.codec) Countering.caster
-  pure
+codec =
+  Fields.object $
     Countering.MkCountering
-      { Countering.countered = countered,
-        Countering.source = source,
-        Countering.controller = controller,
-        Countering.caster = caster
-      }
+      <$> Fields.required "countered" ObjectId.codec Countering.countered
+      <*> Fields.required "source" ObjectId.codec Countering.source
+      <*> Fields.required "controller" PlayerId.codec Countering.controller
+      <*> Fields.defaulted "caster" Nothing (Common.maybe PlayerId.codec) Countering.caster

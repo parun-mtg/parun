@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlaysLand where
@@ -17,8 +16,9 @@ import qualified Parun.Types.PlaysLand as PlaysLand
 -- Parun.Codec.SpellCast's "zone" does; the unrestricted land spells itself out
 -- as the trivial Filter.
 codec :: Codec.Codec PlaysLand.PlaysLand
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRelation.codec PlaysLand.player
-  from <- Fields.defaulted "from" Nothing (Common.maybe Zone.codec) PlaysLand.from
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) PlaysLand.filter
-  pure PlaysLand.MkPlaysLand {PlaysLand.player = player, PlaysLand.from = from, PlaysLand.filter = filter_}
+codec =
+  Fields.object $
+    PlaysLand.MkPlaysLand
+      <$> Fields.required "player" PlayerRelation.codec PlaysLand.player
+      <*> Fields.defaulted "from" Nothing (Common.maybe Zone.codec) PlaysLand.from
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) PlaysLand.filter

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AlternativeCost where
@@ -23,13 +22,9 @@ import qualified Parun.Types.AlternativeCost as AlternativeCost
 -- The wire format is unchanged by the conversion to a bundle; what it adds is
 -- the schema.
 codec :: Codec.Codec AlternativeCost.AlternativeCost
-codec = Fields.object $ do
-  condition <- Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) AlternativeCost.condition
-  cost <- Fields.required "cost" (Cost.codec Keyword.codec) AlternativeCost.cost
-  spendOnly <- Fields.defaulted "spendOnly" Nothing (Common.maybe ManaSpecification.codec) AlternativeCost.spendOnly
-  pure
+codec =
+  Fields.object $
     AlternativeCost.MkAlternativeCost
-      { AlternativeCost.condition = condition,
-        AlternativeCost.cost = cost,
-        AlternativeCost.spendOnly = spendOnly
-      }
+      <$> Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) AlternativeCost.condition
+      <*> Fields.required "cost" (Cost.codec Keyword.codec) AlternativeCost.cost
+      <*> Fields.defaulted "spendOnly" Nothing (Common.maybe ManaSpecification.codec) AlternativeCost.spendOnly

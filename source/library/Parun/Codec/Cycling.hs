@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Cycling where
@@ -15,7 +14,8 @@ import qualified Parun.Types.Cycling as Cycling
 -- array this payload used to be (#1464). The keyword codec is a PARAMETER; see
 -- Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Cycling.Cycling keyword)
-codec keywordCodec = Fields.object $ do
-  cost <- Fields.required "cost" (Cost.codec keywordCodec) Cycling.cost
-  searchFor <- Fields.required "searchFor" (Common.maybe (Filter.codec keywordCodec)) Cycling.searchFor
-  pure Cycling.MkCycling {Cycling.cost = cost, Cycling.searchFor = searchFor}
+codec keywordCodec =
+  Fields.object $
+    Cycling.MkCycling
+      <$> Fields.required "cost" (Cost.codec keywordCodec) Cycling.cost
+      <*> Fields.required "searchFor" (Common.maybe (Filter.codec keywordCodec)) Cycling.searchFor

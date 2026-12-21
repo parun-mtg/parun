@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.OfferCast where
@@ -39,30 +38,19 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- Parun.Codec.OfferCastSpec's "rejects casting as an Adventure" proves the
 -- refusal.
 codec :: Codec.Codec OfferCast.OfferCast
-codec = Fields.objectWith verbIsPrinted $ do
-  ref <- Fields.optional "ref" ObjectRef.codec OfferCast.ref
-  outsideTheGame <- Fields.defaulted "outsideTheGame" False Common.boolean OfferCast.outsideTheGame
-  caster <- Fields.defaulted "caster" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec OfferCast.caster
-  optionality <- Fields.defaulted "optionality" CastObligation.Type.Optional CastObligation.codec OfferCast.optionality
-  verb <- Fields.defaulted "verb" PermissionVerb.Type.Cast PermissionVerb.codec OfferCast.verb
-  offer <- Fields.defaulted "offer" CastOffer.defaultValue CastOffer.codec OfferCast.offer
-  repetition <- Fields.defaulted "repetition" CastRepetition.Type.Once CastRepetition.codec OfferCast.repetition
-  copied <- Fields.defaulted "copied" False Common.boolean OfferCast.copied
-  controlWhileResolving <- Fields.defaulted "controlWhileResolving" False Common.boolean OfferCast.controlWhileResolving
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) OfferCast.slot
-  pure
+codec =
+  Fields.objectWith verbIsPrinted $
     OfferCast.MkOfferCast
-      { OfferCast.ref = ref,
-        OfferCast.outsideTheGame = outsideTheGame,
-        OfferCast.caster = caster,
-        OfferCast.optionality = optionality,
-        OfferCast.verb = verb,
-        OfferCast.offer = offer,
-        OfferCast.repetition = repetition,
-        OfferCast.copied = copied,
-        OfferCast.controlWhileResolving = controlWhileResolving,
-        OfferCast.slot = slot
-      }
+      <$> Fields.optional "ref" ObjectRef.codec OfferCast.ref
+      <*> Fields.defaulted "outsideTheGame" False Common.boolean OfferCast.outsideTheGame
+      <*> Fields.defaulted "caster" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec OfferCast.caster
+      <*> Fields.defaulted "optionality" CastObligation.Type.Optional CastObligation.codec OfferCast.optionality
+      <*> Fields.defaulted "verb" PermissionVerb.Type.Cast PermissionVerb.codec OfferCast.verb
+      <*> Fields.defaulted "offer" CastOffer.defaultValue CastOffer.codec OfferCast.offer
+      <*> Fields.defaulted "repetition" CastRepetition.Type.Once CastRepetition.codec OfferCast.repetition
+      <*> Fields.defaulted "copied" False Common.boolean OfferCast.copied
+      <*> Fields.defaulted "controlWhileResolving" False Common.boolean OfferCast.controlWhileResolving
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) OfferCast.slot
 
 verbIsPrinted :: OfferCast.OfferCast -> Either Text.Text OfferCast.OfferCast
 verbIsPrinted offer

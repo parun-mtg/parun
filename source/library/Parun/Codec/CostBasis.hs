@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CostBasis where
@@ -16,11 +15,8 @@ import qualified Parun.Types.ManaCost as ManaCost.Type
 -- reduction is elided when there is none, the empty ManaCost being {0} (CR
 -- 118.5); Flash is the one card in `data/cards/` that writes it.
 codec :: Codec.Codec CostBasis.CostBasis
-codec = Fields.object $ do
-  slot <- Fields.required "slot" SlotName.codec CostBasis.slot
-  reducedBy <- Fields.defaulted "reducedBy" (ManaCost.Type.MkManaCost []) ManaCost.codec CostBasis.reducedBy
-  pure
+codec =
+  Fields.object $
     CostBasis.MkCostBasis
-      { CostBasis.slot = slot,
-        CostBasis.reducedBy = reducedBy
-      }
+      <$> Fields.required "slot" SlotName.codec CostBasis.slot
+      <*> Fields.defaulted "reducedBy" (ManaCost.Type.MkManaCost []) ManaCost.codec CostBasis.reducedBy

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.NextDamageInstance where
@@ -35,27 +34,16 @@ codec ::
   (Typeable.Typeable effect, Eq effect) =>
   Codec.Codec effect ->
   Codec.Codec (NextDamageInstance.NextDamageInstance effect)
-codec effectCodec = Fields.object $ do
-  duration <- Fields.required "duration" Duration.codec NextDamageInstance.duration
-  kind <- Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) NextDamageInstance.kind
-  ref <- Fields.defaulted "ref" Nothing (Common.maybe ObjectRef.codec) NextDamageInstance.ref
-  whatRecipient <- Fields.defaulted "whatRecipient" Nothing (Common.maybe (Filter.codec Keyword.codec)) NextDamageInstance.whatRecipient
-  whoRecipient <- Fields.defaulted "whoRecipient" Nothing (Common.maybe PlayerRelation.codec) NextDamageInstance.whoRecipient
-  direction <- Fields.defaulted "direction" DamageDirection.Type.DealtTo DamageDirection.codec NextDamageInstance.direction
-  chosenSource <- Fields.defaulted "chosenSource" Nothing (Common.maybe (Filter.codec Keyword.codec)) NextDamageInstance.chosenSource
-  whatSource <- Fields.defaulted "whatSource" (Filter.And []) (Filter.codec Keyword.codec) NextDamageInstance.whatSource
-  riders <- Fields.defaulted "riders" Seq.empty (Common.seq effectCodec) NextDamageInstance.riders
-  outcome <- Fields.defaulted "outcome" NextDamageOutcome.Type.Prevented NextDamageOutcome.codec NextDamageInstance.outcome
-  pure
+codec effectCodec =
+  Fields.object $
     NextDamageInstance.MkNextDamageInstance
-      { NextDamageInstance.duration = duration,
-        NextDamageInstance.kind = kind,
-        NextDamageInstance.ref = ref,
-        NextDamageInstance.whatRecipient = whatRecipient,
-        NextDamageInstance.whoRecipient = whoRecipient,
-        NextDamageInstance.direction = direction,
-        NextDamageInstance.chosenSource = chosenSource,
-        NextDamageInstance.whatSource = whatSource,
-        NextDamageInstance.riders = riders,
-        NextDamageInstance.outcome = outcome
-      }
+      <$> Fields.required "duration" Duration.codec NextDamageInstance.duration
+      <*> Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) NextDamageInstance.kind
+      <*> Fields.defaulted "ref" Nothing (Common.maybe ObjectRef.codec) NextDamageInstance.ref
+      <*> Fields.defaulted "whatRecipient" Nothing (Common.maybe (Filter.codec Keyword.codec)) NextDamageInstance.whatRecipient
+      <*> Fields.defaulted "whoRecipient" Nothing (Common.maybe PlayerRelation.codec) NextDamageInstance.whoRecipient
+      <*> Fields.defaulted "direction" DamageDirection.Type.DealtTo DamageDirection.codec NextDamageInstance.direction
+      <*> Fields.defaulted "chosenSource" Nothing (Common.maybe (Filter.codec Keyword.codec)) NextDamageInstance.chosenSource
+      <*> Fields.defaulted "whatSource" (Filter.And []) (Filter.codec Keyword.codec) NextDamageInstance.whatSource
+      <*> Fields.defaulted "riders" Seq.empty (Common.seq effectCodec) NextDamageInstance.riders
+      <*> Fields.defaulted "outcome" NextDamageOutcome.Type.Prevented NextDamageOutcome.codec NextDamageInstance.outcome

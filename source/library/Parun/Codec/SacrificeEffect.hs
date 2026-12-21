@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.SacrificeEffect where
@@ -18,15 +17,10 @@ import qualified Parun.Types.Sacrificer as Sacrificer
 -- and that is not card data. The count slot is elided when absent, as
 -- Parun.Codec.Destroy's are.
 codec :: Codec.Codec SacrificeEffect.SacrificeEffect
-codec = Fields.object $ do
-  ref <- Fields.required "ref" ObjectRef.codec SacrificeEffect.ref
-  sacrificer <- Fields.defaulted "sacrificer" Sacrificer.EffectController Sacrificer.codec SacrificeEffect.sacrificer
-  sacrificed <- Fields.defaulted "sacrificed" Nothing (Common.maybe SlotName.codec) SacrificeEffect.sacrificed
-  permanents <- Fields.defaulted "permanents" Nothing (Common.maybe SlotName.codec) SacrificeEffect.permanents
-  pure
+codec =
+  Fields.object $
     SacrificeEffect.MkSacrificeEffect
-      { SacrificeEffect.ref = ref,
-        SacrificeEffect.sacrificer = sacrificer,
-        SacrificeEffect.sacrificed = sacrificed,
-        SacrificeEffect.permanents = permanents
-      }
+      <$> Fields.required "ref" ObjectRef.codec SacrificeEffect.ref
+      <*> Fields.defaulted "sacrificer" Sacrificer.EffectController Sacrificer.codec SacrificeEffect.sacrificer
+      <*> Fields.defaulted "sacrificed" Nothing (Common.maybe SlotName.codec) SacrificeEffect.sacrificed
+      <*> Fields.defaulted "permanents" Nothing (Common.maybe SlotName.codec) SacrificeEffect.permanents

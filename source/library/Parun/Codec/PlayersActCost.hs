@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayersActCost where
@@ -16,11 +15,12 @@ import qualified Parun.Types.PlayersActCost as PlayersActCost
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec PlayersActCost.PlayersActCost
-codec = Fields.objectWith printed $ do
-  action <- Fields.required "action" PlayerCostAction.codec PlayersActCost.action
-  players <- Fields.required "players" PlayerRelation.codec PlayersActCost.players
-  quantifier <- Fields.required "quantifier" GroupQuantifier.codec PlayersActCost.quantifier
-  pure PlayersActCost.MkPlayersActCost {PlayersActCost.action = action, PlayersActCost.players = players, PlayersActCost.quantifier = quantifier}
+codec =
+  Fields.objectWith printed $
+    PlayersActCost.MkPlayersActCost
+      <$> Fields.required "action" PlayerCostAction.codec PlayersActCost.action
+      <*> Fields.required "players" PlayerRelation.codec PlayersActCost.players
+      <*> Fields.required "quantifier" GroupQuantifier.codec PlayersActCost.quantifier
 
 -- Unprinted: a cost having anyone but "an opponent" or "each other player"
 -- gain life, or anyone but "an opponent" create a token (MTGJSON AtomicCards,

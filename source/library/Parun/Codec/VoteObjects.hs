@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.VoteObjects where
@@ -14,13 +13,9 @@ import qualified Parun.Types.VoteObjects as VoteObjects
 -- | A bare object keyed by the record's field names. The tag that picks it is
 -- written by Parun.Codec.VoteChoices' Objects arm.
 codec :: Codec.Codec VoteObjects.VoteObjects
-codec = Fields.object $ do
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) VoteObjects.filter
-  slot <- Fields.required "slot" SlotName.codec VoteObjects.slot
-  anyVotes <- Fields.defaulted "anyVotes" False Common.boolean VoteObjects.anyVotes
-  pure
+codec =
+  Fields.object $
     VoteObjects.MkVoteObjects
-      { VoteObjects.filter = filter_,
-        VoteObjects.slot = slot,
-        VoteObjects.anyVotes = anyVotes
-      }
+      <$> Fields.required "filter" (Filter.codec Keyword.codec) VoteObjects.filter
+      <*> Fields.required "slot" SlotName.codec VoteObjects.slot
+      <*> Fields.defaulted "anyVotes" False Common.boolean VoteObjects.anyVotes

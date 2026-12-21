@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Vote where
@@ -13,15 +12,10 @@ import qualified Parun.Types.Vote as Vote
 -- | A bare object keyed by the record's field names. The tag that picks it is
 -- written by Parun.Codec.Effect's Vote arm.
 codec :: Codec.Codec Vote.Vote
-codec = Fields.object $ do
-  starter <- Fields.required "starter" PlayerRef.codec Vote.starter
-  choices <- Fields.required "choices" VoteChoices.codec Vote.choices
-  secret <- Fields.defaulted "secret" False Common.boolean Vote.secret
-  upToOne <- Fields.defaulted "upToOne" False Common.boolean Vote.upToOne
-  pure
+codec =
+  Fields.object $
     Vote.MkVote
-      { Vote.starter = starter,
-        Vote.choices = choices,
-        Vote.secret = secret,
-        Vote.upToOne = upToOne
-      }
+      <$> Fields.required "starter" PlayerRef.codec Vote.starter
+      <*> Fields.required "choices" VoteChoices.codec Vote.choices
+      <*> Fields.defaulted "secret" False Common.boolean Vote.secret
+      <*> Fields.defaulted "upToOne" False Common.boolean Vote.upToOne

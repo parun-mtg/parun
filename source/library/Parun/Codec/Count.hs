@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Count where
@@ -19,13 +18,9 @@ import qualified Parun.Types.Count as Count
 --
 -- Parametric for 'Parun.Codec.Aggregation''s reason, and converts with it.
 codec :: (Typeable.Typeable q, Eq q) => Codec.Codec q -> Codec.Codec (Count.Count q)
-codec quantityCodec = Fields.object $ do
-  scope <- Fields.required "scope" (Scope.codec Keyword.codec) Count.scope
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) Count.filter
-  aggregation <- Fields.required "aggregation" (Aggregation.codec quantityCodec) Count.aggregation
-  pure
+codec quantityCodec =
+  Fields.object $
     Count.MkCount
-      { Count.scope = scope,
-        Count.filter = filter_,
-        Count.aggregation = aggregation
-      }
+      <$> Fields.required "scope" (Scope.codec Keyword.codec) Count.scope
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) Count.filter
+      <*> Fields.required "aggregation" (Aggregation.codec quantityCodec) Count.aggregation

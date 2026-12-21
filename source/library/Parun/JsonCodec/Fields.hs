@@ -10,9 +10,9 @@
 -- the encoding side. (Contravariance in @o@ alone would not rule out 'Monad'
 -- in @a@ -- @newtype F o a = F (o -> Maybe a)@ is contravariant in @o@ and is
 -- a lawful monad; the missing @a@ is the actual obstruction.) That is
--- deliberate and load-bearing: with @ApplicativeDo@, a field whose value
--- depends on an earlier one fails to compile rather than quietly desugaring
--- through a bind the encoder could not honour.
+-- deliberate: a record is its constructor applied over its fields in
+-- declaration order (@Mk <$> required ... <*> defaulted ...@), so no field can
+-- read another's value, which the encoder could not honour.
 --
 -- What a 'Monad' would add on top is a bind between fields; 'objectWith'
 -- adds something else, a check on the whole assembled record after every

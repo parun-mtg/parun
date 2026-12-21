@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RemoveCountersAmong where
@@ -22,15 +21,10 @@ import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 -- Recluse) and "all" (Suncleanser; Oblivion Stone's one kind over every
 -- permanent).
 codec :: Codec.Codec RemoveCountersAmong.RemoveCountersAmong
-codec = Fields.object $ do
-  count <- Fields.required "count" RemovalCount.codec RemoveCountersAmong.count
-  from <- Fields.required "from" ObjectRef.codec RemoveCountersAmong.from
-  kind <- Fields.required "kind" (WhichCounters.codec Keyword.codec) RemoveCountersAmong.kind
-  tally <- Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) RemoveCountersAmong.tally
-  pure
+codec =
+  Fields.object $
     RemoveCountersAmong.MkRemoveCountersAmong
-      { RemoveCountersAmong.count = count,
-        RemoveCountersAmong.from = from,
-        RemoveCountersAmong.kind = kind,
-        RemoveCountersAmong.tally = tally
-      }
+      <$> Fields.required "count" RemovalCount.codec RemoveCountersAmong.count
+      <*> Fields.required "from" ObjectRef.codec RemoveCountersAmong.from
+      <*> Fields.required "kind" (WhichCounters.codec Keyword.codec) RemoveCountersAmong.kind
+      <*> Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) RemoveCountersAmong.tally

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PreventNextDamage where
@@ -28,25 +27,15 @@ codec ::
   (Typeable.Typeable effect, Eq effect) =>
   Codec.Codec effect ->
   Codec.Codec (PreventNextDamage.PreventNextDamage effect)
-codec effectCodec = Fields.object $ do
-  duration <- Fields.required "duration" Duration.codec PreventNextDamage.duration
-  kind <- Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) PreventNextDamage.kind
-  ref <- Fields.defaulted "ref" Nothing (Common.maybe ObjectRef.codec) PreventNextDamage.ref
-  whatRecipient <- Fields.defaulted "whatRecipient" Nothing (Common.maybe (Filter.codec Keyword.codec)) PreventNextDamage.whatRecipient
-  whoRecipient <- Fields.defaulted "whoRecipient" Nothing (Common.maybe PlayerRelation.codec) PreventNextDamage.whoRecipient
-  chosenSource <- Fields.defaulted "chosenSource" Nothing (Common.maybe (Filter.codec Keyword.codec)) PreventNextDamage.chosenSource
-  whatSource <- Fields.defaulted "whatSource" (FilterType.And []) (Filter.codec Keyword.codec) PreventNextDamage.whatSource
-  quantity <- Fields.required "quantity" Quantity.codec PreventNextDamage.quantity
-  riders <- Fields.defaulted "riders" Seq.empty (Common.seq effectCodec) PreventNextDamage.riders
-  pure
+codec effectCodec =
+  Fields.object $
     PreventNextDamage.MkPreventNextDamage
-      { PreventNextDamage.duration = duration,
-        PreventNextDamage.kind = kind,
-        PreventNextDamage.ref = ref,
-        PreventNextDamage.whatRecipient = whatRecipient,
-        PreventNextDamage.whoRecipient = whoRecipient,
-        PreventNextDamage.chosenSource = chosenSource,
-        PreventNextDamage.whatSource = whatSource,
-        PreventNextDamage.quantity = quantity,
-        PreventNextDamage.riders = riders
-      }
+      <$> Fields.required "duration" Duration.codec PreventNextDamage.duration
+      <*> Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) PreventNextDamage.kind
+      <*> Fields.defaulted "ref" Nothing (Common.maybe ObjectRef.codec) PreventNextDamage.ref
+      <*> Fields.defaulted "whatRecipient" Nothing (Common.maybe (Filter.codec Keyword.codec)) PreventNextDamage.whatRecipient
+      <*> Fields.defaulted "whoRecipient" Nothing (Common.maybe PlayerRelation.codec) PreventNextDamage.whoRecipient
+      <*> Fields.defaulted "chosenSource" Nothing (Common.maybe (Filter.codec Keyword.codec)) PreventNextDamage.chosenSource
+      <*> Fields.defaulted "whatSource" (FilterType.And []) (Filter.codec Keyword.codec) PreventNextDamage.whatSource
+      <*> Fields.required "quantity" Quantity.codec PreventNextDamage.quantity
+      <*> Fields.defaulted "riders" Seq.empty (Common.seq effectCodec) PreventNextDamage.riders

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChosenCardFromAmong where
@@ -33,29 +32,17 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- than written false, @selection@ rather than written ByChoice, and @rest@
 -- rather than written false.
 codec :: Codec.Codec ChosenCardFromAmong.ChosenCardFromAmong
-codec = Fields.object $ do
-  slot <- Fields.required "slot" SlotName.codec ChosenCardFromAmong.slot
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) ChosenCardFromAmong.filter
-  count <- Fields.defaulted "count" HowMany.one HowMany.codec ChosenCardFromAmong.count
-  total <- Fields.defaulted "total" Nothing (Common.maybe TotalCap.codec) ChosenCardFromAmong.total
-  onePer <- Fields.defaulted "onePer" Nothing (Common.maybe OnePer.codec) ChosenCardFromAmong.onePer
-  differentIn <- Fields.defaulted "differentIn" Set.empty (Common.set DifferentIn.codec) ChosenCardFromAmong.differentIn
-  chooser <- Fields.defaulted "chooser" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec ChosenCardFromAmong.chooser
-  pileChooser <- Fields.defaulted "pileChooser" Nothing (Common.maybe PlayerRef.codec) ChosenCardFromAmong.pileChooser
-  faceUpPile <- Fields.defaulted "faceUpPile" False Common.boolean ChosenCardFromAmong.faceUpPile
-  selection <- Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec ChosenCardFromAmong.selection
-  rest <- Fields.defaulted "rest" False Common.boolean ChosenCardFromAmong.rest
-  pure
+codec =
+  Fields.object $
     ChosenCardFromAmong.MkChosenCardFromAmong
-      { ChosenCardFromAmong.slot = slot,
-        ChosenCardFromAmong.filter = filter_,
-        ChosenCardFromAmong.count = count,
-        ChosenCardFromAmong.total = total,
-        ChosenCardFromAmong.onePer = onePer,
-        ChosenCardFromAmong.differentIn = differentIn,
-        ChosenCardFromAmong.chooser = chooser,
-        ChosenCardFromAmong.pileChooser = pileChooser,
-        ChosenCardFromAmong.faceUpPile = faceUpPile,
-        ChosenCardFromAmong.selection = selection,
-        ChosenCardFromAmong.rest = rest
-      }
+      <$> Fields.required "slot" SlotName.codec ChosenCardFromAmong.slot
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) ChosenCardFromAmong.filter
+      <*> Fields.defaulted "count" HowMany.one HowMany.codec ChosenCardFromAmong.count
+      <*> Fields.defaulted "total" Nothing (Common.maybe TotalCap.codec) ChosenCardFromAmong.total
+      <*> Fields.defaulted "onePer" Nothing (Common.maybe OnePer.codec) ChosenCardFromAmong.onePer
+      <*> Fields.defaulted "differentIn" Set.empty (Common.set DifferentIn.codec) ChosenCardFromAmong.differentIn
+      <*> Fields.defaulted "chooser" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec ChosenCardFromAmong.chooser
+      <*> Fields.defaulted "pileChooser" Nothing (Common.maybe PlayerRef.codec) ChosenCardFromAmong.pileChooser
+      <*> Fields.defaulted "faceUpPile" False Common.boolean ChosenCardFromAmong.faceUpPile
+      <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec ChosenCardFromAmong.selection
+      <*> Fields.defaulted "rest" False Common.boolean ChosenCardFromAmong.rest

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CreateEmblem where
@@ -14,12 +13,9 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- | The card codec is a PARAMETER, Parun.Codec.Create's posture: this arm is
 -- where card data nests inside card data.
 codec :: (Typeable.Typeable card) => Codec.Codec card -> Codec.Codec (CreateEmblem.CreateEmblem card)
-codec cardCodec = Fields.object $ do
-  card <- Fields.required "card" cardCodec CreateEmblem.card
-  -- CR 114.2 under CR 109.5: elided is "you".
-  player <- Fields.defaulted "player" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec CreateEmblem.player
-  pure
+codec cardCodec =
+  Fields.object $
     CreateEmblem.MkCreateEmblem
-      { CreateEmblem.card = card,
-        CreateEmblem.player = player
-      }
+      <$> Fields.required "card" cardCodec CreateEmblem.card
+      -- CR 114.2 under CR 109.5: elided is "you".
+      <*> Fields.defaulted "player" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec CreateEmblem.player

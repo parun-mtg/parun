@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DrawR where
@@ -15,17 +14,11 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.DrawR as DrawR
 
 codec :: (Eq effect, Typeable.Typeable effect) => Codec.Codec effect -> Codec.Codec (DrawR.DrawR effect)
-codec effectCodec = Fields.object $ do
-  whose <- Fields.required "whose" ControllerRelation.codec DrawR.whose
-  exceptFirstInDrawStep <- Fields.defaulted "exceptFirstInDrawStep" False Common.boolean DrawR.exceptFirstInDrawStep
-  sourceKeyword <- Fields.defaulted "sourceKeyword" Nothing (Common.maybe KeywordFamily.codec) DrawR.sourceKeyword
-  sourceFilter <- Fields.defaulted "sourceFilter" Nothing (Common.maybe (Filter.codec Keyword.codec)) DrawR.sourceFilter
-  rewrite <- Fields.required "rewrite" (DrawRewrite.codec effectCodec) DrawR.rewrite
-  pure
+codec effectCodec =
+  Fields.object $
     DrawR.MkDrawR
-      { DrawR.whose = whose,
-        DrawR.exceptFirstInDrawStep = exceptFirstInDrawStep,
-        DrawR.sourceKeyword = sourceKeyword,
-        DrawR.sourceFilter = sourceFilter,
-        DrawR.rewrite = rewrite
-      }
+      <$> Fields.required "whose" ControllerRelation.codec DrawR.whose
+      <*> Fields.defaulted "exceptFirstInDrawStep" False Common.boolean DrawR.exceptFirstInDrawStep
+      <*> Fields.defaulted "sourceKeyword" Nothing (Common.maybe KeywordFamily.codec) DrawR.sourceKeyword
+      <*> Fields.defaulted "sourceFilter" Nothing (Common.maybe (Filter.codec Keyword.codec)) DrawR.sourceFilter
+      <*> Fields.required "rewrite" (DrawRewrite.codec effectCodec) DrawR.rewrite

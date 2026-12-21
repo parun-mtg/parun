@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ExiledToGraveyard where
@@ -11,11 +10,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
 
 codec :: Codec.Codec ExiledToGraveyard.ExiledToGraveyard
-codec = Fields.object $ do
-  count <- Fields.required "count" Common.natural ExiledToGraveyard.count
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) ExiledToGraveyard.filter
-  pure
+codec =
+  Fields.object $
     ExiledToGraveyard.MkExiledToGraveyard
-      { ExiledToGraveyard.count = count,
-        ExiledToGraveyard.filter = filter_
-      }
+      <$> Fields.required "count" Common.natural ExiledToGraveyard.count
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) ExiledToGraveyard.filter

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RequireAttack where
@@ -16,13 +15,9 @@ import qualified Parun.Types.RequireAttack as RequireAttack
 -- shape on the other side of the combat phase. The tag that picks it is written
 -- by Parun.Codec.Effect's RequireAttack arm. An absent "defender" names none.
 codec :: Codec.Codec RequireAttack.RequireAttack
-codec = Fields.object $ do
-  duration <- Fields.required "duration" Duration.codec RequireAttack.duration
-  attacker <- Fields.required "attacker" (RestrictedCreatures.codec ObjectRef.codec) RequireAttack.attacker
-  defender <- Fields.defaulted "defender" Nothing (Common.maybe RecipientRef.codec) RequireAttack.defender
-  pure
+codec =
+  Fields.object $
     RequireAttack.MkRequireAttack
-      { RequireAttack.duration = duration,
-        RequireAttack.attacker = attacker,
-        RequireAttack.defender = defender
-      }
+      <$> Fields.required "duration" Duration.codec RequireAttack.duration
+      <*> Fields.required "attacker" (RestrictedCreatures.codec ObjectRef.codec) RequireAttack.attacker
+      <*> Fields.defaulted "defender" Nothing (Common.maybe RecipientRef.codec) RequireAttack.defender

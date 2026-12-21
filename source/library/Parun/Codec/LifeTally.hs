@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LifeTally where
@@ -15,8 +14,9 @@ import qualified Parun.Types.WhichTurn as WhichTurn.Type
 -- 'Fields.defaulted', so a card asking about this turn writes only `player` and
 -- `direction`.
 codec :: Codec.Codec LifeTally.LifeTally
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec LifeTally.player
-  direction <- Fields.required "direction" LifeDirection.codec LifeTally.direction
-  turn <- Fields.defaulted "turn" WhichTurn.Type.ThisTurn WhichTurn.codec LifeTally.turn
-  pure LifeTally.MkLifeTally {LifeTally.player = player, LifeTally.direction = direction, LifeTally.turn = turn}
+codec =
+  Fields.object $
+    LifeTally.MkLifeTally
+      <$> Fields.required "player" PlayerRef.codec LifeTally.player
+      <*> Fields.required "direction" LifeDirection.codec LifeTally.direction
+      <*> Fields.defaulted "turn" WhichTurn.Type.ThisTurn WhichTurn.codec LifeTally.turn

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ManifestedDread where
@@ -13,11 +12,8 @@ import qualified Parun.Types.ManifestedDread as ManifestedDread
 -- | A bare object keyed by the record's field names. Runtime-only: GameEvent
 -- serialises transcripts, never card data.
 codec :: Codec.Codec ManifestedDread.ManifestedDread
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec ManifestedDread.player
-  cards <- Fields.required "cards" (Common.seq ObjectId.codec) ManifestedDread.cards
-  pure
+codec =
+  Fields.object $
     ManifestedDread.MkManifestedDread
-      { ManifestedDread.player = player,
-        ManifestedDread.cards = cards
-      }
+      <$> Fields.required "player" PlayerId.codec ManifestedDread.player
+      <*> Fields.required "cards" (Common.seq ObjectId.codec) ManifestedDread.cards

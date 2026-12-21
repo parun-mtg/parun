@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Divide where
@@ -15,15 +14,10 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 
 -- | The chooser is ELIDED when it is CR 608.2c's default, you.
 codec :: Codec.Codec Divide.Divide
-codec = Fields.object $ do
-  quantity <- Fields.required "quantity" Quantity.codec Divide.quantity
-  among <- Fields.required "among" ObjectRef.codec Divide.among
-  chooser <- Fields.defaulted "chooser" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec Divide.chooser
-  slot <- Fields.required "slot" SlotName.codec Divide.slot
-  pure
+codec =
+  Fields.object $
     Divide.MkDivide
-      { Divide.quantity = quantity,
-        Divide.among = among,
-        Divide.chooser = chooser,
-        Divide.slot = slot
-      }
+      <$> Fields.required "quantity" Quantity.codec Divide.quantity
+      <*> Fields.required "among" ObjectRef.codec Divide.among
+      <*> Fields.defaulted "chooser" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec Divide.chooser
+      <*> Fields.required "slot" SlotName.codec Divide.slot

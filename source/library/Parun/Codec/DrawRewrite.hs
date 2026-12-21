@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DrawRewrite where
@@ -33,10 +32,11 @@ codec effectCodec =
 
 -- | The effects and the printed "may", keyed by name (#1464).
 runEffects :: (Typeable.Typeable effect) => Codec.Codec effect -> Codec.Codec (Bool, Seq.Seq effect)
-runEffects effectCodec = Fields.object $ do
-  optional <- Fields.required "optional" Common.boolean fst
-  effects <- Fields.required "effects" (Common.seq effectCodec) snd
-  pure (optional, effects)
+runEffects effectCodec =
+  Fields.object $
+    (,)
+      <$> Fields.required "optional" Common.boolean fst
+      <*> Fields.required "effects" (Common.seq effectCodec) snd
 
 tagOf :: DrawRewrite.DrawRewrite effect -> String
 tagOf x = case x of

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttackRequirement where
@@ -33,22 +32,15 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 -- "ifAttackingAmong" of EveryCandidate without "ifAttacking". Each is
 -- refused, and Parun.Codec.AttackRequirementSpec's "rejects" cases prove it.
 codec :: Codec.Codec AttackRequirement.AttackRequirement
-codec = Fields.objectWith conditionalIsPrinted $ do
-  subject <- Fields.required "subject" Affected.codec AttackRequirement.subject
-  object <- Fields.defaulted "object" Nothing (Common.maybe RequiredDefender.codec) AttackRequirement.object
-  while <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) AttackRequirement.while
-  ifAttacking <- Fields.defaulted "ifAttacking" Nothing (Common.maybe Affected.codec) AttackRequirement.ifAttacking
-  ifAttackingAmong <- Fields.defaulted "ifAttackingAmong" CandidateScopeType.SameController CandidateScope.codec AttackRequirement.ifAttackingAmong
-  arity <- Fields.defaulted "arity" RequirementArity.EachSubject RequirementArity.codec AttackRequirement.arity
-  pure
+codec =
+  Fields.objectWith conditionalIsPrinted $
     AttackRequirement.MkAttackRequirement
-      { AttackRequirement.subject = subject,
-        AttackRequirement.object = object,
-        AttackRequirement.while = while,
-        AttackRequirement.ifAttacking = ifAttacking,
-        AttackRequirement.ifAttackingAmong = ifAttackingAmong,
-        AttackRequirement.arity = arity
-      }
+      <$> Fields.required "subject" Affected.codec AttackRequirement.subject
+      <*> Fields.defaulted "object" Nothing (Common.maybe RequiredDefender.codec) AttackRequirement.object
+      <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) AttackRequirement.while
+      <*> Fields.defaulted "ifAttacking" Nothing (Common.maybe Affected.codec) AttackRequirement.ifAttacking
+      <*> Fields.defaulted "ifAttackingAmong" CandidateScopeType.SameController CandidateScope.codec AttackRequirement.ifAttackingAmong
+      <*> Fields.defaulted "arity" RequirementArity.EachSubject RequirementArity.codec AttackRequirement.arity
 
 conditionalIsPrinted :: AttackRequirement.AttackRequirement -> Either Text.Text AttackRequirement.AttackRequirement
 conditionalIsPrinted requirement = case (AttackRequirement.ifAttacking requirement, AttackRequirement.object requirement, AttackRequirement.arity requirement) of

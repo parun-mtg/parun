@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PerformerR where
@@ -12,13 +11,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.PerformerR as PerformerR
 
 codec :: Codec.Codec PerformerR.PerformerR
-codec = Fields.object $ do
-  instruction <- Fields.required "instruction" PlayerInstruction.codec PerformerR.instruction
-  performer <- Fields.required "performer" (Filter.codec Keyword.codec) PerformerR.performer
-  rewrite <- Fields.required "rewrite" InstructionRewrite.codec PerformerR.rewrite
-  pure
+codec =
+  Fields.object $
     PerformerR.MkPerformerR
-      { PerformerR.instruction = instruction,
-        PerformerR.performer = performer,
-        PerformerR.rewrite = rewrite
-      }
+      <$> Fields.required "instruction" PlayerInstruction.codec PerformerR.instruction
+      <*> Fields.required "performer" (Filter.codec Keyword.codec) PerformerR.performer
+      <*> Fields.required "rewrite" InstructionRewrite.codec PerformerR.rewrite

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BecameTarget where
@@ -16,21 +15,13 @@ import qualified Parun.Types.BecameTarget as BecameTarget
 -- | A bare object keyed by the record's field names. Runtime-only: GameEvent
 -- serialises transcripts, never card data.
 codec :: Codec.Codec BecameTarget.BecameTarget
-codec = Fields.object $ do
-  targeted <- Fields.required "targeted" Recipient.codec BecameTarget.targeted
-  source <- Fields.required "source" ObjectId.codec BecameTarget.source
-  kind <- Fields.required "kind" StackObjectKind.codec BecameTarget.kind
-  controller <- Fields.required "controller" PlayerId.codec BecameTarget.controller
-  keyword <- Fields.defaulted "keyword" Nothing (Common.maybe KeywordFamily.codec) BecameTarget.keyword
-  changedBy <- Fields.defaulted "changedBy" Nothing (Common.maybe ObjectId.codec) BecameTarget.changedBy
-  chosen <- Fields.defaulted "chosen" True Common.boolean BecameTarget.chosen
-  pure
+codec =
+  Fields.object $
     BecameTarget.MkBecameTarget
-      { BecameTarget.targeted = targeted,
-        BecameTarget.source = source,
-        BecameTarget.kind = kind,
-        BecameTarget.controller = controller,
-        BecameTarget.keyword = keyword,
-        BecameTarget.changedBy = changedBy,
-        BecameTarget.chosen = chosen
-      }
+      <$> Fields.required "targeted" Recipient.codec BecameTarget.targeted
+      <*> Fields.required "source" ObjectId.codec BecameTarget.source
+      <*> Fields.required "kind" StackObjectKind.codec BecameTarget.kind
+      <*> Fields.required "controller" PlayerId.codec BecameTarget.controller
+      <*> Fields.defaulted "keyword" Nothing (Common.maybe KeywordFamily.codec) BecameTarget.keyword
+      <*> Fields.defaulted "changedBy" Nothing (Common.maybe ObjectId.codec) BecameTarget.changedBy
+      <*> Fields.defaulted "chosen" True Common.boolean BecameTarget.chosen

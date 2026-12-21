@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayerCountersPlaced where
@@ -13,17 +12,11 @@ import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 -- | A bare object keyed by the record's field names. Runtime-only: GameEvent
 -- serialises transcripts, never card data.
 codec :: Codec.Codec PlayerCountersPlaced.PlayerCountersPlaced
-codec = Fields.object $ do
-  putter <- Fields.required "putter" PlayerId.codec PlayerCountersPlaced.putter
-  player <- Fields.required "player" PlayerId.codec PlayerCountersPlaced.player
-  kind <- Fields.required "kind" PlayerCounterKind.codec PlayerCountersPlaced.kind
-  before <- Fields.required "before" Common.natural PlayerCountersPlaced.before
-  after <- Fields.required "after" Common.natural PlayerCountersPlaced.after
-  pure
+codec =
+  Fields.object $
     PlayerCountersPlaced.MkPlayerCountersPlaced
-      { PlayerCountersPlaced.putter = putter,
-        PlayerCountersPlaced.player = player,
-        PlayerCountersPlaced.kind = kind,
-        PlayerCountersPlaced.before = before,
-        PlayerCountersPlaced.after = after
-      }
+      <$> Fields.required "putter" PlayerId.codec PlayerCountersPlaced.putter
+      <*> Fields.required "player" PlayerId.codec PlayerCountersPlaced.player
+      <*> Fields.required "kind" PlayerCounterKind.codec PlayerCountersPlaced.kind
+      <*> Fields.required "before" Common.natural PlayerCountersPlaced.before
+      <*> Fields.required "after" Common.natural PlayerCountersPlaced.after

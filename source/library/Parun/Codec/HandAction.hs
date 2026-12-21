@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.HandAction where
@@ -16,11 +15,8 @@ import qualified Parun.Types.HandAction as HandAction
 -- for: CR 103.6 makes the whole window a "may", so there is no Optionality to
 -- write, and no rule 103 action states a cost.
 codec :: (Typeable.Typeable card, Eq card) => Codec.Codec card -> Codec.Codec (HandAction.HandAction card)
-codec cardCodec = Fields.object $ do
-  condition <- Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) HandAction.condition
-  effects <- Fields.defaulted "effects" [] (Common.list (Effect.codec cardCodec (GrantedAbility.codec cardCodec))) HandAction.effects
-  pure
+codec cardCodec =
+  Fields.object $
     HandAction.MkHandAction
-      { HandAction.condition = condition,
-        HandAction.effects = effects
-      }
+      <$> Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) HandAction.condition
+      <*> Fields.defaulted "effects" [] (Common.list (Effect.codec cardCodec (GrantedAbility.codec cardCodec))) HandAction.effects

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.MoveCardsFromGraveyard where
@@ -25,13 +24,14 @@ import qualified Parun.Types.PlayerScope as PlayerScope.Type
 -- Wurm prints, and @players@ to "your graveyard". The keyword codec is a
 -- PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (MoveCardsFromGraveyard.MoveCardsFromGraveyard keyword)
-codec keywordCodec = Fields.objectWith printed $ do
-  count <- Fields.required "count" ObjectCount.codec MoveCardsFromGraveyard.count
-  whichCards <- Fields.required "whichCards" (Filter.codec keywordCodec) MoveCardsFromGraveyard.whichCards
-  destination <- Fields.defaulted "destination" CostDestination.Type.Exile CostDestination.codec MoveCardsFromGraveyard.destination
-  players <- Fields.defaulted "players" (PlayerScope.Type.Related PlayerRelation.You) PlayerScope.codec MoveCardsFromGraveyard.players
-  sharing <- Fields.optional "sharing" Trait.codec MoveCardsFromGraveyard.sharing
-  pure MoveCardsFromGraveyard.MkMoveCardsFromGraveyard {MoveCardsFromGraveyard.count = count, MoveCardsFromGraveyard.whichCards = whichCards, MoveCardsFromGraveyard.destination = destination, MoveCardsFromGraveyard.players = players, MoveCardsFromGraveyard.sharing = sharing}
+codec keywordCodec =
+  Fields.objectWith printed $
+    MoveCardsFromGraveyard.MkMoveCardsFromGraveyard
+      <$> Fields.required "count" ObjectCount.codec MoveCardsFromGraveyard.count
+      <*> Fields.required "whichCards" (Filter.codec keywordCodec) MoveCardsFromGraveyard.whichCards
+      <*> Fields.defaulted "destination" CostDestination.Type.Exile CostDestination.codec MoveCardsFromGraveyard.destination
+      <*> Fields.defaulted "players" (PlayerScope.Type.Related PlayerRelation.You) PlayerScope.codec MoveCardsFromGraveyard.players
+      <*> Fields.optional "sharing" Trait.codec MoveCardsFromGraveyard.sharing
 
 -- Unprinted: a cost putting graveyard cards on top of a library (MTGJSON
 -- AtomicCards, 2026-12-10, a cost "Put ... on top of (its owner's|your)

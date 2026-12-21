@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BecomesTapState where
@@ -30,15 +29,16 @@ import qualified Parun.Types.TapState as TapState.Type
 -- declaration itself. Each is refused, and Parun.Codec.BecomesTapStateSpec's
 -- "rejects" cases prove the refusals.
 codec :: Codec.Codec BecomesTapState.BecomesTapState
-codec = Fields.objectWith (tapperOnPlainTap >=> causeOnPlainTap) $ do
-  status <- Fields.required "status" TapState.codec BecomesTapState.status
-  actor <- Fields.required "actor" ActingPermanent.codec BecomesTapState.actor
-  batching <- Fields.defaulted "batching" Batching.Type.EachOccurrence Batching.codec BecomesTapState.batching
-  paying <- Fields.defaulted "paying" Nothing (Common.maybe KeywordFamily.codec) BecomesTapState.paying
-  tapper <- Fields.defaulted "tapper" Nothing (Common.maybe PlayerRelation.codec) BecomesTapState.tapper
-  cause <- Fields.defaulted "cause" Nothing (Common.maybe TapCause.codec) BecomesTapState.cause
-  while_ <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) BecomesTapState.while
-  pure BecomesTapState.MkBecomesTapState {BecomesTapState.status = status, BecomesTapState.actor = actor, BecomesTapState.batching = batching, BecomesTapState.paying = paying, BecomesTapState.tapper = tapper, BecomesTapState.cause = cause, BecomesTapState.while = while_}
+codec =
+  Fields.objectWith (tapperOnPlainTap >=> causeOnPlainTap) $
+    BecomesTapState.MkBecomesTapState
+      <$> Fields.required "status" TapState.codec BecomesTapState.status
+      <*> Fields.required "actor" ActingPermanent.codec BecomesTapState.actor
+      <*> Fields.defaulted "batching" Batching.Type.EachOccurrence Batching.codec BecomesTapState.batching
+      <*> Fields.defaulted "paying" Nothing (Common.maybe KeywordFamily.codec) BecomesTapState.paying
+      <*> Fields.defaulted "tapper" Nothing (Common.maybe PlayerRelation.codec) BecomesTapState.tapper
+      <*> Fields.defaulted "cause" Nothing (Common.maybe TapCause.codec) BecomesTapState.cause
+      <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) BecomesTapState.while
 
 tapperOnPlainTap :: BecomesTapState.BecomesTapState -> Either Text.Text BecomesTapState.BecomesTapState
 tapperOnPlainTap watched

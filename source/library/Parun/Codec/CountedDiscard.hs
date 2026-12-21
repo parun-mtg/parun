@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CountedDiscard where
@@ -17,13 +16,9 @@ import qualified Parun.Types.CountedDiscard as CountedDiscard
 -- The bound slot is ELIDED when absent, Parun.Codec.Destroy's rule, so a card that
 -- never looks back at what it discarded writes only the two keys it always did.
 codec :: Codec.Codec CountedDiscard.CountedDiscard
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec CountedDiscard.player
-  quantity <- Fields.required "quantity" Quantity.codec CountedDiscard.quantity
-  discarded <- Fields.defaulted "discarded" Nothing (Common.maybe SlotName.codec) CountedDiscard.discarded
-  pure
+codec =
+  Fields.object $
     CountedDiscard.MkCountedDiscard
-      { CountedDiscard.player = player,
-        CountedDiscard.quantity = quantity,
-        CountedDiscard.discarded = discarded
-      }
+      <$> Fields.required "player" PlayerRef.codec CountedDiscard.player
+      <*> Fields.required "quantity" Quantity.codec CountedDiscard.quantity
+      <*> Fields.defaulted "discarded" Nothing (Common.maybe SlotName.codec) CountedDiscard.discarded

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RollDie where
@@ -29,15 +28,16 @@ import qualified Parun.Types.RollDie as RollDie
 -- to nothing: only Centaur of Attention stores its results. CR 706.6's `ignore`
 -- elides to zero: only Berserker's Frenzy ignores a roll of its own.
 codec :: Codec.Codec RollDie.RollDie
-codec = Fields.object $ do
-  sides <- Fields.required "sides" Common.natural RollDie.sides
-  count <- Fields.defaulted "count" RollDie.defaultCount Quantity.codec RollDie.count
-  ignore <- Fields.defaulted "ignore" 0 Common.natural RollDie.ignore
-  modifier <- Fields.defaulted "modifier" Nothing (Common.maybe Quantity.codec) RollDie.modifier
-  reading <- Fields.defaulted "reading" RollDie.defaultReading DiceReading.codec RollDie.reading
-  slot <- Fields.required "slot" SlotName.codec RollDie.slot
-  other <- Fields.defaulted "other" Nothing (Common.maybe SlotName.codec) RollDie.other
-  roller <- Fields.defaulted "roller" RollDie.defaultRoller PlayerRef.codec RollDie.roller
-  extreme <- Fields.defaulted "extreme" Nothing (Common.maybe RollExtreme.codec) RollDie.extreme
-  store <- Fields.defaulted "store" Nothing (Common.maybe SlotName.codec) RollDie.store
-  pure RollDie.MkRollDie {RollDie.sides = sides, RollDie.count = count, RollDie.ignore = ignore, RollDie.modifier = modifier, RollDie.reading = reading, RollDie.slot = slot, RollDie.other = other, RollDie.roller = roller, RollDie.extreme = extreme, RollDie.store = store}
+codec =
+  Fields.object $
+    RollDie.MkRollDie
+      <$> Fields.required "sides" Common.natural RollDie.sides
+      <*> Fields.defaulted "count" RollDie.defaultCount Quantity.codec RollDie.count
+      <*> Fields.defaulted "ignore" 0 Common.natural RollDie.ignore
+      <*> Fields.defaulted "modifier" Nothing (Common.maybe Quantity.codec) RollDie.modifier
+      <*> Fields.defaulted "reading" RollDie.defaultReading DiceReading.codec RollDie.reading
+      <*> Fields.required "slot" SlotName.codec RollDie.slot
+      <*> Fields.defaulted "other" Nothing (Common.maybe SlotName.codec) RollDie.other
+      <*> Fields.defaulted "roller" RollDie.defaultRoller PlayerRef.codec RollDie.roller
+      <*> Fields.defaulted "extreme" Nothing (Common.maybe RollExtreme.codec) RollDie.extreme
+      <*> Fields.defaulted "store" Nothing (Common.maybe SlotName.codec) RollDie.store

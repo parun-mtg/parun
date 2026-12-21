@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.SpendTrigger where
@@ -16,15 +15,10 @@ import qualified Parun.Types.SpendTrigger as SpendTrigger
 
 -- | Game state, so every key is required, Parun.Codec.ManaUnit's reason.
 codec :: Codec.Codec SpendTrigger.SpendTrigger
-codec = Fields.object $ do
-  casts <- Fields.required "casts" (Filter.codec Keyword.codec) SpendTrigger.casts
-  ability <- Fields.required "ability" (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec)) SpendTrigger.ability
-  source <- Fields.required "source" ObjectId.codec SpendTrigger.source
-  controller <- Fields.required "controller" PlayerId.codec SpendTrigger.controller
-  pure
+codec =
+  Fields.object $
     SpendTrigger.MkSpendTrigger
-      { SpendTrigger.casts = casts,
-        SpendTrigger.ability = ability,
-        SpendTrigger.source = source,
-        SpendTrigger.controller = controller
-      }
+      <$> Fields.required "casts" (Filter.codec Keyword.codec) SpendTrigger.casts
+      <*> Fields.required "ability" (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec)) SpendTrigger.ability
+      <*> Fields.required "source" ObjectId.codec SpendTrigger.source
+      <*> Fields.required "controller" PlayerId.codec SpendTrigger.controller

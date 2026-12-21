@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.MoveCounters where
@@ -25,15 +24,10 @@ import qualified Parun.Types.Quantity as Quantity
 -- Both sides are ObjectRefs, which the type's haddock explains, so the two are
 -- spelled the same way on the wire and either may name a group.
 codec :: Codec.Codec MoveCounters.MoveCounters
-codec = Fields.object $ do
-  from <- Fields.required "from" ObjectRef.codec MoveCounters.from
-  kinds <- Fields.defaulted "kinds" (MovedKinds.Type.Chosen (Quantity.Literal 1)) MovedKinds.codec MoveCounters.kinds
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) MoveCounters.slot
-  to <- Fields.required "to" ObjectRef.codec MoveCounters.to
-  pure
+codec =
+  Fields.object $
     MoveCounters.MkMoveCounters
-      { MoveCounters.from = from,
-        MoveCounters.kinds = kinds,
-        MoveCounters.slot = slot,
-        MoveCounters.to = to
-      }
+      <$> Fields.required "from" ObjectRef.codec MoveCounters.from
+      <*> Fields.defaulted "kinds" (MovedKinds.Type.Chosen (Quantity.Literal 1)) MovedKinds.codec MoveCounters.kinds
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) MoveCounters.slot
+      <*> Fields.required "to" ObjectRef.codec MoveCounters.to

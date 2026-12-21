@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Mill where
@@ -15,15 +14,10 @@ import qualified Parun.Types.Mill as Mill
 -- | The tally and the slot are each ELIDED when absent, as Destroy's bound slot
 -- is.
 codec :: Codec.Codec Mill.Mill
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec Mill.player
-  quantity <- Fields.required "quantity" Quantity.codec Mill.quantity
-  tally <- Fields.defaulted "tally" Nothing (Common.maybe MillTally.codec) Mill.tally
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Mill.slot
-  pure
+codec =
+  Fields.object $
     Mill.MkMill
-      { Mill.player = player,
-        Mill.quantity = quantity,
-        Mill.tally = tally,
-        Mill.slot = slot
-      }
+      <$> Fields.required "player" PlayerRef.codec Mill.player
+      <*> Fields.required "quantity" Quantity.codec Mill.quantity
+      <*> Fields.defaulted "tally" Nothing (Common.maybe MillTally.codec) Mill.tally
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Mill.slot

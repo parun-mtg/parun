@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TypeLine where
@@ -23,13 +22,9 @@ hasTypes tl =
     else Right tl
 
 codec :: Codec.Codec TypeLine.TypeLine
-codec = Fields.objectWith hasTypes $ do
-  supertypes <- Fields.defaulted "supertypes" Set.empty (Common.set Supertype.codec) TypeLine.supertypes
-  types <- Fields.required "types" (Common.set CardType.codec) TypeLine.types
-  subtypes <- Fields.defaulted "subtypes" [] (Common.distinctList Subtype.codec) TypeLine.subtypes
-  pure
+codec =
+  Fields.objectWith hasTypes $
     TypeLine.MkTypeLine
-      { TypeLine.supertypes = supertypes,
-        TypeLine.types = types,
-        TypeLine.subtypes = subtypes
-      }
+      <$> Fields.defaulted "supertypes" Set.empty (Common.set Supertype.codec) TypeLine.supertypes
+      <*> Fields.required "types" (Common.set CardType.codec) TypeLine.types
+      <*> Fields.defaulted "subtypes" [] (Common.distinctList Subtype.codec) TypeLine.subtypes

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Scenario where
@@ -21,18 +20,13 @@ import qualified Parun.Types.Scenario as Scenario
 import qualified Parun.Types.Start as Start
 
 codec :: Codec.Codec Scenario.Scenario
-codec = Fields.object $ do
-  description <- Fields.required "description" Common.text Scenario.description
-  start <- startFields
-  timeline <- Fields.defaulted "timeline" Seq.empty (Common.seq Timed.codec) Scenario.timeline
-  final <- Fields.defaulted "final" Seq.empty (Common.seq Check.codec) Scenario.final
-  pure
+codec =
+  Fields.object $
     Scenario.MkScenario
-      { Scenario.description = description,
-        Scenario.start = start,
-        Scenario.timeline = timeline,
-        Scenario.final = final
-      }
+      <$> Fields.required "description" Common.text Scenario.description
+      <*> startFields
+      <*> Fields.defaulted "timeline" Seq.empty (Common.seq Timed.codec) Scenario.timeline
+      <*> Fields.defaulted "final" Seq.empty (Common.seq Check.codec) Scenario.final
 
 -- | A board under "board", or the decks of a new game under "game"; exactly
 -- one. A game's format, if any, is under "format", the other options it was

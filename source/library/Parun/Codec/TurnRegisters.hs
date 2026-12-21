@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TurnRegisters where
@@ -41,67 +40,69 @@ import qualified Parun.Types.TurnResume as TurnResume.Type
 -- 511.3) writes @{"struckFirst":null}@. Everything else is 'Fields.defaulted',
 -- for Parun.Codec.GameState's reasons.
 codec :: Codec.Codec TurnRegisters.TurnRegisters
-codec = Fields.object $ do
-  activePlayer <- Fields.required "activePlayer" PlayerId.codec TurnRegisters.activePlayer
-  phase <- Fields.required "phase" Phase.codec TurnRegisters.phase
-  remaining <- Fields.required "remaining" (Common.seq Phase.codec) TurnRegisters.remaining
-  phasesReversed <- Fields.defaulted "phasesReversed" False Common.boolean TurnRegisters.phasesReversed
-  stack <- Fields.defaulted "stack" [] (Common.list ObjectId.codec) TurnRegisters.stack
-  stackedIn <- Fields.defaulted "stackedIn" Map.empty (Common.naturalMap ObjectId.codec EventGroup.codec) TurnRegisters.stackedIn
-  priority <- Fields.defaulted "priority" Nothing (Common.maybe PlayerId.codec) TurnRegisters.priority
-  passed <- Fields.defaulted "passed" Set.empty (Common.set PlayerId.codec) TurnRegisters.passed
-  combat <- Fields.required "combat" Combat.codec TurnRegisters.combat
-  events <- Fields.defaulted "events" Seq.empty (Common.seq LoggedEvent.codec) TurnRegisters.events
-  stackCaused <- Fields.defaulted "stackCaused" Set.empty (Common.set EventGroup.codec) TurnRegisters.stackCaused
-  scannedThrough <- Fields.defaulted "scannedThrough" 0 Common.natural TurnRegisters.scannedThrough
-  damageScannedThrough <- Fields.defaulted "damageScannedThrough" 0 Common.natural TurnRegisters.damageScannedThrough
-  turnNumber <- Fields.required "turnNumber" Common.natural TurnRegisters.turnNumber
-  turnAnchor <- Fields.defaulted "turnAnchor" Nothing (Common.maybe PlayerId.codec) TurnRegisters.turnAnchor
-  extraTurnUnderWay <- Fields.defaulted "extraTurnUnderWay" Nothing (Common.maybe Timestamp.codec) TurnRegisters.extraTurnUnderWay
-  asTurnBegan <- Fields.defaulted "asTurnBegan" Nothing (Common.maybe (Common.naturalMap ObjectId.codec LastKnown.codec)) TurnRegisters.asTurnBegan
-  endTurnSignal <- Fields.defaulted "endTurnSignal" EndTurnSignal.Type.Running EndTurnSignal.codec TurnRegisters.endTurnSignal
-  drawsThisTurn <- Fields.defaulted "drawsThisTurn" Map.empty (Common.naturalMap PlayerId.codec (Common.seq ObjectId.codec)) TurnRegisters.drawsThisTurn
-  couldAttackThisTurn <- Fields.defaulted "couldAttackThisTurn" Set.empty (Common.set ObjectId.codec) TurnRegisters.couldAttackThisTurn
-  wouldCreateTokens <- Fields.defaulted "wouldCreateTokens" Set.empty (Common.set PlayerId.codec) TurnRegisters.wouldCreateTokens
-  activatedThisTurn <- Fields.defaulted "activatedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.repeats (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec)))) TurnRegisters.activatedThisTurn
-  activationsThisTurn <- Fields.defaulted "activationsThisTurn" Seq.empty (Common.seq PastActivation.codec) TurnRegisters.activationsThisTurn
-  castPermissionsUsedThisTurn <- Fields.defaulted "castPermissionsUsedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set CastFromZone.codec)) TurnRegisters.castPermissionsUsedThisTurn
-  rollModifiersUsedThisTurn <- Fields.defaulted "rollModifiersUsedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set ModifiedRoll.codec)) TurnRegisters.rollModifiersUsedThisTurn
-  freeCastsUsedThisTurn <- Fields.defaulted "freeCastsUsedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set FreeCast.codec)) TurnRegisters.freeCastsUsedThisTurn
-  instructionsTakenThisTurn <- Fields.defaulted "instructionsTakenThisTurn" Seq.empty (Common.seq AbilityTriggered.codec) TurnRegisters.instructionsTakenThisTurn
-  rollsThisTurn <- Fields.defaulted "rollsThisTurn" Seq.empty (Common.seq PastRoll.codec) TurnRegisters.rollsThisTurn
-  turnResume <- Fields.defaulted "turnResume" TurnResume.Type.AtStepStart TurnResume.codec TurnRegisters.turnResume
-  pure
-    TurnRegisters.MkTurnRegisters
-      { TurnRegisters.activePlayer = activePlayer,
-        TurnRegisters.phase = phase,
-        TurnRegisters.remaining = remaining,
-        TurnRegisters.phasesReversed = phasesReversed,
-        TurnRegisters.stack = stack,
-        TurnRegisters.stackedIn = stackedIn,
-        TurnRegisters.priority = priority,
-        TurnRegisters.passed = passed,
-        TurnRegisters.combat = combat,
-        TurnRegisters.events = events,
-        TurnRegisters.stackCaused = stackCaused,
-        TurnRegisters.scannedThrough = scannedThrough,
-        TurnRegisters.damageScannedThrough = damageScannedThrough,
-        TurnRegisters.turnNumber = turnNumber,
-        TurnRegisters.turnAnchor = turnAnchor,
-        TurnRegisters.extraTurnUnderWay = extraTurnUnderWay,
-        TurnRegisters.asTurnBegan = asTurnBegan,
-        TurnRegisters.endTurnSignal = endTurnSignal,
-        TurnRegisters.drawsThisTurn = drawsThisTurn,
-        TurnRegisters.couldAttackThisTurn = couldAttackThisTurn,
-        TurnRegisters.wouldCreateTokens = wouldCreateTokens,
-        TurnRegisters.activatedThisTurn = activatedThisTurn,
-        TurnRegisters.activationsThisTurn = activationsThisTurn,
-        TurnRegisters.castPermissionsUsedThisTurn = castPermissionsUsedThisTurn,
-        TurnRegisters.rollModifiersUsedThisTurn = rollModifiersUsedThisTurn,
-        TurnRegisters.freeCastsUsedThisTurn = freeCastsUsedThisTurn,
-        TurnRegisters.instructionsTakenThisTurn = instructionsTakenThisTurn,
-        TurnRegisters.rollsThisTurn = rollsThisTurn,
-        TurnRegisters.turnResume = turnResume,
-        -- Loop-local (Parun.Types.LoopTrail).
-        TurnRegisters.loopTrail = LoopTrail.empty
-      }
+codec =
+  Fields.object $
+    ( \activePlayer phase remaining phasesReversed stack stackedIn priority passed combat events stackCaused scannedThrough damageScannedThrough turnNumber turnAnchor extraTurnUnderWay asTurnBegan endTurnSignal drawsThisTurn couldAttackThisTurn wouldCreateTokens activatedThisTurn activationsThisTurn castPermissionsUsedThisTurn rollModifiersUsedThisTurn freeCastsUsedThisTurn instructionsTakenThisTurn rollsThisTurn turnResume ->
+        TurnRegisters.MkTurnRegisters
+          { TurnRegisters.activePlayer = activePlayer,
+            TurnRegisters.phase = phase,
+            TurnRegisters.remaining = remaining,
+            TurnRegisters.phasesReversed = phasesReversed,
+            TurnRegisters.stack = stack,
+            TurnRegisters.stackedIn = stackedIn,
+            TurnRegisters.priority = priority,
+            TurnRegisters.passed = passed,
+            TurnRegisters.combat = combat,
+            TurnRegisters.events = events,
+            TurnRegisters.stackCaused = stackCaused,
+            TurnRegisters.scannedThrough = scannedThrough,
+            TurnRegisters.damageScannedThrough = damageScannedThrough,
+            TurnRegisters.turnNumber = turnNumber,
+            TurnRegisters.turnAnchor = turnAnchor,
+            TurnRegisters.extraTurnUnderWay = extraTurnUnderWay,
+            TurnRegisters.asTurnBegan = asTurnBegan,
+            TurnRegisters.endTurnSignal = endTurnSignal,
+            TurnRegisters.drawsThisTurn = drawsThisTurn,
+            TurnRegisters.couldAttackThisTurn = couldAttackThisTurn,
+            TurnRegisters.wouldCreateTokens = wouldCreateTokens,
+            TurnRegisters.activatedThisTurn = activatedThisTurn,
+            TurnRegisters.activationsThisTurn = activationsThisTurn,
+            TurnRegisters.castPermissionsUsedThisTurn = castPermissionsUsedThisTurn,
+            TurnRegisters.rollModifiersUsedThisTurn = rollModifiersUsedThisTurn,
+            TurnRegisters.freeCastsUsedThisTurn = freeCastsUsedThisTurn,
+            TurnRegisters.instructionsTakenThisTurn = instructionsTakenThisTurn,
+            TurnRegisters.rollsThisTurn = rollsThisTurn,
+            TurnRegisters.turnResume = turnResume,
+            -- Loop-local (Parun.Types.LoopTrail).
+            TurnRegisters.loopTrail = LoopTrail.empty
+          }
+    )
+      <$> Fields.required "activePlayer" PlayerId.codec TurnRegisters.activePlayer
+      <*> Fields.required "phase" Phase.codec TurnRegisters.phase
+      <*> Fields.required "remaining" (Common.seq Phase.codec) TurnRegisters.remaining
+      <*> Fields.defaulted "phasesReversed" False Common.boolean TurnRegisters.phasesReversed
+      <*> Fields.defaulted "stack" [] (Common.list ObjectId.codec) TurnRegisters.stack
+      <*> Fields.defaulted "stackedIn" Map.empty (Common.naturalMap ObjectId.codec EventGroup.codec) TurnRegisters.stackedIn
+      <*> Fields.defaulted "priority" Nothing (Common.maybe PlayerId.codec) TurnRegisters.priority
+      <*> Fields.defaulted "passed" Set.empty (Common.set PlayerId.codec) TurnRegisters.passed
+      <*> Fields.required "combat" Combat.codec TurnRegisters.combat
+      <*> Fields.defaulted "events" Seq.empty (Common.seq LoggedEvent.codec) TurnRegisters.events
+      <*> Fields.defaulted "stackCaused" Set.empty (Common.set EventGroup.codec) TurnRegisters.stackCaused
+      <*> Fields.defaulted "scannedThrough" 0 Common.natural TurnRegisters.scannedThrough
+      <*> Fields.defaulted "damageScannedThrough" 0 Common.natural TurnRegisters.damageScannedThrough
+      <*> Fields.required "turnNumber" Common.natural TurnRegisters.turnNumber
+      <*> Fields.defaulted "turnAnchor" Nothing (Common.maybe PlayerId.codec) TurnRegisters.turnAnchor
+      <*> Fields.defaulted "extraTurnUnderWay" Nothing (Common.maybe Timestamp.codec) TurnRegisters.extraTurnUnderWay
+      <*> Fields.defaulted "asTurnBegan" Nothing (Common.maybe (Common.naturalMap ObjectId.codec LastKnown.codec)) TurnRegisters.asTurnBegan
+      <*> Fields.defaulted "endTurnSignal" EndTurnSignal.Type.Running EndTurnSignal.codec TurnRegisters.endTurnSignal
+      <*> Fields.defaulted "drawsThisTurn" Map.empty (Common.naturalMap PlayerId.codec (Common.seq ObjectId.codec)) TurnRegisters.drawsThisTurn
+      <*> Fields.defaulted "couldAttackThisTurn" Set.empty (Common.set ObjectId.codec) TurnRegisters.couldAttackThisTurn
+      <*> Fields.defaulted "wouldCreateTokens" Set.empty (Common.set PlayerId.codec) TurnRegisters.wouldCreateTokens
+      <*> Fields.defaulted "activatedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.repeats (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec)))) TurnRegisters.activatedThisTurn
+      <*> Fields.defaulted "activationsThisTurn" Seq.empty (Common.seq PastActivation.codec) TurnRegisters.activationsThisTurn
+      <*> Fields.defaulted "castPermissionsUsedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set CastFromZone.codec)) TurnRegisters.castPermissionsUsedThisTurn
+      <*> Fields.defaulted "rollModifiersUsedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set ModifiedRoll.codec)) TurnRegisters.rollModifiersUsedThisTurn
+      <*> Fields.defaulted "freeCastsUsedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set FreeCast.codec)) TurnRegisters.freeCastsUsedThisTurn
+      <*> Fields.defaulted "instructionsTakenThisTurn" Seq.empty (Common.seq AbilityTriggered.codec) TurnRegisters.instructionsTakenThisTurn
+      <*> Fields.defaulted "rollsThisTurn" Seq.empty (Common.seq PastRoll.codec) TurnRegisters.rollsThisTurn
+      <*> Fields.defaulted "turnResume" TurnResume.Type.AtStepStart TurnResume.codec TurnRegisters.turnResume

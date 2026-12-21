@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.FaceDownState where
@@ -14,8 +13,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.FaceDownState as FaceDownState
 
 codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (FaceDownState.FaceDownState ability)
-codec abilityCodec = Fields.object $ do
-  reason <- Fields.required "reason" FaceDownReason.codec FaceDownState.reason
-  listed <- Fields.required "listed" (FaceDownCharacteristics.codec abilityCodec) FaceDownState.listed
-  turnsUpBefore <- Fields.defaulted "turnsUpBefore" Set.empty (Common.set TurnUpEvent.codec) FaceDownState.turnsUpBefore
-  pure FaceDownState.MkFaceDownState {FaceDownState.reason = reason, FaceDownState.listed = listed, FaceDownState.turnsUpBefore = turnsUpBefore}
+codec abilityCodec =
+  Fields.object $
+    FaceDownState.MkFaceDownState
+      <$> Fields.required "reason" FaceDownReason.codec FaceDownState.reason
+      <*> Fields.required "listed" (FaceDownCharacteristics.codec abilityCodec) FaceDownState.listed
+      <*> Fields.defaulted "turnsUpBefore" Set.empty (Common.set TurnUpEvent.codec) FaceDownState.turnsUpBefore

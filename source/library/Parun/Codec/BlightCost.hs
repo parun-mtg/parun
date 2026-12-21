@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BlightCost where
@@ -14,7 +13,8 @@ import qualified Parun.Types.BlightCost as BlightCost
 -- | @plain@ is omitted for the keyword action. The keyword codec is a
 -- PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (BlightCost.BlightCost keyword)
-codec keywordCodec = Fields.object $ do
-  amount <- Fields.required "amount" CostAmount.codec BlightCost.amount
-  plain <- Fields.defaulted "plain" Nothing (Common.maybe (ChosenCounters.codec keywordCodec)) BlightCost.plain
-  pure BlightCost.MkBlightCost {BlightCost.amount = amount, BlightCost.plain = plain}
+codec keywordCodec =
+  Fields.object $
+    BlightCost.MkBlightCost
+      <$> Fields.required "amount" CostAmount.codec BlightCost.amount
+      <*> Fields.defaulted "plain" Nothing (Common.maybe (ChosenCounters.codec keywordCodec)) BlightCost.plain

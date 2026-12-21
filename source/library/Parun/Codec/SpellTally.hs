@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.SpellTally where
@@ -13,7 +12,8 @@ import qualified Parun.Types.WhichTurn as WhichTurn.Type
 -- | A bare object keyed by the record's field names. `turn` is
 -- 'Fields.defaulted', so a card asking about this turn writes only `player`.
 codec :: Codec.Codec SpellTally.SpellTally
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec SpellTally.player
-  turn <- Fields.defaulted "turn" WhichTurn.Type.ThisTurn WhichTurn.codec SpellTally.turn
-  pure SpellTally.MkSpellTally {SpellTally.player = player, SpellTally.turn = turn}
+codec =
+  Fields.object $
+    SpellTally.MkSpellTally
+      <$> Fields.required "player" PlayerRef.codec SpellTally.player
+      <*> Fields.defaulted "turn" WhichTurn.Type.ThisTurn WhichTurn.codec SpellTally.turn

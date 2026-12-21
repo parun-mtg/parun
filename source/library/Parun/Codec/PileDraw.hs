@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PileDraw where
@@ -10,11 +9,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.PileDraw as PileDraw
 
 codec :: Codec.Codec PileDraw.PileDraw
-codec = Fields.object $ do
-  pile <- Fields.required "pile" Pile.codec PileDraw.pile
-  ordinal <- Fields.required "ordinal" Common.natural PileDraw.ordinal
-  pure
+codec =
+  Fields.object $
     PileDraw.MkPileDraw
-      { PileDraw.pile = pile,
-        PileDraw.ordinal = ordinal
-      }
+      <$> Fields.required "pile" Pile.codec PileDraw.pile
+      <*> Fields.required "ordinal" Common.natural PileDraw.ordinal

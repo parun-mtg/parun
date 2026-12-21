@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttackersAre where
@@ -11,6 +10,7 @@ import qualified Parun.Types.AttackersAre as AttackersAre
 
 -- | Keyed by attacker, as Parun.Codec.Move's blocks are: @{"$bear": "$bob"}@.
 codec :: Codec.Codec AttackersAre.AttackersAre
-codec = Fields.object $ do
-  attackers <- Fields.required "attackers" (Common.textMap Reference.toText Reference.fromText Reference.codec) AttackersAre.attackers
-  pure AttackersAre.MkAttackersAre {AttackersAre.attackers = attackers}
+codec =
+  Fields.object $
+    AttackersAre.MkAttackersAre
+      <$> Fields.required "attackers" (Common.textMap Reference.toText Reference.fromText Reference.codec) AttackersAre.attackers

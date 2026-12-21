@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CantBeBlockedBy where
@@ -27,19 +26,12 @@ import qualified Parun.Types.PairwiseFrame as PairwiseFrame.Type
 -- Lambholt's. "name" and "amount" default to Nothing, Parun.Codec.AffectedUnless's
 -- reason.
 codec :: Codec.Codec CantBeBlockedBy.CantBeBlockedBy
-codec = Fields.object $ do
-  affected <- Fields.required "affected" Affected.codec CantBeBlockedBy.affected
-  blockers <- Fields.required "blockers" (Filter.codec Keyword.codec) CantBeBlockedBy.blockers
-  frame <- Fields.defaulted "frame" PairwiseFrame.Type.Counterpart PairwiseFrame.codec CantBeBlockedBy.frame
-  unless <- Fields.defaulted "unless" Nothing (Common.maybe Condition.codec) CantBeBlockedBy.unless
-  name <- Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) CantBeBlockedBy.name
-  amount <- Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) CantBeBlockedBy.amount
-  pure
+codec =
+  Fields.object $
     CantBeBlockedBy.MkCantBeBlockedBy
-      { CantBeBlockedBy.affected = affected,
-        CantBeBlockedBy.blockers = blockers,
-        CantBeBlockedBy.frame = frame,
-        CantBeBlockedBy.unless = unless,
-        CantBeBlockedBy.name = name,
-        CantBeBlockedBy.amount = amount
-      }
+      <$> Fields.required "affected" Affected.codec CantBeBlockedBy.affected
+      <*> Fields.required "blockers" (Filter.codec Keyword.codec) CantBeBlockedBy.blockers
+      <*> Fields.defaulted "frame" PairwiseFrame.Type.Counterpart PairwiseFrame.codec CantBeBlockedBy.frame
+      <*> Fields.defaulted "unless" Nothing (Common.maybe Condition.codec) CantBeBlockedBy.unless
+      <*> Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) CantBeBlockedBy.name
+      <*> Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) CantBeBlockedBy.amount

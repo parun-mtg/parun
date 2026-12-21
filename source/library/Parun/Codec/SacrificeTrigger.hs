@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.SacrificeTrigger where
@@ -27,19 +26,21 @@ import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 -- refused, and Parun.Codec.SacrificeTriggerSpec's "rejects whileCasting on
 -- another player's sacrifice" proves the refusal.
 codec :: Codec.Codec SacrificeTrigger.SacrificeTrigger
-codec = Fields.objectWith castByYou $ do
-  player <- Fields.required "player" PlayerRelation.codec (PlayerActsOn.player . SacrificeTrigger.acts)
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) (PlayerActsOn.filter . SacrificeTrigger.acts)
-  batching <- Fields.defaulted "batching" BatchingType.EachOccurrence Batching.codec SacrificeTrigger.batching
-  cause <- Fields.optional "cause" SacrificeCause.codec SacrificeTrigger.cause
-  whileCasting <- Fields.optional "whileCasting" (KeywordDesignator.codec Keyword.codec) SacrificeTrigger.whileCasting
-  pure
-    SacrificeTrigger.MkSacrificeTrigger
-      { SacrificeTrigger.acts = PlayerActsOn.MkPlayerActsOn {PlayerActsOn.player = player, PlayerActsOn.filter = filter_},
-        SacrificeTrigger.batching = batching,
-        SacrificeTrigger.cause = cause,
-        SacrificeTrigger.whileCasting = whileCasting
-      }
+codec =
+  Fields.objectWith castByYou $
+    ( \player filter_ batching cause whileCasting ->
+        SacrificeTrigger.MkSacrificeTrigger
+          { SacrificeTrigger.acts = PlayerActsOn.MkPlayerActsOn {PlayerActsOn.player = player, PlayerActsOn.filter = filter_},
+            SacrificeTrigger.batching = batching,
+            SacrificeTrigger.cause = cause,
+            SacrificeTrigger.whileCasting = whileCasting
+          }
+    )
+      <$> Fields.required "player" PlayerRelation.codec (PlayerActsOn.player . SacrificeTrigger.acts)
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) (PlayerActsOn.filter . SacrificeTrigger.acts)
+      <*> Fields.defaulted "batching" BatchingType.EachOccurrence Batching.codec SacrificeTrigger.batching
+      <*> Fields.optional "cause" SacrificeCause.codec SacrificeTrigger.cause
+      <*> Fields.optional "whileCasting" (KeywordDesignator.codec Keyword.codec) SacrificeTrigger.whileCasting
 
 castByYou :: SacrificeTrigger.SacrificeTrigger -> Either Text.Text SacrificeTrigger.SacrificeTrigger
 castByYou t

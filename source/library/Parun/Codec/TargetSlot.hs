@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TargetSlot where
@@ -45,34 +44,21 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 -- as the spell is cast, the selection key: only a slot randomness fills, and
 -- the illegal key: only a slot CR 608.2b's removal ignores.
 codec :: Codec.Codec TargetSlot.TargetSlot
-codec = Fields.object $ do
-  pool <- Fields.required "pool" Pool.codec TargetSlot.pool
-  filter_ <- Fields.defaulted "filter" Nothing (Common.maybe (Filter.codec Keyword.codec)) TargetSlot.filter
-  count <- Fields.defaulted "count" (SlotCount.Printed TargetCount.one) SlotCount.codec TargetSlot.count
-  amount <- Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) TargetSlot.amount
-  chooser <- Fields.defaulted "chooser" Nothing (Common.maybe SlotChooser.codec) TargetSlot.chooser
-  perPlayer <- Fields.defaulted "perPlayer" Nothing (Common.maybe PlayerSlot.codec) TargetSlot.perPlayer
-  divided <- Fields.defaulted "divided" Nothing (Common.maybe Quantity.codec) TargetSlot.divided
-  together <- Fields.defaulted "together" Nothing (Common.maybe Together.codec) TargetSlot.together
-  total <- Fields.defaulted "total" Nothing (Common.maybe TotalCap.codec) TargetSlot.total
-  asCast <- Fields.defaulted "asCast" Nothing (Common.maybe (Filter.codec Keyword.codec)) TargetSlot.asCast
-  selection <- Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec TargetSlot.selection
-  illegal <- Fields.defaulted "illegal" IllegalTarget.Type.Removes IllegalTarget.codec TargetSlot.illegal
-  pure
+codec =
+  Fields.object $
     TargetSlot.MkTargetSlot
-      { TargetSlot.pool = pool,
-        TargetSlot.filter = filter_,
-        TargetSlot.count = count,
-        TargetSlot.amount = amount,
-        TargetSlot.chooser = chooser,
-        TargetSlot.perPlayer = perPlayer,
-        TargetSlot.divided = divided,
-        TargetSlot.together = together,
-        TargetSlot.total = total,
-        TargetSlot.asCast = asCast,
-        TargetSlot.selection = selection,
-        TargetSlot.illegal = illegal
-      }
+      <$> Fields.required "pool" Pool.codec TargetSlot.pool
+      <*> Fields.defaulted "filter" Nothing (Common.maybe (Filter.codec Keyword.codec)) TargetSlot.filter
+      <*> Fields.defaulted "count" (SlotCount.Printed TargetCount.one) SlotCount.codec TargetSlot.count
+      <*> Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) TargetSlot.amount
+      <*> Fields.defaulted "chooser" Nothing (Common.maybe SlotChooser.codec) TargetSlot.chooser
+      <*> Fields.defaulted "perPlayer" Nothing (Common.maybe PlayerSlot.codec) TargetSlot.perPlayer
+      <*> Fields.defaulted "divided" Nothing (Common.maybe Quantity.codec) TargetSlot.divided
+      <*> Fields.defaulted "together" Nothing (Common.maybe Together.codec) TargetSlot.together
+      <*> Fields.defaulted "total" Nothing (Common.maybe TotalCap.codec) TargetSlot.total
+      <*> Fields.defaulted "asCast" Nothing (Common.maybe (Filter.codec Keyword.codec)) TargetSlot.asCast
+      <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec TargetSlot.selection
+      <*> Fields.defaulted "illegal" IllegalTarget.Type.Removes IllegalTarget.codec TargetSlot.illegal
 
 -- | A slot-keyed map as a JSON object keyed by the slot name (#1303).
 codecMap :: Codec.Codec (Map.Map SlotName.SlotName TargetSlot.TargetSlot)

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Search where
@@ -43,86 +42,64 @@ import qualified Parun.Types.Zone as Zone.Type
 -- Parun.Codec.SearchSpec's "rejects a random find beside", "rejects a total
 -- beside" and "rejects a depth beside" cases prove it.
 codec :: Codec.Codec Search.Search
-codec = Fields.objectWith (randomFindIsPrinted Monad.>=> totalIsPrinted Monad.>=> depthIsPrinted) $ do
-  searcher <- Fields.required "searcher" PlayerRef.codec Search.searcher
-  owner <- Fields.required "owner" PlayerRef.codec Search.owner
-  -- Defaulted rather than required, for upTo's reason: an absent key is a card
-  -- that names no zone, which every card file already written means as a
-  -- library.
-  zones <- Fields.defaulted "zones" (Set.singleton Zone.Type.Library) (Common.set Zone.codec) Search.zones
-  -- Defaulted: an absent key is a search that does not reach outside the game,
-  -- which is every card file already written.
-  outsideTheGame <- Fields.defaulted "outsideTheGame" False Common.boolean Search.outsideTheGame
-  -- Defaulted: an absent key is a card whose places are joined by "and", or
-  -- that names only one.
-  andOr <- Fields.defaulted "andOr" False Common.boolean Search.andOr
-  -- Required but nullable, rather than defaulted-absent: a null is a card
-  -- printing "all" or, beside upTo, "any number of", and an absent key is a
-  -- card file that forgot the count. Defaulting would read the second as the
-  -- first.
-  quantity <- Fields.required "quantity" (Common.maybe Quantity.codec) Search.quantity
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) Search.filter
-  -- Defaulted: an absent key is an instruction of one description, which is
-  -- nearly every card file.
-  descriptions <- Fields.defaulted "descriptions" Seq.empty (Common.seq (Filter.codec Keyword.codec)) Search.descriptions
-  -- Defaulted rather than required: an absent key is a card that does not print
-  -- "up to", which is the ordinary case, and the reading every card file already
-  -- written gets.
-  upTo <- Fields.defaulted "upTo" False Common.boolean Search.upTo
-  destination <- Fields.required "destination" SearchDestination.codec Search.destination
-  -- Defaulted: an absent key is a search whose find enters with no counters.
-  counters <- Fields.defaulted "counters" Map.empty (Common.keyedList WithCounters.counter) Search.counters
-  -- Defaulted: an absent key is a find entering under its searcher.
-  under <- Fields.defaulted "under" Nothing (Common.maybe EntryController.codec) Search.under
-  -- Defaulted rather than required: an absent key is a card whose "it" is its own
-  -- source, which is every card file already written and the reading CR 113.7
-  -- gives a search that names no slot.
-  subject <- Fields.defaulted "subject" Nothing (Common.maybe SlotName.codec) Search.subject
-  -- Defaulted: an absent key is a search whose finds no later clause names.
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Search.slot
-  -- Defaulted: an absent key is a search that counts nothing by the hand.
-  handSlot <- Fields.defaulted "handSlot" Nothing (Common.maybe SlotName.codec) Search.handSlot
-  -- Defaulted: an absent key is a search no later clause asks the library of.
-  librarySlot <- Fields.defaulted "librarySlot" Nothing (Common.maybe SlotName.codec) Search.librarySlot
-  -- Defaulted: an absent key is a search that prints no "with different ...",
-  -- which is most card files.
-  differentIn <- Fields.defaulted "differentIn" Set.empty (Common.set DifferentIn.codec) Search.differentIn
-  -- Defaulted: an absent key is a search that does not print "exactly",
-  -- which is nearly every card file.
-  exactly <- Fields.defaulted "exactly" False Common.boolean Search.exactly
-  -- Defaulted: an absent key is a search of the whole library, which is
-  -- nearly every card file.
-  portion <- Fields.defaulted "portion" Nothing (Common.maybe SearchPortion.codec) Search.portion
-  -- Defaulted: an absent key is a search whose searcher chooses the find,
-  -- which is every card file but one.
-  selection <- Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec Search.selection
-  -- Defaulted: an absent key is a search that caps no total, which is every
-  -- card file but one.
-  total <- Fields.defaulted "total" Nothing (Common.maybe TotalCap.codec) Search.total
-  pure
+codec =
+  Fields.objectWith (randomFindIsPrinted Monad.>=> totalIsPrinted Monad.>=> depthIsPrinted) $
     Search.MkSearch
-      { Search.searcher = searcher,
-        Search.owner = owner,
-        Search.zones = zones,
-        Search.outsideTheGame = outsideTheGame,
-        Search.quantity = quantity,
-        Search.filter = filter_,
-        Search.descriptions = descriptions,
-        Search.upTo = upTo,
-        Search.destination = destination,
-        Search.counters = counters,
-        Search.under = under,
-        Search.subject = subject,
-        Search.slot = slot,
-        Search.handSlot = handSlot,
-        Search.librarySlot = librarySlot,
-        Search.differentIn = differentIn,
-        Search.exactly = exactly,
-        Search.andOr = andOr,
-        Search.portion = portion,
-        Search.selection = selection,
-        Search.total = total
-      }
+      <$> Fields.required "searcher" PlayerRef.codec Search.searcher
+      <*> Fields.required "owner" PlayerRef.codec Search.owner
+      -- Defaulted rather than required, for upTo's reason: an absent key is a card
+      -- that names no zone, which every card file already written means as a
+      -- library.
+      <*> Fields.defaulted "zones" (Set.singleton Zone.Type.Library) (Common.set Zone.codec) Search.zones
+      -- Defaulted: an absent key is a search that does not reach outside the game,
+      -- which is every card file already written.
+      <*> Fields.defaulted "outsideTheGame" False Common.boolean Search.outsideTheGame
+      -- Required but nullable, rather than defaulted-absent: a null is a card
+      -- printing "all" or, beside upTo, "any number of", and an absent key is a
+      -- card file that forgot the count. Defaulting would read the second as the
+      -- first.
+      <*> Fields.required "quantity" (Common.maybe Quantity.codec) Search.quantity
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) Search.filter
+      -- Defaulted: an absent key is an instruction of one description, which is
+      -- nearly every card file.
+      <*> Fields.defaulted "descriptions" Seq.empty (Common.seq (Filter.codec Keyword.codec)) Search.descriptions
+      -- Defaulted rather than required: an absent key is a card that does not print
+      -- "up to", which is the ordinary case, and the reading every card file already
+      -- written gets.
+      <*> Fields.defaulted "upTo" False Common.boolean Search.upTo
+      <*> Fields.required "destination" SearchDestination.codec Search.destination
+      -- Defaulted: an absent key is a search whose find enters with no counters.
+      <*> Fields.defaulted "counters" Map.empty (Common.keyedList WithCounters.counter) Search.counters
+      -- Defaulted: an absent key is a find entering under its searcher.
+      <*> Fields.defaulted "under" Nothing (Common.maybe EntryController.codec) Search.under
+      -- Defaulted rather than required: an absent key is a card whose "it" is its own
+      -- source, which is every card file already written and the reading CR 113.7
+      -- gives a search that names no slot.
+      <*> Fields.defaulted "subject" Nothing (Common.maybe SlotName.codec) Search.subject
+      -- Defaulted: an absent key is a search whose finds no later clause names.
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Search.slot
+      -- Defaulted: an absent key is a search that counts nothing by the hand.
+      <*> Fields.defaulted "handSlot" Nothing (Common.maybe SlotName.codec) Search.handSlot
+      -- Defaulted: an absent key is a search no later clause asks the library of.
+      <*> Fields.defaulted "librarySlot" Nothing (Common.maybe SlotName.codec) Search.librarySlot
+      -- Defaulted: an absent key is a search that prints no "with different ...",
+      -- which is most card files.
+      <*> Fields.defaulted "differentIn" Set.empty (Common.set DifferentIn.codec) Search.differentIn
+      -- Defaulted: an absent key is a search that does not print "exactly",
+      -- which is nearly every card file.
+      <*> Fields.defaulted "exactly" False Common.boolean Search.exactly
+      -- Defaulted: an absent key is a card whose places are joined by "and", or
+      -- that names only one.
+      <*> Fields.defaulted "andOr" False Common.boolean Search.andOr
+      -- Defaulted: an absent key is a search of the whole library, which is
+      -- nearly every card file.
+      <*> Fields.defaulted "portion" Nothing (Common.maybe SearchPortion.codec) Search.portion
+      -- Defaulted: an absent key is a search whose searcher chooses the find,
+      -- which is every card file but one.
+      <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec Search.selection
+      -- Defaulted: an absent key is a search that caps no total, which is every
+      -- card file but one.
+      <*> Fields.defaulted "total" Nothing (Common.maybe TotalCap.codec) Search.total
 
 randomFindIsPrinted :: Search.Search -> Either Text.Text Search.Search
 randomFindIsPrinted search

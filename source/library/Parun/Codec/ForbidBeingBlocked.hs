@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ForbidBeingBlocked where
@@ -14,13 +13,9 @@ import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 -- shape. The tag that picks it is written by Parun.Codec.Effect's
 -- ForbidBeingBlocked arm.
 codec :: Codec.Codec ForbidBeingBlocked.ForbidBeingBlocked
-codec = Fields.object $ do
-  duration <- Fields.required "duration" Duration.codec ForbidBeingBlocked.duration
-  affected <- Fields.required "affected" (Filter.codec Keyword.codec) ForbidBeingBlocked.affected
-  blockers <- Fields.required "blockers" (Filter.codec Keyword.codec) ForbidBeingBlocked.blockers
-  pure
+codec =
+  Fields.object $
     ForbidBeingBlocked.MkForbidBeingBlocked
-      { ForbidBeingBlocked.duration = duration,
-        ForbidBeingBlocked.affected = affected,
-        ForbidBeingBlocked.blockers = blockers
-      }
+      <$> Fields.required "duration" Duration.codec ForbidBeingBlocked.duration
+      <*> Fields.required "affected" (Filter.codec Keyword.codec) ForbidBeingBlocked.affected
+      <*> Fields.required "blockers" (Filter.codec Keyword.codec) ForbidBeingBlocked.blockers

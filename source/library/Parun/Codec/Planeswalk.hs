@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Planeswalk where
@@ -15,7 +14,8 @@ import qualified Parun.Types.PlaneswalkAway as PlaneswalkAway.Type
 -- default: the top card, walking away from every face-up card. The tag that
 -- picks it is written by Parun.Codec.Effect's Planeswalk arm.
 codec :: Codec.Codec Planeswalk.Planeswalk
-codec = Fields.object $ do
-  to <- Fields.defaulted "to" Nothing (Common.maybe ObjectRef.codec) Planeswalk.to
-  away <- Fields.defaulted "away" PlaneswalkAway.Type.FromEveryCard PlaneswalkAway.codec Planeswalk.away
-  pure Planeswalk.MkPlaneswalk {Planeswalk.to = to, Planeswalk.away = away}
+codec =
+  Fields.object $
+    Planeswalk.MkPlaneswalk
+      <$> Fields.defaulted "to" Nothing (Common.maybe ObjectRef.codec) Planeswalk.to
+      <*> Fields.defaulted "away" PlaneswalkAway.Type.FromEveryCard PlaneswalkAway.codec Planeswalk.away

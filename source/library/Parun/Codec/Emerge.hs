@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Emerge where
@@ -14,7 +13,8 @@ import qualified Parun.Types.Emerge as Emerge
 -- | A bare object keyed by the record's field names, Parun.Codec.Equip's shape.
 -- The keyword codec is a PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Emerge.Emerge keyword)
-codec keywordCodec = Fields.object $ do
-  cost <- Fields.required "cost" (Cost.codec keywordCodec) Emerge.cost
-  quality <- Fields.required "quality" (Common.maybe (Filter.codec keywordCodec)) Emerge.quality
-  pure Emerge.MkEmerge {Emerge.cost = cost, Emerge.quality = quality}
+codec keywordCodec =
+  Fields.object $
+    Emerge.MkEmerge
+      <$> Fields.required "cost" (Cost.codec keywordCodec) Emerge.cost
+      <*> Fields.required "quality" (Common.maybe (Filter.codec keywordCodec)) Emerge.quality

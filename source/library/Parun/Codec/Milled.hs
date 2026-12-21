@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Milled where
@@ -13,11 +12,8 @@ import qualified Parun.Types.Milled as Milled
 -- | A bare object keyed by the record's field names. Runtime-only: GameEvent
 -- serialises transcripts, never card data.
 codec :: Codec.Codec Milled.Milled
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec Milled.player
-  cards <- Fields.required "cards" (Common.seq ObjectId.codec) Milled.cards
-  pure
+codec =
+  Fields.object $
     Milled.MkMilled
-      { Milled.player = player,
-        Milled.cards = cards
-      }
+      <$> Fields.required "player" PlayerId.codec Milled.player
+      <*> Fields.required "cards" (Common.seq ObjectId.codec) Milled.cards

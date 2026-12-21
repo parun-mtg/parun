@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BindPlayers where
@@ -10,11 +9,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.BindPlayers as BindPlayers
 
 codec :: Codec.Codec BindPlayers.BindPlayers
-codec = Fields.object $ do
-  players <- Fields.required "players" PlayerRef.codec BindPlayers.players
-  slot <- Fields.required "slot" SlotName.codec BindPlayers.slot
-  pure
+codec =
+  Fields.object $
     BindPlayers.MkBindPlayers
-      { BindPlayers.players = players,
-        BindPlayers.slot = slot
-      }
+      <$> Fields.required "players" PlayerRef.codec BindPlayers.players
+      <*> Fields.required "slot" SlotName.codec BindPlayers.slot

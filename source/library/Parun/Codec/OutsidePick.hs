@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.OutsidePick where
@@ -11,7 +10,8 @@ import qualified Parun.Types.OutsidePick as OutsidePick
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec OutsidePick.OutsidePick
-codec = Fields.object $ do
-  chooser <- Fields.required "chooser" PlayerRelation.codec OutsidePick.chooser
-  count <- Fields.required "count" Common.natural OutsidePick.count
-  pure OutsidePick.MkOutsidePick {OutsidePick.chooser = chooser, OutsidePick.count = count}
+codec =
+  Fields.object $
+    OutsidePick.MkOutsidePick
+      <$> Fields.required "chooser" PlayerRelation.codec OutsidePick.chooser
+      <*> Fields.required "count" Common.natural OutsidePick.count

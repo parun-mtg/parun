@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttackerTrigger where
@@ -21,17 +20,11 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequencyType
 -- | A bare object keyed by the record's field names. Every key has a default,
 -- so the source's own "whenever this creature attacks" writes none.
 codec :: Codec.Codec AttackerTrigger.AttackerTrigger
-codec = Fields.object $ do
-  creature <- Fields.defaulted "creature" FilterType.IsSource (Filter.codec Keyword.codec) AttackerTrigger.creature
-  target <- Fields.defaulted "target" AttackerTargetType.AnyTarget AttackerTarget.codec AttackerTrigger.target
-  company <- Fields.defaulted "company" AttackCompanyType.AnyCompany AttackCompany.codec AttackerTrigger.company
-  frequency <- Fields.defaulted "frequency" TriggerFrequencyType.EveryTime TriggerFrequency.codec AttackerTrigger.frequency
-  while_ <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) AttackerTrigger.while
-  pure
+codec =
+  Fields.object $
     AttackerTrigger.MkAttackerTrigger
-      { AttackerTrigger.creature = creature,
-        AttackerTrigger.target = target,
-        AttackerTrigger.company = company,
-        AttackerTrigger.frequency = frequency,
-        AttackerTrigger.while = while_
-      }
+      <$> Fields.defaulted "creature" FilterType.IsSource (Filter.codec Keyword.codec) AttackerTrigger.creature
+      <*> Fields.defaulted "target" AttackerTargetType.AnyTarget AttackerTarget.codec AttackerTrigger.target
+      <*> Fields.defaulted "company" AttackCompanyType.AnyCompany AttackCompany.codec AttackerTrigger.company
+      <*> Fields.defaulted "frequency" TriggerFrequencyType.EveryTime TriggerFrequency.codec AttackerTrigger.frequency
+      <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) AttackerTrigger.while

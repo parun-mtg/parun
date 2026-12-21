@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LeftTheGame where
@@ -14,9 +13,10 @@ import qualified Parun.Types.LeftTheGame as LeftTheGame
 -- | A bare object keyed by the record's field names, as
 -- Parun.Codec.PlayerActsOn is. Every key is required.
 codec :: Codec.Codec LeftTheGame.LeftTheGame
-codec = Fields.object $ do
-  object <- Fields.required "object" ObjectId.codec LeftTheGame.object
-  from <- Fields.required "from" Zone.codec LeftTheGame.from
-  cause <- Fields.required "cause" GameExit.codec LeftTheGame.cause
-  revealed <- Fields.required "revealed" Common.boolean LeftTheGame.revealed
-  pure LeftTheGame.MkLeftTheGame {LeftTheGame.object = object, LeftTheGame.from = from, LeftTheGame.cause = cause, LeftTheGame.revealed = revealed}
+codec =
+  Fields.object $
+    LeftTheGame.MkLeftTheGame
+      <$> Fields.required "object" ObjectId.codec LeftTheGame.object
+      <*> Fields.required "from" Zone.codec LeftTheGame.from
+      <*> Fields.required "cause" GameExit.codec LeftTheGame.cause
+      <*> Fields.required "revealed" Common.boolean LeftTheGame.revealed

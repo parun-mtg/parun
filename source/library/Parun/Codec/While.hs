@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.While where
@@ -16,9 +15,10 @@ import qualified Parun.Types.WhileLimit as WhileLimit
 -- | A bare object keyed by the record's field names, replacing the two-element
 -- array this payload used to be.
 codec :: Codec.Codec While.While
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec While.player
-  condition <- Fields.required "condition" Condition.codec While.condition
-  unbegun <- Fields.defaulted "unbegun" Nothing (Common.maybe ObjectId.codec) While.unbegun
-  limit <- Fields.defaulted "limit" WhileLimit.Unlimited WhileLimit.codec While.limit
-  pure While.MkWhile {While.player = player, While.condition = condition, While.unbegun = unbegun, While.limit = limit}
+codec =
+  Fields.object $
+    While.MkWhile
+      <$> Fields.required "player" PlayerId.codec While.player
+      <*> Fields.required "condition" Condition.codec While.condition
+      <*> Fields.defaulted "unbegun" Nothing (Common.maybe ObjectId.codec) While.unbegun
+      <*> Fields.defaulted "limit" WhileLimit.Unlimited WhileLimit.codec While.limit

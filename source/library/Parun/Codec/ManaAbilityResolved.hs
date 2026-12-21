@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ManaAbilityResolved where
@@ -13,7 +12,8 @@ import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 -- Parun.Codec.ManaAdded's reason: a log entry whose one producer
 -- (Parun.Engine.Cost.tapForManaWith) always knows both.
 codec :: Codec.Codec ManaAbilityResolved.ManaAbilityResolved
-codec = Fields.object $ do
-  permanent <- Fields.required "permanent" ObjectId.codec ManaAbilityResolved.permanent
-  amount <- Fields.required "amount" Common.natural ManaAbilityResolved.amount
-  pure ManaAbilityResolved.MkManaAbilityResolved {ManaAbilityResolved.permanent = permanent, ManaAbilityResolved.amount = amount}
+codec =
+  Fields.object $
+    ManaAbilityResolved.MkManaAbilityResolved
+      <$> Fields.required "permanent" ObjectId.codec ManaAbilityResolved.permanent
+      <*> Fields.required "amount" Common.natural ManaAbilityResolved.amount

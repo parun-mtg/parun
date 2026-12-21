@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.SkipPhase where
@@ -18,17 +17,11 @@ import qualified Parun.Types.Uses as Uses.Type
 -- written by Parun.Codec.Effect's SkipPhase arm. `uses` and `duration` default
 -- to CR 614.10a's "next" occurrence, whenever it comes, and `count` to one.
 codec :: Codec.Codec SkipPhase.SkipPhase
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec SkipPhase.player
-  selector <- Fields.required "selector" SkipWindow.codec SkipPhase.selector
-  uses <- Fields.defaulted "uses" Uses.Type.Once Uses.codec SkipPhase.uses
-  duration <- Fields.defaulted "duration" Duration.Type.Indefinite Duration.codec SkipPhase.duration
-  count <- Fields.defaulted "count" SkipPhase.defaultCount Quantity.codec SkipPhase.count
-  pure
+codec =
+  Fields.object $
     SkipPhase.MkSkipPhase
-      { SkipPhase.player = player,
-        SkipPhase.selector = selector,
-        SkipPhase.uses = uses,
-        SkipPhase.duration = duration,
-        SkipPhase.count = count
-      }
+      <$> Fields.required "player" PlayerRef.codec SkipPhase.player
+      <*> Fields.required "selector" SkipWindow.codec SkipPhase.selector
+      <*> Fields.defaulted "uses" Uses.Type.Once Uses.codec SkipPhase.uses
+      <*> Fields.defaulted "duration" Duration.Type.Indefinite Duration.codec SkipPhase.duration
+      <*> Fields.defaulted "count" SkipPhase.defaultCount Quantity.codec SkipPhase.count

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AfterTurn where
@@ -12,7 +11,8 @@ import qualified Parun.Types.AfterTurn as AfterTurn
 -- | A bare object keyed by the record's field names, like Parun.Codec.While
 -- beside it.
 codec :: Codec.Codec AfterTurn.AfterTurn
-codec = Fields.object $ do
-  player <- Fields.optional "player" PlayerId.codec AfterTurn.player
-  turn <- Fields.required "turn" Common.natural AfterTurn.turn
-  pure AfterTurn.MkAfterTurn {AfterTurn.player = player, AfterTurn.turn = turn}
+codec =
+  Fields.object $
+    AfterTurn.MkAfterTurn
+      <$> Fields.optional "player" PlayerId.codec AfterTurn.player
+      <*> Fields.required "turn" Common.natural AfterTurn.turn

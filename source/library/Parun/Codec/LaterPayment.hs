@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LaterPayment where
@@ -13,13 +12,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.LaterPayment as LaterPayment
 
 codec :: (Typeable.Typeable effect) => Codec.Codec effect -> Codec.Codec (LaterPayment.LaterPayment effect)
-codec effect = Fields.object $ do
-  duration <- Fields.required "duration" Duration.codec LaterPayment.duration
-  cost <- Fields.required "cost" (Cost.codec Keyword.codec) LaterPayment.cost
-  effects <- Fields.required "effects" (Common.seq effect) LaterPayment.effects
-  pure
+codec effect =
+  Fields.object $
     LaterPayment.MkLaterPayment
-      { LaterPayment.duration = duration,
-        LaterPayment.cost = cost,
-        LaterPayment.effects = effects
-      }
+      <$> Fields.required "duration" Duration.codec LaterPayment.duration
+      <*> Fields.required "cost" (Cost.codec Keyword.codec) LaterPayment.cost
+      <*> Fields.required "effects" (Common.seq effect) LaterPayment.effects

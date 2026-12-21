@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CountersPlaced where
@@ -16,19 +15,12 @@ import qualified Parun.Types.CountersPlaced as CountersPlaced
 -- | A bare object keyed by the record's field names. Runtime-only: GameEvent
 -- serialises transcripts, never card data.
 codec :: Codec.Codec CountersPlaced.CountersPlaced
-codec = Fields.object $ do
-  putter <- Fields.required "putter" PlayerId.codec CountersPlaced.putter
-  object <- Fields.required "object" ObjectId.codec CountersPlaced.object
-  kind <- Fields.required "kind" (CounterKind.codec Keyword.codec) CountersPlaced.kind
-  before <- Fields.required "before" Common.natural CountersPlaced.before
-  after <- Fields.required "after" Common.natural CountersPlaced.after
-  snapshot <- Fields.required "snapshot" ObjectSnapshot.codec CountersPlaced.snapshot
-  pure
+codec =
+  Fields.object $
     CountersPlaced.MkCountersPlaced
-      { CountersPlaced.putter = putter,
-        CountersPlaced.object = object,
-        CountersPlaced.kind = kind,
-        CountersPlaced.before = before,
-        CountersPlaced.after = after,
-        CountersPlaced.snapshot = snapshot
-      }
+      <$> Fields.required "putter" PlayerId.codec CountersPlaced.putter
+      <*> Fields.required "object" ObjectId.codec CountersPlaced.object
+      <*> Fields.required "kind" (CounterKind.codec Keyword.codec) CountersPlaced.kind
+      <*> Fields.required "before" Common.natural CountersPlaced.before
+      <*> Fields.required "after" Common.natural CountersPlaced.after
+      <*> Fields.required "snapshot" ObjectSnapshot.codec CountersPlaced.snapshot

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LifeGainR where
@@ -12,13 +11,9 @@ import qualified Parun.Types.LifeGainCause as LifeGainCause
 import qualified Parun.Types.LifeGainR as LifeGainR
 
 codec :: Codec.Codec LifeGainR.LifeGainR
-codec = Fields.object $ do
-  whose <- Fields.required "whose" ControllerRelation.codec LifeGainR.whose
-  whichCause <- Fields.defaulted "whichCause" LifeGainCause.AnyCause LifeGainCause.codec LifeGainR.whichCause
-  rewrite <- Fields.required "rewrite" LifeGainRewrite.codec LifeGainR.rewrite
-  pure
+codec =
+  Fields.object $
     LifeGainR.MkLifeGainR
-      { LifeGainR.whose = whose,
-        LifeGainR.whichCause = whichCause,
-        LifeGainR.rewrite = rewrite
-      }
+      <$> Fields.required "whose" ControllerRelation.codec LifeGainR.whose
+      <*> Fields.defaulted "whichCause" LifeGainCause.AnyCause LifeGainCause.codec LifeGainR.whichCause
+      <*> Fields.required "rewrite" LifeGainRewrite.codec LifeGainR.rewrite

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DelayedTrigger where
@@ -25,38 +24,26 @@ import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 -- | The wire format is unchanged by the conversion to a bundle; what it adds is
 -- the schema.
 codec :: Codec.Codec DelayedTrigger.DelayedTrigger
-codec = Fields.object $ do
-  ability <- Fields.required "ability" (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec)) DelayedTrigger.ability
-  source <- Fields.required "source" ObjectId.codec DelayedTrigger.source
-  controller <- Fields.required "controller" PlayerId.codec DelayedTrigger.controller
-  bindings <- Fields.defaulted "bindings" Map.empty Binding.codecMap DelayedTrigger.bindings
-  choices <- Fields.required "choices" SourceChoices.codec DelayedTrigger.choices
-  -- CR 113.7a: absent for an ability that can arm no other by name.
-  delayed <- Fields.defaulted "delayed" Map.empty (TriggeredAbility.codecDelayed Card.codec (GrantedAbility.codec Card.codec)) DelayedTrigger.delayed
-  -- CR 603.7a: TurnWindow.AnyTurn for an ability armed with no onset gate.
-  -- Always present, unlike the expiry below, because "no restriction" is one of
-  -- the windows rather than the absence of one.
-  window <- Fields.required "window" TurnWindow.codec DelayedTrigger.window
-  -- CR 603.7b: absent for an ability with no stated duration.
-  expiry <- Fields.defaulted "expiry" Nothing (Common.maybe Expiry.codec) DelayedTrigger.expiry
-  -- CR 603.7a: always present, an entry having been created at some moment.
-  createdAt <- Fields.required "createdAt" Timestamp.codec DelayedTrigger.createdAt
-  -- CR 603.12: always present, an entry having been created between two
-  -- event groups.
-  armedIn <- Fields.required "armedIn" EventGroup.codec DelayedTrigger.armedIn
-  -- Absent for an ordinary delayed trigger.
-  kind <- Fields.defaulted "kind" DelayedKind.Ordinary DelayedKind.codec DelayedTrigger.kind
-  pure
+codec =
+  Fields.object $
     DelayedTrigger.MkDelayedTrigger
-      { DelayedTrigger.ability = ability,
-        DelayedTrigger.source = source,
-        DelayedTrigger.controller = controller,
-        DelayedTrigger.bindings = bindings,
-        DelayedTrigger.choices = choices,
-        DelayedTrigger.delayed = delayed,
-        DelayedTrigger.window = window,
-        DelayedTrigger.expiry = expiry,
-        DelayedTrigger.createdAt = createdAt,
-        DelayedTrigger.armedIn = armedIn,
-        DelayedTrigger.kind = kind
-      }
+      <$> Fields.required "ability" (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec)) DelayedTrigger.ability
+      <*> Fields.required "source" ObjectId.codec DelayedTrigger.source
+      <*> Fields.required "controller" PlayerId.codec DelayedTrigger.controller
+      <*> Fields.defaulted "bindings" Map.empty Binding.codecMap DelayedTrigger.bindings
+      <*> Fields.required "choices" SourceChoices.codec DelayedTrigger.choices
+      -- CR 113.7a: absent for an ability that can arm no other by name.
+      <*> Fields.defaulted "delayed" Map.empty (TriggeredAbility.codecDelayed Card.codec (GrantedAbility.codec Card.codec)) DelayedTrigger.delayed
+      -- CR 603.7a: TurnWindow.AnyTurn for an ability armed with no onset gate.
+      -- Always present, unlike the expiry below, because "no restriction" is one of
+      -- the windows rather than the absence of one.
+      <*> Fields.required "window" TurnWindow.codec DelayedTrigger.window
+      -- CR 603.7b: absent for an ability with no stated duration.
+      <*> Fields.defaulted "expiry" Nothing (Common.maybe Expiry.codec) DelayedTrigger.expiry
+      -- CR 603.7a: always present, an entry having been created at some moment.
+      <*> Fields.required "createdAt" Timestamp.codec DelayedTrigger.createdAt
+      -- CR 603.12: always present, an entry having been created between two
+      -- event groups.
+      <*> Fields.required "armedIn" EventGroup.codec DelayedTrigger.armedIn
+      -- Absent for an ordinary delayed trigger.
+      <*> Fields.defaulted "kind" DelayedKind.Ordinary DelayedKind.codec DelayedTrigger.kind

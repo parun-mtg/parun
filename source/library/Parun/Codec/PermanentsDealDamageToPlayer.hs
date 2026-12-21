@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PermanentsDealDamageToPlayer where
@@ -20,21 +19,13 @@ import qualified Parun.Types.PermanentsDealDamageToPlayer as PermanentsDealDamag
 -- defaults, and `anyController` to the split per controller every printing
 -- naming one wants, `orBattle` to a player alone, and `while` to no gate.
 codec :: Codec.Codec PermanentsDealDamageToPlayer.PermanentsDealDamageToPlayer
-codec = Fields.object $ do
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) PermanentsDealDamageToPlayer.filter
-  kind <- Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) PermanentsDealDamageToPlayer.kind
-  recipient <- Fields.required "recipient" PlayerRelation.codec PermanentsDealDamageToPlayer.recipient
-  oneOrMorePlayers <- Fields.defaulted "oneOrMorePlayers" False Common.boolean PermanentsDealDamageToPlayer.oneOrMorePlayers
-  anyController <- Fields.defaulted "anyController" False Common.boolean PermanentsDealDamageToPlayer.anyController
-  orBattle <- Fields.defaulted "orBattle" False Common.boolean PermanentsDealDamageToPlayer.orBattle
-  while_ <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) PermanentsDealDamageToPlayer.while
-  pure
+codec =
+  Fields.object $
     PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer
-      { PermanentsDealDamageToPlayer.filter = filter_,
-        PermanentsDealDamageToPlayer.kind = kind,
-        PermanentsDealDamageToPlayer.recipient = recipient,
-        PermanentsDealDamageToPlayer.oneOrMorePlayers = oneOrMorePlayers,
-        PermanentsDealDamageToPlayer.anyController = anyController,
-        PermanentsDealDamageToPlayer.orBattle = orBattle,
-        PermanentsDealDamageToPlayer.while = while_
-      }
+      <$> Fields.required "filter" (Filter.codec Keyword.codec) PermanentsDealDamageToPlayer.filter
+      <*> Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) PermanentsDealDamageToPlayer.kind
+      <*> Fields.required "recipient" PlayerRelation.codec PermanentsDealDamageToPlayer.recipient
+      <*> Fields.defaulted "oneOrMorePlayers" False Common.boolean PermanentsDealDamageToPlayer.oneOrMorePlayers
+      <*> Fields.defaulted "anyController" False Common.boolean PermanentsDealDamageToPlayer.anyController
+      <*> Fields.defaulted "orBattle" False Common.boolean PermanentsDealDamageToPlayer.orBattle
+      <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) PermanentsDealDamageToPlayer.while

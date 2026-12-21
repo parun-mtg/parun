@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Modal where
@@ -37,12 +36,12 @@ codec cardCodec abilityCodec =
         | Seq.null (Modal.modes m) = Left (Text.pack "modal has no modes")
         | not (pawprintsFit (Seq.length (Modal.modes m)) (Modal.selection m)) = Left (Text.pack "modal's pawprints do not match its modes")
         | otherwise = Right m
-   in Fields.objectWith check $ do
-        modes <- Fields.required "modes" (Common.seq (Mode.codec cardCodec abilityCodec)) Modal.modes
-        selection <- Fields.defaulted "selection" defaultSelection ModeSelection.codec Modal.selection
-        memory <- Fields.defaulted "memory" ModeMemory.NoMemory ModeMemory.codec Modal.memory
-        shared <- Fields.defaulted "shared" Seq.empty (Common.seq (Clause.codec cardCodec abilityCodec)) Modal.shared
-        pure Modal.MkModal {Modal.modes = modes, Modal.selection = selection, Modal.memory = memory, Modal.shared = shared}
+   in Fields.objectWith check $
+        Modal.MkModal
+          <$> Fields.required "modes" (Common.seq (Mode.codec cardCodec abilityCodec)) Modal.modes
+          <*> Fields.defaulted "selection" defaultSelection ModeSelection.codec Modal.selection
+          <*> Fields.defaulted "memory" ModeMemory.NoMemory ModeMemory.codec Modal.memory
+          <*> Fields.defaulted "shared" Seq.empty (Common.seq (Clause.codec cardCodec abilityCodec)) Modal.shared
 
 -- | CR 700.2i: a pawprint selection lists one weight per printed mode.
 pawprintsFit :: Int -> ModeSelection.ModeSelection -> Bool

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TargetCount where
@@ -27,7 +26,8 @@ isRange c
 -- with no printed maximum; a null one reads the same. 'Fields.defaulted' writes
 -- neither, so an unbounded count round trips as @{"least":0}@.
 codec :: Codec.Codec TargetCount.TargetCount
-codec = Fields.objectWith isRange $ do
-  least <- Fields.required "least" Common.natural TargetCount.least
-  most <- Fields.defaulted "most" Nothing (Common.maybe Common.natural) TargetCount.most
-  pure TargetCount.MkTargetCount {TargetCount.least = least, TargetCount.most = most}
+codec =
+  Fields.objectWith isRange $
+    TargetCount.MkTargetCount
+      <$> Fields.required "least" Common.natural TargetCount.least
+      <*> Fields.defaulted "most" Nothing (Common.maybe Common.natural) TargetCount.most

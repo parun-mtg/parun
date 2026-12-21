@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.JsonCodec.FieldsSpec where
@@ -21,10 +20,11 @@ size2 :: Codec.Codec Integer
 size2 = Common.integer
 
 codec :: Codec.Codec Example
-codec = Fields.object $ do
-  s <- Fields.required "size" size2 size
-  l <- Fields.defaulted "label" Nothing (Common.maybe size2) label
-  pure MkExample {size = s, label = l}
+codec =
+  Fields.object $
+    MkExample
+      <$> Fields.required "size" size2 size
+      <*> Fields.defaulted "label" Nothing (Common.maybe size2) label
 
 -- | Rejects a zero 'size', proving 'objectWith' runs its check on the
 -- assembled record.
@@ -35,10 +35,11 @@ nonZeroSize e =
     else Right e
 
 codecWith :: Codec.Codec Example
-codecWith = Fields.objectWith nonZeroSize $ do
-  s <- Fields.required "size" size2 size
-  l <- Fields.defaulted "label" Nothing (Common.maybe size2) label
-  pure MkExample {size = s, label = l}
+codecWith =
+  Fields.objectWith nonZeroSize $
+    MkExample
+      <$> Fields.required "size" size2 size
+      <*> Fields.defaulted "label" Nothing (Common.maybe size2) label
 
 -- | 'Example' inside a record of its own, its keys written beside @name@.
 data Wrapped = MkWrapped
@@ -48,13 +49,16 @@ data Wrapped = MkWrapped
   deriving (Eq, Ord, Show)
 
 wrappedCodec :: Codec.Codec Wrapped
-wrappedCodec = Fields.object $ do
-  n <- Fields.required "name" Common.text name
-  i <- Fields.contramap inner $ do
-    s <- Fields.required "size" size2 size
-    l <- Fields.defaulted "label" Nothing (Common.maybe size2) label
-    pure MkExample {size = s, label = l}
-  pure MkWrapped {name = n, inner = i}
+wrappedCodec =
+  Fields.object $
+    MkWrapped
+      <$> Fields.required "name" Common.text name
+      <*> Fields.contramap
+        inner
+        ( MkExample
+            <$> Fields.required "size" size2 size
+            <*> Fields.defaulted "label" Nothing (Common.maybe size2) label
+        )
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.JsonCodec.Fields" $ do

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.SpellWasCast where
@@ -24,27 +23,16 @@ import qualified Parun.Types.SpellWasCast as SpellWasCast
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
 -- never card data.
 codec :: Codec.Codec SpellWasCast.SpellWasCast
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec SpellWasCast.player
-  spell <- Fields.required "spell" ObjectId.codec SpellWasCast.spell
-  characteristics <- Fields.required "characteristics" ProjectedCharacteristics.codec SpellWasCast.characteristics
-  announcedColors <- Fields.defaulted "announcedColors" Set.empty (Common.set Color.codec) SpellWasCast.announcedColors
-  zone <- Fields.defaulted "zone" Nothing (Common.maybe Zone.codec) SpellWasCast.zone
-  castUsing <- Fields.defaulted "castUsing" Nothing (Common.maybe Keyword.codec) SpellWasCast.castUsing
-  paidCosts <- Fields.defaulted "paidCosts" Map.empty (Common.keyedList (Common.keyValue Keyword.codec (Common.keyedList (Common.keyValue KeywordInstance.codec Common.natural)))) SpellWasCast.paidCosts
-  lapsedGrants <- Fields.defaulted "lapsedGrants" Set.empty (Common.set Condition.codec) SpellWasCast.lapsedGrants
-  exiledWith <- Fields.defaulted "exiledWith" Nothing (Common.maybe ExileLink.codec) SpellWasCast.exiledWith
-  targets <- Fields.defaulted "targets" [] (Common.list ObjectSnapshot.codec) SpellWasCast.targets
-  pure
+codec =
+  Fields.object $
     SpellWasCast.MkSpellWasCast
-      { SpellWasCast.player = player,
-        SpellWasCast.spell = spell,
-        SpellWasCast.characteristics = characteristics,
-        SpellWasCast.announcedColors = announcedColors,
-        SpellWasCast.zone = zone,
-        SpellWasCast.castUsing = castUsing,
-        SpellWasCast.paidCosts = paidCosts,
-        SpellWasCast.lapsedGrants = lapsedGrants,
-        SpellWasCast.exiledWith = exiledWith,
-        SpellWasCast.targets = targets
-      }
+      <$> Fields.required "player" PlayerId.codec SpellWasCast.player
+      <*> Fields.required "spell" ObjectId.codec SpellWasCast.spell
+      <*> Fields.required "characteristics" ProjectedCharacteristics.codec SpellWasCast.characteristics
+      <*> Fields.defaulted "announcedColors" Set.empty (Common.set Color.codec) SpellWasCast.announcedColors
+      <*> Fields.defaulted "zone" Nothing (Common.maybe Zone.codec) SpellWasCast.zone
+      <*> Fields.defaulted "castUsing" Nothing (Common.maybe Keyword.codec) SpellWasCast.castUsing
+      <*> Fields.defaulted "paidCosts" Map.empty (Common.keyedList (Common.keyValue Keyword.codec (Common.keyedList (Common.keyValue KeywordInstance.codec Common.natural)))) SpellWasCast.paidCosts
+      <*> Fields.defaulted "lapsedGrants" Set.empty (Common.set Condition.codec) SpellWasCast.lapsedGrants
+      <*> Fields.defaulted "exiledWith" Nothing (Common.maybe ExileLink.codec) SpellWasCast.exiledWith
+      <*> Fields.defaulted "targets" [] (Common.list ObjectSnapshot.codec) SpellWasCast.targets

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ExileCardsTotalling where
@@ -24,22 +23,15 @@ import qualified Parun.Types.Zone as Zone.Type
 -- Unprinted: a @zone@ other than Graveyard or Battlefield. It is refused, and
 -- Parun.Codec.ExileCardsTotallingSpec's "rejects a zone" proves the refusal.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (ExileCardsTotalling.ExileCardsTotalling keyword)
-codec keywordCodec = Fields.objectWith zoneIsPrinted $ do
-  threshold <- Fields.required "threshold" CostAmount.codec ExileCardsTotalling.threshold
-  comparison <- Fields.defaulted "comparison" Comparison.Type.AtLeast Comparison.codec ExileCardsTotalling.comparison
-  fewest <- Fields.defaulted "fewest" 0 Common.natural ExileCardsTotalling.fewest
-  tally <- Fields.required "tally" CardTally.codec ExileCardsTotalling.tally
-  whichCards <- Fields.required "whichCards" (Filter.codec keywordCodec) ExileCardsTotalling.whichCards
-  zone <- Fields.defaulted "zone" Zone.Type.Graveyard Zone.codec ExileCardsTotalling.zone
-  pure
+codec keywordCodec =
+  Fields.objectWith zoneIsPrinted $
     ExileCardsTotalling.MkExileCardsTotalling
-      { ExileCardsTotalling.threshold = threshold,
-        ExileCardsTotalling.comparison = comparison,
-        ExileCardsTotalling.fewest = fewest,
-        ExileCardsTotalling.tally = tally,
-        ExileCardsTotalling.whichCards = whichCards,
-        ExileCardsTotalling.zone = zone
-      }
+      <$> Fields.required "threshold" CostAmount.codec ExileCardsTotalling.threshold
+      <*> Fields.defaulted "comparison" Comparison.Type.AtLeast Comparison.codec ExileCardsTotalling.comparison
+      <*> Fields.defaulted "fewest" 0 Common.natural ExileCardsTotalling.fewest
+      <*> Fields.required "tally" CardTally.codec ExileCardsTotalling.tally
+      <*> Fields.required "whichCards" (Filter.codec keywordCodec) ExileCardsTotalling.whichCards
+      <*> Fields.defaulted "zone" Zone.Type.Graveyard Zone.codec ExileCardsTotalling.zone
 
 zoneIsPrinted :: ExileCardsTotalling.ExileCardsTotalling keyword -> Either Text.Text (ExileCardsTotalling.ExileCardsTotalling keyword)
 zoneIsPrinted exile

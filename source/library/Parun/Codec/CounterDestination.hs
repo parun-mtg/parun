@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CounterDestination where
@@ -17,15 +16,10 @@ import qualified Parun.Types.CounteredEnd as CounteredEndType
 -- | The zone is required; the rest are elided at their defaults, so Remand's
 -- hand writes only the @zone@ key.
 codec :: Codec.Codec CounterDestination.CounterDestination
-codec = Fields.object $ do
-  zone <- Fields.required "zone" Zone.codec CounterDestination.zone
-  position <- Fields.defaulted "position" CounteredEndType.defaultValue CounteredEnd.codec CounterDestination.position
-  only <- Fields.defaulted "only" Nothing (Common.maybe (Filter.codec Keyword.codec)) CounterDestination.only
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) CounterDestination.slot
-  pure
+codec =
+  Fields.object $
     CounterDestination.MkCounterDestination
-      { CounterDestination.zone = zone,
-        CounterDestination.position = position,
-        CounterDestination.only = only,
-        CounterDestination.slot = slot
-      }
+      <$> Fields.required "zone" Zone.codec CounterDestination.zone
+      <*> Fields.defaulted "position" CounteredEndType.defaultValue CounteredEnd.codec CounterDestination.position
+      <*> Fields.defaulted "only" Nothing (Common.maybe (Filter.codec Keyword.codec)) CounterDestination.only
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) CounterDestination.slot

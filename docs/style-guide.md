@@ -75,11 +75,16 @@ neither tool can state, or cannot state in full. Code compiles under
   then `pure Record { title = title, ... }`) to `<$>`/`<*>` for building
   records --- the applicative form silently swaps same-typed fields. Never
   `do` in pure code: use `let ... in`.
+- The exception is a codec's `Parun.JsonCodec.Fields`, which has no `Monad`:
+  write `Mk <$> required ... <*> ...`, one field per line in declaration
+  order, each line naming its key and getter; a value built from several
+  fields (`cost :| orCosts`) takes a lambda over them. Give same-typed fields
+  different values in its spec, so a swap fails the round trip.
 - Bind in reading order, and one `let` block per group rather than a `let`
   per line.
 - Avoid unnecessary eta reduction; write the lambda unless the point-free form
   shows the shape better (`foldr (+) 0` is fine, `((. f) . compare .)` is not).
-- Prefer functions to operators.
+- Prefer functions to operators, a `Fields` record's `<$>`/`<*>` aside.
 - Avoid multi-layered nesting of `case`: pull one value out at a time.
 - Avoid duplicate guards: `y | p y -> a | q y -> b`, not two `y | ...` arms.
 - `g $ f x` over `g (f x)`.

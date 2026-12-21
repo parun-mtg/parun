@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.FreeCast where
@@ -35,12 +34,12 @@ codec =
   let check grant
         | Maybe.isJust (FreeCast.amount grant) && Maybe.isJust (FreeCast.onlyNth grant) = Left (Text.pack "FreeCast: onlyNth beside amount has no printing")
         | otherwise = Right grant
-   in Fields.objectWith check $ do
-        spells <- Fields.required "spells" (Filter.codec Keyword.codec) FreeCast.spells
-        price <- Fields.defaulted "price" (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])) PermissionCost.codec FreeCast.price
-        instead <- Fields.defaulted "instead" [] (Common.list (CostComponent.codec Keyword.codec)) FreeCast.instead
-        amount <- Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) FreeCast.amount
-        from <- Fields.defaulted "from" Nothing (Common.maybe Zone.codec) FreeCast.from
-        onlyNth <- Fields.defaulted "onlyNth" Nothing (Common.maybe TurnOrdinal.codec) FreeCast.onlyNth
-        limit <- Fields.defaulted "limit" PermissionLimit.Unlimited PermissionLimit.codec FreeCast.limit
-        pure FreeCast.MkFreeCast {FreeCast.spells = spells, FreeCast.price = price, FreeCast.instead = instead, FreeCast.amount = amount, FreeCast.from = from, FreeCast.onlyNth = onlyNth, FreeCast.limit = limit}
+   in Fields.objectWith check $
+        FreeCast.MkFreeCast
+          <$> Fields.required "spells" (Filter.codec Keyword.codec) FreeCast.spells
+          <*> Fields.defaulted "price" (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])) PermissionCost.codec FreeCast.price
+          <*> Fields.defaulted "instead" [] (Common.list (CostComponent.codec Keyword.codec)) FreeCast.instead
+          <*> Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) FreeCast.amount
+          <*> Fields.defaulted "from" Nothing (Common.maybe Zone.codec) FreeCast.from
+          <*> Fields.defaulted "onlyNth" Nothing (Common.maybe TurnOrdinal.codec) FreeCast.onlyNth
+          <*> Fields.defaulted "limit" PermissionLimit.Unlimited PermissionLimit.codec FreeCast.limit

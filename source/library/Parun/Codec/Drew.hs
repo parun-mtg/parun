@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Drew where
@@ -13,13 +12,9 @@ import qualified Parun.Types.Drew as Drew
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
 -- never card data.
 codec :: Codec.Codec Drew.Drew
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec Drew.player
-  nth <- Fields.required "nth" Common.natural Drew.nth
-  turnBased <- Fields.defaulted "turnBased" False Common.boolean Drew.turnBased
-  pure
+codec =
+  Fields.object $
     Drew.MkDrew
-      { Drew.player = player,
-        Drew.nth = nth,
-        Drew.turnBased = turnBased
-      }
+      <$> Fields.required "player" PlayerId.codec Drew.player
+      <*> Fields.required "nth" Common.natural Drew.nth
+      <*> Fields.defaulted "turnBased" False Common.boolean Drew.turnBased

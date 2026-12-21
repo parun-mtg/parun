@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayBudget where
@@ -14,8 +13,9 @@ import qualified Parun.Types.PlayBudget as PlayBudget
 -- | Every field required: this is a game state's record of a budget already
 -- granted, and neither has a default the rules give.
 codec :: Codec.Codec PlayBudget.PlayBudget
-codec = Fields.object $ do
-  remaining <- Fields.required "remaining" PlayAllowance.codec PlayBudget.remaining
-  covers <- Fields.required "covers" (Common.set ObjectId.codec) PlayBudget.covers
-  granted <- Fields.required "granted" Timestamp.codec PlayBudget.granted
-  pure PlayBudget.MkPlayBudget {PlayBudget.remaining = remaining, PlayBudget.covers = covers, PlayBudget.granted = granted}
+codec =
+  Fields.object $
+    PlayBudget.MkPlayBudget
+      <$> Fields.required "remaining" PlayAllowance.codec PlayBudget.remaining
+      <*> Fields.required "covers" (Common.set ObjectId.codec) PlayBudget.covers
+      <*> Fields.required "granted" Timestamp.codec PlayBudget.granted

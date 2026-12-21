@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.NextStepOf where
@@ -16,8 +15,9 @@ import qualified Parun.Types.StepEdge as StepEdge.Type
 -- | A bare object keyed by the record's field names; a player left out is CR
 -- 109.5's "you", and an edge left out is the step's beginning.
 codec :: Codec.Codec NextStepOf.NextStepOf
-codec = Fields.object $ do
-  step <- Fields.required "step" Phase.codec NextStepOf.step
-  player <- Fields.defaulted "player" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec NextStepOf.player
-  edge <- Fields.defaulted "edge" StepEdge.Type.Begins StepEdge.codec NextStepOf.edge
-  pure NextStepOf.MkNextStepOf {NextStepOf.step = step, NextStepOf.player = player, NextStepOf.edge = edge}
+codec =
+  Fields.object $
+    NextStepOf.MkNextStepOf
+      <$> Fields.required "step" Phase.codec NextStepOf.step
+      <*> Fields.defaulted "player" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec NextStepOf.player
+      <*> Fields.defaulted "edge" StepEdge.Type.Begins StepEdge.codec NextStepOf.edge

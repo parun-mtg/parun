@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AffectedUnless where
@@ -20,15 +19,10 @@ import qualified Parun.Types.AffectedUnless as AffectedUnless
 -- ability for one to refer to. "amount" defaults the same way: almost no
 -- restriction compares against a computed number.
 codec :: Codec.Codec AffectedUnless.AffectedUnless
-codec = Fields.object $ do
-  affected <- Fields.required "affected" Affected.codec AffectedUnless.affected
-  unless <- Fields.defaulted "unless" Nothing (Common.maybe Condition.codec) AffectedUnless.unless
-  name <- Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) AffectedUnless.name
-  amount <- Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) AffectedUnless.amount
-  pure
+codec =
+  Fields.object $
     AffectedUnless.MkAffectedUnless
-      { AffectedUnless.affected = affected,
-        AffectedUnless.unless = unless,
-        AffectedUnless.name = name,
-        AffectedUnless.amount = amount
-      }
+      <$> Fields.required "affected" Affected.codec AffectedUnless.affected
+      <*> Fields.defaulted "unless" Nothing (Common.maybe Condition.codec) AffectedUnless.unless
+      <*> Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) AffectedUnless.name
+      <*> Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) AffectedUnless.amount

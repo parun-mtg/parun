@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.JoinAttack where
@@ -10,11 +9,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.JoinAttack as JoinAttack
 
 codec :: Codec.Codec JoinAttack.JoinAttack
-codec = Fields.object $ do
-  creature <- Fields.required "creature" ObjectRef.codec JoinAttack.creature
-  alongside <- Fields.required "alongside" PlayerRef.codec JoinAttack.alongside
-  pure
+codec =
+  Fields.object $
     JoinAttack.MkJoinAttack
-      { JoinAttack.creature = creature,
-        JoinAttack.alongside = alongside
-      }
+      <$> Fields.required "creature" ObjectRef.codec JoinAttack.creature
+      <*> Fields.required "alongside" PlayerRef.codec JoinAttack.alongside

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Question where
@@ -11,10 +10,11 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Question as Question
 
 codec :: Codec.Codec Question.Question
-codec = Fields.object $ do
-  seat <- Fields.required "seat" PlayerId.codec Question.seat
-  kind <- Fields.required "kind" Common.text Question.kind
-  offer <- Fields.required "offer" Reply.codec Question.offer
-  for <- Fields.defaulted "for" Nothing (Common.maybe PlayerId.codec) Question.for
-  withdraw <- Fields.optional "withdraw" Reply.codec Question.withdraw
-  pure Question.MkQuestion {Question.seat = seat, Question.kind = kind, Question.offer = offer, Question.for = for, Question.withdraw = withdraw}
+codec =
+  Fields.object $
+    Question.MkQuestion
+      <$> Fields.required "seat" PlayerId.codec Question.seat
+      <*> Fields.required "kind" Common.text Question.kind
+      <*> Fields.required "offer" Reply.codec Question.offer
+      <*> Fields.defaulted "for" Nothing (Common.maybe PlayerId.codec) Question.for
+      <*> Fields.optional "withdraw" Reply.codec Question.withdraw

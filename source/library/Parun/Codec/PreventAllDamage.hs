@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PreventAllDamage where
@@ -35,27 +34,16 @@ codec ::
   (Typeable.Typeable effect, Eq effect) =>
   Codec.Codec effect ->
   Codec.Codec (PreventAllDamage.PreventAllDamage effect)
-codec effectCodec = Fields.object $ do
-  duration <- Fields.required "duration" Duration.codec PreventAllDamage.duration
-  kind <- Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) PreventAllDamage.kind
-  ref <- Fields.defaulted "ref" Nothing (Common.maybe ObjectRef.codec) PreventAllDamage.ref
-  whatRecipient <- Fields.defaulted "whatRecipient" Nothing (Common.maybe (Filter.codec Keyword.codec)) PreventAllDamage.whatRecipient
-  whoRecipient <- Fields.defaulted "whoRecipient" Nothing (Common.maybe PlayerRelation.codec) PreventAllDamage.whoRecipient
-  direction <- Fields.defaulted "direction" DamageDirection.DealtTo DamageDirection.codec PreventAllDamage.direction
-  chosenSource <- Fields.defaulted "chosenSource" Nothing (Common.maybe (Filter.codec Keyword.codec)) PreventAllDamage.chosenSource
-  whatSource <- Fields.defaulted "whatSource" (Filter.And []) (Filter.codec Keyword.codec) PreventAllDamage.whatSource
-  riders <- Fields.defaulted "riders" Seq.empty (Common.seq effectCodec) PreventAllDamage.riders
-  riderObligation <- Fields.defaulted "riderObligation" RiderObligation.Mandatory RiderObligation.codec PreventAllDamage.riderObligation
-  pure
+codec effectCodec =
+  Fields.object $
     PreventAllDamage.MkPreventAllDamage
-      { PreventAllDamage.duration = duration,
-        PreventAllDamage.kind = kind,
-        PreventAllDamage.ref = ref,
-        PreventAllDamage.whatRecipient = whatRecipient,
-        PreventAllDamage.whoRecipient = whoRecipient,
-        PreventAllDamage.direction = direction,
-        PreventAllDamage.chosenSource = chosenSource,
-        PreventAllDamage.whatSource = whatSource,
-        PreventAllDamage.riders = riders,
-        PreventAllDamage.riderObligation = riderObligation
-      }
+      <$> Fields.required "duration" Duration.codec PreventAllDamage.duration
+      <*> Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) PreventAllDamage.kind
+      <*> Fields.defaulted "ref" Nothing (Common.maybe ObjectRef.codec) PreventAllDamage.ref
+      <*> Fields.defaulted "whatRecipient" Nothing (Common.maybe (Filter.codec Keyword.codec)) PreventAllDamage.whatRecipient
+      <*> Fields.defaulted "whoRecipient" Nothing (Common.maybe PlayerRelation.codec) PreventAllDamage.whoRecipient
+      <*> Fields.defaulted "direction" DamageDirection.DealtTo DamageDirection.codec PreventAllDamage.direction
+      <*> Fields.defaulted "chosenSource" Nothing (Common.maybe (Filter.codec Keyword.codec)) PreventAllDamage.chosenSource
+      <*> Fields.defaulted "whatSource" (Filter.And []) (Filter.codec Keyword.codec) PreventAllDamage.whatSource
+      <*> Fields.defaulted "riders" Seq.empty (Common.seq effectCodec) PreventAllDamage.riders
+      <*> Fields.defaulted "riderObligation" RiderObligation.Mandatory RiderObligation.codec PreventAllDamage.riderObligation

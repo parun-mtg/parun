@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlacesSticker where
@@ -15,13 +14,9 @@ import qualified Parun.Types.PlacesSticker as PlacesSticker
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec PlacesSticker.PlacesSticker
-codec = Fields.object $ do
-  placer <- Fields.required "placer" PlayerRelation.codec PlacesSticker.placer
-  kinds <- Fields.required "kinds" (Common.set StickerKind.codec) PlacesSticker.kinds
-  object <- Fields.defaulted "object" (Filter.Type.And []) (Filter.codec Keyword.codec) PlacesSticker.object
-  pure
+codec =
+  Fields.object $
     PlacesSticker.MkPlacesSticker
-      { PlacesSticker.placer = placer,
-        PlacesSticker.kinds = kinds,
-        PlacesSticker.object = object
-      }
+      <$> Fields.required "placer" PlayerRelation.codec PlacesSticker.placer
+      <*> Fields.required "kinds" (Common.set StickerKind.codec) PlacesSticker.kinds
+      <*> Fields.defaulted "object" (Filter.Type.And []) (Filter.codec Keyword.codec) PlacesSticker.object

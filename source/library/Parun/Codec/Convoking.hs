@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Convoking where
@@ -12,11 +11,8 @@ import qualified Parun.Types.Convoking as Convoking
 -- | A bare object keyed by the record's field names. Runtime-only: GameEvent
 -- serialises transcripts, never card data.
 codec :: Codec.Codec Convoking.Convoking
-codec = Fields.object $ do
-  spell <- Fields.required "spell" ObjectId.codec Convoking.spell
-  convokedBy <- Fields.required "convokedBy" (Common.set ObjectId.codec) Convoking.convokedBy
-  pure
+codec =
+  Fields.object $
     Convoking.MkConvoking
-      { Convoking.spell = spell,
-        Convoking.convokedBy = convokedBy
-      }
+      <$> Fields.required "spell" ObjectId.codec Convoking.spell
+      <*> Fields.required "convokedBy" (Common.set ObjectId.codec) Convoking.convokedBy

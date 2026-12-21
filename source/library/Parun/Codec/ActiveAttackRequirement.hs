@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ActiveAttackRequirement where
@@ -15,19 +14,12 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ActiveAttackRequirement as ActiveAttackRequirement
 
 codec :: Codec.Codec ActiveAttackRequirement.ActiveAttackRequirement
-codec = Fields.object $ do
-  source <- Fields.required "source" ObjectId.codec ActiveAttackRequirement.source
-  controller <- Fields.required "controller" PlayerId.codec ActiveAttackRequirement.controller
-  timestamp <- Fields.required "timestamp" Timestamp.codec ActiveAttackRequirement.timestamp
-  expiry <- Fields.required "expiry" Expiry.codec ActiveAttackRequirement.expiry
-  attacker <- Fields.required "attacker" (RestrictedCreatures.codec ObjectId.codec) ActiveAttackRequirement.attacker
-  defender <- Fields.defaulted "defender" Nothing (Common.maybe AttackTarget.codec) ActiveAttackRequirement.defender
-  pure
+codec =
+  Fields.object $
     ActiveAttackRequirement.MkActiveAttackRequirement
-      { ActiveAttackRequirement.source = source,
-        ActiveAttackRequirement.controller = controller,
-        ActiveAttackRequirement.timestamp = timestamp,
-        ActiveAttackRequirement.expiry = expiry,
-        ActiveAttackRequirement.attacker = attacker,
-        ActiveAttackRequirement.defender = defender
-      }
+      <$> Fields.required "source" ObjectId.codec ActiveAttackRequirement.source
+      <*> Fields.required "controller" PlayerId.codec ActiveAttackRequirement.controller
+      <*> Fields.required "timestamp" Timestamp.codec ActiveAttackRequirement.timestamp
+      <*> Fields.required "expiry" Expiry.codec ActiveAttackRequirement.expiry
+      <*> Fields.required "attacker" (RestrictedCreatures.codec ObjectId.codec) ActiveAttackRequirement.attacker
+      <*> Fields.defaulted "defender" Nothing (Common.maybe AttackTarget.codec) ActiveAttackRequirement.defender

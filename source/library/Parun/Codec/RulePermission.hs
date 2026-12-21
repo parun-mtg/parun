@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RulePermission where
@@ -19,10 +18,11 @@ import qualified Parun.Types.RuleWaiver as RuleWaiver.Type
 -- Nothing,
 -- `waives` when Defender.
 codec :: Codec.Codec RulePermission.RulePermission
-codec = Fields.object $ do
-  affected <- Fields.required "affected" Affected.codec RulePermission.affected
-  while <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) RulePermission.while
-  waives <- Fields.defaulted "waives" RuleWaiver.Type.Defender RuleWaiver.codec RulePermission.waives
-  against <- Fields.defaulted "against" Nothing (Common.maybe AimedAt.codec) RulePermission.against
-  attackers <- Fields.defaulted "attackers" Nothing (Common.maybe (Filter.codec Keyword.codec)) RulePermission.attackers
-  pure RulePermission.MkRulePermission {RulePermission.affected = affected, RulePermission.while = while, RulePermission.waives = waives, RulePermission.against = against, RulePermission.attackers = attackers}
+codec =
+  Fields.object $
+    RulePermission.MkRulePermission
+      <$> Fields.required "affected" Affected.codec RulePermission.affected
+      <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) RulePermission.while
+      <*> Fields.defaulted "waives" RuleWaiver.Type.Defender RuleWaiver.codec RulePermission.waives
+      <*> Fields.defaulted "against" Nothing (Common.maybe AimedAt.codec) RulePermission.against
+      <*> Fields.defaulted "attackers" Nothing (Common.maybe (Filter.codec Keyword.codec)) RulePermission.attackers

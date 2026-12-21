@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CopyStackObject where
@@ -26,21 +25,13 @@ import qualified Parun.Types.CopyTargets as CopyTargets
 -- named again, and @carrier@ because every copy but Ertai's Meddling's is
 -- cardless.
 codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (CopyStackObject.CopyStackObject ability)
-codec abilityCodec = Fields.object $ do
-  ref <- Fields.required "ref" ObjectRef.codec CopyStackObject.ref
-  targets <- Fields.defaulted "targets" CopyTargets.defaultValue CopyTargets.codec CopyStackObject.targets
-  quantity <- Fields.defaulted "quantity" CopyStackObject.defaultQuantity Quantity.codec CopyStackObject.quantity
-  copier <- Fields.defaulted "copier" CopyStackObject.defaultCopier PlayerRef.codec CopyStackObject.copier
-  exceptions <- Fields.defaulted "exceptions" [] (Common.list (CopyException.codec abilityCodec)) CopyStackObject.exceptions
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) CopyStackObject.slot
-  carrier <- Fields.defaulted "carrier" Nothing (Common.maybe ObjectRef.codec) CopyStackObject.carrier
-  pure
+codec abilityCodec =
+  Fields.object $
     CopyStackObject.MkCopyStackObject
-      { CopyStackObject.ref = ref,
-        CopyStackObject.targets = targets,
-        CopyStackObject.quantity = quantity,
-        CopyStackObject.copier = copier,
-        CopyStackObject.exceptions = exceptions,
-        CopyStackObject.slot = slot,
-        CopyStackObject.carrier = carrier
-      }
+      <$> Fields.required "ref" ObjectRef.codec CopyStackObject.ref
+      <*> Fields.defaulted "targets" CopyTargets.defaultValue CopyTargets.codec CopyStackObject.targets
+      <*> Fields.defaulted "quantity" CopyStackObject.defaultQuantity Quantity.codec CopyStackObject.quantity
+      <*> Fields.defaulted "copier" CopyStackObject.defaultCopier PlayerRef.codec CopyStackObject.copier
+      <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec abilityCodec)) CopyStackObject.exceptions
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) CopyStackObject.slot
+      <*> Fields.defaulted "carrier" Nothing (Common.maybe ObjectRef.codec) CopyStackObject.carrier

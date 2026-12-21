@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.InstructionR where
@@ -11,13 +10,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.InstructionR as InstructionR
 
 codec :: Codec.Codec InstructionR.InstructionR
-codec = Fields.object $ do
-  instruction <- Fields.required "instruction" PlayerInstruction.codec InstructionR.instruction
-  whose <- Fields.required "whose" ControllerRelation.codec InstructionR.whose
-  rewrite <- Fields.required "rewrite" InstructionRewrite.codec InstructionR.rewrite
-  pure
+codec =
+  Fields.object $
     InstructionR.MkInstructionR
-      { InstructionR.instruction = instruction,
-        InstructionR.whose = whose,
-        InstructionR.rewrite = rewrite
-      }
+      <$> Fields.required "instruction" PlayerInstruction.codec InstructionR.instruction
+      <*> Fields.required "whose" ControllerRelation.codec InstructionR.whose
+      <*> Fields.required "rewrite" InstructionRewrite.codec InstructionR.rewrite

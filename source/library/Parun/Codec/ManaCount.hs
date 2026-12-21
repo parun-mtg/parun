@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ManaCount where
@@ -14,11 +13,8 @@ import qualified Parun.Types.ManaCount as ManaCount
 -- written by its callers, Parun.Codec.Quantity's ManaCount arm and
 -- Parun.Codec.ManaProduction's Pooled arm.
 codec :: Codec.Codec ManaCount.ManaCount
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec ManaCount.player
-  filter_ <- Fields.required "filter" ManaFilter.codec ManaCount.filter
-  pure
+codec =
+  Fields.object $
     ManaCount.MkManaCount
-      { ManaCount.player = player,
-        ManaCount.filter = filter_
-      }
+      <$> Fields.required "player" PlayerRef.codec ManaCount.player
+      <*> Fields.required "filter" ManaFilter.codec ManaCount.filter

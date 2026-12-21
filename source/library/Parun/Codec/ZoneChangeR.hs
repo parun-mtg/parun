@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ZoneChangeR where
@@ -21,23 +20,14 @@ codec ::
   (Typeable.Typeable effect, Eq effect) =>
   Codec.Codec effect ->
   Codec.Codec (ZoneChangeR.ZoneChangeR effect)
-codec effectCodec = Fields.object $ do
-  matching <- Fields.required "matching" ZoneChangePattern.codec ZoneChangeR.matching
-  destination <- Fields.required "destination" Zone.codec ZoneChangeR.destination
-  revealing <- Fields.defaulted "revealing" False Common.boolean ZoneChangeR.revealing
-  shuffling <- Fields.defaulted "shuffling" False Common.boolean ZoneChangeR.shuffling
-  position <- Fields.defaulted "position" LibraryPosition.defaultValue LibraryPosition.codec ZoneChangeR.position
-  optional <- Fields.defaulted "optional" False Common.boolean ZoneChangeR.optional
-  counters <- Fields.defaulted "counters" Nothing (Common.maybe WithCounters.codec) ZoneChangeR.counters
-  riders <- Fields.defaulted "riders" Seq.empty (Common.seq effectCodec) ZoneChangeR.riders
-  pure
+codec effectCodec =
+  Fields.object $
     ZoneChangeR.MkZoneChangeR
-      { ZoneChangeR.matching = matching,
-        ZoneChangeR.destination = destination,
-        ZoneChangeR.revealing = revealing,
-        ZoneChangeR.shuffling = shuffling,
-        ZoneChangeR.position = position,
-        ZoneChangeR.optional = optional,
-        ZoneChangeR.counters = counters,
-        ZoneChangeR.riders = riders
-      }
+      <$> Fields.required "matching" ZoneChangePattern.codec ZoneChangeR.matching
+      <*> Fields.required "destination" Zone.codec ZoneChangeR.destination
+      <*> Fields.defaulted "revealing" False Common.boolean ZoneChangeR.revealing
+      <*> Fields.defaulted "shuffling" False Common.boolean ZoneChangeR.shuffling
+      <*> Fields.defaulted "position" LibraryPosition.defaultValue LibraryPosition.codec ZoneChangeR.position
+      <*> Fields.defaulted "optional" False Common.boolean ZoneChangeR.optional
+      <*> Fields.defaulted "counters" Nothing (Common.maybe WithCounters.codec) ZoneChangeR.counters
+      <*> Fields.defaulted "riders" Seq.empty (Common.seq effectCodec) ZoneChangeR.riders

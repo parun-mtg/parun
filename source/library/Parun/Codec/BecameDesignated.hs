@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BecameDesignated where
@@ -13,11 +12,8 @@ import qualified Parun.Types.BecameDesignated as BecameDesignated
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
 -- never card data.
 codec :: Codec.Codec BecameDesignated.BecameDesignated
-codec = Fields.object $ do
-  designation <- Fields.required "designation" Designation.codec BecameDesignated.designation
-  object <- Fields.required "object" ObjectId.codec BecameDesignated.object
-  pure
+codec =
+  Fields.object $
     BecameDesignated.MkBecameDesignated
-      { BecameDesignated.designation = designation,
-        BecameDesignated.object = object
-      }
+      <$> Fields.required "designation" Designation.codec BecameDesignated.designation
+      <*> Fields.required "object" ObjectId.codec BecameDesignated.object

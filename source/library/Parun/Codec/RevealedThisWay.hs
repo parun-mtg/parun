@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RevealedThisWay where
@@ -13,11 +12,8 @@ import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 
 -- | The timing is elided when absent, so Rowen's "this way" writes no key.
 codec :: Codec.Codec RevealedThisWay.RevealedThisWay
-codec = Fields.object $ do
-  card <- Fields.required "card" (Filter.codec Keyword.codec) RevealedThisWay.card
-  timing <- Fields.defaulted "timing" Nothing (Common.maybe RevealTiming.codec) RevealedThisWay.timing
-  pure
+codec =
+  Fields.object $
     RevealedThisWay.MkRevealedThisWay
-      { RevealedThisWay.card = card,
-        RevealedThisWay.timing = timing
-      }
+      <$> Fields.required "card" (Filter.codec Keyword.codec) RevealedThisWay.card
+      <*> Fields.defaulted "timing" Nothing (Common.maybe RevealTiming.codec) RevealedThisWay.timing

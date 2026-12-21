@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CostAddition where
@@ -22,12 +21,13 @@ import qualified Parun.Types.CostScale as CostScale.Type
 -- on entry; an owed cost carrying one is refused, since only paying the optional
 -- addition earns it.
 codec :: Codec.Codec CostAddition.CostAddition
-codec = Fields.objectWith paidOnly $ do
-  components <- Fields.required "components" (Common.list (CostComponent.codec Keyword.codec)) CostAddition.components
-  scale <- Fields.defaulted "scale" CostScale.Type.Once CostScale.codec CostAddition.scale
-  optional <- Fields.defaulted "optional" Nothing (Common.maybe AppliedReduction.codec) CostAddition.optional
-  entersWith <- Fields.defaulted "entersWith" Nothing (Common.maybe WithCounters.codec) CostAddition.entersWith
-  pure CostAddition.MkCostAddition {CostAddition.components = components, CostAddition.scale = scale, CostAddition.optional = optional, CostAddition.entersWith = entersWith}
+codec =
+  Fields.objectWith paidOnly $
+    CostAddition.MkCostAddition
+      <$> Fields.required "components" (Common.list (CostComponent.codec Keyword.codec)) CostAddition.components
+      <*> Fields.defaulted "scale" CostScale.Type.Once CostScale.codec CostAddition.scale
+      <*> Fields.defaulted "optional" Nothing (Common.maybe AppliedReduction.codec) CostAddition.optional
+      <*> Fields.defaulted "entersWith" Nothing (Common.maybe WithCounters.codec) CostAddition.entersWith
 
 paidOnly :: CostAddition.CostAddition -> Either Text.Text CostAddition.CostAddition
 paidOnly addition = case (CostAddition.optional addition, CostAddition.entersWith addition) of

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 -- | A benchmark harness on boot libraries alone. Each benchmark runs @n@ and
@@ -69,12 +68,13 @@ data Result = MkResult
   deriving (Eq, Show)
 
 resultCodec :: Codec.Codec Result
-resultCodec = Fields.object $ do
-  l <- Fields.required "name" Common.text label
-  m <- Fields.required "meanPicoseconds" Common.natural meanPicoseconds
-  s <- Fields.required "stdevPicoseconds" Common.natural stdevPicoseconds
-  a <- Fields.defaulted "allocatedBytes" Nothing (Common.maybe Common.natural) allocatedBytes
-  pure MkResult {label = l, meanPicoseconds = m, stdevPicoseconds = s, allocatedBytes = a}
+resultCodec =
+  Fields.object $
+    MkResult
+      <$> Fields.required "name" Common.text label
+      <*> Fields.required "meanPicoseconds" Common.natural meanPicoseconds
+      <*> Fields.required "stdevPicoseconds" Common.natural stdevPicoseconds
+      <*> Fields.defaulted "allocatedBytes" Nothing (Common.maybe Common.natural) allocatedBytes
 
 -- | Whether the config selects the benchmark: its name holds one of the
 -- patterns, or there are none.

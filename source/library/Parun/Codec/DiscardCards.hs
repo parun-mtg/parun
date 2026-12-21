@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DiscardCards where
@@ -21,12 +20,13 @@ import qualified Parun.Types.ObjectCount as ObjectCount.Type
 -- Unprinted: @sharing@ on a discard of every card or at random. It is refused,
 -- and Parun.Codec.DiscardCardsSpec's "rejects sharing" proves the refusal.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (DiscardCards.DiscardCards keyword)
-codec keywordCodec = Fields.objectWith sharingIsPrinted $ do
-  count <- Fields.required "count" ObjectCount.codec DiscardCards.count
-  whichCards <- Fields.required "whichCards" (Filter.codec keywordCodec) DiscardCards.whichCards
-  selection <- Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec DiscardCards.selection
-  sharing <- Fields.optional "sharing" Trait.codec DiscardCards.sharing
-  pure DiscardCards.MkDiscardCards {DiscardCards.count = count, DiscardCards.whichCards = whichCards, DiscardCards.selection = selection, DiscardCards.sharing = sharing}
+codec keywordCodec =
+  Fields.objectWith sharingIsPrinted $
+    DiscardCards.MkDiscardCards
+      <$> Fields.required "count" ObjectCount.codec DiscardCards.count
+      <*> Fields.required "whichCards" (Filter.codec keywordCodec) DiscardCards.whichCards
+      <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec DiscardCards.selection
+      <*> Fields.optional "sharing" Trait.codec DiscardCards.sharing
 
 sharingIsPrinted :: DiscardCards.DiscardCards keyword -> Either Text.Text (DiscardCards.DiscardCards keyword)
 sharingIsPrinted discard = case (DiscardCards.sharing discard, DiscardCards.count discard, DiscardCards.selection discard) of

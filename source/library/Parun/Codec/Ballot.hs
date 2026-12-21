@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Ballot where
@@ -13,11 +12,8 @@ import qualified Parun.Types.Ballot as Ballot
 -- | A bare object keyed by the record's field names. Runtime-only, as
 -- Parun.Codec.Looked is.
 codec :: Codec.Codec Ballot.Ballot
-codec = Fields.object $ do
-  voter <- Fields.required "voter" PlayerId.codec Ballot.voter
-  choice <- Fields.required "choice" (BallotChoice.codec ObjectSnapshot.codec) Ballot.choice
-  pure
+codec =
+  Fields.object $
     Ballot.MkBallot
-      { Ballot.voter = voter,
-        Ballot.choice = choice
-      }
+      <$> Fields.required "voter" PlayerId.codec Ballot.voter
+      <*> Fields.required "choice" (BallotChoice.codec ObjectSnapshot.codec) Ballot.choice

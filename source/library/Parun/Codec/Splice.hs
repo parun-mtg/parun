@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Splice where
@@ -13,7 +12,8 @@ import qualified Parun.Types.Splice as Splice
 -- | A bare object keyed by the record's field names, Parun.Codec.Craft's shape.
 -- The keyword codec is a PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Splice.Splice keyword)
-codec keywordCodec = Fields.object $ do
-  onto <- Fields.required "onto" (Filter.codec keywordCodec) Splice.onto
-  cost <- Fields.required "cost" (Cost.codec keywordCodec) Splice.cost
-  pure Splice.MkSplice {Splice.onto = onto, Splice.cost = cost}
+codec keywordCodec =
+  Fields.object $
+    Splice.MkSplice
+      <$> Fields.required "onto" (Filter.codec keywordCodec) Splice.onto
+      <*> Fields.required "cost" (Cost.codec keywordCodec) Splice.cost

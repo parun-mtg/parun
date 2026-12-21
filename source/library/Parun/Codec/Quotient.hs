@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Quotient where
@@ -17,8 +16,9 @@ import qualified Parun.Types.Quotient as Quotient
 -- 'Parun.Codec.Quantity.codec' in, which is the knot Parun.Codec.Count already
 -- ties from the same place.
 codec :: (Typeable.Typeable quantity) => Codec.Codec quantity -> Codec.Codec (Quotient.Quotient quantity)
-codec quantityCodec = Fields.object $ do
-  rounding <- Fields.required "rounding" Rounding.codec Quotient.rounding
-  quantity <- Fields.required "quantity" quantityCodec Quotient.quantity
-  divisor <- Fields.required "divisor" quantityCodec Quotient.divisor
-  pure Quotient.MkQuotient {Quotient.rounding = rounding, Quotient.quantity = quantity, Quotient.divisor = divisor}
+codec quantityCodec =
+  Fields.object $
+    Quotient.MkQuotient
+      <$> Fields.required "rounding" Rounding.codec Quotient.rounding
+      <*> Fields.required "quantity" quantityCodec Quotient.quantity
+      <*> Fields.required "divisor" quantityCodec Quotient.divisor

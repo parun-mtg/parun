@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Taking where
@@ -10,11 +9,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Taking as Taking
 
 codec :: Codec.Codec Taking.Taking
-codec = Fields.object $ do
-  action <- Fields.required "action" Common.text Taking.action
-  choices <- Fields.contramap Taking.choices Choices.fields
-  pure
+codec =
+  Fields.object $
     Taking.MkTaking
-      { Taking.action = action,
-        Taking.choices = choices
-      }
+      <$> Fields.required "action" Common.text Taking.action
+      <*> Fields.contramap Taking.choices Choices.fields

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.EntryOrigin where
@@ -13,13 +12,9 @@ import qualified Parun.Types.EntryOrigin as EntryOrigin
 -- | `holder` defaulted to absent and `index` to 0, so a shared zone is its zone
 -- alone.
 codec :: Codec.Codec EntryOrigin.EntryOrigin
-codec = Fields.object $ do
-  zone <- Fields.required "zone" Zone.codec EntryOrigin.zone
-  holder <- Fields.defaulted "holder" Nothing (Common.maybe PlayerId.codec) EntryOrigin.holder
-  index <- Fields.defaulted "index" 0 Common.natural EntryOrigin.index
-  pure
+codec =
+  Fields.object $
     EntryOrigin.MkEntryOrigin
-      { EntryOrigin.zone = zone,
-        EntryOrigin.holder = holder,
-        EntryOrigin.index = index
-      }
+      <$> Fields.required "zone" Zone.codec EntryOrigin.zone
+      <*> Fields.defaulted "holder" Nothing (Common.maybe PlayerId.codec) EntryOrigin.holder
+      <*> Fields.defaulted "index" 0 Common.natural EntryOrigin.index

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Ward where
@@ -19,8 +18,11 @@ import qualified Parun.Types.Ward as Ward
 -- and `orCosts` the rest, Parun.Codec.PayGate's spelling. The keyword codec is a
 -- PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Ord keyword) => Codec.Codec keyword -> Codec.Codec (Ward.Ward keyword)
-codec keywordCodec = Fields.object $ do
-  cost <- Fields.required "cost" (Cost.codec keywordCodec) (NonEmpty.head . Ward.cost)
-  orCosts <- Fields.defaulted "orCosts" [] (Common.list (Cost.codec keywordCodec)) (NonEmpty.tail . Ward.cost)
-  perEach <- Fields.defaulted "perEach" Nothing (Common.maybe (KeywordCount.codec keywordCodec)) Ward.perEach
-  pure Ward.MkWard {Ward.cost = cost :| orCosts, Ward.perEach = perEach}
+codec keywordCodec =
+  Fields.object $
+    ( \cost orCosts perEach ->
+        Ward.MkWard {Ward.cost = cost :| orCosts, Ward.perEach = perEach}
+    )
+      <$> Fields.required "cost" (Cost.codec keywordCodec) (NonEmpty.head . Ward.cost)
+      <*> Fields.defaulted "orCosts" [] (Common.list (Cost.codec keywordCodec)) (NonEmpty.tail . Ward.cost)
+      <*> Fields.defaulted "perEach" Nothing (Common.maybe (KeywordCount.codec keywordCodec)) Ward.perEach

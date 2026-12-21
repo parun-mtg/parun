@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PayToEnter where
@@ -12,13 +11,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.PayToEnter as PayToEnter
 
 codec :: Codec.Codec PayToEnter.PayToEnter
-codec = Fields.object $ do
-  count <- Fields.required "count" Common.natural PayToEnter.count
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) PayToEnter.filter
-  by <- Fields.required "by" PayToEnterBy.codec PayToEnter.by
-  pure
+codec =
+  Fields.object $
     PayToEnter.MkPayToEnter
-      { PayToEnter.count = count,
-        PayToEnter.filter = filter_,
-        PayToEnter.by = by
-      }
+      <$> Fields.required "count" Common.natural PayToEnter.count
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) PayToEnter.filter
+      <*> Fields.required "by" PayToEnterBy.codec PayToEnter.by

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Times where
@@ -14,7 +13,8 @@ import qualified Parun.Types.Times as Times
 -- Parun.Types.Times gives: the record is parametric in the quantity so that
 -- neither module has to name the other.
 codec :: (Typeable.Typeable quantity) => Codec.Codec quantity -> Codec.Codec (Times.Times quantity)
-codec quantityCodec = Fields.object $ do
-  factor <- Fields.required "factor" quantityCodec Times.factor
-  quantity <- Fields.required "quantity" quantityCodec Times.quantity
-  pure Times.MkTimes {Times.factor = factor, Times.quantity = quantity}
+codec quantityCodec =
+  Fields.object $
+    Times.MkTimes
+      <$> Fields.required "factor" quantityCodec Times.factor
+      <*> Fields.required "quantity" quantityCodec Times.quantity

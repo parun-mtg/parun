@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Mentored where
@@ -12,11 +11,8 @@ import qualified Parun.Types.Mentored as Mentored
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
 -- never card data.
 codec :: Codec.Codec Mentored.Mentored
-codec = Fields.object $ do
-  mentor <- Fields.required "mentor" ObjectId.codec Mentored.mentor
-  mentored <- Fields.required "mentored" ObjectId.codec Mentored.mentored
-  pure
+codec =
+  Fields.object $
     Mentored.MkMentored
-      { Mentored.mentor = mentor,
-        Mentored.mentored = mentored
-      }
+      <$> Fields.required "mentor" ObjectId.codec Mentored.mentor
+      <*> Fields.required "mentored" ObjectId.codec Mentored.mentored

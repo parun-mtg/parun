@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ReturnWatch where
@@ -12,15 +11,10 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ReturnWatch as ReturnWatch
 
 codec :: Codec.Codec ReturnWatch.ReturnWatch
-codec = Fields.object $ do
-  ending <- Fields.required "ending" ReturnEnding.codec ReturnWatch.ending
-  zone <- Fields.required "zone" Zone.codec ReturnWatch.zone
-  link <- Fields.required "link" EntryLink.codec ReturnWatch.link
-  putter <- Fields.required "putter" PlayerId.codec ReturnWatch.putter
-  pure
+codec =
+  Fields.object $
     ReturnWatch.MkReturnWatch
-      { ReturnWatch.ending = ending,
-        ReturnWatch.zone = zone,
-        ReturnWatch.link = link,
-        ReturnWatch.putter = putter
-      }
+      <$> Fields.required "ending" ReturnEnding.codec ReturnWatch.ending
+      <*> Fields.required "zone" Zone.codec ReturnWatch.zone
+      <*> Fields.required "link" EntryLink.codec ReturnWatch.link
+      <*> Fields.required "putter" PlayerId.codec ReturnWatch.putter

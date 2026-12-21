@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.UntapR where
@@ -18,13 +17,9 @@ codec ::
   (Typeable.Typeable effect, Eq effect) =>
   Codec.Codec effect ->
   Codec.Codec (UntapR.UntapR effect)
-codec effectCodec = Fields.object $ do
-  matching <- Fields.defaulted "matching" Nothing (Common.maybe (Filter.codec Keyword.codec)) UntapR.matching
-  during <- Fields.defaulted "during" Nothing (Common.maybe Phase.codec) UntapR.during
-  rewrite <- Fields.required "rewrite" (UntapRewrite.codec effectCodec) UntapR.rewrite
-  pure
+codec effectCodec =
+  Fields.object $
     UntapR.MkUntapR
-      { UntapR.matching = matching,
-        UntapR.during = during,
-        UntapR.rewrite = rewrite
-      }
+      <$> Fields.defaulted "matching" Nothing (Common.maybe (Filter.codec Keyword.codec)) UntapR.matching
+      <*> Fields.defaulted "during" Nothing (Common.maybe Phase.codec) UntapR.during
+      <*> Fields.required "rewrite" (UntapRewrite.codec effectCodec) UntapR.rewrite

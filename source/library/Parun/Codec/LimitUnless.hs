@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LimitUnless where
@@ -27,17 +26,11 @@ import qualified Parun.Types.LimitUnless as LimitUnless
 -- "counting" defaults to absent, every creature blocking: only Tromokratis
 -- writes it.
 codec :: Codec.Codec LimitUnless.LimitUnless
-codec = Fields.object $ do
-  limit <- Fields.required "limit" Quantity.codec LimitUnless.limit
-  comparison <- Fields.defaulted "comparison" Comparison.Type.AtMost Comparison.codec LimitUnless.comparison
-  attackers <- Fields.defaulted "attackers" Nothing (Common.maybe Affected.codec) LimitUnless.attackers
-  counting <- Fields.defaulted "counting" Nothing (Common.maybe Affected.codec) LimitUnless.counting
-  unless <- Fields.defaulted "unless" Nothing (Common.maybe Condition.codec) LimitUnless.unless
-  pure
+codec =
+  Fields.object $
     LimitUnless.MkLimitUnless
-      { LimitUnless.limit = limit,
-        LimitUnless.comparison = comparison,
-        LimitUnless.attackers = attackers,
-        LimitUnless.counting = counting,
-        LimitUnless.unless = unless
-      }
+      <$> Fields.required "limit" Quantity.codec LimitUnless.limit
+      <*> Fields.defaulted "comparison" Comparison.Type.AtMost Comparison.codec LimitUnless.comparison
+      <*> Fields.defaulted "attackers" Nothing (Common.maybe Affected.codec) LimitUnless.attackers
+      <*> Fields.defaulted "counting" Nothing (Common.maybe Affected.codec) LimitUnless.counting
+      <*> Fields.defaulted "unless" Nothing (Common.maybe Condition.codec) LimitUnless.unless

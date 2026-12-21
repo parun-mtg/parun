@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BlockCost where
@@ -25,17 +24,11 @@ import qualified Parun.Types.PairwiseFrame as PairwiseFrame.Type
 -- every block, and "while" for an ungated one. "frame" defaults to Counterpart,
 -- the reading of every printing but Heat Wave's.
 codec :: Codec.Codec BlockCost.BlockCost
-codec = Fields.object $ do
-  subject <- Fields.required "subject" Affected.codec BlockCost.subject
-  perBlocker <- Fields.required "perBlocker" PerCreature.codec BlockCost.perBlocker
-  attackers <- Fields.defaulted "attackers" Nothing (Common.maybe (Filter.codec Keyword.codec)) BlockCost.attackers
-  frame <- Fields.defaulted "frame" PairwiseFrame.Type.Counterpart PairwiseFrame.codec BlockCost.frame
-  while <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) BlockCost.while
-  pure
+codec =
+  Fields.object $
     BlockCost.MkBlockCost
-      { BlockCost.subject = subject,
-        BlockCost.perBlocker = perBlocker,
-        BlockCost.attackers = attackers,
-        BlockCost.frame = frame,
-        BlockCost.while = while
-      }
+      <$> Fields.required "subject" Affected.codec BlockCost.subject
+      <*> Fields.required "perBlocker" PerCreature.codec BlockCost.perBlocker
+      <*> Fields.defaulted "attackers" Nothing (Common.maybe (Filter.codec Keyword.codec)) BlockCost.attackers
+      <*> Fields.defaulted "frame" PairwiseFrame.Type.Counterpart PairwiseFrame.codec BlockCost.frame
+      <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) BlockCost.while

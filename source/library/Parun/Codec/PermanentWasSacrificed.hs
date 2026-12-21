@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PermanentWasSacrificed where
@@ -17,15 +16,10 @@ import qualified Parun.Types.SacrificeCause as SacrificeCauseType
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
 -- never card data.
 codec :: Codec.Codec PermanentWasSacrificed.PermanentWasSacrificed
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec PermanentWasSacrificed.player
-  permanent <- Fields.required "permanent" ObjectId.codec PermanentWasSacrificed.permanent
-  cause <- Fields.defaulted "cause" SacrificeCauseType.Ordinary SacrificeCause.codec PermanentWasSacrificed.cause
-  whileCasting <- Fields.defaulted "whileCasting" [] (Common.list CastUnderWay.codec) PermanentWasSacrificed.whileCasting
-  pure
+codec =
+  Fields.object $
     PermanentWasSacrificed.MkPermanentWasSacrificed
-      { PermanentWasSacrificed.player = player,
-        PermanentWasSacrificed.permanent = permanent,
-        PermanentWasSacrificed.cause = cause,
-        PermanentWasSacrificed.whileCasting = whileCasting
-      }
+      <$> Fields.required "player" PlayerId.codec PermanentWasSacrificed.player
+      <*> Fields.required "permanent" ObjectId.codec PermanentWasSacrificed.permanent
+      <*> Fields.defaulted "cause" SacrificeCauseType.Ordinary SacrificeCause.codec PermanentWasSacrificed.cause
+      <*> Fields.defaulted "whileCasting" [] (Common.list CastUnderWay.codec) PermanentWasSacrificed.whileCasting

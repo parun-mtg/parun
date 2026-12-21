@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.StatedFlip where
@@ -12,13 +11,9 @@ import qualified Parun.Types.StatedFlip as StatedFlip
 -- | A bare object keyed by the record's field names. Every field defaults, so a
 -- card writes only the half of CR 705.3 it states.
 codec :: Codec.Codec StatedFlip.StatedFlip
-codec = Fields.object $ do
-  face <- Fields.defaulted "face" Nothing (Common.maybe CoinFace.codec) StatedFlip.face
-  wins <- Fields.defaulted "wins" False Common.boolean StatedFlip.wins
-  firstEachTurn <- Fields.defaulted "firstEachTurn" False Common.boolean StatedFlip.firstEachTurn
-  pure
+codec =
+  Fields.object $
     StatedFlip.MkStatedFlip
-      { StatedFlip.face = face,
-        StatedFlip.wins = wins,
-        StatedFlip.firstEachTurn = firstEachTurn
-      }
+      <$> Fields.defaulted "face" Nothing (Common.maybe CoinFace.codec) StatedFlip.face
+      <*> Fields.defaulted "wins" False Common.boolean StatedFlip.wins
+      <*> Fields.defaulted "firstEachTurn" False Common.boolean StatedFlip.firstEachTurn

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.WhenSpent where
@@ -13,7 +12,8 @@ import qualified Parun.Types.WhenSpent as WhenSpent
 -- | Both keys required: every printing names the spells it watches, and the
 -- ability is the whole point.
 codec :: Codec.Codec WhenSpent.WhenSpent
-codec = Fields.object $ do
-  casts <- Fields.required "casts" (Filter.codec Keyword.codec) WhenSpent.casts
-  ability <- Fields.required "ability" AbilityName.codec WhenSpent.ability
-  pure WhenSpent.MkWhenSpent {WhenSpent.casts = casts, WhenSpent.ability = ability}
+codec =
+  Fields.object $
+    WhenSpent.MkWhenSpent
+      <$> Fields.required "casts" (Filter.codec Keyword.codec) WhenSpent.casts
+      <*> Fields.required "ability" AbilityName.codec WhenSpent.ability

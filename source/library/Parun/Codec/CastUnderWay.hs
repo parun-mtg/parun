@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CastUnderWay where
@@ -13,7 +12,8 @@ import qualified Parun.Types.CastUnderWay as CastUnderWay
 -- | A bare object keyed by the record's field names. Runtime-only, as
 -- GameEvent is.
 codec :: Codec.Codec CastUnderWay.CastUnderWay
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec CastUnderWay.player
-  keywords <- Fields.required "keywords" (Common.set Keyword.codec) CastUnderWay.keywords
-  pure CastUnderWay.MkCastUnderWay {CastUnderWay.player = player, CastUnderWay.keywords = keywords}
+codec =
+  Fields.object $
+    CastUnderWay.MkCastUnderWay
+      <$> Fields.required "player" PlayerId.codec CastUnderWay.player
+      <*> Fields.required "keywords" (Common.set Keyword.codec) CastUnderWay.keywords

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ExchangeBlocks where
@@ -9,11 +8,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ExchangeBlocks as ExchangeBlocks
 
 codec :: Codec.Codec ExchangeBlocks.ExchangeBlocks
-codec = Fields.object $ do
-  first <- Fields.required "first" SlotName.codec ExchangeBlocks.first
-  second <- Fields.required "second" SlotName.codec ExchangeBlocks.second
-  pure
+codec =
+  Fields.object $
     ExchangeBlocks.MkExchangeBlocks
-      { ExchangeBlocks.first = first,
-        ExchangeBlocks.second = second
-      }
+      <$> Fields.required "first" SlotName.codec ExchangeBlocks.first
+      <*> Fields.required "second" SlotName.codec ExchangeBlocks.second

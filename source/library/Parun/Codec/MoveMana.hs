@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.MoveMana where
@@ -18,13 +17,9 @@ import qualified Parun.Types.MoveMana as MoveMana
 -- `to` is CR 106.4's plain loss, no one adding the mana. An absent `tally`
 -- binds nothing.
 codec :: Codec.Codec MoveMana.MoveMana
-codec = Fields.object $ do
-  from <- Fields.required "from" PlayerRef.codec MoveMana.from
-  to <- Fields.defaulted "to" Nothing (Common.maybe PlayerRef.codec) MoveMana.to
-  tally <- Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) MoveMana.tally
-  pure
+codec =
+  Fields.object $
     MoveMana.MkMoveMana
-      { MoveMana.from = from,
-        MoveMana.to = to,
-        MoveMana.tally = tally
-      }
+      <$> Fields.required "from" PlayerRef.codec MoveMana.from
+      <*> Fields.defaulted "to" Nothing (Common.maybe PlayerRef.codec) MoveMana.to
+      <*> Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) MoveMana.tally

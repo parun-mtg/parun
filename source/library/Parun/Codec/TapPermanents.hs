@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TapPermanents where
@@ -16,9 +15,10 @@ import qualified Parun.Types.TapState as TapState.Type
 -- | A bare object keyed by the record's field names, Parun.Codec.Sacrifice's
 -- shape. The keyword codec is a PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (TapPermanents.TapPermanents keyword)
-codec keywordCodec = Fields.object $ do
-  count <- Fields.required "count" CostAmount.codec TapPermanents.count
-  whichPermanents <- Fields.required "whichPermanents" (Filter.codec keywordCodec) TapPermanents.whichPermanents
-  sharing <- Fields.optional "sharing" Trait.codec TapPermanents.sharing
-  becoming <- Fields.defaulted "becoming" TapState.Type.Tapped TapState.codec TapPermanents.becoming
-  pure TapPermanents.MkTapPermanents {TapPermanents.count = count, TapPermanents.whichPermanents = whichPermanents, TapPermanents.sharing = sharing, TapPermanents.becoming = becoming}
+codec keywordCodec =
+  Fields.object $
+    TapPermanents.MkTapPermanents
+      <$> Fields.required "count" CostAmount.codec TapPermanents.count
+      <*> Fields.required "whichPermanents" (Filter.codec keywordCodec) TapPermanents.whichPermanents
+      <*> Fields.optional "sharing" Trait.codec TapPermanents.sharing
+      <*> Fields.defaulted "becoming" TapState.Type.Tapped TapState.codec TapPermanents.becoming

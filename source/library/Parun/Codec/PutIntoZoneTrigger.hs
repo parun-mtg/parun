@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PutIntoZoneTrigger where
@@ -20,19 +19,11 @@ codec :: Codec.Codec PutIntoZoneTrigger.PutIntoZoneTrigger
 codec =
   let -- The destination is required, so the zone given here is never read.
       defaults = PutIntoZoneTrigger.self minBound
-   in Fields.object $ do
-        card <- Fields.defaulted "card" (PutIntoZoneTrigger.card defaults) ActingPermanent.codec PutIntoZoneTrigger.card
-        from <- Fields.defaulted "from" Set.empty (Common.set Zone.codec) PutIntoZoneTrigger.from
-        to <- Fields.required "to" Zone.codec PutIntoZoneTrigger.to
-        scope <- Fields.defaulted "scope" (PutIntoZoneTrigger.scope defaults) TurnScope.codec PutIntoZoneTrigger.scope
-        duringResolution <- Fields.defaulted "duringResolution" False Common.boolean PutIntoZoneTrigger.duringResolution
-        batching <- Fields.defaulted "batching" (PutIntoZoneTrigger.batching defaults) Batching.codec PutIntoZoneTrigger.batching
-        pure
-          PutIntoZoneTrigger.MkPutIntoZoneTrigger
-            { PutIntoZoneTrigger.card = card,
-              PutIntoZoneTrigger.from = from,
-              PutIntoZoneTrigger.to = to,
-              PutIntoZoneTrigger.scope = scope,
-              PutIntoZoneTrigger.duringResolution = duringResolution,
-              PutIntoZoneTrigger.batching = batching
-            }
+   in Fields.object $
+        PutIntoZoneTrigger.MkPutIntoZoneTrigger
+          <$> Fields.defaulted "card" (PutIntoZoneTrigger.card defaults) ActingPermanent.codec PutIntoZoneTrigger.card
+          <*> Fields.defaulted "from" Set.empty (Common.set Zone.codec) PutIntoZoneTrigger.from
+          <*> Fields.required "to" Zone.codec PutIntoZoneTrigger.to
+          <*> Fields.defaulted "scope" (PutIntoZoneTrigger.scope defaults) TurnScope.codec PutIntoZoneTrigger.scope
+          <*> Fields.defaulted "duringResolution" False Common.boolean PutIntoZoneTrigger.duringResolution
+          <*> Fields.defaulted "batching" (PutIntoZoneTrigger.batching defaults) Batching.codec PutIntoZoneTrigger.batching

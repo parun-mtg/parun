@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TargetedSubject where
@@ -25,10 +24,11 @@ codec =
 
 -- | PlayerOrPermanent's two fields, keyed.
 playerOrPermanent :: Codec.Codec (PlayerRelationType.PlayerRelation, ActingPermanentType.ActingPermanent)
-playerOrPermanent = Fields.object $ do
-  player <- Fields.required "player" PlayerRelation.codec fst
-  permanent <- Fields.required "permanent" ActingPermanent.codec snd
-  pure (player, permanent)
+playerOrPermanent =
+  Fields.object $
+    (,)
+      <$> Fields.required "player" PlayerRelation.codec fst
+      <*> Fields.required "permanent" ActingPermanent.codec snd
 
 tagOf :: TargetedSubject.TargetedSubject -> String
 tagOf x = case x of

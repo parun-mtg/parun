@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CostModifier where
@@ -100,23 +99,13 @@ codec =
           | subject /= CostSubject.Type.Spells || Maybe.isJust (CostModifier.whichTargets modifier) || Maybe.isJust (CostModifier.onlyNth modifier) || Maybe.isJust (CostModifier.perTarget modifier) || Maybe.isJust (CostModifier.perEach modifier) ->
               Left (Text.pack "CostModifier: a floor is on every spell it matches, counting nothing")
         _ -> Right modifier
-   in Fields.objectWith check $ do
-        subject <- Fields.required "subject" CostSubject.codec CostModifier.subject
-        matching <- Fields.required "matching" (Filter.codec Keyword.codec) CostModifier.matching
-        whichTargets <- Fields.defaulted "whichTargets" Nothing (Common.maybe (Filter.codec Keyword.codec)) CostModifier.whichTargets
-        perTarget <- Fields.defaulted "perTarget" Nothing (Common.maybe PerTarget.codec) CostModifier.perTarget
-        perEach <- Fields.defaulted "perEach" Nothing (Common.maybe Quantity.codec) CostModifier.perEach
-        countedAgainst <- Fields.defaulted "countedAgainst" CountedAgainst.Type.ChangeSource CountedAgainst.codec CostModifier.countedAgainst
-        onlyNth <- Fields.defaulted "onlyNth" Nothing (Common.maybe TurnOrdinal.codec) CostModifier.onlyNth
-        change <- Fields.required "change" CostChange.codec CostModifier.change
-        pure
-          CostModifier.MkCostModifier
-            { CostModifier.subject = subject,
-              CostModifier.matching = matching,
-              CostModifier.whichTargets = whichTargets,
-              CostModifier.perTarget = perTarget,
-              CostModifier.perEach = perEach,
-              CostModifier.countedAgainst = countedAgainst,
-              CostModifier.onlyNth = onlyNth,
-              CostModifier.change = change
-            }
+   in Fields.objectWith check $
+        CostModifier.MkCostModifier
+          <$> Fields.required "subject" CostSubject.codec CostModifier.subject
+          <*> Fields.required "matching" (Filter.codec Keyword.codec) CostModifier.matching
+          <*> Fields.defaulted "whichTargets" Nothing (Common.maybe (Filter.codec Keyword.codec)) CostModifier.whichTargets
+          <*> Fields.defaulted "perTarget" Nothing (Common.maybe PerTarget.codec) CostModifier.perTarget
+          <*> Fields.defaulted "perEach" Nothing (Common.maybe Quantity.codec) CostModifier.perEach
+          <*> Fields.defaulted "countedAgainst" CountedAgainst.Type.ChangeSource CountedAgainst.codec CostModifier.countedAgainst
+          <*> Fields.defaulted "onlyNth" Nothing (Common.maybe TurnOrdinal.codec) CostModifier.onlyNth
+          <*> Fields.required "change" CostChange.codec CostModifier.change

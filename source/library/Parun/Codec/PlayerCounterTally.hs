@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayerCounterTally where
@@ -14,7 +13,8 @@ import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 -- Parun.Codec.Quantity's "PlayerCounters", which this module is deliberately not
 -- named after -- see Parun.Types.PlayerCounterTally.
 codec :: Codec.Codec PlayerCounterTally.PlayerCounterTally
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec PlayerCounterTally.player
-  kind <- Fields.required "kind" PlayerCounterKind.codec PlayerCounterTally.kind
-  pure PlayerCounterTally.MkPlayerCounterTally {PlayerCounterTally.player = player, PlayerCounterTally.kind = kind}
+codec =
+  Fields.object $
+    PlayerCounterTally.MkPlayerCounterTally
+      <$> Fields.required "player" PlayerRef.codec PlayerCounterTally.player
+      <*> Fields.required "kind" PlayerCounterKind.codec PlayerCounterTally.kind

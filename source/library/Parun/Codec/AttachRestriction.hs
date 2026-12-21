@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttachRestriction where
@@ -20,15 +19,10 @@ import qualified Parun.Types.AttachRestriction as AttachRestriction
 -- Those two required, the gate and the spare defaulted to absent. A prohibition with no 'attachers' bars nothing and one with no
 -- 'affected' names nobody, so neither has a default a card could mean.
 codec :: Codec.Codec AttachRestriction.AttachRestriction
-codec = Fields.object $ do
-  affected <- Fields.required "affected" Affected.codec AttachRestriction.affected
-  attachers <- Fields.required "attachers" (Filter.codec Keyword.codec) AttachRestriction.attachers
-  while <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) AttachRestriction.while
-  spares <- Fields.defaulted "spares" Nothing (Common.maybe (Filter.codec Keyword.codec)) AttachRestriction.spares
-  pure
+codec =
+  Fields.object $
     AttachRestriction.MkAttachRestriction
-      { AttachRestriction.affected = affected,
-        AttachRestriction.attachers = attachers,
-        AttachRestriction.while = while,
-        AttachRestriction.spares = spares
-      }
+      <$> Fields.required "affected" Affected.codec AttachRestriction.affected
+      <*> Fields.required "attachers" (Filter.codec Keyword.codec) AttachRestriction.attachers
+      <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) AttachRestriction.while
+      <*> Fields.defaulted "spares" Nothing (Common.maybe (Filter.codec Keyword.codec)) AttachRestriction.spares

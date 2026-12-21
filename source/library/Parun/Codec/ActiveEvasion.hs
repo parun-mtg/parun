@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ActiveEvasion where
@@ -14,19 +13,12 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ActiveEvasion as ActiveEvasion
 
 codec :: Codec.Codec ActiveEvasion.ActiveEvasion
-codec = Fields.object $ do
-  source <- Fields.required "source" ObjectId.codec ActiveEvasion.source
-  controller <- Fields.required "controller" PlayerId.codec ActiveEvasion.controller
-  timestamp <- Fields.required "timestamp" Timestamp.codec ActiveEvasion.timestamp
-  expiry <- Fields.required "expiry" Expiry.codec ActiveEvasion.expiry
-  affected <- Fields.required "affected" (Filter.codec Keyword.codec) ActiveEvasion.affected
-  blockers <- Fields.required "blockers" (Filter.codec Keyword.codec) ActiveEvasion.blockers
-  pure
+codec =
+  Fields.object $
     ActiveEvasion.MkActiveEvasion
-      { ActiveEvasion.source = source,
-        ActiveEvasion.controller = controller,
-        ActiveEvasion.timestamp = timestamp,
-        ActiveEvasion.expiry = expiry,
-        ActiveEvasion.affected = affected,
-        ActiveEvasion.blockers = blockers
-      }
+      <$> Fields.required "source" ObjectId.codec ActiveEvasion.source
+      <*> Fields.required "controller" PlayerId.codec ActiveEvasion.controller
+      <*> Fields.required "timestamp" Timestamp.codec ActiveEvasion.timestamp
+      <*> Fields.required "expiry" Expiry.codec ActiveEvasion.expiry
+      <*> Fields.required "affected" (Filter.codec Keyword.codec) ActiveEvasion.affected
+      <*> Fields.required "blockers" (Filter.codec Keyword.codec) ActiveEvasion.blockers

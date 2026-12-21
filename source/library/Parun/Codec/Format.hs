@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Format where
@@ -14,8 +13,9 @@ import qualified Parun.Types.Format as Format
 -- | A bare object keyed by the record's field names, a file under
 -- data/formats.
 codec :: Codec.Codec Format.Format
-codec = Fields.object $ do
-  rules <- Fields.required "rules" RuleFamily.codec Format.rules
-  pool <- Fields.defaulted "pool" Nothing (Common.maybe Common.text) Format.pool
-  boosters <- Fields.defaulted "boosters" Set.empty (Common.set DraftBooster.codec) Format.boosters
-  pure Format.MkFormat {Format.rules = rules, Format.pool = pool, Format.boosters = boosters}
+codec =
+  Fields.object $
+    Format.MkFormat
+      <$> Fields.required "rules" RuleFamily.codec Format.rules
+      <*> Fields.defaulted "pool" Nothing (Common.maybe Common.text) Format.pool
+      <*> Fields.defaulted "boosters" Set.empty (Common.set DraftBooster.codec) Format.boosters

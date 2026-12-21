@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ManaRider where
@@ -22,11 +21,8 @@ import qualified Parun.Types.ManaRider as ManaRider
 --
 -- @effect@ is REQUIRED: a rider with no payload is not a rider.
 codec :: Codec.Codec ManaRider.ManaRider
-codec = Fields.object $ do
-  condition <- Fields.defaulted "condition" (Filter.And []) (Filter.codec Keyword.codec) ManaRider.condition
-  effect <- Fields.required "effect" ManaRiderEffect.codec ManaRider.effect
-  pure
+codec =
+  Fields.object $
     ManaRider.MkManaRider
-      { ManaRider.condition = condition,
-        ManaRider.effect = effect
-      }
+      <$> Fields.defaulted "condition" (Filter.And []) (Filter.codec Keyword.codec) ManaRider.condition
+      <*> Fields.required "effect" ManaRiderEffect.codec ManaRider.effect

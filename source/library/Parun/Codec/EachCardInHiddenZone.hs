@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.EachCardInHiddenZone where
@@ -19,13 +18,9 @@ import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 -- required: the whole zone is the commoner reading -- Amnesia's reveal takes
 -- it -- so the shorter spelling is the unfiltered one.
 codec :: Codec.Codec EachCardInHiddenZone.EachCardInHiddenZone
-codec = Fields.object $ do
-  zone <- Fields.required "zone" HiddenZone.codec EachCardInHiddenZone.zone
-  scope <- Fields.required "scope" ZoneScope.codec EachCardInHiddenZone.scope
-  filter_ <- Fields.defaulted "filter" Nothing (Common.maybe (Filter.codec Keyword.codec)) EachCardInHiddenZone.filter
-  pure
+codec =
+  Fields.object $
     EachCardInHiddenZone.MkEachCardInHiddenZone
-      { EachCardInHiddenZone.zone = zone,
-        EachCardInHiddenZone.scope = scope,
-        EachCardInHiddenZone.filter = filter_
-      }
+      <$> Fields.required "zone" HiddenZone.codec EachCardInHiddenZone.zone
+      <*> Fields.required "scope" ZoneScope.codec EachCardInHiddenZone.scope
+      <*> Fields.defaulted "filter" Nothing (Common.maybe (Filter.codec Keyword.codec)) EachCardInHiddenZone.filter

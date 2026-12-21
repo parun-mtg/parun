@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ForEach where
@@ -39,26 +38,17 @@ codec ::
   (Eq effect, Typeable.Typeable effect) =>
   Codec.Codec effect ->
   Codec.Codec (ForEach.ForEach effect)
-codec effectCodec = Fields.objectWith gatedOutcomes $ do
-  ref <- Fields.required "ref" ObjectRef.codec ForEach.ref
-  members <- Fields.defaulted "members" LoopMembers.Every LoopMembers.codec ForEach.members
-  slot <- Fields.required "slot" SlotName.codec ForEach.slot
-  body <- Fields.required "body" (Common.seq effectCodec) ForEach.body
-  individually <- Fields.defaulted "individually" False Common.boolean ForEach.individually
-  payGate <- Fields.defaulted "payGate" Nothing (Common.maybe PayGate.codec) ForEach.payGate
-  startingWith <- Fields.defaulted "startingWith" Nothing (Common.maybe PlayerRef.codec) ForEach.startingWith
-  outcomes <- Fields.defaulted "outcomes" Map.empty (Common.keyedList (Common.keyValue PayBranch.codec (Common.seq effectCodec))) ForEach.outcomes
-  pure
+codec effectCodec =
+  Fields.objectWith gatedOutcomes $
     ForEach.MkForEach
-      { ForEach.ref = ref,
-        ForEach.members = members,
-        ForEach.slot = slot,
-        ForEach.body = body,
-        ForEach.individually = individually,
-        ForEach.payGate = payGate,
-        ForEach.outcomes = outcomes,
-        ForEach.startingWith = startingWith
-      }
+      <$> Fields.required "ref" ObjectRef.codec ForEach.ref
+      <*> Fields.defaulted "members" LoopMembers.Every LoopMembers.codec ForEach.members
+      <*> Fields.required "slot" SlotName.codec ForEach.slot
+      <*> Fields.required "body" (Common.seq effectCodec) ForEach.body
+      <*> Fields.defaulted "individually" False Common.boolean ForEach.individually
+      <*> Fields.defaulted "payGate" Nothing (Common.maybe PayGate.codec) ForEach.payGate
+      <*> Fields.defaulted "outcomes" Map.empty (Common.keyedList (Common.keyValue PayBranch.codec (Common.seq effectCodec))) ForEach.outcomes
+      <*> Fields.defaulted "startingWith" Nothing (Common.maybe PlayerRef.codec) ForEach.startingWith
 
 gatedOutcomes :: ForEach.ForEach effect -> Either Text.Text (ForEach.ForEach effect)
 gatedOutcomes loop = case ForEach.payGate loop of

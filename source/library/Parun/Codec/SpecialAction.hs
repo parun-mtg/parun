@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.SpecialAction where
@@ -28,10 +27,11 @@ codec effect =
 -- CR 116.2d's two payloads, keyed rather than positional: which ability the
 -- payment ignores and what it costs.
 ignoreCodec :: Codec.Codec (AbilityName.Type.AbilityName, Cost.Type.Cost Keyword.Type.Keyword)
-ignoreCodec = Fields.object $ do
-  ability <- Fields.required "ability" AbilityName.codec fst
-  cost <- Fields.required "cost" (Cost.codec Keyword.codec) snd
-  pure (ability, cost)
+ignoreCodec =
+  Fields.object $
+    (,)
+      <$> Fields.required "ability" AbilityName.codec fst
+      <*> Fields.required "cost" (Cost.codec Keyword.codec) snd
 
 tagOf :: SpecialAction.SpecialAction effect -> String
 tagOf x = case x of

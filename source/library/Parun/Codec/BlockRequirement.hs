@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BlockRequirement where
@@ -24,17 +23,11 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 -- -- so only a card meaning the group reading writes it. "blockers" is a fifth,
 -- defaulting to AnyNumber, so only Nacatl War-Pride's "exactly one" writes it.
 codec :: Codec.Codec BlockRequirement.BlockRequirement
-codec = Fields.object $ do
-  subject <- Fields.defaulted "subject" Nothing (Common.maybe Affected.codec) BlockRequirement.subject
-  attacker <- Fields.defaulted "attacker" Nothing (Common.maybe Affected.codec) BlockRequirement.attacker
-  while <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) BlockRequirement.while
-  arity <- Fields.defaulted "arity" RequirementArity.EachSubject RequirementArity.codec BlockRequirement.arity
-  blockers <- Fields.defaulted "blockers" RequiredBlockers.AnyNumber RequiredBlockers.codec BlockRequirement.blockers
-  pure
+codec =
+  Fields.object $
     BlockRequirement.MkBlockRequirement
-      { BlockRequirement.subject = subject,
-        BlockRequirement.attacker = attacker,
-        BlockRequirement.while = while,
-        BlockRequirement.arity = arity,
-        BlockRequirement.blockers = blockers
-      }
+      <$> Fields.defaulted "subject" Nothing (Common.maybe Affected.codec) BlockRequirement.subject
+      <*> Fields.defaulted "attacker" Nothing (Common.maybe Affected.codec) BlockRequirement.attacker
+      <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) BlockRequirement.while
+      <*> Fields.defaulted "arity" RequirementArity.EachSubject RequirementArity.codec BlockRequirement.arity
+      <*> Fields.defaulted "blockers" RequiredBlockers.AnyNumber RequiredBlockers.codec BlockRequirement.blockers

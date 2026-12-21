@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChooseCardName where
@@ -20,15 +19,10 @@ import qualified Parun.Types.ChooseCardName as ChooseCardName
 -- reading of the printed words rather than an absence, so a card that means it
 -- says so, exactly as Parun.Codec.Search's two PlayerRefs do.
 codec :: Codec.Codec ChooseCardName.ChooseCardName
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec ChooseCardName.player
-  restriction <- Fields.required "restriction" (Filter.codec Keyword.codec) ChooseCardName.restriction
-  among <- Fields.defaulted "among" Nothing (Common.maybe SlotName.codec) ChooseCardName.among
-  selection <- Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec ChooseCardName.selection
-  pure
+codec =
+  Fields.object $
     ChooseCardName.MkChooseCardName
-      { ChooseCardName.player = player,
-        ChooseCardName.restriction = restriction,
-        ChooseCardName.among = among,
-        ChooseCardName.selection = selection
-      }
+      <$> Fields.required "player" PlayerRef.codec ChooseCardName.player
+      <*> Fields.required "restriction" (Filter.codec Keyword.codec) ChooseCardName.restriction
+      <*> Fields.defaulted "among" Nothing (Common.maybe SlotName.codec) ChooseCardName.among
+      <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec ChooseCardName.selection

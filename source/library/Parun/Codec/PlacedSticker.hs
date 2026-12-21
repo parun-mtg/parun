@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlacedSticker where
@@ -12,17 +11,11 @@ import qualified Parun.Types.PlacedSticker as PlacedSticker
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec PlacedSticker.PlacedSticker
-codec = Fields.object $ do
-  owner <- Fields.required "owner" Label.codec PlacedSticker.owner
-  sheet <- Fields.required "sheet" Common.natural PlacedSticker.sheet
-  kind <- Fields.required "kind" StickerKind.codec PlacedSticker.kind
-  index <- Fields.required "index" Common.natural PlacedSticker.index
-  position <- Fields.defaulted "position" Nothing (Common.maybe Common.natural) PlacedSticker.position
-  pure
+codec =
+  Fields.object $
     PlacedSticker.MkPlacedSticker
-      { PlacedSticker.owner = owner,
-        PlacedSticker.sheet = sheet,
-        PlacedSticker.kind = kind,
-        PlacedSticker.index = index,
-        PlacedSticker.position = position
-      }
+      <$> Fields.required "owner" Label.codec PlacedSticker.owner
+      <*> Fields.required "sheet" Common.natural PlacedSticker.sheet
+      <*> Fields.required "kind" StickerKind.codec PlacedSticker.kind
+      <*> Fields.required "index" Common.natural PlacedSticker.index
+      <*> Fields.defaulted "position" Nothing (Common.maybe Common.natural) PlacedSticker.position

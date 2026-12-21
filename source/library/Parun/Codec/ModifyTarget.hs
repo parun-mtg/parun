@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ModifyTarget where
@@ -20,15 +19,10 @@ import qualified Parun.Types.ModifyTarget as ModifyTarget
 -- naming Parun.Codec.GrantedAbility here would close the module cycle the type's
 -- own parameter opens.
 codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (ModifyTarget.ModifyTarget ability)
-codec abilityCodec = Fields.object $ do
-  duration <- Fields.required "duration" Duration.codec ModifyTarget.duration
-  modification <- Fields.required "modification" (Modification.codec abilityCodec) ModifyTarget.modification
-  ref <- Fields.required "ref" ObjectRef.codec ModifyTarget.ref
-  each <- Fields.defaulted "each" Nothing (Common.maybe SlotName.codec) ModifyTarget.each
-  pure
+codec abilityCodec =
+  Fields.object $
     ModifyTarget.MkModifyTarget
-      { ModifyTarget.duration = duration,
-        ModifyTarget.modification = modification,
-        ModifyTarget.ref = ref,
-        ModifyTarget.each = each
-      }
+      <$> Fields.required "duration" Duration.codec ModifyTarget.duration
+      <*> Fields.required "modification" (Modification.codec abilityCodec) ModifyTarget.modification
+      <*> Fields.required "ref" ObjectRef.codec ModifyTarget.ref
+      <*> Fields.defaulted "each" Nothing (Common.maybe SlotName.codec) ModifyTarget.each

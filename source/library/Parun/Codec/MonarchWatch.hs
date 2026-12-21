@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.MonarchWatch where
@@ -11,11 +10,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.MonarchWatch as MonarchWatch
 
 codec :: Codec.Codec MonarchWatch.MonarchWatch
-codec = Fields.object $ do
-  controller <- Fields.required "controller" PlayerId.codec MonarchWatch.controller
-  due <- Fields.defaulted "due" Nothing (Common.maybe EventGroup.codec) MonarchWatch.due
-  pure
+codec =
+  Fields.object $
     MonarchWatch.MkMonarchWatch
-      { MonarchWatch.controller = controller,
-        MonarchWatch.due = due
-      }
+      <$> Fields.required "controller" PlayerId.codec MonarchWatch.controller
+      <*> Fields.defaulted "due" Nothing (Common.maybe EventGroup.codec) MonarchWatch.due

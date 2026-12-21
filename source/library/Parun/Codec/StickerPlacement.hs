@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.StickerPlacement where
@@ -12,13 +11,9 @@ import qualified Parun.Types.StickerPlacement as StickerPlacement
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec StickerPlacement.StickerPlacement
-codec = Fields.object $ do
-  sticker <- Fields.required "sticker" StickerRef.codec StickerPlacement.sticker
-  timestamp <- Fields.required "timestamp" Timestamp.codec StickerPlacement.timestamp
-  position <- Fields.defaulted "position" Nothing (Common.maybe Common.natural) StickerPlacement.position
-  pure
+codec =
+  Fields.object $
     StickerPlacement.MkStickerPlacement
-      { StickerPlacement.sticker = sticker,
-        StickerPlacement.timestamp = timestamp,
-        StickerPlacement.position = position
-      }
+      <$> Fields.required "sticker" StickerRef.codec StickerPlacement.sticker
+      <*> Fields.required "timestamp" Timestamp.codec StickerPlacement.timestamp
+      <*> Fields.defaulted "position" Nothing (Common.maybe Common.natural) StickerPlacement.position

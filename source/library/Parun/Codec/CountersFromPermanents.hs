@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CountersFromPermanents where
@@ -42,10 +41,10 @@ codec keywordCodec =
         (WhichCounters.Type.OfAnyKind, CounterSpread.Type.FromAmongAtLeast) -> Left (Text.pack "RemoveCounters: counters of any kind are removed only at a fixed count")
         _ | CountersFromPermanents.partner removal == Just PermanentPartner.Players -> Left (Text.pack "RemoveCounters: no cost removes a counter from a player")
         _ -> Right removal
-   in Fields.objectWith check $ do
-        count <- Fields.required "count" ObjectCount.codec CountersFromPermanents.count
-        kind <- Fields.required "kind" (WhichCounters.codec keywordCodec) CountersFromPermanents.kind
-        whichPermanent <- Fields.required "whichPermanent" (Filter.codec keywordCodec) CountersFromPermanents.whichPermanent
-        spread <- Fields.defaulted "spread" CounterSpread.Type.FromOne CounterSpread.codec CountersFromPermanents.spread
-        partner <- Fields.optional "partner" Arm.enum CountersFromPermanents.partner
-        pure CountersFromPermanents.MkCountersFromPermanents {CountersFromPermanents.count = count, CountersFromPermanents.kind = kind, CountersFromPermanents.whichPermanent = whichPermanent, CountersFromPermanents.spread = spread, CountersFromPermanents.partner = partner}
+   in Fields.objectWith check $
+        CountersFromPermanents.MkCountersFromPermanents
+          <$> Fields.required "count" ObjectCount.codec CountersFromPermanents.count
+          <*> Fields.required "kind" (WhichCounters.codec keywordCodec) CountersFromPermanents.kind
+          <*> Fields.required "whichPermanent" (Filter.codec keywordCodec) CountersFromPermanents.whichPermanent
+          <*> Fields.defaulted "spread" CounterSpread.Type.FromOne CounterSpread.codec CountersFromPermanents.spread
+          <*> Fields.optional "partner" Arm.enum CountersFromPermanents.partner

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BlockersAre where
@@ -11,7 +10,8 @@ import qualified Parun.Types.BlockersAre as BlockersAre
 
 -- | @"blockers": null@ is an unblocked attacker, and @[]@ one blocked by nothing.
 codec :: Codec.Codec BlockersAre.BlockersAre
-codec = Fields.object $ do
-  attacker <- Fields.required "attacker" Reference.codec BlockersAre.attacker
-  blockers <- Fields.required "blockers" (Common.maybe (Common.set Reference.codec)) BlockersAre.blockers
-  pure BlockersAre.MkBlockersAre {BlockersAre.attacker = attacker, BlockersAre.blockers = blockers}
+codec =
+  Fields.object $
+    BlockersAre.MkBlockersAre
+      <$> Fields.required "attacker" Reference.codec BlockersAre.attacker
+      <*> Fields.required "blockers" (Common.maybe (Common.set Reference.codec)) BlockersAre.blockers

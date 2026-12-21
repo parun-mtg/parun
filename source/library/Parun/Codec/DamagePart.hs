@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DamagePart where
@@ -12,7 +11,8 @@ import qualified Parun.Types.DamagePart as DamagePart
 -- | A bare object keyed by the record's field names, written inside
 -- Parun.Codec.DealDamage's "parts" array.
 codec :: Codec.Codec DamagePart.DamagePart
-codec = Fields.object $ do
-  ref <- Fields.required "ref" ObjectRef.codec DamagePart.ref
-  quantity <- Fields.required "quantity" Quantity.codec DamagePart.quantity
-  pure DamagePart.MkDamagePart {DamagePart.ref = ref, DamagePart.quantity = quantity}
+codec =
+  Fields.object $
+    DamagePart.MkDamagePart
+      <$> Fields.required "ref" ObjectRef.codec DamagePart.ref
+      <*> Fields.required "quantity" Quantity.codec DamagePart.quantity

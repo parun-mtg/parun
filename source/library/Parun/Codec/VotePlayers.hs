@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.VotePlayers where
@@ -12,11 +11,8 @@ import qualified Parun.Types.VotePlayers as VotePlayers
 -- | A bare object keyed by the record's field names. The tag that picks it is
 -- Parun.Codec.VoteChoices' Players arm.
 codec :: Codec.Codec VotePlayers.VotePlayers
-codec = Fields.object $ do
-  another <- Fields.defaulted "another" False Common.boolean VotePlayers.another
-  slot <- Fields.required "slot" SlotName.codec VotePlayers.slot
-  pure
+codec =
+  Fields.object $
     VotePlayers.MkVotePlayers
-      { VotePlayers.another = another,
-        VotePlayers.slot = slot
-      }
+      <$> Fields.defaulted "another" False Common.boolean VotePlayers.another
+      <*> Fields.required "slot" SlotName.codec VotePlayers.slot

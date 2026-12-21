@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Entrant where
@@ -13,8 +12,9 @@ import qualified Parun.Types.GraveyardOrder as GraveyardOrder.Type
 
 -- | The graveyard order defaults to Indifferent.
 codec :: Codec.Codec Entrant.Entrant
-codec = Fields.object $ do
-  name <- Fields.required "name" Label.codec Entrant.name
-  deck <- Fields.required "deck" (Common.list Common.text) Entrant.deck
-  graveyardOrder <- Fields.defaulted "graveyardOrder" GraveyardOrder.Type.Indifferent GraveyardOrder.codec Entrant.graveyardOrder
-  pure Entrant.MkEntrant {Entrant.name = name, Entrant.deck = deck, Entrant.graveyardOrder = graveyardOrder}
+codec =
+  Fields.object $
+    Entrant.MkEntrant
+      <$> Fields.required "name" Label.codec Entrant.name
+      <*> Fields.required "deck" (Common.list Common.text) Entrant.deck
+      <*> Fields.defaulted "graveyardOrder" GraveyardOrder.Type.Indifferent GraveyardOrder.codec Entrant.graveyardOrder

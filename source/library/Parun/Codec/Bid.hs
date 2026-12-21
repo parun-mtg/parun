@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Bid where
@@ -13,15 +12,10 @@ import qualified Parun.Types.Bid as Bid
 -- | A bare object keyed by the record's field names. The tag that picks it is
 -- written by Parun.Codec.Effect's Bid arm.
 codec :: Codec.Codec Bid.Bid
-codec = Fields.object $ do
-  opening <- Fields.required "opening" Quantity.codec Bid.opening
-  bidders <- Fields.required "bidders" PlayerRef.codec Bid.bidders
-  highBid <- Fields.required "highBid" SlotName.codec Bid.highBid
-  highBidder <- Fields.required "highBidder" SlotName.codec Bid.highBidder
-  pure
+codec =
+  Fields.object $
     Bid.MkBid
-      { Bid.opening = opening,
-        Bid.bidders = bidders,
-        Bid.highBid = highBid,
-        Bid.highBidder = highBidder
-      }
+      <$> Fields.required "opening" Quantity.codec Bid.opening
+      <*> Fields.required "bidders" PlayerRef.codec Bid.bidders
+      <*> Fields.required "highBid" SlotName.codec Bid.highBid
+      <*> Fields.required "highBidder" SlotName.codec Bid.highBidder

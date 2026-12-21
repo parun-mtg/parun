@@ -60,5 +60,43 @@ spec s = Spec.describe s "Parun.Codec.TurnRegisters" $ do
           TurnRegisters.loopTrail = LoopTrail.empty
         }
       (" {\"activePlayer\":4,\"phase\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"},\"remaining\":[],\"stack\":[7],\"priority\":5,\"combat\":" <> CombatSpec.emptyJson <> ",\"turnNumber\":2,\"turnResume\":\"InWindow\"} ")
+  -- The two scan cursors differ, so they cannot trade places.
+  Spec.it s "a turn whose event scans have moved on" $
+    Common.assertCodec
+      s
+      TurnRegisters.codec
+      TurnRegisters.MkTurnRegisters
+        { TurnRegisters.activePlayer = PlayerId.MkPlayerId 4,
+          TurnRegisters.phase = Phase.Beginning BeginningStep.Upkeep,
+          TurnRegisters.remaining = Seq.empty,
+          TurnRegisters.phasesReversed = False,
+          TurnRegisters.stack = [ObjectId.MkObjectId 7],
+          TurnRegisters.stackedIn = Map.empty,
+          TurnRegisters.priority = Just (PlayerId.MkPlayerId 5),
+          TurnRegisters.passed = Set.empty,
+          TurnRegisters.combat = CombatSpec.empty,
+          TurnRegisters.events = Seq.empty,
+          TurnRegisters.stackCaused = Set.empty,
+          TurnRegisters.scannedThrough = 3,
+          TurnRegisters.damageScannedThrough = 1,
+          TurnRegisters.turnNumber = 2,
+          TurnRegisters.turnAnchor = Nothing,
+          TurnRegisters.extraTurnUnderWay = Nothing,
+          TurnRegisters.asTurnBegan = Nothing,
+          TurnRegisters.endTurnSignal = EndTurnSignal.Running,
+          TurnRegisters.drawsThisTurn = Map.empty,
+          TurnRegisters.couldAttackThisTurn = Set.empty,
+          TurnRegisters.wouldCreateTokens = Set.empty,
+          TurnRegisters.activatedThisTurn = Map.empty,
+          TurnRegisters.activationsThisTurn = Seq.empty,
+          TurnRegisters.castPermissionsUsedThisTurn = Map.empty,
+          TurnRegisters.rollModifiersUsedThisTurn = Map.empty,
+          TurnRegisters.freeCastsUsedThisTurn = Map.empty,
+          TurnRegisters.instructionsTakenThisTurn = Seq.empty,
+          TurnRegisters.rollsThisTurn = Seq.empty,
+          TurnRegisters.turnResume = TurnResume.InWindow,
+          TurnRegisters.loopTrail = LoopTrail.empty
+        }
+      (" {\"activePlayer\":4,\"phase\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"},\"remaining\":[],\"stack\":[7],\"priority\":5,\"combat\":" <> CombatSpec.emptyJson <> ",\"scannedThrough\":3,\"damageScannedThrough\":1,\"turnNumber\":2,\"turnResume\":\"InWindow\"} ")
   Spec.it s "has a schema" $
     Common.assertHasSchema s TurnRegisters.codec

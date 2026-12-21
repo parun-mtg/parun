@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.WithCounters where
@@ -34,7 +33,8 @@ codec =
 -- A PAIR PER KIND, where this used to be 'Common.multiset' -- a plain array with
 -- repeats, which can spell a literal count and nothing else.
 counter :: Codec.Codec (CounterKind.Type.CounterKind Keyword.Type.Keyword, Quantity.Type.Quantity)
-counter = Fields.object $ do
-  kind <- Fields.required "kind" (CounterKind.codec Keyword.codec) fst
-  count <- Fields.required "count" Quantity.codec snd
-  pure (kind, count)
+counter =
+  Fields.object $
+    (,)
+      <$> Fields.required "kind" (CounterKind.codec Keyword.codec) fst
+      <*> Fields.required "count" Quantity.codec snd

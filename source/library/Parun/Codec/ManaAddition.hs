@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ManaAddition where
@@ -51,23 +50,14 @@ defaultPlayer = PlayerRef.Relative PlayerRelation.You
 -- same way; Pyromancer's Goggles writes it. @choosesColor@ defaults to False;
 -- Foraging Wickermaw writes it.
 codec :: Codec.Codec ManaAddition.ManaAddition
-codec = Fields.object $ do
-  player <- Fields.defaulted "player" defaultPlayer PlayerRef.codec ManaAddition.player
-  production <- Fields.required "production" ManaProduction.codec ManaAddition.production
-  count <- Fields.defaulted "count" (Quantity.Literal 1) Quantity.codec ManaAddition.count
-  retention <- Fields.defaulted "retention" ManaRetention.Ordinary ManaRetention.codec ManaAddition.retention
-  restriction <- Fields.defaulted "restriction" Nothing (Common.maybe ManaRestriction.codec) ManaAddition.restriction
-  rider <- Fields.defaulted "rider" Nothing (Common.maybe ManaRider.codec) ManaAddition.rider
-  whenSpent <- Fields.defaulted "whenSpent" Nothing (Common.maybe WhenSpent.codec) ManaAddition.whenSpent
-  choosesColor <- Fields.defaulted "choosesColor" False Common.boolean ManaAddition.choosesColor
-  pure
+codec =
+  Fields.object $
     ManaAddition.MkManaAddition
-      { ManaAddition.player = player,
-        ManaAddition.production = production,
-        ManaAddition.count = count,
-        ManaAddition.retention = retention,
-        ManaAddition.restriction = restriction,
-        ManaAddition.rider = rider,
-        ManaAddition.whenSpent = whenSpent,
-        ManaAddition.choosesColor = choosesColor
-      }
+      <$> Fields.defaulted "player" defaultPlayer PlayerRef.codec ManaAddition.player
+      <*> Fields.required "production" ManaProduction.codec ManaAddition.production
+      <*> Fields.defaulted "count" (Quantity.Literal 1) Quantity.codec ManaAddition.count
+      <*> Fields.defaulted "retention" ManaRetention.Ordinary ManaRetention.codec ManaAddition.retention
+      <*> Fields.defaulted "restriction" Nothing (Common.maybe ManaRestriction.codec) ManaAddition.restriction
+      <*> Fields.defaulted "rider" Nothing (Common.maybe ManaRider.codec) ManaAddition.rider
+      <*> Fields.defaulted "whenSpent" Nothing (Common.maybe WhenSpent.codec) ManaAddition.whenSpent
+      <*> Fields.defaulted "choosesColor" False Common.boolean ManaAddition.choosesColor

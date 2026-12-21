@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TurnOrdinal where
@@ -11,7 +10,8 @@ import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 
 -- | A bare object keyed by the record's field names, both required.
 codec :: Codec.Codec TurnOrdinal.TurnOrdinal
-codec = Fields.object $ do
-  scope <- Fields.required "scope" TurnScope.codec TurnOrdinal.scope
-  ordinal <- Fields.required "ordinal" Common.natural TurnOrdinal.ordinal
-  pure TurnOrdinal.MkTurnOrdinal {TurnOrdinal.scope = scope, TurnOrdinal.ordinal = ordinal}
+codec =
+  Fields.object $
+    TurnOrdinal.MkTurnOrdinal
+      <$> Fields.required "scope" TurnScope.codec TurnOrdinal.scope
+      <*> Fields.required "ordinal" Common.natural TurnOrdinal.ordinal

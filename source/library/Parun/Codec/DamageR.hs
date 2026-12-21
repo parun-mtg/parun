@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DamageR where
@@ -22,15 +21,10 @@ codec ::
   (Typeable.Typeable effect, Eq effect) =>
   Codec.Codec effect ->
   Codec.Codec (DamageR.DamageR effect)
-codec effectCodec = Fields.object $ do
-  matching <- Fields.required "matching" DamagePattern.codec DamageR.matching
-  rewrite <- Fields.required "rewrite" (DamageRewrite.codec effectCodec) DamageR.rewrite
-  riders <- Fields.defaulted "riders" Seq.empty (Common.seq effectCodec) DamageR.riders
-  optional <- Fields.defaulted "optional" False Common.boolean DamageR.optional
-  pure
+codec effectCodec =
+  Fields.object $
     DamageR.MkDamageR
-      { DamageR.matching = matching,
-        DamageR.rewrite = rewrite,
-        DamageR.riders = riders,
-        DamageR.optional = optional
-      }
+      <$> Fields.required "matching" DamagePattern.codec DamageR.matching
+      <*> Fields.required "rewrite" (DamageRewrite.codec effectCodec) DamageR.rewrite
+      <*> Fields.defaulted "riders" Seq.empty (Common.seq effectCodec) DamageR.riders
+      <*> Fields.defaulted "optional" False Common.boolean DamageR.optional

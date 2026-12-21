@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayersWho where
@@ -16,8 +15,9 @@ import qualified Parun.Types.PlayersWho as PlayersWho
 -- written by Parun.Codec.ObjectRef's Players arm. @who@ is omitted when absent,
 -- every printing but Disorder's naming its players unnarrowed, and @whose@ likewise.
 codec :: Codec.Codec PlayersWho.PlayersWho
-codec = Fields.object $ do
-  players <- Fields.required "players" PlayerRef.codec PlayersWho.players
-  who <- Fields.defaulted "who" Nothing (Common.maybe (Filter.codec Keyword.codec)) PlayersWho.who
-  whose <- Fields.defaulted "whose" Nothing (Common.maybe Condition.codec) PlayersWho.whose
-  pure PlayersWho.MkPlayersWho {PlayersWho.players = players, PlayersWho.who = who, PlayersWho.whose = whose}
+codec =
+  Fields.object $
+    PlayersWho.MkPlayersWho
+      <$> Fields.required "players" PlayerRef.codec PlayersWho.players
+      <*> Fields.defaulted "who" Nothing (Common.maybe (Filter.codec Keyword.codec)) PlayersWho.who
+      <*> Fields.defaulted "whose" Nothing (Common.maybe Condition.codec) PlayersWho.whose

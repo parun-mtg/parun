@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CommittedCrime where
@@ -12,11 +11,8 @@ import qualified Parun.Types.CommittedCrime as CommittedCrime
 -- | A bare object keyed by the record's field names. Runtime-only: GameEvent
 -- serialises transcripts, never card data.
 codec :: Codec.Codec CommittedCrime.CommittedCrime
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec CommittedCrime.player
-  object <- Fields.required "object" ObjectId.codec CommittedCrime.object
-  pure
+codec =
+  Fields.object $
     CommittedCrime.MkCommittedCrime
-      { CommittedCrime.player = player,
-        CommittedCrime.object = object
-      }
+      <$> Fields.required "player" PlayerId.codec CommittedCrime.player
+      <*> Fields.required "object" ObjectId.codec CommittedCrime.object

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Cost where
@@ -25,7 +24,7 @@ codec = Fields.object . fields
 -- | 'codec''s keys, for a record spelling a Cost beside its own
 -- (Parun.Codec.BeamMeUp).
 fields :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Fields.Fields (Cost.Cost keyword) (Cost.Cost keyword)
-fields keywordCodec = do
-  mana <- Fields.required "mana" (Common.maybe ManaCost.codec) Cost.mana
-  components <- Fields.defaulted "components" [] (Common.list (CostComponent.codec keywordCodec)) Cost.components
-  pure Cost.MkCost {Cost.mana = mana, Cost.components = components}
+fields keywordCodec =
+  Cost.MkCost
+    <$> Fields.required "mana" (Common.maybe ManaCost.codec) Cost.mana
+    <*> Fields.defaulted "components" [] (Common.list (CostComponent.codec keywordCodec)) Cost.components

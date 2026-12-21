@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
@@ -81,17 +80,19 @@ data Report = MkReport
   deriving (Eq, Show)
 
 resultCodec :: Codec.Codec Result
-resultCodec = Fields.object $ do
-  t <- Fields.required "name" Common.text title
-  f <- Fields.defaulted "failure" Nothing (Common.maybe Common.text) failure
-  n <- Fields.required "nanoseconds" Common.natural nanoseconds
-  pure MkResult {title = t, failure = f, nanoseconds = n}
+resultCodec =
+  Fields.object $
+    MkResult
+      <$> Fields.required "name" Common.text title
+      <*> Fields.defaulted "failure" Nothing (Common.maybe Common.text) failure
+      <*> Fields.required "nanoseconds" Common.natural nanoseconds
 
 reportCodec :: Codec.Codec Report
-reportCodec = Fields.object $ do
-  k <- Fields.required "seed" Common.text shuffled
-  rs <- Fields.required "cases" (Common.list resultCodec) results
-  pure MkReport {shuffled = k, results = rs}
+reportCodec =
+  Fields.object $
+    MkReport
+      <$> Fields.required "seed" Common.text shuffled
+      <*> Fields.required "cases" (Common.list resultCodec) results
 
 -- | How many cases ran, and how many of them failed.
 data Summary = MkSummary

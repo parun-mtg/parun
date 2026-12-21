@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ManaUnit where
@@ -34,26 +33,28 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 -- `restrictions` is split across two keys for the same reason: "restriction"
 -- holds the least (null for none), "moreRestrictions" the rest.
 codec :: Codec.Codec ManaUnit.ManaUnit
-codec = Fields.object $ do
-  manaType <- Fields.required "manaType" ManaType.codec ManaUnit.manaType
-  tags <- Fields.required "tags" (Common.set ProductionTag.codec) ManaUnit.tags
-  retention <- Fields.required "retention" ManaRetention.codec ManaUnit.retention
-  restriction <- Fields.required "restriction" (Common.maybe ManaRestriction.codec) (Set.lookupMin . ManaUnit.restrictions)
-  moreRestrictions <- Fields.defaulted "moreRestrictions" Set.empty (Common.set ManaRestriction.codec) (Set.drop 1 . ManaUnit.restrictions)
-  rider <- Fields.required "rider" (Common.maybe ManaRider.codec) ManaUnit.rider
-  sourceChoices <- Fields.required "sourceChoices" (Common.maybe SourceChoices.codec) ManaUnit.sourceChoices
-  spendTrigger <- Fields.defaulted "spendTrigger" Nothing (Common.maybe SpendTrigger.codec) ManaUnit.spendTrigger
-  sourceLastExiled <- Fields.defaulted "sourceLastExiled" Nothing (Common.maybe ObjectId.codec) ManaUnit.sourceLastExiled
-  producer <- Fields.defaulted "producer" Nothing (Common.maybe ObjectId.codec) ManaUnit.producer
-  pure
-    ManaUnit.MkManaUnit
-      { ManaUnit.manaType = manaType,
-        ManaUnit.tags = tags,
-        ManaUnit.retention = retention,
-        ManaUnit.restrictions = maybe id Set.insert restriction moreRestrictions,
-        ManaUnit.rider = rider,
-        ManaUnit.spendTrigger = spendTrigger,
-        ManaUnit.sourceChoices = sourceChoices,
-        ManaUnit.sourceLastExiled = sourceLastExiled,
-        ManaUnit.producer = producer
-      }
+codec =
+  Fields.object $
+    ( \manaType tags retention restriction moreRestrictions rider sourceChoices spendTrigger sourceLastExiled producer ->
+        ManaUnit.MkManaUnit
+          { ManaUnit.manaType = manaType,
+            ManaUnit.tags = tags,
+            ManaUnit.retention = retention,
+            ManaUnit.restrictions = maybe id Set.insert restriction moreRestrictions,
+            ManaUnit.rider = rider,
+            ManaUnit.spendTrigger = spendTrigger,
+            ManaUnit.sourceChoices = sourceChoices,
+            ManaUnit.sourceLastExiled = sourceLastExiled,
+            ManaUnit.producer = producer
+          }
+    )
+      <$> Fields.required "manaType" ManaType.codec ManaUnit.manaType
+      <*> Fields.required "tags" (Common.set ProductionTag.codec) ManaUnit.tags
+      <*> Fields.required "retention" ManaRetention.codec ManaUnit.retention
+      <*> Fields.required "restriction" (Common.maybe ManaRestriction.codec) (Set.lookupMin . ManaUnit.restrictions)
+      <*> Fields.defaulted "moreRestrictions" Set.empty (Common.set ManaRestriction.codec) (Set.drop 1 . ManaUnit.restrictions)
+      <*> Fields.required "rider" (Common.maybe ManaRider.codec) ManaUnit.rider
+      <*> Fields.required "sourceChoices" (Common.maybe SourceChoices.codec) ManaUnit.sourceChoices
+      <*> Fields.defaulted "spendTrigger" Nothing (Common.maybe SpendTrigger.codec) ManaUnit.spendTrigger
+      <*> Fields.defaulted "sourceLastExiled" Nothing (Common.maybe ObjectId.codec) ManaUnit.sourceLastExiled
+      <*> Fields.defaulted "producer" Nothing (Common.maybe ObjectId.codec) ManaUnit.producer

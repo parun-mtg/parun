@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CastOffer where
@@ -15,28 +14,18 @@ import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.ManaSpending as ManaSpending.Type
 
 codec :: Codec.Codec CastOffer.CastOffer
-codec = Fields.object $ do
-  transformed <- Fields.defaulted "transformed" False Common.boolean CastOffer.transformed
-  withoutPayingManaCost <- Fields.defaulted "withoutPayingManaCost" False Common.boolean CastOffer.withoutPayingManaCost
-  payingInstead <- Fields.defaulted "payingInstead" Nothing (Common.maybe (Cost.codec Keyword.codec)) CastOffer.payingInstead
-  spending <- Fields.defaulted "spending" ManaSpending.Type.AsProduced ManaSpending.codec CastOffer.spending
-  restriction <- Fields.defaulted "restriction" Nothing (Common.maybe (Filter.codec Keyword.codec)) CastOffer.restriction
-  offeredBy <- Fields.defaulted "offeredBy" Nothing (Common.maybe Keyword.codec) CastOffer.offeredBy
-  faceDown <- Fields.defaulted "faceDown" Nothing (Common.maybe (Common.set TurnUpEvent.codec)) CastOffer.faceDown
-  payableFromSpent <- Fields.defaulted "payableFromSpent" False Common.boolean CastOffer.payableFromSpent
-  reduction <- Fields.defaulted "reduction" 0 Common.natural CastOffer.reduction
-  pure
+codec =
+  Fields.object $
     CastOffer.MkCastOffer
-      { CastOffer.transformed = transformed,
-        CastOffer.withoutPayingManaCost = withoutPayingManaCost,
-        CastOffer.payingInstead = payingInstead,
-        CastOffer.spending = spending,
-        CastOffer.restriction = restriction,
-        CastOffer.offeredBy = offeredBy,
-        CastOffer.faceDown = faceDown,
-        CastOffer.payableFromSpent = payableFromSpent,
-        CastOffer.reduction = reduction
-      }
+      <$> Fields.defaulted "transformed" False Common.boolean CastOffer.transformed
+      <*> Fields.defaulted "withoutPayingManaCost" False Common.boolean CastOffer.withoutPayingManaCost
+      <*> Fields.defaulted "payingInstead" Nothing (Common.maybe (Cost.codec Keyword.codec)) CastOffer.payingInstead
+      <*> Fields.defaulted "spending" ManaSpending.Type.AsProduced ManaSpending.codec CastOffer.spending
+      <*> Fields.defaulted "restriction" Nothing (Common.maybe (Filter.codec Keyword.codec)) CastOffer.restriction
+      <*> Fields.defaulted "offeredBy" Nothing (Common.maybe Keyword.codec) CastOffer.offeredBy
+      <*> Fields.defaulted "faceDown" Nothing (Common.maybe (Common.set TurnUpEvent.codec)) CastOffer.faceDown
+      <*> Fields.defaulted "payableFromSpent" False Common.boolean CastOffer.payableFromSpent
+      <*> Fields.defaulted "reduction" 0 Common.natural CastOffer.reduction
 
 -- | The value the codec elides entirely: an offer that transforms nothing,
 -- applies no alternative cost, widens no payment and narrows no half is an

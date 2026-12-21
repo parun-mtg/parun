@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.MovedBetween where
@@ -11,7 +10,8 @@ import qualified Parun.Types.MovedBetween as MovedBetween
 -- | A bare object keyed by the record's field names, replacing the two-element
 -- array this payload used to be (#1464).
 codec :: Codec.Codec MovedBetween.MovedBetween
-codec = Fields.object $ do
-  from <- Fields.required "from" Zone.codec MovedBetween.from
-  to <- Fields.required "to" Zone.codec MovedBetween.to
-  pure MovedBetween.MkMovedBetween {MovedBetween.from = from, MovedBetween.to = to}
+codec =
+  Fields.object $
+    MovedBetween.MkMovedBetween
+      <$> Fields.required "from" Zone.codec MovedBetween.from
+      <*> Fields.required "to" Zone.codec MovedBetween.to

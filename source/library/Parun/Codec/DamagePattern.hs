@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DamagePattern where
@@ -39,23 +38,14 @@ defaultWhatSource = Filter.And []
 -- `whichRecipient` at all: it names a SLOT (CR 601.2c), which Resolve bakes into
 -- the recipient that slot was filled with.
 codec :: Codec.Codec DamagePattern.DamagePattern
-codec = Fields.object $ do
-  whichKind <- Fields.defaulted "whichKind" Nothing (Common.maybe DamageKind.codec) DamagePattern.whichKind
-  whatSource <- Fields.defaulted "whatSource" defaultWhatSource (Filter.codec Keyword.codec) DamagePattern.whatSource
-  whatRecipient <- Fields.defaulted "whatRecipient" Nothing (Common.maybe (Filter.codec Keyword.codec)) DamagePattern.whatRecipient
-  whoRecipient <- Fields.defaulted "whoRecipient" Nothing (Common.maybe ControllerRelation.codec) DamagePattern.whoRecipient
-  whichRecipient <- Fields.defaulted "whichRecipient" Nothing (Common.maybe Recipient.codec) DamagePattern.whichRecipient
-  whichSource <- Fields.defaulted "whichSource" Nothing (Common.maybe ObjectId.codec) DamagePattern.whichSource
-  boundRecipient <- Fields.defaulted "boundRecipient" Nothing (Common.maybe SlotName.codec) DamagePattern.boundRecipient
-  whatAmount <- Fields.defaulted "whatAmount" Nothing (Common.maybe ComparedTo.codec) DamagePattern.whatAmount
-  pure
+codec =
+  Fields.object $
     DamagePattern.MkDamagePattern
-      { DamagePattern.whichKind = whichKind,
-        DamagePattern.whatSource = whatSource,
-        DamagePattern.whatRecipient = whatRecipient,
-        DamagePattern.whoRecipient = whoRecipient,
-        DamagePattern.whichRecipient = whichRecipient,
-        DamagePattern.whichSource = whichSource,
-        DamagePattern.boundRecipient = boundRecipient,
-        DamagePattern.whatAmount = whatAmount
-      }
+      <$> Fields.defaulted "whichKind" Nothing (Common.maybe DamageKind.codec) DamagePattern.whichKind
+      <*> Fields.defaulted "whatSource" defaultWhatSource (Filter.codec Keyword.codec) DamagePattern.whatSource
+      <*> Fields.defaulted "whatRecipient" Nothing (Common.maybe (Filter.codec Keyword.codec)) DamagePattern.whatRecipient
+      <*> Fields.defaulted "whoRecipient" Nothing (Common.maybe ControllerRelation.codec) DamagePattern.whoRecipient
+      <*> Fields.defaulted "whichRecipient" Nothing (Common.maybe Recipient.codec) DamagePattern.whichRecipient
+      <*> Fields.defaulted "whichSource" Nothing (Common.maybe ObjectId.codec) DamagePattern.whichSource
+      <*> Fields.defaulted "boundRecipient" Nothing (Common.maybe SlotName.codec) DamagePattern.boundRecipient
+      <*> Fields.defaulted "whatAmount" Nothing (Common.maybe ComparedTo.codec) DamagePattern.whatAmount

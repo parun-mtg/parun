@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Printing where
@@ -26,12 +25,13 @@ import qualified Parun.Types.Printing as Printing
 -- 903.4b's `chosenColor`, which a card file never writes: Parun.Registry reads
 -- files as cards, and each belongs to a printing.
 codec :: Codec.Codec Printing.Printing
-codec = Fields.object $ do
-  card <- Card.fields Printing.card
-  lights <- Fields.defaulted "lights" Set.empty (Common.set Common.natural) Printing.lights
-  circled <- Fields.defaulted "circled" Set.empty (Common.set Color.codec) Printing.circled
-  chosenColor <- Fields.defaulted "chosenColor" Nothing (Common.maybe Color.codec) Printing.chosenColor
-  pure Printing.MkPrinting {Printing.card = card, Printing.lights = lights, Printing.circled = circled, Printing.chosenColor = chosenColor}
+codec =
+  Fields.object $
+    Printing.MkPrinting
+      <$> Card.fields Printing.card
+      <*> Fields.defaulted "lights" Set.empty (Common.set Common.natural) Printing.lights
+      <*> Fields.defaulted "circled" Set.empty (Common.set Color.codec) Printing.circled
+      <*> Fields.defaulted "chosenColor" Nothing (Common.maybe Color.codec) Printing.chosenColor
 
 -- | A printing in a game state's intern table: its NAME where a resolver can
 -- reproduce it, and the whole record where none can.

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ForEachNumber where
@@ -19,15 +18,10 @@ codec ::
   (Typeable.Typeable effect) =>
   Codec.Codec effect ->
   Codec.Codec (ForEachNumber.ForEachNumber effect)
-codec effectCodec = Fields.object $ do
-  upTo <- Fields.required "upTo" Quantity.codec ForEachNumber.upTo
-  slot <- Fields.required "slot" SlotName.codec ForEachNumber.slot
-  body <- Fields.required "body" (Common.seq effectCodec) ForEachNumber.body
-  payGate <- Fields.defaulted "payGate" Nothing (Common.maybe PayGate.codec) ForEachNumber.payGate
-  pure
+codec effectCodec =
+  Fields.object $
     ForEachNumber.MkForEachNumber
-      { ForEachNumber.upTo = upTo,
-        ForEachNumber.slot = slot,
-        ForEachNumber.body = body,
-        ForEachNumber.payGate = payGate
-      }
+      <$> Fields.required "upTo" Quantity.codec ForEachNumber.upTo
+      <*> Fields.required "slot" SlotName.codec ForEachNumber.slot
+      <*> Fields.required "body" (Common.seq effectCodec) ForEachNumber.body
+      <*> Fields.defaulted "payGate" Nothing (Common.maybe PayGate.codec) ForEachNumber.payGate

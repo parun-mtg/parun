@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BlocksDeclared where
@@ -13,11 +12,8 @@ import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
 -- never card data.
 codec :: Codec.Codec BlocksDeclared.BlocksDeclared
-codec = Fields.object $ do
-  blocker <- Fields.required "blocker" ObjectId.codec BlocksDeclared.blocker
-  blocked <- Fields.required "blocked" (Common.set ObjectId.codec) BlocksDeclared.blocked
-  pure
+codec =
+  Fields.object $
     BlocksDeclared.MkBlocksDeclared
-      { BlocksDeclared.blocker = blocker,
-        BlocksDeclared.blocked = blocked
-      }
+      <$> Fields.required "blocker" ObjectId.codec BlocksDeclared.blocker
+      <*> Fields.required "blocked" (Common.set ObjectId.codec) BlocksDeclared.blocked

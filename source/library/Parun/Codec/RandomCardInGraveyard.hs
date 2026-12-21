@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RandomCardInGraveyard where
@@ -20,13 +19,9 @@ import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
 -- singular writes neither key; @players@ is required, since no scope is the
 -- printed default.
 codec :: Codec.Codec RandomCardInGraveyard.RandomCardInGraveyard
-codec = Fields.object $ do
-  players <- Fields.required "players" ZoneScope.codec RandomCardInGraveyard.players
-  filter_ <- Fields.defaulted "filter" (Filter.And []) (Filter.codec Keyword.codec) RandomCardInGraveyard.filter
-  count <- Fields.defaulted "count" (Quantity.Literal 1) Quantity.codec RandomCardInGraveyard.count
-  pure
+codec =
+  Fields.object $
     RandomCardInGraveyard.MkRandomCardInGraveyard
-      { RandomCardInGraveyard.players = players,
-        RandomCardInGraveyard.filter = filter_,
-        RandomCardInGraveyard.count = count
-      }
+      <$> Fields.required "players" ZoneScope.codec RandomCardInGraveyard.players
+      <*> Fields.defaulted "filter" (Filter.And []) (Filter.codec Keyword.codec) RandomCardInGraveyard.filter
+      <*> Fields.defaulted "count" (Quantity.Literal 1) Quantity.codec RandomCardInGraveyard.count

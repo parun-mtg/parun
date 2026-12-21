@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.MoveThisFrom where
@@ -15,10 +14,11 @@ import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 -- exile, which every card but Daniels, Temporal Agent prints,
 -- Parun.Codec.MoveCardsFromGraveyard's default.
 codec :: Codec.Codec MoveThisFrom.MoveThisFrom
-codec = Fields.objectWith printed $ do
-  zone <- Fields.required "zone" Zone.codec MoveThisFrom.zone
-  destination <- Fields.defaulted "destination" CostDestination.Type.Exile CostDestination.codec MoveThisFrom.destination
-  pure MoveThisFrom.MkMoveThisFrom {MoveThisFrom.zone = zone, MoveThisFrom.destination = destination}
+codec =
+  Fields.objectWith printed $
+    MoveThisFrom.MkMoveThisFrom
+      <$> Fields.required "zone" Zone.codec MoveThisFrom.zone
+      <*> Fields.defaulted "destination" CostDestination.Type.Exile CostDestination.codec MoveThisFrom.destination
 
 -- Unprinted: a cost putting the object it is on on top of a library (MTGJSON
 -- AtomicCards, 2026-12-10, a cost "Put ... on top of (its owner's|your)

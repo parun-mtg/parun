@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChoosePawprints where
@@ -17,11 +16,7 @@ codec =
         if elem 0 (ChoosePawprints.pawprints cp)
           then Left (Text.pack "ChoosePawprints: a mode must be worth at least one pawprint")
           else Right cp
-   in Fields.objectWith check $ do
-        most <- Fields.required "most" Common.natural ChoosePawprints.most
-        pawprints <- Fields.required "pawprints" (Common.seq Common.natural) ChoosePawprints.pawprints
-        pure
-          ChoosePawprints.MkChoosePawprints
-            { ChoosePawprints.most = most,
-              ChoosePawprints.pawprints = pawprints
-            }
+   in Fields.objectWith check $
+        ChoosePawprints.MkChoosePawprints
+          <$> Fields.required "most" Common.natural ChoosePawprints.most
+          <*> Fields.required "pawprints" (Common.seq Common.natural) ChoosePawprints.pawprints

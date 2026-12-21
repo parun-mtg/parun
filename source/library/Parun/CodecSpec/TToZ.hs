@@ -82,6 +82,7 @@ import qualified Parun.Codec.UntilPaidSpec
 import qualified Parun.Codec.UpToCastsSpec
 import qualified Parun.Codec.UsesSpec
 import qualified Parun.Codec.VanguardSpec
+import qualified Parun.Codec.VanillaCreatureTokenSpec
 import qualified Parun.Codec.VentureMarkerEnteredSpec
 import qualified Parun.Codec.ViewIsSpec
 import qualified Parun.Codec.VoteSpec
@@ -190,6 +191,7 @@ spec s = do
   Parun.Codec.UntapRSpec.spec s
   Parun.Codec.UsesSpec.spec s
   Parun.Codec.VanguardSpec.spec s
+  Parun.Codec.VanillaCreatureTokenSpec.spec s
   Parun.Codec.VentureMarkerEnteredSpec.spec s
   Parun.Codec.ViewIsSpec.spec s
   Parun.Codec.VotedSpec.spec s

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Arrange where
@@ -20,19 +19,12 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- any order" that names nobody (CR 608.2c), @selection@ to the chooser's
 -- order; @shuffleFirst@ to no shuffle.
 codec :: Codec.Codec Arrange.Arrange
-codec = Fields.object $ do
-  ref <- Fields.required "ref" ObjectRef.codec Arrange.ref
-  chooser <- Fields.defaulted "chooser" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec Arrange.chooser
-  end <- Fields.defaulted "end" Nothing (Common.maybe LibraryPosition.codec) Arrange.end
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Arrange.slot
-  selection <- Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec Arrange.selection
-  shuffleFirst <- Fields.defaulted "shuffleFirst" Nothing (Common.maybe PlayerRef.codec) Arrange.shuffleFirst
-  pure
+codec =
+  Fields.object $
     Arrange.MkArrange
-      { Arrange.ref = ref,
-        Arrange.chooser = chooser,
-        Arrange.end = end,
-        Arrange.slot = slot,
-        Arrange.selection = selection,
-        Arrange.shuffleFirst = shuffleFirst
-      }
+      <$> Fields.required "ref" ObjectRef.codec Arrange.ref
+      <*> Fields.defaulted "chooser" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec Arrange.chooser
+      <*> Fields.defaulted "end" Nothing (Common.maybe LibraryPosition.codec) Arrange.end
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Arrange.slot
+      <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec Arrange.selection
+      <*> Fields.defaulted "shuffleFirst" Nothing (Common.maybe PlayerRef.codec) Arrange.shuffleFirst

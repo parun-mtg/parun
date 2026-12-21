@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Crewing where
@@ -12,11 +11,8 @@ import qualified Parun.Types.Crewing as Crewing
 -- | A bare object keyed by the record's field names. Runtime-only: GameEvent
 -- serialises transcripts, never card data.
 codec :: Codec.Codec Crewing.Crewing
-codec = Fields.object $ do
-  vehicle <- Fields.required "vehicle" ObjectId.codec Crewing.vehicle
-  crewedBy <- Fields.required "crewedBy" (Common.set ObjectId.codec) Crewing.crewedBy
-  pure
+codec =
+  Fields.object $
     Crewing.MkCrewing
-      { Crewing.vehicle = vehicle,
-        Crewing.crewedBy = crewedBy
-      }
+      <$> Fields.required "vehicle" ObjectId.codec Crewing.vehicle
+      <*> Fields.required "crewedBy" (Common.set ObjectId.codec) Crewing.crewedBy

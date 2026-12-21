@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ManaCostOf where
@@ -13,7 +12,8 @@ import qualified Parun.Types.ManaCostOf as ManaCostOf
 
 -- | No symbols means every symbol.
 codec :: Codec.Codec ManaCostOf.ManaCostOf
-codec = Fields.object $ do
-  among <- Fields.required "among" (Filter.codec Keyword.codec) ManaCostOf.among
-  symbols <- Fields.defaulted "symbols" CostSymbols.EverySymbol CostSymbols.codec ManaCostOf.symbols
-  pure ManaCostOf.MkManaCostOf {ManaCostOf.among = among, ManaCostOf.symbols = symbols}
+codec =
+  Fields.object $
+    ManaCostOf.MkManaCostOf
+      <$> Fields.required "among" (Filter.codec Keyword.codec) ManaCostOf.among
+      <*> Fields.defaulted "symbols" CostSymbols.EverySymbol CostSymbols.codec ManaCostOf.symbols

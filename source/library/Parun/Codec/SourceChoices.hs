@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.SourceChoices where
@@ -19,21 +18,13 @@ import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.SourceChoices as SourceChoices
 
 codec :: Codec.Codec SourceChoices.SourceChoices
-codec = Fields.object $ do
-  names <- Fields.defaulted "names" Map.empty (Common.naturalMap PlayerId.codec (Common.set CardName.codec)) SourceChoices.names
-  colors <- Fields.defaulted "colors" Set.empty (Common.set Color.codec) SourceChoices.colors
-  subtype <- Fields.defaulted "subtype" Nothing (Common.maybe (Common.nonEmpty Subtype.codec)) SourceChoices.subtype
-  cardType <- Fields.defaulted "cardType" Nothing (Common.maybe (Common.nonEmpty CardType.codec)) SourceChoices.cardType
-  number <- Fields.defaulted "number" Nothing (Common.maybe Common.natural) SourceChoices.number
-  acquisition <- Fields.defaulted "acquisition" Acquisition.Own Acquisition.codec SourceChoices.acquisition
-  resolution <- Fields.defaulted "resolution" Nothing (Common.maybe ObjectId.codec) SourceChoices.resolution
-  pure
+codec =
+  Fields.object $
     SourceChoices.MkSourceChoices
-      { SourceChoices.names = names,
-        SourceChoices.colors = colors,
-        SourceChoices.subtype = subtype,
-        SourceChoices.cardType = cardType,
-        SourceChoices.number = number,
-        SourceChoices.acquisition = acquisition,
-        SourceChoices.resolution = resolution
-      }
+      <$> Fields.defaulted "names" Map.empty (Common.naturalMap PlayerId.codec (Common.set CardName.codec)) SourceChoices.names
+      <*> Fields.defaulted "colors" Set.empty (Common.set Color.codec) SourceChoices.colors
+      <*> Fields.defaulted "subtype" Nothing (Common.maybe (Common.nonEmpty Subtype.codec)) SourceChoices.subtype
+      <*> Fields.defaulted "cardType" Nothing (Common.maybe (Common.nonEmpty CardType.codec)) SourceChoices.cardType
+      <*> Fields.defaulted "number" Nothing (Common.maybe Common.natural) SourceChoices.number
+      <*> Fields.defaulted "acquisition" Acquisition.Own Acquisition.codec SourceChoices.acquisition
+      <*> Fields.defaulted "resolution" Nothing (Common.maybe ObjectId.codec) SourceChoices.resolution

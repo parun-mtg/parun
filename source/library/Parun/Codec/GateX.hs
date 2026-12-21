@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.GateX where
@@ -24,10 +23,11 @@ codec =
 
 -- | Chosen's two fields, keyed.
 chosen :: Codec.Codec (SlotNameType.SlotName, Maybe QuantityType.Quantity)
-chosen = Fields.object $ do
-  slot <- Fields.required "slot" SlotName.codec fst
-  upTo <- Fields.defaulted "upTo" Nothing (Common.maybe Quantity.codec) snd
-  pure (slot, upTo)
+chosen =
+  Fields.object $
+    (,)
+      <$> Fields.required "slot" SlotName.codec fst
+      <*> Fields.defaulted "upTo" Nothing (Common.maybe Quantity.codec) snd
 
 tagOf :: GateX.GateX -> String
 tagOf x = case x of

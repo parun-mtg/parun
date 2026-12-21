@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CounterPattern where
@@ -27,19 +26,12 @@ defaultWhose = ControllerRelation.Related PlayerRelation.AnyPlayer
 -- picking the narrow one is what left two passively worded cards narrower than
 -- printed; see #1232. Every CounterR in data\/cards writes this key.
 codec :: Codec.Codec CounterPattern.CounterPattern
-codec = Fields.object $ do
-  whichKind <- Fields.defaulted "whichKind" Nothing (Common.maybe (CounterKind.codec Keyword.codec)) CounterPattern.whichKind
-  subject <- Fields.required "subject" CounterSubject.codec CounterPattern.subject
-  whose <- Fields.defaulted "whose" defaultWhose ControllerRelation.codec CounterPattern.whose
-  onWhat <- Fields.required "onWhat" (Filter.codec Keyword.codec) CounterPattern.onWhat
-  onWho <- Fields.defaulted "onWho" Nothing (Common.maybe ControllerRelation.codec) CounterPattern.onWho
-  whichPlayerKind <- Fields.defaulted "whichPlayerKind" Nothing (Common.maybe PlayerCounterKind.codec) CounterPattern.whichPlayerKind
-  pure
+codec =
+  Fields.object $
     CounterPattern.MkCounterPattern
-      { CounterPattern.whichKind = whichKind,
-        CounterPattern.subject = subject,
-        CounterPattern.whose = whose,
-        CounterPattern.onWhat = onWhat,
-        CounterPattern.onWho = onWho,
-        CounterPattern.whichPlayerKind = whichPlayerKind
-      }
+      <$> Fields.defaulted "whichKind" Nothing (Common.maybe (CounterKind.codec Keyword.codec)) CounterPattern.whichKind
+      <*> Fields.required "subject" CounterSubject.codec CounterPattern.subject
+      <*> Fields.defaulted "whose" defaultWhose ControllerRelation.codec CounterPattern.whose
+      <*> Fields.required "onWhat" (Filter.codec Keyword.codec) CounterPattern.onWhat
+      <*> Fields.defaulted "onWho" Nothing (Common.maybe ControllerRelation.codec) CounterPattern.onWho
+      <*> Fields.defaulted "whichPlayerKind" Nothing (Common.maybe PlayerCounterKind.codec) CounterPattern.whichPlayerKind

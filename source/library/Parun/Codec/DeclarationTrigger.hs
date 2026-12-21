@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DeclarationTrigger where
@@ -16,15 +15,10 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequencyType
 -- | A bare object keyed by the record's field names. The player is required;
 -- CR 508.3d's bare "attacks" writes no count, no frequency and no condition.
 codec :: Codec.Codec DeclarationTrigger.DeclarationTrigger
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRelation.codec DeclarationTrigger.player
-  attackers <- Fields.defaulted "attackers" Nothing (Common.maybe AttackCount.codec) DeclarationTrigger.attackers
-  frequency <- Fields.defaulted "frequency" TriggerFrequencyType.EveryTime TriggerFrequency.codec DeclarationTrigger.frequency
-  while_ <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) DeclarationTrigger.while
-  pure
+codec =
+  Fields.object $
     DeclarationTrigger.MkDeclarationTrigger
-      { DeclarationTrigger.player = player,
-        DeclarationTrigger.attackers = attackers,
-        DeclarationTrigger.frequency = frequency,
-        DeclarationTrigger.while = while_
-      }
+      <$> Fields.required "player" PlayerRelation.codec DeclarationTrigger.player
+      <*> Fields.defaulted "attackers" Nothing (Common.maybe AttackCount.codec) DeclarationTrigger.attackers
+      <*> Fields.defaulted "frequency" TriggerFrequencyType.EveryTime TriggerFrequency.codec DeclarationTrigger.frequency
+      <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) DeclarationTrigger.while

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ManaSpending where
@@ -26,10 +25,11 @@ codec =
     ]
 
 anyTypeOnCodec :: Codec.Codec (ManaCost.Type.ManaCost, Maybe ManaFilter.Type.ManaFilter)
-anyTypeOnCodec = Fields.object $ do
-  manaCost <- Fields.required "manaCost" ManaCost.codec fst
-  otherwise_ <- Fields.optional "otherwise" ManaFilter.codec snd
-  pure (manaCost, otherwise_)
+anyTypeOnCodec =
+  Fields.object $
+    (,)
+      <$> Fields.required "manaCost" ManaCost.codec fst
+      <*> Fields.optional "otherwise" ManaFilter.codec snd
 
 anyColor :: ManaSpending.ManaSpending -> Maybe (Maybe ManaFilter.Type.ManaFilter)
 anyColor x = case x of

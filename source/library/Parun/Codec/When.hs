@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.When where
@@ -15,9 +14,9 @@ codec = Fields.object fields
 
 -- | The keys alone, which Parun.Codec.Timed writes into its own object.
 fields :: Fields.Fields When.When When.When
-fields = do
-  turn <- Fields.required "turn" Common.natural When.turn
-  phase <- Fields.required "step" Phase.flat When.phase
-  player <- Fields.required "player" Label.codec When.player
-  depth <- Fields.defaulted "depth" 0 Common.natural When.depth
-  pure When.MkWhen {When.turn = turn, When.phase = phase, When.player = player, When.depth = depth}
+fields =
+  When.MkWhen
+    <$> Fields.required "turn" Common.natural When.turn
+    <*> Fields.required "step" Phase.flat When.phase
+    <*> Fields.required "player" Label.codec When.player
+    <*> Fields.defaulted "depth" 0 Common.natural When.depth

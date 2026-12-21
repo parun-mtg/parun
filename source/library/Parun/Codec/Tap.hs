@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Tap where
@@ -13,8 +12,9 @@ import qualified Parun.Types.Tap as Tap
 
 -- | The bound slot and the tapper are ELIDED when absent.
 codec :: Codec.Codec Tap.Tap
-codec = Fields.object $ do
-  ref <- Fields.required "ref" ObjectRef.codec Tap.ref
-  tapped <- Fields.defaulted "tapped" Nothing (Common.maybe SlotName.codec) Tap.tapped
-  tapper <- Fields.defaulted "tapper" Nothing (Common.maybe PlayerRef.codec) Tap.tapper
-  pure Tap.MkTap {Tap.ref = ref, Tap.tapped = tapped, Tap.tapper = tapper}
+codec =
+  Fields.object $
+    Tap.MkTap
+      <$> Fields.required "ref" ObjectRef.codec Tap.ref
+      <*> Fields.defaulted "tapped" Nothing (Common.maybe SlotName.codec) Tap.tapped
+      <*> Fields.defaulted "tapper" Nothing (Common.maybe PlayerRef.codec) Tap.tapper

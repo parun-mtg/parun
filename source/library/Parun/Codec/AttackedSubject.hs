@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttackedSubject where
@@ -37,10 +36,11 @@ tagOf x = case x of
 -- Unprinted: a battle among the kinds, or none. Both are refused, and
 -- Parun.Codec.AttackedSubjectSpec proves the refusals.
 related :: Codec.Codec (PlayerRelation.PlayerRelation, Set.Set AttackTargetKind.AttackTargetKind)
-related = Fields.objectWith kindsArePrinted $ do
-  relation <- Fields.required "relation" PlayerRelation.codec fst
-  kinds <- Fields.defaulted "kinds" (Set.singleton AttackTargetKind.OfPlayer) (Common.set AttackTargetKind.codec) snd
-  pure (relation, kinds)
+related =
+  Fields.objectWith kindsArePrinted $
+    (,)
+      <$> Fields.required "relation" PlayerRelation.codec fst
+      <*> Fields.defaulted "kinds" (Set.singleton AttackTargetKind.OfPlayer) (Common.set AttackTargetKind.codec) snd
 
 kindsArePrinted :: (PlayerRelation.PlayerRelation, Set.Set AttackTargetKind.AttackTargetKind) -> Either Text.Text (PlayerRelation.PlayerRelation, Set.Set AttackTargetKind.AttackTargetKind)
 kindsArePrinted x@(_, kinds)

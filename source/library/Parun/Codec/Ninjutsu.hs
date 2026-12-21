@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Ninjutsu where
@@ -13,7 +12,8 @@ import qualified Parun.Types.Ninjutsu as Ninjutsu
 -- | A bare object keyed by the record's field names. The keyword codec is a
 -- PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Ninjutsu.Ninjutsu keyword)
-codec keywordCodec = Fields.object $ do
-  cost <- Fields.required "cost" (Cost.codec keywordCodec) Ninjutsu.cost
-  variant <- Fields.required "variant" NinjutsuVariant.codec Ninjutsu.variant
-  pure Ninjutsu.MkNinjutsu {Ninjutsu.cost = cost, Ninjutsu.variant = variant}
+codec keywordCodec =
+  Fields.object $
+    Ninjutsu.MkNinjutsu
+      <$> Fields.required "cost" (Cost.codec keywordCodec) Ninjutsu.cost
+      <*> Fields.required "variant" NinjutsuVariant.codec Ninjutsu.variant

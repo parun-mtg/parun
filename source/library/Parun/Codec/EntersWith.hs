@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.EntersWith where
@@ -34,9 +33,9 @@ codec abilityCodec =
             Left (Text.pack "enters-with clause grants no keyword, ability or creature type")
         | all (Maybe.isJust . Subtype.Type.creatureTypeWord) (EntersWith.creatureTypes e) = Right e
         | otherwise = Left (Text.pack "enters-with clause names a subtype that is not a creature type")
-   in Fields.objectWith check $ do
-        counters <- Fields.defaulted "counters" Nothing (Common.maybe WithCounters.codec) EntersWith.counters
-        keywords <- Fields.defaulted "keywords" Set.empty (Common.set Keyword.codec) EntersWith.keywords
-        abilities <- Fields.defaulted "abilities" Seq.empty (Common.seq abilityCodec) EntersWith.abilities
-        creatureTypes <- Fields.defaulted "creatureTypes" Set.empty (Common.set Subtype.codec) EntersWith.creatureTypes
-        pure EntersWith.MkEntersWith {EntersWith.counters = counters, EntersWith.keywords = keywords, EntersWith.abilities = abilities, EntersWith.creatureTypes = creatureTypes}
+   in Fields.objectWith check $
+        EntersWith.MkEntersWith
+          <$> Fields.defaulted "counters" Nothing (Common.maybe WithCounters.codec) EntersWith.counters
+          <*> Fields.defaulted "keywords" Set.empty (Common.set Keyword.codec) EntersWith.keywords
+          <*> Fields.defaulted "abilities" Seq.empty (Common.seq abilityCodec) EntersWith.abilities
+          <*> Fields.defaulted "creatureTypes" Set.empty (Common.set Subtype.codec) EntersWith.creatureTypes

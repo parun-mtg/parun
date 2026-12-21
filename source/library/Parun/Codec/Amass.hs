@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Amass where
@@ -18,15 +17,10 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- as Mill's is, the player defaulted to you as Parun.Codec.Create's creator is.
 -- The tag that picks it is written by Parun.Codec.Effect's Amass arm.
 codec :: Codec.Codec Amass.Amass
-codec = Fields.object $ do
-  player <- Fields.defaulted "player" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec Amass.player
-  quantity <- Fields.required "quantity" Quantity.codec Amass.quantity
-  kind <- Fields.required "kind" AmassKind.codec Amass.kind
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Amass.slot
-  pure
+codec =
+  Fields.object $
     Amass.MkAmass
-      { Amass.player = player,
-        Amass.quantity = quantity,
-        Amass.kind = kind,
-        Amass.slot = slot
-      }
+      <$> Fields.defaulted "player" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec Amass.player
+      <*> Fields.required "quantity" Quantity.codec Amass.quantity
+      <*> Fields.required "kind" AmassKind.codec Amass.kind
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Amass.slot

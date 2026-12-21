@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TurnedUpOffDeck where
@@ -13,9 +12,10 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 
 codec :: Codec.Codec TurnedUpOffDeck.TurnedUpOffDeck
-codec = Fields.object $ do
-  deck <- Fields.required "deck" SideDeck.codec TurnedUpOffDeck.deck
-  player <- Fields.required "player" PlayerId.codec TurnedUpOffDeck.player
-  card <- Fields.required "card" ObjectId.codec TurnedUpOffDeck.card
-  awayFrom <- Fields.defaulted "awayFrom" Set.empty (Common.set ObjectId.codec) TurnedUpOffDeck.awayFrom
-  pure TurnedUpOffDeck.MkTurnedUpOffDeck {TurnedUpOffDeck.deck = deck, TurnedUpOffDeck.player = player, TurnedUpOffDeck.card = card, TurnedUpOffDeck.awayFrom = awayFrom}
+codec =
+  Fields.object $
+    TurnedUpOffDeck.MkTurnedUpOffDeck
+      <$> Fields.required "deck" SideDeck.codec TurnedUpOffDeck.deck
+      <*> Fields.required "player" PlayerId.codec TurnedUpOffDeck.player
+      <*> Fields.required "card" ObjectId.codec TurnedUpOffDeck.card
+      <*> Fields.defaulted "awayFrom" Set.empty (Common.set ObjectId.codec) TurnedUpOffDeck.awayFrom

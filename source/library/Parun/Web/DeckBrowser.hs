@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 -- | The deck browser the lobby and the Decks screen share (#9430): every
@@ -278,10 +277,11 @@ releasesOf :: Text.Text -> Either Text.Text (Map.Map Text.Text Release)
 releasesOf file = Common.parse file >>= Codec.decode (Common.textMap id Right releaseCodec)
 
 releaseCodec :: Codec.Codec Release
-releaseCodec = Fields.object $ do
-  name' <- Fields.required "name" Common.text setName
-  released' <- Fields.required "releaseDate" Common.text released
-  pure (MkRelease name' released')
+releaseCodec =
+  Fields.object $
+    MkRelease
+      <$> Fields.required "name" Common.text setName
+      <*> Fields.required "releaseDate" Common.text released
 
 -- | A set's name, by its code; the code where data/decks/sets.json names
 -- none.

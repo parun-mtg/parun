@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AppliedReduction where
@@ -21,11 +20,12 @@ import qualified Parun.Types.ManaFilter as ManaFilter.Type
 -- type and carries no tag, so a Produced confinement is refused, and
 -- Parun.Codec.CostChangeSpec's "rejects a Produced confinement" proves it.
 codec :: Codec.Codec AppliedReduction.AppliedReduction
-codec = Fields.objectWith typesOnly $ do
-  amount <- Fields.required "amount" ManaCost.codec AppliedReduction.amount
-  atLeast <- Fields.defaulted "atLeast" 0 Common.natural AppliedReduction.atLeast
-  reducesOnly <- Fields.defaulted "reducesOnly" Nothing (Common.maybe ManaFilter.codec) AppliedReduction.reducesOnly
-  pure AppliedReduction.MkAppliedReduction {AppliedReduction.amount = amount, AppliedReduction.atLeast = atLeast, AppliedReduction.reducesOnly = reducesOnly}
+codec =
+  Fields.objectWith typesOnly $
+    AppliedReduction.MkAppliedReduction
+      <$> Fields.required "amount" ManaCost.codec AppliedReduction.amount
+      <*> Fields.defaulted "atLeast" 0 Common.natural AppliedReduction.atLeast
+      <*> Fields.defaulted "reducesOnly" Nothing (Common.maybe ManaFilter.codec) AppliedReduction.reducesOnly
 
 typesOnly :: AppliedReduction.AppliedReduction -> Either Text.Text AppliedReduction.AppliedReduction
 typesOnly reduction = case AppliedReduction.reducesOnly reduction of

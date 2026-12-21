@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttachR where
@@ -17,7 +16,8 @@ codec ::
   Codec.Codec ability ->
   Codec.Codec effect ->
   Codec.Codec (AttachR.AttachR ability effect)
-codec abilityCodec effectCodec = Fields.object $ do
-  matching <- Fields.required "matching" (Filter.codec Keyword.codec) AttachR.matching
-  rewrite <- Fields.required "rewrite" (AttachRewrite.codec abilityCodec effectCodec) AttachR.rewrite
-  pure AttachR.MkAttachR {AttachR.matching = matching, AttachR.rewrite = rewrite}
+codec abilityCodec effectCodec =
+  Fields.object $
+    AttachR.MkAttachR
+      <$> Fields.required "matching" (Filter.codec Keyword.codec) AttachR.matching
+      <*> Fields.required "rewrite" (AttachRewrite.codec abilityCodec effectCodec) AttachR.rewrite

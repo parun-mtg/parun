@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.UntapRestriction where
@@ -18,8 +17,9 @@ import qualified Parun.Types.UntapRestriction as UntapRestriction
 -- "doesn't untap" printing means, and `while` where the restriction always
 -- applies.
 codec :: Codec.Codec UntapRestriction.UntapRestriction
-codec = Fields.object $ do
-  affected <- Fields.required "affected" Affected.codec UntapRestriction.affected
-  hold <- Fields.defaulted "hold" UntapHold.Type.Forbidden UntapHold.codec UntapRestriction.hold
-  while <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) UntapRestriction.while
-  pure UntapRestriction.MkUntapRestriction {UntapRestriction.affected = affected, UntapRestriction.hold = hold, UntapRestriction.while = while}
+codec =
+  Fields.object $
+    UntapRestriction.MkUntapRestriction
+      <$> Fields.required "affected" Affected.codec UntapRestriction.affected
+      <*> Fields.defaulted "hold" UntapHold.Type.Forbidden UntapHold.codec UntapRestriction.hold
+      <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) UntapRestriction.while

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.GrantCopyCast where
@@ -18,15 +17,10 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- | @duration@ is REQUIRED; @player@ is elided at CR 109.5's "you", @spending@
 -- at the printed colours, and @recopy@ where the permission copies nothing.
 codec :: Codec.Codec GrantCopyCast.GrantCopyCast
-codec = Fields.object $ do
-  duration <- Fields.required "duration" Duration.codec GrantCopyCast.duration
-  player <- Fields.defaulted "player" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec GrantCopyCast.player
-  spending <- Fields.defaulted "spending" ManaSpending.Type.AsProduced ManaSpending.codec GrantCopyCast.spending
-  recopy <- Fields.defaulted "recopy" Nothing (Common.maybe Condition.codec) GrantCopyCast.recopy
-  pure
+codec =
+  Fields.object $
     GrantCopyCast.MkGrantCopyCast
-      { GrantCopyCast.duration = duration,
-        GrantCopyCast.player = player,
-        GrantCopyCast.spending = spending,
-        GrantCopyCast.recopy = recopy
-      }
+      <$> Fields.required "duration" Duration.codec GrantCopyCast.duration
+      <*> Fields.defaulted "player" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec GrantCopyCast.player
+      <*> Fields.defaulted "spending" ManaSpending.Type.AsProduced ManaSpending.codec GrantCopyCast.spending
+      <*> Fields.defaulted "recopy" Nothing (Common.maybe Condition.codec) GrantCopyCast.recopy

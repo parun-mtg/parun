@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChosenPermanents where
@@ -38,26 +37,17 @@ import qualified Parun.Types.Zone as Zone
 -- a hand or graveyard, and its chooser not a relation that can name several
 -- seats.
 codec :: Codec.Codec ChosenPermanents.ChosenPermanents
-codec = Fields.objectWith validZones $ do
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) ChosenPermanents.filter
-  chooser <- Fields.defaulted "chooser" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec ChosenPermanents.chooser
-  count <- Fields.defaulted "count" HowMany.one HowMany.codec ChosenPermanents.count
-  total <- Fields.defaulted "total" Nothing (Common.maybe TotalCap.codec) ChosenPermanents.total
-  zone <- Fields.defaulted "zone" Zone.Battlefield Zone.codec ChosenPermanents.zone
-  ownZones <- Fields.defaulted "ownZones" Set.empty (Common.set Zone.codec) ChosenPermanents.ownZones
-  selection <- Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec ChosenPermanents.selection
-  differentIn <- Fields.defaulted "differentIn" Set.empty (Common.set DifferentIn.codec) ChosenPermanents.differentIn
-  pure
+codec =
+  Fields.objectWith validZones $
     ChosenPermanents.MkChosenPermanents
-      { ChosenPermanents.filter = filter_,
-        ChosenPermanents.chooser = chooser,
-        ChosenPermanents.count = count,
-        ChosenPermanents.total = total,
-        ChosenPermanents.zone = zone,
-        ChosenPermanents.ownZones = ownZones,
-        ChosenPermanents.selection = selection,
-        ChosenPermanents.differentIn = differentIn
-      }
+      <$> Fields.required "filter" (Filter.codec Keyword.codec) ChosenPermanents.filter
+      <*> Fields.defaulted "chooser" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec ChosenPermanents.chooser
+      <*> Fields.defaulted "count" HowMany.one HowMany.codec ChosenPermanents.count
+      <*> Fields.defaulted "total" Nothing (Common.maybe TotalCap.codec) ChosenPermanents.total
+      <*> Fields.defaulted "zone" Zone.Battlefield Zone.codec ChosenPermanents.zone
+      <*> Fields.defaulted "ownZones" Set.empty (Common.set Zone.codec) ChosenPermanents.ownZones
+      <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec ChosenPermanents.selection
+      <*> Fields.defaulted "differentIn" Set.empty (Common.set DifferentIn.codec) ChosenPermanents.differentIn
 
 validZones :: ChosenPermanents.ChosenPermanents -> Either Text.Text ChosenPermanents.ChosenPermanents
 validZones choice

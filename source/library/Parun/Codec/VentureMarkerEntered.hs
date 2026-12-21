@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.VentureMarkerEntered where
@@ -14,13 +13,9 @@ import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
 -- never card data.
 codec :: Codec.Codec VentureMarkerEntered.VentureMarkerEntered
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec VentureMarkerEntered.player
-  dungeon <- Fields.required "dungeon" ObjectId.codec VentureMarkerEntered.dungeon
-  room <- Fields.required "room" RoomIndex.codec VentureMarkerEntered.room
-  pure
+codec =
+  Fields.object $
     VentureMarkerEntered.MkVentureMarkerEntered
-      { VentureMarkerEntered.player = player,
-        VentureMarkerEntered.dungeon = dungeon,
-        VentureMarkerEntered.room = room
-      }
+      <$> Fields.required "player" PlayerId.codec VentureMarkerEntered.player
+      <*> Fields.required "dungeon" ObjectId.codec VentureMarkerEntered.dungeon
+      <*> Fields.required "room" RoomIndex.codec VentureMarkerEntered.room

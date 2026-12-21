@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.StepBegins where
@@ -16,8 +15,9 @@ import qualified Parun.Types.StepBegins as StepBegins
 -- to absent, which is what every card that names its step rather than counting
 -- occurrences says.
 codec :: Codec.Codec StepBegins.StepBegins
-codec = Fields.object $ do
-  ordinal <- Fields.defaulted "ordinal" Nothing (Common.maybe Common.natural) StepBegins.ordinal
-  phase <- Fields.required "phase" Phase.codec StepBegins.phase
-  scope <- Fields.required "scope" TurnScope.codec StepBegins.scope
-  pure StepBegins.MkStepBegins {StepBegins.ordinal = ordinal, StepBegins.phase = phase, StepBegins.scope = scope}
+codec =
+  Fields.object $
+    StepBegins.MkStepBegins
+      <$> Fields.required "phase" Phase.codec StepBegins.phase
+      <*> Fields.defaulted "ordinal" Nothing (Common.maybe Common.natural) StepBegins.ordinal
+      <*> Fields.required "scope" TurnScope.codec StepBegins.scope

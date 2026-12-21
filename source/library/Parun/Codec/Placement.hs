@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Placement where
@@ -27,43 +26,23 @@ codec = Fields.object fields
 
 -- | A placement's keys, which a stack placement shares beside its owner's.
 fields :: Fields.Fields Placement.Placement Placement.Placement
-fields = do
-  card <- Fields.required "card" CardName.codec Placement.card
-  label <- Fields.defaulted "label" Nothing (Common.maybe Label.codec) Placement.label
-  tapped <- Fields.defaulted "tapped" TapState.Type.Untapped TapState.flag Placement.tapped
-  readiness <- Fields.defaulted "ready" Readiness.Type.Sick Readiness.codec Placement.readiness
-  damage <- Fields.defaulted "damage" 0 Common.natural Placement.damage
-  counters <- Fields.defaulted "counters" Map.empty (Common.multiset (CounterKind.codec Keyword.codec)) Placement.counters
-  token <- Fields.defaulted "token" False Common.boolean Placement.token
-  controller <- Fields.defaulted "controller" Nothing (Common.maybe Label.codec) Placement.controller
-  attached <- Fields.defaulted "attached" Nothing (Common.maybe Label.codec) Placement.attached
-  commander <- Fields.defaulted "commander" False Common.boolean Placement.commander
-  face <- Fields.defaulted "face" Nothing (Common.maybe CardName.codec) Placement.face
-  faceDown <- Fields.defaulted "faceDown" Nothing (Common.maybe FaceDownReason.codec) Placement.faceDown
-  protector <- Fields.defaulted "protector" Nothing (Common.maybe Label.codec) Placement.protector
-  lights <- Fields.defaulted "lights" Set.empty (Common.set Common.natural) Placement.lights
-  circled <- Fields.defaulted "circled" Set.empty (Common.set Color.codec) Placement.circled
-  exiledWith <- Fields.defaulted "exiledWith" Nothing (Common.maybe CardName.codec) Placement.exiledWith
-  designations <- Fields.defaulted "designations" Set.empty (Common.set Designation.codec) Placement.designations
-  stickers <- Fields.defaulted "stickers" [] (Common.list PlacedSticker.codec) Placement.stickers
-  pure
-    Placement.MkPlacement
-      { Placement.card = card,
-        Placement.label = label,
-        Placement.tapped = tapped,
-        Placement.readiness = readiness,
-        Placement.damage = damage,
-        Placement.counters = counters,
-        Placement.token = token,
-        Placement.controller = controller,
-        Placement.attached = attached,
-        Placement.commander = commander,
-        Placement.face = face,
-        Placement.faceDown = faceDown,
-        Placement.protector = protector,
-        Placement.lights = lights,
-        Placement.circled = circled,
-        Placement.exiledWith = exiledWith,
-        Placement.designations = designations,
-        Placement.stickers = stickers
-      }
+fields =
+  Placement.MkPlacement
+    <$> Fields.required "card" CardName.codec Placement.card
+    <*> Fields.defaulted "label" Nothing (Common.maybe Label.codec) Placement.label
+    <*> Fields.defaulted "tapped" TapState.Type.Untapped TapState.flag Placement.tapped
+    <*> Fields.defaulted "ready" Readiness.Type.Sick Readiness.codec Placement.readiness
+    <*> Fields.defaulted "damage" 0 Common.natural Placement.damage
+    <*> Fields.defaulted "counters" Map.empty (Common.multiset (CounterKind.codec Keyword.codec)) Placement.counters
+    <*> Fields.defaulted "token" False Common.boolean Placement.token
+    <*> Fields.defaulted "controller" Nothing (Common.maybe Label.codec) Placement.controller
+    <*> Fields.defaulted "attached" Nothing (Common.maybe Label.codec) Placement.attached
+    <*> Fields.defaulted "commander" False Common.boolean Placement.commander
+    <*> Fields.defaulted "face" Nothing (Common.maybe CardName.codec) Placement.face
+    <*> Fields.defaulted "faceDown" Nothing (Common.maybe FaceDownReason.codec) Placement.faceDown
+    <*> Fields.defaulted "protector" Nothing (Common.maybe Label.codec) Placement.protector
+    <*> Fields.defaulted "lights" Set.empty (Common.set Common.natural) Placement.lights
+    <*> Fields.defaulted "circled" Set.empty (Common.set Color.codec) Placement.circled
+    <*> Fields.defaulted "exiledWith" Nothing (Common.maybe CardName.codec) Placement.exiledWith
+    <*> Fields.defaulted "designations" Set.empty (Common.set Designation.codec) Placement.designations
+    <*> Fields.defaulted "stickers" [] (Common.list PlacedSticker.codec) Placement.stickers

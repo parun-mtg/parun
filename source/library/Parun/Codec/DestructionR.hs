@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DestructionR where
@@ -17,11 +16,8 @@ codec ::
   (Typeable.Typeable effect, Eq effect) =>
   Codec.Codec effect ->
   Codec.Codec (DestructionR.DestructionR effect)
-codec effectCodec = Fields.object $ do
-  matching <- Fields.defaulted "matching" Nothing (Common.maybe (Filter.codec Keyword.codec)) DestructionR.matching
-  rewrite <- Fields.required "rewrite" (DestructionRewrite.codec effectCodec) DestructionR.rewrite
-  pure
+codec effectCodec =
+  Fields.object $
     DestructionR.MkDestructionR
-      { DestructionR.matching = matching,
-        DestructionR.rewrite = rewrite
-      }
+      <$> Fields.defaulted "matching" Nothing (Common.maybe (Filter.codec Keyword.codec)) DestructionR.matching
+      <*> Fields.required "rewrite" (DestructionRewrite.codec effectCodec) DestructionR.rewrite

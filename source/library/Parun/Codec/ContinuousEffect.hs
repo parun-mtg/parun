@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ContinuousEffect where
@@ -23,17 +22,11 @@ codec ::
   (Typeable.Typeable card, Eq card) =>
   Codec.Codec card ->
   Codec.Codec (ContinuousEffect.ContinuousEffect card)
-codec cardCodec = Fields.object $ do
-  source <- Fields.required "source" ObjectId.codec ContinuousEffect.source
-  timestamp <- Fields.required "timestamp" Timestamp.codec ContinuousEffect.timestamp
-  expiry <- Fields.required "expiry" Expiry.codec ContinuousEffect.expiry
-  modification <- Fields.required "modification" (Modification.codec (GrantedAbility.codec cardCodec)) ContinuousEffect.modification
-  affected <- Fields.required "affected" Affected.codec ContinuousEffect.affected
-  pure
+codec cardCodec =
+  Fields.object $
     ContinuousEffect.MkContinuousEffect
-      { ContinuousEffect.source = source,
-        ContinuousEffect.timestamp = timestamp,
-        ContinuousEffect.expiry = expiry,
-        ContinuousEffect.modification = modification,
-        ContinuousEffect.affected = affected
-      }
+      <$> Fields.required "source" ObjectId.codec ContinuousEffect.source
+      <*> Fields.required "timestamp" Timestamp.codec ContinuousEffect.timestamp
+      <*> Fields.required "expiry" Expiry.codec ContinuousEffect.expiry
+      <*> Fields.required "modification" (Modification.codec (GrantedAbility.codec cardCodec)) ContinuousEffect.modification
+      <*> Fields.required "affected" Affected.codec ContinuousEffect.affected

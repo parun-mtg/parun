@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChooseInstead where
@@ -12,13 +11,9 @@ import qualified Parun.Types.ChooseInstead as ChooseInstead
 -- | Named fields, since both selections share a type and a card file that
 -- swapped them would still decode.
 codec :: (Typeable.Typeable selection) => Codec.Codec selection -> Codec.Codec (ChooseInstead.ChooseInstead selection)
-codec selection = Fields.object $ do
-  condition <- Fields.required "condition" Condition.codec ChooseInstead.condition
-  ordinary <- Fields.required "ordinary" selection ChooseInstead.ordinary
-  instead <- Fields.required "instead" selection ChooseInstead.instead
-  pure
+codec selection =
+  Fields.object $
     ChooseInstead.MkChooseInstead
-      { ChooseInstead.condition = condition,
-        ChooseInstead.ordinary = ordinary,
-        ChooseInstead.instead = instead
-      }
+      <$> Fields.required "condition" Condition.codec ChooseInstead.condition
+      <*> Fields.required "ordinary" selection ChooseInstead.ordinary
+      <*> Fields.required "instead" selection ChooseInstead.instead

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ReturnPermanents where
@@ -13,7 +12,8 @@ import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 -- | A bare object keyed by the record's field names, Parun.Codec.TapPermanents'
 -- shape. The keyword codec is a PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (ReturnPermanents.ReturnPermanents keyword)
-codec keywordCodec = Fields.object $ do
-  count <- Fields.required "count" CostAmount.codec ReturnPermanents.count
-  whichPermanents <- Fields.required "whichPermanents" (Filter.codec keywordCodec) ReturnPermanents.whichPermanents
-  pure ReturnPermanents.MkReturnPermanents {ReturnPermanents.count = count, ReturnPermanents.whichPermanents = whichPermanents}
+codec keywordCodec =
+  Fields.object $
+    ReturnPermanents.MkReturnPermanents
+      <$> Fields.required "count" CostAmount.codec ReturnPermanents.count
+      <*> Fields.required "whichPermanents" (Filter.codec keywordCodec) ReturnPermanents.whichPermanents

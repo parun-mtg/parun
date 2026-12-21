@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChosenCardInHand where
@@ -18,15 +17,10 @@ import qualified Parun.Types.HowMany as HowMany
 -- 'Parun.Types.ObjectRef' payload record takes. @count@ is defaulted, so the
 -- singular "a card from your hand" writes no key, and @onePer@ too.
 codec :: Codec.Codec ChosenCardInHand.ChosenCardInHand
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec ChosenCardInHand.player
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) ChosenCardInHand.filter
-  count <- Fields.defaulted "count" HowMany.one HowMany.codec ChosenCardInHand.count
-  onePer <- Fields.defaulted "onePer" Nothing (Common.maybe OnePer.codec) ChosenCardInHand.onePer
-  pure
+codec =
+  Fields.object $
     ChosenCardInHand.MkChosenCardInHand
-      { ChosenCardInHand.player = player,
-        ChosenCardInHand.filter = filter_,
-        ChosenCardInHand.count = count,
-        ChosenCardInHand.onePer = onePer
-      }
+      <$> Fields.required "player" PlayerRef.codec ChosenCardInHand.player
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) ChosenCardInHand.filter
+      <*> Fields.defaulted "count" HowMany.one HowMany.codec ChosenCardInHand.count
+      <*> Fields.defaulted "onePer" Nothing (Common.maybe OnePer.codec) ChosenCardInHand.onePer

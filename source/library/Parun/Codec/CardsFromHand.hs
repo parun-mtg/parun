@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CardsFromHand where
@@ -17,8 +16,8 @@ codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec
 codec keywordCodec = Fields.object (fields keywordCodec)
 
 fields :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Fields.Fields (CardsFromHand.CardsFromHand keyword) (CardsFromHand.CardsFromHand keyword)
-fields keywordCodec = do
-  count <- Fields.required "count" ObjectCount.codec CardsFromHand.count
-  whichCards <- Fields.required "whichCards" (Filter.codec keywordCodec) CardsFromHand.whichCards
-  sharing <- Fields.optional "sharing" Trait.codec CardsFromHand.sharing
-  pure CardsFromHand.MkCardsFromHand {CardsFromHand.count = count, CardsFromHand.whichCards = whichCards, CardsFromHand.sharing = sharing}
+fields keywordCodec =
+  CardsFromHand.MkCardsFromHand
+    <$> Fields.required "count" ObjectCount.codec CardsFromHand.count
+    <*> Fields.required "whichCards" (Filter.codec keywordCodec) CardsFromHand.whichCards
+    <*> Fields.optional "sharing" Trait.codec CardsFromHand.sharing

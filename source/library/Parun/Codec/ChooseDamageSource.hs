@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChooseDamageSource where
@@ -12,11 +11,8 @@ import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 
 -- | A bare object keyed by the record's field names, both required.
 codec :: Codec.Codec ChooseDamageSource.ChooseDamageSource
-codec = Fields.object $ do
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) ChooseDamageSource.filter
-  slot <- Fields.required "slot" SlotName.codec ChooseDamageSource.slot
-  pure
+codec =
+  Fields.object $
     ChooseDamageSource.MkChooseDamageSource
-      { ChooseDamageSource.filter = filter_,
-        ChooseDamageSource.slot = slot
-      }
+      <$> Fields.required "filter" (Filter.codec Keyword.codec) ChooseDamageSource.filter
+      <*> Fields.required "slot" SlotName.codec ChooseDamageSource.slot

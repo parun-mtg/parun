@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ReselectAttack where
@@ -13,11 +12,8 @@ import qualified Parun.Types.ReselectAttack as ReselectAttack
 -- | "kinds" is required: which of CR 506.3's three things a printing lets the
 -- reselection pick is the sentence itself.
 codec :: Codec.Codec ReselectAttack.ReselectAttack
-codec = Fields.object $ do
-  creature <- Fields.required "creature" ObjectRef.codec ReselectAttack.creature
-  kinds <- Fields.required "kinds" (Common.set AttackTargetKind.codec) ReselectAttack.kinds
-  pure
+codec =
+  Fields.object $
     ReselectAttack.MkReselectAttack
-      { ReselectAttack.creature = creature,
-        ReselectAttack.kinds = kinds
-      }
+      <$> Fields.required "creature" ObjectRef.codec ReselectAttack.creature
+      <*> Fields.required "kinds" (Common.set AttackTargetKind.codec) ReselectAttack.kinds

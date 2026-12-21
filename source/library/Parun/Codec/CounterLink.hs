@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CounterLink where
@@ -15,8 +14,9 @@ import qualified Parun.Types.CounterLink as CounterLink
 -- | An object keyed by the record's field names; "acquisition" defaults to
 -- Own, Parun.Codec.EntryLink's reason.
 codec :: Codec.Codec CounterLink.CounterLink
-codec = Fields.object $ do
-  source <- Fields.required "source" ObjectId.codec CounterLink.source
-  acquisition <- Fields.defaulted "acquisition" Acquisition.Own Acquisition.codec CounterLink.acquisition
-  moved <- Fields.required "moved" (CounterLinked.codec Keyword.codec) CounterLink.moved
-  pure CounterLink.MkCounterLink {CounterLink.source = source, CounterLink.acquisition = acquisition, CounterLink.moved = moved}
+codec =
+  Fields.object $
+    CounterLink.MkCounterLink
+      <$> Fields.required "source" ObjectId.codec CounterLink.source
+      <*> Fields.defaulted "acquisition" Acquisition.Own Acquisition.codec CounterLink.acquisition
+      <*> Fields.required "moved" (CounterLinked.codec Keyword.codec) CounterLink.moved

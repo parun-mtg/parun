@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Board where
@@ -17,35 +16,20 @@ import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.Board as Board
 
 codec :: Codec.Codec Board.Board
-codec = Fields.object $ do
-  seats <- Fields.required "seats" (Common.nonEmpty Seat.codec) Board.seats
-  active <- Fields.required "active" Label.codec Board.active
-  stack <- Fields.defaulted "stack" Seq.empty (Common.seq StackPlacement.codec) Board.stack
-  turn <- Fields.defaulted "turn" 1 Common.natural Board.turn
-  phase <- Fields.required "step" Phase.flat Board.phase
-  crowns <- Crown.holders Label.codec Board.crowns
-  attackOption <- Fields.defaulted "attackOption" (Just AttackOption.MultiplePlayers) (Common.maybe Arm.enum) Board.attackOption
-  brawl <- Fields.defaulted "brawl" False Common.boolean Board.brawl
-  sharedTeamTurns <- Fields.defaulted "sharedTeamTurns" False Common.boolean Board.sharedTeamTurns
-  sharedTeamLife <- Fields.defaulted "sharedTeamLife" False Common.boolean Board.sharedTeamLife
-  deployCreatures <- Fields.defaulted "deployCreatures" False Common.boolean Board.deployCreatures
-  twoHeadedGiant <- Fields.defaulted "twoHeadedGiant" False Common.boolean Board.twoHeadedGiant
-  alternatingTeams <- Fields.defaulted "alternatingTeams" False Common.boolean Board.alternatingTeams
-  ante <- Fields.defaulted "ante" False Common.boolean Board.ante
-  pure
+codec =
+  Fields.object $
     Board.MkBoard
-      { Board.seats = seats,
-        Board.active = active,
-        Board.stack = stack,
-        Board.turn = turn,
-        Board.phase = phase,
-        Board.crowns = crowns,
-        Board.attackOption = attackOption,
-        Board.brawl = brawl,
-        Board.sharedTeamTurns = sharedTeamTurns,
-        Board.sharedTeamLife = sharedTeamLife,
-        Board.deployCreatures = deployCreatures,
-        Board.twoHeadedGiant = twoHeadedGiant,
-        Board.alternatingTeams = alternatingTeams,
-        Board.ante = ante
-      }
+      <$> Fields.required "seats" (Common.nonEmpty Seat.codec) Board.seats
+      <*> Fields.required "active" Label.codec Board.active
+      <*> Fields.defaulted "stack" Seq.empty (Common.seq StackPlacement.codec) Board.stack
+      <*> Fields.defaulted "turn" 1 Common.natural Board.turn
+      <*> Fields.required "step" Phase.flat Board.phase
+      <*> Crown.holders Label.codec Board.crowns
+      <*> Fields.defaulted "attackOption" (Just AttackOption.MultiplePlayers) (Common.maybe Arm.enum) Board.attackOption
+      <*> Fields.defaulted "brawl" False Common.boolean Board.brawl
+      <*> Fields.defaulted "sharedTeamTurns" False Common.boolean Board.sharedTeamTurns
+      <*> Fields.defaulted "sharedTeamLife" False Common.boolean Board.sharedTeamLife
+      <*> Fields.defaulted "deployCreatures" False Common.boolean Board.deployCreatures
+      <*> Fields.defaulted "twoHeadedGiant" False Common.boolean Board.twoHeadedGiant
+      <*> Fields.defaulted "alternatingTeams" False Common.boolean Board.alternatingTeams
+      <*> Fields.defaulted "ante" False Common.boolean Board.ante

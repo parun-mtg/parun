@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ViewIs where
@@ -13,10 +12,11 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ViewIs as ViewIs
 
 codec :: Codec.Codec ViewIs.ViewIs
-codec = Fields.object $ do
-  view <- Fields.required "of" Arm.enum ViewIs.view
-  player <- Fields.defaulted "player" Nothing (Common.maybe Label.codec) ViewIs.player
-  object <- Fields.defaulted "object" Nothing (Common.maybe Reference.codec) ViewIs.object
-  zone <- Fields.defaulted "zone" Nothing (Common.maybe Arm.enum) ViewIs.zone
-  is <- Fields.required "is" Reply.codec ViewIs.is
-  pure ViewIs.MkViewIs {ViewIs.view = view, ViewIs.player = player, ViewIs.object = object, ViewIs.zone = zone, ViewIs.is = is}
+codec =
+  Fields.object $
+    ViewIs.MkViewIs
+      <$> Fields.required "of" Arm.enum ViewIs.view
+      <*> Fields.defaulted "player" Nothing (Common.maybe Label.codec) ViewIs.player
+      <*> Fields.defaulted "object" Nothing (Common.maybe Reference.codec) ViewIs.object
+      <*> Fields.defaulted "zone" Nothing (Common.maybe Arm.enum) ViewIs.zone
+      <*> Fields.required "is" Reply.codec ViewIs.is
