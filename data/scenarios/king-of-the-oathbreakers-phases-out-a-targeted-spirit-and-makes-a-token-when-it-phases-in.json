@@ -169,6 +169,17 @@
           "zone": "Battlefield"
         }
       }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2,
+      "check": {
+        "Tapped": {
+          "object": "Spirit Token",
+          "tapped": true
+        }
+      }
     }
   ]
 }

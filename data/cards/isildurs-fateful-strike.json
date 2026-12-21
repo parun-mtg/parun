@@ -42,42 +42,6 @@
                 ]
               },
               {
-                "condition": {
-                  "type": "Compares",
-                  "value": {
-                    "comparison": "AtLeast",
-                    "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": []
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "HolderOfBound",
-                              "value": {
-                                "holder": "Controller",
-                                "hop": "Itself",
-                                "slot": "creature"
-                              }
-                            },
-                            "zone": "Hand"
-                          }
-                        }
-                      }
-                    },
-                    "threshold": {
-                      "type": "Literal",
-                      "value": 5
-                    }
-                  }
-                },
                 "effects": [
                   {
                     "type": "MoveToZone",
