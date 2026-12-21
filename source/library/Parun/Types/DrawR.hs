@@ -22,6 +22,10 @@ data DrawR effect = MkDrawR
     -- draw in each of their draw steps" -- the row does not apply to the
     -- drawer's own Parun.Types.DrawKind TurnBased draw.
     exceptFirstInDrawStep :: Bool,
+    -- | CR 614.1a: Reed Richards, Smartest Man's "the first time you would draw
+    -- a card each turn", spent by any draw of the drawer's this turn that
+    -- `exceptFirstInDrawStep` does not except.
+    firstEachTurn :: Bool,
     -- | CR 702.29a: Just narrows the draw to one an ability a keyword of this
     -- family represents causes (Unpredictable Cyclone's "a cycling ability");
     -- Nothing admits any draw, caused or not.

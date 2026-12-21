@@ -109,7 +109,8 @@ openingHands perform seated = do
         gs
           { GameState.turn =
               (GameState.turn gs)
-                { TurnRegisters.drawsThisTurn = Map.empty
+                { TurnRegisters.drawsThisTurn = Map.empty,
+                  TurnRegisters.wouldDraw = Set.empty
                 }
           }
     )

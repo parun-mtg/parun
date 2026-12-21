@@ -33,6 +33,7 @@ import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.ControlClock as ControlClock
+import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.EnteringTogether as EnteringTogether
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Game as Game.Type
@@ -602,6 +603,11 @@ noteWouldCreate pid = State.modify' $ \g -> case Scratch.enteringTogether (GameS
 -- TurnRegisters.wouldCreateTokens' one writer.
 wouldHaveCreated :: Set.Set PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 wouldHaveCreated pids g = g {GameState.turn = (GameState.turn g) {TurnRegisters.wouldCreateTokens = Set.union pids (TurnRegisters.wouldCreateTokens (GameState.turn g))}}
+
+-- CR 121.2 / 614.1a: this player would have drawn a card, whatever came of it.
+-- docs/decisions/whether-a-draw-that-is-not-made-spends-reed-richards-first-time.md.
+noteWouldDraw :: PlayerId.PlayerId -> DrawKind.DrawKind -> GameState.GameState -> GameState.GameState
+noteWouldDraw pid kind g = g {GameState.turn = (GameState.turn g) {TurnRegisters.wouldDraw = Set.insert (pid, kind) (TurnRegisters.wouldDraw (GameState.turn g))}}
 
 -- Nothing departed, so `departed` is the arrival's own id and `from` is `zone`
 -- itself. Harmless rather than a fiction readers must know about: from == to
