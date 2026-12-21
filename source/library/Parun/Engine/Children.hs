@@ -1987,7 +1987,7 @@ attackTriggerChildren c trigger = case trigger of
                   AttackerTarget.AnyTarget -> pure target
                   AttackerTarget.Defending _ -> pure target
                   AttackerTarget.Permanent filter_ -> fmap AttackerTarget.Permanent (triggerFilter c filter_)
-                  AttackerTarget.PlayerWithMostLife -> pure target
+                  AttackerTarget.PlayerWho condition -> fmap AttackerTarget.PlayerWho (triggerState c condition)
               )
           <*> ( case company of
                   AttackCompany.AnyCompany -> pure company
