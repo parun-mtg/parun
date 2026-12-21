@@ -22,6 +22,12 @@ spec s = Spec.describe s "Parun.Codec.TriggeringMove" $ do
       TriggeringMove.codec
       TriggeringMove.Dying
       " \"Dying\" "
+  Spec.it s "Leaving" $
+    Common.assertCodec
+      s
+      TriggeringMove.codec
+      TriggeringMove.Leaving
+      " \"Leaving\" "
   Spec.it s "Attacking" $
     Common.assertCodec
       s
