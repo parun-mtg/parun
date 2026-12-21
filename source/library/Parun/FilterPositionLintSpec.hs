@@ -3233,6 +3233,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Minamo's Meddling", 1), -- its hand sweep's filter, Spliced against its countered target
         ("Infernal Tutor", 1), -- its search's filter, against its revealed card
         ("Assembly Hall", 1), -- its search's filter, against its revealed card
+        ("Ringsight", 1), -- its search's filter, Color against a legendary creature you control
         ("Lobotomy", 1), -- its search's filter, against its chosen card
         ("Extirpate", 1), -- its search's filter, against its graveyard target
         ("Dichotomancy", 1), -- its search's filter, against its loop's member
