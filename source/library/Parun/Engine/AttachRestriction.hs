@@ -63,6 +63,7 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.WordSwap as WordSwap
 import qualified Parun.Types.AttachRestriction as AttachRestriction
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
@@ -189,7 +190,7 @@ barredBy narrow pcs subject host gs =
                     Filter.carrierStickers = Game.stickersOn source gs
                   }
                 subjectView
-                (if null changes then attachers else Filter.rewrite changes attachers)
+                (if null changes then attachers else WordSwap.rewrite changes attachers)
          in inForce && named && barred
       -- CR 702: the rows rule 702 gives the HOST for holding a keyword, which
       -- until protection (CR 702.16c, CR 702.16d) nothing produced -- every row
