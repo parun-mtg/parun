@@ -5,6 +5,7 @@
 module Parun.Oracle.Syntax.Reference where
 
 import qualified Control.Monad as Monad
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -43,12 +44,12 @@ self = "~"
 
 -- | A slot's words, after which "it" names that slot.
 naming :: Oracle.Filter.Number -> Grammar SlotName.SlotName -> Grammar SlotName.SlotName
-naming number = noting (\slot s -> s {Scope.antecedent = [slot], Scope.gathered = Nothing, Scope.plural = number == Oracle.Filter.Plural})
+naming number = noting (\slot s -> s {Scope.antecedent = [slot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = number == Oracle.Filter.Plural})
 
 -- | Words after which no pronoun names anything.
 forgetting :: Grammar a -> Grammar a
 forgetting g =
-  let forget s = s {Scope.antecedent = [], Scope.gathered = Nothing}
+  let forget s = s {Scope.antecedent = [], Scope.called = [], Scope.gathered = Nothing}
    in Grammar.MkGrammar
         { Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, forget after, rest)) (Grammar.parse g s t),
           Grammar.render = \s a -> fmap (fmap forget) (Grammar.render g s a)
@@ -69,6 +70,15 @@ source = naming Oracle.Filter.Singular (Grammar.exactly self Target.selfSlot)
 -- | "It", or another word for the object named last (CR 608.2c).
 pronoun :: String -> Grammar SlotName.SlotName
 pronoun = anaphor Oracle.Filter.Singular
+
+-- | "That creature", or "that" and what the object was described as.
+that :: Grammar SlotName.SlotName
+that =
+  let named s = fmap (\noun -> pronoun ("that " <> Text.unpack noun)) (ListUtils.nubOrd (Text.pack "creature" : Scope.called s))
+   in Grammar.MkGrammar
+        { Grammar.parse = \s t -> concatMap (\g -> Grammar.parse g s t) (named s),
+          Grammar.render = \s slot -> concatMap (\g -> Grammar.render g s slot) (named s)
+        }
 
 -- | "Them", or another word for the objects named last.
 pronouns :: String -> Grammar SlotName.SlotName
@@ -304,7 +314,7 @@ host =
 object :: Grammar ObjectRef.ObjectRef
 object =
   Grammar.choice
-    [ inSlot (Grammar.choice [source, pronoun "it", pronoun "that creature", pronouns "them", pronouns "those creatures", targetPermanent Oracle.Filter.Singular, targetPermanent Oracle.Filter.Plural]),
+    [ inSlot (Grammar.choice [source, pronoun "it", that, pronouns "them", pronouns "those creatures", targetPermanent Oracle.Filter.Singular, targetPermanent Oracle.Filter.Plural]),
       host
     ]
 
@@ -312,7 +322,7 @@ object =
 bearer :: Grammar ObjectRef.ObjectRef
 bearer =
   Grammar.choice
-    [ inSlot (Grammar.choice [source, pronoun "it", pronoun "that creature", pronouns "each of them", targetPermanent Oracle.Filter.Singular, Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)]),
+    [ inSlot (Grammar.choice [source, pronoun "it", that, pronouns "each of them", targetPermanent Oracle.Filter.Singular, Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)]),
       host,
       every "each " Oracle.Filter.Singular
     ]
@@ -327,7 +337,7 @@ subject :: Oracle.Filter.Number -> Grammar ObjectRef.ObjectRef
 subject number = case number of
   Oracle.Filter.Singular ->
     Grammar.choice
-      [ inSlot (Grammar.choice [source, pronoun "it", pronoun "that creature", targetPermanent number]),
+      [ inSlot (Grammar.choice [source, pronoun "it", that, targetPermanent number]),
         host,
         every "each " number,
         inSlot (pronouns "each of them")
@@ -347,7 +357,7 @@ damaged =
   let players relation = ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative relation) Nothing Nothing)
    in Grammar.choice
         [ inSlot targetDamaged,
-          inSlot (Grammar.choice [targetPlayer, pronoun "it", pronoun "that creature", targetPermanent Oracle.Filter.Singular, thatPlayer]),
+          inSlot (Grammar.choice [targetPlayer, pronoun "it", that, targetPermanent Oracle.Filter.Singular, thatPlayer]),
           eachOf,
           Grammar.exactly "each opponent" (players PlayerRelation.Opponent),
           Grammar.exactly "each player" (players PlayerRelation.AnyPlayer),

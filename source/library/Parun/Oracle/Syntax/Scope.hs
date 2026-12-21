@@ -22,6 +22,9 @@ data Scope = MkScope
     -- | What "it" may name: the object named last, which a trigger's own source
     -- is under two names.
     antecedent :: [SlotName.SlotName],
+    -- | What "that" may call the antecedent besides a creature, by how it was
+    -- described: "that Hero".
+    called :: [Text.Text],
     -- | The permanents a description last took in, which are "them" until
     -- another object is named.
     gathered :: Maybe (Filter.Filter Keyword.Keyword),
@@ -43,4 +46,4 @@ data Scope = MkScope
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {slots = Map.empty, supply = [], antecedent = [], gathered = Nothing, plural = False, person = Nothing, permanent = False, host = [], kinds = Set.empty}
+empty = MkScope {slots = Map.empty, supply = [], antecedent = [], called = [], gathered = Nothing, plural = False, person = Nothing, permanent = False, host = [], kinds = Set.empty}

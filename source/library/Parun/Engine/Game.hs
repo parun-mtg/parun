@@ -74,6 +74,7 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Discarded as Discarded
+import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.EntryOrigin as EntryOrigin
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ExileLink as ExileLink
@@ -4303,6 +4304,11 @@ enteredThisTurn oid gs = fmap MovedBetween.to (arrivalThisTurn oid gs) == Just Z
 wouldCreateTokensThisTurn :: PlayerId.PlayerId -> GameState.GameState -> Bool
 wouldCreateTokensThisTurn pid gs = Set.member pid (Turn.tallyThisTurn TurnRegisters.wouldCreateTokens gs)
 
+-- CR 121.2 / 614.1a: which draws this player would have made this turn, whether
+-- or not a card came of them (TurnRegisters.wouldDraw).
+wouldDrawThisTurn :: PlayerId.PlayerId -> GameState.GameState -> Set.Set DrawKind.DrawKind
+wouldDrawThisTurn pid gs = Set.map snd (Set.filter ((== pid) . fst) (Turn.tallyThisTurn TurnRegisters.wouldDraw gs))
+
 -- CR 110.2 / 608.2i: this turn's control changes of this permanent, oldest
 -- first. The first one's `before` is the player it entered under, if it
 -- entered this turn: an entry mints none (Parun.Engine.Event.Record.sampleControl).
@@ -5504,7 +5510,7 @@ pickCounted named chooser one_ several amount count admits candidates =
 -- move -- is asked after CR 601.2b, and a proposal that rewinds takes the stamp
 -- back with the spell (`reject` restores the pre-move state).
 --
--- An idempotent write of a field no layer computes, Parun.Engine.Cast.stampPaidCosts' shape, and one
+-- An idempotent write of a field no layer computes, Parun.Engine.Cost.stampPaidCosts' shape, and one
 -- direction only: rule 702.103a's choice is available while casting and never
 -- after, so nothing here can set it back.
 stampBestowed :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState

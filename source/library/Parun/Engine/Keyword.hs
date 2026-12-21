@@ -880,11 +880,11 @@ expansionOf keyword = case keyword of
         KeywordExpansion.triggered = perInstance (champion quality)
       }
   Keyword.Changeling -> mempty
-  Keyword.Evoke _ ->
+  Keyword.Evoke cost ->
     mempty
       { -- CR 702.74a's triggered half; its static half is a candidate cost
         -- (Parun.Engine.Cost.candidateCostsFor).
-        KeywordExpansion.triggered = perInstance [evoke],
+        KeywordExpansion.triggered = perPayment (evoke cost),
         -- CR 702.74a, 702.76a, 702.96a, 702.109a, 702.117a, 702.137a, 702.148a,
         -- 702.152a and 702.173a state an alternative cost and no permission: the card
         -- is cast from wherever something else lets it be.
@@ -4777,7 +4777,7 @@ handReplacementsOf keywords = Monad.guard (not (null (madnessCosts keywords))) *
 graveyardReplacementsOf :: Set.Set Keyword.Keyword -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 graveyardReplacementsOf keywords =
   let rowFor keyword = case keyword of
-        Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False Nothing Nothing (DrawRewrite.Dredge n)))
+        Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False Nothing Nothing (DrawRewrite.Dredge n)))
         _ -> Nothing
    in Maybe.mapMaybe rowFor (Set.toAscList keywords)
 
@@ -5659,6 +5659,19 @@ designates designator keyword = case designator of
     Keyword.StickerKicker _ -> False
     _ -> familyOf keyword == Just family
   KeywordDesignator.OfInstance whole _ -> paymentKey whole == paymentKey keyword
+
+-- | CR 118.9 / 607.5: does a designator name the ability whose alternative cost
+-- a spell was cast for (Object.castUsing)? `designates`, except that of an
+-- object's identical instances only the first is the one paid for: one
+-- alternative cost is chosen (CR 601.2b), and which of two alike it came from
+-- is indistinguishable.
+designatesCast :: KeywordDesignator.KeywordDesignator Keyword.Keyword -> Keyword.Keyword -> Bool
+designatesCast designator keyword =
+  designates designator keyword && case designator of
+    KeywordDesignator.OfInstance _ ordinal -> ordinal == 1
+    KeywordDesignator.OfFamily _ -> True
+    KeywordDesignator.OfKeyword _ -> True
+    KeywordDesignator.Printed _ -> True
 
 -- | CR 601.2b: how many times the costs of the keywords a designator names were
 -- declared, summed over a paidCosts record -- Quantity.TimesPaid's count, and
@@ -7122,9 +7135,9 @@ renown n =
         (Condition.Compares (Compares.MkCompares (Quantity.HasDesignation Designation.Renowned) Comparison.AtMost (Quantity.Literal 0)))
         (Seq.fromList [grow, designate])
 
--- CR 702.105a. The whole of the keyword is in the CONDITION,
--- AttackerTarget.PlayerWithMostLife, which is why the payload is
--- renown's first effect with no second. NOT an intervening "if" (CR 603.4), which
+-- CR 702.105a. The whole of the keyword is in the CONDITION, an
+-- AttackerTarget.PlayerWho asking for the most life or a tie, which is why the
+-- payload is renown's first effect with no second. NOT an intervening "if" (CR 603.4), which
 -- is where renown puts its comparison:
 -- rule 702.105a prints no "if", and CR 608.2a would re-check one on resolution --
 -- so an opponent gaining life in response would wrongly remove the ability from
@@ -7132,7 +7145,10 @@ renown n =
 dethrone :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 dethrone =
   let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
-   in Mint.trigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.target = AttackerTarget.PlayerWithMostLife})) (Seq.singleton grow)
+      life = Quantity.LifeTotal PlayerRef.Candidate
+      greatest = Quantity.Count (Count.MkCount (Scope.OverPlayers (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Filter.And []) (Aggregation.Greatest life))
+      mostLife = Condition.Compares (Compares.MkCompares life Comparison.AtLeast greatest)
+   in Mint.trigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.target = AttackerTarget.PlayerWho mostLife})) (Seq.singleton grow)
 
 -- CR 702.79a: persist. Its event is CR 700.4's dies, which is why the condition
 -- below is a self death.
@@ -7190,12 +7206,16 @@ returns kind =
 -- Mulldrifter is not sacrificed" proves it. Quantity.CastUsing reads
 -- Object.castUsing, which is not a copiable value. Sacrificer.PermanentController
 -- for the rule's "its controller".
-evoke :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-evoke =
+--
+-- "ITS evoke cost" is the instance's own (CR 607.5), so a Mulldrifter cast for
+-- the evoke Ashling, the Limitless grants triggers once, not once per evoke it
+-- has.
+evoke :: Cost.Cost Keyword.Keyword -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+evoke cost ordinal =
   let effect = Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot Binding.triggerSource, SacrificeEffect.sacrificer = Sacrificer.PermanentController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}
    in Mint.triggerIf
         (TriggerCondition.Enters EntersTrigger.defaultValue)
-        (Condition.Compares (Compares.MkCompares (Quantity.CastUsing (KeywordDesignator.OfFamily KeywordFamily.Evoke)) Comparison.AtLeast (Quantity.Literal 1)))
+        (Condition.Compares (Compares.MkCompares (Quantity.CastUsing (KeywordDesignator.OfInstance (Keyword.Evoke cost) ordinal)) Comparison.AtLeast (Quantity.Literal 1)))
         (Seq.singleton effect)
 
 -- CR 702.157a's triggered ability: "When this creature enters, if its squad cost

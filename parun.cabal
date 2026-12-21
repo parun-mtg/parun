@@ -906,6 +906,8 @@ library
     Parun.Codec.DrawCountRewrite
     Parun.Codec.DrawCountRewriteSpec
     Parun.Codec.DrawCountRSpec
+    Parun.Codec.DrawKind
+    Parun.Codec.DrawKindSpec
     Parun.Codec.DrawnUnder
     Parun.Codec.DrawnUnderSpec
     Parun.Codec.DrawR

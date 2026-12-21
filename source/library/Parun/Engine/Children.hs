@@ -1987,7 +1987,7 @@ attackTriggerChildren c trigger = case trigger of
                   AttackerTarget.AnyTarget -> pure target
                   AttackerTarget.Defending _ -> pure target
                   AttackerTarget.Permanent filter_ -> fmap AttackerTarget.Permanent (triggerFilter c filter_)
-                  AttackerTarget.PlayerWithMostLife -> pure target
+                  AttackerTarget.PlayerWho condition -> fmap AttackerTarget.PlayerWho (triggerState c condition)
               )
           <*> ( case company of
                   AttackCompany.AnyCompany -> pure company
@@ -2771,8 +2771,8 @@ replacementEffectChildren c replacement = case replacement of
   ReplacementEffect.CounterLossR (CounterLossR.MkCounterLossR onWhat kind floor_) ->
     fmap ReplacementEffect.CounterLossR (CounterLossR.MkCounterLossR <$> replacementFilter c onWhat <*> replacementCounterKind c kind <*> pure floor_)
   -- CR 504.1: "except the first in your draw step" reads the turn's log back to the step's beginning.
-  ReplacementEffect.DrawR (DrawR.MkDrawR whose exceptFirst sourceKeyword sourceFilter rewrite) ->
-    fmap ReplacementEffect.DrawR (DrawR.MkDrawR <$> replacementWhose c whose <*> (exceptFirst <$ Monad.when exceptFirst (replacementLooksBack c HistoryRead.StepBegins)) <*> pure sourceKeyword <*> traverse (replacementFilter c) sourceFilter <*> drawRewriteChildren c rewrite)
+  ReplacementEffect.DrawR (DrawR.MkDrawR whose exceptFirst firstEachTurn sourceKeyword sourceFilter rewrite) ->
+    fmap ReplacementEffect.DrawR (DrawR.MkDrawR <$> replacementWhose c whose <*> (exceptFirst <$ Monad.when exceptFirst (replacementLooksBack c HistoryRead.StepBegins)) <*> pure firstEachTurn <*> pure sourceKeyword <*> traverse (replacementFilter c) sourceFilter <*> drawRewriteChildren c rewrite)
   ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR whose atLeast rewrite) -> fmap ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR <$> replacementWhose c whose <*> pure atLeast <*> pure rewrite)
   ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction whose rewrite) ->
     fmap ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction <$> replacementWhose c whose <*> instructionRewriteChildren c rewrite)
@@ -3314,6 +3314,7 @@ modeSelectionChildren c selection = case selection of
   ModeSelection.ChooseInstead (ChooseInstead.MkChooseInstead condition ordinary instead) -> fmap ModeSelection.ChooseInstead (ChooseInstead.MkChooseInstead <$> modalInstead c condition <*> modeSelectionChildren c ordinary <*> modeSelectionChildren c instead)
   ModeSelection.ChooseUpTo quantity -> ModeSelection.ChooseUpTo <$> modalQuantity c quantity
   ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally <$> modeSelectionChildren c inner
+  ModeSelection.ChooseExactlyAtRandom _ -> pure selection
   ModeSelection.ChoosePawprintsWithRepeats _ -> pure selection
 
 -- | A mode's children. Slots a visitor renames together merge.

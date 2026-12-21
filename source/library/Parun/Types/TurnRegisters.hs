@@ -11,6 +11,7 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.Combat as Combat
+import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.EndTurnSignal as EndTurnSignal
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.FreeCast as FreeCast
@@ -103,6 +104,11 @@ data TurnRegisters = MkTurnRegisters
     -- cleared at turn handoff. Written by Parun.Engine.Event.Create.createTokens as its
     -- CR 608.2f action ends, read by Parun.Types.TokenPattern.firstEachTurn.
     wouldCreateTokens :: Set.Set PlayerId.PlayerId,
+    -- | CR 121.2 / 614.1a: the players who would have drawn a card this turn,
+    -- each with which draws it was, whether or not any was drawn; cleared at turn
+    -- handoff. Written by Parun.Engine.Event.Core.drawSeries once each draw is
+    -- done, read by Parun.Types.DrawR.firstEachTurn.
+    wouldDraw :: Set.Set (PlayerId.PlayerId, DrawKind.DrawKind),
     -- | CR 602.5b: which abilities of which objects have been activated this
     -- turn, read by ActivationRestriction.TimesEachTurn alone; cleared at turn
     -- handoff, which is the whole of "each turn". Keyed by the SOURCE object and

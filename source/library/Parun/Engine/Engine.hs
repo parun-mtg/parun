@@ -1266,11 +1266,24 @@ placeBorne srcId pending = do
              in if Set.member key rejected
                   then pure Nothing
                   else askModes (Set.insert key rejected)
+      -- CR 700.2b: "choose one at random" -- one of the selections the
+      -- controller could have announced, each equally likely, drawn by its
+      -- position before the targets are announced (CR 603.3d; Summon: Magus
+      -- Sisters's ruling). Still the controller choosing modes (its ruling, "you
+      -- choose a mode at random"), so the dilemma below is faced (CR 700.17).
+      drawModes offered =
+        fmap
+          (>>= \n -> Seq.lookup (Natural.toIntSaturating n - 1) (Seq.fromList offered))
+          (Game.drawAmong (Prompt.RandomNumber 1 . maximum) [1 .. Natural.length offered])
   answeredModes <- case announceable of
     _ | not (Modal.selectionPossible legal selection) -> pure Nothing
     Just [] -> pure Nothing
     Just [only] -> pure (Just only)
-    _ -> maybe (askModes Set.empty) (pure . Just) (Modal.forcedSelection legal selection)
+    _ -> case Modal.forcedSelection legal selection of
+      Just forced -> pure (Just forced)
+      Nothing
+        | Modal.drawsModes selection -> drawModes (Maybe.fromMaybe (Modal.selections legal selection) announceable)
+        | otherwise -> askModes Set.empty
   case answeredModes of
     -- CR 603.3c: no selection satisfies the instruction, or none was made.
     Nothing -> State.modify' (Game.cease abilId)
@@ -2676,6 +2689,7 @@ closeTurn gs =
                 TurnRegisters.couldAttackThisTurn = Set.empty,
                 -- CR 614.1a's "the first time ... each turn", for every player.
                 TurnRegisters.wouldCreateTokens = Set.empty,
+                TurnRegisters.wouldDraw = Set.empty,
                 -- CR 602.5b's "Activate only once each turn", cleared for every
                 -- object rather than the active player's: the rider is about the
                 -- object, and a permanent whose controller is not the active player

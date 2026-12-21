@@ -944,7 +944,7 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
         face = maybe printedFace (\y -> chosenBy y printedFace) (Game.lookupObject oid gs >>= Map.lookup Binding.modeChooser . Binding.playerSlots . Object.bindings)
         -- CR 601.2c's alternative targets: the slots the cost being priced
         -- chooses. Once CR 601.2a's move is made, the board carries every
-        -- announcement the price includes (stampCastUsing, stampPaidCosts), so
+        -- announcement the price includes (stampCastUsing, Cost.stampPaidCosts), so
         -- they are read off it as castProposed's own CR 601.2c step reads them.
         -- Before it, proposedFor has stamped only the candidate, and the optional
         -- costs are unannounced, so each paidReadings reading is a way the cast
@@ -1270,7 +1270,7 @@ announceOptionalCosts held modes pid sid candidates offers gs =
       -- One more declaration, for the instance asked about or, for a cost
       -- asked once, the next of the object's own.
       declared keyword which paid = Map.insertWith Map.union keyword (Map.singleton (Maybe.fromMaybe (KeywordInstance.Own (Natural.length (Map.findWithDefault Map.empty keyword paid) + 1)) which) 1) paid
-      payable keyword which paid cost = any (\(castFor, (extra, narrowing, spending, candidate)) -> let board = stampPaidCosts (declared keyword which paid) sid (proposedUnder held pid sid castFor gs) in payableCost (const id) (Just modes) extra spending narrowing (proposalReads pid sid board) pid sid board (Cost.plus (withOptionalPayments paid candidate) cost)) candidates
+      payable keyword which paid cost = any (\(castFor, (extra, narrowing, spending, candidate)) -> let board = Cost.stampPaidCosts (declared keyword which paid) sid (proposedUnder held pid sid castFor gs) in payableCost (const id) (Just modes) extra spending narrowing (proposalReads pid sid board) pid sid board (Cost.plus (withOptionalPayments paid candidate) cost)) candidates
       choose keyword which limit = Game.choose (Prompt.ChooseKicker (Decide.deciderFor pid gs) pid sid (OptionalCostSource.OfKeyword keyword) which limit)
       -- An instance asked nothing, its cost unpayable, still holds its place.
       answer keyword which limit cost paid = if payable keyword (Just which) paid cost then choose keyword (Just which) limit else pure (KickerDecision.Pays 0)
@@ -1300,18 +1300,6 @@ announceOptionalCosts held modes pid sid candidates offers gs =
         _ -> pure announced
    in fmap (Map.filter (any (> 0))) <$> Monad.foldM ask (Just Map.empty) offers
 
--- The optional-cost declarations castability is asked under, paidReadings'
--- shape for the mana total: none, or one of the spell's optional additional
--- costs (CR 118.8b) declared once.
---
--- Unprinted: a reduction read off two optional costs declared together, or one
--- declared more than once, would need those combinations here too.
---
--- `spell` is Cost.asSpellProjected's answer on the board asked.
-gateDeclarations :: PC.ProjectedCharacteristics -> [Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural)]
-gateDeclarations spell =
-  Map.empty : fmap (\keyword -> Map.singleton keyword (Map.singleton (KeywordInstance.Own 1) 1)) (Keyword.optionalCosts (Map.keysSet (PC.keywords spell)))
-
 -- CR 601.2b/601.2f: `payable` on `board` and `cost` under SOME optional
 -- additional cost's declaration (gateDeclarations), priced on the board it
 -- stamps, so a reduction "if it's bargained" lowers the total a cast is gated
@@ -1320,31 +1308,16 @@ gateDeclarations spell =
 -- `boardReads` is proposalReads of `board`, and `payable` is handed proposalReads
 -- of the board it is asked on: `boardReads` where no declaration stamps anything
 -- new, so the readers on that board share one gather (#9713, #10847).
-payableDeclaring :: (ProposalReads -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool) -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableDeclaring payable boardReads@(MkProposalReads _ spell _) pid oid board cost =
+--
+-- `admits` is asked of each stamped board: CR 601.2e takes back a declaration
+-- it refuses, so none is priced.
+payableDeclaring :: (GameState.GameState -> Bool) -> (ProposalReads -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool) -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+payableDeclaring admits payable boardReads@(MkProposalReads _ spell _) pid oid board cost =
   let unpaid = maybe False (Map.null . Object.paidCosts) (Game.lookupObject oid board)
       declaring paid =
-        let stamped = stampPaidCosts paid oid board
+        let stamped = Cost.stampPaidCosts paid oid board
          in payable (if Map.null paid && unpaid then boardReads else proposalReads pid oid stamped) stamped (withOptionalPayments paid cost)
-   in any declaring (gateDeclarations spell)
-
--- CR 601.2b's record, written onto the spell's own stack incarnation -- CR
--- 702.33d's "that spell has been kicked" among it. Read back by Quantity.TimesPaid
--- through the CR 613 projection, which is how the card's own CR 702.33e ability
--- and CR 702.157a's trigger see it.
---
--- A write of a field no layer computes, and one direction only: rule 702.33d gives
--- no way to unkick a spell, and CR 400.7 ends the designation with the incarnation
--- (Object.newIncarnation), so nothing has to clear it.
---
--- Filed under Keyword.paymentKey, so a later CR 612 text change of the keyword's
--- word does not lose the payment.
-stampPaidCosts :: Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-stampPaidCosts paid sid gs =
-  gs
-    { GameState.objects =
-        Map.adjust (\o -> o {Object.paidCosts = Map.mapKeysWith Map.union Keyword.paymentKey paid}) sid (GameState.objects gs)
-    }
+   in any declaring (filter (\paid -> admits (Cost.stampPaidCosts paid oid board)) (Cost.gateDeclarations (Map.keysSet (PC.keywords spell))))
 
 -- CR 702.47c: the printings whose rules text the spell gains, in the order CR
 -- 702.47b's announcement gave them.
@@ -1377,7 +1350,7 @@ spliceOffer pid sid pools gs cid = do
 -- is the one place rule 702.27a's rewrite is minted as a replacement row over CR
 -- 608.2n's move (Parun.Engine.Replacement.installBuybackReturn).
 --
--- stampPaidCosts' shape above in every respect: an idempotent write of a field no
+-- Cost.stampPaidCosts' shape above in every respect: an idempotent write of a field no
 -- layer computes, one direction only, rule 702.27a giving no way to unpay the
 -- cost and CR 400.7 ending the record with the incarnation.
 stampBoughtBack :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
@@ -1405,7 +1378,7 @@ stampPrototyped sid gs =
 
 -- CR 601.2b: record on the spell the keyword that offered the candidate the
 -- announcement settled on (`castFor`), read back by Quantity.CastUsing.
--- stampPaidCosts' shape: an idempotent write of a field no layer computes, which a
+-- Cost.stampPaidCosts' shape: an idempotent write of a field no layer computes, which a
 -- rejected proposal takes back with the spell.
 stampCastUsing :: Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 stampCastUsing castFor sid gs =
@@ -1451,7 +1424,7 @@ castGrantsOf held castFor sid spent gs = Maybe.maybeToList (grantedCastKeyword c
 -- The first half is Keyword.permissionsFor's, over the card types the projection
 -- gives the object -- rule 400.7g is about an ability "that allows it to be
 -- cast", so an alternative cost that states no permission (evoke, dash) carries
--- nothing. A REGRESSION FENCE and not a proved behaviour: dropping it leaves the
+-- nothing HERE; Event.castForGrant stores its battlefield half (CR 611.3d). A REGRESSION FENCE and not a proved behaviour: dropping it leaves the
 -- whole suite green (2026-09-16), no card in data/cards/ reading the keywords of
 -- a spell cast for an alternative cost that grants no permission.
 --
@@ -1734,14 +1707,20 @@ candidateFillable seed pid oid name proposed candidate =
 -- castable only at an X where both hold: of the cost's own values (`costXs`,
 -- gateXs) and the bound's (Activatable.boundXs), the ones its targets fill at.
 -- `costXs` unchanged otherwise. The cast scenarios "Stir the Grave is not
--- offered where no X pays the cost and names a target" prove it.
+-- offered where no X pays the cost and names a target" prove it. The bound's
+-- are asked only of an X the caster announces: CR 107.3b's fixed 0 and CR
+-- 107.3c's defined X are `costXs` already, and the scenarios
+-- stir-the-grave-is-*-free-under-omniscience-* prove the first.
 fillableXs :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> CandidateCost.CandidateCost -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]
 fillableXs pid oid name proposed candidate cost costXs = case proposedFace oid name proposed of
   Just face
     | Activatable.boundReadsX (Face.spell face) ->
         let board = proposedFor pid oid (CandidateCost.keyword candidate) proposed
             fillsAt x = candidateFillable (Map.singleton Binding.variableX (Binding.toAmount x)) pid oid name proposed candidate
-         in filter fillsAt (Activatable.boundXs (Cost.maximumX pid oid face board) (leastX (Just face) cost) (Face.spell face) board costXs)
+            askedXs = case candidateChoice pid oid board candidate {CandidateCost.cost = cost} of
+              VariableChoice.Announced -> Activatable.boundXs (Cost.maximumX pid oid face board) (leastX (Just face) cost) (Face.spell face) board costXs
+              _ -> costXs
+         in filter fillsAt askedXs
   _ -> costXs
 
 -- CR 601.3e / 719.3a: CR 601.3's zone permission asked of ONE candidate, on the
@@ -2613,8 +2592,17 @@ castableUnderHeld shared given pid oid name facing gs =
                 filter (\x -> x >= least && all (x <=) ceiling_) (Maybe.mapMaybe Integer.toNatural (PlayerEffect.reachableXs (CastFromZone.matching grant) (PlayerEffect.variablesIn oid board) base))
               _ -> []
          in filter (\x -> wayAdmits (Just x) pid oid proposed laid way) (fillableXs pid oid name proposed candidate cost (Set.toAscList (Set.fromList (costXs <> sampled))))
+      -- CR 601.2e / 601.3c: a candidate whose own window holds only under a
+      -- declaration (Quantum Reduction's teamwork) is gated on that
+      -- declaration, unless another window is open to it. The scenarios
+      -- quantum-reduction-* prove it.
+      cardWindow = let MkProposalReads here _ effects = shares in timingOk effects here pid oid name proposed
+      windowOpen candidate board =
+        maybe True (\condition -> maybe False (\face -> Cost.flashConditionHolds pid oid face board condition) (proposedFace oid name proposed)) (CandidateCost.windowIf candidate)
+          || cardWindow
       payableUnder (board, boardReads) candidate way extra less wayGives cost =
         payableDeclaring
+          (windowOpen candidate)
           (payable (CandidateCost.keyword candidate) (admittedXs candidate way) (CandidateCost.reductions candidate <> less) (manaCostSpending pid oid (proposedFace oid name proposed) candidate {CandidateCost.cost = cost} proposed (spendingWith wayGives pid oid proposed)) (candidateNarrowing oid proposed candidate))
           boardReads
           pid
@@ -3183,6 +3171,7 @@ castableWhenOffered spending pid oid name candidates proposed =
             && candidateFillable Map.empty pid oid name proposed candidate
             && let board = proposedFor pid oid (CandidateCost.keyword candidate) proposed
                 in payableDeclaring
+                     (const True)
                      (\boardReads -> payableCost (fillableXs pid oid name proposed candidate) Nothing (CandidateCost.reductions candidate) (manaCostSpending pid oid (proposedFace oid name proposed) candidate proposed (spendingWith spending pid oid proposed)) (candidateNarrowing oid proposed candidate) boardReads pid oid)
                      (proposalReads pid oid board)
                      pid
@@ -4324,7 +4313,7 @@ isCastAnnouncementCondition condition = case condition of
 -- 601.2c's step -- the same question Resolve.gateHolds asks a clause when it is
 -- REACHED, narrowed to what is answerable this early and to what rule 702.33g's
 -- family actually covers (isCastAnnouncementCondition above). The additional and
--- alternative cost announcements (stampPaidCosts, stampCastUsing) are settled above
+-- alternative cost announcements (Cost.stampPaidCosts, stampCastUsing) are settled above
 -- this step, so a Quantity.TimesPaid or Quantity.CastUsing condition reads the
 -- real decision. Anything else -- a board read, a resolution-time random result,
 -- CR 601.2b's own X (announced only AFTER this step) -- is treated as APPLYING,
@@ -4376,7 +4365,7 @@ fileCastBoard sid gs =
 --     own clauseAppliesAt (the live, post-announcement read) judges the slots
 --     once the choice is in.
 --   * Quantity.CastUsing reads 1 exactly when its designator names
---     `castFor` -- by family, or the one instance (Keyword.designates) --
+--     `castFor` -- by family, or the one instance (Keyword.designatesCast) --
 --     Parun.Engine.Quantity's CastUsing arm's board read done here without a
 --     board. This is what SUBSUMES
 --     Keyword.castOverloaded's old special case below -- Cyclonic Rift's two
@@ -4404,7 +4393,7 @@ candidateQuantity :: Maybe Keyword.Type.Keyword -> Integer -> Quantity.Quantity 
 candidateQuantity castFor paid q = case q of
   Quantity.Literal n -> Just n
   Quantity.TimesPaid _ -> Just paid
-  Quantity.CastUsing designator -> Just (if any (Keyword.designates designator) castFor then 1 else 0)
+  Quantity.CastUsing designator -> Just (if any (Keyword.designatesCast designator) castFor then 1 else 0)
   _ -> Nothing
 
 -- The TimesPaid readings the pre-announcement gates union over: every optional
@@ -4819,7 +4808,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       let paid = Maybe.fromMaybe Map.empty announcedOptional
           -- The board each candidate's keyword and the declarations make, priced
           -- once for the buyback, splice and cost offers below, which all ask it.
-          pricedFor castFor = pricedBoard pid sid (stampPaidCosts paid sid (proposedUnder held pid sid castFor gs))
+          pricedFor castFor = pricedBoard pid sid (Cost.stampPaidCosts paid sid (proposedUnder held pid sid castFor gs))
           pricedBoards = Map.fromList (fmap (\castFor -> (castFor, pricedFor castFor)) (ListUtils.nubOrd (fmap CandidateCost.keyword candidateCosts)))
           pricedUnder castFor = Maybe.fromMaybe (pricedFor castFor) (Map.lookup castFor pricedBoards)
           kickerWithdrawn = Maybe.isNothing announcedOptional
@@ -4855,7 +4844,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- is what designates it, so the stamp lands here and not at CR 601.2h's
       -- payment. A cast that fails after this point rewinds to `before`, which
       -- takes the stamp with it along with the spell.
-      Monad.unless (Map.null paid) (State.modify' (stampPaidCosts paid sid))
+      Monad.unless (Map.null paid) (State.modify' (Cost.stampPaidCosts paid sid))
       -- CR 702.27a: buyback, asked after the kicker and before the cost, the
       -- variable and the targets -- CR 601.2b's place for an additional cost's
       -- announcement, kicker's reason exactly, rule 702.27a bundling nothing else
@@ -4938,7 +4927,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           -- pyrrhic-strike-chooses-both-modes-when-its-blight-was-paid is the
           -- proof.
           settledFor candidate =
-            let proposed = stampPaidCosts paid sid (proposedUnder held pid sid (CandidateCost.keyword candidate) gs)
+            let proposed = Cost.stampPaidCosts paid sid (proposedUnder held pid sid (CandidateCost.keyword candidate) gs)
                 sourced = Projection.sourceContext proposed (Just pid) sid
                 context = sourced {Filter.boundAmounts = Map.union (Filter.boundAmounts sourced) (Map.fromSet (const 0) (Cost.announcedRecords (CandidateCost.cost candidate)))}
                 counting = Integer.toNaturalSaturating . Maybe.fromMaybe 0 . Quantity.evaluate (Projection.fullView proposed) context proposed sid
@@ -5093,6 +5082,10 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- CR 400.7h / 613.1f: and so do the keywords the card's own exile
               -- permission gives the spell, where the cast is made under it.
               State.modify' (stampCastGrants (castGrantsOf (if not ownPermission && Maybe.isNothing permissionUsed then held else []) castFor sid (spent castFor) gsChosen) sid)
+              -- CR 611.3d: and the ability it is cast for, where a static
+              -- ability grants it. Read here, since a cost of this cast may take
+              -- the granter away, and stored with the permission's rider below.
+              let castForGranted = Event.castForGrant castFor sid gsChosen
               Monad.unless (not ownPermission && Maybe.isNothing permissionUsed) (State.modify' (stampCastCostChanges [] sid))
               -- CR 601.2b / 719.3b: the spell's colors once the announcement
               -- above has fixed its characteristics (the prototype stamp), ahead
@@ -5232,14 +5225,20 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- one predicate over one cost instead of two spellings of when the
               -- gate applies.
               let announcedAtX = maybe chargedCost (\x -> Cost.substituteX x chargedCost) mAmount
-                  -- CR 107.3b: the X CR 601.2c's record stamps on the spell, which
-                  -- is 0 where the face's mana cost has an {X} and the chosen cost
-                  -- left none to announce, so a Filter measuring against X at
-                  -- resolution (Operand.AmountInSlot) reads a number. The scenario
-                  -- mind-into-matter-cast-free-* proves it.
+                  -- CR 107.3b: the X bound on the spell from here on, which is 0
+                  -- where the face's mana cost has an {X} and the chosen cost left
+                  -- none to announce, so its flash window, its targets' bound and
+                  -- a Filter measuring against X at resolution
+                  -- (Operand.AmountInSlot) all read a number. The scenarios
+                  -- silver-scrutiny-is-cast-free-*, stir-the-grave-cast-free-* and
+                  -- mind-into-matter-cast-free-* prove each.
+                  -- aimedSets' read below is a fence: it only picks the mana routes
+                  -- offered, and no test pays a hybrid or Phyrexian cost lacking {X}
+                  -- for a face with one.
                   boundX = case mAmount of
                     Nothing | Cost.hasVariable (Cost.Type.MkCost (Face.manaCost face) []) -> Just 0
                     _ -> mAmount
+                  announcedX = Binding.fromChoices Map.empty boundX Seq.empty
                   -- CR 601.2e / 202.3e: the spell's mana value with X announced,
                   -- read off the stack incarnation as CR 601.2c's record will
                   -- stamp it. PlayerEffect.choiceCouldEscape let the cast
@@ -5251,18 +5250,20 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- The payability gate and the announcement below read the same
                   -- board, so a cost modifier naming a mana value sees the X the
                   -- CR 601.2f total will.
-                  withX o = o {Object.bindings = Map.union (Binding.fromChoices Map.empty mAmount Seq.empty) (Object.bindings o)}
+                  withX o = o {Object.bindings = Map.union announcedX (Object.bindings o)}
                   announcedBoard = bestowedGs {GameState.objects = Map.adjust withX sid (GameState.objects bestowedGs)}
                   -- The board's reads, one gather each for every reader of
                   -- them below (#9713).
                   announcedReads@(MkProposalReads announcedHere announcedSpell _) = proposalReads pid sid announcedBoard
                   -- CR 601.3d: the chosen candidate's window re-asked of the
                   -- spell with X announced, on the board Cost.withFlashPermission
-                  -- asked it of as the cast began, the card now on the stack.
+                  -- asked it of as the cast began, the card now on the stack
+                  -- and its optional costs declared (CR 601.2b).
                   lapsed = maybe False (not . ActivationRestriction.onlyIfHolds pid sid announcedBoard) (CandidateCost.windowIf chosenCandidate)
                   refused = case mAmount of
-                    Nothing -> False
-                    Just x -> maybe False (refusedAt chosenCandidate permissionUsed lapsed x) (Filter.manaValue (Projection.viewOfObject sid announcedBoard))
+                    Nothing -> lapsed && refusedWith 0
+                    Just x -> refusedWith x
+                  refusedWith x = maybe False (refusedAt chosenCandidate permissionUsed lapsed x) (Filter.manaValue (Projection.viewOfObject sid announcedBoard))
               if xWithdrawn || unchosen || overCeiling || underFloor || refused || not (payableCost (const id) (Just chosenModes) chosenReductions chosenSpending chosenNarrowing announcedReads pid sid announcedBoard announcedAtX)
                 then reject
                 else do
@@ -5300,7 +5301,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- route the payer is entitled to. Parun.ManaSymbolSpec's "CR
                   -- 601.2f Dismember under Hinata offers both mana routes" proves
                   -- it.
-                  let aimedSets = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) False (Binding.fromChoices Map.empty mAmount Seq.empty) sid slots announcedBoard
+                  let aimedSets = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) False announcedX sid slots announcedBoard
                       gatheredFor targets = CostAdjustments.Engine.plusReductions chosenReductions (Cost.spellAdjustments announcedSpell (Cost.announcedRecords announcedAtX) targets pid sid announcedBoard)
                       gathered = gatheredFor Map.empty
                       -- Merged by value: aimings counting alike total alike. The
@@ -5364,7 +5365,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- would reverse a casting rule 601.2c allows. Parun.TargetSpec's
                   -- "CR 601.2c the joint check re-derives a jointly judged slot
                   -- against the announced X" is what proves the two agree.
-                  let seed = Map.union paidOptional (Binding.fromChoices Map.empty mAmount Seq.empty)
+                  let seed = Map.union paidOptional announcedX
                       sets = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) False seed sid slots bestowedGs
                   (chosen, drawn, seats) <- Target.chooseTargets Nothing pid sid sid seed (Maybe.fromMaybe 0 mAmount) slots sets
                   if not (Target.selectionLegal StackObjectKind.Spell Nothing requirements (Just pid) seed sid (Maybe.fromMaybe 0 mAmount) slots sets chosen bestowedGs)
@@ -5612,7 +5613,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- effect that modifies the spell as it is cast, so it
                               -- is stored before the event below snapshots the spell.
                               -- Nothing past the convoke record rejects.
-                              State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.continuousEffects = ridersUsed <> StoredEffects.continuousEffects (GameState.stored g)}})
+                              State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.continuousEffects = castForGranted <> ridersUsed <> StoredEffects.continuousEffects (GameState.stored g)}})
                               -- CR 614.1d: so is its entry rider, as a row naming the
                               -- spell.
                               State.modify' (installPermissionEntry pid permissionUsed sid)

@@ -8,6 +8,7 @@ import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -125,7 +126,7 @@ recurring =
       deals kind recipients = TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self kind (Set.fromList (fmap (DamageRecipient.Player . PlayerRef.Relative) recipients)) 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
       combat = Just DamageKind.Combat
       life direction = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing)
-      permanent slot verb make match = about [slot] $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included, whole]) (" " <> verb))
+      permanent slot verb make match = Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c)}) . about [slot] $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included, whole]) (" " <> verb))
       another = Noun.filtered (Grammar.before (Reference.self <> " or another ") (Noun.phrase Noun.Permanent Oracle.Filter.Singular))
       -- "~ or another Ally you control", said of an Ally, is any of them.
       whole = Grammar.admitting (\s f -> all (among (Scope.kinds s)) (Noun.conjuncts f)) another
@@ -177,6 +178,15 @@ recurring =
             (\c -> case c of TriggerCondition.Attacks (AttackTrigger.Attacker t) -> Just (AttackerTrigger.creature t); _ -> Nothing),
           Grammar.before "you cast " cast
         ]
+
+-- | What one of a filter's permanents may be called: "Hero", "land".
+nounsOf :: Noun.Conjunct -> [Text.Text]
+nounsOf =
+  let noun f = case f of
+        Filter.HasSubtype s -> [Subtype.subtypeWord s]
+        Filter.HasCardType t -> [Oracle.Filter.cardType Oracle.Filter.Singular t]
+        _ -> []
+   in concatMap noun . Noun.conjuncts
 
 -- | Whether a filter asks for a creature, which is what "dies" says (CR 700.4).
 aboutCreatures :: Noun.Conjunct -> Bool

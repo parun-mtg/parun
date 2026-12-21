@@ -2018,6 +2018,7 @@ selectionReadsX selection = case selection of
   ModeSelection.ChooseInstead ci -> selectionReadsX (ChooseInstead.ordinary ci) || selectionReadsX (ChooseInstead.instead ci)
   ModeSelection.ChooseUpTo quantity -> Set.member Binding.variableX (QuantitySlot.slots quantity)
   ModeSelection.ChooseOptionally inner -> selectionReadsX inner
+  ModeSelection.ChooseExactlyAtRandom _ -> False
   ModeSelection.ChoosePawprintsWithRepeats _ -> False
 
 -- CR 601.2c with CR 601.2b: does this slot's COUNT read the announced X?
@@ -2098,7 +2099,7 @@ replacementRewriteEffects replacement = case replacement of
   ReplacementEffect.LifeLossR {} -> []
   ReplacementEffect.LifeGainR {} -> []
   ReplacementEffect.CounterLossR {} -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
   ReplacementEffect.DrawR {} -> []
   ReplacementEffect.DrawCountR {} -> []
   ReplacementEffect.InstructionR {} -> []
@@ -4736,6 +4737,12 @@ triggerConditionFilters triggerCondition =
                       AttackCompany.WithAnother f <- [company]
                       pure f
               )
+              <> foldMap
+                (frame Unframed . conditionFilters)
+                ( do
+                    AttackerTarget.PlayerWho condition <- [target]
+                    pure condition
+                )
               <> foldMap (frame Unframed . conditionFilters) while_
           AttackTrigger.Attacked t ->
             unframed

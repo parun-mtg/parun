@@ -113,7 +113,7 @@ data Mood
 -- | One instruction or more said in one breath.
 instruction :: Mood -> Grammar [Effect]
 instruction mood =
-  let commands = [only (Grammar.choice [move, status, counters, stack]), mana]
+  let commands = [only (Grammar.choice [move, status, stack]), counters, mana]
       statements = [only (damage mood), change mood, players mood]
    in Grammar.choice $ case mood of
         Stated -> only prohibited : statements <> commands
@@ -267,8 +267,14 @@ regenerated e = case e of
   _ -> Nothing
 
 -- | "Put two +1/+1 counters on target creature" (CR 122).
-counters :: Grammar Effect
+counters :: Grammar [Effect]
 counters =
+  let pair = Grammar.partial (\(a, b) -> Just [a, b]) (\es -> case es of [a, b] -> Just (a, b); _ -> Nothing)
+   in Grammar.before "put " (Grammar.choice [only placed, pair (Grammar.both placed (Grammar.before " and " placed))])
+
+-- | "A +1/+1 counter on it".
+placed :: Grammar Effect
+placed =
   let kinded kind =
         let counterWord = concatMap Text.unpack (take 1 (Cost.counterWord (const []) kind))
          in Grammar.embed
@@ -286,7 +292,7 @@ counters =
               )
               (\e -> case e of Effect.PutCounters p -> Just (PutCounters.quantity p, PutCounters.ref p); _ -> Nothing)
               ( Grammar.both
-                  (Grammar.before "put " (Grammar.after (Number.counted (counterWord <> " counter") (counterWord <> " counters")) " on "))
+                  (Grammar.after (Number.counted (counterWord <> " counter") (counterWord <> " counters")) " on ")
                   Reference.bearer
               )
    in Grammar.choice (fmap kinded Syntax.Cost.counterKinds)
@@ -306,7 +312,7 @@ prohibited =
     (\r -> Effect.Prohibit Prohibit.MkProhibit {Prohibit.what = Prohibition.Block, Prohibit.duration = Duration.UntilEndOfTurn, Prohibit.affected = RestrictedCreatures.Named r})
     (\e -> case e of Effect.Prohibit p | RestrictedCreatures.Named r <- Prohibit.affected p -> Just r; _ -> Nothing)
     ( Grammar.choice
-        [ Grammar.after (Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.pronoun "that creature", Reference.targetPermanent Oracle.Filter.Singular])) " can't block this turn",
+        [ Grammar.after (Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.that, Reference.targetPermanent Oracle.Filter.Singular])) " can't block this turn",
           Grammar.after (Reference.inSlot (Reference.targetPermanent Oracle.Filter.Plural)) " can't block this turn"
         ]
     )

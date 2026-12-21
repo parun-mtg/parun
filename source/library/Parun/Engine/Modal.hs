@@ -430,6 +430,7 @@ leastOf selection = case selection of
   ModeSelection.ChooseInstead ci -> min (leastOf (ChooseInstead.ordinary ci)) (leastOf (ChooseInstead.instead ci))
   ModeSelection.ChooseUpTo _ -> 0
   ModeSelection.ChooseOptionally _ -> 0
+  ModeSelection.ChooseExactlyAtRandom n -> n
   ModeSelection.ChoosePawprintsWithRepeats _ -> 0
 
 -- CR 700.2: the MOST modes a selection satisfying this instruction may name --
@@ -447,6 +448,7 @@ mostOf selection = case selection of
   ModeSelection.ChooseInstead ci -> max <$> mostOf (ChooseInstead.ordinary ci) <*> mostOf (ChooseInstead.instead ci)
   ModeSelection.ChooseUpTo _ -> Nothing
   ModeSelection.ChooseOptionally inner -> mostOf inner
+  ModeSelection.ChooseExactlyAtRandom n -> Just n
   ModeSelection.ChoosePawprintsWithRepeats cp -> Just (ChoosePawprints.most cp)
 
 -- CR 700.2d: does this instruction print "You may choose the same mode more than
@@ -463,6 +465,7 @@ allowsRepeatsIn selection = case selection of
   ModeSelection.ChooseInstead ci -> allowsRepeatsIn (ChooseInstead.ordinary ci) || allowsRepeatsIn (ChooseInstead.instead ci)
   ModeSelection.ChooseUpTo _ -> False
   ModeSelection.ChooseOptionally inner -> allowsRepeatsIn inner
+  ModeSelection.ChooseExactlyAtRandom _ -> False
   ModeSelection.ChoosePawprintsWithRepeats _ -> True
 
 -- Every size a selection satisfying the printed instruction may have, ascending.
@@ -492,13 +495,21 @@ settle holds counting selection = case selection of
   ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally (settle holds counting inner)
   _ -> selection
 
+-- CR 700.2b: does this settled instruction draw its modes at random rather than
+-- ask for them ("choose one at random")?
+drawsModes :: ModeSelection.ModeSelection -> Bool
+drawsModes selection = case selection of
+  ModeSelection.ChooseExactlyAtRandom _ -> True
+  _ -> False
+
 -- allowsRepeatsIn over the payload's own printed selection.
 allowsRepeats :: Modal.Modal card ability -> Bool
 allowsRepeats = allowsRepeatsIn . Modal.selection
 
 -- CR 700.2a/700.2b: the selection a player has NO choice about, if there is one
 -- -- the engine never makes a choice, and never asks a question with one answer.
--- Nothing when a real choice remains, in which case Prompt.ChooseModes is issued.
+-- Nothing when a real choice remains, in which case Prompt.ChooseModes is issued,
+-- or the modes are drawn (drawsModes).
 --
 -- Under CR 700.2d's default that is "as many legal modes as the selection demands
 -- or fewer": every legal mode must be taken. FEWER is included so the caller's

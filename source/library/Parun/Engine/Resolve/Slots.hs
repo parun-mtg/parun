@@ -1527,7 +1527,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Counter {} -> Map.empty
   Effect.PutCounters (PutCounters.MkPutCounters _ _ quantity _ _ _ _) -> quantitySlots quantity
   Effect.Divide divide -> quantitySlots (Divide.quantity divide)
-  -- CR 122.8 reads its tally off ONE object, so `from` is read singly, where the
+  -- CR 122.8 reads its tally off ONE object (or one event's, under
+  -- Binding.thoseKinds), so `from` is read singly, where the
   -- destination is an ObjectRef and may sweep.
   Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _) -> oneSlot from
   Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among _) -> case among of
@@ -1877,7 +1878,7 @@ replacementRowReads re = case re of
   ReplacementEffect.CounterLossR r -> ([CounterLossR.onWhat r], [])
   -- The cause's source Filter, plus what the REWRITE carries, which
   -- drawRewriteReads below reports.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
   -- A DrawCountR is one ControllerRelation, one threshold and one nullary rewrite.
   -- DrawR's answer, and for its reason.
   ReplacementEffect.DrawCountR {} -> ([], [])
@@ -2200,7 +2201,7 @@ replacementRowEffects re = case re of
   ReplacementEffect.LifeLossR _ -> []
   ReplacementEffect.LifeGainR _ -> []
   ReplacementEffect.CounterLossR _ -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
   ReplacementEffect.DrawR _ -> []
   ReplacementEffect.DrawCountR _ -> []
   ReplacementEffect.InstructionR _ -> []

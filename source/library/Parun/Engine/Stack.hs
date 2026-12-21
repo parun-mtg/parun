@@ -23,6 +23,7 @@ import qualified Parun.Engine.Event.Carry as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Entry as Event
+import qualified Parun.Engine.Event.Leave as Event
 import qualified Parun.Engine.Event.Merge as Event
 import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
@@ -55,7 +56,6 @@ import qualified Parun.Types.DiscardTrigger as DiscardTrigger
 import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EntryRiders as EntryRiders
-import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
@@ -72,7 +72,6 @@ import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
-import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Result as Result
@@ -672,40 +671,22 @@ resolveCardBacked runSubgame oid rest printingId = do
 -- CR 400.7b: "effects from static abilities that grant an ability to a permanent
 -- spell that functions on the battlefield continue to apply to the permanent
 -- that spell becomes". Each such grant another object's static ability is making
--- to the resolving spell is STORED against it, at that ability's timestamp (CR
--- 613.7a), for Event.carryOver to re-key across the move -- the road a
--- permission's rider already takes (Event.permissionRiders).
---
--- Expiry.Never is CR 611.3d's "if no duration is stated, it lasts until the
--- end of the game": the grant outlives its source leaving, and a static
--- ability states no duration of its own.
+-- to the resolving spell (Event.staticGrantsTo) is STORED against it, for
+-- Event.carryOver to re-key across the move -- the road a permission's rider
+-- already takes (Event.permissionRiders). A grant Event.castForGrant stored as
+-- the spell was cast is not stored again.
 --
 -- Only a grant `functionsOnBattlefield` passes is stored, which is the rule's
 -- "that functions on the battlefield": a prowl or a split second a spell was
 -- given stays behind. Parun.PlanechaseSpec's "CR 400.7b" group proves both
 -- halves.
---
--- A keyword granted at the spell's own mana cost is stored at the cost it had
--- HERE, the cost Object.castUsing recorded if it was paid: CR 702.152b's "that
--- blitz ability" is the instance paid for, so a permanent that becomes a copy
--- of something else keeps Henzie "Toolbox" Torre's blitz as paid. Parun.CastSpec's
--- "Henzie" group proves it with a Clone.
 carryGrants :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 carryGrants oid gs =
   let subtypes = Projection.subtypesOf oid gs
-      priced modification = case modification of
-        Modification.GainKeywordAtManaCost keyword -> Modification.GainKeyword (Keyword.withCost keyword (Cost.MkCost (PC.manaCost (Projection.project oid gs)) []))
-        _ -> modification
-      row (src, ts, modification) =
-        ContinuousEffect.MkContinuousEffect
-          { ContinuousEffect.source = src,
-            ContinuousEffect.timestamp = ts,
-            ContinuousEffect.expiry = Expiry.Type.Never,
-            ContinuousEffect.modification = priced modification,
-            ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
-          }
-      rows = fmap row (filter (\(_, _, modification) -> functionsOnBattlefield subtypes modification) (Projection.staticPartsOn oid gs))
-   in if null rows then gs else gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = StoredEffects.continuousEffects (GameState.stored gs) <> rows}}
+      stored = StoredEffects.continuousEffects (GameState.stored gs)
+      isNew row = functionsOnBattlefield subtypes (ContinuousEffect.modification row) && notElem row stored
+      rows = filter isNew (Event.staticGrantsTo oid gs)
+   in if null rows then gs else gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = stored <> rows}}
 
 -- CR 400.7d / 702.174a: the gift payments and promises a permanent carried from
 -- the spell it was, kept for the instances it has as it enters: its own, and the
@@ -804,16 +785,21 @@ functionsOnBattlefield subtypes modification = case modification of
 -- data/cards/ being an Aura or entering elsewhere.
 --
 -- ONLY WHILE THE SPELL STILL HAS THE KEYWORD IT WAS CAST FOR, read off its
--- projection on the pre-move board: the delayed ability is that keyword's own
--- static ability's, so a copy of a spell whose blitz an effect granted the
--- original (CR 707.2) and a spell that lost its granted blitz before resolving
--- arm nothing. data/scenarios/planechase/cr-707-10-a-double-major-copy-of-a-caldaia-blitzed-giant-gets-neither-haste-nor-sacrifice.json
--- proves it.
+-- projection on the pre-move board: CR 608.3g creates the delayed ability from
+-- a static ability the RESOLVING object has. So a copy of a spell whose blitz an
+-- effect granted the original (CR 707.2) arms nothing, and neither does a spell
+-- whose granter has left (CR 611.3a-b): CR 611.3d keeps only an ability that
+-- "functions only on the battlefield", which is blitz's haste and draw and not
+-- its sacrifice (CR 702.152a), so the row it stores is read past
+-- (Event.withoutCastForGrant). The scenarios
+-- cr-707-10-a-double-major-copy-of-a-caldaia-blitzed-giant-gets-neither-haste-nor-sacrifice
+-- and cr-611-3d-a-hill-giant-blitzed-under-henzie-has-haste-and-draws-after-henzie-dies
+-- prove them.
 armBecame :: ObjectId.ObjectId -> Object.Object -> GameState.GameState -> Seq.Seq ObjectId.ObjectId -> Game.Type.Game ()
 armBecame oid obj gs1 arrivals = do
   gs <- State.get
   let permanents = filter (\arrival -> fmap Object.zone (Game.lookupObject arrival gs) == Just Zone.Battlefield) (Foldable.toList arrivals)
-      stillHas keyword = Map.member keyword (Projection.keywordsOf oid gs1)
+      stillHas keyword = Map.member keyword (Projection.keywordsOf oid (Event.withoutCastForGrant (Object.castUsing obj) oid gs1))
       ability = Keyword.resolutionDelayedAbility (Monad.mfilter stillHas (Object.castUsing obj)) >>= Keyword.mintedDelayedAbility
       arm delayed permanent g = Event.armDelayed DelayedKind.Ordinary delayed (Projection.delayedSnapshotOf oid gs1) oid (Game.acquisitionOf oid g) Nothing (Resolve.spellController obj oid gs1) (Map.singleton Keyword.becameSlot (Binding.toObject permanent)) (Just TurnWindow.AnyTurn) Nothing g
       -- CR 603.7g: a delayed ability the cast itself created

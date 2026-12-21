@@ -465,10 +465,11 @@ preventedDamageSource :: SlotName.SlotName
 preventedDamageSource = SlotName.MkSlotName (Text.pack "thatDamageSource")
 
 -- CR 122.6 / 603.2: the reserved slot under which a counter trigger's event
--- binds the kinds of counter it moved (Binding.kinds), each kind once, a
--- batch's the union of its members' (Parun.Engine.Event.Binding.batchBindings).
--- Aragorn, Company Leader's "those kinds of counters" reads it through
--- Parun.Types.CounterKindsFrom.KindsBound.
+-- binds the kinds of counter it moved and how many of each (Binding.kinds), a
+-- batch's the sum of its members' (Parun.Engine.Event.Binding.batchBindings).
+-- Aragorn, Company Leader's "those kinds of counters" reads the kinds through
+-- Parun.Types.CounterKindsFrom.KindsBound; Captain Marvel, Apex Avenger's "the
+-- same number and kind of counters" the tally through Effect.PutCountersFrom.
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as eventAmount.
@@ -2065,13 +2066,14 @@ setPaidMana spent
 setEventAmount :: Natural.Natural -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setEventAmount n = Map.insert eventAmount (toAmount n)
 
--- Bind the kinds of counter an event moved under the reserved thoseKinds slot.
-setThoseKinds :: Set.Set (CounterKind.CounterKind Keyword.Keyword) -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+-- Bind the kinds of counter an event moved, and how many of each, under the
+-- reserved thoseKinds slot.
+setThoseKinds :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setThoseKinds ks = Map.insert thoseKinds Binding.empty {Binding.kinds = Just ks}
 
--- The kinds of counter bound under `slot`, empty where none are.
-kindsOf :: SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Set.Set (CounterKind.CounterKind Keyword.Keyword)
-kindsOf slot = Maybe.fromMaybe Set.empty . (Binding.kinds <=< Map.lookup slot)
+-- The tally of counters bound under `slot`, Nothing where the slot binds none.
+kindsOf :: SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Maybe (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)
+kindsOf slot = Binding.kinds <=< Map.lookup slot
 
 -- The modes chosen for a spell, read from its binding environment. Empty when
 -- absent (defensive; cast always stamps it, forced or prompted).

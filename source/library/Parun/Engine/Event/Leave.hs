@@ -15,6 +15,7 @@ import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Event.Copy as Copy
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Vanguard as Vanguard
@@ -22,12 +23,17 @@ import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
+import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -155,6 +161,73 @@ permissionRiders src gs played =
                 ContinuousEffect.modification = modification,
                 ContinuousEffect.affected = Affected.TheseObjects (Set.singleton played)
               }
+
+-- CR 400.7b: what other objects' static abilities are granting `spell` right
+-- now, one stored row per part (Projection.staticPartsOn), each at the granting
+-- ability's timestamp (CR 613.7a). Expiry.Never is CR 611.3d's "if no duration
+-- is stated, it lasts until the end of the game".
+--
+-- A keyword granted at the spell's own mana cost is priced at the cost it has
+-- HERE, the cost Object.castUsing records if it is paid: CR 702.152b's "that
+-- blitz ability" is the instance paid for, so a permanent that becomes a copy
+-- of something else keeps Henzie "Toolbox" Torre's blitz as paid. Parun.CastSpec's
+-- "Henzie" group proves it with a Clone.
+staticGrantsTo :: ObjectId.ObjectId -> GameState.GameState -> [ContinuousEffect.ContinuousEffect Card.Type.Card]
+staticGrantsTo spell gs =
+  let priced modification = case modification of
+        Modification.GainKeywordAtManaCost keyword -> Modification.GainKeyword (Keyword.withCost keyword (Cost.MkCost (PC.manaCost (Projection.project spell gs)) []))
+        _ -> modification
+      row (src, ts, modification) =
+        ContinuousEffect.MkContinuousEffect
+          { ContinuousEffect.source = src,
+            ContinuousEffect.timestamp = ts,
+            ContinuousEffect.expiry = Expiry.Type.Never,
+            ContinuousEffect.modification = priced modification,
+            ContinuousEffect.affected = Affected.TheseObjects (Set.singleton spell)
+          }
+   in fmap row (Projection.staticPartsOn spell gs)
+
+-- CR 611.3d: the row for the keyword `castFor` that `spell` is being cast for,
+-- where a static ability grants it and part of it functions on the battlefield:
+-- that part lasts past the granter, so it is stored as the spell is cast.
+-- Ashling, the Limitless's ruling (2025-11-17) states it for evoke. One row,
+-- one alternative cost being paid (CR 601.2b). An additional cost allows no
+-- cast, so its keyword is not stored
+-- (docs/decisions/whether-a-granted-offspring-outlives-its-granter.md).
+--
+-- While the granter stays, the spell has the keyword from this row and from the
+-- live ability both; nothing on the stack reads the second, and
+-- Parun.Engine.Stack.carryGrants stores no second row for the permanent.
+-- Parun.Engine.Stack.armBecame, asking what the spell itself still has, reads
+-- past this row (withoutCastForGrant).
+castForGrant :: Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> [ContinuousEffect.ContinuousEffect Card.Type.Card]
+castForGrant castFor spell gs = case castFor of
+  Just keyword
+    | Keyword.functionsOnBattlefield keyword ->
+        take 1 (filter ((== Modification.GainKeyword keyword) . ContinuousEffect.modification) (staticGrantsTo spell gs))
+  _ -> []
+
+-- CR 611.3a-b: the board without the row castForGrant stored for `spell`, cast
+-- for `castFor`: what grants the spell that keyword while it is on the stack,
+-- CR 611.3d keeping only a part that "functions only on the battlefield".
+--
+-- The row is known by its shape. A resolved effect's grant lasting as long
+-- would read alike, but nothing gives a spell the keyword it was already cast
+-- for; Alchemy's "perpetually" is Expiry.Perpetual and stays.
+--
+-- Which of two equal instances was paid for is not implemented (#14033): the
+-- keyword still counts while an equal grant remains, though CR 702.152b ties
+-- the payment to one of them.
+withoutCastForGrant :: Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+withoutCastForGrant castFor spell gs = case castFor of
+  Nothing -> gs
+  Just keyword ->
+    let isCastForGrant row =
+          ContinuousEffect.modification row == Modification.GainKeyword keyword
+            && ContinuousEffect.affected row == Affected.TheseObjects (Set.singleton spell)
+            && ContinuousEffect.expiry row == Expiry.Type.Never
+        stored = GameState.stored gs
+     in gs {GameState.stored = stored {StoredEffects.continuousEffects = filter (not . isCastForGrant) (StoredEffects.continuousEffects stored)}}
 
 -- Stop being an object at all, the CR 701.42a half of melding that
 -- Game.removeFromZones alone does not do: the id leaves its zone AND the object
