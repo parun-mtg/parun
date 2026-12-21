@@ -133,6 +133,7 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ComputedLife as ComputedLife
+import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost
@@ -642,6 +643,45 @@ withOptionalAdditions pid oid gs candidate =
       variants candidates offer = concatMap (\sofar -> [sofar, paying sofar offer]) candidates
    in List.foldl' variants [candidate] (PlayerEffect.spellOptionalAdditions pid oid board)
 
+-- | The optional-cost declarations castability is asked under, Cast.paidReadings'
+-- shape for the mana total: none, or one of the spell's optional additional
+-- costs (CR 118.8b) declared once.
+--
+-- Unprinted: a reduction read off two optional costs declared together, or one
+-- declared more than once, would need those combinations here too.
+--
+-- `onStack` is the spell's keywords (asSpellProjected) on the board asked.
+gateDeclarations :: Set.Set Keyword.Type.Keyword -> [Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural)]
+gateDeclarations onStack =
+  Map.empty : fmap (\keyword -> Map.singleton keyword (Map.singleton (KeywordInstance.Own 1) 1)) (Keyword.optionalCosts onStack)
+
+-- | CR 601.2b's record, written onto the spell's own stack incarnation -- CR
+-- 702.33d's "that spell has been kicked" among it. Read back by Quantity.TimesPaid
+-- through the CR 613 projection, which is how the card's own CR 702.33e ability
+-- and CR 702.157a's trigger see it.
+--
+-- A write of a field no layer computes, and one direction only: rule 702.33d gives
+-- no way to unkick a spell, and CR 400.7 ends the designation with the incarnation
+-- (Object.newIncarnation), so nothing has to clear it.
+--
+-- Filed under Keyword.paymentKey, so a later CR 612 text change of the keyword's
+-- word does not lose the payment.
+stampPaidCosts :: Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+stampPaidCosts paid sid gs =
+  gs
+    { GameState.objects =
+        Map.adjust (\o -> o {Object.paidCosts = Map.mapKeysWith Map.union Keyword.paymentKey paid}) sid (GameState.objects gs)
+    }
+
+-- | CR 601.3d: does a flash permission's condition hold on `gs` with the card
+-- not yet cast, and its {X} 0 (CR 107.3g: off the stack)?
+-- withFlashPermission's haddock names the proofs.
+flashConditionHolds :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Condition.Type.Condition -> Bool
+flashConditionHolds pid oid face gs =
+  let atZero o = o {Object.bindings = Map.union (Object.bindings o) (Binding.fromChoices Map.empty (Just 0) Seq.empty)}
+      board = Game.withoutBeingCast gs
+   in ActivationRestriction.onlyIfHolds pid oid (if manaHasVariable (Cost.MkCost (Face.manaCost face) []) then board {GameState.objects = Map.adjust atZero oid (GameState.objects board)} else board)
+
 -- | CR 601.3c / 601.3d: the card's own permissions to be cast as though it had
 -- flash whose condition holds as the cast begins, with the caster as CR
 -- 109.5's "you". A free one widens the candidate's window in place; one naming
@@ -663,7 +703,10 @@ withOptionalAdditions pid oid gs candidate =
 -- condition (CandidateCost.windowIf), and Parun.Engine.Cast.flashRefusedAt
 -- re-asks it once X is announced: Silver Scrutiny's "if X is 3 or less" holds
 -- of the card's X of 0 (CR 107.3g) and not always of the spell's; the
--- scenarios silver-scrutiny-* prove it.
+-- scenarios silver-scrutiny-* prove it. So too CR 601.3c's "if it's cast using
+-- teamwork" (Quantum Reduction), which holds as the cast begins where some
+-- optional cost's declaration (gateDeclarations) would make it; the scenarios
+-- quantum-reduction-* prove it.
 --
 -- One naming a delayed ability (CR 603.7g) is offered as a candidate of its own
 -- too, tagged with the name: Spider Climb's ruling (2022-12-08) has a cast
@@ -672,12 +715,9 @@ withOptionalAdditions pid oid gs candidate =
 -- (docs/decisions/who-says-which-permission-a-cast-of-spider-climb-used.md).
 -- Parun.Engine.Cast.windowedCandidates keeps it only where CR 307.5a's test
 -- holds.
-withFlashPermission :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> CandidateCost.CandidateCost -> [CandidateCost.CandidateCost]
-withFlashPermission projected pid oid face gs =
-  let -- CR 107.3g: the card's {X} is 0 off the stack.
-      atZero o = o {Object.bindings = Map.union (Object.bindings o) (Binding.fromChoices Map.empty (Just 0) Seq.empty)}
-      board = Game.withoutBeingCast gs
-      holds = ActivationRestriction.onlyIfHolds pid oid (if manaHasVariable (Cost.MkCost (Face.manaCost face) []) then board {GameState.objects = Map.adjust atZero oid (GameState.objects board)} else board)
+withFlashPermission :: PC.ProjectedCharacteristics -> Set.Set Keyword.Type.Keyword -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> CandidateCost.CandidateCost -> [CandidateCost.CandidateCost]
+withFlashPermission projected onStack pid oid face gs =
+  let holds condition = any (\paid -> flashConditionHolds pid oid face (stampPaidCosts paid oid gs) condition) (gateDeclarations onStack)
       permitted = do
         CastingPermission.CastAsThoughItHadFlash condition additional components arms alternative <- permissionsOf pid projected oid face gs
         Monad.guard (all holds condition)
@@ -1206,7 +1246,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               -- Game.zoneOf's, so a CR 707.13 copy outside the game (CR 400.11)
               -- takes the `_` arm. A regression fence: none of Garth One-Eye's
               -- six cards prints a cost the graveyard arm offers.
-              fmap (withSpendRules face) . concatMap (withOptionalAdditions pid oid gs) . concatMap (withOffering onStack pid oid gs) . concatMap (withFlashPermission projected pid oid face gs) . concatMap (choiceVariants face) . orConverted $ case Game.zoneOf oid gs of
+              fmap (withSpendRules face) . concatMap (withOptionalAdditions pid oid gs) . concatMap (withOffering onStack pid oid gs) . concatMap (withFlashPermission projected onStack pid oid face gs) . concatMap (choiceVariants face) . orConverted $ case Game.zoneOf oid gs of
                 -- Three shapes, differing in what they do to the printed cost, plus
                 -- an effect's permission. Flashback (CR 702.34a) REPLACES the mana
                 -- cost, so it is wrapped by `withAdditional`, and escape (CR

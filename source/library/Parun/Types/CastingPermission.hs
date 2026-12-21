@@ -70,7 +70,9 @@ data CastingPermission
   | -- | CR 601.3c / 601.3d: cast this card as though it had flash (CR 702.8a)
     -- while the condition holds, paying the additional cost (CR 601.2f), its
     -- mana and its other components, only when the permission is used (Ghitu
-    -- Fire's {2}, Molten Exhale's behold). The name is the delayed ability (CR 603.7g,
+    -- Fire's {2}, Molten Exhale's behold). A condition reading a keyword's
+    -- optional cost (CR 702.194b) holds once that cost is declared: Quantum
+    -- Reduction's teamwork. The name is the delayed ability (CR 603.7g,
     -- Face.delayedAbilities) a cast using the permission any time a sorcery
     -- couldn't have been cast (CR 307.5a) creates, Spider Climb's. The
     -- PermissionCost is what a cast using the permission pays rather than the
