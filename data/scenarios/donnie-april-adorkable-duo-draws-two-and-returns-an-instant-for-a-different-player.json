@@ -1,5 +1,5 @@
 {
-  "description": "CR 700.2d, 115.3 Donnie & April's modes each target a different player: one draws two, the other returns an artifact, instant or sorcery card",
+  "description": "CR 700.2d Donnie & April's modes each target a different player: one draws two, the other returns an artifact, instant or sorcery card",
   "note": "Alice draws two (hand 0 -> 2); bob returns Lightning Bolt, the only card of the printed types in his graveyard, and Grizzly Bears stays.",
   "board": {
     "active": "alice",

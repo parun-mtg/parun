@@ -3803,7 +3803,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Invasion of Lorwyn. At most, against the mana value, in a reflexive
     -- trigger's slot counting the creatures its parent tapped: Invasion of New
     -- Phyrexia's back face. At most, against toughness, in a reflexive
-    -- trigger's slot counting your Shrines: Go-Shintai of Hidden Cruelty. At
+    -- trigger's slot counting your Shrines: Go-Shintai of Hidden Cruelty. At most,
+    -- against the mana value, in a reflexive trigger's slot totalling the counters
+    -- among your permanents: Dimension X Pizzasaur. At
     -- most, against the mana value, in an attack trigger's slot counting your
     -- modified creatures: Unforgiving One. At most, against the mana value, in
     -- an enters trigger's slot counting your Vampires: Dominating Vampire. At
@@ -3921,6 +3923,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Invasion of Lorwyn", 1),
         ("Invasion of New Phyrexia", 1),
         ("Go-Shintai of Hidden Cruelty", 1),
+        ("Dimension X Pizzasaur", 1),
         ("Scrap Welder", 1),
         ("Unforgiving One", 1),
         ("Beguiler of Wills", 1)

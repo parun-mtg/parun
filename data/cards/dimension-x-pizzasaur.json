@@ -76,7 +76,7 @@
                         "value": {
                           "ref": {
                             "type": "InSlot",
-                            "value": "target"
+                            "value": "victim"
                           },
                           "regenerability": "Regenerable"
                         }
@@ -85,7 +85,7 @@
                   }
                 ],
                 "targetSlots": {
-                  "target": {
+                  "victim": {
                     "amount": {
                       "type": "Count",
                       "value": {

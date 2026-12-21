@@ -1,5 +1,5 @@
 {
-  "description": "CR 603.10a, 700.4 Rat King makes a Rat whenever a nontoken creature you control leaves; {2}, sacrifice a token draws",
+  "description": "CR 603.10a Rat King makes a Rat whenever a nontoken creature you control leaves; {2}, sacrifice a token draws",
   "note": "Alice bolts her own Grizzly Bears: a Rat token appears. Sacrificing that token leaves a token creature, which makes no second Rat, and draws.",
   "board": {
     "active": "alice",

@@ -134,7 +134,7 @@
       "player": "alice",
       "refuse": {
         "ChooseTargets": {
-          "target": [
+          "victim": [
             "$bgiant"
           ]
         }
@@ -146,7 +146,7 @@
       "player": "alice",
       "do": {
         "ChooseTargets": {
-          "target": [
+          "victim": [
             "$bbears"
           ]
         }

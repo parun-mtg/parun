@@ -1,5 +1,5 @@
 {
-  "description": "CR 700.2d, 115.3 Casey & Raph's two chosen modes each target a different player; the exiler may play the exiled card free",
+  "description": "CR 700.2d Casey & Raph's two chosen modes each target a different player; the exiler may play the exiled card free",
   "note": "Alice targets herself with the exile mode and bob with the Treasure mode, so the second slot's Not IsBound filter is what separates them. Bears, free, is cast from exile in the same main phase; bob's Treasures prove the other mode.",
   "board": {
     "active": "alice",
