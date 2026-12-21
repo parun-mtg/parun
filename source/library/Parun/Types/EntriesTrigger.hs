@@ -7,9 +7,9 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 
--- | A rule over the abilities a permanent entering, leaving, dying or attacking, or the
--- player gaining life or casting or copying a spell, causes to trigger, read for
--- the player whose abilities they are
+-- | A rule over the abilities a permanent entering, leaving, dying or attacking, the
+-- player gaining life or casting or copying a spell, or any player drawing a
+-- card, causes to trigger, read for the player whose abilities they are
 -- (Parun.Types.PlayerEffect.EntriesTrigger).
 data EntriesTrigger = MkEntriesTrigger
   { -- | Which permanents it applies to: an entrant read as it exists on the

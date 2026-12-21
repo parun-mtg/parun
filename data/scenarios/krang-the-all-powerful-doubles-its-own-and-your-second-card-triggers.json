@@ -1,0 +1,18 @@
+{
+  "description": "CR 603.2d / 121.1 / 121.2: under Krang, the All-Powerful its own and Faerie Mastermind's second-card abilities trigger an additional time, whoever draws",
+  "note": "Alice activates Faerie Mastermind twice. On the second, alice's and bob's second draws each trigger Krang twice and bob's triggers the Mastermind twice: Krang gets four counters and alice draws two more, four cards in all. Undoubled, Krang would get two and alice hold three.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Krang, the All-Powerful", "label": "krang"}, {"card": "Faerie Mastermind", "label": "mm"}, {"card": "Island", "label": "i1"}, {"card": "Island", "label": "i2"}, {"card": "Island", "label": "i3"}, {"card": "Island", "label": "i4"}, {"card": "Island", "label": "i5"}, {"card": "Island", "label": "i6"}, {"card": "Island", "label": "i7"}, {"card": "Island", "label": "i8"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$mm", "mana": ["$i1", "$i2", "$i3", "$i4", null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$krang", "kind": {"type": "PlusOnePlusOne"}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$mm", "mana": ["$i5", "$i6", "$i7", "$i8"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"OrderTriggers": ["$krang", "$krang", "$krang", "$krang", "$mm", "$mm"]}},
+    {"turn": 1, "step": "BeginningOfCombat", "player": "alice", "check": {"Counters": {"object": "$krang", "kind": {"type": "PlusOnePlusOne"}, "count": 4}}},
+    {"turn": 1, "step": "BeginningOfCombat", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Hand", "card": "Island", "count": 4}}}
+  ]
+}
