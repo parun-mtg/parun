@@ -1,0 +1,27 @@
+{
+  "description": "CR 603.2d / 121.9: under Krang, the All-Powerful God-Eternal Kefnet's trigger on a card revealed as it is drawn triggers once, the reveal and not the draw being its event",
+  "note": "alice reveals the Divination she draws first; Kefnet triggers once, so she casts one copy with one of her two Islands and it draws the Forest and the Plains. Those make her third draw, so Krang's own second-card trigger, caused by a draw, triggers twice. Had the reveal counted as the draw, a second copy would tap the other Island and draw the Swamp and the Mountain.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Krang, the All-Powerful", "label": "krang" }, { "card": "God-Eternal Kefnet", "label": "kefnet" }, { "card": "Island", "label": "i1" }, { "card": "Island", "label": "i2" }],
+        "library": [{ "card": "Divination" }, { "card": "Forest" }, { "card": "Plains" }, { "card": "Swamp" }, { "card": "Mountain" }, { "card": "Hill Giant" }]
+      },
+      { "name": "bob", "library": [{ "card": "Island" }] }
+    ],
+    "active": "alice",
+    "turn": 2,
+    "step": "Upkeep"
+  },
+  "timeline": [
+    { "turn": 2, "step": "DrawStep", "player": "alice", "do": { "Answer": { "prompt": "OfferedExtra", "with": "Exercises" } } },
+    { "turn": 2, "step": "DrawStep", "player": "alice", "do": { "Answer": { "prompt": "OfferedCast", "with": "Exercises" } } },
+    { "turn": 2, "step": "DrawStep", "player": "alice", "do": { "Answer": { "prompt": "ChooseManaSource", "with": "$i1" } } },
+    { "turn": 2, "step": "DrawStep", "player": "alice", "do": { "Answer": { "prompt": "ChooseExtraManaSource", "with": null } } },
+    { "turn": 2, "step": "DrawStep", "player": "alice", "do": { "OrderTriggers": ["$krang", "$krang"] } },
+    { "turn": 2, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Zone", "player": "alice", "zone": "Library", "is": ["Swamp", "Mountain", "Hill Giant"] } } },
+    { "turn": 2, "step": "PrecombatMain", "player": "alice", "check": { "Tapped": { "object": "$i2", "tapped": false } } },
+    { "turn": 2, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "$krang", "kind": { "type": "PlusOnePlusOne" }, "count": 2 } } }
+  ]
+}
