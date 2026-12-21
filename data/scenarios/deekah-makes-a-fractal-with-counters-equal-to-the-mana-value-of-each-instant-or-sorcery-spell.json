@@ -83,7 +83,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.102 / 603.2 / 707.10: Deekah's magecraft trigger fires on each instant or sorcery cast and on each copy of one, its Fractal getting counters equal to that spell's mana value",
+  "description": "CR 207.2c / 603.2 / 707.10: Deekah's magecraft trigger fires on each instant or sorcery cast and on each copy of one, its Fractal getting counters equal to that spell's mana value",
   "note": "Fork is cast above Divination's own trigger, so the tokens are 2 (Fork), 3 (Divination) and 3 (the copy, put on the stack as Fork resolves); no copy trigger leaves two tokens.",
   "timeline": [
     {
