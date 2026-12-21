@@ -3544,6 +3544,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Which of You Burns Brightest?", 1), -- its damage's object, Flame Wave's sentence
         ("Alpha Brawl", 2), -- its two loops' objects, relative to the target's controller
         ("Mutiny", 1), -- its second target slot, Bioshift's shape
+        ("Breaking of the Fellowship", 1), -- its second target slot, Mutiny's shape
         ("Bonfire of the Damned", 1), -- its damage's object, Flame Wave's sentence
         ("Lavalanche", 1), -- its damage's object, Bonfire of the Damned's sentence
         ("Searing Blaze", 1), -- its second target slot, Huntmaster of the Fells's shape
