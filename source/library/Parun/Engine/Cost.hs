@@ -857,8 +857,9 @@ candidateCostsGiven permitted projected spell pid name oid gs =
       -- is where an ability offering an alternative cost functions -- so a
       -- grant to "spells you cast" (Hunting Velociraptor) reaches it. Read by
       -- the arms whose keyword's own rule says it functions on the stack;
-      -- evoke, bestow, prototype and the graveyard's keep `keywords`, their
-      -- rules naming the zone the card is cast from, and sneak is read off both. Parun.CastSpec's "CR
+      -- bestow, prototype and the graveyard's keep `keywords`, their rules
+      -- naming the zone the card is cast from, and evoke and sneak are read off
+      -- both. Parun.CastSpec's "CR
       -- 113.6d a Hunting Velociraptor's granted prowl buys a Ridgetop Raptor
       -- for {2}{R}" proves it.
       onStack = Map.keysSet (PC.keywords spell)
@@ -972,13 +973,19 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               -- bestow's reason -- "a static ability that functions in any zone
               -- from which the card with evoke can be cast" -- wrapped in
               -- `withAdditional` for flashback's, and tagged with the keyword
-              -- itself. Evoke is read off `keywords`, bestow's read; the rest
-              -- off `onStack`, each of their rules saying it functions while
-              -- the spell is on the stack. The scenario
-              -- cr-702-74a-an-evoke-aquatic-subtlety-perpetually-grants-in-a-hand-is-offered
-              -- proves evoke GRANTED to a card in a hand is offered.
+              -- itself. All but evoke and sneak are read off `onStack`, each
+              -- of their rules saying it functions while the spell is on the
+              -- stack.
               --
-              -- Sneak is read off BOTH: rule 702.190a's ability functions on
+              -- Evoke is read off BOTH: rule 702.74a's ability functions in
+              -- the zone the card is cast from, which the scenario
+              -- cr-702-74a-an-evoke-aquatic-subtlety-perpetually-grants-in-a-hand-is-offered
+              -- proves, and Ashling, the Limitless grants it to spells, which
+              -- the scenario
+              -- ashling-the-limitless-evokes-air-elemental-and-copies-it
+              -- proves. One Set, so a printed evoke is one candidate.
+              --
+              -- So is sneak: rule 702.190a's ability functions on
               -- the stack, and Ninja Teen grants it to "creature cards in your
               -- graveyard", a grant that ends as the card leaves that zone and
               -- that the card's ruling of 2026-01-27 says is castable by. One Set, so a
@@ -992,7 +999,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               evoked =
                 fmap
                   (\(keyword, cost) -> CandidateCost.plain (Just keyword) (withAdditional cost))
-                  (Keyword.plainAlternativeCosts (Set.filter isEvoke keywords) <> Keyword.plainAlternativeCosts (Set.filter isSneak keywords <> Set.filter (not . isEvoke) onStack))
+                  (Keyword.plainAlternativeCosts (Set.filter isEvoke (keywords <> onStack)) <> Keyword.plainAlternativeCosts (Set.filter isSneak keywords <> Set.filter (not . isEvoke) onStack))
               -- CR 702.119a and CR 702.119b: emerge, evoked's offer with rule
               -- 702.119a's two clauses attached -- the sacrifice in the candidate's
               -- components, the generic reduction in `CandidateCost.reductions`.

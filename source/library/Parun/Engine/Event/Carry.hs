@@ -118,6 +118,7 @@ arrangeComponents pid dest components =
 -- So does a static ability's grant to the spell (The Caldaia's blitz):
 -- Parun.Engine.Stack.carryGrants stores it against the spell just before the
 -- move, and this re-keys it. Parun.PlanechaseSpec's "CR 400.7b" group proves it.
+-- The one the spell was cast for is stored as it is cast (castForGrant).
 --
 -- CR 400.7d rides it too: the board the spell became cast on
 -- (Snapshots.boardAsCast) is re-keyed to the permanent, whose own abilities

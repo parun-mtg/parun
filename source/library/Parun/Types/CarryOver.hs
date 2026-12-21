@@ -22,7 +22,8 @@ module Parun.Types.CarryOver where
 -- CR 400.7b rides Carried where a permission's rider granted the ability, since
 -- that grant is stored as the spell is cast (Parun.Engine.Event.Leave.permissionRiders),
 -- and where another object's static ability granted it, since
--- Parun.Engine.Stack.carryGrants stores that grant just before the move.
+-- Parun.Engine.Stack.carryGrants stores that grant just before the move, or
+-- Parun.Engine.Event.Leave.castForGrant as the spell is cast (CR 611.3d).
 --
 -- CR 400.7g's carriers are Parun.Engine.Cast.keywordsBefore and
 -- Parun.Types.Object.castGrants; neither comes through here.
