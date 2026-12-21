@@ -3820,6 +3820,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     --
     -- Less than, against a count of +1/+1 counters (Filter.HasCounters), on an
     -- ACTIVATED ability whose X CR 602.2b announces: Figure of Destiny Avatar.
+    --
+    -- At most, against the mana value, in a dies trigger's slot counting the
+    -- counters on the creature that died: Puca's Covenant.
     assertAuthors
       s
       registry
@@ -3827,6 +3830,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each author's one operand is in the slot that names its bound"
       enclosingAmountCounts
       [ ("Celestine, the Living Saint", 1),
+        ("Puca's Covenant", 1),
         ("Puca's Mischief", 1),
         ("Moseo, Vein's New Dean", 1),
         ("Ratchet, Field Medic", 1),
