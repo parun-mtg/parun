@@ -1,0 +1,238 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Shelob, Child of Ungoliant",
+            "label": "sh"
+          },
+          {
+            "card": "Giant Spider",
+            "label": "at",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p1"
+          },
+          {
+            "card": "Plains",
+            "label": "p2"
+          }
+        ],
+        "hand": [],
+        "graveyard": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "hg",
+            "token": true
+          }
+        ],
+        "hand": [],
+        "graveyard": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 707.9 / 700.4: Shelob, Child of Ungoliant makes a Food artifact copy of a creature dealt damage by a Spider you controlled that dies",
+  "note": "alice's Giant Spider, given deathtouch by Shelob, kills bob's blocking Hill Giant token (a token, so no card is left to confuse the check), and alice gets a Food artifact copy of it.",
+  "timeline": [
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "Keywords": {
+          "object": "$at",
+          "keyword": {
+            "type": "Deathtouch"
+          },
+          "count": 1
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "do": {
+        "Attack": [
+          "$at"
+        ]
+      }
+    },
+    {
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1,
+      "do": {
+        "Block": {
+          "$hg": [
+            "$at"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 0,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "check": {
+        "Subtypes": {
+          "object": "Hill Giant",
+          "subtypes": [
+            "Food"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "check": {
+        "Types": {
+          "object": "Hill Giant",
+          "types": [
+            "Artifact"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "object": "Hill Giant",
+          "mana": [
+            "$p1",
+            "$p2"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "check": {
+        "Life": {
+          "player": "alice",
+          "life": 23
+        }
+      }
+    }
+  ]
+}

@@ -75,6 +75,7 @@
         }
       ],
       "name": "Frodo Baggins",
+      "oracleText": "Whenever Frodo Baggins or another legendary creature you control enters, the Ring tempts you.\nAs long as Frodo Baggins is your Ring-bearer, it must be blocked if able.",
       "power": {
         "type": "Literal",
         "value": 1

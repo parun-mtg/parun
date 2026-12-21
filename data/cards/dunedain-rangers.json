@@ -15,6 +15,7 @@
         }
       ],
       "name": "Dúnedain Rangers",
+      "oracleText": "Landfall — Whenever a land you control enters, if you don't control a Ring-bearer, the Ring tempts you.",
       "power": {
         "type": "Literal",
         "value": 4
