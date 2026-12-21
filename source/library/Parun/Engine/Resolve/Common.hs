@@ -4211,7 +4211,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- CR 701.36b states the empty board's outcome outright -- "if you control no
         -- creature tokens when instructed to populate, you won't create a token" -- so
         -- populating is a legal no-op rather than something CR 608.2d refuses.
-        Effect.Populate -> False
+        Effect.Populate _ -> False
         Effect.TimeTravel -> False
         -- CR 701.70a states no precondition: a player with an empty library or an
         -- empty hand recruits anyway, performing what it can, so nothing here refuses

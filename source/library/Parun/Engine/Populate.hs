@@ -70,14 +70,17 @@ candidates pid gs =
 -- entry loop and CR 111.5's rollback point are the ones every token gets. CR
 -- 707.2 copies no counters and rule 701.36a states no riders, so the copy enters
 -- untapped and bare.
-populate :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+--
+-- Returns the tokens created, for a card naming "the token created this way"
+-- (Determined Iteration).
+populate :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
 populate settle pid resolving = do
   gs <- State.get
   chosen <- Game.chooseAmong (\decider asked pool -> Prompt.ChoosePermanent decider asked resolving pool Seq.empty Nothing) pid (candidates pid gs)
-  Monad.forM_ chosen $ \token -> do
+  fmap concat . Monad.forM chosen $ \token -> do
     -- Against the LIVE state and not `gs`, Parun.Engine.Event.Outside.bringInto's care:
     -- the choice above wrote the answer into the transcript, and minting off
     -- the state from before the prompt would drop that.
     minting <- State.get
-    Monad.forM_ (Event.copiedTokenCard token minting) $ \card ->
-      Monad.void (Event.createTokens settle pid (NonEmpty.singleton (card, Just (Event.copiedToken token minting))) Nothing 1 TapState.Untapped Map.empty Nothing Set.empty)
+    fmap concat . Monad.forM (Event.copiedTokenCard token minting) $ \card ->
+      Event.createTokens settle pid (NonEmpty.singleton (card, Just (Event.copiedToken token minting))) Nothing 1 TapState.Untapped Map.empty Nothing Set.empty

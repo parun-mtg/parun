@@ -1879,7 +1879,7 @@ effectObjectRefs effect =
         Effect.SetInMotion ref -> read_ [ref]
         Effect.ClaimPrize -> []
         Effect.Forage -> []
-        Effect.Populate -> []
+        Effect.Populate _ -> []
         Effect.TimeTravel -> []
         Effect.Recruit -> []
         Effect.Discover {} -> []
@@ -6184,6 +6184,8 @@ boundPlurally effect = case effect of
   Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _) -> Maybe.maybeToList mSlot
   -- Create's arm and Create's test: Resolve.bindObjects binds both.
   Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ _ mSlot _ _ _ _) -> Maybe.maybeToList mSlot
+  -- CR 701.36a's copy, through the same Resolve.bindObjects.
+  Effect.Populate mSlot -> Maybe.maybeToList mSlot
   -- CR 707.10's copies, bound through Resolve.bindObjects as well:
   -- `quantity` and a plural `copier` each make several.
   Effect.CopyStackObject copyStackObject -> Maybe.maybeToList (CopyStackObject.slot copyStackObject)

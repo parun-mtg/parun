@@ -194,7 +194,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.SetInMotion _ -> Set.empty
         Effect.ClaimPrize -> Set.empty
         Effect.Forage -> Set.empty
-        Effect.Populate -> Set.empty
+        Effect.Populate _ -> Set.empty
         Effect.TimeTravel -> Set.empty
         Effect.Recruit -> Set.empty
         Effect.Discover _ -> Set.empty
