@@ -22,7 +22,6 @@
         }
       ],
       "name": "Shadowfax, Lord of Horses",
-      "oracleText": "Horses you control have haste. (They can attack and {T} as soon as they come under your control.)\nWhenever Shadowfax attacks, you may put a creature card with lesser power from your hand onto the battlefield tapped and attacking.",
       "power": {
         "type": "Literal",
         "value": 4
@@ -96,8 +95,11 @@
                                       "comparison": "LessThan",
                                       "measure": "Power",
                                       "operand": {
-                                        "type": "OfSource",
-                                        "value": "Power"
+                                        "type": "OfBound",
+                                        "value": {
+                                          "measure": "Power",
+                                          "slot": "thatAttackingCreature"
+                                        }
                                       }
                                     }
                                   }
