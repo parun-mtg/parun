@@ -31,7 +31,7 @@
         }
       ],
       "name": "Gimli's Axe",
-      "oracleText": "Equipped creature gets +3/+0.\nAs long as equipped creature is legendary, it has menace.\nEquip {2}",
+      "oracleText": "Equipped creature gets +3/+0.\nAs long as equipped creature is legendary, it has menace. (It can't be blocked except by two or more creatures.)\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)",
       "staticAbilities": [
         {
           "affected": {
