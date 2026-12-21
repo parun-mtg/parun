@@ -784,16 +784,21 @@ functionsOnBattlefield subtypes modification = case modification of
 -- data/cards/ being an Aura or entering elsewhere.
 --
 -- ONLY WHILE THE SPELL STILL HAS THE KEYWORD IT WAS CAST FOR, read off its
--- projection on the pre-move board: the delayed ability is that keyword's own
--- static ability's, so a copy of a spell whose blitz an effect granted the
--- original (CR 707.2) and a spell that lost its granted blitz before resolving
--- arm nothing. data/scenarios/planechase/cr-707-10-a-double-major-copy-of-a-caldaia-blitzed-giant-gets-neither-haste-nor-sacrifice.json
--- proves it.
+-- projection on the pre-move board: CR 608.3g creates the delayed ability from
+-- a static ability the RESOLVING object has. So a copy of a spell whose blitz an
+-- effect granted the original (CR 707.2) arms nothing, and neither does a spell
+-- whose granter has left (CR 611.3a-b): CR 611.3d keeps only an ability that
+-- "functions only on the battlefield", which is blitz's haste and draw and not
+-- its sacrifice (CR 702.152a), so the row it stores is read past
+-- (Event.withoutCastForGrant). The scenarios
+-- cr-707-10-a-double-major-copy-of-a-caldaia-blitzed-giant-gets-neither-haste-nor-sacrifice
+-- and cr-611-3d-a-hill-giant-blitzed-under-henzie-has-haste-and-draws-after-henzie-dies
+-- prove them.
 armBecame :: ObjectId.ObjectId -> Object.Object -> GameState.GameState -> Seq.Seq ObjectId.ObjectId -> Game.Type.Game ()
 armBecame oid obj gs1 arrivals = do
   gs <- State.get
   let permanents = filter (\arrival -> fmap Object.zone (Game.lookupObject arrival gs) == Just Zone.Battlefield) (Foldable.toList arrivals)
-      stillHas keyword = Map.member keyword (Projection.keywordsOf oid gs1)
+      stillHas keyword = Map.member keyword (Projection.keywordsOf oid (Event.withoutCastForGrant (Object.castUsing obj) oid gs1))
       ability = Keyword.resolutionDelayedAbility (Monad.mfilter stillHas (Object.castUsing obj)) >>= Keyword.mintedDelayedAbility
       arm delayed permanent g = Event.armDelayed DelayedKind.Ordinary delayed (Projection.delayedSnapshotOf oid gs1) oid (Game.acquisitionOf oid g) Nothing (Resolve.spellController obj oid gs1) (Map.singleton Keyword.becameSlot (Binding.toObject permanent)) (Just TurnWindow.AnyTurn) Nothing g
       -- CR 603.7g: a delayed ability the cast itself created

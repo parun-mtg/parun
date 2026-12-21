@@ -198,12 +198,36 @@ staticGrantsTo spell gs =
 -- While the granter stays, the spell has the keyword from this row and from the
 -- live ability both; nothing on the stack reads the second, and
 -- Parun.Engine.Stack.carryGrants stores no second row for the permanent.
+-- Parun.Engine.Stack.armBecame, asking what the spell itself still has, reads
+-- past this row (withoutCastForGrant).
 castForGrant :: Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> [ContinuousEffect.ContinuousEffect Card.Type.Card]
 castForGrant castFor spell gs = case castFor of
   Just keyword
     | Keyword.functionsOnBattlefield keyword ->
         take 1 (filter ((== Modification.GainKeyword keyword) . ContinuousEffect.modification) (staticGrantsTo spell gs))
   _ -> []
+
+-- CR 611.3a-b: the board without the row castForGrant stored for `spell`, cast
+-- for `castFor`: what grants the spell that keyword while it is on the stack,
+-- CR 611.3d keeping only a part that "functions only on the battlefield".
+--
+-- The row is known by its shape. A resolved effect's grant lasting as long
+-- would read alike, but nothing gives a spell the keyword it was already cast
+-- for; Alchemy's "perpetually" is Expiry.Perpetual and stays.
+--
+-- Which of two equal instances was paid for is not implemented (#14033): the
+-- keyword still counts while an equal grant remains, though CR 702.152b ties
+-- the payment to one of them.
+withoutCastForGrant :: Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+withoutCastForGrant castFor spell gs = case castFor of
+  Nothing -> gs
+  Just keyword ->
+    let isCastForGrant row =
+          ContinuousEffect.modification row == Modification.GainKeyword keyword
+            && ContinuousEffect.affected row == Affected.TheseObjects (Set.singleton spell)
+            && ContinuousEffect.expiry row == Expiry.Type.Never
+        stored = GameState.stored gs
+     in gs {GameState.stored = stored {StoredEffects.continuousEffects = filter (not . isCastForGrant) (StoredEffects.continuousEffects stored)}}
 
 -- Stop being an object at all, the CR 701.42a half of melding that
 -- Game.removeFromZones alone does not do: the id leaves its zone AND the object
