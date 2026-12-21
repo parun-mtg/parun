@@ -401,7 +401,7 @@ zonesFunctionedAgainst itself delayed effect =
         -- card in the pool writes such a body.
         Effect.ForEach loop -> foldMap (zonesFunctionedAgainst itself delayed) (Children.loopBodies loop)
         Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _) -> foldMap (zonesFunctionedAgainst itself delayed) body
-        Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _) -> foldMap (zonesFunctionedAgainst itself delayed) (body <> ifAgain)
+        Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _ _) -> foldMap (zonesFunctionedAgainst itself delayed) (body <> ifAgain)
         Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> foldMap (zonesFunctionedAgainst itself delayed) (process <> ifHolds)
         Effect.Heal _ -> Set.empty
         Effect.ChooseNewTargets _ -> Set.empty

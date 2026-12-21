@@ -5,6 +5,7 @@ module Parun.Codec.RepeatSpec where
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Repeat as Repeat
@@ -46,7 +47,8 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
             Repeat.gate = Nothing,
             Repeat.otherChooser = Nothing,
             Repeat.ifAgain = Seq.empty,
-            Repeat.payGate = Nothing
+            Repeat.payGate = Nothing,
+            Repeat.across = Set.empty
           }
       )
       " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}},\"body\":[\"they draw\",\"you draw\"]} "
@@ -61,7 +63,8 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
             Repeat.gate = Just (Condition.Compares (Compares.MkCompares (Quantity.InSlot (SlotName.MkSlotName (Text.pack "result"))) Comparison.AtLeast (Quantity.Literal 15))),
             Repeat.otherChooser = Nothing,
             Repeat.ifAgain = Seq.empty,
-            Repeat.payGate = Nothing
+            Repeat.payGate = Nothing,
+            Repeat.across = Set.empty
           }
       )
       " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[\"roll\",\"copy\"],\"gate\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"InSlot\",\"value\":\"result\"},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":15}}}} "
@@ -77,7 +80,8 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
             Repeat.gate = Just (Condition.Compares (Compares.MkCompares (Quantity.InSlot (SlotName.MkSlotName (Text.pack "won"))) Comparison.AtLeast (Quantity.Literal 1))),
             Repeat.otherChooser = Just (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))),
             Repeat.ifAgain = Seq.singleton (Text.pack "double"),
-            Repeat.payGate = Nothing
+            Repeat.payGate = Nothing,
+            Repeat.across = Set.empty
           }
       )
       " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[\"flip\"],\"gate\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"InSlot\",\"value\":\"won\"},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"otherChooser\":{\"type\":\"InSlot\",\"value\":\"target\"},\"ifAgain\":[\"double\"]} "
@@ -92,7 +96,8 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
             Repeat.gate = Nothing,
             Repeat.otherChooser = Nothing,
             Repeat.ifAgain = Seq.empty,
-            Repeat.payGate = Nothing
+            Repeat.payGate = Nothing,
+            Repeat.across = Set.empty
           }
       )
       " {\"again\":{\"type\":\"MoreTimes\",\"value\":{\"type\":\"InSlot\",\"value\":\"X\"}},\"body\":[\"exile\",\"return\"]} "
@@ -120,8 +125,25 @@ spec s = Spec.describe s "Parun.Codec.Repeat" $ do
                     PayGate.x = Nothing,
                     PayGate.offeredAt = Nothing,
                     PayGate.marks = Map.empty
-                  }
+                  },
+            Repeat.across = Set.empty
           }
       )
       " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[\"choose\"],\"payGate\":{\"payer\":{\"type\":\"Relative\",\"value\":\"You\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"branch\":\"IfPaid\"}} "
+  -- Dance with Calamity's shape: a slot joined across runs.
+  Spec.it s "MkRepeat with across" $
+    Common.assertCodec
+      s
+      codec
+      ( Repeat.MkRepeat
+          { Repeat.again = Again.AskPlayer (PlayerRef.Relative PlayerRelation.You),
+            Repeat.body = Seq.singleton (Text.pack "exile"),
+            Repeat.gate = Nothing,
+            Repeat.otherChooser = Nothing,
+            Repeat.ifAgain = Seq.empty,
+            Repeat.payGate = Nothing,
+            Repeat.across = Set.singleton (SlotName.MkSlotName (Text.pack "exiled"))
+          }
+      )
+      " {\"again\":{\"type\":\"AskPlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"body\":[\"exile\"],\"across\":[\"exiled\"]} "
   Spec.it s "has a schema" $ Common.assertHasSchema s codec

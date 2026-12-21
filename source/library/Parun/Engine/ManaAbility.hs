@@ -655,7 +655,7 @@ manaProduced effect = case effect of
   -- (Parun.Types.ManaAddition).
   Effect.ForEach loop -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList (Children.loopBodies loop)))
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList body))
-  Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList (body <> ifAgain)))
+  Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _ _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList (body <> ifAgain)))
   Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList (process <> ifHolds)))
   Effect.Heal _ -> Nothing
   Effect.ChooseNewTargets _ -> Nothing
@@ -1401,7 +1401,7 @@ movesLibraryCard effect = case effect of
   -- of THIS effect.
   Effect.ForEach loop -> any movesLibraryCard (Children.loopBodies loop)
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _) -> any movesLibraryCard body
-  Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _) -> any movesLibraryCard (body <> ifAgain)
+  Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _ _) -> any movesLibraryCard (body <> ifAgain)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> any movesLibraryCard (process <> ifHolds)
   Effect.Heal _ -> False
   Effect.ChooseNewTargets _ -> False

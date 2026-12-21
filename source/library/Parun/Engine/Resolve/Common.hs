@@ -4876,6 +4876,20 @@ joinAcross a b =
       Binding.Type.perMember = Foldable.asum [Map.unionWith (+) <$> Binding.Type.perMember a <*> Binding.Type.perMember b, Binding.Type.perMember a, Binding.Type.perMember b]
     }
 
+-- The joined slots of a loop as one run left them, those it bound differently
+-- from what the resolving object held before the first run; a run binding
+-- none of them answers empty. Takes the pre-loop state.
+producedAcross :: ObjectId.ObjectId -> Set.Set SlotName.SlotName -> GameState.GameState -> GameState.GameState -> Map.Map SlotName.SlotName Binding.Type.Binding
+producedAcross resolving across gs0 =
+  let bindingsOf gs = maybe Map.empty Object.bindings (Game.lookupObject resolving gs)
+      beforeLoop = Map.restrictKeys (bindingsOf gs0) across
+   in \gs -> Map.differenceWith (\now before -> if now == before then Nothing else Just now) (Map.restrictKeys (bindingsOf gs) across) beforeLoop
+
+-- The runs producedAcross read, newest first, joined (joinAcross) onto the
+-- resolving object's bindings as the loop ends.
+joinRuns :: ObjectId.ObjectId -> [Map.Map SlotName.SlotName Binding.Type.Binding] -> GameState.GameState -> GameState.GameState
+joinRuns resolving runs = overHolderBindings resolving (Map.union (Map.unionsWith joinAcross (reverse runs)))
+
 -- A loop's per-run scope: the slots its body defines put back to
 -- what the resolving object held before the first run, so a run that binds
 -- nothing does not read what the previous run bound. Takes the pre-loop state

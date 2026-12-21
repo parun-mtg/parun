@@ -1462,11 +1462,9 @@ forEachNumber applyLoopBody numberOffers runSubgame resolving source controller 
   numbers <- maybe (pure [1 .. count]) (numberOffers runSubgame resolving source controller legal [1 .. count]) gate
   gs1 <- State.get
   let bodyDefined = foldMap Slots.boundSlots body
-      bindingsOf gs = maybe Map.empty Object.bindings (Game.lookupObject resolving gs)
-      beforeLoop = Map.restrictKeys (bindingsOf gs1) bodyDefined
       rescope = Common.rescopeRun resolving bodyDefined gs1
       -- What this number's run bound, against what the loop started from.
-      produced gs = Map.differenceWith (\now before -> if now == before then Nothing else Just now) (Map.restrictKeys (bindingsOf gs) bodyDefined) beforeLoop
+      produced = Common.producedAcross resolving bodyDefined gs1
   runs <- Event.simultaneously . Event.together . Monad.forM numbers $ \n -> do
     State.modify' (Common.bindAmountSlot resolving source slot n . rescope)
     applyLoopBody runSubgame resolving source controller legal chosen bodyDefined body
@@ -1503,36 +1501,46 @@ forEachNumber applyLoopBody numberOffers runSubgame resolving source controller 
 -- branch selecting anybody is going again; the Shrouded Lore scenarios prove
 -- it.
 --
+-- The payload's `across` slots are joined over every run as the loop ends,
+-- RepeatIf's CR 608.2c reading: Dance with Calamity's "the cards exiled this
+-- way" totals and offers every run's card, which the dance-with-calamity
+-- scenarios prove. Every other slot keeps the last run's: Ad Nauseam's.
+--
 -- Unprinted: a pay gate whose payer is not the chooser, whom the payer would
 -- overrule; Parun.EffectLintSpec's "no pay-gated Repeat asks a chooser other
 -- than its payer" keeps it out of card data.
 repeatArm :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (PayGate.PayGate -> Game.Type.Game Bool) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Repeat.Repeat (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-repeatArm applyLoopBody gatePaid runSubgame resolving source controller legal chosen (Repeat.MkRepeat again body gate otherChooser ifAgain payGate) = do
+repeatArm applyLoopBody gatePaid runSubgame resolving source controller legal chosen (Repeat.MkRepeat again body gate otherChooser ifAgain payGate across) = do
   gs0 <- State.get
   let rescope = Common.rescopeRun resolving (foldMap Slots.boundSlots body) gs0
       apply = applyLoopBody runSubgame resolving source controller legal chosen (foldMap Slots.boundSlots (body <> ifAgain))
+      produced = Common.producedAcross resolving across gs0
       -- Read once, before the first run.
       moreRuns = maybe 0 Integer.toNaturalSaturating (Slots.moreTimes again >>= Common.evaluateForRecipient (Slots.effectViewOf resolving source legal gs0) (Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)) gs0 resolving source controller)
-      goAgain runs = do
+      goAgain runs bound = do
         apply ifAgain
-        run (runs + 1)
-      run runs = do
+        run (runs + 1) bound
+      run runs bound = do
         State.modify' rescope
         apply body
+        bound' <- State.gets (\gs -> produced gs : bound)
         case again of
-          Again.MoreTimes _ -> Monad.when (runs <= moreRuns) (goAgain runs)
+          Again.MoreTimes _ -> if runs <= moreRuns then goAgain runs bound' else pure bound'
           Again.AskPlayer chooser -> do
             gs <- State.get
             let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
                 open = all (Condition.holds (Slots.effectViewOf resolving source legal gs) context gs source) gate
             asked <- maybe (pure Nothing) (Common.askedChooser resolving source controller legal) (if open then Just chooser else otherChooser)
-            Monad.forM_ asked $ \who -> do
-              gs' <- State.get
-              again' <- case payGate of
-                Nothing -> fmap (== OptionalDecision.Exercises) (Game.choose (Prompt.ChooseRepeat (Decide.deciderFor who gs') who resolving runs))
-                Just offer -> gatePaid offer
-              Monad.when again' (goAgain runs)
-  run 1
+            case asked of
+              Nothing -> pure bound'
+              Just who -> do
+                gs' <- State.get
+                again' <- case payGate of
+                  Nothing -> fmap (== OptionalDecision.Exercises) (Game.choose (Prompt.ChooseRepeat (Decide.deciderFor who gs') who resolving runs))
+                  Just offer -> gatePaid offer
+                if again' then goAgain runs bound' else pure bound'
+  runs <- run 1 []
+  State.modify' (Common.joinRuns resolving runs)
 
 -- CR 701.57a: for each player the payload names, in APNAP order, N read once,
 -- then Parun.Engine.Discover's walk and afterWalk run over that player's
@@ -1601,12 +1609,9 @@ discover applyLoopBody runSubgame resolving source controller legal chosen (Disc
 repeatIf :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RepeatIf.RepeatIf (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 repeatIf applyLoopBody runSubgame resolving source controller legal chosen (RepeatIf.MkRepeatIf process condition ifHolds across) = do
   let bound = foldMap Slots.boundSlots (process <> ifHolds)
-      bindingsOf gs = maybe Map.empty Object.bindings (Game.lookupObject resolving gs)
   gs0 <- State.get
   let rescope = Common.rescopeRun resolving (foldMap Slots.boundSlots process) gs0
-      beforeLoop = Map.restrictKeys (bindingsOf gs0) across
-      -- What this run bound of the joined slots, against what the loop started from.
-      produced gs = Map.differenceWith (\now before -> if now == before then Nothing else Just now) (Map.restrictKeys (bindingsOf gs) across) beforeLoop
+      produced = Common.producedAcross resolving across gs0
   outer <- State.gets (Bookkeeping.repeatPicks . GameState.bookkeeping)
   -- What the loop binds is read off its own bindings, not the announcement's
   -- copy of a slot bound before it, which would shadow every later run's.
@@ -1641,7 +1646,7 @@ repeatIf applyLoopBody runSubgame resolving source controller legal chosen (Repe
             run (fmap ((,) here) lap) runs'
           else pure runs'
   runs <- run Nothing []
-  State.modify' (Common.overHolderBindings resolving (Map.union (Map.unionsWith Common.joinAcross (reverse runs))))
+  State.modify' (Common.joinRuns resolving runs)
   State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.repeatPicks = outer}})
 
 draw :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Draw.Draw -> Game.Type.Game ()
