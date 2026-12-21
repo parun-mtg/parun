@@ -15,6 +15,7 @@
         }
       ],
       "name": "Mikey & Mona, Mutant Sitters",
+      "oracleText": "When Mikey & Mona enter, choose one or both. Each mode must target a different player.\n• Target player chooses a creature they control and puts two +1/+1 counters on it.\n• Target player returns a creature or land card from their graveyard to their hand.",
       "power": {
         "type": "Literal",
         "value": 2
