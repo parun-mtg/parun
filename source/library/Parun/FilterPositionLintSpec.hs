@@ -4293,6 +4293,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Reality Acid", 1), -- Parasitic Implant's sacrifice, in its own leaves trigger, read off its last-known host
         ("Animate Spell", 2), -- Reality Acid's shape, an offered cast and an owner's sacrifice
         ("Bewitching Leechcraft", 1), -- a CR 603.4 tap
+        ("Containment Protocol", 1), -- a CR 603.4 tap on entering, Bewitching Leechcraft's shape
         ("Malfunction", 1), -- a CR 603.4 tap
         ("Narcolepsy", 1), -- a CR 603.4 tap in a trigger on each upkeep
         ("Paroxysm", 2), -- Narcolepsy's upkeep trigger on its host, a destroy and a pump
