@@ -3,6 +3,7 @@
 
 module Parun.Codec.PutCounterOfEachKind where
 
+import qualified Parun.Codec.CounterKindsFrom as CounterKindsFrom
 import qualified Parun.Codec.ObjectRef as ObjectRef
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Fields as Fields
@@ -12,7 +13,7 @@ import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 -- written by Parun.Codec.Effect's PutCounterOfEachKind arm.
 codec :: Codec.Codec PutCounterOfEachKind.PutCounterOfEachKind
 codec = Fields.object $ do
-  among <- Fields.required "among" ObjectRef.codec PutCounterOfEachKind.among
+  among <- Fields.required "among" CounterKindsFrom.codec PutCounterOfEachKind.among
   ref <- Fields.required "ref" ObjectRef.codec PutCounterOfEachKind.ref
   pure
     PutCounterOfEachKind.MkPutCounterOfEachKind

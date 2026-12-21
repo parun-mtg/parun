@@ -150,6 +150,7 @@ import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounterKindsFrom as CounterKindsFrom
 import qualified Parun.Types.CounteredKind as CounteredKind
 import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.Create as Create
@@ -2014,7 +2015,7 @@ effectObjectRefs effect =
         Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom _ _ ref) -> read_ [ref]
         -- The kinds are a READ; the recipient goes through askingObjects once
         -- per kind, Exotic Pets' "either of those tokens".
-        Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among ref) -> read_ [among] <> [([ChosenAmong], ref)]
+        Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among ref) -> read_ (case among of CounterKindsFrom.KindsOn objects -> [objects]; CounterKindsFrom.KindsBound _ -> []) <> [([ChosenAmong], ref)]
         -- BOTH sides, each a READ -- CR 122.5 takes no choice of WHICH objects the
         -- counters leave or land on, so this arm goes through the pure objectRefObjects
         -- and a chooser-shaped ref written on either side would name nothing. WHICH

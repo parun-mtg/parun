@@ -4,6 +4,8 @@
 module Parun.Codec.Binding where
 
 import qualified Data.Map.Strict as Map
+import qualified Parun.Codec.CounterKind as CounterKind
+import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Mana as Mana
 import qualified Parun.Codec.ModeIndex as ModeIndex
 import qualified Parun.Codec.ObjectId as ObjectId
@@ -34,6 +36,7 @@ codec = Fields.object $ do
   division <- Fields.defaulted "division" Nothing (Common.maybe (Common.multiset Recipient.codec)) Binding.division
   perMember <- Fields.defaulted "perMember" Nothing (Common.maybe (Common.multiset Recipient.codec)) Binding.perMember
   mana <- Fields.defaulted "mana" Nothing (Common.maybe Mana.codec) Binding.mana
+  kinds <- Fields.defaulted "kinds" Nothing (Common.maybe (Common.set (CounterKind.codec Keyword.codec))) Binding.kinds
   pure
     Binding.MkBinding
       { Binding.targets = targets,
@@ -45,7 +48,8 @@ codec = Fields.object $ do
         Binding.votes = votes,
         Binding.division = division,
         Binding.perMember = perMember,
-        Binding.mana = mana
+        Binding.mana = mana,
+        Binding.kinds = kinds
       }
 
 -- | A name-keyed map as a JSON OBJECT keyed by the slot name.

@@ -14,6 +14,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Binding as Binding
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ModeIndex as ModeIndex
@@ -50,7 +51,8 @@ spec s = Spec.describe s "Parun.Codec.Binding" $ do
             Binding.votes = Just (Map.fromList [(PlayerId.MkPlayerId 0, 2), (PlayerId.MkPlayerId 1, 0)]),
             Binding.division = Just (Map.fromList [(Recipient.ToPlayer (PlayerId.MkPlayerId 0), 3), (Recipient.ToCreature (ObjectId.MkObjectId 7), 1)]),
             Binding.perMember = Just (Map.fromList [(Recipient.ToPlayer (PlayerId.MkPlayerId 1), 0), (Recipient.ToPlayer (PlayerId.MkPlayerId 2), 3)]),
-            Binding.mana = Just (Mana.MkMana [ManaSpec.plain ManaType.Colorless])
+            Binding.mana = Just (Mana.MkMana [ManaSpec.plain ManaType.Colorless]),
+            Binding.kinds = Just (Set.singleton CounterKind.PlusOnePlusOne)
           }
       )
       ( "{\"targets\":[{\"type\":\"ToPlayer\",\"value\":0}],"
@@ -61,7 +63,7 @@ spec s = Spec.describe s "Parun.Codec.Binding" $ do
           <> "\"perMember\":[{\"key\":{\"type\":\"ToPlayer\",\"value\":1},\"value\":0},{\"key\":{\"type\":\"ToPlayer\",\"value\":2},\"value\":3}],"
           <> "\"mana\":["
           <> ManaSpec.plainJson "{\"type\":\"Colorless\"}"
-          <> "]}"
+          <> "],\"kinds\":[{\"type\":\"PlusOnePlusOne\"}]}"
       )
   -- A name-keyed map is a JSON OBJECT keyed by the slot name, written in
   -- ascending key order. The two entries are inserted in DESCENDING slot-name

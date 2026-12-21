@@ -19,8 +19,10 @@ import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Binding as Binding
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExiledPile as ExiledPile
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectId as ObjectId
@@ -461,6 +463,17 @@ eventAmount = SlotName.MkSlotName (Text.pack "thatMuch")
 -- binding-side sweep `eventAmount` has.
 preventedDamageSource :: SlotName.SlotName
 preventedDamageSource = SlotName.MkSlotName (Text.pack "thatDamageSource")
+
+-- CR 122.6 / 603.2: the reserved slot under which a counter trigger's event
+-- binds the kinds of counter it moved (Binding.kinds), each kind once, a
+-- batch's the union of its members' (Parun.Engine.Event.Binding.batchBindings).
+-- Aragorn, Company Leader's "those kinds of counters" reads it through
+-- Parun.Types.CounterKindsFrom.KindsBound.
+--
+-- Not a target, so the same CR 608.2b posture and the same "no card's
+-- targetSlots may name it" sweep as eventAmount.
+thoseKinds :: SlotName.SlotName
+thoseKinds = SlotName.MkSlotName (Text.pack "thoseKinds")
 
 -- CR 614.1c: the reserved slot under which a permanent records the permanents
 -- sacrificed as it entered, by every as-enters sacrifice it has -- its own row
@@ -2047,6 +2060,14 @@ setPaidMana spent
 setEventAmount :: Natural.Natural -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setEventAmount n = Map.insert eventAmount (toAmount n)
 
+-- Bind the kinds of counter an event moved under the reserved thoseKinds slot.
+setThoseKinds :: Set.Set (CounterKind.CounterKind Keyword.Keyword) -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setThoseKinds ks = Map.insert thoseKinds Binding.empty {Binding.kinds = Just ks}
+
+-- The kinds of counter bound under `slot`, empty where none are.
+kindsOf :: SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Set.Set (CounterKind.CounterKind Keyword.Keyword)
+kindsOf slot = Maybe.fromMaybe Set.empty . (Binding.kinds <=< Map.lookup slot)
+
 -- The modes chosen for a spell, read from its binding environment. Empty when
 -- absent (defensive; cast always stamps it, forced or prompted).
 modesOf :: Map.Map SlotName.SlotName Binding.Binding -> Seq.Seq ModeIndex.ModeIndex
@@ -2359,7 +2380,8 @@ mergeBinding a b =
       Binding.votes = Foldable.asum [Binding.votes a, Binding.votes b],
       Binding.division = Foldable.asum [Binding.division a, Binding.division b],
       Binding.perMember = Foldable.asum [Binding.perMember a, Binding.perMember b],
-      Binding.mana = Foldable.asum [Binding.mana a, Binding.mana b]
+      Binding.mana = Foldable.asum [Binding.mana a, Binding.mana b],
+      Binding.kinds = Foldable.asum [Binding.kinds a, Binding.kinds b]
     }
 
 -- CR 400.7h: `recipient` with a naming of `old` renamed to `new`, keeping its
@@ -2392,5 +2414,6 @@ renameObject old new binding =
           Binding.votes = Binding.votes binding,
           Binding.division = fmap (Map.mapKeys renameRecipient) (Binding.division binding),
           Binding.perMember = fmap (Map.mapKeys renameRecipient) (Binding.perMember binding),
-          Binding.mana = Binding.mana binding
+          Binding.mana = Binding.mana binding,
+          Binding.kinds = Binding.kinds binding
         }

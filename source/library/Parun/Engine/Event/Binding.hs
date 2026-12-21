@@ -66,6 +66,7 @@ import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterGrouping as CounterGrouping
 import qualified Parun.Types.CounterHolder as CounterHolder
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CountersPlaced as CountersPlaced
@@ -207,6 +208,15 @@ countersMovedOn event = case event of
   GameEvent.CountersRemoved change -> Just (Right (CounterChange.object change), Natural.minusSaturating (CounterChange.before change) (CounterChange.after change))
   _ -> Nothing
 
+-- CR 122.1: the kind of counter an event moved on or off an OBJECT, which
+-- eventBindings' CountersChange arm binds under Binding.thoseKinds. A
+-- player's counters are another type (CR 122.1's energy, poison) and bind none.
+objectCounterKind :: GameEvent.GameEvent -> Maybe (CounterKind.CounterKind Keyword.Type.Keyword)
+objectCounterKind event = case event of
+  GameEvent.CountersPut placed -> Just (CountersPlaced.kind placed)
+  GameEvent.CountersRemoved change -> Just (CounterChange.kind change)
+  _ -> Nothing
+
 -- CR 122.1: whether a counter trigger can match counters put on a player: its
 -- holder admits players, and it watches placements of any kind or of a
 -- player's kind (no WhichCounters.OfKind names a player's kind).
@@ -277,6 +287,9 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- not the damage that caused it (CR 306.8's removal saturates), and one CR
   -- 510.2 batch is one record. Auntie Ool, Cursewretch reads the creature.
   --
+  -- The KIND under `thoseKinds`, for an object's counters: Aragorn, Company
+  -- Leader's "those kinds of counters", a batch's the union (batchBindings).
+  --
   -- Unconditional given a match, which is what eventBindingSlots' promise needs:
   -- every counter event carries its object and both counts. The amount needs one
   -- permanent, the object one permanent the bearer does not name already
@@ -298,7 +311,8 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
             withAmount = case CounterTrigger.grouping counterTrigger of
               CounterGrouping.EachPermanent -> Binding.setEventAmount amount
               _ -> id
-         in withObject (withAmount Map.empty)
+            withKinds = maybe id (Binding.setThoseKinds . Set.singleton) (objectCounterKind event)
+         in withKinds (withObject (withAmount Map.empty))
   -- CR 603.2c's batch reading: the damagers' CONTROLLER, Norn's Decree's "that
   -- opponent", off the same `postEventView` the matcher read the Filter
   -- through, so "whose was it" and "did it qualify" come from one sample. And
@@ -1102,7 +1116,8 @@ batchPartition cond bindings =
 -- is the whole Parun.Types.EventGroup (one `batchPartition` key's share of it),
 -- so its bindings are the JOIN of what each member it matched contributes, in
 -- log order. Binding.amount ADDS across members -- "that many" counts the batch,
--- not its first event -- and Binding.objects appends; every other field keeps
+-- not its first event -- Binding.objects appends, and Binding.kinds unions
+-- ("those kinds of counters" are the batch's); every other field keeps
 -- Binding.mergeBinding's left bias. Called by both gatherers, eventTriggers and delayedPending, with the
 -- per-member eventBindings of every matching member.
 --
@@ -1113,7 +1128,8 @@ batchBindings (first :| rest) =
   let join a b =
         (Binding.mergeBinding a b)
           { Binding.Type.amount = Foldable.asum [(+) <$> Binding.Type.amount a <*> Binding.Type.amount b, Binding.Type.amount a, Binding.Type.amount b],
-            Binding.Type.objects = Binding.Type.objects a <> Binding.Type.objects b
+            Binding.Type.objects = Binding.Type.objects a <> Binding.Type.objects b,
+            Binding.Type.kinds = Binding.Type.kinds a <> Binding.Type.kinds b
           }
    in List.foldl' (Map.unionWith join) first rest
 
@@ -1954,9 +1970,10 @@ eventBindingSlots cond = case cond of
   -- eventBindings' CountersChange arm, field by field: the amount per permanent,
   -- the object where it is not the bearer and is one permanent, and never where
   -- the holder admits players, whose events bind a player instead, always so
-  -- for a player's kind. A batch binds nothing, a OneOrMore Leaves' answer: Cloaked Cadet, the only printing of that
+  -- for a player's kind. A batch binds no object, a OneOrMore Leaves' answer: Cloaked Cadet, the only printing of that
   -- form (Scryfall o:"counters are put on one or more", 2026-08-25), names none
   -- of the permanents, and a printing whose payload said "it" would refute this.
+  -- The kinds always, where no player's counters can match.
   TriggerCondition.CountersChange counterTrigger ->
     let object = case (CounterTrigger.holder counterTrigger, CounterTrigger.grouping counterTrigger) of
           (CounterHolder.Permanent {}, CounterGrouping.EachCounter) | not (watchesPlayers counterTrigger) -> Set.singleton Binding.became
@@ -1967,7 +1984,8 @@ eventBindingSlots cond = case cond of
         amount = case CounterTrigger.grouping counterTrigger of
           CounterGrouping.EachPermanent -> Set.singleton Binding.eventAmount
           _ -> Set.empty
-     in object <> amount
+        kinds = if watchesPlayers counterTrigger then Set.empty else Set.singleton Binding.thoseKinds
+     in object <> amount <> kinds
   TriggerCondition.SelfBecomesClassLevel _ -> Set.empty
   -- CR 709.5h names the permanent and the half, and CR 113.7a's source slot
   -- already names the permanent. The HALF is not bound: no printing says "that
@@ -2261,8 +2279,10 @@ eventBindingSlotsSometimes cond = case cond of
   -- The holder a counter trigger watching players too names: the permanent
   -- under `became`, the player under `triggerPlayer`, whichever got the
   -- counters (eventBindings' CountersChange arm). All Will Be One reads neither.
+  -- And the kinds, which only a permanent's counters bind (objectCounterKind).
   TriggerCondition.CountersChange counterTrigger
-    | watchesPlayers counterTrigger && not (watchesOnlyPlayers counterTrigger) && CounterTrigger.grouping counterTrigger /= CounterGrouping.EachBatch -> Set.fromList [Binding.became, Binding.triggerPlayer]
+    | watchesPlayers counterTrigger && not (watchesOnlyPlayers counterTrigger) && CounterTrigger.grouping counterTrigger /= CounterGrouping.EachBatch -> Set.fromList [Binding.became, Binding.triggerPlayer, Binding.thoseKinds]
+    | watchesPlayers counterTrigger && not (watchesOnlyPlayers counterTrigger) -> Set.singleton Binding.thoseKinds
   _ -> Set.empty
 
 -- CR 603.2 / 120.1: the slots a DealsDamage trigger's eventBindings arm binds,

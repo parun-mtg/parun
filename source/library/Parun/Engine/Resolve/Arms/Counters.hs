@@ -104,6 +104,7 @@ import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterDestination as CounterDestination
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterKindFor as CounterKindFor
+import qualified Parun.Types.CounterKindsFrom as CounterKindsFrom
 import qualified Parun.Types.CounterSpread as CounterSpread
 import qualified Parun.Types.CounteredEnd as CounteredEnd
 import qualified Parun.Types.Divide as Divide
@@ -433,8 +434,9 @@ putCountersFrom resolving source controller legal (PutCountersFrom.MkPutCounters
   Monad.unless (Map.null tally) . Event.simultaneously . Monad.forM_ targets $ \target ->
     Monad.forM_ (Map.toList tally) (uncurry (Event.putCounters (CounterCause.ByEffect controller) target))
 
--- CR 122.6: one counter of each kind among the permanents `among` names, on
--- what `ref` names. The kinds are read once, as the instruction is reached (CR
+-- CR 122.6: one counter of each kind `among` names, on what `ref` names: the
+-- kinds on its permanents, or those its trigger event bound (Aragorn, Company
+-- Leader's). The kinds are read once, as the instruction is reached (CR
 -- 608.2h), each kind once however many permanents bear it (CR 122.1's
 -- interchangeable counters). `ref` is asked once per kind, in ascending kind
 -- order, every choice made before any counter lands (CR 608.2d), so Exotic
@@ -444,7 +446,9 @@ putCountersFrom resolving source controller legal (PutCountersFrom.MkPutCounters
 putCounterOfEachKind :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutCounterOfEachKind.PutCounterOfEachKind -> Game.Type.Game ()
 putCounterOfEachKind resolving source controller legal chosen (PutCounterOfEachKind.MkPutCounterOfEachKind among ref) = do
   gs <- State.get
-  let kinds = Set.toAscList (foldMap (Set.fromList . Common.objectKinds gs) (Slots.objectRefObjects legal resolving controller source gs among))
+  let kinds = Set.toAscList $ case among of
+        CounterKindsFrom.KindsOn objects -> foldMap (Set.fromList . Common.objectKinds gs) (Slots.objectRefObjects legal resolving controller source gs objects)
+        CounterKindsFrom.KindsBound slot -> Binding.kindsOf slot (Slots.resolvingBindings resolving gs)
   picks <- Monad.forM kinds $ \kind -> fmap ((,) kind) (Common.askingObjects Common.Present (Just kind) resolving source controller legal chosen ref)
   cause <- State.gets (Event.resolvingCounterCause controller)
   Monad.unless (all (null . snd) picks) . Event.simultaneously . Monad.forM_ picks $ \(kind, targets) ->

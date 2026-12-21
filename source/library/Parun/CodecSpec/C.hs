@@ -155,6 +155,7 @@ import qualified Parun.Codec.CounterDestinationSpec
 import qualified Parun.Codec.CounterGroupingSpec
 import qualified Parun.Codec.CounterHolderSpec
 import qualified Parun.Codec.CounterKindSpec
+import qualified Parun.Codec.CounterKindsFromSpec
 import qualified Parun.Codec.CounterLimitSpec
 import qualified Parun.Codec.CounterLinkSpec
 import qualified Parun.Codec.CounterLinkedSpec
@@ -332,6 +333,7 @@ spec s = do
   Parun.Codec.CounterPatternSpec.spec s
   Parun.Codec.CounterGroupingSpec.spec s
   Parun.Codec.CounterHolderSpec.spec s
+  Parun.Codec.CounterKindsFromSpec.spec s
   Parun.Codec.CounteringTriggerSpec.spec s
   Parun.Codec.CounterMotionSpec.spec s
   Parun.Codec.CounterTriggerSpec.spec s
