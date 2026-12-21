@@ -92,7 +92,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.38 / 509.1b: when the opponent guesses wrong, Gollum, Scheming Guide's controller draws a card and it deals combat damage",
+  "description": "CR 509.1b: when the opponent guesses wrong, Gollum, Scheming Guide's controller draws a card and it deals combat damage",
   "note": "The top card is an Island; alice chooses land, bob guesses it is not, so alice draws the Island and Gollum hits bob for 2 past his untapped Hill Giant.",
   "timeline": [
     {

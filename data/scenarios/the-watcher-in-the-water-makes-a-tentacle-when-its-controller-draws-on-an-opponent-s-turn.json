@@ -108,7 +108,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.2 / 121: The Watcher in the Water makes a Tentacle when its controller draws during an opponent's turn, and none on their own",
+  "description": "CR 603.2 / 121.1: The Watcher in the Water makes a Tentacle when its controller draws during an opponent's turn, and none on their own",
   "note": "bob's turn: alice casts Think Twice and draws one, making a Tentacle; the draw step of alice's own turn made none.",
   "timeline": [
     {

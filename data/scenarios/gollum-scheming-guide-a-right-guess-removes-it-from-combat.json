@@ -92,7 +92,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.38 / 506.4: when the opponent guesses right, Gollum, Scheming Guide leaves combat and its controller draws nothing",
+  "description": "CR 506.4: when the opponent guesses right, Gollum, Scheming Guide leaves combat and its controller draws nothing",
   "note": "The top card is an Island; alice chooses land, bob guesses it is one, the Island is revealed and Gollum deals no damage.",
   "timeline": [
     {

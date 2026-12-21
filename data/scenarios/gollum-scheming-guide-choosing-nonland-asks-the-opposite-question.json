@@ -92,7 +92,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.38: the chosen kind of card is what the guess is about",
+  "description": "Gollum, Scheming Guide: the kind its controller chooses decides what the opponent guesses",
   "note": "The top card is an Island; alice chooses nonland, bob guesses it is a nonland and is wrong, so alice draws.",
   "timeline": [
     {
