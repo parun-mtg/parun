@@ -235,6 +235,7 @@ import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterDestination as CounterDestination
 import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounterKindsFrom as CounterKindsFrom
 import qualified Parun.Types.CounterLimit as CounterLimit
 import qualified Parun.Types.CounterLossR as CounterLossR
 import qualified Parun.Types.CounterMotion as CounterMotion
@@ -958,7 +959,7 @@ objectRefPositions =
         ("divide", Effect.Divide (Divide.MkDivide (Quantity.Type.Literal 3) (plantedRef "dv") (PlayerRef.Relative PlayerRelation.You) (SlotName.MkSlotName (Text.pack "split"))), [plantedRef "dv"]),
         ("move-counters", Effect.MoveCounters (MoveCounters.MkMoveCounters (plantedRef "mc-from") MovedKinds.Every Nothing (plantedRef "mc-to")), [plantedRef "mc-from", plantedRef "mc-to"]),
         ("put-counters-from", Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom (SlotName.MkSlotName (Text.pack "giver")) Nothing (plantedRef "pf")), [plantedRef "pf"]),
-        ("put-counter-of-each-kind", Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (plantedRef "pk-among") (plantedRef "pk-ref")), [plantedRef "pk-among", plantedRef "pk-ref"]),
+        ("put-counter-of-each-kind", Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (plantedRef "pk-among")) (plantedRef "pk-ref")), [plantedRef "pk-among", plantedRef "pk-ref"]),
         ("tap", Effect.Tap (Tap.plain (plantedRef "ta")), [plantedRef "ta"]),
         ("untap", Effect.Untap (plantedRef "un"), [plantedRef "un"]),
         ("set-half-locked", Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked False False (plantedRef "hl")), [plantedRef "hl"]),
@@ -6427,7 +6428,12 @@ effectFilters effect = case effect of
   -- it; see #2728.
   Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom _ kind ref) -> frame Unframed (foldMap counterKindFilters kind) <> frame SourceHostFramed (objectRefFilters ref)
   -- Both sides ObjectRefs, MoveCounters' framing; no kind or count is written.
-  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among ref) -> frame SourceHostFramed (objectRefFilters among <> objectRefFilters ref)
+  -- A bound slot's kinds carry no Filter.
+  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among ref) ->
+    let kindFilters = case among of
+          CounterKindsFrom.KindsOn objects -> objectRefFilters objects
+          CounterKindsFrom.KindsBound _ -> mempty
+     in frame SourceHostFramed (kindFilters <> objectRefFilters ref)
   -- FOUR positions, PutCounters' framing: BOTH sides are ObjectRefs and carry a
   -- Filter apiece -- Spike Cannibal's "all creatures" on the first, Forgotten
   -- Ancient's "other creatures" on the second. The moved kinds hold the other

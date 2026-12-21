@@ -721,6 +721,8 @@ library
     Parun.Codec.CounteringTrigger
     Parun.Codec.CounteringTriggerSpec
     Parun.Codec.CounterKind
+    Parun.Codec.CounterKindsFrom
+    Parun.Codec.CounterKindsFromSpec
     Parun.Codec.CounterKindSpec
     Parun.Codec.CounterLimit
     Parun.Codec.CounterLimitSpec
@@ -3121,6 +3123,7 @@ library
     Parun.Types.CounterKind
     Parun.Types.CounterKindFamily
     Parun.Types.CounterKindFor
+    Parun.Types.CounterKindsFrom
     Parun.Types.CounterLimit
     Parun.Types.CounterLink
     Parun.Types.CounterLinked

@@ -180,6 +180,7 @@ import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterDestination as CounterDestination
 import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounterKindsFrom as CounterKindsFrom
 import qualified Parun.Types.CounterLimit as CounterLimit
 import qualified Parun.Types.CounterLinked as CounterLinked
 import qualified Parun.Types.CounterLossR as CounterLossR
@@ -1379,7 +1380,10 @@ effectChildren c effect = case effect of
   Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from kind ref) ->
     fmap Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom <$> onSlot c from <*> traverse (onCounterKind c) kind <*> onObjectRef c ref)
   Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among ref) ->
-    fmap Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind <$> onObjectRef c among <*> onObjectRef c ref)
+    let kinds = case among of
+          CounterKindsFrom.KindsOn objects -> CounterKindsFrom.KindsOn <$> onObjectRef c objects
+          CounterKindsFrom.KindsBound named -> CounterKindsFrom.KindsBound <$> onSlot c named
+     in fmap Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind <$> kinds <*> onObjectRef c ref)
   Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters who kind quantity) ->
     fmap Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters <$> onPlayer c who <*> pure kind <*> onQuantity c quantity)
   Effect.RemovePlayerCounters (RemovePlayerCounters.MkRemovePlayerCounters who kind quantity tally) ->

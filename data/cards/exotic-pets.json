@@ -86,22 +86,25 @@
                     "type": "PutCounterOfEachKind",
                     "value": {
                       "among": {
-                        "type": "EachMatching",
+                        "type": "KindsOn",
                         "value": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            },
-                            {
-                              "type": "HeldBy",
-                              "value": {
-                                "holder": "Controller",
-                                "relation": "You"
+                          "type": "EachMatching",
+                          "value": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Controller",
+                                  "relation": "You"
+                                }
                               }
-                            }
-                          ]
+                            ]
+                          }
                         }
                       },
                       "ref": {

@@ -94,6 +94,7 @@ import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounterKindsFrom as CounterKindsFrom
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
@@ -1653,8 +1654,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (ObjectRef.EachMatching (Filter.And [])) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "fish")))))
-      " {\"type\":\"PutCounterOfEachKind\",\"value\":{\"among\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[]}},\"ref\":{\"type\":\"InSlot\",\"value\":\"fish\"}}} "
+      (Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (ObjectRef.EachMatching (Filter.And []))) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "fish")))))
+      " {\"type\":\"PutCounterOfEachKind\",\"value\":{\"among\":{\"type\":\"KindsOn\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[]}}},\"ref\":{\"type\":\"InSlot\",\"value\":\"fish\"}}} "
   -- CR 122: PutCounters' mirror, and a distinct tag -- a signed amount under one
   -- tag would make the two indistinguishable in a card file.
   Spec.it s "RemoveCounters" $
