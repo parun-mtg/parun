@@ -22,10 +22,13 @@
                     }
                   },
                   {
-                    "type": "ManaValueParity",
+                    "type": "MeasureParity",
                     "value": {
-                      "type": "Printed",
-                      "value": "Even"
+                      "measure": "ManaValue",
+                      "parity": {
+                        "type": "Printed",
+                        "value": "Even"
+                      }
                     }
                   }
                 ]
@@ -48,10 +51,13 @@
             "type": "CantCastMatching",
             "value": {
               "matching": {
-                "type": "ManaValueParity",
+                "type": "MeasureParity",
                 "value": {
-                  "type": "Printed",
-                  "value": "Even"
+                  "measure": "ManaValue",
+                  "parity": {
+                    "type": "Printed",
+                    "value": "Even"
+                  }
                 }
               }
             }

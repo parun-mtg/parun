@@ -3111,23 +3111,26 @@ matches context view predicate = case predicate of
   -- controls"), never one with no controller. relatesTo is the comparison,
   -- shared with HasCounters.
   Filter.Measures m -> relatesTo context view (Measures.comparison m) (Measures.operand m) (measureOf (Measures.measure m) view)
-  -- CR 202.3 again, read for parity. Void Winnower's reminder text is the
-  -- boundary case in the rulebook's own words -- "(Zero is even.)" -- and `even
-  -- 0` agrees, which is also CR 202.3a's answer for an object with no mana cost:
-  -- an animated land has a mana value of 0 and so an EVEN one.
+  -- The atom above's measure, read for parity. Void Winnower's and Zimone's
+  -- Hypothesis's reminder text is the boundary case in the rulebook's own
+  -- words -- "(Zero is even.)" -- and `even 0` agrees, which is also CR
+  -- 202.3a's answer for an object with no mana cost: an animated land has a
+  -- mana value of 0 and so an EVEN one. A negative power is used as it is (CR
+  -- 107.1b), and `even` reads -1 as odd.
   --
-  -- Vacuously False where there is no mana value at all, exactly as the atom
-  -- above is: a player, or an event snapshot carrying none. An ability on the
-  -- stack is NOT that case -- CR 202.3a's 0 is even, and it matches. The
-  -- chosen parity is that of sourceChosenNumber, vacuously False where the
-  -- source has chosen none, HasChosenColor's posture. A granted bare
-  -- protection quality never reaches it: Parun.Engine.Keyword.withChoices
-  -- bakes the choice out (Lavabrink Venturer).
-  Filter.ManaValueParity operand ->
+  -- Vacuously False where there is no such measure at all, exactly as the
+  -- atom above is: a player, a noncreature's power, or an event snapshot
+  -- carrying none. An ability on the stack is NOT that case for mana value --
+  -- CR 202.3a's 0 is even, and it matches. The chosen parity is that of
+  -- sourceChosenNumber, vacuously False where the source has chosen none,
+  -- HasChosenColor's posture. A granted bare protection quality never reaches
+  -- it: Parun.Engine.Keyword.withChoices bakes the choice out (Lavabrink
+  -- Venturer).
+  Filter.MeasureParity measure operand ->
     let wanted = case operand of
           ParityOperand.Printed parity -> Just parity
           ParityOperand.ChosenParity -> fmap (parityOf . toInteger) (sourceChosenNumber context)
-     in Maybe.fromMaybe False ((==) <$> fmap parityOf (manaValue view) <*> wanted)
+     in Maybe.fromMaybe False ((==) <$> fmap parityOf (measureOf measure view) <*> wanted)
   -- CR 107.4 / 202.1, exact symbols ({X}{X}{R} repeats {X}, {R/G}{R/G} the
   -- hybrid). A split card's combined cost is its halves' symbols side by side
   -- (CR 709.4b's last sentence), so Crime // Punishment repeats {B}. No mana
@@ -4309,7 +4312,7 @@ bakeProducedColors produced predicate = case predicate of
 -- CR 601.3a's lookahead is the one caller (Parun.Engine.PlayerEffect
 -- prohibitsCasting). Asking whether some choice of X could take a spell out of a
 -- prohibition means asking one Filter at more than one mana value, and this is
--- what BOUNDS that search: a literal comparison and ManaValueParity are the
+-- what BOUNDS that search: a literal comparison and MeasureParity are the
 -- whole of the mana-value vocabulary a filter in this POSITION may use, so above
 -- every literal returned here the only distinction a Filter can still draw is
 -- parity, and a sample running two past the greatest literal has already seen
@@ -4374,9 +4377,9 @@ manaValueThresholds predicate = case predicate of
   -- have to argue that no nested atom can ever matter, which is a claim about the
   -- inner filter rather than about this atom.
   Filter.Controls _ f -> manaValueThresholds f
-  -- Reads the mana value and compares it against NO literal, so it bounds
-  -- nothing: parity is what the sample's two-past-the-greatest tail is for.
-  Filter.ManaValueParity _ -> []
+  -- Compares its measure against NO literal, so it bounds nothing: a mana
+  -- value's parity is what the sample's two-past-the-greatest tail is for.
+  Filter.MeasureParity {} -> []
   Filter.ManaCostRepeatsSymbol -> []
   Filter.ManaCostHasSymbol _ -> []
   Filter.HasManaCost _ -> []
@@ -4571,7 +4574,7 @@ statesAQuality predicate = case predicate of
   -- card as much when X is computed, or is another object's, as when it is
   -- printed.
   Filter.Measures _ -> True
-  Filter.ManaValueParity _ -> True
+  Filter.MeasureParity {} -> True
   Filter.ManaCostRepeatsSymbol -> True
   Filter.ManaCostHasSymbol _ -> True
   Filter.HasManaCost _ -> True
@@ -4774,7 +4777,7 @@ readsSourceValues predicate = case predicate of
   Filter.Unwritten f -> readsSourceValues f
   Filter.Controls _ f -> readsSourceValues f
   Filter.Measures m -> operandReadsSource (Measures.operand m)
-  Filter.ManaValueParity operand -> case operand of
+  Filter.MeasureParity _ operand -> case operand of
     ParityOperand.Printed _ -> False
     ParityOperand.ChosenParity -> True
   Filter.ManaCostRepeatsSymbol -> False
@@ -4958,7 +4961,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.Unwritten {} -> False
   Filter.Controls {} -> False
   Filter.Measures {} -> False
-  Filter.ManaValueParity {} -> False
+  Filter.MeasureParity {} -> False
   Filter.ManaCostRepeatsSymbol {} -> False
   Filter.ManaCostHasSymbol {} -> False
   Filter.HasManaCost {} -> False

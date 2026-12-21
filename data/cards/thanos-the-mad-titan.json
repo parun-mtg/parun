@@ -100,9 +100,12 @@
                                   }
                                 },
                                 {
-                                  "type": "ManaValueParity",
+                                  "type": "MeasureParity",
                                   "value": {
-                                    "type": "ChosenParity"
+                                    "measure": "ManaValue",
+                                    "parity": {
+                                      "type": "ChosenParity"
+                                    }
                                   }
                                 }
                               ]

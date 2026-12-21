@@ -49,9 +49,12 @@
                   {
                     "type": "Not",
                     "value": {
-                      "type": "ManaValueParity",
+                      "type": "MeasureParity",
                       "value": {
-                        "type": "ChosenParity"
+                        "measure": "ManaValue",
+                        "parity": {
+                          "type": "ChosenParity"
+                        }
                       }
                     }
                   }
@@ -76,9 +79,12 @@
                   "value": "Creature"
                 },
                 {
-                  "type": "ManaValueParity",
+                  "type": "MeasureParity",
                   "value": {
-                    "type": "ChosenParity"
+                    "measure": "ManaValue",
+                    "parity": {
+                      "type": "ChosenParity"
+                    }
                   }
                 }
               ]

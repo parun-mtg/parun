@@ -5636,9 +5636,8 @@ filterReads f = case f of
   -- CR 109.3's characteristics hold no stickers.
   Filter.Type.HasSticker _ -> Set.empty
   Filter.Type.Stickered -> Set.empty
-  -- CR 202.3 reads the mana cost, which layer 1 alone sets (CR 707.2) and no
-  -- Modification writes.
-  Filter.Type.ManaValueParity _ -> Set.empty
+  -- The measure read, as the Measures atom's.
+  Filter.Type.MeasureParity measure _ -> measureReads measure
   Filter.Type.ManaCostRepeatsSymbol -> Set.empty
   Filter.Type.ManaCostHasSymbol _ -> Set.empty
   Filter.Type.HasManaCost _ -> Set.empty
@@ -5864,7 +5863,7 @@ filterReadsPeers f = case f of
   Filter.Type.HasCountersOfAnyKind -> False
   Filter.Type.HasSticker _ -> False
   Filter.Type.Stickered -> False
-  Filter.Type.ManaValueParity _ -> False
+  Filter.Type.MeasureParity {} -> False
   Filter.Type.ManaCostRepeatsSymbol -> False
   Filter.Type.ManaCostHasSymbol _ -> False
   Filter.Type.HasManaCost _ -> False

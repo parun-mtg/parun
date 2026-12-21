@@ -7,10 +7,13 @@
           "value": {
             "type": "EachCard",
             "value": {
-              "type": "ManaValueParity",
+              "type": "MeasureParity",
               "value": {
-                "type": "Printed",
-                "value": "Even"
+                "measure": "ManaValue",
+                "parity": {
+                  "type": "Printed",
+                  "value": "Even"
+                }
               }
             }
           }
@@ -102,10 +105,13 @@
                                     "value": "Creature"
                                   },
                                   {
-                                    "type": "ManaValueParity",
+                                    "type": "MeasureParity",
                                     "value": {
-                                      "type": "Printed",
-                                      "value": "Even"
+                                      "measure": "ManaValue",
+                                      "parity": {
+                                        "type": "Printed",
+                                        "value": "Even"
+                                      }
                                     }
                                   }
                                 ]

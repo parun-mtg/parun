@@ -36,7 +36,7 @@ data ChosenQuality keyword
     --
     -- Unprinted: a random number with no most. Parun.Codec.ChosenQuality refuses it.
     Number Natural.Natural (Maybe Natural.Natural) CardSelection.CardSelection
-  | -- | CR 607.2d: odd or even, written to Object.chosenNumber as 0 or 1 for Filter.ManaValueParity to read (Gollum, Riddle Master).
+  | -- | CR 607.2d: odd or even, written to Object.chosenNumber as 0 or 1 for Filter.MeasureParity to read (Gollum, Riddle Master).
     Parity
   | -- | CR 607.2f / 614.12c: one of the card's words, written to Object.chosenNumber as its 1-based position for a Quantity.ChosenNumber condition to read (Citadel Siege).
     Word (NonEmpty.NonEmpty Text.Text)

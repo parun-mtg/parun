@@ -238,12 +238,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.HasManaCost (ManaCost.MkManaCost [ManaSymbol.Generic 1]))
       " {\"type\":\"HasManaCost\",\"value\":[{\"type\":\"Generic\",\"value\":1}]} "
-  Spec.it s "ManaValueParity" $
+  Spec.it s "MeasureParity" $
     Common.assertCodec
       s
       codec
-      (Filter.ManaValueParity ParityOperand.ChosenParity)
-      " {\"type\":\"ManaValueParity\",\"value\":{\"type\":\"ChosenParity\"}} "
+      (Filter.MeasureParity Measure.Power ParityOperand.ChosenParity)
+      " {\"type\":\"MeasureParity\",\"value\":{\"measure\":\"Power\",\"parity\":{\"type\":\"ChosenParity\"}}} "
   Spec.it s "HeldBy" $
     Common.assertCodec
       s

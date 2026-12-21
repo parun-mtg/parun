@@ -668,7 +668,7 @@ filterChildren children predicate = case predicate of
   Filter.HasEnchant _ -> pure predicate
   Filter.HasProtectionFrom _ -> pure predicate
   Filter.Measures measures -> fmap Filter.Measures (measuresChildren children measures)
-  Filter.ManaValueParity _ -> pure predicate
+  Filter.MeasureParity {} -> pure predicate
   Filter.ManaCostRepeatsSymbol -> pure predicate
   Filter.ManaCostHasSymbol _ -> pure predicate
   Filter.HasManaCost _ -> pure predicate

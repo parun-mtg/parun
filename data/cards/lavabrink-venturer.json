@@ -55,9 +55,12 @@
                 "type": "Protection",
                 "value": {
                   "quality": {
-                    "type": "ManaValueParity",
+                    "type": "MeasureParity",
                     "value": {
-                      "type": "ChosenParity"
+                      "measure": "ManaValue",
+                      "parity": {
+                        "type": "ChosenParity"
+                      }
                     }
                   },
                   "spares": null
