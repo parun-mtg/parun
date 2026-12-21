@@ -67,6 +67,7 @@ import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DiscardWay as DiscardWayType
 import qualified Parun.Types.Filter as FilterType
 import qualified Parun.Types.PlayerAction as PlayerActionType
+import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRefType
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TurnKind as TurnKind
@@ -269,13 +270,14 @@ codec =
       Arm.payload "SpellsCastUsingThisTurn" KeywordFamily.codec Quantity.SpellsCastUsingThisTurn (\x -> case x of Quantity.SpellsCastUsingThisTurn y -> Just y; _ -> Nothing),
       Arm.payload "PhasesBegunThisTurn" PhaseSelector.codec Quantity.PhasesBegunThisTurn (\x -> case x of Quantity.PhasesBegunThisTurn y -> Just y; _ -> Nothing),
       Arm.nullary "SubgamesThisMatch" Quantity.SubgamesThisMatch,
-      -- CR 309.7's tally, with only a PlayerRef on the wire for
-      -- DilemmasFacedThisTurn's reason above -- read off the player rather than
-      -- the log, since a completion outlives the turn it happened in. The
-      -- threshold that turns the count into "you've completed a dungeon" is the
+      -- The game-long tallies, one spelling per record and only a PlayerRef on
+      -- the wire for DilemmasFacedThisTurn's reason above -- read off the player
+      -- rather than the log, since each outlives the turn it grew in. The
+      -- threshold that turns a count into "you've completed a dungeon" is the
       -- Comparison's, not this arm's.
-      Arm.payload "DungeonsCompleted" PlayerRef.codec Quantity.DungeonsCompleted (\x -> case x of Quantity.DungeonsCompleted y -> Just y; _ -> Nothing),
-      Arm.payload "CommanderCasts" PlayerRef.codec Quantity.CommanderCasts (\x -> case x of Quantity.CommanderCasts y -> Just y; _ -> Nothing),
+      Arm.payload "DungeonsCompleted" PlayerRef.codec (Quantity.Recorded PlayerRecord.DungeonsCompleted) (\x -> case x of Quantity.Recorded PlayerRecord.DungeonsCompleted y -> Just y; _ -> Nothing),
+      Arm.payload "CommanderCasts" PlayerRef.codec (Quantity.Recorded PlayerRecord.CommanderCasts) (\x -> case x of Quantity.Recorded PlayerRecord.CommanderCasts y -> Just y; _ -> Nothing),
+      Arm.payload "RingTemptations" PlayerRef.codec (Quantity.Recorded PlayerRecord.RingTemptations) (\x -> case x of Quantity.Recorded PlayerRecord.RingTemptations y -> Just y; _ -> Nothing),
       Arm.payload "CommanderColors" CommanderColors.codec Quantity.CommanderColors (\x -> case x of Quantity.CommanderColors y -> Just y; _ -> Nothing),
       -- CR 309.7 asked of ONE dungeon, so a player and a printed name go on the
       -- wire together -- PlayerCounters' payload shape. The threshold that turns
@@ -457,8 +459,9 @@ tagOf x = case x of
   Quantity.SpellsCastUsingThisTurn {} -> "SpellsCastUsingThisTurn"
   Quantity.PhasesBegunThisTurn {} -> "PhasesBegunThisTurn"
   Quantity.SubgamesThisMatch {} -> "SubgamesThisMatch"
-  Quantity.DungeonsCompleted {} -> "DungeonsCompleted"
-  Quantity.CommanderCasts {} -> "CommanderCasts"
+  Quantity.Recorded PlayerRecord.DungeonsCompleted _ -> "DungeonsCompleted"
+  Quantity.Recorded PlayerRecord.CommanderCasts _ -> "CommanderCasts"
+  Quantity.Recorded PlayerRecord.RingTemptations _ -> "RingTemptations"
   Quantity.CommanderColors {} -> "CommanderColors"
   Quantity.CompletedDungeon {} -> "CompletedDungeon"
   Quantity.DraftNotes {} -> "DraftNotes"

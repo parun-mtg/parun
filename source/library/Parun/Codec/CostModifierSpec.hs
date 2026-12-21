@@ -21,6 +21,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.PerTarget as PerTarget
+import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -48,7 +49,7 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
           (Filter.HasCardType CardType.Creature)
           (Just Filter.IsSource)
           (Just (PerTarget.MkPerTarget (Filter.HasCardType CardType.Creature) Nothing))
-          (Just (Quantity.CommanderCasts (PlayerRef.Relative PlayerRelation.You)))
+          (Just (Quantity.Recorded PlayerRecord.CommanderCasts (PlayerRef.Relative PlayerRelation.You)))
           CountedAgainst.PaidFor
           (Just (TurnOrdinal.MkTurnOrdinal (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)) 1))
           (CostChange.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic 2]) 1 Nothing))

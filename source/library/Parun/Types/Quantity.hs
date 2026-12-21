@@ -44,6 +44,7 @@ import qualified Parun.Types.ObjectDamage as ObjectDamage
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerDesignationTally as PlayerDesignationTally
+import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.RollTotalsThisTurn as RollTotalsThisTurn
@@ -404,13 +405,9 @@ data Quantity
     -- this match", which is this compared to 0. Read off
     -- MatchScope.subgamesThisMatch.
     SubgamesThisMatch
-  | -- | CR 309.7: how many dungeons that player has completed
-    -- (Player.completedDungeons).
-    DungeonsCompleted PlayerRef.PlayerRef
-  | -- | CR 903.8: how many times that player has cast a commander from the
-    -- command zone this game, every commander's tally summed
-    -- (Player.commanderCasts).
-    CommanderCasts PlayerRef.PlayerRef
+  | -- | CR 309.7 / 903.8 / 701.54c: that player's game-long tally the record
+    -- names; see Parun.Types.PlayerRecord.
+    Recorded PlayerRecord.PlayerRecord PlayerRef.PlayerRef
   | -- | CR 903.4 / 702.124c: how many of the payload's colours are in that
     -- player's commanders' combined colour identity; undefined without a
     -- commander (CR 903.4f).

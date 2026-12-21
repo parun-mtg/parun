@@ -6245,8 +6245,7 @@ quantityReads q = case q of
   Quantity.Type.SpellsCastUsingThisTurn _ -> Set.empty
   Quantity.Type.PhasesBegunThisTurn _ -> Set.empty
   Quantity.Type.SubgamesThisMatch -> Set.empty
-  Quantity.Type.DungeonsCompleted _ -> Set.empty
-  Quantity.Type.CommanderCasts _ -> Set.empty
+  Quantity.Type.Recorded _ _ -> Set.empty
   -- CR 903.4a: read off the printed cards, which no layer writes.
   Quantity.Type.CommanderColors _ -> Set.empty
   Quantity.Type.CompletedDungeon {} -> Set.empty
