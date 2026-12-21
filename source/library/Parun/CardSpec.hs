@@ -4737,6 +4737,12 @@ triggerConditionFilters triggerCondition =
                       AttackCompany.WithAnother f <- [company]
                       pure f
               )
+              <> foldMap
+                (frame Unframed . conditionFilters)
+                ( do
+                    AttackerTarget.PlayerWho condition <- [target]
+                    pure condition
+                )
               <> foldMap (frame Unframed . conditionFilters) while_
           AttackTrigger.Attacked t ->
             unframed

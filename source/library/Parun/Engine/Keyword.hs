@@ -7135,9 +7135,9 @@ renown n =
         (Condition.Compares (Compares.MkCompares (Quantity.HasDesignation Designation.Renowned) Comparison.AtMost (Quantity.Literal 0)))
         (Seq.fromList [grow, designate])
 
--- CR 702.105a. The whole of the keyword is in the CONDITION,
--- AttackerTarget.PlayerWithMostLife, which is why the payload is
--- renown's first effect with no second. NOT an intervening "if" (CR 603.4), which
+-- CR 702.105a. The whole of the keyword is in the CONDITION, an
+-- AttackerTarget.PlayerWho asking for the most life or a tie, which is why the
+-- payload is renown's first effect with no second. NOT an intervening "if" (CR 603.4), which
 -- is where renown puts its comparison:
 -- rule 702.105a prints no "if", and CR 608.2a would re-check one on resolution --
 -- so an opponent gaining life in response would wrongly remove the ability from
@@ -7145,7 +7145,10 @@ renown n =
 dethrone :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 dethrone =
   let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
-   in Mint.trigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.target = AttackerTarget.PlayerWithMostLife})) (Seq.singleton grow)
+      life = Quantity.LifeTotal PlayerRef.Candidate
+      greatest = Quantity.Count (Count.MkCount (Scope.OverPlayers (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Filter.And []) (Aggregation.Greatest life))
+      mostLife = Condition.Compares (Compares.MkCompares life Comparison.AtLeast greatest)
+   in Mint.trigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.target = AttackerTarget.PlayerWho mostLife})) (Seq.singleton grow)
 
 -- CR 702.79a: persist. Its event is CR 700.4's dies, which is why the condition
 -- below is a self death.
