@@ -132,20 +132,9 @@
                         }
                       },
                       {
-                        "type": "MoveToZone",
-                        "value": {
-                          "origin": "Exile",
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "exiled"
-                          },
-                          "zone": "Battlefield"
-                        }
-                      },
-                      {
                         "type": "Search",
                         "value": {
-                          "destination": "Battlefield",
+                          "destination": "Stay",
                           "filter": {
                             "type": "And",
                             "value": [
@@ -170,7 +159,40 @@
                           "searcher": {
                             "type": "Relative",
                             "value": "You"
-                          }
+                          },
+                          "slot": "found"
+                        }
+                      },
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "AllOf",
+                            "value": [
+                              {
+                                "type": "EachCardFromAmong",
+                                "value": {
+                                  "filter": {
+                                    "type": "IsInZone",
+                                    "value": "Exile"
+                                  },
+                                  "slot": "exiled"
+                                }
+                              },
+                              {
+                                "type": "InSlot",
+                                "value": "found"
+                              }
+                            ]
+                          },
+                          "zone": "Battlefield"
+                        }
+                      },
+                      {
+                        "type": "Shuffle",
+                        "value": {
+                          "type": "Relative",
+                          "value": "You"
                         }
                       }
                     ]
