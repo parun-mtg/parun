@@ -1,0 +1,890 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "turn": 1,
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "f1"
+          },
+          {
+            "card": "Forest",
+            "label": "f2"
+          },
+          {
+            "card": "Forest",
+            "label": "f3"
+          },
+          {
+            "card": "Forest",
+            "label": "f4"
+          },
+          {
+            "card": "Island",
+            "label": "i1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m1"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Long List of the Ents",
+            "label": "list"
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "elves"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "grizzly"
+          },
+          {
+            "card": "Runeclaw Bear",
+            "label": "runeclaw"
+          },
+          {
+            "card": "Steady Progress",
+            "label": "progress"
+          },
+          {
+            "card": "Elvish Mystic",
+            "label": "mystic"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "description": "CR 715.2c / 607.2e / 603.7: each chapter of Long List of the Ents notes a creature type not noted before for it, offering no earlier one, and arms a one-shot that grows only the next creature spell of the type that chapter noted: chapter I's Bear skips Llanowar Elves, grows Grizzly Bears and not Runeclaw Bear after; chapter II's Elf still grows Elvish Mystic after chapter III, proliferated in the same turn, noted Goblin, whose own grows Goblin Piker",
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "Long List of the Ents",
+          "mana": [
+            "$f1",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCreatureType",
+          "with": "Bear"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$elves",
+          "mana": [
+            "$f2",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": [
+            "Llanowar Elves"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Counters": {
+          "object": "Llanowar Elves",
+          "count": 0,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$grizzly",
+          "mana": [
+            "$f3",
+            "$i1",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": [
+            "trigger of Long List of the Ents",
+            "Grizzly Bears"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Counters": {
+          "object": "Grizzly Bears",
+          "count": 1,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$runeclaw",
+          "mana": [
+            "$f4",
+            "$m1"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": [
+            "Runeclaw Bear"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Counters": {
+          "object": "Runeclaw Bear",
+          "count": 0,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          }
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCreatureType",
+          "with": "Elf"
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$progress",
+          "mana": [
+            "$i1",
+            "$f1",
+            "$f2",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseProliferate",
+          "with": [
+            [
+              "Long List of the Ents"
+            ],
+            []
+          ]
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseCreatureType",
+            "offer": {
+              "source": "Long List of the Ents",
+              "options": [
+                "Advisor",
+                "Aenar",
+                "Aetherborn",
+                "Alien",
+                "Ally",
+                "Andorian",
+                "Android",
+                "Angel",
+                "Antelope",
+                "Ape",
+                "Archer",
+                "Archon",
+                "Armadillo",
+                "Army",
+                "Artificer",
+                "Assassin",
+                "AssemblyWorker",
+                "Astartes",
+                "Atog",
+                "Aurochs",
+                "Avatar",
+                "Azra",
+                "Badger",
+                "Bajoran",
+                "Balloon",
+                "Barbarian",
+                "Bard",
+                "Basilisk",
+                "Bat",
+                "Beast",
+                "Beaver",
+                "Beeble",
+                "Beholder",
+                "Berserker",
+                "Betazoid",
+                "Bird",
+                "Bison",
+                "Blinkmoth",
+                "Boar",
+                "Bolian",
+                "Borg",
+                "Brikar",
+                "Bringer",
+                "Brushwagg",
+                "Caitian",
+                "Camarid",
+                "Camel",
+                "Capybara",
+                "Cardassian",
+                "Caribou",
+                "Carrier",
+                "Cat",
+                "Centaur",
+                "Child",
+                "Chimera",
+                "Citizen",
+                "Cleric",
+                "Clown",
+                "Cockatrice",
+                "Construct",
+                "Coward",
+                "Coyote",
+                "Crab",
+                "Crocodile",
+                "Ctan",
+                "Custodes",
+                "Cyberman",
+                "Cyclops",
+                "Dalek",
+                "Dauthi",
+                "Demigod",
+                "Demon",
+                "Denobulan",
+                "Deserter",
+                "Detective",
+                "Devil",
+                "Dinosaur",
+                "Djinn",
+                "Doctor",
+                "Dog",
+                "Dragon",
+                "Drake",
+                "Dreadnought",
+                "Drix",
+                "Drone",
+                "Druid",
+                "Dryad",
+                "Dwarf",
+                "Echidna",
+                "Edosian",
+                "Efreet",
+                "Egg",
+                "ElAurian",
+                "Elder",
+                "Eldrazi",
+                "Elemental",
+                "Elephant",
+                "Elk",
+                "Employee",
+                "Eternal",
+                "Excalbian",
+                "Eye",
+                "Faerie",
+                "Ferengi",
+                "Ferret",
+                "Fish",
+                "Flagbearer",
+                "Fox",
+                "Fractal",
+                "Frog",
+                "Fungus",
+                "Gamer",
+                "Gamma",
+                "Gargoyle",
+                "Germ",
+                "Giant",
+                "Giraffe",
+                "Gith",
+                "Glimmer",
+                "Gnoll",
+                "Gnome",
+                "Goat",
+                "Goblin",
+                "God",
+                "Golem",
+                "Gorgon",
+                "Gorn",
+                "Graveborn",
+                "Gremlin",
+                "Griffin",
+                "Guest",
+                "Hag",
+                "Halfling",
+                "Hamster",
+                "Harpy",
+                "Hedgehog",
+                "Hellion",
+                "Hero",
+                "Hippo",
+                "Hippogriff",
+                "Hirogen",
+                "Homarid",
+                "Homunculus",
+                "Horror",
+                "Horse",
+                "Human",
+                "Hydra",
+                "Hyena",
+                "Illusion",
+                "Illyrian",
+                "Imp",
+                "Incarnation",
+                "Inhuman",
+                "Inkling",
+                "Inquisitor",
+                "Insect",
+                "Jackal",
+                "Jellyfish",
+                "JemHadar",
+                "Juggernaut",
+                "Kangaroo",
+                "Kavu",
+                "Kelpien",
+                "Kirin",
+                "Kithkin",
+                "Klingon",
+                "Knight",
+                "Kobold",
+                "Kor",
+                "Kraken",
+                "Kree",
+                "Kwejian",
+                "Lanthanite",
+                "Llama",
+                "Lamia",
+                "Lammasu",
+                "Leech",
+                "Lemur",
+                "Leviathan",
+                "Lhurgoyf",
+                "Licid",
+                "Lizard",
+                "Lobster",
+                "Manticore",
+                "Masticore",
+                "Medusan",
+                "Melkotian",
+                "Mercenary",
+                "Merfolk",
+                "Metathran",
+                "Minion",
+                "Minotaur",
+                "Mite",
+                "Mole",
+                "Monger",
+                "Mongoose",
+                "Monk",
+                "Monkey",
+                "Moogle",
+                "Moonfolk",
+                "Mount",
+                "Mouse",
+                "Mutant",
+                "Myr",
+                "Mystic",
+                "Nakuhl",
+                "Nautilus",
+                "Necron",
+                "Nephilim",
+                "Nightmare",
+                "Nightstalker",
+                "Ninja",
+                "Noble",
+                "Noggle",
+                "Nomad",
+                "Nymph",
+                "Ocampa",
+                "Octopus",
+                "Officer",
+                "Ogre",
+                "Ooze",
+                "Orb",
+                "Orc",
+                "Orgg",
+                "Orion",
+                "Otter",
+                "Ouphe",
+                "Ox",
+                "Oyster",
+                "Pangolin",
+                "Peasant",
+                "Pegasus",
+                "Pentavite",
+                "Performer",
+                "Pest",
+                "Phelddagrif",
+                "Phoenix",
+                "Phyrexian",
+                "Pilot",
+                "Pincher",
+                "Pirate",
+                "Plant",
+                "Platypus",
+                "Porcupine",
+                "Possum",
+                "Praetor",
+                "Primarch",
+                "Prism",
+                "Processor",
+                "Q",
+                "Qu",
+                "Rabbit",
+                "Raccoon",
+                "Ranger",
+                "Rat",
+                "Rebel",
+                "Reflection",
+                "Rhino",
+                "Rigger",
+                "Robot",
+                "Rogue",
+                "Romulan",
+                "Sable",
+                "Salamander",
+                "Samurai",
+                "Sand",
+                "Saproling",
+                "Satyr",
+                "Scarecrow",
+                "Scientist",
+                "Scion",
+                "Scorpion",
+                "Scout",
+                "Sculpture",
+                "Seal",
+                "Serf",
+                "Serpent",
+                "Servo",
+                "Shade",
+                "Shaman",
+                "Shapeshifter",
+                "Shark",
+                "Sheep",
+                "Shiar",
+                "Siren",
+                "Skeleton",
+                "Skrull",
+                "Skunk",
+                "Slith",
+                "Sliver",
+                "Sloth",
+                "Slug",
+                "Snail",
+                "Snake",
+                "Soldier",
+                "Soltari",
+                "Sorcerer",
+                "Spawn",
+                "Specter",
+                "Spellshaper",
+                "Sphinx",
+                "Spider",
+                "Spike",
+                "Spirit",
+                "Splinter",
+                "Sponge",
+                "Spy",
+                "Squid",
+                "Squirrel",
+                "Starfish",
+                "Surrakar",
+                "Survivor",
+                "Symbiote",
+                "Synth",
+                "Talaxian",
+                "Talosian",
+                "Tamarian",
+                "Tellarite",
+                "Tentacle",
+                "Tetravite",
+                "Thalakos",
+                "Tholian",
+                "Thopter",
+                "Thrull",
+                "Tiefling",
+                "TimeLord",
+                "Tosk",
+                "Toy",
+                "Treefolk",
+                "Tribble",
+                "Trill",
+                "Trilobite",
+                "Triskelavite",
+                "Troll",
+                "Turtle",
+                "Tyranid",
+                "Unicorn",
+                "Utrom",
+                "Vampire",
+                "Varmint",
+                "VauNAkat",
+                "Vedalken",
+                "Villain",
+                "Volver",
+                "Vorta",
+                "Vulcan",
+                "Wall",
+                "Walrus",
+                "Warlock",
+                "Warrior",
+                "Weasel",
+                "Weird",
+                "Werewolf",
+                "Whale",
+                "Wizard",
+                "Wolf",
+                "Wolverine",
+                "Wombat",
+                "Worm",
+                "Wraith",
+                "Wurm",
+                "Xindi",
+                "Yeti",
+                "Zombie",
+                "Zubera"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCreatureType",
+          "with": "Goblin"
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Counters": {
+          "object": "Long List of the Ents",
+          "count": 3,
+          "kind": {
+            "type": "Lore"
+          }
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$mystic",
+          "mana": [
+            "$f3",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": [
+            "trigger of Long List of the Ents",
+            "Elvish Mystic"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Counters": {
+          "object": "Elvish Mystic",
+          "count": 1,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          }
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$piker",
+          "mana": [
+            "$m1",
+            "$f4",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": [
+            "trigger of Long List of the Ents",
+            "Goblin Piker"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Counters": {
+          "object": "Goblin Piker",
+          "count": 1,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          }
+        }
+      }
+    }
+  ]
+}
