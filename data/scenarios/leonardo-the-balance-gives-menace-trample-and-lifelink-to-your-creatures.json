@@ -74,7 +74,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.110a, 702.19b, 702.15a: Leonardo, the Balance's {W}{U}{B}{R}{G} ability gives creatures alice controls menace, trample and lifelink until end of turn",
+  "description": "CR 702.111a, 702.19b, 702.15a: Leonardo, the Balance's {W}{U}{B}{R}{G} ability gives creatures alice controls menace, trample and lifelink until end of turn",
   "note": "alice pays with one land of each color; her Bears has all three keywords and bob's Lions has none.",
   "timeline": [
     {

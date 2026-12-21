@@ -53,7 +53,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.4, 702.xx raid: Michelangelo, the Heart acts at the beginning of the second main phase only if alice attacked this turn",
+  "description": "CR 207.2c, 603.4: Michelangelo, the Heart acts at the beginning of the second main phase only if alice attacked this turn",
   "note": "alice attacks with nothing, so Michelangelo does nothing and no Food appears.",
   "timeline": [
     {
