@@ -3771,8 +3771,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- cost with a count announced beside it: March of Otherworldly Light and March
     -- of Burgeoning Life.
     --
-    -- At most, against the power: Spawnbroker's `theirs` slot, Nihiloor's, and
-    -- Custodi Peacekeeper's, whose bound is a draft note (CR 905.2b). At most,
+    -- At most, against the power: Spawnbroker's `theirs` slot, Nihiloor's,
+    -- Grishnákh, Brash Instigator's (a reflexive trigger's slot counting the
+    -- amassed Army's power), and Custodi Peacekeeper's, whose bound is a draft note (CR 905.2b). At most,
     -- against the mana value, in the same exchange's slot: Puca's Mischief.
     --
     -- Greater than, against the power, in a combat restriction's affected set:
@@ -3892,6 +3893,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Stonehewer Giant Avatar", 1),
         ("Spawnbroker", 1),
         ("Nihiloor", 1),
+        ("Grishnákh, Brash Instigator", 1),
         ("Custodi Peacekeeper", 1),
         ("March of Otherworldly Light", 1),
         ("March of Burgeoning Life", 1),
