@@ -1,0 +1,13 @@
+{
+  "description": "CR 603.2d / 601.2i: Veyran, Voice of Duality doubles no ability that your casting a creature spell causes to trigger",
+  "note": "Alice casts Grizzly Bears; Beast Whisperer triggers once, so she draws 1; twice would be 2.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Veyran, Voice of Duality", "label": "veyran"}, {"card": "Beast Whisperer", "label": "whisperer"}, {"card": "Forest", "label": "f1"}, {"card": "Forest", "label": "f2"}], "hand": [{"card": "Grizzly Bears", "label": "bears"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$bears", "mana": ["$f1", "$f2"]}}},
+    {"turn": 1, "step": "BeginningOfCombat", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Hand", "card": "Island", "count": 1}}},
+    {"turn": 1, "step": "BeginningOfCombat", "player": "alice", "check": {"PowerToughness": {"object": "$veyran", "power": 2, "toughness": 2}}}
+  ]
+}

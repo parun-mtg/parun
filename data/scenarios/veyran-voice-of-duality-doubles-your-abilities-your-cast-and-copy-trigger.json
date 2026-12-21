@@ -1,0 +1,20 @@
+{
+  "description": "CR 603.2d / 601.2i / 707.10: under Veyran, Voice of Duality each ability of a permanent you control that your casting or copying an instant or sorcery spell causes to trigger triggers an additional time, an opponent's cast once",
+  "note": "Bob casts Lightning Bolt at carol; alice's Cindervines deals bob 1, once, the cast being bob's. Alice Twincasts the Bolt: Veyran's magecraft and Archmage Emeritus's trigger twice on her cast and twice on her copy, so she draws 4 and Veyran is 6/6; once each would be 2 cards and 4/4.",
+  "board": {"active": "bob", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Veyran, Voice of Duality", "label": "veyran"}, {"card": "Archmage Emeritus", "label": "archmage"}, {"card": "Cindervines", "label": "vines"}, {"card": "Island", "label": "i1"}, {"card": "Island", "label": "i2"}], "hand": [{"card": "Twincast", "label": "twincast"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "battlefield": [{"card": "Mountain", "label": "mountain"}], "hand": [{"card": "Lightning Bolt", "label": "bolt"}], "library": [{"card": "Mountain"}, {"card": "Mountain"}, {"card": "Mountain"}]},
+    {"name": "carol", "library": [{"card": "Plains"}, {"card": "Plains"}, {"card": "Plains"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Cast": {"object": "$bolt", "targets": ["$carol"], "mana": ["$mountain"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$twincast", "mana": ["$i1", "$i2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"OrderTriggers": ["$veyran", "$veyran", "$archmage", "$archmage"]}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseTargets": {"target": ["$carol"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"OrderTriggers": ["$veyran", "$veyran", "$archmage", "$archmage"]}},
+    {"turn": 1, "step": "BeginningOfCombat", "player": "bob", "check": {"Count": {"player": "alice", "zone": "Hand", "card": "Island", "count": 4}}},
+    {"turn": 1, "step": "BeginningOfCombat", "player": "bob", "check": {"PowerToughness": {"object": "$veyran", "power": 6, "toughness": 6}}},
+    {"turn": 1, "step": "BeginningOfCombat", "player": "bob", "check": {"Life": {"player": "bob", "life": 19}}},
+    {"turn": 1, "step": "BeginningOfCombat", "player": "bob", "check": {"Life": {"player": "carol", "life": 14}}}
+  ]
+}
