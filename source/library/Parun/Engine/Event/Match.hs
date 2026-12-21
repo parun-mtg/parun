@@ -1174,22 +1174,24 @@ additionalAttackTriggers gs you bearer group looksBack causers = case bearerBoar
 -- caused `bearer` to trigger triggers, for an event of `you` gaining life (CR
 -- 119.9, Dr. Beverly Crusher) or casting or copying a spell (CR 601.2i, 707.10,
 -- Veyran, Voice of Duality), one per effect admitting it; none for any other
--- event, another player's included. A crime (CR 700.13) or an expend (CR
--- 700.14) is the cast making it
+-- event, another player's included. A crime (CR 700.13), an expend (CR
+-- 700.14) or a dilemma (CR 700.17) is the cast making it
 -- (docs/decisions/a-crime-or-an-expend-is-the-cast-making-it.md). The bearer
 -- and the effects are read off `additionalTriggers`' board, the spell off the
 -- board after the event, where it is on the stack.
 additionalPlayerTriggers :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> EventGroup.EventGroup -> Bool -> GameEvent.GameEvent -> Natural.Type.Natural
 additionalPlayerTriggers gs you bearer group looksBack event =
   let made = case event of
-        GameEvent.LifeGained change -> Just (LifeChange.player change, TriggeringMove.GainingLife, [])
-        GameEvent.SpellCast cast -> Just (SpellWasCast.player cast, TriggeringMove.CastingOrCopying, [SpellWasCast.spell cast])
-        GameEvent.SpellCopied copied -> Just (SpellWasCopied.player copied, TriggeringMove.CastingOrCopying, [SpellWasCopied.copy copied])
-        GameEvent.CommittedCrime crime -> Just (CommittedCrime.player crime, TriggeringMove.CastingOrCopying, [CommittedCrime.object crime])
-        GameEvent.Expended expended -> Just (Expended.player expended, TriggeringMove.CastingOrCopying, [Expended.spell expended])
+        GameEvent.LifeGained change -> Just (Just (LifeChange.player change), TriggeringMove.GainingLife, [])
+        GameEvent.SpellCast cast -> Just (Just (SpellWasCast.player cast), TriggeringMove.CastingOrCopying, [SpellWasCast.spell cast])
+        GameEvent.SpellCopied copied -> Just (Just (SpellWasCopied.player copied), TriggeringMove.CastingOrCopying, [SpellWasCopied.copy copied])
+        GameEvent.CommittedCrime crime -> Just (Just (CommittedCrime.player crime), TriggeringMove.CastingOrCopying, [CommittedCrime.object crime])
+        GameEvent.Expended expended -> Just (Just (Expended.player expended), TriggeringMove.CastingOrCopying, [Expended.spell expended])
+        -- Keyed on the spell's controller: the chooser can differ (CR 700.2e).
+        GameEvent.FacedDilemma dilemma -> Just (ProjectionView.controllerOf (FacedDilemma.object dilemma) (gameAfter group gs), TriggeringMove.CastingOrCopying, [FacedDilemma.object dilemma])
         _ -> Nothing
    in case (made, bearerBoard gs bearer group looksBack) of
-        (Just (player, move, subjects), Just board) | player == you -> PlayerEffect.additionalMoveTriggers move you subjects (bearer, board) board (gameAfter group gs)
+        (Just (player, move, subjects), Just board) | player == Just you -> PlayerEffect.additionalMoveTriggers move you subjects (bearer, board) board (gameAfter group gs)
         _ -> 0
 
 -- The board `bearer`'s ability on the event of `group` reads, while the bearer
