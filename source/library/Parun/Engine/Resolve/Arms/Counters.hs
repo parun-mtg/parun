@@ -425,9 +425,15 @@ putCountersFrom resolving source controller legal (PutCountersFrom.MkPutCounters
       narrow m = maybe m (Map.restrictKeys m . Set.singleton) kind
       -- Ascending (Map.toList), so a transcript is deterministic. A kind
       -- recorded at zero is dropped: it is not a kind the object HAD.
-      tally = case Slots.legalOne fromSlot legal >>= Recipient.objectOf of
-        Nothing -> Map.empty
-        Just oid -> narrow (Map.filter (> 0) (maybe Map.empty Filter.counters (viewOf oid)))
+      --
+      -- A slot binding a tally of its own (Binding.thoseKinds) names no object:
+      -- the counters are the ones the trigger's event put (CR 122.6), not all
+      -- the permanent has -- Captain Marvel, Apex Avenger's "the same number
+      -- and kind of counters".
+      had oid = maybe Map.empty Filter.counters (viewOf oid)
+      tally = narrow . Map.filter (> 0) $ case Binding.kindsOf fromSlot (Slots.resolvingBindings resolving gs) of
+        Just moved -> moved
+        Nothing -> foldMap had (Slots.legalOne fromSlot legal >>= Recipient.objectOf)
   -- ONE event for the placements, the PutCounters arm's Event.simultaneously
   -- bracket and its reasons (CR 608.2f), spent only when something crosses.
   -- ONE call per kind per permanent inside it, which is CR 614.16's own unit.
@@ -448,7 +454,7 @@ putCounterOfEachKind resolving source controller legal chosen (PutCounterOfEachK
   gs <- State.get
   let kinds = Set.toAscList $ case among of
         CounterKindsFrom.KindsOn objects -> foldMap (Set.fromList . Common.objectKinds gs) (Slots.objectRefObjects legal resolving controller source gs objects)
-        CounterKindsFrom.KindsBound slot -> Binding.kindsOf slot (Slots.resolvingBindings resolving gs)
+        CounterKindsFrom.KindsBound slot -> foldMap Map.keysSet (Binding.kindsOf slot (Slots.resolvingBindings resolving gs))
   picks <- Monad.forM kinds $ \kind -> fmap ((,) kind) (Common.askingObjects Common.Present (Just kind) resolving source controller legal chosen ref)
   cause <- State.gets (Event.resolvingCounterCause controller)
   Monad.unless (all (null . snd) picks) . Event.simultaneously . Monad.forM_ picks $ \(kind, targets) ->

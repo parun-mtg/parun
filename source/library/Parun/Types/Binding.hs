@@ -115,10 +115,11 @@ data Binding = MkBinding
     -- that offered it, and on a trigger of the act it marks (PayGate.marks),
     -- Balduvian Fallen's "each {B} or {R} spent this way". Nothing elsewhere.
     mana :: Maybe Mana.Mana,
-    -- | CR 122.6 / 603.2: the kinds of counter a counter trigger's event moved,
-    -- under Parun.Engine.Binding's reserved thoseKinds slot (Aragorn, Company
-    -- Leader's "those kinds of counters"). Nothing elsewhere.
-    kinds :: Maybe (Set.Set (CounterKind.CounterKind Keyword.Keyword))
+    -- | CR 122.6 / 603.2: the kinds of counter a counter trigger's event moved
+    -- and how many of each, under Parun.Engine.Binding's reserved thoseKinds
+    -- slot (Aragorn, Company Leader's "those kinds of counters", Captain Marvel,
+    -- Apex Avenger's "the same number and kind"). Nothing elsewhere.
+    kinds :: Maybe (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)
   }
   deriving (Eq, Ord, Show)
 
