@@ -144,7 +144,7 @@ stockPool sideboard board =
   let -- Interned in LIST ORDER, so the ids ascend with the list and the case
       -- below can name what Prompt.ChooseFromOutsideTheGame offers last.
       intern (printing, n) (acc, gs) = let (printingId, gs2) = Game.intern printing gs in (acc <> [(printingId, n)], gs2)
-      (entries, interned) = List.foldl' (flip intern) ([], board) sideboard
+      (entries, interned) = Foldable.foldl' (flip intern) ([], board) sideboard
       stock p = p {Player.outsideTheGame = Map.fromList entries}
    in interned {GameState.players = Map.adjust stock S.alice (GameState.players interned)}
 
@@ -180,7 +180,7 @@ poolOf pid gs = maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState
 -- either order.
 stockLibrary :: Printing.Printing -> Int -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 stockLibrary printing n pid gs0 =
-  List.foldl' (\gs _ -> snd (S.addLibraryCard printing pid gs)) gs0 (replicate n ())
+  Foldable.foldl' (\gs _ -> snd (S.addLibraryCard printing pid gs)) gs0 (replicate n ())
 
 -- CR 122.1a: the +1/+1 counters on one object.
 plusOneCounters :: ObjectId.ObjectId -> GameState.GameState -> Natural.Natural
@@ -217,7 +217,7 @@ meldedBoard base battlements garrison mountain =
 -- {T} the ability still needs (CR 107.5). Duplicated from Parun.SetupSpec.
 sparing :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 sparing oid p = case p of
-  Prompt.ChooseManaSource _ _ _ candidates _ -> List.find (/= oid) (NonEmpty.toList candidates)
+  Prompt.ChooseManaSource _ _ _ candidates _ -> Foldable.find (/= oid) (NonEmpty.toList candidates)
   _ -> S.identityAnswer p
 
 -- alice's Extrapolate the Impossible on a three-seat board with two Swamps,
@@ -236,7 +236,7 @@ extrapolateBoard s registry picks = do
 
 -- The id a printing was interned under, if it was.
 printingIdIn :: Printing.Printing -> GameState.GameState -> Maybe PrintingId.PrintingId
-printingIdIn printing gs = List.find (\printingId -> Game.printingOf printingId gs == Just printing) (Map.keys (poolOf S.alice gs))
+printingIdIn printing gs = Foldable.find (\printingId -> Game.printingOf printingId gs == Just printing) (Map.keys (poolOf S.alice gs))
 
 -- Extrapolate the Impossible's answers: the "may" taken, alice's reveal answered
 -- with `named`, `chooser` named as the opponent who chooses, and the chosen seat
@@ -285,7 +285,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
                 _ -> pure (S.identityAnswer p)
               ((_, played), offered) = State.runState (Engine.runGame answer wished (Engine.priorityDecision Nothing LoopTrail.empty)) []
            in ( fmap ObjectView.object (PlayerView.Type.battlefield (PlayerView.viewFor S.bob played)),
-                length
+                Foldable.length
                   ( do
                       Action.Play {} <- offered
                       pure ()
@@ -294,7 +294,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         (one, offeredOne) = playing [(island, 1)]
         (three, offeredThree) = playing [(island, 1), (forest, 1), (swamp, 1)]
     Spec.assertEqWith s "CR 400.11a: bob sees the same ids on either board" one three
-    Spec.assertEqWith s "the Plains entered" (length one) 5
+    Spec.assertEqWith s "the Plains entered" (Foldable.length one) 5
     Spec.assertEqWith s "her Plains and each sideboard land were offered" (offeredOne, offeredThree) (2, 4)
 
   -- North Wind Avatar ({2}{U}{U}{R} 5/5 flier, "When this creature enters, if you
@@ -388,8 +388,8 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "where the same wish without the atom brings the sorcery in" (List.sort (printingsIn Zone.Hand S.alice (bringing (Filter.HasCardType CardType.Sorcery)))) (List.sort [wish, signInBlood])
     -- And the offer itself, one step nearer the atom: the atom is False for a
     -- candidate with no identity, so the conjunction admits nobody.
-    Spec.assertEqWith s "nothing was even offered" (length (Event.eligible atom wishId S.alice gs)) 0
-    Spec.assertEqWith s "where the sorcery filter offers the one card" (length (Event.eligible (Filter.HasCardType CardType.Sorcery) wishId S.alice gs)) 1
+    Spec.assertEqWith s "nothing was even offered" (Foldable.length (Event.eligible atom wishId S.alice gs)) 0
+    Spec.assertEqWith s "where the sorcery filter offers the one card" (Foldable.length (Event.eligible (Filter.HasCardType CardType.Sorcery) wishId S.alice gs)) 1
   -- CR 730.4: a subgame's own view of the main game. Alice's creature sits
   -- on the PARENT's battlefield; Setup.subgameStateFrom moves it into
   -- GameState.outsideObjects (CR 730.4, "all objects in the main game ... are
@@ -423,10 +423,10 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
           OutsideCard.InAnotherGame _ -> False
         answer :: Prompt.Prompt r -> r
         answer p = case p of
-          Prompt.ChooseFromOutsideTheGame _ _ candidates _ _ -> [Maybe.fromMaybe (fst (NonEmpty.head candidates)) (List.find isPool (fmap fst (NonEmpty.toList candidates)))]
+          Prompt.ChooseFromOutsideTheGame _ _ candidates _ _ -> [Maybe.fromMaybe (fst (NonEmpty.head candidates)) (Foldable.find isPool (fmap fst (NonEmpty.toList candidates)))]
           _ -> S.identityAnswer p
         after = snd (Engine.runGamePure answer sub (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand predicate True Set.empty Nothing) bearId S.alice))
-    Spec.assertEqWith s "the pool and the main game were both on offer" (length offered) 2
+    Spec.assertEqWith s "the pool and the main game were both on offer" (Foldable.length offered) 2
     Spec.assertEqWith s "the pool card is what arrived" (printingsIn Zone.Hand S.alice after) [dragon]
     Spec.assertEqWith s "the main-game creature is untouched: the answer did not take it" (Map.member bearId (GameState.outsideObjects after)) True
     Spec.assertEqWith s "and the pool entry was spent" (poolOf S.alice after) Map.empty
@@ -480,7 +480,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         -- which is the whole of what the sorcery leg asserts.
         preferManifest :: Prompt.Prompt r -> r
         preferManifest p = case p of
-          Prompt.ChooseFromOutsideTheGame _ _ candidates _ _ -> [Maybe.fromMaybe (fst (NonEmpty.head candidates)) (List.find (== OutsideCard.InAnotherGame manifestedId) (fmap fst (NonEmpty.toList candidates)))]
+          Prompt.ChooseFromOutsideTheGame _ _ candidates _ _ -> [Maybe.fromMaybe (fst (NonEmpty.head candidates)) (Foldable.find (== OutsideCard.InAnotherGame manifestedId) (fmap fst (NonEmpty.toList candidates)))]
           _ -> S.identityAnswer p
         wishing predicate = snd (Engine.runGamePure preferManifest sub (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand predicate True Set.empty Nothing) manifestedId S.alice))
         offeredOuter predicate = Maybe.mapMaybe (\card -> case card of OutsideCard.InAnotherGame oid -> Just oid; _ -> Nothing) (Event.eligible predicate manifestedId S.alice sub)
@@ -493,10 +493,10 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 708.2: the sorcery wish cannot reach the manifest and takes the face-up main-game sorcery instead" (printingsIn Zone.Hand S.alice (wishing (Filter.HasCardType CardType.Sorcery))) [summons]
     -- Preconditions, after the behaviour: the fixture really did manifest a
     -- sorcery, and the offer really did have a choice in it.
-    Spec.assertEqWith s "the manifest is face down on the main-game battlefield" (length faceDownIds) 1
+    Spec.assertEqWith s "the manifest is face down on the main-game battlefield" (Foldable.length faceDownIds) 1
     Spec.assertEqWith s "and the card under it is Sign in Blood" (Game.printingOfObject manifestedId parent) (Just signInBlood)
-    Spec.assertEqWith s "the creature-or-land wish was offered the manifest beside alice's two main-game Plains" (length (offeredOuter creatureOrLand), elem manifestedId (offeredOuter creatureOrLand)) (3, True)
-    Spec.assertEqWith s "and the sorcery wish was offered the graveyard card alone" (elem manifestedId (offeredOuter (Filter.HasCardType CardType.Sorcery)), length (offeredOuter (Filter.HasCardType CardType.Sorcery))) (False, 1)
+    Spec.assertEqWith s "the creature-or-land wish was offered the manifest beside alice's two main-game Plains" (Foldable.length (offeredOuter creatureOrLand), Foldable.elem manifestedId (offeredOuter creatureOrLand)) (3, True)
+    Spec.assertEqWith s "and the sorcery wish was offered the graveyard card alone" (Foldable.elem manifestedId (offeredOuter (Filter.HasCardType CardType.Sorcery)), Foldable.length (offeredOuter (Filter.HasCardType CardType.Sorcery))) (False, 1)
   -- CR 713.5c over CR 730.4: a melded main-game permanent is ONE object outside
   -- the subgame (CR 701.42a), offered by its combined face. Granted (Fae of
   -- Wishes' Adventure, "You may reveal a noncreature card you own from outside
@@ -525,7 +525,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
           -- Granted's printed "may" (CR 608.2d), taken.
           Prompt.ChooseOptional {} -> OptionalDecision.Exercises
           Prompt.ChooseFromOutsideTheGame _ _ offered _ _ ->
-            [Maybe.fromMaybe (fst (NonEmpty.head offered)) (List.find (\card -> any (\oid -> card == OutsideCard.InAnotherGame oid) hanweir) (fmap fst (NonEmpty.toList offered)))]
+            [Maybe.fromMaybe (fst (NonEmpty.head offered)) (Foldable.find (\card -> Foldable.any (\oid -> card == OutsideCard.InAnotherGame oid) hanweir) (fmap fst (NonEmpty.toList offered)))]
           _ -> S.identityAnswer p
         granting parent =
           let (faeId, sub1) = S.addHandCard fae S.alice (S.landsFor island S.alice 4 (Setup.subgameStateFrom S.alice parent))
@@ -540,7 +540,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
                   }
               granted = CardName.MkCardName (Text.pack "Granted")
            in (faeId, S.runPure answer sub2 (Cast.castSpell S.manaPerformer S.alice faeId granted Facing.FaceUp >> Stack.resolveTop))
-        hanweirIn gs = filter (\x -> elem x [battlements, garrison]) (printingsIn Zone.Hand S.alice gs)
+        hanweirIn gs = filter (\x -> Foldable.elem x [battlements, garrison]) (printingsIn Zone.Hand S.alice gs)
         (_, afterMelded) = granting melded
         (_, afterUnmelded) = granting unmelded
     -- The gameplay-level claims, first.
@@ -582,16 +582,16 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         creature = Filter.HasCardType CardType.Creature
         arranging :: ([Natural.Natural] -> [Natural.Natural]) -> Prompt.Prompt r -> r
         arranging order p = case p of
-          Prompt.OrderComponentCards _ _ _ offered -> order (List.genericTake (length offered) [0 ..])
+          Prompt.OrderComponentCards _ _ _ offered -> order (List.genericTake (Foldable.length offered) [0 ..])
           _ -> exercising p
         topWith order =
           let after = snd (Engine.runGamePure (arranging order) sub (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.LibraryTop creature False Set.empty Nothing) township S.alice))
               library = Game.zoneMembers Zone.Library S.alice after
-           in (fmap S.nameOf (Maybe.listToMaybe library >>= (\x -> Game.cardOf x after)), length library)
+           in (fmap S.nameOf (Maybe.listToMaybe library >>= (\x -> Game.cardOf x after)), Foldable.length library)
         (asOffered, offeredCount) = topWith id
         (reversedOrder, reversedCount) = topWith reverse
     Spec.assertBool s (asOffered /= reversedOrder) "CR 713.8a: the two arrangements leave different cards on top"
-    Spec.assertEqWith s "and each top card is one of Hanweir's" (all (\x -> elem x [Just (S.nameOf (Printing.card battlements)), Just (S.nameOf (Printing.card garrison))]) [asOffered, reversedOrder]) True
+    Spec.assertEqWith s "and each top card is one of Hanweir's" (Foldable.all (\x -> Foldable.elem x [Just (S.nameOf (Printing.card battlements)), Just (S.nameOf (Printing.card garrison))]) [asOffered, reversedOrder]) True
     Spec.assertEqWith s "CR 713.8: both cards arrive on each leg" (offeredCount, reversedCount) (2, 2)
     Spec.assertBool s (Maybe.isJust townshipId) "the meld happened"
   -- CR 731.3 over CR 730.4: a merged permanent rides the same door. Cubwarden
@@ -665,7 +665,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
           -- Living Wish's printed "may" (CR 608.2d), taken.
           Prompt.ChooseOptional {} -> OptionalDecision.Exercises
           Prompt.ChooseFromOutsideTheGame _ _ offered _ _ ->
-            [Maybe.fromMaybe (fst (NonEmpty.head offered)) (List.find (== OutsideCard.InAnotherGame township) (fmap fst (NonEmpty.toList offered)))]
+            [Maybe.fromMaybe (fst (NonEmpty.head offered)) (Foldable.find (== OutsideCard.InAnotherGame township) (fmap fst (NonEmpty.toList offered)))]
           -- CR 730.2's roll, answered so the turn count above is the one played.
           Prompt.RandomFirstPlayer _ -> S.alice
           _ -> S.castAnswer p
@@ -673,7 +673,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         leftTheGame = do
           GameEvent.LeftTheGame l <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn after)))
           pure (LeftTheGame.object l)
-        hanweirIn zone = filter (\x -> elem x [battlements, garrison]) (printingsIn zone S.alice after)
+        hanweirIn zone = filter (\x -> Foldable.elem x [battlements, garrison]) (printingsIn zone S.alice after)
     -- The gameplay-level claims, first.
     Spec.assertEqWith s "CR 713.8/730.5: both of Hanweir's cards come back to her main-game library" (List.sort (hanweirIn Zone.Library)) (List.sort [battlements, garrison])
     Spec.assertEqWith s "CR 713.8e/730.4a: one permanent left the main game, the township" leftTheGame [township]
@@ -713,7 +713,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         townshipName = CardName.MkCardName (Text.pack "Hanweir, the Writhing Township")
         answer :: Prompt.Prompt r -> r
         answer p = case p of
-          Prompt.ChooseOfferedCastSpell _ _ offered -> Maybe.fromMaybe (NonEmpty.head offered) (List.find ((== townshipName) . snd) (NonEmpty.toList offered))
+          Prompt.ChooseOfferedCastSpell _ _ offered -> Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find ((== townshipName) . snd) (NonEmpty.toList offered))
           Prompt.OfferedCast {} -> OptionalDecision.Exercises
           _ -> S.identityAnswer p
         after = case List.unsnoc (Projection.abilitiesOf spawnsireId sub) of
@@ -776,7 +776,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
                 -- Burning Wish's printed "may" (CR 608.2d), taken.
                 Prompt.ChooseOptional {} -> OptionalDecision.Exercises
                 Prompt.ChooseFromOutsideTheGame _ _ offered _ _ ->
-                  [Maybe.fromMaybe (fst (NonEmpty.head offered)) (List.find wanted (fmap fst (NonEmpty.toList offered)))]
+                  [Maybe.fromMaybe (fst (NonEmpty.head offered)) (Foldable.find wanted (fmap fst (NonEmpty.toList offered)))]
                 -- CR 730.2's roll, answered so the turn count above is the one played.
                 Prompt.RandomFirstPlayer _ -> S.alice
                 _ -> S.castAnswer p
@@ -788,7 +788,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 730.4a: a card left the main game's stack instead, so it got none" (plusOneCounters mascotId tookShahrazad) 0
     -- What each leg took, which is the pair's one difference.
     Spec.assertEqWith s "the first leg's wish took the Sign in Blood out of her graveyard" (Map.member signId (GameState.objects tookGraveyardCard), printingsIn Zone.Graveyard S.alice tookGraveyardCard) (False, [shahrazad])
-    Spec.assertEqWith s "the second leg's wish took Shahrazad, leaving the Sign in Blood where it was" (Map.member signId (GameState.objects tookShahrazad), length (filter (== shahrazad) (printingsIn Zone.Library S.alice tookShahrazad))) (True, 1)
+    Spec.assertEqWith s "the second leg's wish took Shahrazad, leaving the Sign in Blood where it was" (Map.member signId (GameState.objects tookShahrazad), Foldable.length (filter (== shahrazad) (printingsIn Zone.Library S.alice tookShahrazad))) (True, 1)
     Spec.assertEqWith s "the Mascot starts with no counters" (plusOneCounters mascotId before) 0
     Spec.assertEqWith s "CR 730.1b: alice won the subgame on both legs, so only bob paid" (fmap (\gs -> (S.lifeOf S.alice gs, S.lifeOf S.bob gs)) [tookGraveyardCard, tookShahrazad]) [(Just 20, Just 10), (Just 20, Just 10)]
 
@@ -839,8 +839,8 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 730.5: with the Tithe's card taken, alice still gains the die's 4 and 1 for bob" (S.lifeOf S.alice taken) (Just 25)
     Spec.assertEqWith s "the same gains off a Tithe nothing took" (S.lifeOf S.alice left) (Just 25)
     -- What the pair rests on.
-    Spec.assertEqWith s "CR 730.4/730.5: the wish took the Tithe, which came back to alice's main-game library" (length (filter (== tithe) (printingsIn Zone.Library S.alice taken)), length (filter (== tithe) (printingsIn Zone.Graveyard S.alice taken))) (1, 0)
-    Spec.assertEqWith s "the declined wish left it to finish into her graveyard" (length (filter (== tithe) (printingsIn Zone.Graveyard S.alice left))) 1
+    Spec.assertEqWith s "CR 730.4/730.5: the wish took the Tithe, which came back to alice's main-game library" (Foldable.length (filter (== tithe) (printingsIn Zone.Library S.alice taken)), Foldable.length (filter (== tithe) (printingsIn Zone.Graveyard S.alice taken))) (1, 0)
+    Spec.assertEqWith s "the declined wish left it to finish into her graveyard" (Foldable.length (filter (== tithe) (printingsIn Zone.Graveyard S.alice left))) 1
     Spec.assertEqWith s "bob lost nothing either way" (S.lifeOf S.bob taken, S.lifeOf S.bob left) (Just 20, Just 20)
 
   -- CR 603.12 in CR 730.5's resumed resolution: Synthetic Subgame Levy ({W}{W}
@@ -862,7 +862,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     let playWith handCards =
           let g1 = S.landsFor plains S.alice 2 (Setup.emptyGame S.bothPlayers)
               g2 = stockLibrary mountain 9 S.bob (stockLibrary mountain 8 S.alice (stockLibrary burningWish 1 S.alice g1))
-              g3 = List.foldl' (\gs _ -> snd (S.addHandCard plains S.alice gs)) g2 (replicate handCards ())
+              g3 = Foldable.foldl' (\gs _ -> snd (S.addHandCard plains S.alice gs)) g2 (replicate handCards ())
               (_levyId, g4) = S.addHandCard levy S.alice g3
               before =
                 g4
@@ -887,7 +887,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 603.12: bob lost 1, so alice gained the reflexive's 3" (S.lifeOf S.alice lost, S.lifeOf S.bob lost) (Just 23, Just 19)
     Spec.assertEqWith s "CR 603.12: bob lost nothing, so the reflexive never armed" (S.lifeOf S.alice none, S.lifeOf S.bob none) (Just 20, Just 20)
     -- What the pair rests on.
-    Spec.assertEqWith s "CR 730.4/730.5: on both legs the wish took the Levy, which came back to alice's main-game library" (fmap (length . filter (== levy) . printingsIn Zone.Library S.alice) [lost, none]) [1, 1]
+    Spec.assertEqWith s "CR 730.4/730.5: on both legs the wish took the Levy, which came back to alice's main-game library" (fmap (Foldable.length . filter (== levy) . printingsIn Zone.Library S.alice) [lost, none]) [1, 1]
   -- CR 616.1 / 616.1e: Synthetic Wishful Djinn ({3}{U}{U} Creature -- Djinn 3/3,
   -- "If you would draw a card, instead put a card you own from outside the game
   -- with power less than this creature's power into your hand"), synthetic: no
@@ -913,7 +913,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 616.1 through the bigger Djinn the Hill Giant reached her hand" (printingsIn Zone.Hand S.alice viaPumped) [giant]
     Spec.assertEqWith s "CR 616.1 through the smaller Djinn nothing did" (printingsIn Zone.Hand S.alice viaPlain) []
     Spec.assertEqWith s "CR 400.11b the Giant left the pool only the first way" (Map.size (poolOf S.alice viaPumped), Map.size (poolOf S.alice viaPlain)) (0, 1)
-    Spec.assertEqWith s "CR 614.6 both ways the draw was replaced" (length (Game.zoneMembers Zone.Library S.alice viaPumped), length (Game.zoneMembers Zone.Library S.alice viaPlain)) (2, 2)
+    Spec.assertEqWith s "CR 614.6 both ways the draw was replaced" (Foldable.length (Game.zoneMembers Zone.Library S.alice viaPumped), Foldable.length (Game.zoneMembers Zone.Library S.alice viaPlain)) (2, 2)
     Spec.assertBool s (PreventionSpec.wasAskedToReplace (PreventionSpec.answersFor (preferringRow pumped) board (Event.drawCard Settle.none S.alice))) "a ChooseReplacement was raised"
   -- Two Rings of Ma'rûf's rows (the scenario cr-616-1-two-rings-wishes-are-not-a-choice), each re-aimed at a filter reading the source's
   -- COLOURS (Filter.Shares Color Source) and re-sourced onto a red Goblin
@@ -992,11 +992,11 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         recordOffers p = case p of
           Prompt.ChooseOptional {} -> pure OptionalDecision.Exercises
           Prompt.ChooseFromOutsideTheGame _ _ offered _ _ -> do
-            State.modify' (\seen -> seen || any (wanted . fst) (NonEmpty.toList offered))
-            pure [Maybe.fromMaybe (fst (NonEmpty.head offered)) (List.find wanted (fmap fst (NonEmpty.toList offered)))]
+            State.modify' (\seen -> seen || Foldable.any (wanted . fst) (NonEmpty.toList offered))
+            pure [Maybe.fromMaybe (fst (NonEmpty.head offered)) (Foldable.find wanted (fmap fst (NonEmpty.toList offered)))]
           Prompt.RandomFirstPlayer _ -> pure S.alice
           -- CR 407.2 in the subgame: never ante the wish.
-          Prompt.RandomObject offered -> pure (Maybe.fromMaybe (NonEmpty.head offered) (List.find (/= wishLibraryId) (NonEmpty.toList offered)))
+          Prompt.RandomObject offered -> pure (Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find (/= wishLibraryId) (NonEmpty.toList offered)))
           _ -> pure (S.castAnswer p)
         ((_, after), offeredSign) = State.runState (Engine.runGame recordOffers before Engine.priorityLoop) False
     Spec.assertEqWith s "CR 407.3 the main-game ante card was never offered" offeredSign False
@@ -1043,15 +1043,15 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
           _ -> board
         taken = filter (/= shahrazadId) (Game.zoneMembers Zone.Hand S.alice traded)
         wanted candidate = case candidate of
-          OutsideCard.InAnotherGame oid -> List.elem oid taken
+          OutsideCard.InAnotherGame oid -> Foldable.elem oid taken
           OutsideCard.InPool _ -> False
         answer :: Prompt.Prompt r -> r
         answer p = case p of
           Prompt.ChooseOptional {} -> OptionalDecision.Exercises
-          Prompt.ChooseFromOutsideTheGame _ _ offered _ _ -> [Maybe.fromMaybe (fst (NonEmpty.head offered)) (List.find wanted (fmap fst (NonEmpty.toList offered)))]
+          Prompt.ChooseFromOutsideTheGame _ _ offered _ _ -> [Maybe.fromMaybe (fst (NonEmpty.head offered)) (Foldable.find wanted (fmap fst (NonEmpty.toList offered)))]
           Prompt.RandomFirstPlayer _ -> S.alice
           -- CR 407.2 in the subgame: never ante the wish.
-          Prompt.RandomObject offered -> Maybe.fromMaybe (NonEmpty.head offered) (List.find (/= wishLibraryId) (NonEmpty.toList offered))
+          Prompt.RandomObject offered -> Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find (/= wishLibraryId) (NonEmpty.toList offered))
           _ -> S.castAnswer p
         after = snd (Engine.runGamePure answer traded Engine.priorityLoop)
     let report = Ante.ownershipChanges after
@@ -1060,7 +1060,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "and the Efreet the other way" (reportFor efreet) [(S.alice, S.bob)]
     Spec.assertEqWith s "CR 407.2 and alice, who won the subgame, took bob's subgame ante card" (reportFor mountain) [(S.bob, S.alice)]
     Spec.assertEqWith s "CR 407.3 the Efreet traded bob's Sign in Blood into alice's hand" (printingsIn Zone.Hand S.alice traded) [shahrazad, signInBlood]
-    Spec.assertEqWith s "CR 730.4a/730.5 the wish took it, and it came home to her main-game library" (printingsIn Zone.Hand S.alice after, length (filter (== signInBlood) (printingsIn Zone.Library S.alice after))) ([], 1)
+    Spec.assertEqWith s "CR 730.4a/730.5 the wish took it, and it came home to her main-game library" (printingsIn Zone.Hand S.alice after, Foldable.length (filter (== signInBlood) (printingsIn Zone.Library S.alice after))) ([], 1)
   Spec.it s "CR 407.3/730.4 a main-game ante card is not outside the subgame; the same card in exile is" $ do
     sign <- S.printingOf s registry "Sign in Blood"
     let parent = Setup.gameWith GameSettings.plain {GameSettings.ante = True} S.bothPlayers
@@ -1106,8 +1106,8 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         recordOffers p = case p of
           Prompt.ChooseOptional {} -> pure OptionalDecision.Exercises
           Prompt.ChooseFromOutsideTheGame _ _ offered _ _ -> do
-            State.modify' (\(_, seen) -> (True, seen || any (isKeeper . fst) (NonEmpty.toList offered)))
-            pure [Maybe.fromMaybe (fst (NonEmpty.head offered)) (List.find isKeeper (fmap fst (NonEmpty.toList offered)))]
+            State.modify' (\(_, seen) -> (True, seen || Foldable.any (isKeeper . fst) (NonEmpty.toList offered)))
+            pure [Maybe.fromMaybe (fst (NonEmpty.head offered)) (Foldable.find isKeeper (fmap fst (NonEmpty.toList offered)))]
           Prompt.RandomFirstPlayer _ -> pure S.alice
           _ -> pure (S.castAnswer p)
         ((_, after), (wished, offeredKeeper)) = State.runState (Engine.runGame recordOffers before Engine.priorityLoop) (False, False)
@@ -1178,7 +1178,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
           Response.ChoseFromOutsideTheGame _ -> True
           _ -> False
         asked = PreventionSpec.answersFor (extrapolating [] S.carol) gs (S.cast S.alice spellId >> Stack.resolveTop)
-    Spec.assertEqWith s "and one name is no choice: nobody was asked which cards" (length (filter choseOutside asked)) 0
+    Spec.assertEqWith s "and one name is no choice: nobody was asked which cards" (Foldable.length (filter choseOutside asked)) 0
   -- CR 701.23j with a reveal for later clauses: Turtles Forever ({3}{W}
   -- instant, "Search your library and/or outside the game for exactly four
   -- legendary creature cards you own with different names, then reveal those
@@ -1202,7 +1202,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
           Response.Searched _ -> True
           _ -> False
         asked = PreventionSpec.answersFor (turtling False (turtlesFound board)) (turtlesState board) (S.cast S.alice (turtlesSpell board) >> Stack.resolveTop)
-    Spec.assertEqWith s "CR 701.23j and her library's two, which the cards out there complete, were asked once" (length (filter searched asked)) 1
+    Spec.assertEqWith s "CR 701.23j and her library's two, which the cards out there complete, were asked once" (Foldable.length (filter searched asked)) 1
 
 -- alice with a Forest and an Island, Research // Development in hand -- {G}{U}
 -- pays Research and nothing pays Development --
@@ -1227,7 +1227,7 @@ researchBoard s registry = do
       (_, withPiker) = S.addLibraryCard piker S.alice board
       (_, stocked) = S.addLibraryCard cancel S.alice withPiker
       intern (printing, n) (acc, gs) = let (printingId, gs2) = Game.intern printing gs in (acc <> [(printingId, n)], gs2)
-      (entries, interned) = List.foldl' (flip intern) ([], stocked) [(signInBlood, 2), (miasma, 1), (dragon, 1), (bolt, 1)]
+      (entries, interned) = Foldable.foldl' (flip intern) ([], stocked) [(signInBlood, 2), (miasma, 1), (dragon, 1), (bolt, 1)]
       stock p = p {Player.outsideTheGame = Map.fromList entries}
       ready = interned {GameState.players = Map.adjust stock S.alice (GameState.players interned)}
   pure (ready, researchId, (signInBlood, miasma, dragon, bolt), printingsIn Zone.Library S.alice ready)
@@ -1279,7 +1279,7 @@ turtling takeOutside fromLibrary p = case p of
   Prompt.ChooseSearchZones _ _ places -> places
   Prompt.Search _ _ matches _ -> matches
   Prompt.ChooseFromOutsideTheGame _ _ offered _ _ -> if takeOutside then fmap fst (NonEmpty.toList offered) else []
-  Prompt.ChooseCardFromAmong _ _ _ pool -> Maybe.fromMaybe (NonEmpty.head pool) (List.find (\x -> notElem x fromLibrary) (NonEmpty.toList pool))
+  Prompt.ChooseCardFromAmong _ _ _ pool -> Maybe.fromMaybe (NonEmpty.head pool) (Foldable.find (\x -> Foldable.notElem x fromLibrary) (NonEmpty.toList pool))
   Prompt.Shuffle ids -> reverse ids
   _ -> S.identityAnswer p
 

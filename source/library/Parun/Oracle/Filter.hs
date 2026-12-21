@@ -6,6 +6,7 @@
 module Parun.Oracle.Filter where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -110,7 +111,7 @@ phraseJoining joining f named = case f of
   Filter.And fs
     | [_, _] <- filter unbound fs -> do
         parts <- traverse (\g -> phraseJoining joining g named) (filter (not . unbound) fs)
-        pure (List.foldl' merge (adjective (Text.pack "third")) parts)
+        pure (Foldable.foldl' merge (adjective (Text.pack "third")) parts)
   -- A type list qualifying the whole phrase, not its last word: "legendary
   -- permanent that's an artifact, creature, or enchantment" (Bounty Agent).
   Filter.And fs
@@ -118,18 +119,18 @@ phraseJoining joining f named = case f of
       Just types@(_ : _ : _) <- traverse cardTypeOf ts,
       Nothing <- permanentCard (Set.fromList types),
       Just (initNames, lastName) <- List.unsnoc (fmap (cardType Singular) types),
-      all isSupertypeFilter rest -> do
+      Foldable.all isSupertypeFilter rest -> do
         parts <- traverse (\g -> phraseJoining joining g named) rest
         let article = if Text.isInfixOf (Text.take 1 (Text.concat (take 1 (initNames <> [lastName])))) (Text.pack "aeiou") then "an " else "a "
             listed = Text.intercalate (Text.pack ", ") initNames <> Text.pack ", or " <> lastName
-        pure (List.foldl' merge (noun (Text.pack "permanent") (Just (Text.pack "permanents"))) (parts <> [qualifier (Text.pack "that's " <> Text.pack article <> listed) (Text.pack "that are " <> listed)]))
+        pure (Foldable.foldl' merge (noun (Text.pack "permanent") (Just (Text.pack "permanents"))) (parts <> [qualifier (Text.pack "that's " <> Text.pack article <> listed) (Text.pack "that are " <> listed)]))
   -- The permanents of a name, on the battlefield alone: "permanents named
   -- Wirefly" (Wirefly Hive). Qualifying any other filter by name is not
   -- spelled out here.
   Filter.And [Filter.HasName n, Filter.IsInZone Zone.Battlefield] -> [qualifier (Text.pack "named " <> CardName.unwrap n) (Text.pack "named " <> CardName.unwrap n)]
   Filter.And fs -> do
     parts <- traverse (\g -> phraseJoining joining g named) fs
-    pure (List.foldl' merge empty parts)
+    pure (Foldable.foldl' merge empty parts)
   Filter.Or fs
     | outlaw fs -> [noun (Text.pack "outlaw") (Just (Text.pack "outlaws"))]
     | Just ts <- traverse cardTypeOf fs, Just p <- permanentCard (Set.fromList ts) -> [p]
@@ -227,7 +228,7 @@ describe number fallback p = do
 -- | Whether the noun names a kind of object (a card type, "spell") rather
 -- than a subtype.
 kind :: Noun -> Bool
-kind n = elem (singular n) (fmap Text.pack ["spell", "permanent", "card"] <> fmap (cardType Singular) [minBound .. maxBound])
+kind n = Foldable.elem (singular n) (fmap Text.pack ["spell", "permanent", "card"] <> fmap (cardType Singular) [minBound .. maxBound])
 
 -- | A qualifier's wordings in the given number.
 agreeing :: Number -> Qualifier -> [Text.Text]
@@ -244,10 +245,10 @@ adjectiveText :: Number -> [Qualifier] -> [[Text.Text]]
 adjectiveText number qs = do
   as <- traverse (agreeing number) qs
   let (negated, plain) = List.partition (Text.isPrefixOf (Text.pack "non")) as
-      ordered = List.sortOn (\a -> elem (Text.drop 3 a) (fmap color [minBound .. maxBound])) negated
+      ordered = List.sortOn (\a -> Foldable.elem (Text.drop 3 a) (fmap color [minBound .. maxBound])) negated
       plain' = List.sortOn (/= Text.pack "other") plain
-      negated' = Monad.guard (not (null ordered)) *> [Text.intercalate (Text.pack ", ") ordered]
-  [plain' <> negated'] <> (Monad.guard (not (null plain') && not (null negated') && notElem (Text.pack "other") plain') *> [negated' <> plain'])
+      negated' = Monad.guard (not (Foldable.null ordered)) *> [Text.intercalate (Text.pack ", ") ordered]
+  [plain' <> negated'] <> (Monad.guard (not (Foldable.null plain') && not (Foldable.null negated') && Foldable.notElem (Text.pack "other") plain') *> [negated' <> plain'])
 
 empty :: Phrase
 empty = MkPhrase [] [] []
@@ -334,10 +335,10 @@ permanentCard ts
 -- "and/or", 'Conjoined' with "and".
 disjunction :: Joining -> [Phrase] -> [Phrase]
 disjunction joining ps
-  | length ps < 2 = []
-  | all (\p -> null (nouns p) && null (qualifiers p) && length (adjectives p) == 1) ps = do
-      let adjs = concatMap adjectives ps
-          colours = all (\q -> elem (one q) (fmap color [minBound .. maxBound])) adjs
+  | Foldable.length ps < 2 = []
+  | Foldable.all (\p -> Foldable.null (nouns p) && Foldable.null (qualifiers p) && Foldable.length (adjectives p) == 1) ps = do
+      let adjs = Foldable.concatMap adjectives ps
+          colours = Foldable.all (\q -> Foldable.elem (one q) (fmap color [minBound .. maxBound])) adjs
           conjunction = if colours then "and/or" else "or"
           -- Free for colours: where "and/or" is wanted ('Inclusive') the singular reads it too
           -- ("each white and/or blue creature", Evaporate).
@@ -351,7 +352,7 @@ disjunction joining ps
               Monad.guard (colours || fmap one adjs == [Text.pack "attacking", Text.pack "blocking"])
               [qualifier (Text.pack "that's " <> ones) (Text.pack "that are " <> manys)]
           )
-  | not (any (null . nouns) ps) = do
+  | not (Foldable.any (Foldable.null . nouns) ps) = do
       let (one', many') = case joining of
             Plain -> ("or", "and")
             Inclusive -> ("and/or", "and/or")
@@ -360,9 +361,9 @@ disjunction joining ps
       -- Adjectives alone keep the plural unambiguous: "artifact creatures and
       -- black creatures" (Purge), where "creatures you control and
       -- planeswalkers" would attach its qualifier to the last noun only.
-      let bare p = null (qualifiers p)
+      let bare p = Foldable.null (qualifiers p)
           plurals = traverse (Maybe.listToMaybe . describe Plural (MkNoun Text.empty Nothing)) ps
-      [noun (Prose.listing one' singulars) (Monad.mfilter (const (all bare ps)) (fmap (Prose.listing many') plurals))]
+      [noun (Prose.listing one' singulars) (Monad.mfilter (const (Foldable.all bare ps)) (fmap (Prose.listing many') plurals))]
   | otherwise = []
 
 -- | A card type's name, in lower case as rules text uses it.
@@ -399,11 +400,11 @@ cardTypeWord t = Text.pack $ case t of
 colorOrder :: [Color.Color] -> Maybe [Color.Color]
 colorOrder cs =
   let wheel = List.sort cs
-      turns = fmap (\i -> drop i wheel <> take i wheel) [0 .. length wheel - 1]
+      turns = fmap (\i -> drop i wheel <> take i wheel) [0 .. Foldable.length wheel - 1]
       span' turn = case (turn, reverse turn) of
         (first : _, final : _) -> mod (fromEnum final - fromEnum first) 5
         _ -> 0
-   in case filter ((== minimum (fmap span' turns)) . span') turns of
+   in case filter ((== Foldable.minimum (fmap span' turns)) . span') turns of
         [turn] -> Just turn
         [] -> Just []
         _ -> Nothing
@@ -446,6 +447,6 @@ pluralOf word =
    in case lookup (Text.unpack word) irregular of
         Just p -> Text.pack p
         Nothing
-          | ends "y" && not (any ends ["ay", "ey", "oy", "uy"]) -> Text.dropEnd 1 word <> Text.pack "ies"
-          | any ends ["s", "x", "ch", "sh"] -> word <> Text.pack "es"
+          | ends "y" && not (Foldable.any ends ["ay", "ey", "oy", "uy"]) -> Text.dropEnd 1 word <> Text.pack "ies"
+          | Foldable.any ends ["s", "x", "ch", "sh"] -> word <> Text.pack "es"
           | otherwise -> word <> Text.pack "s"

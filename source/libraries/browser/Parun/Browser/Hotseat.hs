@@ -8,6 +8,7 @@ module Parun.Browser.Hotseat where
 import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
 import qualified Data.IORef as IORef
 import qualified Data.List as List
@@ -133,7 +134,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
         MkDealt _ seats -> Natural.length seats
         MkBranched scenario _ -> Natural.length (Scenario.seatsOf scenario)
       options = (Lobby.playOptions bots count host (people <> goldfish)) {PlayOptions.goldfish = Set.map ((+ 1) . PlayerId.unwrap) goldfish}
-  seatRef <- IORef.newIORef . (\s -> s {Seat.yours = Set.insert host (Map.keysSet (Map.filter (== Link.MkYours) locals)), Seat.handed = elem Link.MkHandedOver locals, Seat.clocks = Web.Clock.resumed (Web.Clock.starting clock people) (fmap snd stored) running}) . Seat.newSeat called host Ending.unseen =<< IORef.readIORef levelRef
+  seatRef <- IORef.newIORef . (\s -> s {Seat.yours = Set.insert host (Map.keysSet (Map.filter (== Link.MkYours) locals)), Seat.handed = Foldable.elem Link.MkHandedOver locals, Seat.clocks = Web.Clock.resumed (Web.Clock.starting clock people) (fmap snd stored) running}) . Seat.newSeat called host Ending.unseen =<< IORef.readIORef levelRef
   keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure (Right Ending.MkAbandoned)) $ do
     -- The game's format, and how it is played from there: its outcome and
     -- the scenario a game dealt here replays as.
@@ -177,7 +178,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
             timed seat ask = Web.Clock.timed Clock.getMonotonicTime (Browser.within page) (Seat.clocks <$> IORef.readIORef seatRef) (\f -> IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = f (Seat.clocks s)})) (expire seat) seat $ \request -> do
               at <- Clock.getMonotonicTime
               (epoch, _) <- Browser.clock
-              Monad.mapM_ keepRunning . Web.Clock.keeping at epoch . Seat.clocks =<< IORef.readIORef seatRef
+              Foldable.traverse_ keepRunning . Web.Clock.keeping at epoch . Seat.clocks =<< IORef.readIORef seatRef
               ask request
             banks = Web.Clock.banks <$> Clock.getMonotonicTime <*> (Seat.clocks <$> IORef.readIORef seatRef)
             keep reply = banks >>= kept reply
@@ -198,7 +199,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
               IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.stop at (Seat.clocks s)})
               leaves seat
               (run, _) <- IORef.readIORef runRef
-              Monad.replicateM_ (length (filter (\x -> Set.notMember x goldfish) (dropWhile (/= seat) run))) retract
+              Monad.replicateM_ (Foldable.length (filter (\x -> Set.notMember x goldfish) (dropWhile (/= seat) run))) retract
               Exception.Extra.throw (Leaving.MkLeaving (PlayerId.unwrap seat))
             -- A seat conceding while `request` is pending leaves at once
             -- where that decides the game or the game rewinds at a
@@ -218,7 +219,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
                 left <- maybe (pure False) (\x -> concedeAt x seat) pending
                 Monad.unless left (leaves seat)
             -- Each guest heard while another seat decides.
-            hearingGuests play = foldr (\(seat, (n, heard)) -> Browser.hearing page n (heard >>= \said -> Monad.when said (concedeHeard seat))) play (Map.toList heeds)
+            hearingGuests play = Foldable.foldr (\(seat, (n, heard)) -> Browser.hearing page n (heard >>= \said -> Monad.when said (concedeHeard seat))) play (Map.toList heeds)
             -- Each guest's own exchange reads its channel.
             deafTo seat = maybe id (Browser.deaf page . fst) (Map.lookup seat heeds)
             -- The request each prompt makes, the concession questions
@@ -264,9 +265,9 @@ game page registry cards table levelRef bots start names clock host goldfish rem
             -- What a seat sees as its reply is made again, and what a
             -- seat this page plays was asked.
             replayed request
-              | Map.member (Question.seat (Request.question request)) remotes = Monad.forM_ (Request.view request) (sentTo (Question.seat (Request.question request)))
+              | Map.member (Question.seat (Request.question request)) remotes = Foldable.for_ (Request.view request) (sentTo (Question.seat (Request.question request)))
               | otherwise = do
-                  Monad.forM_ (Request.view request) $ IORef.modifyIORef' seatRef . Seat.witness
+                  Foldable.for_ (Request.view request) $ IORef.modifyIORef' seatRef . Seat.witness
                   IORef.modifyIORef' seatRef (Seat.keepAsked request)
             -- Each seat this page plays sees the game move on while
             -- another browser's seat decides (awaiting).
@@ -290,7 +291,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
             endingFor seat = endingAs (Just seat) seat
             -- Another person plays at this screen, so its ending takes
             -- no seat's side.
-            shared = elem Link.MkHandedOver locals
+            shared = Foldable.elem Link.MkHandedOver locals
         tell endingFor
         pure . Right . Ending.MkFinished $ endingAs (if shared then Nothing else Just host) host
 
@@ -300,7 +301,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
 -- names it.
 moving :: IORef.IORef Seat.Seat -> IORef.IORef Breath.Breath -> [PlayerId.PlayerId] -> (PlayerId.PlayerId -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> IO ()
 moving seatRef breathRef mine bot seat gs depth = do
-  IORef.modifyIORef' seatRef (\s -> foldr (\one -> Seat.stand one (PlayerView.Engine.viewFor one gs) depth) s mine)
+  IORef.modifyIORef' seatRef (\s -> Foldable.foldr (\one -> Seat.stand one (PlayerView.Engine.viewFor one gs) depth) s mine)
   asked <- Clock.getMonotonicTime
   IORef.modifyIORef' breathRef (Breath.ask seat (bot seat) asked)
 
@@ -389,7 +390,7 @@ exchange lookUp page seatRef leave concede request =
         _ -> False
    in do
         fmap (fmap Right) $ do
-          Monad.forM_ (Request.view request) $ IORef.modifyIORef' seatRef . Seat.witness
+          Foldable.for_ (Request.view request) $ IORef.modifyIORef' seatRef . Seat.witness
           IORef.modifyIORef' seatRef (Seat.keepAsked request)
           state <- IORef.readIORef seatRef
           let seat = Question.seat $ Request.question request
@@ -409,12 +410,12 @@ exchange lookUp page seatRef leave concede request =
               -- else what it last showed stays.
               watch reply = do
                 heedWatched
-                Monad.forM_ (Request.view request) $ \shown -> do
+                Foldable.for_ (Request.view request) $ \shown -> do
                   now <- IORef.readIORef seatRef
                   let seen = shown {PlayerView.priority = Nothing}
                       facingNow = if Web.Question.handsOver (Seat.yours now) (Seat.facing now) seat then Seat.facing now else Just seat
                   shownClocks <- facesOf now
-                  Monad.when (Seat.watched now /= Just seen) . Monad.forM_ (Web.Question.watching (Seat.names now) facingNow [] (Set.member seat (Seat.conceding now)) request (Seat.watchedScreen lookUp seat now shownClocks shown) {Web.Question.reading = Seat.readOn lookUp request now}) $ \board -> do
+                  Monad.when (Seat.watched now /= Just seen) . Foldable.for_ (Web.Question.watching (Seat.names now) facingNow [] (Set.member seat (Seat.conceding now)) request (Seat.watchedScreen lookUp seat now shownClocks shown) {Web.Question.reading = Seat.readOn lookUp request now}) $ \board -> do
                     IORef.writeIORef seatRef now {Seat.watched = Just seen}
                     Browser.display page (fmap Screen.MkQuestion board)
                 pure (Just reply)
@@ -484,7 +485,7 @@ watcher lookUp page seatRef leave concede deciders =
         let board = do
               request <- Seat.current state
               shown <- Request.view request
-              Web.Question.watching (Seat.names state) (Seat.facing state) (deciders state) (any (\x -> Set.member x (Seat.conceding state)) (Seat.facing state)) request (Seat.watchedScreen lookUp (Question.seat (Request.question request)) state shownClocks shown) {Web.Question.reading = Seat.readOn lookUp request state}
+              Web.Question.watching (Seat.names state) (Seat.facing state) (deciders state) (Foldable.any (\x -> Set.member x (Seat.conceding state)) (Seat.facing state)) request (Seat.watchedScreen lookUp (Question.seat (Request.question request)) state shownClocks shown) {Web.Question.reading = Seat.readOn lookUp request state}
         Browser.display page (maybe (message [Text.pack (Web.Question.waitingOn (Seat.names state) (deciders state))]) (fmap Screen.MkQuestion) board)
       -- Every tap redraws the page, which a tap shows busy until then.
       tap (event, _) = heedTaps lookUp seatRef leave concede [event] >> draw
@@ -505,7 +506,7 @@ heedTaps lookUp seatRef leave concede events = do
       )
       <$> IORef.readIORef seatRef
   IORef.writeIORef seatRef after
-  Monad.forM_ asks $ \asked -> case asked of
+  Foldable.for_ asks $ \asked -> case asked of
     Seat.MkConcedes seat -> Monad.void (concede seat)
     Seat.MkGoesHome -> do
       left <- leave (Seat.current after >>= Request.view)

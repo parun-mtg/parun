@@ -9,6 +9,7 @@
 module Parun.PlaneswalkerCombatSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -70,10 +71,10 @@ putOntoBattlefieldAttackingSpec s registry = Spec.describe s "PutOntoBattlefield
         atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) S.aggressiveAnswer gs
         tokens = S.tokensOf atBlockers
         attackers = Combat.Type.attackers (TurnRegisters.combat (GameState.turn atBlockers))
-    Spec.assertEqWith s "each Garrison's trigger fired once: four tokens" (length tokens) 4
+    Spec.assertEqWith s "each Garrison's trigger fired once: four tokens" (Foldable.length tokens) 4
     Spec.assertEqWith s "all six creatures are attacking" (Map.size attackers) 6
     Spec.assertEqWith s "but only the two Garrisons were DECLARED" (S.attackerDeclarationsOf atBlockers) mine
-    mapM_ (\oid -> Spec.assertBool s (notElem oid (S.attackerDeclarationsOf atBlockers)) "no token was declared") tokens
+    Foldable.traverse_ (\oid -> Spec.assertBool s (Foldable.notElem oid (S.attackerDeclarationsOf atBlockers)) "no token was declared") tokens
 
 -- CR 306.6 / CR 508.1b: attacking a planeswalker, through Jace Beleren.
 --
@@ -474,7 +475,7 @@ towershellSpec s registry = Spec.describe s "MeanderingTowershell" $ do
     -- even though the attacker is gone -- the same fact TurnSpec's Ray of
     -- Command case pins, reached here by the card exiling itself.
     Spec.assertEqWith s "the declare blockers step was reached anyway" (TurnRegisters.phase (GameState.turn atBlockers)) (Phase.Combat CombatStep.DeclareBlockers)
-    Spec.assertEqWith s "and one delayed ability is waiting" (length (StoredEffects.delayedTriggers (GameState.stored atBlockers))) 1
+    Spec.assertEqWith s "and one delayed ability is waiting" (Foldable.length (StoredEffects.delayedTriggers (GameState.stored atBlockers))) 1
     -- CR 506.4: the exiled Towershell left the battlefield, so it is no longer a
     -- live combat participant and deals no combat damage. The stale entry stays
     -- in the record on purpose (see Parun.Engine.Projection's filterReads); every
@@ -495,7 +496,7 @@ towershellSpec s registry = Spec.describe s "MeanderingTowershell" $ do
 towershellBoard :: Printing.Printing -> Printing.Printing -> [Printing.Printing] -> (GameState.GameState, ObjectId.ObjectId)
 towershellBoard towershell island theirs =
   let (base, ours, _) = S.combatBoardOf [towershell] theirs
-      stock pid g = List.foldl' (\h _ -> snd (S.addLibraryCard island pid h)) g [1 :: Int .. 6]
+      stock pid g = Foldable.foldl' (\h _ -> snd (S.addLibraryCard island pid h)) g [1 :: Int .. 6]
       gs = stock S.bob (stock S.alice base)
    in case ours of
         [oid] -> (gs, oid)
@@ -522,7 +523,7 @@ runToTurnStep turn phase answer gs0 =
 -- the lands to see a NON-MANA payment: a sacrificed land is gone (CR 701.21a),
 -- where a spent Forest is merely tapped, so the two tolls leave different traces.
 stillThere :: [ObjectId.ObjectId] -> GameState.GameState -> Int
-stillThere oids gs = length (filter (\oid -> Set.member oid (GameState.battlefield gs)) oids)
+stillThere oids gs = Foldable.length (filter (\oid -> Set.member oid (GameState.battlefield gs)) oids)
 
 -- Set a seat's life directly, so a toll's life route can be priced against a
 -- total the fixture chose. Parun.CoinSpec's `atLife`, duplicated rather than

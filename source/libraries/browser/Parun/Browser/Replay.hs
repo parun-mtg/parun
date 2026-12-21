@@ -103,13 +103,13 @@ viewer page moved registry name played scenario given = do
         before <- IORef.readIORef resumable
         (after, stop) <- Exception.evaluate (Identity.runIdentity $ Scenario.replay registry before (Just at) scenario)
         IORef.writeIORef resumable after
-        Monad.when (elem at starts) (either (const (pure ())) (IORef.modifyIORef' kept . Map.insert at . Stop.state) stop)
+        Monad.when (Foldable.elem at starts) (either (const (pure ())) (IORef.modifyIORef' kept . Map.insert at . Stop.state) stop)
         -- A failure fails every later position too: none is left to run.
         IORef.modifyIORef' furthest (max (either (const count) (const at) stop))
         pure stop
       -- The turns' starts before it run first, so the run to it is the
       -- one paused there, which the next step goes on from.
-      reach at = moved at >> mapM_ stateAt (filter (< at) starts) >> run at
+      reach at = moved at >> Foldable.traverse_ stateAt (filter (< at) starts) >> run at
       -- The run a few positions past the furthest any reached, no further
       -- than the next turn's start (which it keeps), if one is left:
       -- whether it ran. Each run gives the page a turn after it, so runs
@@ -134,7 +134,7 @@ viewer page moved registry name played scenario given = do
         maybe (fmap (either (const Nothing) (Just . Stop.state)) (run s)) (pure . Just) known
       -- The log as the seat read it at the positions before this one where
       -- a turn begins, each turn's read once.
-      earlierOf viewing at = Monad.foldM (readTo viewing) Web.Replay.unread (filter (< at) starts)
+      earlierOf viewing at = Foldable.foldlM (readTo viewing) Web.Replay.unread (filter (< at) starts)
       readTo viewing logged s = do
         known <- Map.lookup (viewing, s) <$> IORef.readIORef logs
         case known of
@@ -168,14 +168,14 @@ viewer page moved registry name played scenario given = do
             Web.Replay.MkTable (Web.Question.MkPeek object) | not held -> go playing at stop viewing (Foldable.asum [readingOf object False, reading])
             Web.Replay.MkTable Web.Question.MkUnpeek | not held -> go playing at stop viewing Nothing
             Web.Replay.MkTable Web.Question.MkClose -> go playing at stop viewing Nothing
-            Web.Replay.MkDownload k -> mapM_ (downloadPlayed k) played >> go playing at stop viewing reading
+            Web.Replay.MkDownload k -> Foldable.traverse_ (downloadPlayed k) played >> go playing at stop viewing reading
             Web.Replay.MkBranch -> pure (MkPlayOn at viewing)
             Web.Replay.MkBack -> pure MkToList
             _ -> go playing at stop viewing reading
           _ -> go playing at stop viewing reading
       first = min count given
   stop <- reach first
-  go False first stop (maybe (PlayerId.MkPlayerId 0) fst (Maybe.listToMaybe (filter ((\x -> elem x seen) . snd) labelled <> labelled))) Nothing
+  go False first stop (maybe (PlayerId.MkPlayerId 0) fst (Maybe.listToMaybe (filter ((\x -> Foldable.elem x seen) . snd) labelled <> labelled))) Nothing
 
 -- | Saves the scenario file of the game finished here of this key to the
 -- player's device, named by when it ended (History.fileName).

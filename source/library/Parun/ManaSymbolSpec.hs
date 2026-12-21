@@ -9,7 +9,7 @@
 module Parun.ManaSymbolSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -184,7 +184,7 @@ snowSymbolSpec s registry = Spec.describe s "SyntheticSnowSymbol" $ do
     snowSymbol <- S.printingOf s registry "Synthetic Snow Symbol"
     let board = S.landsInPlay snowSymbol 1
         pays color = Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored color)]) board
-    Spec.assertBool s (not (any pays [Color.White, Color.Blue, Color.Black, Color.Red, Color.Green])) "no colour is payable"
+    Spec.assertBool s (not (Foldable.any pays [Color.White, Color.Blue, Color.Black, Color.Red, Color.Green])) "no colour is payable"
     Spec.assertBool
       s
       (Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.OfType ManaType.Colorless]) board)
@@ -195,7 +195,7 @@ snowSymbolSpec s registry = Spec.describe s "SyntheticSnowSymbol" $ do
 mixedLands :: Printing.Printing -> Printing.Printing -> Int -> Int -> GameState.GameState
 mixedLands first second n m =
   let base = S.landsInPlay first n
-   in List.foldl' (\g _ -> snd (S.addPermanent second S.alice g)) base [1 .. m]
+   in Foldable.foldl' (\g _ -> snd (S.addPermanent second S.alice g)) base [1 .. m]
 
 redGreen :: ManaSymbol.ManaSymbol
 redGreen = ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored Color.Red) (ManaType.Colored Color.Green))
@@ -228,7 +228,7 @@ blueMana = ManaType.Colored Color.Blue
 announcesHalf :: ManaType.ManaType -> Prompt.Prompt r -> r
 announcesHalf half p = case p of
   Prompt.AnnounceHybridHalf _ _ _ _ offers ->
-    if elem half (NonEmpty.toList offers) then half else NonEmpty.head offers
+    if Foldable.elem half (NonEmpty.toList offers) then half else NonEmpty.head offers
   _ -> S.identityAnswer p
 
 -- Every colour/colour hybrid announcement the engine asked for, in the order it
@@ -281,7 +281,7 @@ phyrexianCost = ManaCost.MkManaCost [ManaSymbol.Phyrexian Color.Green]
 announces :: PhyrexianPayment.PhyrexianPayment -> Prompt.Prompt r -> r
 announces way p = case p of
   Prompt.AnnouncePhyrexianPayment _ _ _ _ offers ->
-    if elem way (NonEmpty.toList offers) then way else NonEmpty.head offers
+    if Foldable.elem way (NonEmpty.toList offers) then way else NonEmpty.head offers
   _ -> S.identityAnswer p
 
 -- Every announcement the engine asked for, in the order it asked -- which is CR
@@ -490,7 +490,7 @@ phyrexianTollSpec s registry = Spec.describe s "SyntheticPhyrexianToll" $ do
         castableAt n = let (g, tollId) = inHandAt n in S.castable S.alice tollId g
         castsAt n =
           let (g, tollId) = inHandAt n
-           in length (TurnRegisters.stack (GameState.turn (snd (Engine.runGamePure S.identityAnswer g (S.cast S.alice tollId)))))
+           in Foldable.length (TurnRegisters.stack (GameState.turn (snd (Engine.runGamePure S.identityAnswer g (S.cast S.alice tollId)))))
     Spec.assertBool s (not (castableAt 3)) "at 3 life it is not castable, though either half alone would be payable"
     Spec.assertEqWith s "and it does not cast" (castsAt 3) 0
     Spec.assertBool s (castableAt 4) "at 4 life it is"
@@ -512,7 +512,7 @@ phyrexianTollSpec s registry = Spec.describe s "SyntheticPhyrexianToll" $ do
     Spec.assertEqWith s "no choice existed, so none was asked" (phyrexianAnnouncements asked) []
     Spec.assertEqWith s "the Forest paid the symbol" (S.tappedCount S.alice resolved) 1
     Spec.assertEqWith s "so only the additional cost's 2 life was paid" (S.lifeOf S.alice resolved) (Just 1)
-    Spec.assertEqWith s "the Toll resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
+    Spec.assertEqWith s "the Toll resolved" (Foldable.length (TurnRegisters.stack (GameState.turn resolved))) 0
     Spec.assertEqWith s "and the Piker really was pumped" (Projection.powerOf (pikerOn resolved) resolved) (Just 4)
 
   -- The control for the case above, and the guard against a floor that simply
@@ -530,7 +530,7 @@ phyrexianTollSpec s registry = Spec.describe s "SyntheticPhyrexianToll" $ do
     Spec.assertEqWith s "the engine asked rather than deciding" (phyrexianAnnouncements asked) [PhyrexianPayment.PaysLife]
     Spec.assertEqWith s "the Forest is untapped" (S.tappedCount S.alice resolved) 0
     Spec.assertEqWith s "and 4 life paid the whole cost" (S.lifeOf S.alice resolved) (Just 1)
-    Spec.assertEqWith s "the Toll resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
+    Spec.assertEqWith s "the Toll resolved" (Foldable.length (TurnRegisters.stack (GameState.turn resolved))) 0
 
 -- Answers BOTH of a hybrid Phyrexian symbol's announcements -- `way` for
 -- Prompt.AnnouncePhyrexianPayment and `half` for Prompt.AnnounceHybridHalf --
@@ -570,7 +570,7 @@ sigilSpec s registry = Spec.describe s "SyntheticHybridPhyrexianSigil" $ do
       "green AND blue, from the one symbol"
       (Projection.colorsOf oid gs)
       (Set.fromList [Color.Green, Color.Blue])
-    Spec.assertEqWith s "CR 202.3g: one symbol, mana value 1" (sum (fmap Quantity.manaValueOf (Game.manaCostFacesOf oid gs))) 1
+    Spec.assertEqWith s "CR 202.3g: one symbol, mana value 1" (Foldable.sum (fmap Quantity.manaValueOf (Game.manaCostFacesOf oid gs))) 1
 
   -- The half, at board level. Gyre Engineer ("{T}: Add {G}{U}") is the
   -- oversupply the Slippery Bogle case one group up uses for CR 107.4e's
@@ -624,7 +624,7 @@ sigilSpec s registry = Spec.describe s "SyntheticHybridPhyrexianSigil" $ do
     Spec.assertEqWith s "CR 107.4f: 2 life" (S.lifeOf S.alice resolved) (Just 18)
     Spec.assertEqWith s "no mana route existed, so nothing was asked" (phyrexianAnnouncements asked) []
     Spec.assertEqWith s "nor about a half" (halfAnnouncements asked) []
-    Spec.assertEqWith s "and the Sigil resolved" (length (TurnRegisters.stack (GameState.turn resolved))) 0
+    Spec.assertEqWith s "and the Sigil resolved" (Foldable.length (TurnRegisters.stack (GameState.turn resolved))) 0
 
 -- The Sigil's printed cost, restated rather than read off the card -- the
 -- phyrexianCost posture, and Parun.CardSpec pins it against

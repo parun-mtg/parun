@@ -43,7 +43,7 @@
 module Parun.Engine.Battle where
 
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -143,7 +143,7 @@ isBeingAttacked :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isBeingAttacked oid gs =
   let c = TurnRegisters.combat (GameState.turn gs)
       names target = target == AttackTarget.OfBattle oid || target == AttackTarget.OfPlaneswalker oid
-   in List.any names (Map.elems (Map.withoutKeys (Combat.attackers c) (Combat.attackingNothing c)))
+   in Foldable.any names (Map.elems (Map.withoutKeys (Combat.attackers c) (Combat.attackingNothing c)))
 
 -- CR 205.3q: the battle types this battle has, which is not the same question as
 -- which subtypes it has -- a permanent that is a battle and a creature has
@@ -231,9 +231,9 @@ needsProtector teams pc controller playing attacked designated = case designated
   Just pid
     -- CR 704.5x again: a designated player who has LEFT is no player in the game
     -- designated as its protector, so the rider covers this too.
-    | notElem pid playing -> not attacked
+    | Foldable.notElem pid playing -> not attacked
     -- CR 704.5y, and CR 310.11's second clause. No rider.
-    | otherwise -> notElem pid (protectorCandidates teams pc controller playing)
+    | otherwise -> Foldable.notElem pid (protectorCandidates teams pc controller playing)
 
 -- CR 310.9a: ask the battle's controller who protects it, and answer with their
 -- pick. Nothing means the rules offer no legal protector, which both callers
@@ -381,7 +381,7 @@ awaitingAbility pending gs oid =
   let onStack sid = case fmap Object.source (Game.lookupObject sid gs) of
         Just (Source.OfTrigger triggered) -> TriggeredAbilitySource.source triggered == oid
         _ -> False
-   in any onStack (Game.allStacks gs) || Set.member oid pending
+   in Foldable.any onStack (Game.allStacks gs) || Set.member oid pending
 
 -- CR 310.7 / CR 704.5v and CR 310.8 / CR 704.5w: the battles put into their owners'
 -- graveyards at defense 0. The state-based action's CLASSIFIER half, taking the

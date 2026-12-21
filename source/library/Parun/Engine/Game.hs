@@ -284,7 +284,7 @@ standInsOf pid gs = filter (\oid -> fmap Object.owner (lookupObject oid gs) == J
 copyCastOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe ActiveCopyCast.ActiveCopyCast
 copyCastOf oid gs = do
   stamp <- Map.lookup oid (GameState.copyStandIns gs)
-  List.find ((== stamp) . ActiveCopyCast.timestamp) (StoredEffects.copyCasts (GameState.stored gs))
+  Foldable.find ((== stamp) . ActiveCopyCast.timestamp) (StoredEffects.copyCasts (GameState.stored gs))
 
 -- CR 601.2a / 400.11: the origin of a cast out of what `zoneOf` answered for
 -- the card being cast, no zone being outside the game.
@@ -671,7 +671,7 @@ byStackObject body = do
     if GameSettings.grandMelee (MatchScope.settings (GameState.match gs))
       then
         let logged = Seq.drop begun (TurnRegisters.events (GameState.turn gs))
-         in overTurn (\t -> t {TurnRegisters.stackCaused = foldr (Set.insert . LoggedEvent.group) (TurnRegisters.stackCaused t) logged}) gs
+         in overTurn (\t -> t {TurnRegisters.stackCaused = Foldable.foldr (Set.insert . LoggedEvent.group) (TurnRegisters.stackCaused t) logged}) gs
       else gs
   pure result
 
@@ -689,7 +689,7 @@ shuffleSideDeck :: SideDeck.SideDeck -> PlayerId.PlayerId -> Game.Game ()
 shuffleSideDeck kind pid = do
   gs <- State.get
   let ids = sideDeckOf kind pid gs
-  Monad.unless (null ids) $ do
+  Monad.unless (Foldable.null ids) $ do
     answer <- ask (Prompt.Shuffle ids)
     let shuffled = honourShuffle ids answer
     State.modify' (overSideDecks kind (Map.insert pid (Seq.fromList shuffled)))
@@ -715,7 +715,7 @@ sideDeckBack oid gs = case fmap Object.source (lookupObject oid gs) of
 -- | `sideDeckBack`, of a card rather than an object.
 sideDeckBackOf :: Card.Type.Card -> Maybe SideDeck.SideDeck
 sideDeckBackOf card =
-  let printed subtype = any (elem subtype . TypeLine.subtypes . Face.typeLine) (Card.Type.faces card)
+  let printed subtype = Foldable.any (Foldable.elem subtype . TypeLine.subtypes . Face.typeLine) (Card.Type.faces card)
    in Maybe.listToMaybe
         (fmap snd (filter (\(subtype, _) -> printed subtype) [(Subtype.Attraction, SideDeck.Attraction), (Subtype.Contraption, SideDeck.Contraption)]))
 
@@ -726,7 +726,7 @@ sideDeckBackOf card =
 isNontraditional :: Card.Type.Card -> Bool
 isNontraditional card =
   let nontraditional = Set.fromList [CardType.Dungeon, CardType.Plane, CardType.Phenomenon, CardType.Vanguard, CardType.Scheme]
-   in Maybe.isJust (sideDeckBackOf card) || not (all (Set.disjoint nontraditional . TypeLine.types . Face.typeLine) (Card.Type.faces card))
+   in Maybe.isJust (sideDeckBackOf card) || not (Foldable.all (Set.disjoint nontraditional . TypeLine.types . Face.typeLine) (Card.Type.faces card))
 
 -- Reject-not-repair, as payment already does: only a genuine permutation of the
 -- offered indices is honoured. Anything else -- a short answer, a duplicate, an
@@ -818,7 +818,7 @@ mayChooseAmong question chooser candidates = case NonEmpty.nonEmpty candidates o
   Just offered -> do
     gs <- State.get
     answer <- choose (question (Decide.deciderFor chooser gs) chooser offered)
-    pure (List.find (\candidate -> Just candidate == answer) candidates)
+    pure (Foldable.find (\candidate -> Just candidate == answer) candidates)
 
 -- | One of @candidates@ drawn at random through the prompt @question@ builds:
 -- chooseAmong's shape for RANDOMNESS, so through `ask` and not `choose` (CR
@@ -846,7 +846,7 @@ among put question candidates = case candidates of
   first : second : rest -> do
     let offered = first :| (second : rest)
     answer <- put (question offered)
-    pure (Just (if elem answer offered then answer else first))
+    pure (Just (if Foldable.elem answer offered then answer else first))
 
 -- CR 801.16: record that an object this player controls took part in what the
 -- game is doing now (GameState.loopInvolvement). Called where a triggered
@@ -936,7 +936,7 @@ leftOrigin zc
 -- stack's for the stack.
 ownedMembers :: Zone.Zone -> Maybe PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 ownedMembers zone owner gs =
-  let piles m = foldMap (foldr (:) []) (maybe (Map.elems m) (\pid -> Maybe.maybeToList (Map.lookup pid m)) owner)
+  let piles m = foldMap (Foldable.foldr (:) []) (maybe (Map.elems m) (\pid -> Maybe.maybeToList (Map.lookup pid m)) owner)
       ownedBy oid = case owner of
         Nothing -> True
         Just pid -> maybe False (\obj -> Object.owner obj == pid) (lookupObject oid gs)
@@ -1008,10 +1008,10 @@ atPosition position source zone pid gs =
           Zone.Library -> Maybe.maybeToList (shownTop pid gs)
           _ -> take 1 pile
         ZonePosition.AboveSource -> case source of
-          Just oid | elem oid pile -> takeWhile (/= oid) pile
+          Just oid | Foldable.elem oid pile -> takeWhile (/= oid) pile
           _ -> []
         ZonePosition.DirectlyAboveSource -> case source of
-          Just oid | elem oid pile -> take 1 (reverse (takeWhile (/= oid) pile))
+          Just oid | Foldable.elem oid pile -> take 1 (reverse (takeWhile (/= oid) pile))
           _ -> []
 
 -- Each library's top card, by its player; a player with an empty library is
@@ -1031,7 +1031,7 @@ libraryTops gs =
 -- revealed and can't be looked at until that ends.
 shownTop :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
 shownTop pid gs = case topOf Zone.Library pid gs of
-  Just top | any (any (\tops -> Map.lookup pid tops /= Just top)) [Scratch.announcedTops (GameState.scratch gs), Scratch.actionTops (GameState.scratch gs)] -> Nothing
+  Just top | Foldable.any (Foldable.any (\tops -> Map.lookup pid tops /= Just top)) [Scratch.announcedTops (GameState.scratch gs), Scratch.actionTops (GameState.scratch gs)] -> Nothing
   top -> top
 
 -- CR 404.3: set a player's standing graveyard-order setting
@@ -1423,7 +1423,7 @@ pileHolderOf oid gs = case lookupObject oid gs of
 pileHolderIn :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map PlayerId.PlayerId (Seq.Seq ObjectId.ObjectId) -> Maybe PlayerId.PlayerId
 pileHolderIn hint oid piles = case hint of
   Just pid | maybe False (Foldable.elem oid) (Map.lookup pid piles) -> Just pid
-  _ -> fmap fst (List.find (Foldable.elem oid . snd) (Map.toList piles))
+  _ -> fmap fst (Foldable.find (Foldable.elem oid . snd) (Map.toList piles))
 
 -- | CR 108.3: a card's identity as it is first minted under `oid`, owned by
 -- `pid` -- the player who started the game with it or brought it in.
@@ -1447,7 +1447,7 @@ cardObject oid pid printingId zone ts =
 setOwner :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 setOwner oid pid gs =
   let pinned obj
-        | Maybe.isNothing (Object.enteredUnder obj) && List.elem (Object.zone obj) [Zone.Battlefield, Zone.Stack] = obj {Object.enteredUnder = Just (Object.owner obj)}
+        | Maybe.isNothing (Object.enteredUnder obj) && Foldable.elem (Object.zone obj) [Zone.Battlefield, Zone.Stack] = obj {Object.enteredUnder = Just (Object.owner obj)}
         | otherwise = obj
    in gs {GameState.objects = Map.adjust (\obj -> (pinned obj) {Object.owner = pid}) oid (GameState.objects gs)}
 
@@ -2077,7 +2077,7 @@ stampHalfNamed :: CardName.CardName -> PC.ProjectedCharacteristics -> Maybe (Fac
 stampHalfNamed name stamp =
   Foldable.asum
     [ PC.halves stamp >>= Card.faceNamed name,
-      List.find ((== name) . Face.name) (Maybe.maybeToList (PC.alternativeSpell stamp))
+      Foldable.find ((== name) . Face.name) (Maybe.maybeToList (PC.alternativeSpell stamp))
     ]
 
 -- CR 709.3b / 716.3b / 721.3b: the stamp's half this object's chosen name
@@ -2359,7 +2359,7 @@ splicedModes obj gs =
         let modal = Face.spell face
             every = Seq.fromList (fmap ModeIndex.MkModeIndex (List.genericTake (Modal.modeCount modal) [0 ..]))
          in fmap (\(mi, mode) -> (mi {ModeInstance.splice = k}, mode)) (Card.chosenModes every face)
-   in concat (zipWith spliceOf [1 ..] (concatMap (Foldable.toList . frontFaceOfPrinting gs) (Object.spliced obj)))
+   in Foldable.concat (zipWith spliceOf [1 ..] (Foldable.concatMap (Foldable.toList . frontFaceOfPrinting gs) (Object.spliced obj)))
 
 -- CR 702.47a / 608.2h: the names of the cards spliced onto the spell this id
 -- names, live or as it last existed (LastKnown.spliced), so a countered spell
@@ -2446,7 +2446,7 @@ declaredDelayedAbility source name gs =
   let onFace = Map.lookup name (delayedAbilitiesOf source gs)
       onCard =
         Maybe.listToMaybe
-          ( concatMap
+          ( Foldable.concatMap
               (Maybe.mapMaybe (Map.lookup name . Face.delayedAbilities) . NonEmpty.toList . Card.Type.faces)
               (cardsOfWithLastKnown source gs)
           )
@@ -2597,7 +2597,7 @@ isDoubleFacedPermanent oid gs = case lookupObject oid gs of
           if Seq.null components
             then Foldable.toList (cardOf oid gs)
             else Maybe.mapMaybe (cardOfSource gs . Just . sourceOfComponent) (Foldable.toList components)
-     in any Card.refusesFaceDown cards
+     in Foldable.any Card.refusesFaceDown cards
 
 -- CR 701.27a over ONE object: "turn it over so that its other face is up", or
 -- leave the map exactly as it was. The primitive BOTH transform paths share --
@@ -3006,7 +3006,7 @@ turnedObject object gs
       Source.OfMerge components ->
         let turns = fmap (\shown -> (shown, componentTurnsTo shown gs)) components
             turnOne (shown, turned) = maybe shown (\name -> shown {ShownComponent.face = Just name}) turned
-         in if all (Maybe.isNothing . snd) turns
+         in if Foldable.all (Maybe.isNothing . snd) turns
               then Nothing
               else Just object {Object.source = Source.OfMerge (fmap turnOne turns), Object.bindings = Binding.turnCopy (Object.bindings object)}
       source -> cardOfSource gs (Just source) >>= Card.turnedOver (Object.face object) >>= \name -> Just object {Object.face = Just name, Object.bindings = Binding.turnCopy (Object.bindings object)}
@@ -3217,7 +3217,7 @@ abilityFacts kind ability =
       AbilityFacts.name = ActivatedAbility.name =<< ability,
       AbilityFacts.kind = kind,
       AbilityFacts.loyalty = maybe LoyaltyKind.NonLoyaltyAbility (Loyalty.loyaltyKindOf . ActivatedAbility.cost) ability,
-      AbilityFacts.costs = costsReaching (maybe True (elem CostComponent.TapThis . Cost.components . ActivatedAbility.cost) ability)
+      AbilityFacts.costs = costsReaching (maybe True (Foldable.elem CostComponent.TapThis . Cost.components . ActivatedAbility.cost) ability)
     }
 
 -- | Every ProhibitedCost reaching a printed activation cost with or without
@@ -3506,7 +3506,7 @@ stillPlaying gs =
 stillPlayingInOrder :: GameState.GameState -> [PlayerId.PlayerId]
 stillPlayingInOrder gs =
   let playing = stillPlaying gs
-   in filter (\pid -> List.elem pid playing) (GameState.seating gs)
+   in filter (\pid -> Foldable.elem pid playing) (GameState.seating gs)
 
 -- CR 808.1: which team each player in this game is on, or CR 102.4's empty map
 -- for a game not played between teams. MatchScope.settings is where the option
@@ -3551,7 +3551,7 @@ removePlayerCounters kind pid n gs =
   let held = maybe 0 (Map.findWithDefault 0 kind . Player.counters) (Map.lookup pid (GameState.players gs))
       lost = min held n
       lose p = p {Player.counters = Map.adjust (\had -> had - min had lost) kind (Player.counters p)}
-   in (lost, gs {GameState.players = List.foldl' (flip (Map.adjust lose)) (GameState.players gs) (counterSharers kind pid gs)})
+   in (lost, gs {GameState.players = Foldable.foldl' (flip (Map.adjust lose)) (GameState.players gs) (counterSharers kind pid gs)})
 
 -- CR 119.3 / 810.9: move this player's life total by this much. The life
 -- event happens to the player and its result to their team's shared total,
@@ -3561,7 +3561,7 @@ removePlayerCounters kind pid n gs =
 adjustLife :: PlayerId.PlayerId -> Integer -> GameState.GameState -> GameState.GameState
 adjustLife pid delta gs =
   let sharers = lifeSharers pid gs
-   in gs {GameState.players = Map.mapWithKey (\other p -> if elem other sharers then p {Player.life = Player.life p + delta} else p) (GameState.players gs)}
+   in gs {GameState.players = Map.mapWithKey (\other p -> if Foldable.elem other sharers then p {Player.life = Player.life p + delta} else p) (GameState.players gs)}
 
 -- CR 801.2 / CR 801.2b: is @candidate@ within @you@'s range of influence --
 -- within that many seats of them, counted either way round the table? Always
@@ -3573,13 +3573,13 @@ adjustLife pid delta gs =
 -- own range is their seat's for the rest of the turn they left, then nobody's
 -- (docs/decisions/what-range-a-departed-players-effects-reach.md).
 inRangeOf :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool
-inRangeOf you candidate gs = inRangeSeated (List.elem candidate (stillPlaying gs)) you candidate gs
+inRangeOf you candidate gs = inRangeSeated (Foldable.elem candidate (stillPlaying gs)) you candidate gs
 
 -- CR 801.7a: inRangeOf asked of an event that has already happened, so a
 -- candidate who left the game this turn is judged by the seat they held.
 wasInRangeOf :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 wasInRangeOf you candidate gs =
-  inRangeSeated (List.elem candidate (stillPlaying gs) || Set.member candidate (GameState.departedThisTurn gs)) you candidate gs
+  inRangeSeated (Foldable.elem candidate (stillPlaying gs) || Set.member candidate (GameState.departedThisTurn gs)) you candidate gs
 
 -- CR 801.2d: is this object within @you@'s range of influence -- controlled by
 -- a player within range, or a battle protected by one -- with the seat check
@@ -3608,7 +3608,7 @@ inRangeSeated seated you candidate gs =
             (Just mine, Just theirs)
               | seated ->
                   let apart = abs (mine - theirs)
-                   in toInteger (min apart (length seats - apart)) <= toInteger range
+                   in toInteger (min apart (Foldable.length seats - apart)) <= toInteger range
             _ -> False
 
 -- CR 801.2c: the seats as this turn began -- the players still in the game and
@@ -3616,7 +3616,7 @@ inRangeSeated seated you candidate gs =
 seatsThisTurn :: GameState.GameState -> [PlayerId.PlayerId]
 seatsThisTurn gs =
   let playing = stillPlaying gs
-   in filter (\pid -> List.elem pid playing || Set.member pid (GameState.departedThisTurn gs)) (GameState.seating gs)
+   in filter (\pid -> Foldable.elem pid playing || Set.member pid (GameState.departedThisTurn gs)) (GameState.seating gs)
 
 -- CR 809.3c: the players seated immediately next to @you@, either side, over
 -- seatsThisTurn -- the Emperor variant always uses CR 801's option, whose CR
@@ -3675,9 +3675,9 @@ apnapOrder gs =
 -- left too, as when Parun.Engine.Ante.payOut asks a winning team.
 primaryOf :: GameState.GameState -> PlayerId.PlayerId -> PlayerId.PlayerId
 primaryOf gs pid =
-  let seats = filter (\p -> List.elem p (stillPlaying gs) || not (mate p)) (GameState.seating gs)
+  let seats = filter (\p -> Foldable.elem p (stillPlaying gs) || not (mate p)) (GameState.seating gs)
       mate = Turn.sharesTurn gs pid
-      before = drop (length seats - 1) seats <> seats
+      before = drop (Foldable.length seats - 1) seats <> seats
    in case ( do
                (previous, seat) <- zip before seats
                Monad.guard (mate seat)
@@ -3718,7 +3718,7 @@ heirOnDeparture eligible = do
         (before, _ : after) -> after <> before
         (before, []) -> before
   case live of
-    [] -> pure (List.find eligible walk)
+    [] -> pure (Foldable.find eligible walk)
     _ -> chooseAmong Prompt.ChooseActivePlayer (primaryOf gs active) live
 
 -- apnapOrder's generalisation: the turn order (Turn.turnOrder) rotated to
@@ -3768,7 +3768,7 @@ rotateTo starter order = case break (== starter) order of
 ruleChooser :: GameState.GameState -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId
 ruleChooser gs pid =
   let playing = stillPlaying gs
-   in List.find (\p -> List.elem p playing) (turnOrderFrom pid gs)
+   in Foldable.find (\p -> Foldable.elem p playing) (turnOrderFrom pid gs)
 
 -- CR 701.24a: shuffling randomises an ORDER, so it is a permutation -- the
 -- cards that were there are the cards that are there.
@@ -3924,7 +3924,7 @@ casterOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 casterOf spell gs =
   let logged =
         fmap SpellWasCast.player
-          . List.find ((== spell) . SpellWasCast.spell)
+          . Foldable.find ((== spell) . SpellWasCast.spell)
           . Maybe.mapMaybe (castOf . LoggedEvent.event)
           . Foldable.toList
           $ Turn.eventsThisTurn gs
@@ -3998,16 +3998,16 @@ drawsDuring which perspective pid gs =
           _ :> newest -> drawn newest
           Seq.EmptyR -> 0
         WhichTurn.SinceOwnLastTurn -> case perspective of
-          Just you -> sum (fmap drawn (Seq.drop (maybe 0 (+ 1) (ownLastTurn you gs)) past)) + live
+          Just you -> Foldable.sum (fmap drawn (Seq.drop (maybe 0 (+ 1) (ownLastTurn you gs)) past)) + live
           Nothing -> 0
         WhichTurn.TheirLastTurn -> maybe 0 drawn (perspective >>= \them -> lastTurnOf them gs)
-        WhichTurn.ThisGame -> sum (fmap drawn past) + live
+        WhichTurn.ThisGame -> Foldable.sum (fmap drawn past) + live
 
 -- CR 102.1 / 805.4: the player's own most recent finished turn, as its index
 -- in History.pastTurns: the newest whose active players hold them. Nothing
 -- before their first turn has ended. The one answer to "your last turn".
 ownLastTurn :: PlayerId.PlayerId -> GameState.GameState -> Maybe Int
-ownLastTurn pid gs = Seq.findIndexR (elem pid . PastTurn.activePlayers) (History.pastTurns (GameState.history gs))
+ownLastTurn pid gs = Seq.findIndexR (Foldable.elem pid . PastTurn.activePlayers) (History.pastTurns (GameState.history gs))
 
 -- CR 502.2 / 732.2: how many spells the previous turn's active player cast
 -- during it, off the newest of History.pastTurns; 0 on the game's first turn.
@@ -4018,7 +4018,7 @@ spellsCastLastTurn :: GameState.GameState -> Natural.Type.Natural
 spellsCastLastTurn gs = case Seq.viewr (History.pastTurns (GameState.history gs)) of
   _ :> newest ->
     let casts = castsPerPlayer (PastTurn.events newest)
-     in List.foldl' max 0 (fmap (\p -> Map.findWithDefault 0 p casts) (PastTurn.activePlayers newest))
+     in Foldable.foldl' max 0 (fmap (\p -> Map.findWithDefault 0 p casts) (PastTurn.activePlayers newest))
   Seq.EmptyR -> 0
 
 -- CR 601.2i: the casts a log holds, in the order they became cast.
@@ -4354,7 +4354,7 @@ discardedThisTurn oid gs =
               && Set.member (ZoneChange.departed change) exiledForMadness
               && fmap Cause.source (Moved.causedBy moved) == Just (ZoneChange.departed change)
    in discardedThisTurnBy Nothing oid gs
-        || any
+        || Foldable.any
           declined
           ( do
               GameEvent.Moved m <- events
@@ -4388,7 +4388,7 @@ arrivalSinceOwnLastTurn :: ObjectId.ObjectId -> GameState.GameState -> Map.Map P
 arrivalSinceOwnLastTurn oid gs =
   let past = History.pastTurns (GameState.history gs)
       lastTurns = Map.fromList (fmap (\p -> (p, ownLastTurn p gs)) (stillPlaying gs))
-      opens = List.foldl' min (Seq.length past) (fmap (maybe 0 (+ 1)) (Map.elems lastTurns))
+      opens = Foldable.foldl' min (Seq.length past) (fmap (maybe 0 (+ 1)) (Map.elems lastTurns))
       -- Each turn the search may reach, by its index; the live turn's is
       -- one past the newest finished turn's.
       turns = (Seq.length past, Turn.eventsThisTurn gs) : reverse (zip [opens ..] (fmap PastTurn.events (Foldable.toList (Seq.drop opens past))))
@@ -4465,7 +4465,7 @@ dies change = ZoneChange.from change == Zone.Battlefield && ZoneChange.to change
 currentIncarnations :: ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 currentIncarnations oid gs
   | Map.member oid (GameState.objects gs) = [oid]
-  | otherwise = concatMap (\x -> currentIncarnations x gs) (arrivalsOf WhichTurn.ThisGame oid gs)
+  | otherwise = Foldable.concatMap (\x -> currentIncarnations x gs) (arrivalsOf WhichTurn.ThisGame oid gs)
 
 -- CR 400.7j with no "from anywhere": the object this id is, or what its one
 -- logged zone change made of it where that change put it into a public zone
@@ -4495,14 +4495,14 @@ arrivalsOf which oid gs =
   let arrivedFrom event = case event of
         GameEvent.Moved m | ZoneChange.departed (Moved.change m) == oid -> Foldable.toList (Moved.arrivals m)
         _ -> []
-   in concatMap (arrivedFrom . LoggedEvent.event) (turnLog which Nothing gs)
+   in Foldable.concatMap (arrivedFrom . LoggedEvent.event) (turnLog which Nothing gs)
 
 -- CR 110.2a / 713.8e: who put this arrival onto the battlefield, off the move
 -- announcing it (Moved.arrivals), a melded permanent's later cards included.
 putterOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 putterOf oid gs =
   let putter event = case event of
-        GameEvent.Moved m | elem oid (Moved.arrivals m) -> Moved.putBy m
+        GameEvent.Moved m | Foldable.elem oid (Moved.arrivals m) -> Moved.putBy m
         _ -> Nothing
    in Foldable.asum (fmap (putter . LoggedEvent.event) (Foldable.toList (turnLog WhichTurn.ThisGame Nothing gs)))
 
@@ -4513,7 +4513,7 @@ departures which gs =
   let departed event = case event of
         GameEvent.Moved m -> fmap (\arrival -> (arrival, ZoneChange.departed (Moved.change m))) (Foldable.toList (Moved.arrivals m))
         _ -> []
-   in Map.fromList (concatMap (departed . LoggedEvent.event) (turnLog which Nothing gs))
+   in Map.fromList (Foldable.concatMap (departed . LoggedEvent.event) (turnLog which Nothing gs))
 
 -- CR 603.6c / 730.4a: whether an object leaving the game left its zone as a
 -- zone-change trigger event, and so as a count of such departures reads it.
@@ -4539,7 +4539,7 @@ leftItsZone l = case LeftTheGame.cause l of
 departedIn :: ObjectId.ObjectId -> GameState.GameState -> Maybe EventGroup.EventGroup
 departedIn oid gs =
   let left event = case event of
-        GameEvent.Moved m -> elem oid (Moved.departures m) && notElem oid (Moved.arrivals m)
+        GameEvent.Moved m -> Foldable.elem oid (Moved.departures m) && Foldable.notElem oid (Moved.arrivals m)
         GameEvent.LeftTheGame l -> LeftTheGame.object l == oid
         _ -> False
    in fmap LoggedEvent.group (Foldable.find (left . LoggedEvent.event) (Turn.eventsThisTurn gs))
@@ -4826,9 +4826,9 @@ damagedObject event = damageRecipient event >>= Recipient.objectOf
 discardedThisTurnBy :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 discardedThisTurnBy discarder oid gs =
   let discardedIt event = case event of
-        GameEvent.Discarded discarded -> all (== Discarded.player discarded) discarder && Discarded.card discarded == oid
+        GameEvent.Discarded discarded -> Foldable.all (== Discarded.player discarded) discarder && Discarded.card discarded == oid
         _ -> False
-   in any (discardedIt . LoggedEvent.event) (Turn.eventsThisTurn gs)
+   in Foldable.any (discardedIt . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
 -- CR 702.117a / 608.2i: has this player or one of their teammates cast a spell
 -- this turn? discardedThisTurnBy's shape above over the cast log, and the reader
@@ -4846,7 +4846,7 @@ yourTeamCastASpellThisTurn pid gs =
   let castByYours event = case castOf event of
         Just cast -> not (areOpponents gs pid (SpellWasCast.player cast))
         Nothing -> False
-   in any (castByYours . LoggedEvent.event) (Turn.eventsThisTurn gs)
+   in Foldable.any (castByYours . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
 -- CR 702.137a / 608.2i: did an opponent of this player lose life this turn?
 -- yourTeamCastASpellThisTurn's shape over the life-loss log, and the reader is
@@ -4889,7 +4889,7 @@ prowlDamageThisTurn pid types gs =
             && DamageEvent.dealtByController ev == Just pid
             && not (Set.disjoint types (DamageEvent.dealtByCreatureTypes ev))
         _ -> False
-   in any prowled (Turn.eventsThisTurn gs)
+   in Foldable.any prowled (Turn.eventsThisTurn gs)
 
 -- CR 702.173a / 608.2i: prowlDamageThisTurn's twin, whose clause asks for an
 -- Assassin or a commander rather than for the spell's own creature types. The
@@ -4913,7 +4913,7 @@ freerunningDamageThisTurn pid gs =
             && DamageEvent.dealtByController ev == Just pid
             && (Set.member Subtype.Assassin (DamageEvent.dealtByCreatureTypes ev) || DamageEvent.dealtByCommander ev)
         _ -> False
-   in any freeran (Turn.eventsThisTurn gs)
+   in Foldable.any freeran (Turn.eventsThisTurn gs)
 
 -- CR 120.1 / 608.2i: was this PLAYER dealt damage during the turn named? The
 -- log fold damagedPlayer exists for, read by Parun.Engine.Quantity's
@@ -4924,13 +4924,13 @@ freerunningDamageThisTurn pid gs =
 wasDealtDamage :: WhichTurn.WhichTurn -> Maybe PlayerId.PlayerId -> Maybe DamageKind.DamageKind -> Maybe CardType.CardType -> GameState.GameState -> PlayerId.PlayerId -> Bool
 wasDealtDamage which perspective kind by gs pid =
   let counts event = damagedPlayer event == Just pid && eventCounts kind by event
-   in any (counts . LoggedEvent.event) (turnLog which perspective gs)
+   in Foldable.any (counts . LoggedEvent.event) (turnLog which perspective gs)
 
 -- Parun.Types.DealtDamage's "which damage counts", the one reading of its `kind`
 -- and `by`. Nothing admits every event.
 damageCounts :: Maybe DamageKind.DamageKind -> Maybe CardType.CardType -> DamageEvent.DamageEvent -> Bool
 damageCounts kind by ev =
-  all (== DamageEvent.kind ev) kind && all (\x -> Set.member x (DamageEvent.dealtByCardTypes ev)) by
+  Foldable.all (== DamageEvent.kind ev) kind && Foldable.all (\x -> Set.member x (DamageEvent.dealtByCardTypes ev)) by
 
 -- damageCounts over the log, where only a damage event has a kind or a source.
 eventCounts :: Maybe DamageKind.DamageKind -> Maybe CardType.CardType -> GameEvent.GameEvent -> Bool
@@ -4950,7 +4950,7 @@ eventCounts kind by event = case event of
 -- a card type narrow the total as they narrow the yes or no.
 damageDealtToPlayerThisTurn :: Maybe DamageKind.DamageKind -> Maybe CardType.CardType -> GameState.GameState -> PlayerId.PlayerId -> Natural.Type.Natural
 damageDealtToPlayerThisTurn kind by gs pid =
-  sum
+  Foldable.sum
     ( Maybe.mapMaybe
         ( \logged -> case damageDealt (LoggedEvent.event logged) of
             Just (recipient, amount) | Recipient.playerOf recipient == Just pid && eventCounts kind by (LoggedEvent.event logged) -> Just amount
@@ -4979,7 +4979,7 @@ damageDealtThisTurn direction admits gs oid =
   let endOf recipient ev = case direction of
         DamageDirection.DealtTo -> Recipient.objectOf recipient
         DamageDirection.DealtBy -> Just (DamageEvent.source ev)
-   in sum
+   in Foldable.sum
         ( Maybe.mapMaybe
             ( \logged -> case (damageDealt (LoggedEvent.event logged), LoggedEvent.event logged) of
                 (Just (recipient, amount), GameEvent.DamageDealt ev) | endOf recipient ev == Just oid && admits ev -> Just amount
@@ -5113,7 +5113,7 @@ lifeChangedIn direction events pid = lifeChangedAmong direction events (== pid)
 -- life" differently.
 lifeChangedAmong :: LifeDirection.LifeDirection -> Seq.Seq LoggedEvent.LoggedEvent -> (PlayerId.PlayerId -> Bool) -> Natural.Type.Natural
 lifeChangedAmong direction events admits =
-  sum (fmap snd (filter (admits . fst) (Maybe.mapMaybe (lifeChangeOf direction . LoggedEvent.event) (Foldable.toList events))))
+  Foldable.sum (fmap snd (filter (admits . fst) (Maybe.mapMaybe (lifeChangeOf direction . LoggedEvent.event) (Foldable.toList events))))
 
 -- | The acts recorded as GameEvent.CountedAct rather than GameEvent.PlayerActed:
 -- each carries a count, which a trigger watching it binds as its event amount.
@@ -5147,7 +5147,7 @@ actionsDoneThisTurn acts gs pid =
 -- 700.13's crimes (one GameEvent.CommittedCrime per spell or ability).
 doneThisTurn :: (GameEvent.GameEvent -> Maybe PlayerId.PlayerId) -> GameState.GameState -> PlayerId.PlayerId -> Int
 doneThisTurn doer gs pid =
-  length (filter ((== Just pid) . doer . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
+  Foldable.length (filter ((== Just pid) . doer . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
 -- | CR 700.17: who faced this dilemma, for doneThisTurn.
 dilemmaFacer :: GameEvent.GameEvent -> Maybe PlayerId.PlayerId
@@ -5269,7 +5269,7 @@ declaredDuring gs during parts pid oid =
         GameEvent.BlocksDeclared declared | BlocksDeclared.blocker declared == oid -> Just CombatPart.Blocker
         _ | blockedAttacker event == Just oid -> Just CombatPart.BlockedCreature
         _ -> Nothing
-   in any (maybe False (\part -> Set.member part parts) . playedAs . LoggedEvent.event) (declarationWindow gs during pid)
+   in Foldable.any (maybe False (\part -> Set.member part parts) . playedAs . LoggedEvent.event) (declarationWindow gs during pid)
 
 -- CR 508.1a: the players during whose own most recent turn this object was
 -- declared as an attacker, the Filter.View field
@@ -5297,7 +5297,7 @@ attackersInTheirLastTurn gs victim = Natural.length (filter (\attacking -> attac
 attacked :: GameState.GameState -> AttackedDuring.AttackedDuring -> Set.Set AttackTargetKind.AttackTargetKind -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
 attacked gs during kinds attacking victim =
   let rows = attacksInLog (declarationWindow gs during attacking)
-   in any
+   in Foldable.any
         (\row -> AttackerDeclared.attackingPlayer row == attacking && AttackerDeclared.defender row == victim && Set.member (attackTargetKind (AttackerDeclared.target row)) kinds)
         rows
 
@@ -5329,12 +5329,12 @@ attackTargetKind target = case target of
 -- reassignment under CR 509.3b -- Parun.Engine.Combat's declareBlockers,
 -- becomeBlocked, putOntoBattlefieldBlocking, switchBlockers and blockAttacker.
 wasBlockedThisTurn :: GameState.GameState -> ObjectId.ObjectId -> Bool
-wasBlockedThisTurn gs oid = any ((== Just oid) . blockedAttacker . LoggedEvent.event) (Turn.eventsThisTurn gs)
+wasBlockedThisTurn gs oid = Foldable.any ((== Just oid) . blockedAttacker . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
 -- CR 608.2i: how many events of a log (turnLog) the reader says happened to
 -- this object.
 timesIn :: Seq.Seq LoggedEvent.LoggedEvent -> (GameEvent.GameEvent -> Maybe ObjectId.ObjectId) -> ObjectId.ObjectId -> Integer
-timesIn events happenedTo oid = toInteger (length (Seq.filter ((== Just oid) . happenedTo . LoggedEvent.event) events))
+timesIn events happenedTo oid = toInteger (Foldable.length (Seq.filter ((== Just oid) . happenedTo . LoggedEvent.event) events))
 
 -- The permanent an event records becoming tapped (CR 701.26a).
 tappedOf :: GameEvent.GameEvent -> Maybe ObjectId.ObjectId
@@ -5413,7 +5413,7 @@ pickWithin ::
 pickWithin pickOne admitted =
   let go taken left available =
         let fits = filter (admitted taken) available
-         in if null fits || left == Just 0
+         in if Foldable.null fits || left == Just 0
               then pure []
               else do
                 picked <- pickOne fits
@@ -5489,7 +5489,7 @@ pickCounted named chooser one_ several amount count admits candidates =
         HowMany.UpTo q ->
           let ceiling_ = fmap amount q
               offer = maybe candidates (\admitted -> filter (admitted []) candidates) admits
-           in if null offer || ceiling_ == Just 0
+           in if Foldable.null offer || ceiling_ == Just 0
                 then pure (Nothing, [])
                 else asking $ \who -> case admits of
                   Nothing -> upTo who ceiling_ offer

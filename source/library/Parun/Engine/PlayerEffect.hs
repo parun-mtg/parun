@@ -210,10 +210,10 @@ inScopeWithin source reach pid controller gs scope = case scope of
   -- 102.3's opponents are every player not on the controller's team, and
   -- AnyPlayer includes the controller (Thalia's ruling: "including your own").
   -- CR 901.12c: a planar row's "you" is the planar team (Plane.readsYouAsTeam).
-  PlayerScope.Related relation -> PlayerRelation.holds (Game.teams gs) (if any (\x -> Plane.readsYouAsTeam x gs) source then PlayerRelation.asPlanarTeam relation else relation) controller pid
-  PlayerScope.Superlative leading -> maybe False (List.elem pid) (leaders source reach (Just controller) gs leading)
-  PlayerScope.InRole role -> List.elem pid (Turn.roleHolders role gs)
-  PlayerScope.NamedBySource which -> any (\oid -> Set.member pid (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which oid gs)) source
+  PlayerScope.Related relation -> PlayerRelation.holds (Game.teams gs) (if Foldable.any (\x -> Plane.readsYouAsTeam x gs) source then PlayerRelation.asPlanarTeam relation else relation) controller pid
+  PlayerScope.Superlative leading -> maybe False (Foldable.elem pid) (leaders source reach (Just controller) gs leading)
+  PlayerScope.InRole role -> Foldable.elem pid (Turn.roleHolders role gs)
+  PlayerScope.NamedBySource which -> Foldable.any (\oid -> Set.member pid (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which oid gs)) source
   PlayerScope.SourceOwner -> (source >>= \oid -> fmap Object.owner (Game.lookupObject oid gs)) == Just pid
   PlayerScope.AttackedYou during kinds -> Game.attacked gs during kinds pid controller
 
@@ -272,7 +272,7 @@ playersInScope :: Maybe ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> Maybe Pl
 playersInScope source reach perspective gs scope = case scope of
   PlayerScope.Related relation -> Players.relatedAmong (Players.table reach gs) perspective gs relation
   PlayerScope.Superlative leading -> leaders source reach perspective gs leading
-  PlayerScope.InRole role -> Just (filter (\x -> List.elem x (Turn.roleHolders role gs)) (Players.table reach gs))
+  PlayerScope.InRole role -> Just (filter (\x -> Foldable.elem x (Turn.roleHolders role gs)) (Players.table reach gs))
   -- CR 508.5: Drana, the Last Bloodchief's "defending player" is the one it
   -- attacks. Proved by the scenario
   -- drana-the-last-bloodchief-asks-only-the-player-it-attacks.
@@ -311,7 +311,7 @@ playerAbilitiesOf carrier gs =
 -- granted one (CR 612.3). `controller` is the row's "you".
 rowsOf :: GameState.GameState -> [(TextWord.TextWord, TextWord.TextWord)] -> ObjectId.ObjectId -> PlayerId.PlayerId -> [(Timestamp.Timestamp, PlayerStaticAbility.PlayerStaticAbility)] -> [(Timestamp.Timestamp, RowSource.RowSource, Maybe AbilityName.AbilityName, PlayerId.PlayerId -> Bool, PlayerEffect.PlayerEffect)]
 rowsOf gs changes oid controller stamped =
-  let readAs = if null changes then id else Projection.rewritePlayerEffect changes
+  let readAs = if Foldable.null changes then id else Projection.rewritePlayerEffect changes
       -- The "as long as" clause (CR 611.3a), the same gate
       -- Projection.gatherStatic applies to the object-facing
       -- carrier, and asked here for the player-facing one.
@@ -345,7 +345,7 @@ rowsOf gs changes oid controller stamped =
             ((Projection.sourceContext gs (Just controller) oid) {Filter.recipient = Just pid})
             gs
             oid
-            (Condition.forCandidate pid (if null changes then c else Projection.rewriteCondition changes c))
+            (Condition.forCandidate pid (if Foldable.null changes then c else Projection.rewriteCondition changes c))
       -- CR 801.10: within the controller's range of influence, unless
       -- the source is a planar card (CR 801.18, Plane.exemptFromRange).
       -- Parun.RangeOfInfluenceSpec's "CR 801.10 a player ability does
@@ -427,7 +427,7 @@ printedRows gs =
             -- characteristics, and a permanent animated into a land at layer 4
             -- is reached (Ashaya on Thalia, under Blood Moon).
             let kept = filter (\ability -> not (removed (PlayerStaticAbility.name ability) oid)) abilities
-             in if (null setEffs || Projection.liveAfterLayers setEffs oid gs) && not (null kept)
+             in if (Foldable.null setEffs || Projection.liveAfterLayers setEffs oid gs) && not (Foldable.null kept)
                   then
                     -- CR 612.1's word swap over the permanent's own text, computed
                     -- HERE rather than hoisted beside setEffs above, exactly as
@@ -471,8 +471,8 @@ printedRows gs =
       -- CR 113.6b: a spell whose ability states the stack (Kaervek's Torch);
       -- functionsIn keeps which. Its kaervek-s-torch-* scenarios prove it.
       onStack = filter (\oid -> Game.isSpell oid gs) (Game.allStacks gs)
-   in concatMap fromPermanent (onBattlefield <> inCommand <> onStack)
-        <> (if Projection.grantsPlayerAbilityAnywhere gs then concatMap grantedFrom onBattlefield else [])
+   in Foldable.concatMap fromPermanent (onBattlefield <> inCommand <> onStack)
+        <> (if Projection.grantsPlayerAbilityAnywhere gs then Foldable.concatMap grantedFrom onBattlefield else [])
 
 -- CR 113.6 / 113.6p: whether an ability stating no zone functions on this
 -- object -- a battlefield permanent, or a command-zone object whose abilities
@@ -495,7 +495,7 @@ functionsIn oid gs ability =
   let zones = PlayerStaticAbility.functionsFrom ability
    in if Set.null zones
         then printedCarrier oid gs
-        else any (\x -> Set.member x zones) (Game.zoneOf oid gs)
+        else Foldable.any (\x -> Set.member x zones) (Game.zoneOf oid gs)
 
 -- CR 113.6m / 602.2b: an activated ability's own "this ability costs less to
 -- activate" rider on an object printedRows does not walk (Razorlash
@@ -539,7 +539,7 @@ affectedBy :: PlayerId.PlayerId -> ObjectId.ObjectId -> AbilityName.AbilityName 
 affectedBy pid oid name gs =
   let affected (_, source, abilityName, reaches, _) =
         RowSource.object source == Just oid && abilityName == Just name && reaches pid
-   in any affected (printedRows gs)
+   in Foldable.any affected (printedRows gs)
 
 -- CR 604.2: every player effect applying to `pid` right now. Gathered LIVE from
 -- the battlefield on every read and never captured, the same posture
@@ -646,7 +646,7 @@ applyingGiven printed pid gs =
       -- load-bearing now that a stored row names its source: an activated
       -- ability of a permanent stores rows under that permanent's own id, which
       -- a shared filter would suppress on a rule the ability is not subject to.
-      notIgnored (_, source, name, _, _) = not (any (\s -> IgnoredAbility.ignoredBy pid s name gs) (RowSource.object source))
+      notIgnored (_, source, name, _, _) = not (Foldable.any (\s -> IgnoredAbility.ignoredBy pid s name gs) (RowSource.object source))
       applyingScope (_, _, _, reaches, _) = reaches pid
       effectOf (_, source, _, _, effect) = (source, effect)
       stampOf (timestamp, _, _, _, _) = timestamp
@@ -886,7 +886,7 @@ prohibitsCasting pid oid variable gs =
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
         PlayerEffect.Shows _ -> False
-   in any prohibits (applying pid gs)
+   in Foldable.any prohibits (applying pid gs)
 
 -- CR 602.5 / 101.2 / Sen Triplets: does an effect stop this player activating
 -- an ability with these facts? The activation-side twin of prohibitsCasting
@@ -916,7 +916,7 @@ prohibitsActivatingGiven facts srcId gs effects =
           Filter.abilityMeets criteria facts
             && matchesObjectFrom row sources srcId gs
         _ -> False
-   in any bars effects
+   in Foldable.any bars effects
 
 prohibitsActivating :: AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsActivating facts srcId pid gs = prohibitsActivatingGiven facts srcId gs (applying pid gs)
@@ -1048,7 +1048,7 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
         PlayerEffect.Shows _ -> False
-   in any prohibits effects
+   in Foldable.any prohibits effects
 
 -- CR 614.1a, 701.23f: how many of a library's top cards `pid` searches instead
 -- of the library, or Nothing where no effect replaces the search (Aven
@@ -1124,7 +1124,7 @@ searchPortion pid gs =
         PlayerEffect.Precluded _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
       portions = Maybe.mapMaybe (portion . snd) (applying pid gs)
-   in if null portions then Nothing else Just (minimum portions)
+   in if Foldable.null portions then Nothing else Just (Foldable.minimum portions)
 
 -- CR 701.23: does any effect prohibit `pid` from searching `owner`'s library,
 -- where the search is caused by a spell or ability `causeController` controls?
@@ -1224,7 +1224,7 @@ prohibitsSearching pid owner causeController gs =
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
         PlayerEffect.Shows _ -> False
-   in any (prohibits . snd) (applying pid gs)
+   in Foldable.any (prohibits . snd) (applying pid gs)
 
 -- CR 724.2 / 724.1a: who controls `pid` while they search their own library
 -- (Opposition Agent) -- CR 109.5's "you" of the latest such row, which in
@@ -1360,7 +1360,7 @@ prohibitsCounters pid kind gs =
         PlayerEffect.Shows _ -> False
    in -- CR 810.10c: a teammate who can't get poison counters stops the team,
       -- since the team shares them (Game.counterSharers).
-      any (\member -> any (prohibits . snd) (applying member gs)) (Game.counterSharers kind pid gs)
+      Foldable.any (\member -> Foldable.any (prohibits . snd) (applying member gs)) (Game.counterSharers kind pid gs)
 
 -- CR 726 / 101.2: is `pid` forbidden from becoming the monarch? CR 726.4 asks the
 -- question in the rulebook's own words -- "the next player in turn order who can
@@ -1382,7 +1382,7 @@ prohibitsBecomingMonarch = forbids (== ForbiddenAct.BecomeMonarch)
 stateBasedActionDoesntApplyTo :: StateBasedAction.StateBasedAction -> GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool
 stateBasedActionDoesntApplyTo action gs =
   let printed = printedRows gs
-   in \pid oid -> any (exemptsFrom action oid gs) (applyingGiven printed pid gs)
+   in \pid oid -> Foldable.any (exemptsFrom action oid gs) (applyingGiven printed pid gs)
 
 -- Does this row exempt `oid` from the state-based action?
 exemptsFrom :: StateBasedAction.StateBasedAction -> ObjectId.ObjectId -> GameState.GameState -> (RowSource.RowSource, PlayerEffect.PlayerEffect) -> Bool
@@ -1460,7 +1460,7 @@ exemptsFrom action oid gs =
 -- Each row applying to them reverses the order once more, so an even number
 -- cancel out (Topsy Turvy's ruling). Parun.Engine.Engine.newTurn is the reader.
 phasesReversed :: PlayerId.PlayerId -> GameState.GameState -> Bool
-phasesReversed pid gs = odd (length (filter ((== PlayerEffect.PhasesReversed) . snd) (applying pid gs)))
+phasesReversed pid gs = odd (Foldable.length (filter ((== PlayerEffect.PhasesReversed) . snd) (applying pid gs)))
 
 -- | CR 901.9b: is `pid`'s planar die roll showing `face` a chaos roll? The
 -- chaos symbol is, and so is a blank while a row makes blank rolls chaos rolls
@@ -1468,7 +1468,7 @@ phasesReversed pid gs = odd (length (filter ((== PlayerEffect.PhasesReversed) . 
 isChaosRoll :: PlayerId.PlayerId -> PlanarDieFace.PlanarDieFace -> GameState.GameState -> Bool
 isChaosRoll pid face gs = case face of
   PlanarDieFace.Chaos -> True
-  PlanarDieFace.Blank -> any ((== PlayerEffect.BlankPlanarDieRollsAreChaos) . snd) (applying pid gs)
+  PlanarDieFace.Blank -> Foldable.any ((== PlayerEffect.BlankPlanarDieRollsAreChaos) . snd) (applying pid gs)
   PlanarDieFace.Planeswalker -> False
 
 -- | CR 504.1 / 613.11: how many cards nonactive `pid` draws during this draw
@@ -1480,7 +1480,7 @@ drawStepDraws pid gs =
   Natural.length
     ( do
         (_, PlayerEffect.DrawsDuringDrawSteps relation) <- applying pid gs
-        Monad.guard (any (PlayerRelation.holds (Game.teams gs) relation pid) (Turn.activePlayers gs))
+        Monad.guard (Foldable.any (PlayerRelation.holds (Game.teams gs) relation pid) (Turn.activePlayers gs))
         pure relation
     )
 
@@ -1582,7 +1582,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
         PlayerEffect.Shows _ -> False
-   in any (\pid -> any (prohibits . snd) (applying pid gs)) (Game.stillPlaying gs)
+   in Foldable.any (\pid -> Foldable.any (prohibits . snd) (applying pid gs)) (Game.stillPlaying gs)
 
 -- CR 603.6a / 603.2d / 613.11 / 101.2: how the effects applying to `pid`
 -- change the triggering of `pid`'s abilities of `bearer` that `entrant`
@@ -1687,14 +1687,14 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         TriggeringMove.GainingLife -> True
         TriggeringMove.CastingOrCopying -> anySubject source entries
         TriggeringMove.Drawing -> True
-      anySubject source entries = any (\subject -> matchesObjectFor pid source (EntriesTrigger.entrants entries) subject board) subjects
+      anySubject source entries = Foldable.any (\subject -> matchesObjectFor pid source (EntriesTrigger.entrants entries) subject board) subjects
    in Maybe.mapMaybe triggering (applying pid effects)
 
 -- CR 603.6a / 613.11: does an effect keep `entrant` entering from triggering
 -- `pid`'s abilities of `bearer` (Hushwing Gryff)? Parun.Engine.Event.Match.entryTriggers is
 -- the reader.
 silencesEntry :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-silencesEntry pid entrant bearer gs = elem EntryTriggering.NoTrigger (entryTriggerings pid entrant bearer gs)
+silencesEntry pid entrant bearer gs = Foldable.elem EntryTriggering.NoTrigger (entryTriggerings pid entrant bearer gs)
 
 -- CR 700.4 / 613.11: does an effect applying to `pid` in `effects` keep
 -- `dying` dying from triggering `pid`'s abilities of `bearer`, read off
@@ -1703,7 +1703,7 @@ silencesEntry pid entrant bearer gs = elem EntryTriggering.NoTrigger (entryTrigg
 -- existed on the battlefield (Hushbringer's ruling on an animated land).
 -- Parun.Engine.Event.Match.deathTriggers is the reader.
 silencesDeath :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> Bool
-silencesDeath pid dying bearer effects before = elem EntryTriggering.NoTrigger (moveTriggerings TriggeringMove.Dying pid [dying] (bearer, effects) effects before)
+silencesDeath pid dying bearer effects before = Foldable.elem EntryTriggering.NoTrigger (moveTriggerings TriggeringMove.Dying pid [dying] (bearer, effects) effects before)
 
 -- CR 603.2d: how many additional times each of `pid`'s abilities of the bearer
 -- that `subjects` making `move` cause to trigger triggers, one per effect in
@@ -1727,7 +1727,7 @@ bearerTriggerings :: PlayerId.PlayerId -> ObjectId.ObjectId -> TriggeredAbility.
 bearerTriggerings pid bearer ability gs =
   let triggering (source, effect) = case effect of
         PlayerEffect.BearersTrigger rule ->
-          if matchesObjectFrom source (BearersTrigger.bearers rule) bearer gs && all (\designator -> any (Keyword.designates designator) (TriggeredAbility.keyword ability)) (BearersTrigger.abilities rule)
+          if matchesObjectFrom source (BearersTrigger.bearers rule) bearer gs && Foldable.all (\designator -> Foldable.any (Keyword.designates designator) (TriggeredAbility.keyword ability)) (BearersTrigger.abilities rule)
             then Just (BearersTrigger.triggering rule)
             else Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
@@ -1807,7 +1807,7 @@ additionalTriggers pid bearer ability gs = List.genericLength (filter (== EntryT
 -- is the reader, for the event scan alone: rule 702.21a's ward, the one
 -- ability a row names (grep, 2026-11-15), is no state trigger.
 silencesTriggers :: PlayerId.PlayerId -> ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility card ability -> GameState.GameState -> Bool
-silencesTriggers pid bearer ability gs = elem EntryTriggering.NoTrigger (bearerTriggerings pid bearer ability gs)
+silencesTriggers pid bearer ability gs = Foldable.elem EntryTriggering.NoTrigger (bearerTriggerings pid bearer ability gs)
 
 -- CR 508.1c / 101.2: is `pid` forbidden from attacking with creatures? A
 -- restriction on the PLAYER (Angelic Arbiter), read by
@@ -1882,7 +1882,7 @@ prohibitsAttackingWithCreatures pid gs =
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
         PlayerEffect.Shows _ -> False
-   in any (prohibits . snd) (applying pid gs)
+   in Foldable.any (prohibits . snd) (applying pid gs)
 
 -- CR 508.1h / 509.1d / 611.2a: the costs to attack (Forbidding Spirit) and to
 -- block (War Cadence) installed over `pid`, each with its row's source.
@@ -2099,7 +2099,7 @@ contextFor you row gs =
 -- effect compares a mana value against anything but a literal" keeps it out of
 -- card data.
 choiceCouldEscape :: Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
-choiceCouldEscape context criterion oid variable gs = not (all (\view -> Filter.matches context view criterion) (proposedViews (Projection.viewOfObject oid gs) criterion oid variable gs))
+choiceCouldEscape context criterion oid variable gs = not (Foldable.all (\view -> Filter.matches context view criterion) (proposedViews (Projection.viewOfObject oid gs) criterion oid variable gs))
 
 -- CR 601.3a / 601.3b: the views of `oid` the choices its proposal has still to
 -- make can leave it with on the stack, from `view` (the object's, or a half's
@@ -2139,7 +2139,7 @@ reachableXs :: Filter.Type.Filter Keyword.Type.Keyword -> Integer -> Integer -> 
 reachableXs criterion variables base
   | variables <= 0 = []
   | otherwise =
-      let limit = 2 + maximum (0 : Filter.manaValueThresholds criterion)
+      let limit = 2 + Foldable.maximum (0 : Filter.manaValueThresholds criterion)
           climb = if limit <= base then 0 else div (limit - base + variables - 1) variables
        in [0 .. climb + 2]
 
@@ -2152,7 +2152,7 @@ reachableXs criterion variables base
 -- all of them, since CR 202.3c reads a melded permanent's cost off two cards and
 -- an {X} on either would move the sum.
 variablesIn :: ObjectId.ObjectId -> GameState.GameState -> Integer
-variablesIn oid gs = sum (fmap (maybe 0 Quantity.variablesOf . Face.manaCost) (Game.manaCostFacesOf oid gs))
+variablesIn oid gs = Foldable.sum (fmap (maybe 0 Quantity.variablesOf . Face.manaCost) (Game.manaCostFacesOf oid gs))
 
 -- CR 601.2e: the legality check choiceCouldEscape's lenience defers to. Once X
 -- is announced the spell's mana value is fixed (CR 202.3e), so a quality-bearing
@@ -2167,7 +2167,7 @@ prohibitsAtManaValue pid oid manaValue gs =
       prohibits (source, effect) = case effect of
         PlayerEffect.CantCastMatching criterion amount -> Filter.matches (castBanContext pid source amount oid gs) view criterion
         _ -> False
-   in any prohibits (applying pid gs)
+   in Foldable.any prohibits (applying pid gs)
 
 -- CR 109.5: the "you" of a CastFrom row's filter, its source's controller, or
 -- the caster for a row with no source.
@@ -2212,13 +2212,13 @@ admitsUnder variable pid permission oid gs = case permission of
           Monad.guard (RowSource.object source == Just sid)
           Monad.guard (granted == grant)
           pure source
-     in if null rows then admits (liveSource (Just sid)) else any admits rows
+     in if Foldable.null rows then admits (liveSource (Just sid)) else Foldable.any admits rows
 
 -- CR 601.3: does a CastFrom row's `matching`, read from `source`, name `oid`
 -- in one of the views `variable` leaves it (proposedViews)? castPermissionsFrom
 -- and admitsUnder both ask it.
 grantMatches :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> RowSource.RowSource -> CastFromZone.CastFromZone -> ObjectId.ObjectId -> GameState.GameState -> Bool
-grantMatches variable pid source grant oid gs = any (\view -> Filter.matches (permissionContext pid source grant oid gs) view (CastFromZone.matching grant)) (proposedViews (Projection.viewOfObject oid gs) (CastFromZone.matching grant) oid variable gs)
+grantMatches variable pid source grant oid gs = Foldable.any (\view -> Filter.matches (permissionContext pid source grant oid gs) view (CastFromZone.matching grant)) (proposedViews (Projection.viewOfObject oid gs) (CastFromZone.matching grant) oid variable gs)
 
 -- CR 613.11 / 601.2f: the cost increases, the cost reductions and the additional
 -- non-mana components that apply to `pid` CASTING `oid` -- `modifierAdjustments`
@@ -2234,7 +2234,7 @@ spellCostAdjustments :: Set.Set Recipient.Recipient -> PlayerId.PlayerId -> Obje
 spellCostAdjustments targets pid oid gs =
   modifierAdjustments
     (spellCostRows pid oid gs)
-    (\source wanted -> any (perTargetMatches pid source gs wanted) (Set.toList targets))
+    (\source wanted -> Foldable.any (perTargetMatches pid source gs wanted) (Set.toList targets))
     (\source wanted -> perTargetCount targets pid source gs wanted)
     (perEachCount pid oid gs)
 
@@ -2305,12 +2305,12 @@ modifierAdjustments rows aims counted each =
         { CostAdjustments.increases = do
             (_, modifier, times) <- applying'
             CostChange.Increase amount <- [CostModifier.change modifier]
-            pure (ManaCost.MkManaCost (concat (List.genericReplicate times (ManaCost.unwrap amount)))),
+            pure (ManaCost.MkManaCost (Foldable.concat (List.genericReplicate times (ManaCost.unwrap amount)))),
           CostAdjustments.reductions =
             do
               (_, modifier, times) <- applying'
               CostChange.Reduce reduction <- [CostModifier.change modifier]
-              pure (reduction {AppliedReduction.amount = ManaCost.MkManaCost (concat (List.genericReplicate times (ManaCost.unwrap (AppliedReduction.amount reduction))))}),
+              pure (reduction {AppliedReduction.amount = ManaCost.MkManaCost (Foldable.concat (List.genericReplicate times (ManaCost.unwrap (AppliedReduction.amount reduction))))}),
           -- A spell's own PRINTED additional costs are NOT among these: those are
           -- card text and arrive through Parun.Engine.Cost.plus at CR 601.2b. What
           -- is gathered here is CR 118.8's other half, a cost applied from
@@ -2322,7 +2322,7 @@ modifierAdjustments rows aims counted each =
               (_, modifier, times) <- applying'
               CostChange.Add addition <- [CostModifier.change modifier]
               Monad.guard (Maybe.isNothing (CostAddition.optional addition))
-              component <- concat (List.genericReplicate times (CostAddition.components addition))
+              component <- Foldable.concat (List.genericReplicate times (CostAddition.components addition))
               pure (CostAddition.scale addition, component),
           -- Never repeated: Parun.Codec.CostModifier refuses a floor per
           -- target or per each.
@@ -2380,7 +2380,7 @@ spellCostReadsTargets pid oid gs =
             && (Maybe.isJust (CostModifier.whichTargets modifier) || Maybe.isJust (CostModifier.perTarget modifier))
             && matchesObjectFrom source (CostModifier.matching modifier) oid gs
         _ -> False
-   in any readsTargets (applying pid gs)
+   in Foldable.any readsTargets (applying pid gs)
 
 -- CR 601.2c / 601.2f: how many times a per-target cost change applies -- the
 -- DISTINCT objects and players among the announced `targets` that `wanted`
@@ -2395,7 +2395,7 @@ perTargetCount :: Set.Set Recipient.Recipient -> PlayerId.PlayerId -> RowSource.
 perTargetCount targets pid source gs perTarget =
   let referent r = (Recipient.objectOf r, Recipient.playerOf r)
       matching = Set.map referent (Set.filter (perTargetMatches pid source gs (PerTarget.matching perTarget)) targets)
-   in sum (fmap (perTargetTimes pid source gs perTarget . fst) (Set.toList matching))
+   in Foldable.sum (fmap (perTargetTimes pid source gs perTarget . fst) (Set.toList matching))
 
 -- CR 601.2f: how many times ONE matching target repeats a per-target change --
 -- once, or its `each` read against that target with perEachCount's context
@@ -2428,7 +2428,7 @@ freeCastAdmits variable pid source grant oid gs =
         VariableChoice.Defined _ -> proposedViews (Projection.viewOfObject oid gs) (FreeCast.spells grant) oid variable gs
         VariableChoice.Announced -> [Projection.viewOfObject oid gs]
         VariableChoice.FixedAtZero -> [Projection.viewOfObject oid gs]
-   in any (\view -> Filter.matches (amountFramed (targetPerspective pid source gs) source (FreeCast.amount grant) oid gs (contextFrom source oid gs)) view (FreeCast.spells grant)) views
+   in Foldable.any (\view -> Filter.matches (amountFramed (targetPerspective pid source gs) source (FreeCast.amount grant) oid gs (contextFrom source oid gs)) view (FreeCast.spells grant)) views
         && maybe True (nthCast pid source (FreeCast.spells grant) Nothing oid gs) (FreeCast.onlyNth grant)
 
 -- CR 118.9: the budget a cast paying `grant`'s cost spends -- Just Nothing for
@@ -2549,7 +2549,7 @@ targetQuestions pid gs r =
               weighed perTarget = if matches (PerTarget.matching perTarget) then toInteger (perTargetTimes pid source gs perTarget (Recipient.objectOf r)) else -1
            in fmap (toInteger . fromEnum . matches) (Maybe.maybeToList (CostModifier.whichTargets modifier)) <> fmap weighed (Maybe.maybeToList (CostModifier.perTarget modifier))
         _ -> []
-   in concatMap ask (applying pid gs)
+   in Foldable.concatMap ask (applying pid gs)
 
 -- Professor Hojo's "the FIRST activated ability you activate during your turn"
 -- and Kíli the Resourceful's "the first equip ability you activate each turn":
@@ -2577,7 +2577,7 @@ nthActivation pid source criterion criteria aimedAt gs (TurnOrdinal.MkTurnOrdina
 aimedAtSome :: PlayerId.PlayerId -> RowSource.RowSource -> GameState.GameState -> Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> [ObjectSnapshot.ObjectSnapshot] -> Bool
 aimedAtSome pid source gs aimedAt targets =
   let context = contextFor (Just (targetPerspective pid source gs)) source gs
-   in maybe True (\f -> any (\snapshot -> Filter.matches context (Count.pastView snapshot) f) targets) aimedAt
+   in maybe True (\f -> Foldable.any (\snapshot -> Filter.matches context (Count.pastView snapshot) f) targets) aimedAt
 
 -- Whether the matching ones earlier this turn, plus the one being begun, are
 -- the ordinal: one for "first", so none earlier. Zero matches nothing.
@@ -2642,7 +2642,7 @@ alternativeKeywordRows :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> 
 alternativeKeywordRows effects pid srcId stamp gs =
   let reaching (source, effect) = case effect of
         PlayerEffect.AlternativeKeywordCost row
-          | any (Keyword.designates (AlternativeKeywordCost.grantedBy row)) stamp && matchesObjectFor pid source (AlternativeKeywordCost.criterion row) srcId gs -> Just (source, row)
+          | Foldable.any (Keyword.designates (AlternativeKeywordCost.grantedBy row)) stamp && matchesObjectFor pid source (AlternativeKeywordCost.criterion row) srcId gs -> Just (source, row)
         _ -> Nothing
    in Maybe.mapMaybe reaching effects
 
@@ -2720,8 +2720,8 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
               Monad.guard (reaches source modifier)
               pure (source, modifier)
           )
-          (\source wanted -> not (null (matchingTargets source wanted)))
-          (\source perTarget -> sum (fmap (perTargetTimes pid source gs perTarget . Just) (matchingTargets source (PerTarget.matching perTarget))))
+          (\source wanted -> not (Foldable.null (matchingTargets source wanted)))
+          (\source perTarget -> Foldable.sum (fmap (perTargetTimes pid source gs perTarget . Just) (matchingTargets source (PerTarget.matching perTarget))))
           (perEachCount pid srcId gs)
       -- CR 702.193a/b: power-up's own reduction by "this permanent's mana cost",
       -- the rule's and not an effect's, so it is asked of the ability's stamp
@@ -2729,7 +2729,7 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
       -- reduces by the mana cost it copied (CR 707.2); CR 107.3g's {X} is 0.
       -- data/scenarios/activate/cr-702-193a-whole-card-hulk-powers-up-once-for-3-and-is-refused-the-second-time.json proves it.
       ruleReduction
-        | any Keyword.reducesByManaCostOnEntry (AbilityFacts.keyword facts) && matchesObjectFrom (liveSource (Just srcId)) (Filter.Type.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}) srcId gs =
+        | Foldable.any Keyword.reducesByManaCostOnEntry (AbilityFacts.keyword facts) && matchesObjectFrom (liveSource (Just srcId)) (Filter.Type.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}) srcId gs =
             fmap (\manaCost -> AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing) (Maybe.maybeToList (PC.manaCost (Projection.project srcId gs)))
         | otherwise = []
    in gathered {CostAdjustments.reductions = ruleReduction <> CostAdjustments.reductions gathered}
@@ -2768,7 +2768,7 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
 -- rather than CR 709.4's combined view. The posture spellCostAdjustments takes,
 -- through the same matchesObject. `effects` is `pid`'s `applying` list on `gs`.
 mayCastAsThoughItHadFlash :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-mayCastAsThoughItHadFlash effects pid oid gs = any (grantReaches castFlashGrant pid oid gs) effects
+mayCastAsThoughItHadFlash effects pid oid gs = Foldable.any (grantReaches castFlashGrant pid oid gs) effects
 
 -- CR 601.1a / 601.3b: may `pid` PLAY `oid` as though it had flash -- the
 -- widened window Parun.Engine.Action.landTimingOk reads beside
@@ -2783,12 +2783,12 @@ mayCastAsThoughItHadFlash effects pid oid gs = any (grantReaches castFlashGrant 
 -- widens a CAST; this is the one place it widens a land PLAY, and neither
 -- folds into the other. `effects` is `pid`'s `applying` list on `gs`.
 mayPlayAsThoughItHadFlash :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-mayPlayAsThoughItHadFlash effects pid oid gs = any (grantReaches landPlayFlashGrant pid oid gs) effects
+mayPlayAsThoughItHadFlash effects pid oid gs = Foldable.any (grantReaches landPlayFlashGrant pid oid gs) effects
 
 -- CR 116.2h / 702.143a: may `pid` foretell on any player's turn (Cosmos
 -- Charger), past the rule's "during their turn"?
 mayForetellDuringAnyTurn :: PlayerId.PlayerId -> GameState.GameState -> Bool
-mayForetellDuringAnyTurn pid gs = any ((== PlayerEffect.MayForetellDuringAnyTurn) . snd) (applying pid gs)
+mayForetellDuringAnyTurn pid gs = Foldable.any ((== PlayerEffect.MayForetellDuringAnyTurn) . snd) (applying pid gs)
 
 -- CR 305.1 / 707.2: the play-as-copy permissions (Dakkon Blackblade Avatar)
 -- under which `pid` may play `oid` from their own hand, the card matched as
@@ -2797,7 +2797,7 @@ mayForetellDuringAnyTurn pid gs = any ((== PlayerEffect.MayForetellDuringAnyTurn
 -- `effects` is `pid`'s `applying` list on `gs`.
 playAsCopyPermissions :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(ObjectId.ObjectId, PlayAsCopy.PlayAsCopy)]
 playAsCopyPermissions effects pid oid gs
-  | notElem oid (Game.zoneMembers Zone.Hand pid gs) = []
+  | Foldable.notElem oid (Game.zoneMembers Zone.Hand pid gs) = []
   | otherwise = do
       (source, PlayerEffect.PlayAsCopy permission) <- effects
       Monad.guard (matchesObjectFrom source (PlayAsCopy.cards permission) oid gs)
@@ -2822,7 +2822,7 @@ keywordRiderGrantsGiven :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] ->
 keywordRiderGrantsGiven effects stamp srcId gs =
   do
     (source, PlayerEffect.KeywordRiderGrant grant) <- effects
-    Monad.guard (any (Keyword.designates (KeywordRiderGrant.abilities grant)) stamp)
+    Monad.guard (Foldable.any (Keyword.designates (KeywordRiderGrant.abilities grant)) stamp)
     Monad.guard (matchesObjectFrom source (KeywordRiderGrant.permanents grant) srcId gs)
     pure (KeywordRiderGrant.relaxes grant)
 
@@ -3027,10 +3027,10 @@ castFlashGrant effect = case effect of
 choiceCouldApply :: RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 choiceCouldApply src criterion oid gs =
   let here = Projection.project oid gs
-      bestowable = not (null (Keyword.bestowCosts (Map.keysSet (PC.keywords here))))
+      bestowable = not (Foldable.null (Keyword.bestowCosts (Map.keysSet (PC.keywords here))))
    in (bestowable && Filter.matches (contextFrom src oid gs) (Projection.bestowedView oid gs) criterion)
         || xCouldApply src criterion oid VariableChoice.Announced gs
-        || any (matchesObjectFrom src criterion oid) (prototypedReading here oid gs)
+        || Foldable.any (matchesObjectFrom src criterion oid) (prototypedReading here oid gs)
 
 -- CR 601.3e / 719.3a: the board a cast of `oid` as a prototyped spell is judged
 -- on, where its projection has prototype (CR 702.160a); none otherwise. A
@@ -3040,12 +3040,12 @@ choiceCouldApply src criterion oid gs =
 -- Projection.project on `gs`.
 prototypedReading :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [GameState.GameState]
 prototypedReading here oid gs =
-  Monad.guard (not (null (Keyword.prototypes (Map.keysSet (PC.keywords here))))) *> [gs {GameState.objects = Map.adjust (\o -> o {Object.prototyped = True}) oid (GameState.objects gs)}]
+  Monad.guard (not (Foldable.null (Keyword.prototypes (Map.keysSet (PC.keywords here))))) *> [gs {GameState.objects = Map.adjust (\o -> o {Object.prototyped = True}) oid (GameState.objects gs)}]
 
 -- choiceCouldApply's X half: does `criterion` name `oid` in some view its
 -- proposal can leave (proposedViews; CR 107.3b fixes X at 0 under FixedAtZero)?
 xCouldApply :: RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
-xCouldApply src criterion oid variable gs = any (\view -> Filter.matches (contextFrom src oid gs) view criterion) (proposedViews (Projection.viewOfObject oid gs) criterion oid variable gs)
+xCouldApply src criterion oid variable gs = Foldable.any (\view -> Filter.matches (contextFrom src oid gs) view criterion) (proposedViews (Projection.viewOfObject oid gs) criterion oid variable gs)
 
 -- CR 601.3b asked of ONE candidate, on the board its own choice produces
 -- (Cast.proposedFor): does a cast-scoped flash grant name the spell that
@@ -3055,7 +3055,7 @@ xCouldApply src criterion oid variable gs = any (\view -> Filter.matches (contex
 flashNamesCandidate :: PlayerId.PlayerId -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
 flashNamesCandidate pid oid variable gs =
   let names (source, effect) = maybe False (\(criterion, first) -> xCouldApply source criterion oid variable gs && flashFirst pid source criterion oid gs first) (castFlashGrant effect)
-   in any names (applying pid gs)
+   in Foldable.any names (applying pid gs)
 
 -- CR 601.2e / 601.3b: does a grant on castFlashGrant's axis applying to `pid`
 -- name `oid` at `manaValue`? mayCastAsThoughItHadFlash with the mana value
@@ -3065,7 +3065,7 @@ mayCastAsThoughItHadFlashAt :: PlayerId.PlayerId -> ObjectId.ObjectId -> Integer
 mayCastAsThoughItHadFlashAt pid oid manaValue gs =
   let view = (Projection.viewOfObject oid gs) {Filter.manaValue = Just manaValue}
       admits (source, effect) = maybe False (\(criterion, first) -> Filter.matches (contextFrom source oid gs) view criterion && flashFirst pid source criterion oid gs first) (castFlashGrant effect)
-   in any admits (applying pid gs)
+   in Foldable.any admits (applying pid gs)
 
 -- CR 400.1: whose copies of a zone a reference inside a permission applying to
 -- `pid` names. The perspective is the AFFECTED player and not the row's
@@ -3120,7 +3120,7 @@ opensZoneOf pid zone oid inZone gs =
   ownedZoneOpens pid zone oid inZone gs
     || ( zone == Zone.Graveyard
            && InZone.zone inZone == zone
-           && elem pid (zoneOwners pid (InZone.player inZone) gs)
+           && Foldable.elem pid (zoneOwners pid (InZone.player inZone) gs)
            && inGraveyardAsYours pid oid gs
        )
 
@@ -3128,7 +3128,7 @@ opensZoneOf pid zone oid inZone gs =
 ownedZoneOpens :: PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> InZone.InZone -> GameState.GameState -> Bool
 ownedZoneOpens pid zone oid inZone gs =
   InZone.zone inZone == zone
-    && maybe False (\obj -> elem (Object.owner obj) (zoneOwners pid (InZone.player inZone) gs)) (Game.lookupObject oid gs)
+    && maybe False (\obj -> Foldable.elem (Object.owner obj) (zoneOwners pid (InZone.player inZone) gs)) (Game.lookupObject oid gs)
 
 -- CR 609.4 / 609.4a: is `oid`, a card in a graveyard, in `pid`'s graveyard for
 -- `pid` playing or casting it? In its owner's always, and in `pid`'s too where a
@@ -3145,13 +3145,13 @@ inGraveyardAsYours pid oid gs =
         Nothing -> False
         Just grant ->
           CastFromZone.asThoughYours grant
-            && any (\inZone -> ownedZoneOpens pid Zone.Graveyard oid inZone gs) (CastFromZone.from grant)
+            && Foldable.any (\inZone -> ownedZoneOpens pid Zone.Graveyard oid inZone gs) (CastFromZone.from grant)
             && Filter.matches (permissionContext pid source grant oid gs) (Projection.viewOfObject oid gs) (CastFromZone.matching grant)
    in case Game.lookupObject oid gs of
         Nothing -> False
         Just obj ->
           Object.zone obj == Zone.Graveyard
-            && (Object.owner obj == pid || any covers (applying pid gs))
+            && (Object.owner obj == pid || Foldable.any covers (applying pid gs))
 
 -- CR 601.3: may `pid` cast `oid` from this zone because an EFFECT says so?
 --
@@ -3189,7 +3189,7 @@ inGraveyardAsYours pid oid gs =
 -- the proposal through Parun.Engine.Cast.asProposed first, so the same
 -- matchesObject reads the chosen half rather than CR 709.4's combined view.
 mayCastFrom :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> Bool
-mayCastFrom variable pid zone oid gs = not (null (castPermissionsFrom variable pid (CastOrigin.FromZone zone) oid gs))
+mayCastFrom variable pid zone oid gs = not (Foldable.null (castPermissionsFrom variable pid (CastOrigin.FromZone zone) oid gs))
 
 -- CR 400.11: the objects granting a CastFrom row applying to `pid` that opens
 -- their cards outside the game (The Holodeck), for
@@ -3208,7 +3208,7 @@ outsideGrants pid gs =
 -- Parun.Engine.Cast.candidateInZone asks each candidate exactly, on its own
 -- board.
 couldCastFrom :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> Bool
-couldCastFrom variable pid zone oid gs = any (mayCastFrom variable pid zone oid) (gs : prototypedReading (Projection.project oid gs) oid gs)
+couldCastFrom variable pid zone oid gs = Foldable.any (mayCastFrom variable pid zone oid) (gs : prototypedReading (Projection.project oid gs) oid gs)
 
 -- The CR 601.3 CastFrom grant a player effect is, if it is one: the one
 -- exhaustive list castPermissionsFrom and anyCastFromRow read.
@@ -3299,8 +3299,8 @@ castFromGrantOf effect = case effect of
 -- `printed` is printedRows of `gs`.
 anyCastFromRow :: [PrintedRow] -> GameState.GameState -> Bool
 anyCastFromRow printed gs =
-  any (\(_, _, _, _, effect) -> Maybe.isJust (castFromGrantOf effect)) printed
-    || any (Maybe.isJust . castFromGrantOf . ActivePlayerEffect.effect) (StoredEffects.playerEffects (GameState.stored gs))
+  Foldable.any (\(_, _, _, _, effect) -> Maybe.isJust (castFromGrantOf effect)) printed
+    || Foldable.any (Maybe.isJust . castFromGrantOf . ActivePlayerEffect.effect) (StoredEffects.playerEffects (GameState.stored gs))
 
 -- The permissions mayCastFrom answers off: every CR 601.3 CastFrom row applying
 -- to `pid` that opens `origin` for `oid` and has a use left, paired with the object
@@ -3322,7 +3322,7 @@ anyCastFromRow printed gs =
 castPermissionsFrom :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> CastOrigin.CastOrigin -> ObjectId.ObjectId -> GameState.GameState -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)]
 castPermissionsFrom variable pid origin oid gs =
   let opens grant = case origin of
-        CastOrigin.FromZone zone -> any (\inZone -> opensZoneOf pid zone oid inZone gs) (CastFromZone.from grant)
+        CastOrigin.FromZone zone -> Foldable.any (\inZone -> opensZoneOf pid zone oid inZone gs) (CastFromZone.from grant)
         -- CR 400.11: a card outside the game is offered as the object
         -- Parun.Engine.Event.Outside.offerOutside stands in for it, owned by `from`'s
         -- player, or by the holder where it names no zone (CR 400.11a: Wish's
@@ -3330,7 +3330,7 @@ castPermissionsFrom variable pid origin oid gs =
         CastOrigin.OutsideTheGame ->
           CastFromZone.outsideTheGame grant
             && Map.member oid (GameState.outsideFinds gs)
-            && maybe False (\obj -> elem (Object.owner obj) (outsideOwners (CastFromZone.from grant))) (Game.lookupObject oid gs)
+            && maybe False (\obj -> Foldable.elem (Object.owner obj) (outsideOwners (CastFromZone.from grant))) (Game.lookupObject oid gs)
       outsideOwners = maybe [pid] (\inZone -> zoneOwners pid (InZone.player inZone) gs)
       allows (source, grant) =
         opens grant
@@ -3447,7 +3447,7 @@ permissionOptions rides exiles open usable =
         (Just sid, grant) <- usable
         pure (sid, grant)
       (unlimited, limited) = List.partition ((== PermissionLimit.Unlimited) . CastFromZone.limit . snd) rows
-      key option = (permissionSpent option, option >>= \(sid, _) -> if rides sid then Just sid else Nothing, permissionCosts option, permissionReductions option, permissionAlternative option, permissionSpending option, option >>= CastFromZone.entersWith . snd, any exiles (option >>= CastFromZone.exiledInstead . snd), foldMap (CastFromZone.creatureTypes . snd) option)
+      key option = (permissionSpent option, option >>= \(sid, _) -> if rides sid then Just sid else Nothing, permissionCosts option, permissionReductions option, permissionAlternative option, permissionSpending option, option >>= CastFromZone.entersWith . snd, Foldable.any exiles (option >>= CastFromZone.exiledInstead . snd), foldMap (CastFromZone.creatureTypes . snd) option)
    in ListUtils.nubOrdOn
         key
         ( ( do
@@ -3558,7 +3558,7 @@ landPermissionOptions rides pid oid gs = case Game.lookupObject oid gs of
         -- permission alone (Parun.Types.CastFromZone's outsideTheGame).
         free = case origin of
           CastOrigin.OutsideTheGame -> False
-          CastOrigin.FromZone zone -> (zone == Zone.Hand && Object.owner obj == pid) || elem (zone, Object.owner obj) (playLandPiles (applying pid gs) pid gs) || mayPlayByMayhem pid oid gs || mayPlayFromOwnGraveyard Map.empty PermissionVerb.Play pid oid gs
+          CastOrigin.FromZone zone -> (zone == Zone.Hand && Object.owner obj == pid) || Foldable.elem (zone, Object.owner obj) (playLandPiles (applying pid gs) pid gs) || mayPlayByMayhem pid oid gs || mayPlayFromOwnGraveyard Map.empty PermissionVerb.Play pid oid gs
      in permissionOptions rides (\relation -> PlayerRelation.holds (Game.teams gs) relation pid (Object.owner obj)) free (landPermissionsFrom pid origin oid gs)
 
 -- CR 702.187c: may `pid` play `oid` out of their graveyard under the card's own
@@ -3602,7 +3602,7 @@ mayPlayFromOwnGraveyard offBoard verb pid oid gs =
         CastingPermission.CastFromLibraryWhileSearching -> False
         CastingPermission.CastAsThoughItHadFlash {} -> False
    in inGraveyardAsYours pid oid gs
-        && any admits (PC.castingPermissions (Projection.projectEachGiven offBoard oid gs))
+        && Foldable.any admits (PC.castingPermissions (Projection.projectEachGiven offBoard oid gs))
 
 -- CR 601.3 / 109.5: does a casting permission's condition hold for `pid`
 -- casting the card, its would-be controller and so its "you"? Shaman's Trance
@@ -3639,7 +3639,7 @@ plotPiles effects pid gs =
 -- library's top card is the caller's (Parun.Engine.Cast.pileCandidates).
 mayPlotFrom :: PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayPlotFrom pid zone oid gs =
-  or
+  Foldable.or
     ( do
         (source, PlayerEffect.PlotFrom grant) <- applying pid gs
         pure
@@ -3683,7 +3683,7 @@ ratherThanManaCost variable pid oid gs =
       allows (source, effect) = case effect of
         PlayerEffect.PayRatherThanManaCost grant -> do
           budget <- freeCastBudget pid source grant gs
-          if all inTheirOwn (FreeCast.from grant) && freeCastAdmits variable pid source grant oid gs then Just (FreeCast.price grant, FreeCast.instead grant, budget) else Nothing
+          if Foldable.all inTheirOwn (FreeCast.from grant) && freeCastAdmits variable pid source grant oid gs then Just (FreeCast.price grant, FreeCast.instead grant, budget) else Nothing
         PlayerEffect.CantGetCounters _ -> Nothing
         PlayerEffect.StateCoinFlip _ -> Nothing
         PlayerEffect.ModifyDieRoll _ -> Nothing
@@ -3866,7 +3866,7 @@ playLandPiles effects pid gs =
         PlayerEffect.RevealsDraw _ -> []
         PlayerEffect.Precluded _ -> []
         PlayerEffect.Shows _ -> []
-   in concatMap (piles . snd) effects
+   in Foldable.concatMap (piles . snd) effects
 
 -- CR 702.18a / 702.11c: is `pid` protected from being the target of a spell or
 -- ability controlled by `caster`?
@@ -4000,7 +4000,7 @@ protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
         PlayerEffect.Shows _ -> False
-   in any (stops . snd) rows
+   in Foldable.any (stops . snd) rows
 
 -- CR 702.16b / 702.16c: does `pid` have protection from the object `oid` -- is
 -- `oid` a source with a quality one of that player's protection abilities
@@ -4123,7 +4123,7 @@ protectedFromGiven rows aimer view gs =
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
         PlayerEffect.Shows _ -> False
-   in any stops rows
+   in Foldable.any stops rows
 
 -- CR 702.16e's damage half, as the (protected player, carrier, quality) rows
 -- Parun.Engine.Replacement.collect mints a CR 615.1 shield from: "any damage that
@@ -4230,7 +4230,7 @@ protectionCarriers gs =
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
-   in concatMap (\pid -> Maybe.mapMaybe (carrier pid) (applying pid gs)) (Game.stillPlaying gs)
+   in Foldable.concatMap (\pid -> Maybe.mapMaybe (carrier pid) (applying pid gs)) (Game.stillPlaying gs)
 
 -- CR 305.2: the number of lands a player may normally play during their turn.
 -- The base of landPlaysAllowed below, named for the same reason
@@ -4336,7 +4336,7 @@ landPlaysAllowed effects pid gs =
       add total (source, allowance) = case allowance of
         LandAllowance.Additional extra -> fmap (+ rowQuantity pid source extra gs) total
         LandAllowance.AnyNumber -> Nothing
-   in List.foldl' add (Just defaultLandPlays) (Maybe.mapMaybe grantFrom effects)
+   in Foldable.foldl' add (Just defaultLandPlays) (Maybe.mapMaybe grantFrom effects)
 
 -- A row's Quantity read against its source object, from its controller's seat
 -- (or `pid`'s, targetPerspective's fallback); 0 without a source object.
@@ -4434,7 +4434,7 @@ votesAllowed pid gs =
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
-   in defaultVotes + sum (Maybe.mapMaybe (grantOf . snd) (applying pid gs))
+   in defaultVotes + Foldable.sum (Maybe.mapMaybe (grantOf . snd) (applying pid gs))
 
 -- CR 701.25b / 701.38d: the "may" grants `pid` takes up or declines one at a
 -- time, each its source and the grant -- Enhanced Surveillance's cards beyond a
@@ -4870,7 +4870,7 @@ maximumHandSize pid gs =
         PlayerEffect.RevealsDraw _ -> current
         PlayerEffect.Precluded _ -> current
         PlayerEffect.Shows _ -> current
-   in List.foldl' apply (Just (Vanguard.handSize defaultMaximumHandSize pid gs)) (applying pid gs)
+   in Foldable.foldl' apply (Just (Vanguard.handSize defaultMaximumHandSize pid gs)) (applying pid gs)
 
 -- CR 500.5 / 106.4 / 613.11: which of the unspent mana in this player's pool do
 -- they keep as a step or phase ends (Upwelling, Omnath Locus of Mana)? The typed
@@ -4904,7 +4904,7 @@ maximumHandSize pid gs =
 keepsUnspentMana :: PlayerId.PlayerId -> GameState.GameState -> ManaUnit.ManaUnit -> Bool
 keepsUnspentMana pid gs =
   let named = Maybe.mapMaybe (\row -> case row of (_, names, Nothing) -> Just names; (_, _, Just _) -> Nothing) (unspentManaRows pid gs)
-   in \unit -> any (\names -> names unit) named
+   in \unit -> Foldable.any (\names -> names unit) named
 
 -- CR 614.1a / Ozai, the Phoenix King: the types a unit of mana this player would
 -- lose becomes instead, each with the object whose effect says so, none where
@@ -5078,7 +5078,7 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
         PlayerEffect.Shows _ -> False
-   in any (charges . snd) (applying pid gs)
+   in Foldable.any (charges . snd) (applying pid gs)
 
 -- CR 119.7: does an effect say this player can't gain life? The typed question
 -- Parun.Engine.Event.Propose.resolveLifeGain asks at CR 614.1's funnel, so that module
@@ -5092,7 +5092,7 @@ losesLifeForUnspentMana pid gs =
 -- CR 810.9g: asked of every player sharing this one's life total
 -- (Game.lifeSharers), since a teammate who can't gain life stops the team.
 prohibitsGainingLife :: PlayerId.PlayerId -> GameState.GameState -> Bool
-prohibitsGainingLife pid gs = any (\member -> forbids (== ForbiddenAct.GainLife) member gs) (Game.lifeSharers pid gs)
+prohibitsGainingLife pid gs = Foldable.any (\member -> forbids (== ForbiddenAct.GainLife) member gs) (Game.lifeSharers pid gs)
 
 -- CR 101.2 / 614.17: does an effect say `pid` can't perform an act `reaches`
 -- names? The one reading of PlayerEffect.Cant, behind prohibitsGainingLife,
@@ -5176,7 +5176,7 @@ forbids reaches pid gs =
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
         PlayerEffect.Shows _ -> False
-   in any (prohibits . snd) (applying pid gs)
+   in Foldable.any (prohibits . snd) (applying pid gs)
 
 -- CR 119.8: does an effect say this player can't lose life? prohibitsGainingLife
 -- one direction over, read by Parun.Engine.Event.Core.resolveLifeLoss ahead of its
@@ -5191,7 +5191,7 @@ forbids reaches pid gs =
 -- CR 810.9h: asked of every player sharing this one's life total, the
 -- prohibitsGainingLife reading; data/scenarios/team/cr-810-9h-* prove it.
 prohibitsLosingLife :: PlayerId.PlayerId -> GameState.GameState -> Bool
-prohibitsLosingLife pid gs = any (\member -> forbids (== ForbiddenAct.LoseLife) member gs) (Game.lifeSharers pid gs)
+prohibitsLosingLife pid gs = Foldable.any (\member -> forbids (== ForbiddenAct.LoseLife) member gs) (Game.lifeSharers pid gs)
 
 -- CR 121.3 / 614.17: does an effect say this player can't draw another card?
 -- Read by Parun.Engine.Event.Core.drawCardSpentReturning AHEAD of its proposal, since
@@ -5291,7 +5291,7 @@ forbiddenSacrifices subject pid gs =
         pure (source, criterion)
    in case rows of
         [] -> Nothing
-        _ -> Just (\oid -> any (\(source, criterion) -> matchesObjectFor pid source criterion oid gs) rows)
+        _ -> Just (\oid -> Foldable.any (\(source, criterion) -> matchesObjectFor pid source criterion oid gs) rows)
 
 -- CR 601.2h / 602.2b: whether a PayToCastOrActivate naming this kind of
 -- activated ability (every kind where Nothing) reaches the payment `subject`
@@ -5396,7 +5396,7 @@ precludes outcome pid gs =
       team = Game.teams gs
       members =
         pid : filter (\other -> GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) && Teams.sameTeam team pid other) (GameState.seating gs)
-   in any (\member -> any (says . snd) (applying member gs)) members
+   in Foldable.any (\member -> Foldable.any (says . snd) (applying member gs)) members
 
 -- CR 609.4b / 613.11: the clauses saying what this player may spend their mana
 -- as though it were (Celestial Dawn). The typed question Parun.Engine.Mana asks
@@ -5564,7 +5564,7 @@ spendManaAsThoughActivating rows pid oid lender gs =
         SpendScope.Casting _ -> False
         SpendScope.Activating (ActivationScope.MkActivationScope abilitySource lent) ->
           let context = contextFor (Just pid) source gs
-           in Filter.matches context view abilitySource && all (lentBy context) lent
+           in Filter.matches context view abilitySource && Foldable.all (lentBy context) lent
    in fmap snd (filter namesSource rows)
 
 -- CR 701.6a / 613.11: can this spell or ability on the stack be countered
@@ -5680,7 +5680,7 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
         PlayerEffect.Shows _ -> False
-   in any stops (applying pid gs)
+   in Foldable.any stops (applying pid gs)
 
 -- CR 115 / 101.2 / 613.11: the targeting restrictions among one player's rows
 -- (Autumn's Veil), each with its row's source -- the permanents that player
@@ -5769,7 +5769,7 @@ targetingRestrictions =
 -- the effect changes the rules, not the creatures).
 forbidsTargeting :: [(RowSource.RowSource, TargetRestriction.TargetRestriction (Filter.Type.Filter Keyword.Type.Keyword))] -> PlayerId.PlayerId -> StackObjectKind.StackObjectKind -> Filter.View -> ObjectId.ObjectId -> GameState.GameState -> Bool
 forbidsTargeting restrictions pid kind aimerView candidate gs =
-  any
+  Foldable.any
     ( \(source, r) ->
         TargetRestriction.kind r == kind
           && matchesObjectFor pid source (TargetRestriction.affected r) candidate gs
@@ -5862,7 +5862,7 @@ hexproofExemptions =
 -- third ruling; CR 611.2c).
 targetsPastOf :: Untargetable.Untargetable -> [(RowSource.RowSource, HexproofExemption.HexproofExemption)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 targetsPastOf waived exemptions aimer candidate gs =
-  any
+  Foldable.any
     ( \(source, e) ->
         HexproofExemption.waives e == waived
           && matchesObjectFor (Maybe.fromMaybe aimer (RowSource.controller source)) source (HexproofExemption.permanents e) candidate gs
@@ -5873,7 +5873,7 @@ targetsPastOf waived exemptions aimer candidate gs =
 -- hexproof? protectedFromTargeting's `pastHexproof`. A shroud waiver's
 -- `players` is dropped: Parun.CardSpec's "no card waives shroud for players".
 ignoresPlayerHexproof :: [(RowSource.RowSource, HexproofExemption.HexproofExemption)] -> Bool
-ignoresPlayerHexproof = any (\(_, e) -> HexproofExemption.players e && HexproofExemption.waives e == Untargetable.Hexproof)
+ignoresPlayerHexproof = Foldable.any (\(_, e) -> HexproofExemption.players e && HexproofExemption.waives e == Untargetable.Hexproof)
 
 -- CR 615.12 / 613.11: every "damage can't be prevented" effect standing right
 -- now (Spider-Punk, Excruciator), each paired with the SOURCE of the ability
@@ -5986,7 +5986,7 @@ unpreventable gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
-   in concatMap (\pid -> Maybe.mapMaybe says (applying pid gs)) (Game.stillPlaying gs)
+   in Foldable.concatMap (\pid -> Maybe.mapMaybe says (applying pid gs)) (Game.stillPlaying gs)
 
 -- CR 614.17: the patterns of every "that damage can't be ... dealt instead to
 -- another permanent or player" applying right now (Lava Burst), each paired with
@@ -6081,7 +6081,7 @@ unredirectable gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
-   in concatMap (\pid -> Maybe.mapMaybe says (applying pid gs)) (Game.stillPlaying gs)
+   in Foldable.concatMap (\pid -> Maybe.mapMaybe says (applying pid gs)) (Game.stillPlaying gs)
 
 -- CR 120.3 / 613.11: the patterns of every "damage is dealt as though its source
 -- had" effect applying right now (Phyrexian Unlife, Everlasting Torment), each
@@ -6160,7 +6160,7 @@ damageAsThough gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
-   in concatMap (\pid -> Maybe.mapMaybe says (applying pid gs)) (Game.stillPlaying gs)
+   in Foldable.concatMap (\pid -> Maybe.mapMaybe says (applying pid gs)) (Game.stillPlaying gs)
 
 -- CR 705.3: every statement in force right now about a coin flip `pid` would
 -- flip -- the face it is stated to come up, and whether `pid` is stated to win
@@ -6442,7 +6442,7 @@ spentGrants useOf pid oid gs =
 -- adapt puts counters: CR 701.46a makes the whole conditional the adapt.
 adaptIgnoringCounters :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> (Bool, [ActivePlayerEffect.ActivePlayerEffect])
 adaptIgnoringCounters pid oid gs =
-  ( any (\(src, effect) -> maybe False (\criterion -> matchesObjectFrom src criterion oid gs) (adaptUse effect)) (applying pid gs),
+  ( Foldable.any (\(src, effect) -> maybe False (\criterion -> matchesObjectFrom src criterion oid gs) (adaptUse effect)) (applying pid gs),
     spentGrants adaptUse pid oid gs
   )
 
@@ -6457,7 +6457,7 @@ adaptUse effect = case effect of
 -- Drop the rows spentByCast / spentByLandPlay / adaptIgnoringCounters named,
 -- once the play or adapt they were asked about has happened.
 consume :: [ActivePlayerEffect.ActivePlayerEffect] -> GameState.GameState -> GameState.GameState
-consume rows gs = gs {GameState.stored = (GameState.stored gs) {StoredEffects.playerEffects = filter (\x -> notElem x rows) (StoredEffects.playerEffects (GameState.stored gs))}}
+consume rows gs = gs {GameState.stored = (GameState.stored gs) {StoredEffects.playerEffects = filter (\x -> Foldable.notElem x rows) (StoredEffects.playerEffects (GameState.stored gs))}}
 
 -- Every PlayerRef this effect holds, traversed rather than read: CR 400.1's zone
 -- references live inside the two permission payloads, and both a READER (the slot

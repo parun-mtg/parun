@@ -198,7 +198,7 @@ update event typed browser = case event of
   MkColour c -> browser {colourFilter = (if Set.member c (colourFilter browser) then Set.delete c else Set.insert c) (colourFilter browser), drawn = page}
   MkSet -> browser {setFilter = if Text.null typed then Nothing else Just typed, drawn = page}
   MkFormat -> browser {formatFilter = if Text.null typed then Nothing else Just typed, drawn = page}
-  MkOrder -> browser {order = Maybe.fromMaybe MkByName (List.find ((== typed) . orderKey) [minBound .. maxBound]), drawn = page}
+  MkOrder -> browser {order = Maybe.fromMaybe MkByName (Foldable.find ((== typed) . orderKey) [minBound .. maxBound]), drawn = page}
   MkShelf which -> browser {shelf = which, drawn = page}
   MkOpenImport -> browser {importing = Just (MkImport Text.empty Text.empty [] False)}
   MkCloseImport -> browser {importing = Nothing}
@@ -317,7 +317,7 @@ label named name = case describe named name of
 
 -- | Whether the deck matches what is typed, by its path or its name, any case.
 matches :: Map.Map Text.Text Text.Text -> Text.Text -> Text.Text -> Bool
-matches named typed name = any (holds typed) [name, label named name]
+matches named typed name = Foldable.any (holds typed) [name, label named name]
 
 -- | Whether the text holds what is typed, any case.
 holds :: Text.Text -> Text.Text -> Bool
@@ -336,9 +336,9 @@ shelved offered browser = filter ((== (shelf browser == MkSaved)) . isSaved) (Fo
 shown :: Seq.Seq Text.Text -> DeckBrowser -> [Text.Text]
 shown offered browser =
   let coloured name = maybe True (Set.isSubsetOf (colourFilter browser)) (Map.lookup name (palette browser))
-      found name = matches (titles browser) (search browser) name || any (holds (search browser) . setTitle browser) (fst (describe (titles browser) name))
-      ofSet name = shelf browser == MkSaved || all ((== fst (describe (titles browser) name)) . Just) (setFilter browser)
-   in List.sortOn (sortKey browser) (filter (\name -> found name && coloured name && all (ofFormat browser name) (formatFilter browser) && ofSet name) (shelved offered browser))
+      found name = matches (titles browser) (search browser) name || Foldable.any (holds (search browser) . setTitle browser) (fst (describe (titles browser) name))
+      ofSet name = shelf browser == MkSaved || Foldable.all ((== fst (describe (titles browser) name)) . Just) (setFilter browser)
+   in List.sortOn (sortKey browser) (filter (\name -> found name && coloured name && Foldable.all (ofFormat browser name) (formatFilter browser) && ofSet name) (shelved offered browser))
 
 -- | Where a deck sorts in the order chosen: by its own name, any case; by
 -- play, after every deck the player played more recently.
@@ -363,7 +363,7 @@ orderTitle which = case which of
 
 -- | Whether any deck is saved here.
 anySaved :: DeckBrowser -> Bool
-anySaved = any isSaved . decks
+anySaved = Foldable.any isSaved . decks
 
 -- | The shelf a deck is on.
 shelfOf :: Text.Text -> Shelf
@@ -387,7 +387,7 @@ setsOf browser =
 -- naming it in its header. A deck naming a format it breaks stays, its tile
 -- saying "Not legal".
 ofFormat :: DeckBrowser -> Text.Text -> Text.Text -> Bool
-ofFormat browser name format = Map.lookup name (formats browser) == Just format || any (Set.member format) (Map.lookup name (legalIn browser))
+ofFormat browser name format = Map.lookup name (formats browser) == Just format || Foldable.any (Set.member format) (Map.lookup name (legalIn browser))
 
 -- | The formats a deck on the shelf shown is of (ofFormat), and the one
 -- chosen, by name.
@@ -433,11 +433,11 @@ curveOf lines' =
    in ( do
           n <- [0 .. 5]
           pure
-            ( sum
+            ( Foldable.sum
                 (fmap copies (filter (\l -> value l == n) spells))
             )
       )
-        <> [ sum
+        <> [ Foldable.sum
                (fmap copies (filter (\l -> value l >= 6) spells))
            ]
 
@@ -445,7 +445,7 @@ curveOf lines' =
 -- no bar, with these classes: "spark" draws it small, unlabelled.
 curve :: [String] -> [Natural.Natural] -> Html.Html msg
 curve classes counts =
-  let tallest = maximum (1 : counts)
+  let tallest = Foldable.maximum (1 : counts)
       bar (mv, n) =
         Element.el
           "span"
@@ -466,10 +466,10 @@ cardList lines' =
   let section title k =
         let these = List.sortOn (\l -> (value l, CardName.unwrap (card l))) (filter (\l -> kind l == k) lines')
          in do
-              Monad.guard (not (null these))
+              Monad.guard (not (Foldable.null these))
               List.singleton
                 ( Element.el "div" ["deck-section"] [] $
-                    Element.el "h3" [] [] [Element.string (title <> " \x00b7 " <> show (sum (fmap copies these)))]
+                    Element.el "h3" [] [] [Element.string (title <> " \x00b7 " <> show (Foldable.sum (fmap copies these)))]
                       : fmap (\l -> Element.el "p" ["deck-line"] [] ([Element.el "span" ["copies"] [] [Element.string (show (copies l))], Element.el "span" ["deck-card"] [] [Element.text (CardName.unwrap (card l))]] <> foldMap (pure . Mana.cost) (cost l))) these
                 )
    in Element.el "div" ["deck-sections"] [] (foldMap (uncurry section) (kinds <> fmap (\part -> (Text.unpack (DeckList.heading part), MkBeside part)) (besides lines')))
@@ -589,19 +589,19 @@ filtersView wrap extra browser =
 resultsView :: (Event -> msg) -> (Text.Text -> msg) -> (Text.Text -> Bool) -> [Html.Html msg] -> Seq.Seq Text.Text -> DeckBrowser -> Html.Html msg
 resultsView wrap pick picked none offered browser =
   let listed = shown offered browser
-      total = length (shelved offered browser)
-      left = length listed - drawn browser
+      total = Foldable.length (shelved offered browser)
+      left = Foldable.length listed - drawn browser
       inWords n = show n <> if n == 1 then " deck" else " decks"
    in Element.el "div" ["deck-results"] [] $ case problem browser of
         Just p -> [Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]]
         Nothing
           | reading browser -> [Element.el "p" ["empty"] [] [Element.string "Reading the decks\x2026"]]
-          | shelf browser == MkSaved && null (shelved offered browser) -> none
-          | null listed -> [Element.el "p" ["empty"] [] [Element.string "No deck matches."]]
+          | shelf browser == MkSaved && Foldable.null (shelved offered browser) -> none
+          | Foldable.null listed -> [Element.el "p" ["empty"] [] [Element.string "No deck matches."]]
           | otherwise ->
               [Element.keyed "div" ["deck-grid"] [] (fmap (\name -> (name, tile pick (picked name) browser name)) (take (drawn browser) listed))]
                 <> (Monad.guard (left > 0) *> [Element.button ["quiet", "more-decks"] (wrap MkMore) [Element.string ("Show " <> show (min left page) <> " more")]])
-                <> [ Element.el "p" ["deck-count", "muted"] [] [Element.string (if length listed == total then inWords total else show (length listed) <> " of " <> inWords total)]
+                <> [ Element.el "p" ["deck-count", "muted"] [] [Element.string (if Foldable.length listed == total then inWords total else show (Foldable.length listed) <> " of " <> inWords total)]
                    ]
 
 -- | A deck as a tile: its provenance as a badge, its colours, its name, its
@@ -620,7 +620,7 @@ tile pick picked browser name =
             Element.el "span" ["deck-name"] [] [Element.text own]
           ]
             <> ( do
-                   Monad.guard (not (null format))
+                   Monad.guard (not (Foldable.null format))
                    [Element.el "span" ["deck-badges"] [] format]
                )
             <> fmap (curve ["spark"]) (Maybe.maybeToList (Map.lookup name (curves browser)))
@@ -657,7 +657,7 @@ detailBody browser name =
                 "dl"
                 ["panel", "kinds"]
                 []
-                (fmap (\(title, k) -> Element.el "div" [] [] [Element.el "dt" [] [] [Element.string title], Element.el "dd" ["muted"] [] [Element.string (show (sum (fmap copies (filter (\l -> kind l == k) lines'))))]]) kinds),
+                (fmap (\(title, k) -> Element.el "div" [] [] [Element.el "dt" [] [] [Element.string title], Element.el "dd" ["muted"] [] [Element.string (show (Foldable.sum (fmap copies (filter (\l -> kind l == k) lines'))))]]) kinds),
               Element.el
                 "details"
                 ["deck-preview"]
@@ -669,7 +669,7 @@ detailBody browser name =
                     [ Element.string
                         ( "See all "
                             <> show
-                              ( sum
+                              ( Foldable.sum
                                   (fmap copies (filter inDeck lines'))
                               )
                             <> " cards"
@@ -679,7 +679,7 @@ detailBody browser name =
                                     <> Text.unpack (Text.toLower (DeckList.heading part))
                                     <> "\x2019s "
                                     <> show
-                                      ( sum
+                                      ( Foldable.sum
                                           (fmap copies (filter (\l -> kind l == MkBeside part) lines'))
                                       )
                               )
@@ -713,7 +713,7 @@ importView panel =
         Element.el "textarea" ["import-text"] [Element.attr "id" (Text.pack "import-text"), Element.attr "rows" (Text.pack "12"), Element.attr "spellcheck" (Text.pack "false"), Element.attr "aria-describedby" (Text.pack "import-hint"), Element.on "input" MkImportText] []
       ]
       <> ( do
-             Monad.guard (not (null (importProblems panel)))
+             Monad.guard (not (Foldable.null (importProblems panel)))
              [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) (importProblems panel))]
          )
       <> [ Element.el

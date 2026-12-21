@@ -23,6 +23,7 @@
 -- a different card.
 module Parun.RecruitSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -74,7 +75,7 @@ spec s registry = Spec.describe s "Recruit" $ do
     let after = settle giantId gs
     -- THE gameplay reading, and first: the token rule 701.70a prints is on the
     -- battlefield, and it is a 1/1.
-    Spec.assertEqWith s "CR 701.70a one Human Soldier token was created" (length (soldiersOf after)) 1
+    Spec.assertEqWith s "CR 701.70a one Human Soldier token was created" (Foldable.length (soldiersOf after)) 1
     Spec.assertEqWith s "CR 701.70a and it is a 1/1" (fmap (\x -> S.powerToughnessOf x after) (List.take 1 (soldiersOf after))) [Just (1, 1)]
     Spec.assertEqWith s "the Hill Giant was the card discarded" (graveyardNames after) ["Hill Giant"]
     Spec.assertEqWith s "and alice drew the Forest first" (handNames after) ["Forest", "Mountain"]
@@ -83,6 +84,6 @@ spec s registry = Spec.describe s "Recruit" $ do
   Spec.it s "CR 701.70a discarding a land card creates no token" $ do
     (_, mountainId, gs) <- board
     let after = settle mountainId gs
-    Spec.assertEqWith s "CR 701.70a no Human Soldier token was created" (length (soldiersOf after)) 0
+    Spec.assertEqWith s "CR 701.70a no Human Soldier token was created" (Foldable.length (soldiersOf after)) 0
     Spec.assertEqWith s "the Mountain was the card discarded" (graveyardNames after) ["Mountain"]
     Spec.assertEqWith s "and alice drew the Forest first" (handNames after) ["Forest", "Hill Giant"]

@@ -5,6 +5,7 @@
 module Parun.Engine.Event.Damage where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -325,11 +326,11 @@ settlesFirst order tally gs threads =
       -- settlingSeat's, off this walk's `turn` (#11568).
       seat thread = Maybe.fromMaybe (Replacement.apnapRank order gs (fst thread)) (turn thread)
       adding = filter adds threads
-      earliest = minimum (fmap seat adding)
-   in if any lone threads
+      earliest = Foldable.minimum (fmap seat adding)
+   in if Foldable.any lone threads
         then lone
         else
-          if null adding
+          if Foldable.null adding
             then const True
             else \thread -> (seat thread == earliest && adds thread) || maybe False (< earliest) (turn thread)
 
@@ -354,25 +355,25 @@ settlingSeat order tally gs threads =
 -- otherwise the earliest seat with a "may" there; Nothing with no question.
 threadShapes :: [PlayerId.PlayerId] -> Replacement.Tally -> GameState.GameState -> [Replacement.DamageThread] -> (Replacement.DamageThread -> Bool, Replacement.DamageThread -> Bool, Replacement.DamageThread -> Bool, Replacement.DamageThread -> [PlayerId.PlayerId], Replacement.DamageThread -> Maybe Int)
 threadShapes order tally gs threads =
-  let delivers de row = Maybe.isJust (alsoDealt gs row de) || any Replacement.redirects (Replacement.damageRewriteOf row)
+  let delivers de row = Maybe.isJust (alsoDealt gs row de) || Foldable.any Replacement.redirects (Replacement.damageRewriteOf row)
       -- One walk of the board's rows for every thread asked; see #11568.
       affecting = Projection.replacementsAffecting gs
       rowsOf = threadRows affecting tally gs
-      adds thread = any (delivers (fst thread)) (rowsOf thread)
+      adds thread = Foldable.any (delivers (fst thread)) (rowsOf thread)
       lone thread =
         adds thread && case rowsOf thread of
           [row] -> Maybe.isNothing (decliner row)
           _ -> False
       asked = Replacement.questioned order tally gs threads
       chooserOf = Replacement.chooserOf gs . ProposedEvent.WouldDealDamage . fst
-      ownQuestion thread = if elem thread asked then Maybe.maybeToList (chooserOf thread) else []
+      ownQuestion thread = if Foldable.elem thread asked then Maybe.maybeToList (chooserOf thread) else []
       askers thread = Set.toList (Set.fromList (ownQuestion thread <> Maybe.mapMaybe decliner (rowsOf thread)))
-      chooses thread = length (rowsOf thread) >= 2 || any (\pid -> elem pid (askers thread)) (chooserOf thread)
+      chooses thread = Foldable.length (rowsOf thread) >= 2 || Foldable.any (\pid -> Foldable.elem pid (askers thread)) (chooserOf thread)
       turn thread
         | chooses thread = Just (Replacement.apnapRank order gs (fst thread))
         | otherwise = case askers thread of
             [] -> Nothing
-            pids -> Just (minimum (fmap (Replacement.seatOf order) pids))
+            pids -> Just (Foldable.minimum (fmap (Replacement.seatOf order) pids))
    in (adds, lone, chooses, askers, turn)
 
 -- CR 615.1a / 614.9: who may decline this row (Battletide Alchemist's or Blood
@@ -428,26 +429,26 @@ teamOrderMatters tally gs threads team =
       chooserOf = Replacement.chooserOf gs . ProposedEvent.WouldDealDamage . fst
       deciders thread =
         if chooses thread
-          then filter (\pid -> elem pid (askers thread) || not (Replacement.interchangeable gs (rowsOf thread))) (Maybe.maybeToList (chooserOf thread))
+          then filter (\pid -> Foldable.elem pid (askers thread) || not (Replacement.interchangeable gs (rowsOf thread))) (Maybe.maybeToList (chooserOf thread))
           else askers thread
       -- Whose turn a thread takes (threadShapes' `turn`); `landsFor` holds only
       -- for an adding one.
       adders = do
         thread <- threads
         pid <- if chooses thread then Maybe.maybeToList (chooserOf thread) else askers thread
-        Monad.guard (elem pid team)
+        Monad.guard (Foldable.elem pid team)
         pure (pid, thread)
       decided = do
         thread <- threads
         Just chooser <- [chooserOf thread]
-        decider <- filter (\pid -> elem pid team) (deciders thread)
+        decider <- filter (\pid -> Foldable.elem pid team) (deciders thread)
         pure (decider, chooser)
-   in not (any lone threads)
-        && or
+   in not (Foldable.any lone threads)
+        && Foldable.or
           ( do
               (adder, added) <- adders
               (decider, chooser) <- decided
-              pure (adder /= decider && any (landsFor gs chooser (fst added)) (rowsOf added))
+              pure (adder /= decider && Foldable.any (landsFor gs chooser (fst added)) (rowsOf added))
           )
 
 -- Whether damage this row adds to or moves off `de` may land on a recipient
@@ -455,8 +456,8 @@ teamOrderMatters tally gs threads team =
 -- anything it redirects, whose destination is not read here.
 landsFor :: GameState.GameState -> PlayerId.PlayerId -> DamageEvent.DamageEvent -> ReplacementCandidate.ReplacementCandidate -> Bool
 landsFor gs pid de row =
-  any ((== Just pid) . Replacement.chooserOf gs . ProposedEvent.WouldDealDamage) (alsoDealt gs row de)
-    || any Replacement.redirects (Replacement.damageRewriteOf row)
+  Foldable.any ((== Just pid) . Replacement.chooserOf gs . ProposedEvent.WouldDealDamage) (alsoDealt gs row de)
+    || Foldable.any Replacement.redirects (Replacement.damageRewriteOf row)
 
 -- CR 701.19c: a standing prohibition (Hurr Jackal) or a printed static one
 -- (RestrictedAction.Regenerate, Bone Shaman's granted "can't be regenerated

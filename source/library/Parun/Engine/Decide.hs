@@ -2,7 +2,7 @@
 
 module Parun.Engine.Decide where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -51,4 +51,4 @@ effective =
       later best row = case best of
         Just kept | PlayerControl.timestamp kept > PlayerControl.timestamp row -> best
         _ -> Just row
-   in List.foldl' later Nothing . NonEmpty.filter awake
+   in Foldable.foldl' later Nothing . NonEmpty.filter awake

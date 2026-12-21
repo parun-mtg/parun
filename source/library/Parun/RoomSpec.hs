@@ -38,7 +38,7 @@
 -- and carol holds none.
 module Parun.RoomSpec where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -114,8 +114,8 @@ setUp s registry = do
   mountain <- S.printingOf s registry "Mountain"
   island <- S.printingOf s registry "Island"
   wall <- S.printingOf s registry "Wall of Stone"
-  let addAll printing pid n gs = List.foldl' (\g _ -> snd (S.addPermanent printing pid g)) gs [1 .. n :: Int]
-      handAll printing n gs = List.foldl' (\g _ -> snd (S.addHandCard printing S.alice g)) gs [1 .. n :: Int]
+  let addAll printing pid n gs = Foldable.foldl' (\g _ -> snd (S.addPermanent printing pid g)) gs [1 .. n :: Int]
+      handAll printing n gs = Foldable.foldl' (\g _ -> snd (S.addHandCard printing S.alice g)) gs [1 .. n :: Int]
       lands = addAll island S.alice 6 (addAll mountain S.alice 4 (Setup.emptyGame S.threePlayers))
       (wallId, withWall) = S.addPermanent wall S.bob lands
       (_, deck) = S.addLibraryCard mountain S.alice withWall
@@ -203,7 +203,7 @@ spec s registry = Spec.describe s "Room" $ do
     room <- S.cardOf s registry "Roaring Furnace"
     let face = Card.combined room
     Spec.assertEqWith s "both names" (Face.name face) joinedName
-    Spec.assertEqWith s "and both halves' triggered abilities" (length (Face.triggeredAbilities face)) 2
+    Spec.assertEqWith s "and both halves' triggered abilities" (Foldable.length (Face.triggeredAbilities face)) 2
   -- THE PROVING CASE, and both halves of what CR 709.5 asks for.
   --
   -- CR 709.5d: "A permanent with a shared type line is given the 'left half
@@ -248,14 +248,14 @@ spec s registry = Spec.describe s "Room" $ do
         Spec.assertEqWith
           s
           "the locked door's MANA COST is subtracted"
-          (sum (fmap Quantity.manaValueOf (Game.manaCostFacesOf permId after)))
+          (Foldable.sum (fmap Quantity.manaValueOf (Game.manaCostFacesOf permId after)))
           2
         Spec.assertEqWith
           s
           "the locked door's RULES TEXT is subtracted"
-          (length (Projection.triggeredAbilitiesOf permId after))
+          (Foldable.length (Projection.triggeredAbilitiesOf permId after))
           1
-      other -> Spec.assertFailure s ("expected one Room permanent, got " <> show (length other))
+      other -> Spec.assertFailure s ("expected one Room permanent, got " <> show (Foldable.length other))
     -- The open door's own text DOES work: CR 709.5h fired as the Room entered.
     Spec.assertEqWith s "three cards in hand, so three damage" (S.damageOf wallId after) (Just 3)
     -- The locked door's text does not, and these are the two observations that
@@ -303,7 +303,7 @@ spec s registry = Spec.describe s "Room" $ do
         Spec.assertEqWith
           s
           "both mana costs"
-          (sum (fmap Quantity.manaValueOf (Game.manaCostFacesOf permId opened)))
+          (Foldable.sum (fmap Quantity.manaValueOf (Game.manaCostFacesOf permId opened)))
           7
         Spec.assertEqWith s "five more lands are tapped" (S.tappedCount S.alice opened - S.tappedCount S.alice after) 5
         Spec.assertEqWith s "the static ability works now" (PlayerEffect.maximumHandSize S.alice opened) Nothing
@@ -316,7 +316,7 @@ spec s registry = Spec.describe s "Room" $ do
         -- CR 709.5h's "a PARTICULAR half": the BLUE door opening is not the red
         -- door's trigger, so the wall takes no second helping of damage.
         Spec.assertEqWith s "and the other door's trigger did not fire again" (S.damageOf wallId opened) (Just 3)
-      other -> Spec.assertFailure s ("expected one Room permanent, got " <> show (length other))
+      other -> Spec.assertFailure s ("expected one Room permanent, got " <> show (Foldable.length other))
   -- CR 709.5h, on the door the special action opened rather than the one the
   -- cast did: "These abilities trigger when that permanent is given the
   -- appropriate unlocked designation, REGARDLESS of whether it was given that
@@ -338,7 +338,7 @@ spec s registry = Spec.describe s "Room" $ do
         Spec.assertEqWith s "the RED door is what is shut" (unlocksOffered after) [(permId, furnaceName)]
         let opened = resolveAll (settle (snd (Engine.runGamePure S.identityAnswer after (Room.unlock S.manaPerformer S.alice permId furnaceName))))
         Spec.assertEqWith s "and opening it fires the trigger" (S.damageOf wallId opened) (Just 3)
-      other -> Spec.assertFailure s ("expected one Room permanent, got " <> show (length other))
+      other -> Spec.assertFailure s ("expected one Room permanent, got " <> show (Foldable.length other))
   -- CR 116.2m / 709.5e's TIMING: "A player can take this action any time they
   -- have priority and the stack is empty during a main phase of their turn."
   --
@@ -369,7 +369,7 @@ spec s registry = Spec.describe s "Room" $ do
                   { TurnRegisters.activePlayer = S.bob
                   }
             }
-    Spec.assertBool s (not (null (unlocksOffered after))) "the control: a main phase with an empty stack offers the unlock"
+    Spec.assertBool s (not (Foldable.null (unlocksOffered after))) "the control: a main phase with an empty stack offers the unlock"
     Spec.assertEqWith s "not with a nonempty stack" (unlocksOffered onStack) []
     Spec.assertEqWith s "not outside a main phase" (unlocksOffered inCombat) []
     Spec.assertEqWith s "not on another player's turn" (unlocksOffered bobsTurn) []
@@ -379,8 +379,8 @@ spec s registry = Spec.describe s "Room" $ do
   Spec.it s "CR 709.5e an unaffordable door is not offered" $ do
     (roomId, _, gs) <- setUp s registry
     let after = castDoor furnaceName roomId gs
-        drained = List.foldl' (flip S.tapObject) after (Set.toList (GameState.battlefield after))
-    Spec.assertBool s (not (null (unlocksOffered after))) "the control: ten untapped lands pay {3}{U}{U}"
+        drained = Foldable.foldl' (flip S.tapObject) after (Set.toList (GameState.battlefield after))
+    Spec.assertBool s (not (Foldable.null (unlocksOffered after))) "the control: ten untapped lands pay {3}{U}{U}"
     Spec.assertEqWith s "a tapped-out controller is offered nothing" (unlocksOffered drained) []
   -- CR 400.7: "an object that moves from one zone to another becomes a new object
   -- with no memory of, or relation to, its previous existence." An unlocked
@@ -403,7 +403,7 @@ spec s registry = Spec.describe s "Room" $ do
         Just obj -> do
           Spec.assertEqWith s "the control: this incarnation has the red door open" (Object.unlockedHalves obj) (Set.singleton RoomHalf.LeftHalf)
           Spec.assertEqWith s "the next one has neither" (Object.unlockedHalves (Object.newIncarnation obj)) Set.empty
-      other -> Spec.assertFailure s ("expected one Room permanent, got " <> show (length other))
+      other -> Spec.assertFailure s ("expected one Room permanent, got " <> show (Foldable.length other))
   -- CR 709.5d's last sentence: "If it's entering the battlefield and neither half
   -- was cast as a spell, it enters with neither unlocked designation." Put the
   -- card onto the battlefield from the hand and both doors are shut -- so CR
@@ -420,7 +420,7 @@ spec s registry = Spec.describe s "Room" $ do
           (fmap Object.unlockedHalves (Game.lookupObject permId put))
           (Just Set.empty)
         Spec.assertEqWith s "and so no name" (Projection.namesOf permId put) Set.empty
-        Spec.assertEqWith s "and no rules text" (length (Projection.triggeredAbilitiesOf permId put)) 0
+        Spec.assertEqWith s "and no rules text" (Foldable.length (Projection.triggeredAbilitiesOf permId put)) 0
         -- CR 709.5a: "Each half of a split card with a shared type line shares
         -- the types and subtypes listed on that card's shared type line." CR
         -- 709.5 subtracts the name, the mana cost and the rules text -- and
@@ -428,7 +428,7 @@ spec s registry = Spec.describe s "Room" $ do
         -- Enchantment Room on the battlefield.
         Spec.assertEqWith s "though CR 709.5a leaves the card types" (Projection.cardTypesOf permId put) (Set.singleton CardType.Enchantment)
         Spec.assertEqWith s "and the shared subtype" (Projection.subtypesOf permId put) (Set.singleton Subtype.Room)
-      other -> Spec.assertFailure s ("expected one Room permanent, got " <> show (length other))
+      other -> Spec.assertFailure s ("expected one Room permanent, got " <> show (Foldable.length other))
   -- Promising Stairs' win counts NAMES among unlocked doors, a fully unlocked
   -- Room adding two (CR 201.2b, 709.5; its ruling 2024-09-20). Four Rooms with
   -- both doors open show eight names, where a count of Rooms or of Rooms with
@@ -442,8 +442,8 @@ spec s registry = Spec.describe s "Room" $ do
           let open g (printing, doors) =
                 let (oid, g') = S.addPermanent printing S.alice g
                  in g' {GameState.objects = Map.adjust (\o -> o {Object.unlockedHalves = Set.fromList doors}) oid (GameState.objects g')}
-              stocked = List.foldl' (\g _ -> snd (S.addLibraryCard island S.alice g)) (Setup.emptyGame S.threePlayers) [1 .. 3 :: Int]
-              placed = List.foldl' open stocked (zip printings (fmap snd rooms))
+              stocked = Foldable.foldl' (\g _ -> snd (S.addLibraryCard island S.alice g)) (Setup.emptyGame S.threePlayers) [1 .. 3 :: Int]
+              placed = Foldable.foldl' open stocked (zip printings (fmap snd rooms))
               board =
                 placed
                   { GameState.turn =

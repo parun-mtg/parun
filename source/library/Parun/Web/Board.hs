@@ -187,11 +187,11 @@ view naming marks texts board =
       (teammates, opponents) = List.partition (teammate board) present
       row cls seats =
         do
-          Monad.guard (not (null seats))
+          Monad.guard (not (Foldable.null seats))
           List.singleton
             ( Element.keyed
                 "div"
-                ([cls] <> (Monad.guard (length seats > 1) *> ["several"]))
+                ([cls] <> (Monad.guard (Foldable.length seats > 1) *> ["several"]))
                 []
                 (fmap (\s -> (Text.pack (show (PlayerId.unwrap (SeatView.player s))), seatArea naming marks board False s)) seats)
             )
@@ -282,12 +282,12 @@ seatArea naming marks board own s =
       -- which one it picks can matter in ways the tile does not draw
       -- (another blocker's pairing); so does one an arrow ends at, since
       -- page.js finds that end by its object alone.
-      picking o = any (\m -> elem m ["choosable", "chosen", "focused"]) (Card.marks (object marks o))
+      picking o = Foldable.any (\m -> Foldable.elem m ["choosable", "chosen", "focused"]) (Card.marks (object marks o))
       ends = Card.pointedAt board (object marks)
       apart o = picking o || Set.member (ObjectView.object o) ends
       looks = Html.toText . Html.without Card.identifying . tileOf
       seen o = (looks o, List.sort (fmap looks (ridersOf o)))
-      alike a b = not (any apart (a : b : ridersOf a <> ridersOf b)) && seen a == seen b
+      alike a b = not (Foldable.any apart (a : b : ridersOf a <> ridersOf b)) && seen a == seen b
       group objects = case objects of
         [] -> []
         o : alikeRest ->
@@ -298,22 +298,22 @@ seatArea naming marks board own s =
                 []
                 ( tileOf o
                     : ( do
-                          Monad.guard (not (null alikeRest))
-                          [Element.el "span" ["many"] [Element.attr "aria-label" (Text.pack (show (length objects) <> " of them"))] [Element.string ("\x00d7" <> show (length objects))]]
+                          Monad.guard (not (Foldable.null alikeRest))
+                          [Element.el "span" ["many"] [Element.attr "aria-label" (Text.pack (show (Foldable.length objects) <> " of them"))] [Element.string ("\x00d7" <> show (Foldable.length objects))]]
                       )
                       <> fmap tileOf (ridersOf o)
                 )
             )
           ]
-      row cls objects = Monad.guard (not (null objects)) *> [Element.keyed "div" ["row", cls] [] (concatMap group (List.groupBy alike (Wording.ordered board objects)))]
+      row cls objects = Monad.guard (not (Foldable.null objects)) *> [Element.keyed "div" ["row", cls] [] (Foldable.concatMap group (List.groupBy alike (Wording.ordered board objects)))]
       front = row "front" creatures
       -- Behind the creatures, the other permanents and the lands, sharing a
       -- line where they fit (style.css).
-      back = Monad.guard (not (null others && null lands)) *> [Element.el "div" ["back"] [] (row "others" others <> row "lands" lands)]
-      labelled cls glyph title objects = Monad.guard (not (null objects)) *> [Element.el "div" ["row", cls] [Element.attr "aria-label" (Text.pack title)] (Element.el "span" ["row-label"] [] (foldMap (pure . Icon.icon []) glyph <> [Element.string title]) : fmap tileOf objects)]
+      back = Monad.guard (not (Foldable.null others && Foldable.null lands)) *> [Element.el "div" ["back"] [] (row "others" others <> row "lands" lands)]
+      labelled cls glyph title objects = Monad.guard (not (Foldable.null objects)) *> [Element.el "div" ["row", cls] [Element.attr "aria-label" (Text.pack title)] (Element.el "span" ["row-label"] [] (foldMap (pure . Icon.icon []) glyph <> [Element.string title]) : fmap tileOf objects)]
       extra = labelled "command" (Icon.zoneIcon Zone.Command) "Command zone" commanded
       field = Element.el "div" ["battlefield"] [] (if own then front <> back <> extra else extra <> back <> front)
-      empty = Monad.guard (null permanents && null commanded) *> [Element.el "p" ["empty"] [] [Element.string "No permanents"]]
+      empty = Monad.guard (Foldable.null permanents && Foldable.null commanded) *> [Element.el "p" ["empty"] [] [Element.string "No permanents"]]
    in Element.el
         "section"
         ["seat", if own then "you" else if teammate board s then "teammate" else "opponent"]
@@ -335,7 +335,7 @@ seatHead naming marks board own s =
               "span"
               ["count", cls]
               (Element.attr "title" (Text.pack tip) : extra)
-              ([Element.el "span" ["k"] [] k] <> (Monad.guard (not (null v)) *> [Element.string v]))
+              ([Element.el "span" ["k"] [] k] <> (Monad.guard (not (Foldable.null v)) *> [Element.string v]))
           chip cls = chipWith [] cls . pure . Element.string
           -- A chip whose key is an icon before its word.
           iconChip cls glyph word = chipWith [] cls [Icon.icon [] glyph, Element.string (" " <> word)]
@@ -362,8 +362,8 @@ seatHead naming marks board own s =
               [Element.el "span" ["k"] [] [Element.string (takeWhile (/= ',') (Text.unpack (CardName.unwrap commander)))], Element.string (show n)]
           commanderDamage =
             do
-              let most = maximum (0 : fmap (\(_, _, n) -> n) dealtBy)
-              Monad.guard (not (null dealtBy))
+              let most = Foldable.maximum (0 : fmap (\(_, _, n) -> n) dealtBy)
+              Monad.guard (not (Foldable.null dealtBy))
               List.singleton
                 ( Element.el
                     "details"
@@ -427,8 +427,8 @@ seatHead naming marks board own s =
           aimed = Card.targetingPlayer board pid
        in Element.el
             "div"
-            (["seat-head"] <> (Monad.guard (not (null aimed)) *> ["targeted"]))
-            (Monad.guard (not (null aimed)) *> [Element.attr "title" (Text.pack "Targeted by " <> Wording.listing aimed)])
+            (["seat-head"] <> (Monad.guard (not (Foldable.null aimed)) *> ["targeted"]))
+            (Monad.guard (not (Foldable.null aimed)) *> [Element.attr "title" (Text.pack "Targeted by " <> Wording.listing aimed)])
             $ [ identity,
                 Element.el
                   "div"
@@ -447,15 +447,15 @@ seatHead naming marks board own s =
                   )
               ]
               <> ( do
-                     Monad.guard (not (null pool))
-                     [Element.el "div" ["pool"] [Element.attr "title" (Text.pack "Mana pool")] (Element.el "span" ["k"] [] [Element.string "Pool"] : concatMap (Web.Mana.rich . unit) pool)]
+                     Monad.guard (not (Foldable.null pool))
+                     [Element.el "div" ["pool"] [Element.attr "title" (Text.pack "Mana pool")] (Element.el "span" ["k"] [] [Element.string "Pool"] : Foldable.concatMap (Web.Mana.rich . unit) pool)]
                  )
               <> ( do
                      Monad.guard (not own)
-                     Monad.guard (not (null (SeatView.hand s)))
+                     Monad.guard (not (Foldable.null (SeatView.hand s)))
                      [Element.el "div" ["seen"] [] (Element.el "span" ["k"] [] [Element.string "Seen in hand"] : fmap (\o -> Card.tile naming board (object marks o) o) (Wording.handOrder board (SeatView.hand s)))]
                  )
-              <> (Monad.guard (not (null (SeatView.library s))) *> [Element.el "div" ["seen"] [] (Element.el "span" ["k"] [] [Element.string "Library, top first"] : fmap (\o -> Card.tile naming board (object marks o) o) (SeatView.library s))])
+              <> (Monad.guard (not (Foldable.null (SeatView.library s))) *> [Element.el "div" ["seen"] [] (Element.el "span" ["k"] [] [Element.string "Library, top first"] : fmap (\o -> Card.tile naming board (object marks o) o) (SeatView.library s))])
 
 designationName :: PlayerDesignation.PlayerDesignation -> String
 designationName d = case d of
@@ -490,7 +490,7 @@ pile naming marks board classes summaryAttributes glyph title objects = case obj
         "details"
         (["count", "zone", "pile"] <> classes)
         []
-        [ Element.el "summary" [] (Element.attr "title" (Text.pack title) : summaryAttributes) [Element.el "span" ["k"] [] (iconLabel glyph title), Element.string (show (length objects))],
+        [ Element.el "summary" [] (Element.attr "title" (Text.pack title) : summaryAttributes) [Element.el "span" ["k"] [] (iconLabel glyph title), Element.string (show (Foldable.length objects))],
           Element.keyed "div" ["pile-cards"] [] (fmap (\o -> (key o, Card.tile naming board (object marks o) o)) objects)
         ]
     ]
@@ -518,7 +518,7 @@ phasedOut board pid =
               pure (h, [o])
           )
       standing = filter (\o -> controllerOr o == pid && Maybe.isNothing (hostOf o)) everyPhased
-   in concatMap (\o -> o : Map.findWithDefault [] (ObjectView.object o) riders) standing
+   in Foldable.concatMap (\o -> o : Map.findWithDefault [] (ObjectView.object o) riders) standing
 
 -- | The seat's hand, apart from the table so it is always in reach.
 hand :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> [Html.Html msg]
@@ -530,10 +530,10 @@ handArea naming marks board s =
     "section"
     ["hand"]
     [Element.attr "aria-label" (Text.pack "Your hand")]
-    [ Element.el "h3" ["zone-title"] [] [Element.string ("Hand \x00b7 " <> show (length (SeatView.hand s)))],
+    [ Element.el "h3" ["zone-title"] [] [Element.string ("Hand \x00b7 " <> show (Foldable.length (SeatView.hand s)))],
       -- The tiles narrow, then overlap, by as much as fits them all in one
       -- row (style.css reads the count).
-      Element.keyed "div" ["hand-cards"] [Element.attr "style" (Text.pack ("--n: " <> show (length (SeatView.hand s))))] (fmap (\o -> (key o, Card.tile naming board (object marks o) o)) (Wording.handOrder board (SeatView.hand s)))
+      Element.keyed "div" ["hand-cards"] [Element.attr "style" (Text.pack ("--n: " <> show (Foldable.length (SeatView.hand s))))] (fmap (\o -> (key o, Card.tile naming board (object marks o) o)) (Wording.handOrder board (SeatView.hand s)))
     ]
 
 key :: ObjectView.ObjectView -> Text.Text

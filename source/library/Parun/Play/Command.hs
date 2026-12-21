@@ -7,12 +7,12 @@
 module Parun.Play.Command where
 
 import qualified Control.Exception as Exception
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Except as Except
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
 import qualified Data.IORef as IORef
 import qualified Data.List as List
@@ -85,7 +85,7 @@ import qualified Text.Read as Read
 main :: (Stack.HasCallStack) => [String] -> IO ()
 main arguments = do
   config <- CommandLine.configured Flag.usage Config.help (Flag.fromArguments arguments >>= uncurry Config.fromFlags >>= CommandLine.withData Config.help Config.dataRoot)
-  Monad.forM_ (NonEmpty.nonEmpty (Config.decks config)) $ \paths -> do
+  Foldable.for_ (NonEmpty.nonEmpty (Config.decks config)) $ \paths -> do
     let options = Config.options config
         dataRoot = Config.dataRoot config
     registry <- Registry.loadDefault dataRoot
@@ -142,7 +142,7 @@ settle dataRoot settings asked lists = case gameFormat asked lists of
   Left problem -> pure (Left [problem])
   Right name -> do
     violations <- refusals dataRoot settings name lists
-    if null violations
+    if Foldable.null violations
       then fmap (maybe (Right Nothing) (Bifunctor.bimap pure Just)) (traverse (Legality.shipped dataRoot) name)
       else pure (Left violations)
 
@@ -158,7 +158,7 @@ gameFormat asked lists =
         (Just _, _) -> Right asked
         (Nothing, []) -> Right Nothing
         (Nothing, (_, named) : rest)
-          | all ((== named) . snd) rest -> Right (Just named)
+          | Foldable.all ((== named) . snd) rest -> Right (Just named)
           | otherwise -> Left (Text.intercalate (Text.pack ", ") (fmap (\(path, name) -> Text.pack (path <> " names ") <> name) headers) <> Text.pack "; name one with --format")
 
 -- | Why the game can't start: a list's header names a format other than the
@@ -171,7 +171,7 @@ refusals :: DataRoot.DataRoot -> GameSettings.GameSettings -> Maybe Text.Text ->
 refusals dataRoot settings format lists = do
   reports <- traverse (\(path, listed) -> fmap (fmap (Text.pack (path <> ": ") <>) . snd) (Legality.report dataRoot settings format Nothing listed)) lists
   let together = if Maybe.isJust format then fmap Legality.explain (Legality.checkGame settings (fmap (DeckList.deck . snd) lists)) else []
-  pure (concat reports <> together)
+  pure (Foldable.concat reports <> together)
 
 -- | How `parun play`'s search bot deals what it cannot see: as 'inferring'
 -- says, else from the game's `format`'s pool (Search.pooled), since outside
@@ -212,8 +212,8 @@ poolOf :: IO (Either Text.Text LegalityTable.LegalityTable) -> Maybe Format.Form
 poolOf table format cards = do
   standing <- case Format.pool =<< format of
     Nothing -> pure (Right (const True))
-    Just key -> fmap (fmap (\t card -> elem (Legality.poolStanding t key card) [Just (Just Legality.Type.Legal), Just (Just Legality.Type.Restricted)])) table
-  let library card = not (Card.synthetic card) && not (Engine.Game.isNontraditional card) && all (Set.notMember CardType.Conspiracy . TypeLine.types . Face.typeLine) (Card.faces card)
+    Just key -> fmap (fmap (\t card -> Foldable.elem (Legality.poolStanding t key card) [Just (Just Legality.Type.Legal), Just (Just Legality.Type.Restricted)])) table
+  let library card = not (Card.synthetic card) && not (Engine.Game.isNontraditional card) && Foldable.all (Set.notMember CardType.Conspiracy . TypeLine.types . Face.typeLine) (Card.faces card)
       candidate legal = either (const Nothing) (\card -> if library card && legal card then Just (Printing.ofCard card) else Nothing)
   pure (either (Left . pure) (\legal -> Right (Seq.fromList (fmap (candidate legal) cards))) standing)
 
@@ -224,7 +224,7 @@ play send options prior registry settings decks = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (PlayOptions.seed options)
   (outcome, recorded) <- game (TextIO.hPutStrLn IO.stderr) (Text.pack "parun play") send (pure Nothing) (const (pure ())) [] (pure ()) options prior registry settings decks seed
-  Monad.forM_ (PlayOptions.save options) (\x -> save x recorded)
+  Foldable.for_ (PlayOptions.save options) (\x -> save x recorded)
   case outcome of
     Right (result, _) -> (if PlayOptions.json options then TextIO.hPutStrLn IO.stderr else TextIO.putStrLn) (Wording.result Wording.unnamed Nothing result)
     Left reason -> TextIO.hPutStrLn IO.stderr (Text.pack "Stopped: " <> reason <> Text.pack ".")
@@ -271,7 +271,7 @@ game report client send stored kept watchers breathe options prior registry sett
           conceded (Conceded.MkConceded n) = do
             let pid = PlayerId.MkPlayerId n
             asked <- IORef.readIORef pending
-            Monad.forM_ asked $ \(gs, depth) -> IORef.modifyIORef' entries (|> Record.conceding (labels count) gs depth pid)
+            Foldable.for_ asked $ \(gs, depth) -> IORef.modifyIORef' entries (|> Record.conceding (labels count) gs depth pid)
             pure (Left (Text.pack "conceded"))
       outcome <- Exception.catches (Game.run (rewinding leavingIO) reference settings (PlayOptions.limits options) observers seats generator orders (fmap idOf picked) matchup) [Exception.Handler interrupted, Exception.Handler conceded]
       timeline <- IORef.readIORef entries
@@ -455,4 +455,4 @@ exchange line = do
 
 -- | The answer, or its problems on standard error and a failed exit.
 orExit :: IO (Either [Text.Text] a) -> IO a
-orExit action = action >>= either (\problems -> mapM_ (TextIO.hPutStrLn IO.stderr) problems >> Exit.exitFailure) pure
+orExit action = action >>= either (\problems -> Foldable.traverse_ (TextIO.hPutStrLn IO.stderr) problems >> Exit.exitFailure) pure

@@ -54,7 +54,7 @@
 module Parun.SpecialActionSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -159,7 +159,7 @@ takeThenPass :: Action.Type.Action -> (forall r. Prompt.Prompt r -> Log r)
 takeThenPass wanted prompt = case prompt of
   Prompt.ChooseAction _ pid actions -> do
     State.modify' (<> [pid])
-    pure (if List.elem wanted actions then wanted else Action.Type.Pass)
+    pure (if Foldable.elem wanted actions then wanted else Action.Type.Pass)
   _ -> pure (S.identityAnswer prompt)
 
 -- Is this the offer to play THAT card as a land? Written out rather than reusing
@@ -306,7 +306,7 @@ twiceWanted s registry = Spec.describe s "CR 702.170a Synthetic Twice-Wanted Out
     island <- S.printingOf s registry "Island"
     outlaw <- S.printingOf s registry "Synthetic Twice-Wanted Outlaw"
     let costOf color = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored color)])) []
-        boardOf lands = case S.addHandCard outlaw S.alice (List.foldl' (\g land -> snd (S.addPermanent land S.alice g)) (S.landsInPlay mountain 0) lands) of
+        boardOf lands = case S.addHandCard outlaw S.alice (Foldable.foldl' (\g land -> snd (S.addPermanent land S.alice g)) (S.landsInPlay mountain 0) lands) of
           (oid, g) ->
             ( oid,
               g
@@ -331,7 +331,7 @@ twiceWanted s registry = Spec.describe s "CR 702.170a Synthetic Twice-Wanted Out
     Spec.assertEqWith s "the Island paid" (S.tappedCount S.alice onIsland) 1
     Spec.assertBool
       s
-      (all (\x -> List.elem x (plotsOf bothId (Action.legalActions S.alice both))) [Action.Type.Plot bothId (costOf Color.Red), Action.Type.Plot bothId (costOf Color.Blue)])
+      (Foldable.all (\x -> Foldable.elem x (plotsOf bothId (Action.legalActions S.alice both))) [Action.Type.Plot bothId (costOf Color.Red), Action.Type.Plot bothId (costOf Color.Blue)])
       "with both lands, both actions are offered"
 
 -- THE PROVING TEST for a card's every foretell cost, CR 702.143a's "any foretell
@@ -364,7 +364,7 @@ twiceForetold s registry = Spec.describe s "CR 702.143a Synthetic Twice-Foretold
                   { TurnRegisters.turnNumber = TurnRegisters.turnNumber (GameState.turn after) + 1
                   }
             }
-        withLands = List.foldl' (\g land -> snd (S.addPermanent land S.alice g)) later
+        withLands = Foldable.foldl' (\g land -> snd (S.addPermanent land S.alice g)) later
     case soleExile after of
       Nothing -> Spec.assertFailure s "the Omen was not foretold"
       Just exiledId -> do
@@ -399,7 +399,7 @@ soleExileOf gs = case Set.toList (GameState.exile gs) of
 -- Eight cards in each library, so nobody decks while the countdown runs (CR
 -- 104.3c).
 stockLibraries :: Printing.Printing -> GameState.GameState -> GameState.GameState
-stockLibraries card gs0 = List.foldl' (\g pid -> List.foldl' (\h _ -> snd (S.addLibraryCard card pid h)) g [1 :: Int .. 8]) gs0 [S.alice, S.bob]
+stockLibraries card gs0 = Foldable.foldl' (\g pid -> Foldable.foldl' (\h _ -> snd (S.addLibraryCard card pid h)) g [1 :: Int .. 8]) gs0 [S.alice, S.bob]
 
 -- Passes every priority and takes CR 608.2g's offered cast.
 delayAnswer :: Prompt.Prompt r -> r
@@ -493,7 +493,7 @@ humiliatedBoard base victim plains island piker humiliation unsummon onVictim =
 aimAtObject :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 aimAtObject oid p = case p of
   Prompt.ChooseTargets _ _ _ slots ->
-    Map.map (\(_, recipients) -> maybe Set.empty Set.singleton (List.find (\r -> Recipient.objectOf r == Just oid) (Set.toList recipients))) slots
+    Map.map (\(_, recipients) -> maybe Set.empty Set.singleton (Foldable.find (\r -> Recipient.objectOf r == Just oid) (Set.toList recipients))) slots
   _ -> S.identityAnswer p
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -539,10 +539,10 @@ dividedEdicts s registry = Spec.describe s "CR 116.2d Synthetic Warden of Divide
                       }
                 }
             )
-    Spec.assertBool s (List.elem (Action.Type.Ignore wardenId creatureBan) (asked S.bob gs)) "bob's creature spells are banned, so the deal is offered to him"
-    Spec.assertBool s (List.notElem (Action.Type.Ignore wardenId creatureBan) (asked S.alice aliceTurn)) "and not to alice, whom the ability the deal names does not reach"
-    Spec.assertBool s (not (any (playing aliceForestId) (asked S.alice aliceTurn))) "though the Warden's other, unnamed ability IS reaching her: her own land play is stopped"
-    Spec.assertBool s (List.elem (Action.Type.Ignore wardenId creatureBan) (asked S.bob aliceTurn)) "and bob keeps the offer on alice's turn, so her absence is not about the window"
+    Spec.assertBool s (Foldable.elem (Action.Type.Ignore wardenId creatureBan) (asked S.bob gs)) "bob's creature spells are banned, so the deal is offered to him"
+    Spec.assertBool s (Foldable.notElem (Action.Type.Ignore wardenId creatureBan) (asked S.alice aliceTurn)) "and not to alice, whom the ability the deal names does not reach"
+    Spec.assertBool s (not (Foldable.any (playing aliceForestId) (asked S.alice aliceTurn))) "though the Warden's other, unnamed ability IS reaching her: her own land play is stopped"
+    Spec.assertBool s (Foldable.elem (Action.Type.Ignore wardenId creatureBan) (asked S.bob aliceTurn)) "and bob keeps the offer on alice's turn, so her absence is not about the window"
   -- The SUPPRESSION half, and the assertion this unit exists to prove is the last
   -- one: a payment lifts the ability it named and leaves the permanent's other
   -- one in force. The pair for that last one is the same board built around a
@@ -557,9 +557,9 @@ dividedEdicts s registry = Spec.describe s "CR 116.2d Synthetic Warden of Divide
         before = Action.legalActions S.bob gs
         afterIgnore = S.runPure (sacrificing victimId) gs (Ignore.ignore S.manaPerformer S.bob wardenId creatureBan)
         actions = Action.legalActions S.bob afterIgnore
-    Spec.assertBool s (not (any (casting changelingId) before)) "before paying, bob's creature spell is stopped"
-    Spec.assertBool s (any (casting growthId) before) "while the sorcery of the same cost is not -- the cost control"
-    Spec.assertBool s (any (playing controlForestId) (Action.legalActions S.bob vanilla)) "and the pair: with a vanilla creature in the Warden's place, that same land play IS offered"
+    Spec.assertBool s (not (Foldable.any (casting changelingId) before)) "before paying, bob's creature spell is stopped"
+    Spec.assertBool s (Foldable.any (casting growthId) before) "while the sorcery of the same cost is not -- the cost control"
+    Spec.assertBool s (Foldable.any (playing controlForestId) (Action.legalActions S.bob vanilla)) "and the pair: with a vanilla creature in the Warden's place, that same land play IS offered"
     Spec.assertEqWith s "the sacrifice was paid: one of bob's four Forests is gone" (S.countOnBattlefieldByName (S.printingName forest) S.bob afterIgnore) 3
-    Spec.assertBool s (any (casting changelingId) actions) "the ability the payment named is lifted"
-    Spec.assertBool s (not (any (playing bobForestId) actions)) "and the Warden's OTHER ability still bites, so the payment lifted one ability rather than the permanent"
+    Spec.assertBool s (Foldable.any (casting changelingId) actions) "the ability the payment named is lifted"
+    Spec.assertBool s (not (Foldable.any (playing bobForestId) actions)) "and the Warden's OTHER ability still bites, so the payment lifted one ability rather than the permanent"

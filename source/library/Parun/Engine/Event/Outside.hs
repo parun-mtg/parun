@@ -15,6 +15,7 @@ import qualified Data.Maybe as Maybe
 import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
@@ -263,14 +264,14 @@ bringInto payload source pid = do
       available = Map.filterWithKey (\card _ -> Maybe.isJust (valuesOf card)) (outsideOffer (FromOutsideTheGame.filter payload) source pid gs0)
       kept = differingKept valuesOf
       -- CR 609.3: as many as the cards out there can make together.
-      most = if Set.null axes then sum (Map.elems available) else mostDifferingOf (FromOutsideTheGame.count payload) (fmap valuesOf (Map.keys available))
+      most = if Set.null axes then Foldable.sum (Map.elems available) else mostDifferingOf (FromOutsideTheGame.count payload) (fmap valuesOf (Map.keys available))
       atMost = min (FromOutsideTheGame.count payload) most
       atLeast = if FromOutsideTheGame.upTo payload then 0 else atMost
       -- With no axis, taking every copy or choosing among copies of one
       -- printing is forced; under one, taking every offered card once is.
       forced
         | atMost == 0 = True
-        | Set.null axes = atMost == sum (Map.elems available) || Map.size available == 1
+        | Set.null axes = atMost == Foldable.sum (Map.elems available) || Map.size available == 1
         | otherwise = atMost == List.genericLength (Map.keys available)
   chosen <- case NonEmpty.nonEmpty (Map.toList available) of
     Nothing -> pure []
@@ -380,7 +381,7 @@ outsideOffer predicate source pid gs =
 bringChosen :: (Zone.Zone, LibraryPosition.LibraryPosition) -> Bool -> PlayerId.PlayerId -> [OutsideCard.OutsideCard] -> Game.Type.Game [ObjectId.ObjectId]
 bringChosen arrival revealIt pid chosen =
   let showIt oid = Monad.when revealIt (Reveal.reveal RevealCause.Ordinary pid oid)
-   in fmap concat . Monad.forM chosen $ \card -> case card of
+   in fmap Foldable.concat . Traversable.for chosen $ \card -> case card of
         OutsideCard.InPool printingId -> do
           oid <- State.state (bringIn arrival pid printingId)
           showIt oid
@@ -392,7 +393,7 @@ bringChosen arrival revealIt pid chosen =
             (Nothing, _) -> pure []
             (Just oids, gs2) -> do
               State.put gs2
-              Monad.forM_ oids showIt
+              Foldable.for_ oids showIt
               pure (NonEmpty.toList oids)
 
 -- CR 400.11 / 701.23j: an object standing for a card a search found outside
@@ -411,7 +412,7 @@ holdFound mint pid card = do
   let printed = case card of
         OutsideCard.InPool printingId -> Just printingId
         OutsideCard.InAnotherGame outerId -> OutsideObject.printing <$> Map.lookup outerId (GameState.outsideObjects gs)
-  Monad.forM printed $ \printingId -> State.state (standIn mint pid printingId card)
+  Traversable.for printed $ \printingId -> State.state (standIn mint pid printingId card)
 
 -- CR 400.11 / 608.2g: a `standInLone` object for each card `pid` owns outside
 -- the game, one per copy, for an offer ranging over them to cast
@@ -424,7 +425,7 @@ holdOwned :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.
 holdOwned source pid = do
   gs <- State.get
   let copies = Map.toAscList (outsideOffer (Filter.Type.And []) source pid gs)
-  Maybe.catMaybes <$> traverse (State.state . standInLone pid) (concatMap (\(card, n) -> List.genericReplicate n card) copies)
+  Maybe.catMaybes <$> traverse (State.state . standInLone pid) (Foldable.concatMap (\(card, n) -> List.genericReplicate n card) copies)
 
 -- CR 601.2a / 305.1: a `standIn` for a card `pid` may cast or play from outside
 -- the game, its id Game.freshHiddenId's. A main-game card's keeps its identity
@@ -558,9 +559,9 @@ settleOutside keep available atLeast atMost answer =
         | List.genericLength taken >= limit = (taken, left)
         | Map.findWithDefault 0 card left > 0 && keep (taken <> [card]) == taken <> [card] = (taken <> [card], Map.adjust (subtract 1) card left)
         | otherwise = (taken, left)
-      (named, rest) = List.foldl' (step atMost) ([], available) answer
-      spare = concatMap (\(card, n) -> List.genericReplicate n card) (Map.toAscList rest)
-   in fst (List.foldl' (step atLeast) (named, rest) spare)
+      (named, rest) = Foldable.foldl' (step atMost) ([], available) answer
+      spare = Foldable.concatMap (\(card, n) -> List.genericReplicate n card) (Map.toAscList rest)
+   in fst (Foldable.foldl' (step atLeast) (named, rest) spare)
 
 -- CR 400.11b: the zone, and the end of it, an OutsideDestination names. The one
 -- place either road into the game reads that field, so a destination cannot mean

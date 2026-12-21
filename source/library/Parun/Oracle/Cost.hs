@@ -7,6 +7,7 @@ module Parun.Oracle.Cost where
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -118,7 +119,7 @@ cost self named c = do
   mana <- case Cost.mana c of
     Nothing -> []
     Just m
-      | null (ManaCost.unwrap m) && not (null (Cost.components c)) -> [[]]
+      | Foldable.null (ManaCost.unwrap m) && not (Foldable.null (Cost.components c)) -> [[]]
       | otherwise -> [[manaCost m]]
   components <- paired self named (Cost.components c)
   -- Free: sacrificing the source after another component naming it joins
@@ -129,7 +130,7 @@ cost self named c = do
       : do
         CostComponent.SacrificeThis : before : _ <- [reverse (Cost.components c)]
         Monad.guard (namesSelf before)
-        (front, [previous, _]) <- [splitAt (length components - 2) components]
+        (front, [previous, _]) <- [splitAt (Foldable.length components - 2) components]
         pure (front <> [previous <> Text.pack " and sacrifice it"])
         -- Free: sacrificing the source and another permanent joins the two,
         -- "Sacrifice this land and a creature you control" (Great Hall of
@@ -143,7 +144,7 @@ cost self named c = do
         -- and a Swamp" (Viscerid Drone).
         <> do
           (i, (CostComponent.Sacrifice _, CostComponent.Sacrifice _)) <- zip [0 :: Int ..] (zip (Cost.components c) (drop 1 (Cost.components c)))
-          Monad.guard (length components == length (Cost.components c))
+          Monad.guard (Foldable.length components == Foldable.length (Cost.components c))
           (front, first : second : back) <- [splitAt i components]
           Just rest <- [Text.stripPrefix (Text.pack "Sacrifice ") second]
           pure (front <> [first <> Text.pack " and " <> rest] <> back)
@@ -153,8 +154,8 @@ cost self named c = do
         -- (Zombie Assassin).
         <> do
           verb <- [Text.pack "Sacrifice ", Text.pack "Exile "]
-          (front, [previous, final]) <- [splitAt (length components - 2) components]
-          Monad.guard (length components >= 2 && final == verb <> self && Text.isPrefixOf verb previous)
+          (front, [previous, final]) <- [splitAt (Foldable.length components - 2) components]
+          Monad.guard (Foldable.length components >= 2 && final == verb <> self && Text.isPrefixOf verb previous)
           pure (front <> [previous <> Text.pack " and " <> self])
   pure (Text.intercalate (Text.pack ", ") (mana <> joined))
 
@@ -428,12 +429,12 @@ payment :: Text.Text -> (k -> [Text.Text]) -> Cost.Cost k -> [(Text.Text, Text.T
 payment self named c = case (Cost.mana c, Cost.components c) of
   (Just m, []) -> [(Text.pack "pay " <> manaCost m, Text.pack "pays " <> manaCost m)]
   -- "Discard your hand" is "discards their hand" for a third person (Perplex).
-  (mana, [CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _ Nothing)]) | maybe True (null . ManaCost.unwrap) mana -> [(Text.pack "discard your hand", Text.pack "discards their hand")]
+  (mana, [CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _ Nothing)]) | maybe True (Foldable.null . ManaCost.unwrap) mana -> [(Text.pack "discard your hand", Text.pack "discards their hand")]
   -- Likewise "their graveyard" (Grip of Amnesia).
-  (mana, [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard ObjectCount.Every (Filter.Type.And []) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing)]) | maybe True (null . ManaCost.unwrap) mana -> [(Text.pack "exile all cards from your graveyard", Text.pack "exiles all cards from their graveyard")]
+  (mana, [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard ObjectCount.Every (Filter.Type.And []) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing)]) | maybe True (Foldable.null . ManaCost.unwrap) mana -> [(Text.pack "exile all cards from your graveyard", Text.pack "exiles all cards from their graveyard")]
   -- Gravestorm's "exile a card from their graveyard".
-  (mana, [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing)]) | maybe True (null . ManaCost.unwrap) mana -> [(Text.pack "exile a card from your graveyard", Text.pack "exiles a card from their graveyard")]
-  (mana, [one]) | maybe True (null . ManaCost.unwrap) mana -> do
+  (mana, [CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing)]) | maybe True (Foldable.null . ManaCost.unwrap) mana -> [(Text.pack "exile a card from your graveyard", Text.pack "exiles a card from their graveyard")]
+  (mana, [one]) | maybe True (Foldable.null . ManaCost.unwrap) mana -> do
     text <- component self named one
     Monad.guard (maybe False (Char.isAlpha . fst) (Text.uncons text))
     let (verb, rest) = Text.Extra.breakOn (Text.pack " ") (Prose.decapitalise text)

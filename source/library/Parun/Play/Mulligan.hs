@@ -5,6 +5,7 @@
 -- characteristics alone.
 module Parun.Play.Mulligan where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -40,12 +41,12 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 policy :: GameState.GameState -> Natural.Natural -> [ObjectId.ObjectId] -> (MulliganDecision.MulliganDecision, [ObjectId.ObjectId])
 policy gs owed hand =
   let cards = fmap (\oid -> (oid, Projection.project oid gs)) hand
-      size = toInteger (length hand) - toInteger owed
+      size = toInteger (Foldable.length hand) - toInteger owed
       (lands, spells) = List.partition (isLand . snd) cards
       landsKept = keptLands size (List.genericLength lands) (List.genericLength spells)
       -- Stable: of two of one mana value, the later in hand is bottomed.
       (spellsKept, spellsBottomed) = List.genericSplitAt (size - landsKept) (List.sortOn (manaValueOf . snd) spells)
-      needed = foldMap (Set.fromList . concatMap ManaSymbolText.symbolColors . symbolsOf . snd) spellsKept
+      needed = foldMap (Set.fromList . Foldable.concatMap ManaSymbolText.symbolColors . symbolsOf . snd) spellsKept
       makes = Map.fromList (fmap (\(oid, pc) -> (oid, producible gs oid pc)) lands)
       madeBy oid = Map.findWithDefault Set.empty oid makes
       -- The lands making the most colours a kept spell needs are kept first.
@@ -55,7 +56,7 @@ policy gs owed hand =
         size <= 5
           || ( 2 <= landsKept
                  && landsKept <= size - 2
-                 && any (castable colours . snd) spellsKept
+                 && Foldable.any (castable colours . snd) spellsKept
              )
    in ( if keeps then MulliganDecision.Keep else MulliganDecision.Mulligan,
         fmap fst spellsBottomed <> landsBottomed
@@ -86,7 +87,7 @@ symbolsOf = foldMap ManaCost.unwrap . PC.manaCost
 castable :: Set.Set Color.Color -> PC.ProjectedCharacteristics -> Bool
 castable colours pc =
   manaValueOf pc <= 3
-    && all (\symbol -> let wanted = ManaSymbolText.symbolColors symbol in null wanted || any (\x -> Set.member x colours) wanted) (symbolsOf pc)
+    && Foldable.all (\symbol -> let wanted = ManaSymbolText.symbolColors symbol in Foldable.null wanted || Foldable.any (\x -> Set.member x colours) wanted) (symbolsOf pc)
 
 -- | The colours the card `oid` on `gs` could add: its basic land types' (CR
 -- 305.6) and its mana abilities' (CR 605.1a), each production read as
@@ -95,9 +96,9 @@ castable colours pc =
 producible :: GameState.GameState -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> Set.Set Color.Color
 producible gs oid pc =
   let intrinsic = Subtype.intrinsicManaOf pc
-      additions = concatMap (Maybe.mapMaybe ManaAbility.manaProduced . Modal.allEffects . ActivatedAbility.modal) (filter ManaAbility.isManaAbility (PC.activatedAbilities pc))
+      additions = Foldable.concatMap (Maybe.mapMaybe ManaAbility.manaProduced . Modal.allEffects . ActivatedAbility.modal) (filter ManaAbility.isManaAbility (PC.activatedAbilities pc))
       typesOf addition = case Mana.produced Map.empty (Game.acquisitionOf oid gs) oid gs (ManaAddition.production addition) of
         Mana.Settles types -> types
         Mana.Offers _ types -> NonEmpty.toList types
-        Mana.PerSymbol symbols -> concatMap (concatMap snd . NonEmpty.toList . snd) symbols
-   in Mana.colorsAmong (intrinsic <> concatMap typesOf additions)
+        Mana.PerSymbol symbols -> Foldable.concatMap (Foldable.concatMap snd . NonEmpty.toList . snd) symbols
+   in Mana.colorsAmong (intrinsic <> Foldable.concatMap typesOf additions)

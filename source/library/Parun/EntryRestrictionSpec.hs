@@ -35,6 +35,7 @@
 --     happened at all.
 module Parun.EntryRestrictionSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -98,14 +99,14 @@ exhumeCase s registry = do
       -- in for another's. Returns (the spell, the four graveyard ids, the board).
       board exhume swamp buried cage =
         let place (g, ids) (printing, pid) = let (oid, g4) = S.addGraveyardCard printing pid g in (g4, ids <> [oid])
-            (g1, graves) = List.foldl' place (S.landsInPlay swamp 4, []) buried
-            g2 = foldr (\c g -> snd (S.addPermanent c S.alice g)) g1 cage
+            (g1, graves) = Foldable.foldl' place (S.landsInPlay swamp 4, []) buried
+            g2 = Foldable.foldr (\c g -> snd (S.addPermanent c S.alice g)) g1 cage
             (g3, spell) = S.handOne exhume g2
          in (spell, graves, g3)
       run spell gs =
         let ((_, after), responses) = Replay.record S.identityAnswer gs (S.cast S.alice spell >> Stack.resolveTop)
          in (after, responses)
-      asked responses = length (Maybe.mapMaybe (\response -> case response of Response.ChoseCardInGraveyard _ -> Just (); _ -> Nothing) responses)
+      asked responses = Foldable.length (Maybe.mapMaybe (\response -> case response of Response.ChoseCardInGraveyard _ -> Just (); _ -> Nothing) responses)
       fixtures = do
         exhume <- S.printingOf s registry "Exhume"
         swamp <- S.printingOf s registry "Swamp"
@@ -123,10 +124,10 @@ exhumeCase s registry = do
     (exhume, swamp, buried, _) <- fixtures
     let (spell, graves, before) = board exhume swamp buried []
         (after, responses) = run spell before
-    Spec.assertEqWith s "the sorcery resolved into alice's graveyard (CR 608.2n)" (elem (S.printingName exhume) (namesIn Zone.Graveyard S.alice after)) True
+    Spec.assertEqWith s "the sorcery resolved into alice's graveyard (CR 608.2n)" (Foldable.elem (S.printingName exhume) (namesIn Zone.Graveyard S.alice after)) True
     Spec.assertEqWith s "both players were asked" (asked responses) 2
-    Spec.assertEqWith s "one creature per seat is on the battlefield" (length (arrivals before after)) 2
-    Spec.assertEqWith s "and two of the four buried cards left their graveyards (CR 400.7)" (length (filter ((== (Nothing, Nothing)) . (\x -> whereIs x after)) graves)) 2
+    Spec.assertEqWith s "one creature per seat is on the battlefield" (Foldable.length (arrivals before after)) 2
+    Spec.assertEqWith s "and two of the four buried cards left their graveyards (CR 400.7)" (Foldable.length (filter ((== (Nothing, Nothing)) . (\x -> whereIs x after)) graves)) 2
 
 -- CR 111.5: "if a spell or ability would create a token, but a rule or effect
 -- states that a permanent with one or more of that token's characteristics can't
@@ -149,7 +150,7 @@ tokenCase s registry = do
       -- the trigger pending; the prohibition, where one is named, is arranged
       -- beside it and takes no move of its own.
       board willow prohibition =
-        let g1 = foldr (\c g -> snd (S.addPermanent c S.alice g)) (Setup.emptyGame S.bothPlayers) prohibition
+        let g1 = Foldable.foldr (\c g -> snd (S.addPermanent c S.alice g)) (Setup.emptyGame S.bothPlayers) prohibition
          in snd (S.entersWithTrigger willow S.alice g1)
       settled gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
       run gs = S.runPure S.identityAnswer (settled gs) Stack.resolveTop
@@ -182,7 +183,7 @@ replacedTokenCase :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> 
 replacedTokenCase s registry = do
   let named = CardName.MkCardName . Text.pack
       onBoard pid name = S.countOnBattlefieldByName (named name) pid
-      place pid cards g = foldr (\c g1 -> snd (S.addPermanent c pid g1)) g cards
+      place pid cards g = Foldable.foldr (\c g1 -> snd (S.addPermanent c pid g1)) g cards
       run :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, [Response.Response])
       run answer spell gs =
         let ((_, after), responses) = Replay.record answer gs (S.cast S.alice spell >> Stack.resolveTop)
@@ -210,7 +211,7 @@ replacedTokenCase s registry = do
   Spec.it s "CR 616.1 without Worms the Arbor's token copy is doubled and brings a Soldier" $ do
     (arrived, after, responses) <- arbor []
     Spec.assertEqWith s "the Soldier was created" (onBoard S.alice "Soldier Token" after > 0) True
-    Spec.assertEqWith s "and the Arbor's copies beside it" (length arrived > onBoard S.alice "Soldier Token" after) True
+    Spec.assertEqWith s "and the Arbor's copies beside it" (Foldable.length arrived > onBoard S.alice "Soldier Token" after) True
     Spec.assertBool s (PreventionSpec.wasAskedToReplace responses) "alice ordered the two replacements"
   Spec.it s "CR 614.1a without Worms the Treasure brings a Squirrel" $ do
     after <- squirrel []

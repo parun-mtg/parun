@@ -42,9 +42,7 @@
 -- 310.7 / 704.5v's state-based action. That is defeatSpec below.
 module Parun.BattleSpec where
 
-import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -351,7 +349,7 @@ attackTheBattle battle p = case p of
   Prompt.ChooseAttackTarget _ _ _ options ->
     Maybe.fromMaybe
       (NonEmpty.head options)
-      (List.find (== AttackTarget.OfBattle battle) (NonEmpty.toList options))
+      (Foldable.find (== AttackTarget.OfBattle battle) (NonEmpty.toList options))
   _ -> S.aggressiveAnswer p
 
 -- The three-seat Siege board (carol protects, bob and carol both defend) with
@@ -401,7 +399,7 @@ sacrificedMidToll s registry theirs hers = do
           pay :: Prompt.Prompt r -> r
           pay p = case p of
             Prompt.ChooseManaSource _ _ _ candidates _ ->
-              Foldable.asum [List.find (== mountain) (NonEmpty.toList candidates), List.find (== ironworks) (NonEmpty.toList candidates)]
+              Foldable.asum [Foldable.find (== mountain) (NonEmpty.toList candidates), Foldable.find (== ironworks) (NonEmpty.toList candidates)]
             Prompt.ChooseSacrifices _ _ _ candidates _ _ -> Set.filter (== battle) (Set.fromList candidates)
             _ -> attackTheBattle battle p
           after = S.runPure pay declaring (Combat.declareAttackers S.manaPerformer S.alice)
@@ -442,7 +440,7 @@ battleCombatOf ::
   m (GameState.GameState, ObjectId.ObjectId, [ObjectId.ObjectId], [ObjectId.ObjectId], [ObjectId.ObjectId])
 battleCombatOf s registry protector defender mine theirs hers = do
   let printings :: [String] -> m [Printing.Printing]
-      printings = Monad.mapM (S.printingOf s registry)
+      printings = traverse (S.printingOf s registry)
   mine2 <- printings mine
   theirs2 <- printings theirs
   hers2 <- printings hers
@@ -473,7 +471,7 @@ battleCombat ::
 battleCombat s registry protector defender mine theirs hers = do
   (entered, battle) <- castInvasionThreeSeated s registry (protectTo protector)
   let addAll pid ps g =
-        List.foldl'
+        Foldable.foldl'
           (\(ids, g1) p -> let (oid, g2) = S.addPermanent p pid g1 in (ids <> [oid], g2))
           ([], g)
           ps
@@ -543,7 +541,7 @@ castInvasionThreeSeated ::
 castInvasionThreeSeated s registry answer = do
   plains <- S.printingOf s registry "Plains"
   invasion <- S.printingOf s registry "Invasion of Dominaria"
-  let lands = List.foldl' (\g _ -> snd (S.addPermanent plains S.alice g)) S.threePlayerGame [1 :: Int .. 3]
+  let lands = Foldable.foldl' (\g _ -> snd (S.addPermanent plains S.alice g)) S.threePlayerGame [1 :: Int .. 3]
       stocked = snd (S.addLibraryCard plains S.alice lands)
       (spellId, handed) = S.addHandCard invasion S.alice stocked
       ready =

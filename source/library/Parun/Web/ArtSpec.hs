@@ -3,6 +3,7 @@
 module Parun.Web.ArtSpec where
 
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Spec as Spec
@@ -18,7 +19,7 @@ spec s = Spec.describe s "Parun.Web.Art" $ do
     Spec.assertEq s (named "Llanowar Elves") (named "Llanowar Elves")
 
   Spec.it s "draws alike names apart" $
-    Spec.assertEq s (length (ListUtils.nubOrd (fmap named alike))) (length alike)
+    Spec.assertEq s (Foldable.length (ListUtils.nubOrd (fmap named alike))) (Foldable.length alike)
 
   Spec.it s "never changes a name's picture" $ do
     let drawn name = Html.toText (Art.art (Text.pack name) :: Html.Html ())

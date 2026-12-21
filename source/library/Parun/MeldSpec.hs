@@ -99,7 +99,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- it decided about its other prompts.
 sparing :: ObjectId.ObjectId -> (forall a. Prompt.Prompt a -> a) -> Prompt.Prompt r -> r
 sparing oid inner p = case p of
-  Prompt.ChooseManaSource _ _ _ candidates _ -> List.find (/= oid) (NonEmpty.toList candidates)
+  Prompt.ChooseManaSource _ _ _ candidates _ -> Foldable.find (/= oid) (NonEmpty.toList candidates)
   _ -> inner p
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -182,8 +182,8 @@ spec s registry = Spec.describe s "Meld" $ do
         Spec.assertEqWith s "CR 701.42a alice gained 2 life, one for each card that left exile" (S.lifeOf S.alice after) (Just 22)
         -- The proxies, AFTER the assertion above so neither can absorb a
         -- mutation aimed at the departures.
-        Spec.assertEqWith s "exactly one trigger reached the stack" (length (TurnRegisters.stack (GameState.turn placed))) 1
-        Spec.assertEqWith s "the one entry names both exiled cards as departed" (fmap (List.sort . Foldable.toList . Moved.departures) entries, length exiled) ([exiled], 2)
+        Spec.assertEqWith s "exactly one trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
+        Spec.assertEqWith s "the one entry names both exiled cards as departed" (fmap (List.sort . Foldable.toList . Moved.departures) entries, Foldable.length exiled) ([exiled], 2)
         Spec.assertEqWith s "setup: alice started at 20" (S.lifeOf S.alice board) (Just 20)
         -- CR 603.2c's "that many" counts the cards the FILTER admits: the same
         -- entry read under a creature-card filter binds 1, Hanweir Garrison
@@ -195,7 +195,7 @@ spec s registry = Spec.describe s "Meld" $ do
           "a creature-card filter admits one of the two departures"
           (fmap (Event.eventBindings resolved Nothing Map.empty bId S.alice creatures . GameEvent.Moved) entries)
           [Map.fromList [(Binding.eventAmount, Binding.toAmount 1), (Binding.departedPermanent, Binding.toObjects (Seq.fromList exiledGarrison))]]
-      abilities -> Spec.assertFailure s ("expected three activated abilities on Hanweir Battlements, got " <> show (length abilities))
+      abilities -> Spec.assertFailure s ("expected three activated abilities on Hanweir Battlements, got " <> show (Foldable.length abilities))
   -- CR 608.2f: "some spells and abilities include actions taken on multiple
   -- players and/or objects. In most cases, each such action is processed
   -- simultaneously." The printed "exile them" is one such action over two
@@ -244,7 +244,7 @@ spec s registry = Spec.describe s "Meld" $ do
         -- And the batch still melds: the slot the one move bound is what CR
         -- 701.42a's opcode reads (CR 400.7j).
         Spec.assertEqWith s "and the pair still melds into Hanweir, the Writhing Township" (S.countOnBattlefieldByName townshipName S.alice after) 1
-      abilities -> Spec.assertFailure s ("expected three activated abilities on Hanweir Battlements, got " <> show (length abilities))
+      abilities -> Spec.assertFailure s ("expected three activated abilities on Hanweir Battlements, got " <> show (Foldable.length abilities))
 
   -- CR 713.1c asked of the OBJECT rather than of a card, which is the whole of
   -- the rule: the melded permanent's own card is the interned combined face (CR
@@ -281,7 +281,7 @@ spec s registry = Spec.describe s "Meld" $ do
         -- does nothing anywhere.
         Spec.assertEqWith s "CR 701.28g/712.7 nor does an instruction to convert turn it over" (Projection.namesOf meldedId (converting [meldedId] after)) (Set.singleton (CardName.MkCardName (Text.pack "Thraben Gargoyle")))
         Spec.assertEqWith s "CR 701.28a while an ordinary Thraben Gargoyle converts" (Projection.namesOf loneId (converting [loneId] alone)) (Set.singleton (CardName.MkCardName (Text.pack "Stonewing Antagonizer")))
-      other -> Spec.assertFailure s ("expected exactly one permanent, got " <> show (length other))
+      other -> Spec.assertFailure s ("expected exactly one permanent, got " <> show (Foldable.length other))
 
   -- CR 701.27h's second exclusion where nothing else answers: a melded permanent
   -- that is BACK FACE UP. Daybound's first static ability (CR 702.145b: "if it
@@ -322,7 +322,7 @@ spec s registry = Spec.describe s "Meld" $ do
         -- The control: an ordinary permanent back face up on the same board is
         -- counted, so the 1 is a tally rather than a floor.
         Spec.assertEqWith s "CR 701.27a the Gargoyle is the one it counts" (Projection.namesOf gargoyleId turned) (Set.singleton (CardName.MkCardName (Text.pack "Stonewing Antagonizer")))
-      other -> Spec.assertFailure s ("expected exactly one melded permanent, got " <> show (length other))
+      other -> Spec.assertFailure s ("expected exactly one melded permanent, got " <> show (Foldable.length other))
   -- CR 108.3: alice won the Garrison from bob, so he is its starting owner and she
   -- began the game with the Battlements. Each card the melded permanent becomes
   -- keeps its own identity, so the ownership report names the Garrison alone,

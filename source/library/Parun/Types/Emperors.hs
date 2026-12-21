@@ -2,6 +2,7 @@
 
 module Parun.Types.Emperors where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TeamId as TeamId
@@ -22,4 +23,4 @@ none = MkEmperors Map.empty
 
 -- | Is this player their team's emperor?
 isEmperor :: Emperors -> PlayerId.PlayerId -> Bool
-isEmperor emperors pid = elem pid (Map.elems (unwrap emperors))
+isEmperor emperors pid = Foldable.elem pid (Map.elems (unwrap emperors))

@@ -5,6 +5,7 @@ module Parun.Engine.Event.Merge where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -92,7 +93,7 @@ meldable victims gs = do
           _ -> Nothing
   cards <- traverse printingOf (first :| rest)
   let names = fmap (fst . snd) cards
-  Monad.guard (all ((\x -> elem x names) . snd . snd) cards)
+  Monad.guard (Foldable.all ((\x -> Foldable.elem x names) . snd . snd) cards)
   Just (owner, origin, fmap fst cards)
 
 -- CR 731.2 / 702.140c: merge this spell with this permanent -- "place that

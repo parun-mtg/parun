@@ -6,6 +6,7 @@
 module Parun.JsonSchema.Schema where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Json.Pair as Pair
@@ -62,7 +63,7 @@ keywords schema = case schema of
          )
       <> (Monad.guard unique *> [Value.pair "uniqueItems" $ Value.boolean True])
   Tuple ss ->
-    let count = Value.integer . toInteger $ length ss
+    let count = Value.integer . toInteger $ Foldable.length ss
      in [ typeIs "array",
           Value.pair "prefixItems" . Value.array $ fmap toValue ss,
           Value.pair "minItems" count,

@@ -212,7 +212,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
                 evaluatedId <- Filter.evaluated context
                 spell <- fmap SpellWasCast.spell (Game.castOf event)
                 let entering = Map.lookup evaluatedId (Scratch.enteringSpells (GameState.scratch gs))
-                pure (spell == evaluatedId || entering == Just spell || elem evaluatedId (becamePermanents spell thisTurn))
+                pure (spell == evaluatedId || entering == Just spell || Foldable.elem evaluatedId (becamePermanents spell thisTurn))
               views = Maybe.mapMaybe (snapshotView viewOf context gs shape) logged
               matched = Maybe.mapMaybe (keep predicate context . Just) views
               kept = fmap ((,) Nothing) (if oncePerObject shape then ListUtils.nubOrdOn Filter.identity matched else matched)
@@ -272,7 +272,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
                 Aggregation.DistinctNames -> Nothing
               summed = case shared of
                 Nothing -> matching
-                Just kind -> List.foldl' (\chosen member -> if any (\earlier -> List.elem (fst member) (Game.counterSharers kind (fst earlier) gs)) chosen then chosen else chosen <> [member]) [] matching
+                Just kind -> Foldable.foldl' (\chosen member -> if Foldable.any (\earlier -> Foldable.elem (fst member) (Game.counterSharers kind (fst earlier) gs)) chosen then chosen else chosen <> [member]) [] matching
           pure (aggregate quantityOf (Filter.evaluatedView context) aggregation (fmap ((,) Nothing . snd) summed))
         -- CR 400.7j: the objects one of the surrounding announcement's slots names,
         -- wherever they wound up. The one scope whose candidates come from the
@@ -313,7 +313,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
         Scope.AsTurnBegan (InZone.MkInZone zone ref) -> do
           pids <- playersFor viewOf context gs (zoneHolder context ref)
           let holder record = if heldByController zone then LastKnown.controller record else LastKnown.owner record
-              began record = LastKnown.zone record == zone && List.elem (holder record) pids
+              began record = LastKnown.zone record == zone && Foldable.elem (holder record) pids
               views = Map.elems (Map.mapWithKey (\oid record -> lastKnownView viewOf oid gs record) (Map.filter began (Maybe.fromMaybe Map.empty (TurnRegisters.asTurnBegan (GameState.turn gs)))))
               kept = fmap ((,) Nothing) (Maybe.mapMaybe (keep predicate context . Just) views)
           pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
@@ -323,7 +323,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
         -- data/scenarios/commander's cr-903-3e-tangleweave-armor-* prove it.
         Scope.Anywhere -> do
           pids <- playersFor viewOf context gs (PlayerRef.Relative PlayerRelation.AnyPlayer)
-          let ids = concatMap (\zone -> residents viewOf zone pids gs) [minBound .. maxBound]
+          let ids = Foldable.concatMap (\zone -> residents viewOf zone pids gs) [minBound .. maxBound]
               kept = Maybe.mapMaybe (\oid -> fmap ((,) (Just oid)) (keep predicate context (viewOf oid))) ids
           pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
         -- CR 401.2 / 404.1: each named library or graveyard, narrowed by
@@ -350,14 +350,14 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
 -- (beast-of-burden-counts-a-creature-whose-owner-is-out-of-range).
 residents :: ViewOf -> Zone.Zone -> [PlayerId.PlayerId] -> GameState.GameState -> [ObjectId.ObjectId]
 residents viewOf zone pids gs
-  | heldByController zone = filter (\oid -> any (\pid -> List.elem pid pids) (viewOf oid >>= Filter.controller)) (Game.ownedMembers zone Nothing gs)
-  | List.elem zone [Zone.Graveyard, Zone.Hand, Zone.Exile] = concatMap (\pid -> Game.cardsIn zone pid gs) pids
-  | otherwise = concatMap (\pid -> Game.zoneMembers zone pid gs) pids
+  | heldByController zone = filter (\oid -> Foldable.any (\pid -> Foldable.elem pid pids) (viewOf oid >>= Filter.controller)) (Game.ownedMembers zone Nothing gs)
+  | Foldable.elem zone [Zone.Graveyard, Zone.Hand, Zone.Exile] = Foldable.concatMap (\pid -> Game.cardsIn zone pid gs) pids
+  | otherwise = Foldable.concatMap (\pid -> Game.zoneMembers zone pid gs) pids
 
 -- CR 108.4 / 110.2: the zones whose objects have controllers, so whose copy of
 -- the zone holds one is a question of control rather than of ownership.
 heldByController :: Zone.Zone -> Bool
-heldByController zone = List.elem zone [Zone.Battlefield, Zone.Stack]
+heldByController zone = Foldable.elem zone [Zone.Battlefield, Zone.Stack]
 
 -- CR 608.2h: the ids a slot's members are read as, under the BoundReading:
 -- each as bound, or each arrival swapped for the id it departed as. Shared by
@@ -417,7 +417,7 @@ wasDiscarded gs oid =
   let discarded event = case event of
         GameEvent.Discarded d -> Discarded.card d == oid
         _ -> False
-   in any (discarded . LoggedEvent.event) (Turn.eventsThisTurn gs)
+   in Foldable.any (discarded . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
 -- CR 701.9c / 109.3: does this count ask nothing of its members' characteristics,
 -- so that a member whose characteristics are undefined still answers it? A tally
@@ -427,8 +427,8 @@ wasDiscarded gs oid =
 countsWithoutCharacteristics :: Aggregation.Aggregation quantity -> Filter.Type.Filter keyword -> Bool
 countsWithoutCharacteristics aggregation predicate =
   let identityOnly f = case f of
-        Filter.Type.And fs -> all identityOnly fs
-        Filter.Type.Or fs -> all identityOnly fs
+        Filter.Type.And fs -> Foldable.all identityOnly fs
+        Filter.Type.Or fs -> Foldable.all identityOnly fs
         Filter.Type.Not g -> identityOnly g
         Filter.Type.HeldByRecipient Holder.Owner -> True
         Filter.Type.HeldByBound Holder.Owner _ -> True
@@ -456,7 +456,7 @@ revealedInPlace gs oid =
   let revealed event = case LoggedEvent.event event of
         GameEvent.Revealed r -> Revealed.card r == oid
         _ -> False
-   in any revealed (Turn.eventsThisTurn gs)
+   in Foldable.any revealed (Turn.eventsThisTurn gs)
 
 -- Was the card revealed as it left the zone this incarnation arrived from?
 -- The Moved entry naming this id as its arrival gives the departed id; a
@@ -467,7 +467,7 @@ revealedArriving gs oid =
       revealed event = case LoggedEvent.event event of
         GameEvent.Revealed r -> Just (Revealed.card r) == departed
         _ -> False
-   in any revealed (Turn.eventsThisTurn gs)
+   in Foldable.any revealed (Turn.eventsThisTurn gs)
 
 -- CR 400.7: the id this incarnation had before the move that made it, off the
 -- Moved entry naming it as an arrival; Nothing if no move this turn made it.
@@ -605,7 +605,7 @@ bakePerspective viewOf context gs candidate predicate =
                 boundMember gs Aggregation.Members inner oid
                   && maybe False (\view -> Filter.heldBy holder view == Just candidate && Filter.matches context view inner) (orLastKnown viewOf gs oid)
               bound = boundRead gs reading (Set.toList (Map.findWithDefault Set.empty slot (Filter.slotObjects context)))
-           in truth (toInteger (length (Prelude.filter held bound)) >= toInteger n)
+           in truth (toInteger (Foldable.length (Prelude.filter held bound)) >= toInteger n)
         -- CR 303.4b / 301.5a: something the nested Filter admits is attached TO this
         -- PLAYER candidate. Baked here for CardsInZone's reason -- CR
         -- 109.3 keeps attachment off the characteristics, so this is a board
@@ -614,7 +614,7 @@ bakePerspective viewOf context gs candidate predicate =
         -- the attachment on the ATTACHED permanent, so there is nothing to index
         -- from this side.
         Filter.Type.HasAttached f ->
-          truth (any (\view -> Filter.matches context view f) (Maybe.mapMaybe viewOf (attachersOfPlayer gs candidate)))
+          truth (Foldable.any (\view -> Filter.matches context view f) (Maybe.mapMaybe viewOf (attachersOfPlayer gs candidate)))
         -- CR 106.12: a question about the turn's log rather than about the
         -- candidate's characteristics, so baked for CardsInZone's
         -- reason; tappedForManaThisTurn below answers it.
@@ -642,7 +642,7 @@ marginHolds context gs margin numberOf candidate =
         ControlMargin.AtLeast n -> theirs >= toInteger n
         ControlMargin.MoreThanYou n -> maybe False (\mine -> theirs >= mine + toInteger n) yours
         ControlMargin.FewerThanYou n -> maybe False (\mine -> theirs + toInteger n <= mine) yours
-        ControlMargin.MoreThanEachOther n -> all (\other -> theirs >= numberOf other + toInteger n) others
+        ControlMargin.MoreThanEachOther n -> Foldable.all (\other -> theirs >= numberOf other + toInteger n) others
 
 -- CR 400.1: how many cards in that player's own zone of this kind match the
 -- filter, under the unchanged context (controlledMatching's posture). The
@@ -652,7 +652,7 @@ cardsMatching viewOf context gs zone inner pid =
   let matching oid = case inner of
         Filter.Type.And [] -> True
         _ -> maybe False (\view -> Filter.matches context view inner) (viewOf oid)
-   in toInteger (length (Prelude.filter matching (Game.cardsIn zone pid gs)))
+   in toInteger (Foldable.length (Prelude.filter matching (Game.cardsIn zone pid gs)))
 
 -- CR 106.12 / 106.12a: did this player tap for mana, earlier this turn, a
 -- permanent the filter admits? Each GameEvent.TappedForMana the player wrote is
@@ -668,7 +668,7 @@ cardsMatching viewOf context gs zone inner pid =
 tappedForManaThisTurn :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Bool
 tappedForManaThisTurn viewOf context gs inner candidate =
   let admits tapped = TappedForMana.player tapped == candidate && Filter.matches context (snapshotOverLive viewOf gs (TappedForMana.snapshot tapped)) inner
-   in any admits (Maybe.mapMaybe (Game.tappedForManaOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
+   in Foldable.any admits (Maybe.mapMaybe (Game.tappedForManaOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
 -- CR 608.2i: an object as a log entry's snapshot shows it (asSnapshotted), over
 -- its view now or as it last was.
@@ -705,7 +705,7 @@ controlledMatching viewOf context gs inner pid =
   let matching oid = case viewOf oid of
         Nothing -> False
         Just view -> Filter.controller view == Just pid && Filter.matches context view inner
-   in toInteger (length (Prelude.filter matching (Set.toList (GameState.battlefield gs))))
+   in toInteger (Foldable.length (Prelude.filter matching (Set.toList (GameState.battlefield gs))))
 
 -- CR 303.4b / 301.5a: the permanents attached TO player `candidate` --
 -- HasAttached's reverse of AttachedTo, and `bakePerspective`'s door onto the
@@ -750,7 +750,7 @@ aggregate quantityOf evaluated aggregation members =
               )
           )
    in case aggregation of
-        Aggregation.Members -> toInteger (length members)
+        Aggregation.Members -> toInteger (Foldable.length members)
         Aggregation.Distinct DistinctOf.CardTypes -> toInteger (Set.size (Set.unions (fmap (Filter.cardTypes . snd) members)))
         -- CR 205.2a: none where nothing is evaluated. The scenarios named for
         -- Cemetery Prowler prove it.
@@ -818,7 +818,7 @@ aggregate quantityOf evaluated aggregation members =
           value : rest -> Foldable.foldl' max value rest
         -- CR 107.2: a member whose quantity cannot be determined adds 0; the empty sum
         -- is 0 too.
-        Aggregation.Total quantity -> sum (memberValues quantity)
+        Aggregation.Total quantity -> Foldable.sum (memberValues quantity)
 
 -- CR 400.1: whose copy of the zone -- and, for Parun.Engine.ManaCount, whose
 -- mana pool, which CR 106.4 attaches to a player the same way. Nothing when the
@@ -897,7 +897,7 @@ historyPlayersFor viewOf context gs =
             Players.ownerOf = viewOf >=> Filter.owner,
             Players.viewOf = viewOf,
             Players.acquisitionOf = \x -> readerAcquisition context x gs,
-            Players.roster = filter (\pid -> all (\you -> Game.wasInRangeOf you pid gs) reach) (GameState.seating gs),
+            Players.roster = filter (\pid -> Foldable.all (\you -> Game.wasInRangeOf you pid gs) reach) (GameState.seating gs),
             Players.reaches = const True,
             Players.sourceObject = Filter.source context
           }
@@ -977,7 +977,7 @@ castViewsThisTurn viewOf context gs =
       reach = reader >>= \you -> maybe (Just you) (\source -> Plane.rangePerspective source you gs) (Filter.source context)
       castView event = case event of
         GameEvent.SpellCast cast
-          | all (\you -> Game.wasInRangeOf you (SpellWasCast.player cast) gs) reach ->
+          | Foldable.all (\you -> Game.wasInRangeOf you (SpellWasCast.player cast) gs) reach ->
               (\view -> view {Filter.colors = SpellWasCast.announcedColors cast}) <$> snapshotView viewOf context gs (EventShape.SpellCast CastWindow.ThisTurn) event
         _ -> Nothing
    in Seq.fromList (Maybe.mapMaybe (castView . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
@@ -1049,7 +1049,7 @@ snapshotView viewOf context gs shape event = case event of
     -- cause and counts under no relation. The permanent as it last existed, so
     -- "under your control" is its controller as it was destroyed.
     EventShape.Destroyed relation ->
-      if removal == Just Removal.Destruction && any (PlayerRelation.holdsFor (Game.teams gs) relation (Filter.perspective context) . Just . Cause.controller) causer
+      if removal == Just Removal.Destruction && Foldable.any (PlayerRelation.holdsFor (Game.teams gs) relation (Filter.perspective context) . Just . Cause.controller) causer
         then Just (departedView viewOf gs zc snapshot)
         else Nothing
   -- CR 120.1 / 608.2i: the source as it dealt the damage, off the event's
@@ -1058,7 +1058,7 @@ snapshotView viewOf context gs shape event = case event of
   -- 2022-04-29). damageRecipient drops an event of 0 (CR 120.8).
   GameEvent.DamageDealt dealt -> case shape of
     EventShape.SourceDealtDamage (SourceDealtDamage.MkSourceDealtDamage kind recipients) ->
-      let admitted to = Set.null recipients || any (damagedIs to) recipients
+      let admitted to = Set.null recipients || Foldable.any (damagedIs to) recipients
           -- CR 120.1: Parun.Engine.Event.Match's damagedIs, read off the log. A
           -- relation is read off the damaged player alone, never the roster, so
           -- a player who has since left was still dealt the damage; a permanent
@@ -1068,12 +1068,12 @@ snapshotView viewOf context gs shape event = case event of
             DamageRecipient.Player ref -> case (ref, Recipient.playerOf to, Filter.perspective context) of
               (_, Nothing, _) -> False
               (PlayerRef.Relative relation, Just damaged, Just you) -> PlayerRelation.holds (Game.teams gs) relation you damaged
-              (_, Just damaged, _) -> maybe False (elem damaged) (playersFor viewOf context gs ref)
+              (_, Just damaged, _) -> maybe False (Foldable.elem damaged) (playersFor viewOf context gs ref)
             DamageRecipient.Permanent cardType qualifier ->
               let dealtContext = Filter.dealtTargetsContext (DamageEvent.dealtByTargets dealt) context {Filter.boundAmounts = Map.insert Binding.eventAmount (DamageEvent.amount dealt) (Filter.boundAmounts context)}
                   admits view = Set.member cardType (Filter.cardTypes view) && Filter.matches dealtContext view qualifier
-               in any (admits . dealtToView dealt) (Game.damagedObject event >>= orLastKnown viewOf gs)
-       in if all (== DamageEvent.kind dealt) kind && any admitted (Game.damageRecipient event)
+               in Foldable.any (admits . dealtToView dealt) (Game.damagedObject event >>= orLastKnown viewOf gs)
+       in if Foldable.all (== DamageEvent.kind dealt) kind && Foldable.any admitted (Game.damageRecipient event)
             then Just (Filter.dealtByView dealt)
             else Nothing
     -- CR 120.3 / 608.2i: the permanent as it is or last was, seen as it was
@@ -1741,7 +1741,7 @@ declaredWhere attack block gs =
 windowedEventsThisTurn :: GameState.GameState -> [(AttackWindow.AttackWindow, GameEvent.GameEvent)]
 windowedEventsThisTurn gs =
   let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
-      (beforeCombat, thisCombat) = List.splitAt (length events - Seq.length (Turn.eventsThisCombat gs)) events
+      (beforeCombat, thisCombat) = List.splitAt (Foldable.length events - Seq.length (Turn.eventsThisCombat gs)) events
    in fmap ((,) AttackWindow.ThisTurn) beforeCombat <> fmap ((,) AttackWindow.ThisCombat) thisCombat
 
 -- CR 509.3b / 509.3d / 608.2i: each block this object was part of this turn,
@@ -1840,9 +1840,9 @@ leftLibraryThisTurn oid gs =
   let milledIt event = case event of
         GameEvent.Milled (Milled.MkMilled _ cards) -> Foldable.elem oid cards
         _ -> False
-      milled = any (milledIt . LoggedEvent.event) (Turn.eventsThisTurn gs)
-      drawn = any (Foldable.elem oid) (Turn.drawsThisTurn gs)
-      drawnLast = any (\draws -> Seq.lookup (Seq.length draws - 1) draws == Just oid) (Turn.drawsThisTurn gs)
+      milled = Foldable.any (milledIt . LoggedEvent.event) (Turn.eventsThisTurn gs)
+      drawn = Foldable.any (Foldable.elem oid) (Turn.drawsThisTurn gs)
+      drawnLast = Foldable.any (\draws -> Seq.lookup (Seq.length draws - 1) draws == Just oid) (Turn.drawsThisTurn gs)
    in Set.fromList
         ( ( do
               Monad.guard milled
@@ -1876,7 +1876,7 @@ damageThisTurn admits gs =
 -- Every logged activation counts, resolved or not, whoever activated it and
 -- whether or not the object still has the ability.
 activatedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Bool
-activatedThisTurn oid gs = any ((== oid) . ObjectSnapshot.object . PastActivation.source) (Turn.activationsThisTurn gs)
+activatedThisTurn oid gs = Foldable.any ((== oid) . ObjectSnapshot.object . PastActivation.source) (Turn.activationsThisTurn gs)
 
 -- CR 603.2 / 608.2i: what this object did this turn, off the log's
 -- GameEvent.PermanentActed entries naming its id.
@@ -1973,7 +1973,7 @@ convokedThisTurn oid gs =
           | Set.member oid (Convoking.convokedBy convoked) -> Just (Convoking.spell convoked)
         _ -> Nothing
       spells = Maybe.mapMaybe convokedByIt events
-   in Set.fromList (concatMap (\spell -> spell : becamePermanents spell events) spells)
+   in Set.fromList (Foldable.concatMap (\spell -> spell : becamePermanents spell events) spells)
 
 -- CR 702.51c / 400.7d: the creatures that convoked this object, or the spell
 -- that became it, off the record the cast's payment wrote -- so a convoker that
@@ -1984,7 +1984,7 @@ convokersOf oid events =
     ( do
         GameEvent.Convoked convoked <- events
         let spell = Convoking.spell convoked
-        Monad.guard (spell == oid || elem oid (becamePermanents spell events))
+        Monad.guard (spell == oid || Foldable.elem oid (becamePermanents spell events))
         pure (Convoking.convokedBy convoked)
     )
 
@@ -2059,7 +2059,7 @@ insetFramesOf pc =
     ( ( do
           half <- Maybe.maybeToList (PC.alternativeSpell pc)
           (spellType, layout) <- [(Subtype.Type.Adventure, Layout.Adventure), (Subtype.Type.Omen, Layout.Omen)]
-          Monad.guard (elem spellType (TypeLine.subtypes (Face.typeLine half)))
+          Monad.guard (Foldable.elem spellType (TypeLine.subtypes (Face.typeLine half)))
           pure layout
       )
         <> (Monad.guard (Maybe.isJust (PC.prepare pc)) *> [Layout.Preparation])
@@ -2348,9 +2348,9 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- and `power` too -- so this answers what the object HAD at the event,
       -- through abilitiesOf, the roster every view builder reads, less what CR
       -- 604.2 withheld (snapshotRoster).
-      Filter.activatedAbilityCosts = ManaAbility.abilityCosts (length (Subtype.intrinsicManaOf snapshot)) (snapshotRoster deploy zone home lapsed snapshot),
+      Filter.activatedAbilityCosts = ManaAbility.abilityCosts (Foldable.length (Subtype.intrinsicManaOf snapshot)) (snapshotRoster deploy zone home lapsed snapshot),
       -- CR 113.1a off the snapshot, `activatedAbilityCosts` above beside it.
-      Filter.hasAbility = characteristicsHaveAbility (ManaAbility.abilityCosts (length (Subtype.intrinsicManaOf snapshot)) (snapshotRoster deploy zone home lapsed snapshot)) snapshot,
+      Filter.hasAbility = characteristicsHaveAbility (ManaAbility.abilityCosts (Foldable.length (Subtype.intrinsicManaOf snapshot)) (snapshotRoster deploy zone home lapsed snapshot)) snapshot,
       -- CR 702.184c off the snapshot, which carries the field: the marker
       -- outlives the object exactly as a keyword or a P/T does.
       Filter.controllerGrants = PC.controllerGrants snapshot,
@@ -2391,36 +2391,36 @@ characteristicsHaveAbility activated pc =
 
 characteristicsHaveAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> PC.ProjectedCharacteristics -> Bool
 characteristicsHaveAnyAbility activated pc =
-  not (null activated)
+  not (Foldable.null activated)
     || not (Map.null (PC.keywords pc))
-    || not (null (PC.lentKeywords pc))
+    || not (Foldable.null (PC.lentKeywords pc))
     || Maybe.isJust (PC.characteristicPT pc)
     || PC.definesChosenColor pc
-    || not (null (PC.triggeredAbilities pc))
-    || not (null (PC.replacementEffects pc))
-    || not (null (PC.grantedPlayerAbilities pc))
-    || not (null (PC.grantedStaticAbilities pc))
+    || not (Foldable.null (PC.triggeredAbilities pc))
+    || not (Foldable.null (PC.replacementEffects pc))
+    || not (Foldable.null (PC.grantedPlayerAbilities pc))
+    || not (Foldable.null (PC.grantedStaticAbilities pc))
     || PC.grantedRuleAbilities pc /= mempty
-    || not (null (PC.grantedCostReductions pc))
-    || not (null (PC.grantedAlternativeCosts pc))
-    || not (null (PC.grantedSpendManaAsThough pc))
-    || not (null (PC.enchant pc))
-    || not (null (PC.castingPermissions pc))
+    || not (Foldable.null (PC.grantedCostReductions pc))
+    || not (Foldable.null (PC.grantedAlternativeCosts pc))
+    || not (Foldable.null (PC.grantedSpendManaAsThough pc))
+    || not (Foldable.null (PC.enchant pc))
+    || not (Foldable.null (PC.castingPermissions pc))
     || PC.counterability pc /= Counterability.Counterable
     || PC.copyability pc /= Copyability.Copyable
     || ( not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc))
-           && ( not (null (PC.staticAbilities pc))
-                  || not (null (PC.playerAbilities pc))
+           && ( not (Foldable.null (PC.staticAbilities pc))
+                  || not (Foldable.null (PC.playerAbilities pc))
                   || PC.ruleAbilities pc /= mempty
-                  || not (null (PC.specialActions pc))
-                  || not (null (PC.costReductions pc))
-                  || not (null (PC.castingRestrictions pc))
-                  || not (null (PC.alternativeCosts pc))
-                  || not (null (PC.additionalCosts pc))
-                  || not (null (PC.additionalCostChoices pc))
-                  || not (null (PC.optionalCosts pc))
-                  || any (\x -> Set.member x (PC.cardTypes pc)) [CardType.Planeswalker, CardType.Battle]
-                  || (any (\x -> Set.member x (PC.cardTypes pc)) [CardType.Instant, CardType.Sorcery] && not (null (Modal.modes (PC.spell pc))))
+                  || not (Foldable.null (PC.specialActions pc))
+                  || not (Foldable.null (PC.costReductions pc))
+                  || not (Foldable.null (PC.castingRestrictions pc))
+                  || not (Foldable.null (PC.alternativeCosts pc))
+                  || not (Foldable.null (PC.additionalCosts pc))
+                  || not (Foldable.null (PC.additionalCostChoices pc))
+                  || not (Foldable.null (PC.optionalCosts pc))
+                  || Foldable.any (\x -> Set.member x (PC.cardTypes pc)) [CardType.Planeswalker, CardType.Battle]
+                  || (Foldable.any (\x -> Set.member x (PC.cardTypes pc)) [CardType.Instant, CardType.Sorcery] && not (Foldable.null (Modal.modes (PC.spell pc))))
               )
        )
 

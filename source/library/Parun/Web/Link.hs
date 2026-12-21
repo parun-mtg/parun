@@ -344,7 +344,7 @@ endView seat = either (const Nothing) (Just . PlayerView.Engine.viewFor seat . s
 -- Until then the guest rejoining is sent what it saw before the request
 -- (remote), so the request, sent again, shows its news as fresh.
 seeing :: (Monad m) => (PlayerView.PlayerView -> m ()) -> Protocol.Exchange m -> Protocol.Exchange m
-seeing sent ask request = ask request <* mapM_ sent (Request.view request)
+seeing sent ask request = ask request <* Foldable.traverse_ sent (Request.view request)
 
 -- | The ending of seat `seat`, from what it was shown, `seen`, and its view
 -- of the end (endView), the killing blow, say, taking no seat's side where
@@ -374,7 +374,7 @@ telling guests seat gs depth clocks told =
 -- whoever answers it, a bot included, with the game then and its depth
 -- (Protocol.depthOf).
 deciding :: (Monad m) => (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> m ()) -> Observer.Observer (Game.Play m)
-deciding decides = Command.asking (\decider gs depth -> mapM_ (\seat -> Game.underneath (decides seat gs depth)) decider)
+deciding decides = Command.asking (\decider gs depth -> Foldable.traverse_ (\seat -> Game.underneath (decides seat gs depth)) decider)
 
 -- | What the guest does with a message from the host once the game is under
 -- way: a request is answered through `local`, its reply what to send back;

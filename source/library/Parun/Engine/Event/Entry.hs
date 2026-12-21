@@ -76,7 +76,7 @@ unlinkLostPayments oid gs = case Game.lookupObject oid gs of
   Nothing -> gs
   Just obj ->
     let kept keyword which = case which of
-          KeywordInstance.Own _ -> elem which (Projection.keywordInstances keyword oid gs)
+          KeywordInstance.Own _ -> Foldable.elem which (Projection.keywordInstances keyword oid gs)
           KeywordInstance.Granted {} -> True
         paid = Map.filter (not . Map.null) (Map.mapWithKey (\keyword -> Map.filterWithKey (\which _ -> kept keyword which)) (Object.paidCosts obj))
         promise choice = case choice of
@@ -149,7 +149,7 @@ showsInstantBackFace :: ObjectId.ObjectId -> GameState.GameState -> Bool
 showsInstantBackFace oid gs = Maybe.fromMaybe False $ do
   shown <- Game.lookupObject oid gs >>= Object.face
   back <- Game.cardOf oid gs >>= Card.backFace
-  pure (Face.name back == shown && any (\x -> Set.member x (TypeLine.types (Face.typeLine back))) [CardType.Instant, CardType.Sorcery])
+  pure (Face.name back == shown && Foldable.any (\x -> Set.member x (TypeLine.types (Face.typeLine back))) [CardType.Instant, CardType.Sorcery])
 
 -- CR 310.9a: "as a battle enters the battlefield, its controller chooses a player
 -- to be its protector." Run for every entering object, and a no-op for all but a
@@ -316,7 +316,7 @@ contestedKept oids = do
         chooser <- Game.ruleChooser gs =<< Foldable.asum [Projection.controllerOf oid gs, Just (Object.owner obj)]
         pure (List.elemIndex chooser (Game.apnapOrder gs), (chooser, source, oid))
       asked = fmap snd (List.sortOn fst (Maybe.mapMaybe contest (ListUtils.nubOrd oids)))
-  Monad.forM_ asked $ \(chooser, source, oid) -> do
+  Foldable.for_ asked $ \(chooser, source, oid) -> do
     now <- State.get
     answer <- Game.choose (Prompt.ChooseRedirect (Decide.deciderFor chooser now) chooser source oid)
     let record = if answer == OptionalDecision.Declines then Map.insert oid Nothing else Map.delete oid
@@ -337,7 +337,7 @@ findDeclinedMadness old new gs =
               | Set.member slot declared = binding
               | otherwise = Binding.renameObject old new binding
          in Map.adjust (\obj -> obj {Object.bindings = Map.mapWithKey rename (Object.bindings obj)}) oid
-   in gs {GameState.objects = foldr follow (GameState.objects gs) (Game.allStacks gs)}
+   in gs {GameState.objects = Foldable.foldr follow (GameState.objects gs) (Game.allStacks gs)}
 
 -- CR 614.1c: queue an as-enters rewrite's work for Resolve.runEntryEffects,
 -- which can run effects and put a creature into combat where this module

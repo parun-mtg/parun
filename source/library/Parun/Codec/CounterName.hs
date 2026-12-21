@@ -2,6 +2,7 @@
 
 module Parun.Codec.CounterName where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
@@ -169,7 +170,7 @@ familyOf kind = case kind of
 powerToughnessSpelling :: Text.Text -> Bool
 powerToughnessSpelling text =
   let signed part = case Text.uncons part of
-        Just (sign, digits) -> elem sign "+-" && not (Text.null digits) && Text.all (\x -> elem x "0123456789") digits
+        Just (sign, digits) -> Foldable.elem sign ("+-" :: String) && not (Text.null digits) && Text.all (\x -> Foldable.elem x ("0123456789" :: String)) digits
         Nothing -> False
    in case Text.Extra.splitOn (pure '/') text of
         [power, toughness] -> signed power && signed toughness

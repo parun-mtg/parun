@@ -289,7 +289,7 @@ keyedAnonymous tagOf arms =
             case Map.lookup t byTag of
               Nothing -> Left . Text.pack $ "unknown tag: " <> Text.unpack t
               Just arm -> decodeValue arm mv,
-          Codec.schema = fmap (Schema.oneOf . concat) (traverse keyedSchema arms)
+          Codec.schema = fmap (Schema.oneOf . Foldable.concat) (traverse keyedSchema arms)
         }
 
 keyedSchema :: Arm a -> Define.SchemaM [Schema.Schema]

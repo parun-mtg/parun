@@ -161,7 +161,7 @@ spec s registry = Spec.describe s "Record" $ do
     let (_, timeline) = recorded bots matchup
     (_, stop) <- Scenario.replay registry Scenario.unkept (Just 0) (saved matchup timeline)
     case stop of
-      Right reached -> Spec.assertEqWith s "each library's size" (fmap length (GameState.library (Stop.state reached))) (Map.fromList [(S.alice, 7), (S.bob, 7)])
+      Right reached -> Spec.assertEqWith s "each library's size" (fmap Foldable.length (GameState.library (Stop.state reached))) (Map.fromList [(S.alice, 7), (S.bob, 7)])
       Left failure -> Spec.assertFailure s (Text.unpack (Scenario.render failure))
 
   -- The web client's replay (Parun.Browser.Replay) resumes each run from
@@ -177,7 +177,7 @@ spec s registry = Spec.describe s "Record" $ do
         visit (before, stops) at = do
           (kept, stop) <- Scenario.replay registry before (Just at) scenario
           pure (kept, stops <> [stop])
-    (held, resumed) <- Monad.foldM visit (Scenario.keeping, []) positions
+    (held, resumed) <- Foldable.foldlM visit (Scenario.keeping, []) positions
     fresh <- traverse (\at -> snd <$> Scenario.replay registry Scenario.unkept (Just at) scenario) positions
     Spec.assertEqWith s "each position, resumed and fresh" (reached resumed) (reached fresh)
     -- A run that resumed never reads the timeline past the step it resumed at.
@@ -197,7 +197,7 @@ spec s registry = Spec.describe s "Record" $ do
     (held, _) <- Scenario.replay registry Scenario.keeping (Just half) scenario
     -- With no step start kept and no timeline to read, every later position
     -- is reached only by going on from the pause.
-    Monad.forM_ [half + 1, half + 2, half + 5, div (half + count) 2, count, count + 1] $ \at -> do
+    Foldable.for_ [half + 1, half + 2, half + 5, div (half + count) 2, count, count + 1] $ \at -> do
       (_, went) <- Scenario.replay registry held {Scenario.keptSteps = Map.empty} (Just at) scenario {Scenario.Type.timeline = Seq.empty}
       expected <- fresh at
       Spec.assertEqWith s ("position " <> show at <> ", gone on from the pause and fresh") (reached went) expected
@@ -206,7 +206,7 @@ spec s registry = Spec.describe s "Record" $ do
         visit (before, stops) at = do
           (kept, stop) <- Scenario.replay registry before (Just at) scenario
           pure (kept, stops <> [reached stop])
-    (_, stepped) <- Monad.foldM visit (held, []) positions
+    (_, stepped) <- Foldable.foldlM visit (held, []) positions
     expected <- traverse fresh positions
     Spec.assertEqWith s "each position, stepped and fresh" stepped expected
 
@@ -228,7 +228,7 @@ spec s registry = Spec.describe s "Record" $ do
     -- With no step start or recent pause kept and no timeline to read, every
     -- position is reached only by going on from a mark.
     let marksOnly = held {Scenario.keptSteps = Map.empty, Scenario.keptPauses = []}
-    Monad.forM_ [1, div half 2, half - 1, half + 1, div (half + count) 2, count - 1] $ \at -> do
+    Foldable.for_ [1, div half 2, half - 1, half + 1, div (half + count) 2, count - 1] $ \at -> do
       (_, went) <- Scenario.replay registry marksOnly (Just at) scenario {Scenario.Type.timeline = Seq.empty}
       expected <- fresh at
       Spec.assertEqWith s ("position " <> show at <> ", gone on from a mark and fresh") (reached went) expected
@@ -240,10 +240,10 @@ spec s registry = Spec.describe s "Record" $ do
         visit (before, views) at = do
           (kept, stop) <- Scenario.replay registry before (Just at) scenario
           pure (kept, views <> either (const []) (\reached -> [PlayerView.viewFor S.alice (Stop.state reached)]) stop)
-    (_, views) <- Monad.foldM visit (Scenario.keeping, []) (Replay.turnStarts (Foldable.toList timeline) <> [Natural.length timeline])
+    (_, views) <- Foldable.foldlM visit (Scenario.keeping, []) (Replay.turnStarts (Foldable.toList timeline) <> [Natural.length timeline])
     let whole = Replay.logOf Wording.unnamed views
     Spec.assertEqWith s "the log" (snd (Foldable.foldl' (\logged v -> Replay.readOn Wording.unnamed logged [v]) Replay.unread views)) whole
-    Spec.assertBool s (Seq.length whole > length views) "more entries than turns"
+    Spec.assertBool s (Seq.length whole > Foldable.length views) "more entries than turns"
 
   Spec.it s "CR 404.3: a seat arranging its graveyard is asked again on replay" $ do
     matchup <- scours s registry
@@ -257,7 +257,7 @@ spec s registry = Spec.describe s "Record" $ do
     matchup <- stifles s registry
     -- Seed 5's game has a Stifle cast at a trigger on turn 9.
     let (_, (timeline, _)) = watched (Just 9) 5 GameSettings.plain bots Map.empty matchup
-    Spec.assertBool s (any targetsStack timeline) "a seat targeted the stack"
+    Spec.assertBool s (Foldable.any targetsStack timeline) "a seat targeted the stack"
     replaysClean s registry (saved matchup timeline)
 
   -- CR 702.139a: Yorion, Sky Nomad's condition reads the game's format, which
@@ -324,8 +324,8 @@ targetsStack :: Timed.Timed -> Bool
 targetsStack timed =
   let onStack reply = case reply of
         Reply.Text text -> Text.isPrefixOf (Text.pack "stack ") text
-        Reply.Array replies -> any onStack replies
-        Reply.Object fields -> any (onStack . snd) fields
+        Reply.Array replies -> Foldable.any onStack replies
+        Reply.Object fields -> Foldable.any (onStack . snd) fields
         _ -> False
    in case Timed.entry timed of
         Entry.Do (Move.Answer answer) -> Answer.prompt answer == Text.pack "ChooseTargets" && onStack (Answer.with answer)

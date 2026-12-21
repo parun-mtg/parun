@@ -4,7 +4,7 @@ module Parun.Engine.Action where
 
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import Data.Sequence (ViewL ((:<)))
@@ -126,7 +126,7 @@ landPlays offBoard effects pid gs =
               -- CR 101.2's prohibitions and the timing asked of each copy
               -- (Cast.playAsCopyCandidates). Where the card is playable as
               -- itself as well, Cast.playLand asks the printed "may" instead.
-              asCopy = Monad.guard (null native && not (null (Cast.playAsCopyCandidates effects pid oid gs))) *> [(oid, Nothing, True)]
+              asCopy = Monad.guard (Foldable.null native && not (Foldable.null (Cast.playAsCopyCandidates effects pid oid gs))) *> [(oid, Nothing, True)]
            in native <> asCopy
         _ -> []
       -- CR 305.1's own zone, which needs no permission.
@@ -144,13 +144,13 @@ landPlays offBoard effects pid gs =
       -- what makes "from the top of your library" mean one card here as well:
       -- Future Sight states the play half and the cast half in one sentence, so
       -- the two sides share the narrowing rather than each keeping their own.
-      fromGranted = ListUtils.nubOrd (concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.playLandPiles effects pid gs))
+      fromGranted = ListUtils.nubOrd (Foldable.concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.playLandPiles effects pid gs))
       -- CR 305.1 / 601.3: a Play-verb permission (Serra Paragon) narrows by
       -- card and has a budget, so each land in the piles it opens is asked
       -- whether a use is left for it, and CR 712.9's chosen face is what is
       -- asked: Muldrotha's land row admits Zof Consumption as Zof Bloodbog.
-      permitted oid mName = not (null (PlayerEffect.landPermissionsFrom pid (Game.castOrigin (Game.zoneOf oid gs)) oid (Cast.asPlayed oid mName gs)))
-      fromPermitted = concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.playPermissionPiles effects pid gs)
+      permitted oid mName = not (Foldable.null (PlayerEffect.landPermissionsFrom pid (Game.castOrigin (Game.zoneOf oid gs)) oid (Cast.asPlayed oid mName gs)))
+      fromPermitted = Foldable.concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.playPermissionPiles effects pid gs)
       -- Per card instead, because CR 716.3d's permission is state on ONE
       -- incarnation naming ONE player: an exiled one, or a graveyard one
       -- GrantPlayFromExile's zone wrote it on (Ark of Hunger's "Mill a card.
@@ -174,7 +174,7 @@ landPlays offBoard effects pid gs =
       -- CR 400.11: the cards outside the game Event.offerOutside stood in
       -- for, which only a Play-verb permission opens.
       fromOutside = Game.standInsOf pid gs
-   in concatMap playable (ListUtils.nubOrd (fromHand <> fromGranted <> fromPermitted <> fromPermission <> fromMayhem <> fromGraveyard <> fromOutside))
+   in Foldable.concatMap playable (ListUtils.nubOrd (fromHand <> fromGranted <> fromPermitted <> fromPermission <> fromMayhem <> fromGraveyard <> fromOutside))
 
 -- The cards in this player's hand whose text grants CR 116.2e's special
 -- action: Circling Vultures' "you may discard this card any time you could cast
@@ -190,7 +190,7 @@ landPlays offBoard effects pid gs =
 -- card data grants the operation, never which card it is.
 discardableCards :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 discardableCards pid gs =
-  let grantsIt oid = Maybe.isJust (Game.cardOfHandMember oid gs) && List.elem SpecialAction.DiscardThisAnyTime (Projection.specialActionsOf oid gs)
+  let grantsIt oid = Maybe.isJust (Game.cardOfHandMember oid gs) && Foldable.elem SpecialAction.DiscardThisAnyTime (Projection.specialActionsOf oid gs)
    in filter grantsIt (Game.zoneMembers Zone.Hand pid gs)
 
 -- CR 307.5: the objects granting this player a sorcery-timed special action
@@ -209,7 +209,7 @@ discardableCards pid gs =
 -- anything (Talon Gates with no nonland card in hand); the CR is silent.
 sorcerySpeedGrants :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 sorcerySpeedGrants pid gs =
-  let grantsIt oid = any (\controller -> List.elem pid (Plane.planarYous oid controller gs)) (Planechase.controllerOfFaceUp oid gs) && any isSorcerySpeed (Projection.specialActionsOf oid gs)
+  let grantsIt oid = Foldable.any (\controller -> Foldable.elem pid (Plane.planarYous oid controller gs)) (Planechase.controllerOfFaceUp oid gs) && Foldable.any isSorcerySpeed (Projection.specialActionsOf oid gs)
       isSorcerySpeed action = case action of
         SpecialAction.PerformAsASorcery _ -> True
         _ -> False
@@ -373,7 +373,7 @@ legalMenuGiven snapshot pid gs =
       -- action; like one it uses no stack and the player keeps priority.
       shownDieRerolls =
         ListUtils.nubOrd
-          (fmap (\(stated, _, die, _) -> Action.RerollShownDie stated die) (filter (\(stated, offer, _, _) -> (Projection.controllerOf stated gs == Just pid) && Dice.withinLimit gs pid (Just stated) offer && all (\cost -> Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid stated cost gs) (ModifiedRoll.cost offer)) (Dice.shownDieRerolls gs)))
+          (fmap (\(stated, _, die, _) -> Action.RerollShownDie stated die) (filter (\(stated, offer, _, _) -> (Projection.controllerOf stated gs == Just pid) && Dice.withinLimit gs pid (Just stated) offer && Foldable.all (\cost -> Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid stated cost gs) (ModifiedRoll.cost offer)) (Dice.shownDieRerolls gs)))
       -- CR 116.2j / 702.106c: any time they have priority, CR 116.2b's window.
       conspiracies = fmap Action.TurnConspiracyFaceUp (Conspiracy.turnable pid gs)
       -- CR 702.29a: a HAND is a source of activations too, not just the
@@ -454,7 +454,7 @@ legalMenuGiven snapshot pid gs =
       activations =
         let forObject oid =
               fmap (Action.Activate oid) (filter (\ab -> Activatable.activatableGiven pools supplySources pid oid ab gs) (Activatable.abilitiesForGiven pcs (Snapshot.offBoard snapshot) oid gs))
-         in concatMap forObject (Activatable.activationSourcesGiven grants pcs pid gs)
+         in Foldable.concatMap forObject (Activatable.activationSourcesGiven grants pcs pid gs)
       -- CR 605.3a's first window -- "a player may activate an activated mana
       -- ability whenever they have priority" -- which the activation list above
       -- cannot serve: Activatable.activatableGiven refuses a mana ability outright,
@@ -487,7 +487,7 @@ legalMenuGiven snapshot pid gs =
       groups = [lands, spells, turnUps, unlocks, discards, ignores, endings, laterPayments, sorcerySpeedActions, lifeForMana, plots, foretells, suspends, companions, planarRolls, conspiracies, shownDieRerolls, activations, manaAbilityActivations]
       -- The same groups, cheapest first: only their emptiness is read.
       probed = lands : manaAbilityActivations : groups
-   in (Action.Pass : concat groups, not (all null probed))
+   in (Action.Pass : Foldable.concat groups, not (Foldable.all Foldable.null probed))
 
 -- | The actions of `offered` passing priority may give up: legal now, with
 -- the stack empty, and not in the next step of this turn that grants
@@ -507,7 +507,7 @@ lapsing pid gs offered =
    in case Seq.viewl later of
         next :< rest
           | Turn.grantsPriority (TurnRegisters.phase registers),
-            null (TurnRegisters.stack registers) ->
+            Foldable.null (TurnRegisters.stack registers) ->
               let there = Set.fromList (legalActions pid gs {GameState.turn = registers {TurnRegisters.phase = next, TurnRegisters.remaining = rest}})
                in Set.fromList (filter (\x -> Set.notMember x there) offered)
         _ -> Set.empty

@@ -3,6 +3,7 @@
 module Parun.Play.FitSpec where
 
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
@@ -34,12 +35,12 @@ spec s =
           Spec.it s "finds the maximum-likelihood coefficient: a feature of 1 winning three games in four is worth log 3" $ do
             let samples :: [Fit.Sample]
                 samples = replicate 3 (1, True, [1]) <> [(1, False, [1])] <> replicate 3 (1, False, [-1]) <> [(1, True, [-1])]
-            Spec.assertBool s (all (\beta -> abs (beta - log 3) < 1e-4) (Fit.newton 0 samples)) (show (Fit.newton 0 samples))
+            Spec.assertBool s (Foldable.all (\beta -> abs (beta - log 3) < 1e-4) (Fit.newton 0 samples)) (show (Fit.newton 0 samples))
 
           Spec.it s "counts a sample as often as its weight" $ do
             let samples :: [Fit.Sample]
                 samples = [(3, True, [1]), (1, False, [1]), (3, False, [-1]), (1, True, [-1])]
-            Spec.assertBool s (all (\beta -> abs (beta - log 3) < 1e-4) (Fit.newton 0 samples)) (show (Fit.newton 0 samples))
+            Spec.assertBool s (Foldable.all (\beta -> abs (beta - log 3) < 1e-4) (Fit.newton 0 samples)) (show (Fit.newton 0 samples))
 
           Spec.it s "holds the coefficients to Weights.neutral's shape, every one alike, under a large ridge" $ do
             -- The first feature wins three games in four, the second one in two.
@@ -77,7 +78,7 @@ spec s =
                   let (mine, ahead) = if even k then (Features.MkFeatures 20 5 0 0 1 1, if mod k 10 == 0 then two else one) else (Features.MkFeatures 20 2 0 0 1 4, if mod k 10 == 1 then one else two)
                       position = Position.MkPosition {Position.turn = 1, Position.features = Map.fromList [(one, mine), (two, Features.MkFeatures 20 2 0 0 1 1)]}
                    in fmap (const (Text.pack ("game" <> show k), ahead, position)) [1 .. 3 :: Integer]
-            case Fit.fit (concatMap game [1 .. 40 :: Integer]) of
+            case Fit.fit (Foldable.concatMap game [1 .. 40 :: Integer]) of
               Left problem -> Spec.assertFailure s (Text.unpack problem)
               Right fitted -> do
                 Spec.assertLtWith s "log loss" (Fit.fittedLoss fitted) (Fit.neutralLoss fitted)
@@ -88,7 +89,7 @@ spec s =
             let game k =
                   let position = Position.MkPosition {Position.turn = 1, Position.features = Map.fromList [(one, Features.MkFeatures 20 2 0 0 1 1), (two, Features.MkFeatures 15 2 0 0 1 1)]}
                    in [(Text.pack ("game" <> show k), if mod k 5 == 0 then two else one, position)]
-            case Fit.fit (concatMap game [1 .. 40 :: Integer]) of
+            case Fit.fit (Foldable.concatMap game [1 .. 40 :: Integer]) of
               Left problem -> Spec.assertFailure s (Text.unpack problem)
               Right fitted -> Spec.assertLtWith s "log loss" (Fit.neutralLoss fitted) (Fit.standingLoss fitted)
 

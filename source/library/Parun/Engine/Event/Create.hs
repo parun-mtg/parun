@@ -14,6 +14,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.EntryRestriction as EntryRestriction
@@ -112,18 +113,18 @@ import qualified Parun.Types.Zone as Zone
 conjureOntoBattlefield :: Settle.Settle -> PlayerId.PlayerId -> Card.Type.Card -> Maybe PC.ProjectedCharacteristics -> Natural.Type.Natural -> TapState.TapState -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 conjureOntoBattlefield settle controller card copied count tapped = do
   gs <- State.get
-  if List.notElem controller (Game.stillPlaying gs)
+  if Foldable.notElem controller (Game.stillPlaying gs)
     then pure Seq.empty
     else do
       printingId <- State.state (Game.intern (Printing.ofCard card))
       ids <- Monad.replicateM (Natural.toIntSaturating count) (State.state (Mint.mintCard controller (Just controller) printingId Zone.Battlefield LibraryPosition.defaultValue tapped))
-      Monad.forM_ copied (\snapshot -> Monad.mapM_ (\x -> Mint.markDuplicate x snapshot) ids)
+      Foldable.for_ copied (\snapshot -> Foldable.traverse_ (\x -> Mint.markDuplicate x snapshot) ids)
       let siblingsOf oid = Set.delete oid (Set.fromList ids)
       refusals <- traverse (\oid -> (,) oid <$> Core.runEntry settle (Just Zone.Battlefield) Nothing (siblingsOf oid) oid) ids
       let entered = do
             (oid, Nothing) <- refusals
             pure oid
-      Monad.mapM_
+      Foldable.traverse_
         Mint.unmake
         ( do
             (oid, Just refusal) <- refusals
@@ -244,7 +245,7 @@ resolveTokens pid lots = do
 createTokens :: Settle.Settle -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Card.Type.Card, Maybe TokenCopy.TokenCopy) -> Maybe (ShownDie.ShownDie Natural.Type.Natural) -> Natural.Type.Natural -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe [Recipient.Recipient] -> Set.Set Designation.Designation -> Game.Type.Game [ObjectId.ObjectId]
 createTokens settle controller shapes die n tapped entering attached marks = do
   gs <- State.get
-  if List.notElem controller (Game.stillPlaying gs)
+  if Foldable.notElem controller (Game.stillPlaying gs)
     then pure []
     else do
       let originals = fmap (\(card, copy) -> TokenLot.MkTokenLot {TokenLot.card = card, TokenLot.copy = copy, TokenLot.count = n, TokenLot.byEffect = not (Scratch.payingOnResolution (GameState.scratch gs)), TokenLot.die = die}) shapes
@@ -299,10 +300,10 @@ createTokens settle controller shapes die n tapped entering attached marks = do
       unjudged <- State.get
       creatable <- flip Monad.filterM (NonEmpty.toList originals) $ \original -> do
         judged <- mintLot controller original
-        refused <- State.gets (\g -> not (null (barredIn g judged)))
+        refused <- State.gets (\g -> not (Foldable.null (barredIn g judged)))
         State.put unjudged
         pure (not refused)
-      resolved <- if null creatable then pure Nothing else resolveTokens controller (Seq.fromList creatable)
+      resolved <- if Foldable.null creatable then pure Nothing else resolveTokens controller (Seq.fromList creatable)
       made <- case resolved of
         Nothing -> pure []
         Just (owner, lots) -> do
@@ -314,8 +315,8 @@ createTokens settle controller shapes die n tapped entering attached marks = do
           -- (Queen Allenal of Ruadach) put another shape into the event. Every
           -- lot is minted here, in the one batch, before any token runs its
           -- entry loop.
-          byLot <- Monad.forM (Foldable.toList lots) (mintLot owner)
-          let ids = concat byLot
+          byLot <- Traversable.for (Foldable.toList lots) (mintLot owner)
+          let ids = Foldable.concat byLot
           -- CR 111.5 again, PER TOKEN: an appended token is its own token, so one
           -- that can't enter is not created while the rest of the event is
           -- (CR 614.17d reads the permanent as it would exist). The original lot
@@ -323,8 +324,8 @@ createTokens settle controller shapes die n tapped entering attached marks = do
           -- is an appended one -- data/scenarios/entry-restriction's Chatterfang scenario,
           -- whose Squirrel is a Forest land beside a Treasure that is not.
           barred <- State.gets (\x -> barredIn x ids)
-          Monad.mapM_ Mint.unmake barred
-          let kept = filter (\x -> notElem x barred) ids
+          Foldable.traverse_ Mint.unmake barred
+          let kept = filter (\x -> Foldable.notElem x barred) ids
           minted <- State.get
 
           -- CR 303.4i, and CR 303.4g's last sentence with it: what the effect named
@@ -354,7 +355,7 @@ createTokens settle controller shapes die n tapped entering attached marks = do
           -- legality reading comes first and the creator picks among what is left,
           -- through Attach.chooseHost (elided at one, filtered rather than trusted).
           -- Asked here for the reason above: legality needs the token to exist.
-          hosts <- Monad.forM kept $ \tok -> case attached of
+          hosts <- Traversable.for kept $ \tok -> case attached of
             Nothing -> pure (tok, Nothing)
             Just named -> do
               let legalHosts = Maybe.mapMaybe (\destination -> Attach.attachmentFor tok destination minted) named
@@ -363,11 +364,11 @@ createTokens settle controller shapes die n tapped entering attached marks = do
                 ( tok,
                   case legalHosts of
                     [only] -> Just only
-                    _ -> picked >>= \oid -> List.find ((== Just oid) . Recipient.objectOf) legalHosts
+                    _ -> picked >>= \oid -> Foldable.find ((== Just oid) . Recipient.objectOf) legalHosts
                 )
           let hostFor tok = Monad.join (List.lookup tok hosts)
               unhostable tok = Maybe.isNothing (hostFor tok) && Set.member Subtype.Aura (Projection.subtypesOf tok minted)
-          if Maybe.isJust attached && any unhostable kept
+          if Maybe.isJust attached && Foldable.any unhostable kept
             then do
               State.put unminted
               pure []
@@ -378,8 +379,8 @@ createTokens settle controller shapes die n tapped entering attached marks = do
               -- host. settleMinted records that it became attached. The move funnel's
               -- own door (changeZoneEntering's entrySeed) writes the same field the same
               -- way, one incarnation earlier.
-              Monad.forM_ kept $ \tok ->
-                Monad.forM_ (hostFor tok) $ \host ->
+              Foldable.for_ kept $ \tok ->
+                Foldable.for_ (hostFor tok) $ \host ->
                   State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.attachedTo = Just host}) tok (GameState.objects g)})
               -- CR 122.6a: the counters the EFFECT says these tokens enter with, gathered
               -- into the pending map -- so CR 614.16 applies inside each token's own entry
@@ -396,8 +397,8 @@ createTokens settle controller shapes die n tapped entering attached marks = do
               -- counters whenever they were written. What CR 614.12 does rest on is
               -- `Mint.placeObject` having materialized every token first, which is what
               -- enterLots' `siblingsOf` then hands each entry loop.
-              Monad.mapM_ (\x -> Counters.placeRiderCounters x entering) kept
-              let keptLots = filter (not . null) (fmap (filter (\x -> elem x kept)) byLot)
+              Foldable.traverse_ (\x -> Counters.placeRiderCounters x entering) kept
+              let keptLots = filter (not . Foldable.null) (fmap (filter (\x -> Foldable.elem x kept)) byLot)
               -- Inside enteringAtOnce the lots wait for the action's other
               -- creations, and enter with them as it ends.
               deferring <- State.gets (Scratch.deferredLots . GameState.scratch)
@@ -425,7 +426,7 @@ createTokens settle controller shapes die n tapped entering attached marks = do
 -- indistinguishable (CR 616.1g's Voice of All example).
 enterLots :: Settle.Settle -> Timestamp.Timestamp -> [[ObjectId.ObjectId]] -> Game.Type.Game [ObjectId.ObjectId]
 enterLots settle start lots = do
-  let kept = concat lots
+  let kept = Foldable.concat lots
       siblingsOf oid = Set.delete oid (Set.fromList kept)
       firsts = do
         lot@(first : _) <- lots
@@ -440,9 +441,9 @@ enterLots settle start lots = do
   let enterLot :: [ObjectId.ObjectId] -> Game.Type.Game [(ObjectId.ObjectId, Maybe EntryRefusal.EntryRefusal)]
       enterLot = traverse (\oid -> (,) oid <$> Core.runEntry settle (Just Zone.Battlefield) Nothing (siblingsOf oid) oid)
       inOrder = Maybe.mapMaybe (\x -> List.lookup x firsts) orderedFirsts
-  refusals <- concat <$> traverse (\(i, lot) -> enterLot lot <* Monad.when (i < length inOrder) (Settle.entryEffects settle (== EntryRun.AsEnters))) (zip [1 :: Int ..] inOrder)
+  refusals <- Foldable.concat <$> traverse (\(i, lot) -> enterLot lot <* Monad.when (i < Foldable.length inOrder) (Settle.entryEffects settle (== EntryRun.AsEnters))) (zip [1 :: Int ..] inOrder)
   let entered = filter (\oid -> Just Nothing == List.lookup oid refusals) kept
-  Monad.mapM_
+  Foldable.traverse_
     Mint.unmake
     ( do
         (oid, Just refusal) <- refusals
@@ -471,9 +472,9 @@ enteringAtOnce settle afterEntry body = do
       result <- body
       lots <- State.gets (Maybe.fromMaybe Seq.empty . Scratch.deferredLots . GameState.scratch)
       State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.deferredLots = Nothing}})
-      let minted = concatMap DeferredLot.tokens lots
+      let minted = Foldable.concatMap DeferredLot.tokens lots
       entered <- enterLots settle (Bookkeeping.nextTimestamp (GameState.bookkeeping before)) (fmap DeferredLot.tokens (Foldable.toList lots))
-      Monad.forM_ lots (\lot -> afterEntry lot (filter (\x -> elem x entered) (DeferredLot.tokens lot)))
+      Foldable.for_ lots (\lot -> afterEntry lot (filter (\x -> Foldable.elem x entered) (DeferredLot.tokens lot)))
       pure (result, Set.difference (Set.fromList minted) (Set.fromList entered))
 
 -- The tail createTokens and conjureOntoBattlefield share, run after every entry
@@ -489,8 +490,8 @@ settleMinted start ids = do
   -- CR 603.2e: a token created attached became attached, as a cast Aura does
   -- (Bramble Elemental under a Role token). The card-trigger scenario named
   -- for CR 603.2e proves it.
-  Monad.mapM_ Core.arrivedAttached ids
+  Foldable.traverse_ Core.arrivedAttached ids
   deferred <- State.gets (Scratch.enteringTogether . GameState.scratch)
   case deferred of
     Just batch -> State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringTogether = Just batch {EnteringTogether.minted = EnteringTogether.minted batch <> Seq.fromList ids}}})
-    Nothing -> Monad.mapM_ (Record.recordMintedArrival Zone.Battlefield) ids
+    Nothing -> Foldable.traverse_ (Record.recordMintedArrival Zone.Battlefield) ids

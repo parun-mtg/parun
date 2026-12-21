@@ -12,6 +12,7 @@ module Parun.Engine.Conspiracy where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -85,7 +86,7 @@ hideAgenda pid oid = do
           ask chosen _ = do
             name <- Game.choose (Prompt.ChooseCardName decider pid oid (Filter.And (fmap (Filter.Not . Filter.HasName) (Set.toList chosen))) Seq.empty) >>= Game.lookUpChosenName
             pure (Set.insert name chosen)
-      names <- Monad.foldM ask Set.empty [1 .. count]
+      names <- Foldable.foldlM ask Set.empty [1 .. count]
       State.modify' $ \g -> Game.recordChoice Chosen.Names (Game.acquisitionOf oid g) (const (Just (Map.singleton pid names))) oid g
 
 -- | How many names a face's agenda chooses: one for hidden agenda (CR
@@ -111,4 +112,4 @@ turnable pid gs = filter (\x -> isFaceDownConspiracy x gs) (Game.zoneMembers Zon
 turnFaceUp :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 turnFaceUp pid oid = do
   gs <- State.get
-  Monad.when (elem oid (turnable pid gs)) (State.modify' (Game.turnFacing Facing.FaceUp oid))
+  Monad.when (Foldable.elem oid (turnable pid gs)) (State.modify' (Game.turnFacing Facing.FaceUp oid))

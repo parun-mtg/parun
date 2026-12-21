@@ -34,6 +34,7 @@
 -- same board answers the combat clauses too.
 module Parun.DetainSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -175,7 +176,7 @@ activateSpec s registry = Spec.describe s "Activate" $ do
   Spec.it s "CR 701.35a/602.2 a detained creature's non-mana ability is not offered, and its twin's is" $ do
     (victim, control, resolved) <- arresterBoard s registry "Prodigal Sorcerer"
     let offered = activatableIds (Action.legalActions S.bob resolved)
-    Spec.assertBool s (notElem victim offered) "the detained Prodigal Sorcerer's ability is withheld"
+    Spec.assertBool s (Foldable.notElem victim offered) "the detained Prodigal Sorcerer's ability is withheld"
     Spec.assertEqWith s "and its twin's is the one offer left" offered [control]
   -- CR 605.3b keeps a mana ability off Activatable.activatableGiven entirely, so
   -- this half is a different gate answering the same rule, and needs its own
@@ -183,7 +184,7 @@ activateSpec s registry = Spec.describe s "Activate" $ do
   Spec.it s "CR 701.35a/605.3a a detained creature's MANA ability is not offered either" $ do
     (victim, control, resolved) <- arresterBoard s registry "Llanowar Elves"
     let offered = activatableIds (Action.legalActions S.bob resolved)
-    Spec.assertBool s (notElem victim offered) "the detained Llanowar Elves is not a mana source"
+    Spec.assertBool s (Foldable.notElem victim offered) "the detained Llanowar Elves is not a mana source"
     Spec.assertEqWith s "and its twin is the one offer left" offered [control]
   Spec.it s "with nothing detained both twins' abilities are offered" $ do
     (victim, control, sorcerers) <- undetainedBoard s registry "Prodigal Sorcerer"

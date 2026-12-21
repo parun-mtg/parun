@@ -10,7 +10,6 @@ module Parun.Engine.Event.Match where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -229,7 +228,7 @@ declarationsOf bearer gs =
   let declaredIt event = case event of
         GameEvent.AttackerDeclared (AttackerDeclared.MkAttackerDeclared oid _ _ _ _ _) -> oid == bearer
         _ -> False
-   in length (Seq.filter (declaredIt . LoggedEvent.event) (Turn.eventsThisTurn gs))
+   in Foldable.length (Seq.filter (declaredIt . LoggedEvent.event) (Turn.eventsThisTurn gs))
 
 -- CR 508.3: whether `event` fires a Parun.Types.AttackTrigger. Each arity
 -- matches its own event, the declaration's three appended by
@@ -301,7 +300,7 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
     let relation = DeclarationTrigger.player t
         leads =
           not (Event.Binding.teamDeclaration context relation)
-            || List.find
+            || Foldable.find
               (Filter.relationHolds context relation you)
               ( do
                   GameEvent.AttackersDeclared p <- fmap LoggedEvent.event groupEvents
@@ -329,7 +328,7 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
                       reachesFloor
                         count
                         (fmap stampedPower (filter (Event.Binding.admitsAttacker board gs bearer you (AttackCount.filter count) . AttackerDeclared.attacker) declared))
-               in length (filter qualifies (declarationsBy attacker gs)) <= 1
+               in Foldable.length (filter qualifies (declarationsBy attacker gs)) <= 1
           -- As the Attacker arm's: asked of the game the event left, never re-checked
           -- (CR 603.4). data/scenarios's
           -- the-chief-warg-triggers-though-the-big-attacker-dies-before-the-trigger-is-put
@@ -349,7 +348,7 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
 reachesFloor :: AttackCount.AttackCount -> [Integer] -> Bool
 reachesFloor count powers = case AttackCount.measure count of
   AttackMeasure.Creatures -> Natural.length powers >= AttackCount.floor count
-  AttackMeasure.TotalPower -> sum powers >= toInteger (AttackCount.floor count)
+  AttackMeasure.TotalPower -> Foldable.sum powers >= toInteger (AttackCount.floor count)
 
 -- The power AttackerDeclared stamped on this creature as it attacked (Desert
 -- Were-Worm's ruling), the latest declaration's when it attacked in several
@@ -404,7 +403,7 @@ attackerTargetHolds context gs bearer you target d = case target of
       let lifeOf pid = fmap Player.life (Map.lookup pid (GameState.players gs))
        in case lifeOf attacked of
             Nothing -> False
-            Just theirs -> all (maybe True (<= theirs) . lifeOf) (Game.stillPlaying gs)
+            Just theirs -> Foldable.all (maybe True (<= theirs) . lifeOf) (Game.stillPlaying gs)
     _ -> False
 
 -- CR 506.5 / 506.6 / 702.149a: whether the rest of the declaration is what the
@@ -416,13 +415,13 @@ attackCompanyHolds context board gs attacker company d = case company of
   AttackCompany.Alone AloneAmong.EveryAttacker -> AttackerDeclared.count d == 1
   -- CR 506.6: a player, and no other creature declared attacking that player.
   AttackCompany.Alone AloneAmong.AttackersOfItsPlayer -> case AttackerDeclared.target d of
-    AttackTarget.OfPlayer attacked -> notElem (AttackTarget.OfPlayer attacked) (Map.elems (Map.delete attacker (declaredTargets gs)))
+    AttackTarget.OfPlayer attacked -> Foldable.notElem (AttackTarget.OfPlayer attacked) (Map.elems (Map.delete attacker (declaredTargets gs)))
     _ -> False
   -- Each companion is read off the declaration's board sample (admittedAt, CR
   -- 603.10), so one CR 704.5g has destroyed since still has its power.
   AttackCompany.WithAnother f ->
     let admits other = other /= attacker && Event.Binding.admittedAt context board gs other f
-     in any admits (Map.keys (declaredTargets gs))
+     in Foldable.any admits (Map.keys (declaredTargets gs))
 
 -- CR 506.5 / 506.6 / 702.149a: this combat's declaration, each creature declared
 -- as an attacker with the target CR 508.1b announced for it. Not
@@ -546,7 +545,7 @@ crewingsOf bearer gs =
   let crewedIt event = case event of
         GameEvent.BecameCrewed ev -> Crewing.vehicle ev == bearer
         _ -> False
-   in length (Seq.filter (crewedIt . LoggedEvent.event) (Turn.eventsThisTurn gs))
+   in Foldable.length (Seq.filter (crewedIt . LoggedEvent.event) (Turn.eventsThisTurn gs))
 
 -- Clarion Spirit's "your SECOND spell each turn": which of the turn's matching
 -- casts this one is, counting from one.
@@ -725,7 +724,7 @@ firstThisTurn admits groupEvents event gs =
   case Foldable.find (admits . LoggedEvent.event) (Turn.eventsThisTurn gs) of
     Nothing -> True
     Just first
-      | any ((== event) . LoggedEvent.event) groupEvents -> any ((== LoggedEvent.group first) . LoggedEvent.group) groupEvents
+      | Foldable.any ((== event) . LoggedEvent.event) groupEvents -> Foldable.any ((== LoggedEvent.group first) . LoggedEvent.group) groupEvents
       | otherwise -> LoggedEvent.event first == event
 
 -- CR 601.2c: whether the condition's road, relation, keyword and filter admit
@@ -740,9 +739,9 @@ targetingAdmitted :: Filter.Context -> GameState.GameState -> GameState.GameStat
 targetingAdmitted context atEvent gs you c t =
   Set.member (BecameTarget.kind t) (BecomesTargetedTrigger.kinds c)
     && PlayerRelation.holds (Game.teams gs) (BecomesTargetedTrigger.relation c) you (BecameTarget.controller t)
-    && all (\family -> BecameTarget.keyword t == Just family) (BecomesTargetedTrigger.sourceKeyword c)
-    && all (\f -> maybe False (\view -> Filter.matches context view f) (Projection.viewWithLastKnownAnywhere atEvent (BecameTarget.source t))) (BecomesTargetedTrigger.sourceFilter c)
-    && all (\f -> not (any (maybe False (\view -> Filter.matches context view f) . Projection.viewWithLastKnownAnywhere atEvent) (BecameTarget.changedBy t))) (BecomesTargetedTrigger.exceptChangedBy c)
+    && Foldable.all (\family -> BecameTarget.keyword t == Just family) (BecomesTargetedTrigger.sourceKeyword c)
+    && Foldable.all (\f -> maybe False (\view -> Filter.matches context view f) (Projection.viewWithLastKnownAnywhere atEvent (BecameTarget.source t))) (BecomesTargetedTrigger.sourceFilter c)
+    && Foldable.all (\f -> not (Foldable.any (maybe False (\view -> Filter.matches context view f) . Projection.viewWithLastKnownAnywhere atEvent) (BecameTarget.changedBy t))) (BecomesTargetedTrigger.exceptChangedBy c)
     && (BecameTarget.chosen t || not (BecomesTargetedTrigger.chosenOnly c))
 
 -- CR 601.2c: the first event this turn that made this recipient a target of a
@@ -846,7 +845,7 @@ leaves bindings context before gs bearer you t event =
       -- ability under the keyword named.
       activatedBy designator activation =
         AbilityWasActivated.player activation == you
-          && any (Keyword.designates designator) (AbilityFacts.keyword (AbilityWasActivated.facts activation))
+          && Foldable.any (Keyword.designates designator) (AbilityFacts.keyword (AbilityWasActivated.facts activation))
       reaches to departed (OwnedZone.MkOwnedZone zone owner) =
         to == zone
           && (PlayerRelation.perspectiveFree owner || maybe False (PlayerRelation.holds (Game.teams gs) owner you) (Game.ownerWithLastKnown departed gs))
@@ -870,23 +869,23 @@ leaves bindings context before gs bearer you t event =
                 | Set.member departed (GameState.battlefield filed) ->
                     let grants = ProjectionView.controlGrants filed
                         reach = Plane.rangePerspective bearer you gs
-                        pool = filter (\oid -> all (\p -> ProjectionView.objectInRangeGiven grants p oid filed) reach) (Set.toList (GameState.battlefield filed))
-                     in elem departed (Filter.amongCandidates lookedBack (Projection.viewsOf filed) f pool)
+                        pool = filter (\oid -> Foldable.all (\p -> ProjectionView.objectInRangeGiven grants p oid filed) reach) (Set.toList (GameState.battlefield filed))
+                     in Foldable.elem departed (Filter.amongCandidates lookedBack (Projection.viewsOf filed) f pool)
               _ -> False
           | otherwise -> maybe False (\view -> Filter.matches lookedBack view f) (Projection.viewWithLastKnown departed gs departed)
         LeavingPermanent.Attached -> maybe False (Set.member bearer . LastKnown.attached) (Game.lastKnownOf departed gs)
         LeavingPermanent.Haunted -> Map.lookup bearer (GameState.haunting gs) == Just departed
         LeavingPermanent.Bound slot -> Map.lookup slot (Binding.objectSlots bindings) == Just departed
-        LeavingPermanent.Chosen -> any (Set.member departed) (Game.choiceWithLastKnown Chosen.Objects (Game.acquisitionOf bearer gs) bearer gs)
+        LeavingPermanent.Chosen -> Foldable.any (Set.member departed) (Game.choiceWithLastKnown Chosen.Objects (Game.acquisitionOf bearer gs) bearer gs)
    in case event of
         GameEvent.Moved moved ->
           let zc = Moved.change moved
            in ZoneChange.from zc == Zone.Battlefield
                 && ZoneChange.to zc /= Zone.Battlefield
-                && (Set.null destinations || any (reaches (ZoneChange.to zc) (ZoneChange.departed zc)) destinations)
-                && not (any (reaches (ZoneChange.to zc) (ZoneChange.departed zc)) (LeavesTrigger.excluded t))
+                && (Set.null destinations || Foldable.any (reaches (ZoneChange.to zc) (ZoneChange.departed zc)) destinations)
+                && not (Foldable.any (reaches (ZoneChange.to zc) (ZoneChange.departed zc)) (LeavesTrigger.excluded t))
                 && deathTriggers before before you bearer zc
-                && all (\designator -> any (activatedBy designator) (Moved.whileActivating moved)) (LeavesTrigger.whileActivating t)
+                && Foldable.all (\designator -> Foldable.any (activatedBy designator) (Moved.whileActivating moved)) (LeavesTrigger.whileActivating t)
                 && removalAdmitted (LeavesTrigger.removal t) (Moved.removal moved)
                 && watched (ZoneChange.departed zc)
         GameEvent.LeftTheGame l -> Set.null destinations && removalAdmitted (LeavesTrigger.removal t) Nothing && LeftTheGame.from l == Zone.Battlefield && watched (LeftTheGame.object l)
@@ -1147,7 +1146,7 @@ additionalLeavingTriggers gs you bearer group looksBack departed dies
           )
             <> [gameAfter group gs]
         ) =
-      sum (fmap (\move -> PlayerEffect.additionalMoveTriggers move you [departed] (bearer, atBearer) before before) (TriggeringMove.Leaving : (TriggeringMove.Dying <$ Monad.guard dies)))
+      Foldable.sum (fmap (\move -> PlayerEffect.additionalMoveTriggers move you [departed] (bearer, atBearer) before before) (TriggeringMove.Leaving : (TriggeringMove.Dying <$ Monad.guard dies)))
   | otherwise = 0
 
 -- CR 603.2d: how many additional times `bearer`'s triggered ability triggers on
@@ -1212,7 +1211,7 @@ additionalPlayerTriggers gs you bearer group looksBack event =
           | let change = Moved.change moved,
             ZoneChange.from change == Zone.Library,
             ZoneChange.to change == Zone.Hand,
-            any (elem (ZoneChange.object change)) (Turn.drawsThisTurn gs) ->
+            Foldable.any (Foldable.elem (ZoneChange.object change)) (Turn.drawsThisTurn gs) ->
               Just (True, TriggeringMove.Drawing, [])
         _ -> Nothing
    in case (made, bearerBoard gs bearer group looksBack) of
@@ -1410,8 +1409,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         ActingPermanent.Matching f -> maybe False (\view -> Filter.matches bearerContext (seen (Count.lastZoned gs oid view)) f) (Event.Binding.postEventView board gs oid)
       -- The kind and recipients a DealsDamage trigger admits.
       dealtTo watched ev =
-        all (== DamageEvent.kind ev) (DamageTrigger.kind watched)
-          && (Set.null (DamageTrigger.recipients watched) || any (damagedIs ev) (DamageTrigger.recipients watched))
+        Foldable.all (== DamageEvent.kind ev) (DamageTrigger.kind watched)
+          && (Set.null (DamageTrigger.recipients watched) || Foldable.any (damagedIs ev) (DamageTrigger.recipients watched))
       -- CR 120.1: is the damage's recipient one this DamageRecipient admits? A
       -- permanent's qualifier reads it as damageBy reads the source, off CR
       -- 603.10's sample, so a recipient the damage killed still answers. Scenario
@@ -1437,7 +1436,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
               DamageRecipient.Player ref -> case (ref, Recipient.playerOf target) of
                 (_, Nothing) -> False
                 (PlayerRef.Relative relation, Just damaged) -> PlayerRelation.holds (Game.teams gs) relation you damaged
-                (_, Just damaged) -> maybe False (elem damaged) (scopeNamed ref)
+                (_, Just damaged) -> maybe False (Foldable.elem damaged) (scopeNamed ref)
               DamageRecipient.Permanent cardType qualifier ->
                 let dealt = Filter.dealtTargetsContext (DamageEvent.dealtByTargets ev) bearerContext {Filter.boundAmounts = Map.insert Binding.eventAmount amount (Filter.boundAmounts bearerContext)}
                  in Set.member cardType (Projection.damagedCardTypes gs target)
@@ -1937,7 +1936,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                     -- Unreachable: CR 406.4's pile is a candidate at CR 601.2c and
                     -- never something damage is dealt to.
                     Recipient.ToPile _ -> False
-             in any (any admits . Map.toList) (DamagePrevented.amounts prevented)
+             in Foldable.any (Foldable.any admits . Map.toList) (DamagePrevented.amounts prevented)
           _ -> False
         -- CR 615.13's other reading: the damage was prevented THIS WAY -- by a
         -- prevention effect the BEARER's own card prints (Phyrexian Vindicator).
@@ -2315,7 +2314,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                   Just ActingPermanent.Self -> oid == bearer
                   Just (ActingPermanent.Matching f) -> case Map.lookup oid board of
                     Just candidate -> Set.member Zone.Battlefield (BecomesTargetedTrigger.zones c) && Filter.matches bearerContext (Projection.sampledView board oid candidate gs) f
-                    Nothing -> any (\zone -> zone /= Zone.Battlefield && Set.member zone (BecomesTargetedTrigger.zones c)) (Game.zoneOf oid atEvent) && Filter.matches bearerContext (Projection.viewOfObject oid atEvent) f
+                    Nothing -> Foldable.any (\zone -> zone /= Zone.Battlefield && Set.member zone (BecomesTargetedTrigger.zones c)) (Game.zoneOf oid atEvent) && Filter.matches bearerContext (Projection.viewOfObject oid atEvent) f
           _ -> False
         -- CR 709.5h: the bearer is the permanent that was given the designation, and
         -- the door named is the one it was given for. A bare comparison of an id and a
@@ -2495,7 +2494,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger watched _) -> case event of
           GameEvent.PermanentActed acted ->
             PermanentActed.action acted == PermanentActed.action watched
-              && maybe True (\relation -> any (PlayerRelation.holds (Game.teams gs) relation you) (PermanentActed.payer acted)) (PermanentActed.payer watched)
+              && maybe True (\relation -> Foldable.any (PlayerRelation.holds (Game.teams gs) relation you) (PermanentActed.payer acted)) (PermanentActed.payer watched)
               && ( case PermanentActed.permanent watched of
                      ActingPermanent.Self -> PermanentActed.permanent acted == bearer
                      ActingPermanent.Matching f ->
@@ -2659,8 +2658,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn relation f) _ cause whileCasting) -> case event of
           GameEvent.PermanentSacrificed ev
             | PlayerRelation.holds (Game.teams gs) relation you (PermanentWasSacrificed.player ev),
-              all (== PermanentWasSacrificed.cause ev) cause,
-              all (\designator -> any (\spell -> CastUnderWay.player spell == you && any (Keyword.designates designator) (CastUnderWay.keywords spell)) (PermanentWasSacrificed.whileCasting ev)) whileCasting ->
+              Foldable.all (== PermanentWasSacrificed.cause ev) cause,
+              Foldable.all (\designator -> Foldable.any (\spell -> CastUnderWay.player spell == you && Foldable.any (Keyword.designates designator) (CastUnderWay.keywords spell)) (PermanentWasSacrificed.whileCasting ev)) whileCasting ->
                 let victim = PermanentWasSacrificed.permanent ev
                  in case Projection.viewWithLastKnown victim gs victim of
                       Nothing -> False
@@ -2675,7 +2674,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- the SAME event fire the ability once here, which is also the right answer --
         -- CR 603.2 matches an event against "a triggered ability's trigger event", and
         -- the ability is one ability.
-        TriggerCondition.AnyOf conditions -> any (\c -> matchesAt bindings frozen board atEvent beforeEvent groupEvents gs bearer you c event) conditions
+        TriggerCondition.AnyOf conditions -> Foldable.any (\c -> matchesAt bindings frozen board atEvent beforeEvent groupEvents gs bearer you c event) conditions
         -- CR 609.1: the narrowed condition, on an event a spell or ability's effect
         -- caused, that spell or ability's controller related to CR 109.5's "you" the
         -- way a Discarder discard relates the discarder. The controller is the one the
@@ -2886,7 +2885,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         TriggerCondition.PlayerPlaysLand p -> case event of
           GameEvent.LandPlayed played ->
             PlayerRelation.holds (Game.teams gs) (PlaysLand.player p) you (LandPlayed.player played)
-              && all ((== LandPlayed.from played) . CastOrigin.FromZone) (PlaysLand.from p)
+              && Foldable.all ((== LandPlayed.from played) . CastOrigin.FromZone) (PlaysLand.from p)
               -- The land as it arrived (CR 400.7i), read the way a Matching Enters
               -- reads an entrant, so Fires of Mount Doom's Filter.IsBound names the
               -- permanent Cast.playLand's follow moved the binding onto.
@@ -2968,7 +2967,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- the roll's result, which a reroll's event carries none of
         -- (docs/decisions/which-face-of-a-rerolled-planar-die-a-trigger-reads.md).
         TriggerCondition.PlayerRollsPlanarDie wanted -> case event of
-          GameEvent.PlanarDieRolled rolled -> all ((== PlanarDieRolled.face rolled) . Just) (PlanarDieTrigger.face wanted) && PlayerRelation.holds (Game.teams gs) (PlanarDieTrigger.player wanted) you (PlanarDieRolled.roller rolled)
+          GameEvent.PlanarDieRolled rolled -> Foldable.all ((== PlanarDieRolled.face rolled) . Just) (PlanarDieTrigger.face wanted) && PlayerRelation.holds (Game.teams gs) (PlanarDieTrigger.player wanted) you (PlanarDieRolled.roller rolled)
           _ -> False
         -- CR 701.32b / 904.9: "When you set this scheme in motion", against the
         -- event naming this very scheme -- and CR 312.5's encounter and CR 701.31d's
@@ -3112,7 +3111,7 @@ producedSpecified gs bearer specified produced = case specified of
   -- nothing left to ask.
   ManaSpecification.AnyMana -> True
   ManaSpecification.ChosenColor ->
-    any (\color -> Set.member (ManaType.Colored color) produced) (Maybe.fromMaybe Set.empty (Game.currentChoice Chosen.Colors bearer gs))
+    Foldable.any (\color -> Set.member (ManaType.Colored color) produced) (Maybe.fromMaybe Set.empty (Game.currentChoice Chosen.Colors bearer gs))
   -- data/scenarios/ultima-origin-of-oblivion/ prove it for colorless.
   ManaSpecification.OfType manaType -> Set.member manaType produced
   -- Unprinted: a mana trigger narrowed to mana a kind of source produced would
@@ -3132,9 +3131,9 @@ producedSpecified gs bearer specified produced = case specified of
 causeAdmitted :: Filter.Context -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> CausedBy.CausedBy condition -> Cause.Cause -> Bool
 causeAdmitted context atEvent gs bearer you narrowed cause =
   PlayerRelation.holds (Game.teams gs) (CausedBy.controller narrowed) you (Cause.controller cause)
-    && all (\family -> Cause.source cause == bearer && Cause.keyword cause == Just family) (CausedBy.sourceKeyword narrowed)
-    && all (\kind -> Cause.kind cause == Just kind) (CausedBy.sourceKind narrowed)
-    && all (\f -> maybe False (\view -> Filter.matches context view f) (Projection.viewWithLastKnownAnywhere atEvent (Cause.source cause))) (CausedBy.sourceFilter narrowed)
+    && Foldable.all (\family -> Cause.source cause == bearer && Cause.keyword cause == Just family) (CausedBy.sourceKeyword narrowed)
+    && Foldable.all (\kind -> Cause.kind cause == Just kind) (CausedBy.sourceKind narrowed)
+    && Foldable.all (\f -> maybe False (\view -> Filter.matches context view f) (Projection.viewWithLastKnownAnywhere atEvent (Cause.source cause))) (CausedBy.sourceFilter narrowed)
 
 -- CR 607.2a: `context` with the played card, as `arrived`, still in the
 -- bearer's pile it left (`link`, off the play's event), so an

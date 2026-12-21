@@ -86,8 +86,8 @@ inert html = case html of
                 pure (Attribute.MkProperty name value)
             )
         disabled = Text.pack "disabled"
-        control = elem (tag node) (fmap Text.pack ["button", "input", "select", "textarea"])
-        already = any (\attribute -> case attribute of Attribute.MkProperty name _ -> name == disabled; Attribute.MkOn _ _ -> False) kept
+        control = Foldable.elem (tag node) (fmap Text.pack ["button", "input", "select", "textarea"])
+        already = Foldable.any (\attribute -> case attribute of Attribute.MkProperty name _ -> name == disabled; Attribute.MkOn _ _ -> False) kept
         kids = case children node of
           MkUnkeyed items -> MkUnkeyed (fmap inert items)
           MkKeyed items -> MkKeyed (fmap (Bifunctor.second inert) items)
@@ -142,7 +142,7 @@ without :: [Text.Text] -> Html msg -> Html msg
 without names html = case html of
   MkElement node ->
     let kept attribute = case attribute of
-          Attribute.MkProperty name _ -> notElem name names
+          Attribute.MkProperty name _ -> Foldable.notElem name names
           Attribute.MkOn _ _ -> True
      in MkElement node {attributes = Seq.filter kept (attributes node)}
   MkText _ -> html

@@ -216,9 +216,9 @@ countOnLuckSpec s registry =
       board stock = do
         countOnLuck <- S.printingOf s registry "Count on Luck"
         sentry <- S.printingOf s registry "Ogre Sentry"
-        stocked <- mapM (S.printingOf s registry) stock
+        stocked <- traverse (S.printingOf s registry) stock
         let (luckId, g1) = S.addPermanent countOnLuck S.alice (Setup.emptyGame S.bothPlayers)
-            g2 = List.foldl' (\g p -> snd (S.addLibraryCard p S.alice g)) g1 stocked
+            g2 = Foldable.foldl' (\g p -> snd (S.addLibraryCard p S.alice g)) g1 stocked
             g3 = snd (S.addLibraryCard sentry S.bob g2)
             upkeep = Phase.Beginning BeginningStep.Upkeep
             begun =
@@ -290,7 +290,7 @@ galvanicRelaySpec s registry =
                   TurnRegisters.priority = Just (TurnRegisters.activePlayer (GameState.turn gs))
                 }
           }
-      offeredTo pid oid gs = any (S.isCastOf oid) (Action.legalActions pid (mainPhase gs))
+      offeredTo pid oid gs = Foldable.any (S.isCastOf oid) (Action.legalActions pid (mainPhase gs))
       permissionFor oid gs = Game.lookupObject oid gs >>= Maybe.listToMaybe . Object.playPermissions
    in Spec.describe s "GalvanicRelay" $ do
         -- THE PROVING TEST: the window has not begun on the turn the Relay
@@ -333,9 +333,9 @@ relayBoard s registry name = do
         Prompt.ChooseX {} -> XDecision.Announces 1
         _ -> S.identityAnswer p
       step gs game = S.runPure announcing gs (game >> Engine.settleForPriority)
-      resolveAll gs = if null (TurnRegisters.stack (GameState.turn gs)) then gs else resolveAll (step gs Stack.resolveTop)
+      resolveAll gs = if Foldable.null (TurnRegisters.stack (GameState.turn gs)) then gs else resolveAll (step gs Stack.resolveTop)
       after = resolveAll (step board (S.cast S.alice spellId))
-  Spec.assertEqWith s "one card is in exile" (length (Game.zoneMembers Zone.Exile S.alice after)) 1
+  Spec.assertEqWith s "one card is in exile" (Foldable.length (Game.zoneMembers Zone.Exile S.alice after)) 1
   case Game.zoneMembers Zone.Exile S.alice after of
     [exiled] -> pure (exiled, after)
     _ -> pure (ObjectId.MkObjectId 0, after)
@@ -372,8 +372,8 @@ communeWithLavaSpec s registry =
         mountain <- S.printingOf s registry "Mountain"
         commune <- S.printingOf s registry "Commune with Lava"
         sentry <- S.printingOf s registry "Ogre Sentry"
-        stocked <- mapM (S.printingOf s registry) stock
-        let g1 = List.foldl' (\g p -> snd (S.addLibraryCard p S.alice g)) (S.landsInPlay mountain 6) stocked
+        stocked <- traverse (S.printingOf s registry) stock
+        let g1 = Foldable.foldl' (\g p -> snd (S.addLibraryCard p S.alice g)) (S.landsInPlay mountain 6) stocked
             g2 = snd (S.addLibraryCard sentry S.bob g1)
             (withSpell, spell) = S.handOne commune g2
             announced = x :: Natural.Natural
@@ -387,7 +387,7 @@ communeWithLavaSpec s registry =
       -- SORTED, because exile is a holding area with no order of its own (CR
       -- 406.1).
       exiledNames pid = List.sort . MassEffectSpec.namesIn Zone.Exile pid
-      permissionsIn pid gs = fmap (not . null . Object.playPermissions) (Maybe.mapMaybe (\oid -> Game.lookupObject oid gs) (Game.zoneMembers Zone.Exile pid gs))
+      permissionsIn pid gs = fmap (not . Foldable.null . Object.playPermissions) (Maybe.mapMaybe (\oid -> Game.lookupObject oid gs) (Game.zoneMembers Zone.Exile pid gs))
       fiveCards = ["Goblin Piker", "Bird Maiden", "Benalish Hero", "Hill Giant", "Sabretooth Tiger"]
    in Spec.describe s "CommuneWithLava" $ do
         -- The pair, and the whole proof: one board, two announced values, two
@@ -555,7 +555,7 @@ gloriousProtectorSpec s registry =
       -- in hand. bob: one non-Angel creature. Nothing is tapped and nothing has
       -- entered this way, so the only trigger any leg places is the Protector's.
       board protector plains piker maiden sentry angel giant =
-        let g0 = List.foldl' (\g _ -> snd (S.addPermanent plains S.alice g)) (Setup.emptyGame S.bothPlayers) [1 :: Int .. 4]
+        let g0 = Foldable.foldl' (\g _ -> snd (S.addPermanent plains S.alice g)) (Setup.emptyGame S.bothPlayers) [1 :: Int .. 4]
             (_, g1) = S.addPermanent piker S.alice g0
             (_, g2) = S.addPermanent maiden S.alice g1
             (_, g3) = S.addPermanent sentry S.alice g2
@@ -582,7 +582,7 @@ gloriousProtectorSpec s registry =
         let isChoice r = case r of
               Response.ChoseAnyNumberOfPermanents _ -> True
               _ -> False
-         in any isChoice responses
+         in Foldable.any isChoice responses
       recording :: (forall r. Prompt.Prompt r -> r) -> (GameState.GameState, ObjectId.ObjectId) -> (GameState.GameState, [Response.Response])
       recording answer (withSpell, spell) =
         let ((_, afterCast), castResponses) = Replay.record answer withSpell (S.cast S.alice spell)
@@ -643,9 +643,9 @@ banisherPriestSpec s registry =
               (\oid -> fmap S.nameOf (Game.cardOf oid gs))
               (filter (\oid -> Projection.controllerOf oid gs == Just pid) (Set.toList (GameState.battlefield gs)))
           )
-      exiledNames gs = List.sort (concatMap (\pid -> MassEffectSpec.namesIn Zone.Exile pid gs) [S.alice, S.bob, S.carol])
+      exiledNames gs = List.sort (Foldable.concatMap (\pid -> MassEffectSpec.namesIn Zone.Exile pid gs) [S.alice, S.bob, S.carol])
       permanentNamed name gs =
-        List.find
+        Foldable.find
           (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just (named name))
           (Set.toList (GameState.battlefield gs))
       -- alice: three Plains and the Priest in hand. bob: a Hill Giant. carol: a
@@ -762,9 +762,9 @@ levelerSpec s registry =
           -- the cast and the loop both recorded, so "no search" is a statement
           -- about what this resolution asked rather than about a recorder that
           -- never ran.
-          Spec.assertBool s (not (null responses)) "the run recorded responses"
-          Spec.assertBool s (not (any searched responses)) "no search was put to a player"
-          Spec.assertBool s (not (any shuffled responses)) "and no library was shuffled"
+          Spec.assertBool s (not (Foldable.null responses)) "the run recorded responses"
+          Spec.assertBool s (not (Foldable.any searched responses)) "no search was put to a player"
+          Spec.assertBool s (not (Foldable.any shuffled responses)) "and no library was shuffled"
           -- Anti-vacuity: the sweep really did run under the same answerer, so
           -- the two negatives above are about a resolved Leveler.
           Spec.assertEqWith s "and the sweep still happened" (sortedNames Zone.Library S.alice after) []
@@ -896,9 +896,9 @@ calderaBreakerSpec s registry =
               shuffled r = case r of
                 Response.Shuffled _ -> True
                 _ -> False
-          Spec.assertBool s (not (null responses)) "the run recorded responses"
-          Spec.assertBool s (not (any searched responses)) "no search was put to a player"
-          Spec.assertBool s (not (any shuffled responses)) "and no library was shuffled"
+          Spec.assertBool s (not (Foldable.null responses)) "the run recorded responses"
+          Spec.assertBool s (not (Foldable.any searched responses)) "no search was put to a player"
+          Spec.assertBool s (not (Foldable.any shuffled responses)) "and no library was shuffled"
           Spec.assertEqWith
             s
             "and the survivors kept the order a shuffle would have destroyed"
@@ -1022,7 +1022,7 @@ phyrexianRebirthSpec s registry = Spec.describe s "PhyrexianRebirth" $ do
     -- effect's number for all three readers alike.
     Spec.assertBool
       s
-      (all Resolve.slotsAreExhaustive (Card.allEffects face))
+      (Foldable.all Resolve.slotsAreExhaustive (Card.allEffects face))
       "CR 603.3b nothing this face reads is a slot the walkers cannot report"
 
 -- Archfiend of Depravity {3}{B}{B} Creature -- Demon 5/4: "Flying / At the
@@ -1055,8 +1055,8 @@ archfiendOfDepravitySpec s registry =
           piker <- S.printingOf s registry "Goblin Piker"
           let (archfiendId, g0) = S.addPermanent archfiend S.alice (Setup.emptyGame S.threePlayers)
               addCreature (ids, g) pid = let (oid, g') = S.addPermanent piker pid g in (ids <> [oid], g')
-              (bobs, g1) = List.foldl' addCreature ([], g0) [S.bob, S.bob, S.bob]
-              (carols, g2) = List.foldl' addCreature ([], g1) [S.carol, S.carol, S.carol]
+              (bobs, g1) = Foldable.foldl' addCreature ([], g0) [S.bob, S.bob, S.bob]
+              (carols, g2) = Foldable.foldl' addCreature ([], g1) [S.carol, S.carol, S.carol]
               gs =
                 g2
                   { GameState.turn =
@@ -1095,7 +1095,7 @@ covetousElegySpec s registry =
           pure (Set.fromList (kept candidates))
         _ -> pure (S.identityAnswer p)
       kept ids = fmap snd (filter (\(i, _) -> i /= 1) (zip [0 :: Int ..] ids))
-      tappedTokens gs = length (filter (\t -> fmap Object.tapped (Game.lookupObject t gs) == Just TapState.Tapped) (S.tokensOf gs))
+      tappedTokens gs = Foldable.length (filter (\t -> fmap Object.tapped (Game.lookupObject t gs) == Just TapState.Tapped) (S.tokensOf gs))
       -- alice's lone Goblin Piker, three each for bob and carol, and the Elegy
       -- in alice's hand with six lands to cast it.
       run = do
@@ -1106,8 +1106,8 @@ covetousElegySpec s registry =
         let addCreature (ids, g) pid = let (oid, g') = S.addPermanent piker pid g in (ids <> [oid], g')
             lands = S.landsFor swamp S.alice 3 (S.landsFor plains S.alice 3 S.threePlayerGame)
             (alices, g0) = addCreature ([], lands) S.alice
-            (bobs, g1) = List.foldl' addCreature ([], g0) [S.bob, S.bob, S.bob]
-            (carols, g2) = List.foldl' addCreature ([], g1) [S.carol, S.carol, S.carol]
+            (bobs, g1) = Foldable.foldl' addCreature ([], g0) [S.bob, S.bob, S.bob]
+            (carols, g2) = Foldable.foldl' addCreature ([], g1) [S.carol, S.carol, S.carol]
             (withSpell, spell) = S.handOne elegy g2
             gs =
               withSpell
@@ -1154,8 +1154,8 @@ summonValeforSpec s registry =
           island <- S.printingOf s registry "Island"
           let addCreature (ids, g) (p, pid) = let (oid, g') = S.addPermanent p pid g in (ids <> [oid], g')
               lands = S.landsFor island S.alice 5 S.threePlayerGame
-              (bobs, g0) = List.foldl' addCreature ([], lands) [(air, S.bob), (bears, S.bob)]
-              (carols, g1) = List.foldl' addCreature ([], g0) [(air, S.carol), (angel, S.carol)]
+              (bobs, g0) = Foldable.foldl' addCreature ([], lands) [(air, S.bob), (bears, S.bob)]
+              (carols, g1) = Foldable.foldl' addCreature ([], g0) [(air, S.carol), (angel, S.carol)]
               (withSpell, spell) = S.handOne valefor g1
               gs =
                 withSpell
@@ -1201,8 +1201,8 @@ standOrFallSpec s registry =
           cadet <- S.printingOf s registry "Eager Cadet"
           let addCreature (ids, g) (p, pid) = let (oid, g') = S.addPermanent p pid g in (ids <> [oid], g')
               (_, g0) = S.addPermanent standOrFall S.alice S.threePlayerGame
-              (bobs, g1) = List.foldl' addCreature ([], g0) [(giant, S.bob), (bears, S.bob)]
-              (carols, g2) = List.foldl' addCreature ([], g1) [(ogre, S.carol), (cadet, S.carol)]
+              (bobs, g1) = Foldable.foldl' addCreature ([], g0) [(giant, S.bob), (bears, S.bob)]
+              (carols, g2) = Foldable.foldl' addCreature ([], g1) [(ogre, S.carol), (cadet, S.carol)]
               gs =
                 g2
                   { GameState.turn =
@@ -1256,7 +1256,7 @@ whimsOfTheFatesSpec s registry =
               (after, asked) = State.runState (fmap snd (Engine.runGame told gs (S.cast S.alice spell >> Engine.priorityLoop))) []
               alicesLeft = filter (\oid -> Projection.controllerOf oid after == Just S.alice) (Set.toList (GameState.battlefield after))
           Spec.assertEqWith s "alice and bob each separate twice, then two draws" asked [Just S.alice, Just S.alice, Just S.bob, Just S.bob, Nothing, Nothing]
-          Spec.assertEqWith s "alice sacrifices her third pile of four" (length alicesLeft) 2
+          Spec.assertEqWith s "alice sacrifices her third pile of four" (Foldable.length alicesLeft) 2
           Spec.assertEqWith s "bob's third pile is empty" (fmap (\x -> S.onBattlefield x after) [bobGiant, bobBears]) [True, True]
 
 -- Plague of Vermin {6}{B} Sorcery: "Starting with you, each player may pay any
@@ -1274,7 +1274,7 @@ plagueOfVerminSpec s registry =
       told p = case p of
         Prompt.ChooseNumber decider _ _ _ _ _ -> do
           State.modify (<> [Decider.unwrap decider])
-          State.gets (\asked -> if length asked == 1 then 1 else 0)
+          State.gets (\asked -> if Foldable.length asked == 1 then 1 else 0)
         _ -> pure (S.identityAnswer p)
    in Spec.describe s "PlagueOfVermin"
         . Spec.it s "CR 608.2c each round starts with the caster, not the active player"
@@ -1310,7 +1310,7 @@ hostileNegotiationsSpec s registry =
       let addCard g p = snd (S.addLibraryCard p S.alice g)
           lands = S.landsFor swamp S.alice 4 (Setup.emptyGame S.bothPlayers)
           -- Each card goes on top, so the Bears are the top three.
-          stocked = List.foldl' addCard lands [ogre, giant, giant, giant, bears, bears, bears]
+          stocked = Foldable.foldl' addCard lands [ogre, giant, giant, giant, bears, bears, bears]
           (spell, g0) = S.addHandCard negotiations S.alice stocked
           board =
             g0
@@ -1324,13 +1324,13 @@ hostileNegotiationsSpec s registry =
           named = CardName.MkCardName . Text.pack
           nameIn gs oid = S.nameOf <$> Game.cardOf oid gs
           -- CR 400.7: exile mints new ids, so a pile is found by its cards' names.
-          pileOf gs wanted piles = Maybe.fromMaybe (NonEmpty.head piles) (List.find (all ((== Just (named wanted)) . nameIn gs) . Set.toList) piles)
+          pileOf gs wanted piles = Maybe.fromMaybe (NonEmpty.head piles) (Foldable.find (Foldable.all ((== Just (named wanted)) . nameIn gs) . Set.toList) piles)
           answer :: Asked.Asked GameState.GameState r -> State.State [(PlayerId.PlayerId, [([Maybe CardName.CardName], Int, Int)])] r
           answer question = case Asked.prompt question of
             Prompt.ChoosePile decider _ _ piles _
               | Decider.unwrap decider == S.bob -> do
                   let gs = Asked.game question
-                      seenBy pid pile = length (filter (\oid -> Visibility.sees pid oid gs == Visibility.Type.Visible) (Set.toList pile))
+                      seenBy pid pile = Foldable.length (filter (\oid -> Visibility.sees pid oid gs == Visibility.Type.Visible) (Set.toList pile))
                       described pile = (fmap (nameIn gs) (Set.toList pile), seenBy S.bob pile, seenBy S.alice pile)
                   State.modify' (<> [(S.bob, fmap described (NonEmpty.toList piles))])
                   pure (pileOf gs "Grizzly Bears" piles)

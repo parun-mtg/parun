@@ -6,6 +6,7 @@ module Parun.Engine.Event.Move where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -122,7 +123,7 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
       -- 3/3 (rulings, 2022-10-07) -- unless the instruction overrides the rule
       -- (CR 101.1, EntryRiders.admitsInstantOrSorcery): Animate Spell, proved by
       -- data/scenarios/animate-spell-leaving-lets-the-owner-cast-the-animated-card.json.
-      instantOrSorcery face = any (\x -> Set.member x (TypeLine.types (Face.typeLine face))) [CardType.Instant, CardType.Sorcery]
+      instantOrSorcery face = Foldable.any (\x -> Set.member x (TypeLine.types (Face.typeLine face))) [CardType.Instant, CardType.Sorcery]
       staysAsDoubleFaced = onto && faceUpEntry && maybe False Card.staysWhenPutOntoBattlefield mCard -- CR 712.11b
       refused =
         onto
@@ -176,8 +177,8 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
       pure Seq.empty
     else do
       entered <- Core.puttingBy putter (Core.changeZoneAttaching settle asOf batch oid requestedDest position seed (EntryRiders.tapped riders) (EntryRiders.counters riders) under shown facing flipped (EntryRiders.exiledFaceDown riders) CarryOver.NotCarried False (fmap ((,) source) (EntryRiders.characteristics riders)))
-      Monad.forM_ noted $ \printingId ->
-        State.modify' $ \g -> g {GameState.notedCards = foldr (\x -> Map.insert x printingId) (GameState.notedCards g) entered}
+      Foldable.for_ noted $ \printingId ->
+        State.modify' $ \g -> g {GameState.notedCards = Foldable.foldr (\x -> Map.insert x printingId) (GameState.notedCards g) entered}
       pure entered
 
 -- changeZoneReturning for a move that carries ONE NAMED HALF of the card into

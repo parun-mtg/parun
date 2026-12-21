@@ -30,6 +30,7 @@ module Parun.Registry where
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Lazy as Map.Lazy
@@ -208,7 +209,7 @@ registryOver root loaded =
   let usable :: Either [String] a -> Either InvalidCorpus.InvalidCorpus a
       usable = Bifunctor.first (\problems -> InvalidCorpus.MkInvalidCorpus {InvalidCorpus.root = root, InvalidCorpus.problems = problems})
       whole = usable (index loaded)
-      byRun = Map.Lazy.map (usable . index) (Map.fromListWith (<>) (concatMap (\entry -> fmap (\run -> (run, [entry])) (Set.toList (runs (stemOf (fst entry))))) loaded))
+      byRun = Map.Lazy.map (usable . index) (Map.fromListWith (<>) (Foldable.concatMap (\entry -> fmap (\run -> (run, [entry])) (Set.toList (runs (stemOf (fst entry))))) loaded))
       find name = do
         let slug = slugFor name
         near <- Map.findWithDefault (Right Map.empty) slug byRun
@@ -221,7 +222,7 @@ registryOver root loaded =
 -- The slug a card file is named by: its file name, less the directory and the
 -- extension.
 stemOf :: FilePath -> Slug.Slug
-stemOf path = Slug.fromText (Text.pack (List.reverse (List.drop (List.length ".json") (List.takeWhile (/= '/') (List.reverse path)))))
+stemOf path = Slug.fromText (Text.pack (List.reverse (List.drop (Foldable.length (".json" :: String)) (List.takeWhile (/= '/') (List.reverse path)))))
 
 -- Every run of consecutive words in a slug, each once however often it recurs.
 -- filedAs joins a card's face names, so each face name's slug is one of these
@@ -231,7 +232,7 @@ runs slug =
   let segments = Text.Extra.splitOn (pure '-') (Slug.unwrap slug)
    in Set.fromList $ do
         start <- List.tails segments
-        size <- [1 .. List.length start]
+        size <- [1 .. Foldable.length start]
         pure (Slug.fromText (Text.intercalate (Text.singleton '-') (List.take size start)))
 
 -- A parsed card of the Oracle card reference, which a synthetic is not: a card
@@ -380,7 +381,7 @@ loadRoot = fmap (fmap (fmap parseCard)) . readRoot
 readRoot :: FilePath -> IO [(FilePath, ByteString.ByteString)]
 readRoot root = do
   paths <- listRoot root
-  mapM (\path -> fmap ((,) path) (ByteString.readFile path)) paths
+  traverse (\path -> fmap ((,) path) (ByteString.readFile path)) paths
 
 -- 'loadRoot''s answer from a bundle of the root's card files rather than the
 -- directory: each file's name beneath the root and its bytes, each followed by
@@ -406,7 +407,7 @@ loadBundles root = fmap (fmap parseCard) . readBundles root
 
 -- | 'loadBundles''s files, their bytes not yet parsed.
 readBundles :: FilePath -> [ByteString.ByteString] -> [(FilePath, ByteString.ByteString)]
-readBundles root = List.sortOn fst . concatMap (readBundle root)
+readBundles root = List.sortOn fst . Foldable.concatMap (readBundle root)
 
 -- Where the web client's bundles of the shipped cards are, 'loadBundles''s
 -- input, in order.

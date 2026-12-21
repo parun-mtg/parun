@@ -13,6 +13,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.AttachRestriction as AttachRestriction
@@ -134,7 +135,7 @@ lossCauses gs pid = case Map.lookup pid (GameState.players gs) of
 losesNow :: GameState.GameState -> PlayerId.PlayerId -> Bool
 losesNow gs pid =
   maybe False ((== Status.Playing) . Player.status) (Map.lookup pid (GameState.players gs))
-    && not (null (lossCauses gs pid))
+    && not (Foldable.null (lossCauses gs pid))
 
 -- CR 704.5c: ten poison counters; CR 704.6b / 810.8d in Two-Headed Giant, where
 -- CR 704.5c is ignored, a team's fifteen, and CR 810.11 five more for each
@@ -145,7 +146,7 @@ poisonThreshold gs pid =
    in case Map.lookup pid teams of
         Just team
           | GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) ->
-              let members = length (filter (== team) (Map.elems teams))
+              let members = Foldable.length (filter (== team) (Map.elems teams))
                in 15 + 5 * Int.toNaturalSaturating (members - 2)
         _ -> 10
 
@@ -160,7 +161,7 @@ woundedByDeathtouch gs oid =
         DamageEvent.target ev == Recipient.ToCreature oid
           && DamageEvent.amount ev > 0
           && DamageEvent.dealtByDeathtouch ev
-   in any hits (Event.unscannedDamage gs)
+   in Foldable.any hits (Event.unscannedDamage gs)
 
 -- CR 704.5f: toughness 0 or less -- a put-into-graveyard, NOT a destruction, so
 -- ungated by indestructible and NOT saved by regeneration (CR 701.19a).
@@ -244,7 +245,7 @@ destroyedBySba gs pc oid =
                      (Just obj, Just measure) ->
                        let lethal n = n > 0 && toInteger n >= measure
                         in if Set.member LethalDamage.DealtByOneSource (PC.lethalDamage pc)
-                             then any lethal (Object.damageBySource obj)
+                             then Foldable.any lethal (Object.damageBySource obj)
                              else lethal (Object.damage obj)
                      _ -> False
                  )
@@ -563,7 +564,7 @@ stillLegalEnchant pools gs source slot recipient = case (slot, recipient) of
         Set.member CardType.Creature (PC.cardTypes pc)
           && case Game.lookupObject target gs of
             Nothing -> False
-            Just obj -> List.elem (Object.owner obj) (Game.stillPlaying gs)
+            Just obj -> Foldable.elem (Object.owner obj) (Game.stillPlaying gs)
   -- The Aura is on the battlefield when this SBA asks, so its controller is
   -- live -- the CR 608.2b case this perspective exists for cannot arise here.
   _ -> Target.stillAdmitted pools (Projection.controllerOfGiven (Snapshot.grants (Target.board pools)) source gs) source recipient slot gs
@@ -611,7 +612,7 @@ legendGroups pcs gs =
                   | exempt controller oid -> []
                   | otherwise -> fmap (\name -> ((controller, name), [oid])) (Set.toList (PC.names pc))
           | otherwise -> []
-      keyed = concatMap legendary (Set.toList (GameState.battlefield gs))
+      keyed = Foldable.concatMap legendary (Set.toList (GameState.battlefield gs))
       byKey = Map.fromListWith (<>) keyed
       -- Only a group of two or more is the legend rule's business, and the
       -- candidate list is sorted so the prompt's order is stable rather than an
@@ -706,15 +707,15 @@ worldVictims pcs gs =
       grants = Projection.controlGrants gs
       rivalsOf oid =
         let controller = Projection.controllerOfGiven grants oid gs
-         in filter (\(_, other) -> other == oid || all (\you -> Projection.objectInRangeGiven grants you other gs) controller) worlds
+         in filter (\(_, other) -> other == oid || Foldable.all (\you -> Projection.objectInRangeGiven grants you other gs) controller) worlds
       buried (ts, oid) = case fmap fst (rivalsOf oid) of
         [] -> False
         [_] -> False
         t : rest ->
           -- The SHORTEST amount of time is the LARGEST timestamp: the last one to
           -- become world has been world for the least time.
-          let newest = List.foldl' max t rest
-           in ts /= newest || length (filter (== newest) (t : rest)) > 1
+          let newest = Foldable.foldl' max t rest
+           in ts /= newest || Foldable.length (filter (== newest) (t : rest)) > 1
    in fmap snd (filter buried worlds)
 
 -- CR 704.5z / 303.7a: of the Roles one player controls attached to one
@@ -735,8 +736,8 @@ roleVictims pcs grants gs =
         controller <- Projection.controllerOfGiven grants oid gs
         pure ((host, controller), [(Object.timestamp obj, oid)])
       groups = Map.fromListWith (<>) (Maybe.mapMaybe keyed (Set.toList (GameState.battlefield gs)))
-      older members = fmap snd (List.delete (List.maximum members) members)
-   in concatMap older (Map.elems groups)
+      older members = fmap snd (List.delete (Foldable.maximum members) members)
+   in Foldable.concatMap older (Map.elems groups)
 
 -- CR 704.3: repeat until no state-based action is performed. ONE pass here, with
 -- the repeat living in Engine's CR 117.5 settle loop (settleForPriority). A
@@ -983,7 +984,7 @@ checkOnce instead boards = do
   -- CR 310.11's protector re-choice, CR 704.5u's sectors and CR 903.9a's offer
   -- below are the others -- and all ask BEFORE anything below moves, so every
   -- choice is made against the state this pass began in (CR 704.3's simultaneity).
-  legendVictims <- fmap concat (Monad.mapM chooseLegendVictims legendsToResolve)
+  legendVictims <- fmap Foldable.concat (traverse chooseLegendVictims legendsToResolve)
   -- CR 704.5x / 704.5y: another state-based action that ASKS, in the same window
   -- and for the same reason as the legend rule above. A battle for which no player
   -- can be chosen joins the put-into-graveyard batch below, which is what the
@@ -995,18 +996,18 @@ checkOnce instead boards = do
   -- when the move lands, so the cost is a decision-log entry rather than a wrong
   -- board -- the same posture chooseLegendVictims takes toward a member that CR
   -- 704.5f is burying anyway.
-  redesignated <- Monad.mapM (\(oid, pc, controller) -> fmap ((,) oid) (Battle.designateProtector pc controller oid)) undefended
+  redesignated <- traverse (\(oid, pc, controller) -> fmap ((,) oid) (Battle.designateProtector pc controller oid)) undefended
   -- The chosen protectors are stamped BEFORE the batch below moves anything, so a
   -- battle that found one is not also read as one that did not. Not a zone change
   -- and not an event: CR 310.9a's designation is a mark on the object, and neither
   -- rule 704.5x nor 704.5y makes it trigger anything.
-  State.modify' (\g -> g {GameState.objects = List.foldl' (\m (oid, picked) -> Map.adjust (\o -> o {Object.protector = picked}) oid m) (GameState.objects g) redesignated})
+  State.modify' (\g -> g {GameState.objects = Foldable.foldl' (\m (oid, picked) -> Map.adjust (\o -> o {Object.protector = picked}) oid m) (GameState.objects g) redesignated})
   -- CR 702.16p: this pass has read every Aura's defiance mark (fallsOff,
   -- through AttachRestriction.removesGiven), so each is cleared; an Aura it
   -- left standing was attached when its host stopped refusing it.
   State.modify' $ \g ->
     let marked = Map.keys (Map.filter Object.attachedInDefiance (GameState.objects g))
-     in g {GameState.objects = List.foldl' (flip (Map.adjust (\o -> o {Object.attachedInDefiance = False}))) (GameState.objects g) marked}
+     in g {GameState.objects = Foldable.foldl' (flip (Map.adjust (\o -> o {Object.attachedInDefiance = False}))) (GameState.objects g) marked}
   -- CR 704.5u: another state-based action that ASKS, in the same window and for
   -- the same reason as the legend rule: each creature in no sector, while a
   -- space sculptor is on the battlefield, is given one by its controller. Lives
@@ -1021,7 +1022,7 @@ checkOnce instead boards = do
   -- cannot arise: rule 903.9a only reaches objects already in a graveyard or in
   -- exile, and every batch below moves things OFF the battlefield.
   returningCommanders <-
-    fmap Maybe.catMaybes . Monad.forM (Commander.returnable (Event.unscannedSbaEvents gs) gs) $ \(owner, oid) -> do
+    fmap Maybe.catMaybes . Traversable.for (Commander.returnable (Event.unscannedSbaEvents gs) gs) $ \(owner, oid) -> do
       decision <- Game.choose (Prompt.ReturnCommander (Decide.deciderFor owner gs) owner oid)
       pure $ case decision of
         CommandZoneDecision.Returns -> Just oid
@@ -1064,7 +1065,7 @@ checkOnce instead boards = do
   -- sacrifice, umbra armor's destruction of its Aura -- runs with the losses'
   -- below.
   queued <- State.gets (Seq.length . (StoredEffects.pendingReplacementEffects . GameState.stored))
-  standing <- Event.destructionsStanding gs DestructionCause.ByRule Regenerability.Regenerable (filter (\item -> notElem item buried) toDestroy)
+  standing <- Event.destructionsStanding gs DestructionCause.ByRule Regenerability.Regenerable (filter (\item -> Foldable.notElem item buried) toDestroy)
   replaced <- State.gets (Seq.length . (StoredEffects.pendingReplacementEffects . GameState.stored))
   -- CR 104.3 / 614.1a: each loss is offered to the replacements that watch it
   -- BEFORE anything below moves, in REVERSE of `leaving` -- the order the
@@ -1079,7 +1080,7 @@ checkOnce instead boards = do
   -- effect ends. A departed player's flag stays as the record of why they left.
   -- Spent BEFORE the effects below run, so an attempt they make -- a reset's
   -- draw from too small a library -- waits for the next check.
-  let staying = filter (\pid -> List.notElem pid (fmap snd departing)) (Game.stillPlaying gs)
+  let staying = filter (\pid -> Foldable.notElem pid (fmap snd departing)) (Game.stillPlaying gs)
       spent = Set.intersection (GameState.drewFromEmpty gs) (Set.fromList staying)
   State.modify' $ \g ->
     g
@@ -1132,13 +1133,13 @@ checkOnce instead boards = do
   -- from the board the pass began in, so an animated Rest in Peace this pass is
   -- itself burying still exiles the cards the rest of the batch would put into
   -- graveyards. See Parun.Engine.Replacement's applyReplacementsIn.
-  Monad.mapM_ (\oid -> Event.changeZoneInBatch Settle.none gs oid Zone.Graveyard) buried
+  Foldable.traverse_ (\oid -> Event.changeZoneInBatch Settle.none gs oid Zone.Graveyard) buried
   -- CR 903.9a's ACTION half: "its owner may put it into the command zone". A real
   -- zone change (CR 400.7 mints a fresh incarnation), so it goes through the same
   -- batch funnel as the buries above rather than editing the zone sets -- a
   -- commander leaving a graveyard is a zone change like any other, and anything
   -- watching for one must see it.
-  Monad.mapM_ (\oid -> Event.changeZoneInBatch Settle.none gs oid Zone.Command) returningCommanders
+  Foldable.traverse_ (\oid -> Event.changeZoneInBatch Settle.none gs oid Zone.Command) returningCommanders
   -- CR 704.5n / 704.5p: the Equipment does NOT follow its creature -- it detaches
   -- and stays. Not a zone change, so unlike the Aura above it does not funnel
   -- through Parun.Engine.Event's zone-change road: no Moved event and no
@@ -1148,8 +1149,8 @@ checkOnce instead boards = do
   -- the host is read off. `gs` and not the live board: this pass may already have
   -- buried the host, and the Recipient wanted is the one the permanent was
   -- attached to when the pass began.
-  Monad.forM_ detaching (\oid -> Monad.forM_ (Game.lookupObject oid gs >>= Object.attachedTo) (Event.unattach gs oid))
-  State.modify' (\g -> g {GameState.objects = List.foldl' (flip (Map.adjust (\o -> o {Object.attachedTo = Nothing}))) (GameState.objects g) detaching})
+  Foldable.for_ detaching (\oid -> Foldable.for_ (Game.lookupObject oid gs >>= Object.attachedTo) (Event.unattach gs oid))
+  State.modify' (\g -> g {GameState.objects = Foldable.foldl' (flip (Map.adjust (\o -> o {Object.attachedTo = Nothing}))) (GameState.objects g) detaching})
   -- CR 702.103f: the two halves of "it becomes unattached and ceases to be
   -- bestowed", in one write for the reason the detach above is one -- neither is
   -- a zone change, so neither funnels through Parun.Engine.Event.Core. Clearing the
@@ -1162,12 +1163,12 @@ checkOnce instead boards = do
   --
   -- Rule 702.103f says "becomes unattached" in as many words, so it is a CR
   -- 701.3d event like the detach above and is recorded the same way.
-  Monad.forM_ unbestowing (\oid -> Monad.forM_ (Game.lookupObject oid gs >>= Object.attachedTo) (Event.unattach gs oid))
-  State.modify' (\g -> g {GameState.objects = List.foldl' (flip (Map.adjust (\o -> o {Object.attachedTo = Nothing, Object.bestowed = False}))) (GameState.objects g) unbestowing})
+  Foldable.for_ unbestowing (\oid -> Foldable.for_ (Game.lookupObject oid gs >>= Object.attachedTo) (Event.unattach gs oid))
+  State.modify' (\g -> g {GameState.objects = Foldable.foldl' (flip (Map.adjust (\o -> o {Object.attachedTo = Nothing, Object.bestowed = False}))) (GameState.objects g) unbestowing})
   -- CR 704.5g/h: the destructions settled above go to their graveyards, with
   -- the put-into-graveyard batch's board for CR 704.3's reason. A member Lich's
   -- Mirror's reset took is gone, and the move finds nothing (CR 614.7).
-  Monad.mapM_ (\oid -> Event.removing Removal.Destruction oid (Event.changeZoneInBatch Settle.none gs oid Zone.Graveyard)) standing
+  Foldable.traverse_ (\oid -> Event.removing Removal.Destruction oid (Event.changeZoneInBatch Settle.none gs oid Zone.Graveyard)) standing
   -- CR 704.5s / 715.4: the Saga's controller SACRIFICES it. Neither a
   -- put-into-graveyard nor a destruction, so it joins neither batch above -- CR
   -- 701.21a is its own game action, ungated by indestructible and offering
@@ -1238,13 +1239,13 @@ checkOnce instead boards = do
           -- that half.
           Source.OfCardCopy _
             | Object.zone obj == Zone.Exile -> not (Prepare.copyStands obj departed)
-            | otherwise -> notElem (Object.zone obj) [Zone.Stack, Zone.Battlefield]
+            | otherwise -> Foldable.notElem (Object.zone obj) [Zone.Stack, Zone.Battlefield]
           _ -> False
       vanishing = filter isVanishing (Map.keys (GameState.objects departed))
       -- CR 603.10a / 608.2h: each files its record as it ceases, so a trigger
       -- looking back at the move that took it there still finds the arrival:
       -- Kaya, Spirits' Justice's scenario for a lone exiled token is the proof.
-      vanished = List.foldl' Event.forgetObject departed vanishing
+      vanished = Foldable.foldl' Event.forgetObject departed vanishing
       outcome = Departure.outcomeAfterLeaving leaving departed
       drained =
         vanished
@@ -1266,25 +1267,25 @@ checkOnce instead boards = do
       -- fires once. Two records rather than one because the constructor carries a
       -- single kind and rule 704.5q removes both, which is Damage's posture for a
       -- permanent that is a battle and a planeswalker at once.
-      annihilate g (oid, n) = List.foldl' (\h kind -> Event.removeCountersPure oid kind n h) g [CounterKind.PlusOnePlusOne, CounterKind.MinusOneMinusOne]
-      annihilated = List.foldl' annihilate drained annihilations
+      annihilate g (oid, n) = Foldable.foldl' (\h kind -> Event.removeCountersPure oid kind n h) g [CounterKind.PlusOnePlusOne, CounterKind.MinusOneMinusOne]
+      annihilated = Foldable.foldl' annihilate drained annihilations
       -- CR 704.5r's removal through the same funnel, one record per permanent
       -- per kind for the reason above.
-      recorded = List.foldl' (\g (oid, kind, n) -> Event.removeCountersPure oid kind n g) annihilated overLimit
+      recorded = Foldable.foldl' (\g (oid, kind, n) -> Event.removeCountersPure oid kind n g) annihilated overLimit
       -- CR 704.5aa: "that player's speed becomes 1", applied to the players
       -- classified from the pre-pass board above. Applied LATE like every other
       -- action in this pass, so a permanent this same pass destroyed still starts
       -- its controller's engines -- CR 704.3 makes the whole check one event.
-      revved = List.foldl' (flip Speed.startEngines) recorded revving
+      revved = Foldable.foldl' (flip Speed.startEngines) recorded revving
       -- CR 704.5t / 309.6: "the dungeon card's owner removes it from the game",
       -- applied to the dungeons classified from the pre-pass board. Applied late
       -- like every other action in this pass.
-      undungeoned = List.foldl' (flip Archenemy.toBottom) (List.foldl' (flip Dungeon.remove) revved finishedDungeons) spentSchemes
+      undungeoned = Foldable.foldl' (flip Archenemy.toBottom) (Foldable.foldl' (flip Dungeon.remove) revved finishedDungeons) spentSchemes
       -- A state-based action was performed iff any of the classifications above
       -- named something. A regenerated creature still counts as destroyed, which
       -- the CR 704.3 settle loop re-checks and -- because the regen healed the
       -- damage -- terminates.
-      acted = not (null legendVictims) || not (null worldLosers) || not (null toGraveyard) || not (null toDestroy) || not (null leaving) || not (null vanishing) || not (null annihilations) || not (null overLimit) || not (null unattachedAuras) || not (null unbestowing) || not (null detaching) || not (null revving) || not (null told) || not (null undefended) || not (null returningCommanders) || not (null finishedDungeons) || not (null spentSchemes) || not (null spentPhenomena) || not (null routed) || sectored
+      acted = not (Foldable.null legendVictims) || not (Foldable.null worldLosers) || not (Foldable.null toGraveyard) || not (Foldable.null toDestroy) || not (Foldable.null leaving) || not (Foldable.null vanishing) || not (Foldable.null annihilations) || not (Foldable.null overLimit) || not (Foldable.null unattachedAuras) || not (Foldable.null unbestowing) || not (Foldable.null detaching) || not (Foldable.null revving) || not (Foldable.null told) || not (Foldable.null undefended) || not (Foldable.null returningCommanders) || not (Foldable.null finishedDungeons) || not (Foldable.null spentSchemes) || not (Foldable.null spentPhenomena) || not (Foldable.null routed) || sectored
   -- CR 104.1: a game ends the moment a result is reached, so a later pass may
   -- not replace one. The existing result therefore wins; this pass only settles
   -- an outcome when the game did not already have one. Departure.settle is
@@ -1294,8 +1295,8 @@ checkOnce instead boards = do
   -- CR 704.6f: "the planar controller planeswalks", as the board stands once
   -- the rest of the pass has applied: in Grand Melee each spent phenomenon's
   -- (Plane.planarControllerOf).
-  Monad.unless (null spentPhenomena) $ do
+  Monad.unless (Foldable.null spentPhenomena) $ do
     settled <- State.get
     let walkers = ListUtils.nubOrd (Maybe.mapMaybe (\item -> Planechase.controllerOfFaceUp item settled) spentPhenomena)
-    Monad.forM_ walkers (Planechase.planeswalk PlaneswalkCause.Phenomenon PlaneswalkAway.FromEveryCard Nothing)
+    Foldable.for_ walkers (Planechase.planeswalk PlaneswalkCause.Phenomenon PlaneswalkAway.FromEveryCard Nothing)
   pure (acted, (snapshot, gs), thenExile)

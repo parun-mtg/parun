@@ -6,7 +6,7 @@
 -- which effect or card asked.
 module Parun.Engine.ManaFilter where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaType as ManaType
@@ -37,4 +37,4 @@ matches filter_ unit = matchesMade filter_ (ManaUnit.tags unit) (ManaUnit.manaTy
 -- | CR 614.1a: a unit under a ManaR outcome's retypes, applied in order, each
 -- rewriting it where its filter admits it as it stands by then.
 retype :: [(ManaFilter.ManaFilter, ManaType.ManaType)] -> ManaUnit.ManaUnit -> ManaUnit.ManaUnit
-retype retypes unit = List.foldl' (\u (which, manaType) -> if matches which u then u {ManaUnit.manaType = manaType} else u) unit retypes
+retype retypes unit = Foldable.foldl' (\u (which, manaType) -> if matches which u then u {ManaUnit.manaType = manaType} else u) unit retypes

@@ -1182,7 +1182,7 @@ withDealtTargets viewOf ev view =
                   Just v <- [viewOf r]
                   pure (r, v)
               ),
-          targetCount = sum (fmap Natural.Extra.length (Map.elems bySlot))
+          targetCount = Foldable.sum (fmap Natural.Extra.length (Map.elems bySlot))
         }
 
 -- CR 115.1: `context` framed so IsTarget asks whether a candidate was one of
@@ -2353,7 +2353,7 @@ contextIn gs p s = (contextFor (GameSettings.teams (MatchScope.settings (GameSta
 -- positive, Quantity.CountersMovedThisTurn reads it.
 countersMoved :: Context -> CounterMotion.CounterMotion -> Maybe (CounterKind.CounterKind Keyword.Type.Keyword) -> View -> Natural.Natural
 countersMoved context motion kind view =
-  let moved admits = sum (Map.filterWithKey (\(mover, placed) _ -> all (== placed) kind && admits mover) (countersMovedThisTurn view))
+  let moved admits = Foldable.sum (Map.filterWithKey (\(mover, placed) _ -> Foldable.all (== placed) kind && admits mover) (countersMovedThisTurn view))
    in case motion of
         CounterMotion.Put relation -> case perspective context of
           Just you -> moved (maybe False (relationHolds context relation you))
@@ -2464,8 +2464,8 @@ readsProducer predicate = case predicate of
 -- Any other atom answers False, which reads the whole card.
 readsCharacteristicsOnly :: Filter.Filter keyword -> Bool
 readsCharacteristicsOnly predicate = case predicate of
-  Filter.And fs -> all readsCharacteristicsOnly fs
-  Filter.Or fs -> all readsCharacteristicsOnly fs
+  Filter.And fs -> Foldable.all readsCharacteristicsOnly fs
+  Filter.Or fs -> Foldable.all readsCharacteristicsOnly fs
   Filter.Not f -> readsCharacteristicsOnly f
   Filter.HasCardType _ -> True
   Filter.HasSupertype _ -> True
@@ -2501,7 +2501,7 @@ measureOf measure = case measure of
   Measure.UnlockedDoors -> Just . toInteger . Set.size . unlockedHalves
   Measure.LockedDoors -> Just . toInteger . Set.size . lockedHalves
   Measure.ModesChosen -> fmap toInteger . modesChosen
-  Measure.ActivatedAbilityCount -> Just . toInteger . length . activatedAbilityCosts
+  Measure.ActivatedAbilityCount -> Just . toInteger . Foldable.length . activatedAbilityCosts
   -- CR 702.164b: 0 for an object with no ability of the family.
   Measure.TotalKeywordValue f -> Just . toInteger . Keyword.totalValue f . keywords
   Measure.CastOrdinal -> fmap toInteger . castOrdinal
@@ -2576,7 +2576,7 @@ relatesTo context view comparison operand measured = case (operand, measured) of
       let inScope peer = case scope of
             CandidateScope.EveryCandidate -> True
             CandidateScope.SameController -> Maybe.isJust (controller view) && controller peer == controller view
-       in all
+       in Foldable.all
             (compares comparison n)
             ( do
                 (oid, peer) <- Map.toList pool
@@ -2622,15 +2622,15 @@ someSubsetMeets comparison t fewest values =
           ( Set.fromList
               (fmap (\(total, count) -> (total + value, min fewest (count + 1))) (filter (\(total, _) -> total + value <= t) (Set.toList seen)))
           )
-   in if elem comparison [Comparison.AtLeast, Comparison.GreaterThan]
-        then compares comparison (sum values) t && List.genericLength values >= fewest
-        else any (\(total, count) -> count >= fewest && compares comparison total t) (Set.toList (List.foldl' step (Set.singleton (0, 0)) values))
+   in if Foldable.elem comparison [Comparison.AtLeast, Comparison.GreaterThan]
+        then compares comparison (Foldable.sum values) t && List.genericLength values >= fewest
+        else Foldable.any (\(total, count) -> count >= fewest && compares comparison total t) (Set.toList (Foldable.foldl' step (Set.singleton (0, 0)) values))
 
 -- The subsets `someSubsetMeets` asks after, each in the items' order, one
 -- taking an item listed before one leaving it.
 meetingSubsets :: Comparison.Comparison -> Integer -> Natural.Natural -> [(a, Integer)] -> [[a]]
 meetingSubsets comparison t fewest =
-  let bounded = notElem comparison [Comparison.AtLeast, Comparison.GreaterThan]
+  let bounded = Foldable.notElem comparison [Comparison.AtLeast, Comparison.GreaterThan]
       go total count items = case items of
         [] -> Monad.guard ((count >= fewest) && compares comparison total t) *> [[]]
         (item, value) : later ->
@@ -2786,8 +2786,8 @@ sharesAnchored trait anchor =
               -- the whole pool first.
               sweep :: (Ord value) => (View -> Set.Set value) -> Maybe ((View -> Bool) -> View -> Seq.Seq View -> Bool)
               sweep traitOf = case (quantifier, pool) of
-                (GroupQuantifier.AnyMember, _) -> Just (\admits view -> any (\member -> admits member && meets (traitOf view) (traitOf member)))
-                (GroupQuantifier.EachMember, AnchorPool.BoundAt _) -> Just (\admits view members -> let admitted = Seq.filter admits members in not (null admitted) && all (meets (traitOf view) . traitOf) admitted)
+                (GroupQuantifier.AnyMember, _) -> Just (\admits view -> Foldable.any (\member -> admits member && meets (traitOf view) (traitOf member)))
+                (GroupQuantifier.EachMember, AnchorPool.BoundAt _) -> Just (\admits view members -> let admitted = Seq.filter admits members in not (Foldable.null admitted) && Foldable.all (meets (traitOf view) . traitOf) admitted)
                 (GroupQuantifier.EachMember, _) -> Nothing
                 (GroupQuantifier.MostCommon ties, AnchorPool.Permanents) -> Just (\admits view -> meets (traitOf view) . mostCommon ties . Map.unionsWith (+) . fmap (Map.fromSet (const (1 :: Int)) . traitOf) . Foldable.toList . Seq.filter admits)
                 (GroupQuantifier.MostCommon _, _) -> Nothing
@@ -2795,7 +2795,7 @@ sharesAnchored trait anchor =
                   Just
                     ( \admits view members -> case Foldable.toList (Seq.filter admits members) of
                         [] -> False
-                        first : rest -> meets (traitOf view) (List.foldl' (\common member -> Set.intersection common (traitOf member)) (traitOf first) rest)
+                        first : rest -> meets (traitOf view) (Foldable.foldl' (\common member -> Set.intersection common (traitOf member)) (traitOf first) rest)
                     )
                 (GroupQuantifier.CommonToEach, _) -> Nothing
                 (GroupQuantifier.LatestMember, AnchorPool.SpellsCastThisTurn) ->
@@ -2813,7 +2813,7 @@ sharesAnchored trait anchor =
               mostCommon ties counts =
                 let leaders = case Map.elems counts of
                       [] -> Set.empty
-                      tallies -> Map.keysSet (Map.filter (== maximum tallies) counts)
+                      tallies -> Map.keysSet (Map.filter (== Foldable.maximum tallies) counts)
                  in case ties of
                       Ties.TiesIncluded -> leaders
                       Ties.TiesExcluded -> if Set.size leaders == 1 then leaders else Set.empty
@@ -3001,14 +3001,14 @@ protectsFromColor :: Color.Color -> Filter.Filter keyword -> Bool
 protectsFromColor c quality = case quality of
   Filter.HasColor c' -> c == c'
   Filter.Unwritten q -> protectsFromColor c q
-  Filter.Or qs -> any (protectsFromColor c) qs
+  Filter.Or qs -> Foldable.any (protectsFromColor c) qs
   _ -> False
 
 -- CR 107.5: whether these costs, Filter.HasActivatedAbility's or
 -- ActivationCriteria.whichCost's, reach this one. {Q} is CR 107.6's own
 -- symbol, and tapping OTHER permanents names no symbol.
 reachesCost :: ProhibitedCost.ProhibitedCost -> Cost.Cost Keyword.Type.Keyword -> Bool
-reachesCost reach cost = reachesTapping reach (elem CostComponent.TapThis (Cost.components cost))
+reachesCost reach cost = reachesTapping reach (Foldable.elem CostComponent.TapThis (Cost.components cost))
 
 -- reachesCost given whether the cost holds CR 107.5's {T}, which is all it asks.
 reachesTapping :: ProhibitedCost.ProhibitedCost -> Bool -> Bool
@@ -3056,7 +3056,7 @@ matches context view predicate = case predicate of
       || (zone view == Just Zone.Graveyard && Set.member n (countsAsNamedFor view) && Set.member n (sourceNames context))
   -- All its names together, by It Came from Planet Glurg's ruling of
   -- 2022-10-07 ("six words in its name").
-  Filter.NameWordsAtLeast n -> sum (fmap NameWords.wordCount (Set.toList (names view))) >= n
+  Filter.NameWordsAtLeast n -> Foldable.sum (fmap NameWords.wordCount (Set.toList (names view))) >= n
   -- The same membership test, against the set CR 206.3 defines rather than one
   -- name the card gives. ANY of the candidate's names, which is CR 709.4a's
   -- reading exactly as HasName's is -- Parun.FilterSpec's "CR 709.4a matches an
@@ -3065,7 +3065,7 @@ matches context view predicate = case predicate of
   -- Parun.Codec.Expansion.make keeps out of card data.
   Filter.HasNameOriginallyPrintedIn e -> case Expansion.names e of
     Nothing -> False
-    Just listed -> any (\name -> Set.member name listed) (names view)
+    Just listed -> Foldable.any (\name -> Set.member name listed) (names view)
   -- CR 702.1 / CR 109.3: abilities ARE a characteristic, so this is the same kind
   -- of read HasCardType is -- off the projection where there is one, which is what
   -- makes "target creature with flying" (Plummet, CR 702.9) track a grant and a
@@ -3081,16 +3081,16 @@ matches context view predicate = case predicate of
   -- repository's recurring bug, and the set being scanned is a single object's
   -- abilities, never the board.
   Filter.HasKeywordFamily f ->
-    any ((== Just f) . Keyword.familyOf) (Map.keys (keywords view))
+    Foldable.any ((== Just f) . Keyword.familyOf) (Map.keys (keywords view))
   -- CR 702.5a: some enchant instance is a bare "Enchant [card type]", read off
   -- the projection for HasKeyword's reason. A bare "enchant creature" is the
   -- Creatures pool with no Filter; the Permanents pool narrowed by the card type
   -- alone says the same, and Celestial Mantle writes it so.
-  Filter.HasEnchant t -> any (enchantsBare t) (enchant view)
+  Filter.HasEnchant t -> Foldable.any (enchantsBare t) (enchant view)
   -- CR 702.16a: some protection ability's quality is the colour
   -- (protectsFromColor), read off the projection for HasKeyword's reason.
   Filter.HasProtectionFrom c ->
-    any (protectsFromColor c) (Maybe.mapMaybe protectionQuality (Map.keys (keywords view)))
+    Foldable.any (protectsFromColor c) (Maybe.mapMaybe protectionQuality (Map.keys (keywords view)))
   -- CR 208.1 / 202.3: one comparison, whatever is measured and whatever it is
   -- measured against. False unless BOTH numbers are readable: an object with no
   -- power (CR 208.3) is not "a creature with power 2 or less", and an operand
@@ -3137,13 +3137,13 @@ matches context view predicate = case predicate of
   -- cost at all repeats nothing.
   Filter.ManaCostRepeatsSymbol ->
     let symbols = foldMap ManaCost.unwrap (manaCost view)
-     in length (ListUtils.nubOrd symbols) < length symbols
+     in Foldable.length (ListUtils.nubOrd symbols) < Foldable.length symbols
   -- Over the mana cost's symbols, CR 709.4b's combined cost included; an
   -- object with no mana cost has none. An activated ability's activation cost
   -- stands in for the mana cost (CR 602.2b), Glava, Five-Advents Mage's "an
   -- ability with {X} in its activation cost".
   Filter.ManaCostHasSymbol kind ->
-    any (ManaSymbolText.isOfKind kind) (foldMap ManaCost.unwrap (manaCost view) <> foldMap ManaCost.unwrap (activationCost view))
+    Foldable.any (ManaSymbolText.isOfKind kind) (foldMap ManaCost.unwrap (manaCost view) <> foldMap ManaCost.unwrap (activationCost view))
   -- CR 202.1: the same cost by manaCostKey, CR 709.4b's combined cost for a
   -- split card. An object with no mana cost (CR 202.1b) has none to be the
   -- same, and {0} is a mana cost (CR 118.5a).
@@ -3182,7 +3182,7 @@ matches context view predicate = case predicate of
   Filter.HeldBy holder rel -> case (heldBy holder view, rel) of
     (Nothing, _) -> False
     (Just h, ControllerRelation.Related relation) -> maybe False (\p -> relationHolds context relation p h) (perspective context)
-    (Just h, ControllerRelation.NamedBySource which) -> any (Set.member h) (Map.lookup which (sourcePlayers context))
+    (Just h, ControllerRelation.NamedBySource which) -> Foldable.any (Set.member h) (Map.lookup which (sourcePlayers context))
     (Just _, ControllerRelation.InSlot _) -> False
     (Just _, ControllerRelation.Among _) -> False
     (Just h, ControllerRelation.LeftOf anchor) -> leftOfAnchor context anchor == Just h
@@ -3196,7 +3196,7 @@ matches context view predicate = case predicate of
   -- shared team turns. CR 805.9's choice is the target's controller, unasked
   -- (docs/decisions/which-active-player-a-targeting-ability-names-under-shared-team-turns.md).
   Filter.ControlledByRole role -> case controller view of
-    Just c -> List.elem c (roleHolders context role)
+    Just c -> Foldable.elem c (roleHolders context role)
     Nothing -> False
   -- CR 603.2's "that player controls" and "target player owns". `bakeBound`
   -- below replaces the atom before either of CR 115's moments judges the slot; a
@@ -3233,7 +3233,7 @@ matches context view predicate = case predicate of
   -- CR 106.3: a unit names its producer only where that producer asks
   -- (Parun.Types.ManaUnit.producer), so every other unit is Nothing here.
   Filter.PaidWithManaFromSource -> case source context of
-    Just src -> any ((== Just src) . ManaUnit.producer) (Mana.unwrap (manaSpent view))
+    Just src -> Foldable.any ((== Just src) . ManaUnit.producer) (Mana.unwrap (manaSpent view))
     Nothing -> False
   -- The baked half: the candidate IS this object, with no source to relate it to.
   -- Vacuously False off an object, `identity` being Nothing for a player view.
@@ -3244,7 +3244,7 @@ matches context view predicate = case predicate of
   -- Vacuously False where no source frames the match or the candidate targets
   -- nothing.
   Filter.TargetsSource -> case source context of
-    Just src -> any ((== Just src) . Recipient.objectOf) (targets view)
+    Just src -> Foldable.any ((== Just src) . Recipient.objectOf) (targets view)
     Nothing -> False
   -- CR 115.1 with "only" on it, asked by DESCRIPTION: the candidate targets
   -- exactly one thing, and the nest matches that thing's own view rather than
@@ -3275,26 +3275,26 @@ matches context view predicate = case predicate of
   -- same context, so "a permanent YOU control" (Rebuff the Wicked) reads the
   -- evaluating source's controller and never the candidate's. CR 115.9b ignores
   -- a target that left its zone, which targetViews' dropped key is.
-  Filter.TargetsMatching f -> any (\target -> matches context target f) (targetViews view)
+  Filter.TargetsMatching f -> Foldable.any (\target -> matches context target f) (targetViews view)
   -- TargetsMatching the other way round: some stack object, judged in the SAME
   -- context, has the candidate among its targets, so Goblin Artisans' "another
   -- creature" is FromSource (Not IsSource) read against the activating source.
   -- An object alone, CouldBeTargetedBy's posture; vacuously False where no
   -- source frames the match (stackViews).
   Filter.TargetedBy f -> case identity view of
-    Just oid -> any (\other -> any ((== Just oid) . Recipient.objectOf) (targets other) && matches context other f) (stackViews context)
+    Just oid -> Foldable.any (\other -> Foldable.any ((== Just oid) . Recipient.objectOf) (targets other) && matches context other f) (stackViews context)
     Nothing -> False
   -- TargetsMatching's posture over what the candidate would destroy rather
   -- than what it targets: the nest is judged in the SAME context, so "a land
   -- YOU control" reads the evaluating source's controller (Equinox).
-  Filter.WouldDestroy f -> any (\destroyed -> matches context destroyed f) (foldMap (wouldDestroy context) (identity view))
+  Filter.WouldDestroy f -> Foldable.any (\destroyed -> matches context destroyed f) (foldMap (wouldDestroy context) (identity view))
   -- CR 115.1's player target, judged against the perspective the way HeldBy Controller
   -- judges a controller. ONLY a ToPlayer counts: CR 115.10a says an object is a
   -- target only where the word names it, and a spell aimed at a creature names
   -- the creature and not its controller. A player with no entry in
   -- targetViews has left the game, which CR 115.9b ignores.
   Filter.TargetsPlayer relation -> case perspective context of
-    Just p -> any (\r -> case r of Recipient.ToPlayer q -> Map.member r (targetViews view) && relationHolds context relation p q; _ -> False) (targets view)
+    Just p -> Foldable.any (\r -> case r of Recipient.ToPlayer q -> Map.member r (targetViews view) && relationHolds context relation p q; _ -> False) (targets view)
     Nothing -> False
   -- IsSource one field over: the id the RESOLUTION bound rather than the id the
   -- evaluation is sourced at. Vacuously False for a slot naming nothing, which
@@ -3325,7 +3325,7 @@ matches context view predicate = case predicate of
   -- and EMPTY is the other case: a bound object with no controller (CR 108.4), and
   -- nothing shares a controller with it.
   Filter.ControllerRelatesToBound relation hop slot ->
-    let relates pids = maybe False (\c -> any (\p -> relationHolds context relation p c) pids) (controller view)
+    let relates pids = maybe False (\c -> Foldable.any (\p -> relationHolds context relation p c) pids) (controller view)
      in case hop of
           Hop.Itself -> maybe True relates (Map.lookup slot (slotControllers context))
           -- CR 110.2 asked of the bound object's HOST (CR 303.4b), one link along
@@ -3369,12 +3369,12 @@ matches context view predicate = case predicate of
           DraftNote.CreatureType subtype -> Just (Filter.HasSubtype subtype)
           DraftNote.Number _ -> Nothing
           DraftNote.Player _ -> Nothing
-     in any (matches context view) (Maybe.mapMaybe asked (Foldable.toList noted))
+     in Foldable.any (matches context view) (Maybe.mapMaybe asked (Foldable.toList noted))
   -- CR 205.3 read off the PROJECTION, the HasSubtype arm above with the subtype
   -- arriving on the Context: whatever CR 613.1d's layer left the candidate
   -- wearing is what CR 607.2d's link is compared against. A source that has
   -- chosen none matches nothing.
-  Filter.HasChosenSubtype reading -> any (\x -> Set.member x (subtypes view)) (foldMap (ChoiceOrdinal.chosenBy reading) (sourceChosenSubtype context))
+  Filter.HasChosenSubtype reading -> Foldable.any (\x -> Set.member x (subtypes view)) (foldMap (ChoiceOrdinal.chosenBy reading) (sourceChosenSubtype context))
   -- CR 205.2a, HasChosenSubtype's arm one characteristic over.
   Filter.HasChosenCardType ordinal -> maybe False (\x -> Set.member x (cardTypes view)) (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)
   -- CR 607.2d by identity: what the source chose names an object, not a quality.
@@ -3421,7 +3421,7 @@ matches context view predicate = case predicate of
                 Just letter <- [NameWords.initialLetter word]
                 pure letter
             )
-     in any (maybe False (\x -> Set.member x stickered) . NameWords.initialLetter . CardName.unwrap) (Set.toList (names view))
+     in Foldable.any (maybe False (\x -> Set.member x stickered) . NameWords.initialLetter . CardName.unwrap) (Set.toList (names view))
   -- Rule 702.16k's reading per player, for rule 702.16i's "each of your
   -- opponents" (Absolute Virtue): the relation stands in for the chosen player,
   -- read against the perspective, the protection carrier's controller.
@@ -3445,7 +3445,7 @@ matches context view predicate = case predicate of
   Filter.IsPlayer rel -> case (playerIdentity view, rel) of
     (Nothing, _) -> False
     (Just candidate, ControllerRelation.Related relation) -> maybe False (\you -> relationHolds context relation you candidate) (perspective context)
-    (Just candidate, ControllerRelation.NamedBySource which) -> any (Set.member candidate) (Map.lookup which (sourcePlayers context))
+    (Just candidate, ControllerRelation.NamedBySource which) -> Foldable.any (Set.member candidate) (Map.lookup which (sourcePlayers context))
     (Just _, ControllerRelation.InSlot _) -> False
     (Just _, ControllerRelation.Among _) -> False
     (Just _, ControllerRelation.LeftOf _) -> False
@@ -3460,7 +3460,7 @@ matches context view predicate = case predicate of
   -- IsPlayerInRole Defending outside a combat restriction" keeps it out of card
   -- data.
   Filter.IsPlayerInRole role -> case playerIdentity view of
-    Just candidate -> List.elem candidate (roleHolders context role)
+    Just candidate -> Foldable.elem candidate (roleHolders context role)
     Nothing -> False
   -- The controller of the object a slot names, and False WHEREVER IT IS REACHED,
   -- for Controls' reason below: Parun.Engine.Count.bakePerspective
@@ -3517,7 +3517,7 @@ matches context view predicate = case predicate of
   Filter.IsAttackingPlayer rel -> case (attackingPlayer view, rel) of
     (Nothing, _) -> False
     (Just a, ControllerRelation.Related relation) -> maybe False (\p -> relationHolds context relation p a) (perspective context)
-    (Just a, ControllerRelation.NamedBySource which) -> any (Set.member a) (Map.lookup which (sourcePlayers context))
+    (Just a, ControllerRelation.NamedBySource which) -> Foldable.any (Set.member a) (Map.lookup which (sourcePlayers context))
     (Just _, ControllerRelation.InSlot _) -> False
     (Just _, ControllerRelation.Among _) -> False
     -- Unprinted: a player to someone's left attacked, which
@@ -3552,7 +3552,7 @@ matches context view predicate = case predicate of
   -- the SAME context, HasAttached's reason: "a creature you control" stays the
   -- ability controller's.
   Filter.IsBlocking Nothing -> blocking view
-  Filter.IsBlocking (Just f) -> any (\attacker -> matches context attacker f) (blockedViews view)
+  Filter.IsBlocking (Just f) -> Foldable.any (\attacker -> matches context attacker f) (blockedViews view)
   -- CR 509.1h: the status the declaration confers, or that an effect confers
   -- (Effect.BecomesBlocked). A live read of the same record, off the keys rather
   -- than the sets -- so this can be True with nothing at all blocking the
@@ -3564,14 +3564,14 @@ matches context view predicate = case predicate of
   -- Relentless Assault's "creatures that attacked this turn" means.
   -- ThisCombat keeps only what the combat phase in progress logged (CR 511.3).
   Filter.DeclaredThisTurn window role ->
-    let declared r = any (\(w, r') -> r' == r && windowReaches window w) (declaredThisTurn view)
-        partnered side partner = any (\(w, r, v) -> r == side && windowReaches window w && matches context v partner) (blocksThisTurn view)
+    let declared r = Foldable.any (\(w, r') -> r' == r && windowReaches window w) (declaredThisTurn view)
+        partnered side partner = Foldable.any (\(w, r, v) -> r == side && windowReaches window w && matches context v partner) (blocksThisTurn view)
      in case role of
           DeclaredRole.Attacked kind Nothing -> declared (DeclaredRole.Attacked kind Nothing)
           -- CR 508.6: the defending player the declaration recorded, judged
           -- against the perspective as IsAttackingPlaneswalker's controller is.
           DeclaredRole.Attacked kind (Just relation) ->
-            any
+            Foldable.any
               ( \(w, r') -> case r' of
                   DeclaredRole.Attacked kind' (Just defender) -> kind' == kind && windowReaches window w && maybe False (\p -> relationHolds context relation p defender) (perspective context)
                   _ -> False
@@ -3641,8 +3641,8 @@ matches context view predicate = case predicate of
   Filter.DealtDamageThisTurn kind by excess atLeast ->
     let sources = do
           ev <- dealtDamageThisTurn view
-          Monad.guard (all (== DamageEvent.kind ev) kind)
-          Monad.guard (all (matches context (dealtByView ev)) by)
+          Monad.guard (Foldable.all (== DamageEvent.kind ev) kind)
+          Monad.guard (Foldable.all (matches context (dealtByView ev)) by)
           Monad.guard (not excess || DamageEvent.excess ev > 0)
           pure (DamageEvent.source ev)
      in toInteger (Set.size (Set.fromList sources)) >= toInteger (max 1 atLeast)
@@ -3698,11 +3698,11 @@ matches context view predicate = case predicate of
           DamagedParty.Candidate ->
             (Maybe.isJust (playerIdentity view) && Recipient.playerOf damaged == playerIdentity view)
               || (Maybe.isJust (identity view) && Recipient.objectOf damaged == identity view)
-        hit dealerId (damaged, dealtKind, damagedTypes) = toParty dealerId damaged damagedTypes && all (== dealtKind) wanted
+        hit dealerId (damaged, dealtKind, damagedTypes) = toParty dealerId damaged damagedTypes && Foldable.all (== dealtKind) wanted
         dealtBy (dealerId, thisTurn, allEarlier) = case window of
-          Lookback.ThisTurn -> any (\(damaged, dealtKind, damagedTypes, _) -> hit dealerId (damaged, dealtKind, damagedTypes)) thisTurn
-          Lookback.ThisCombat -> any (\(damaged, dealtKind, damagedTypes, thisCombat) -> thisCombat && hit dealerId (damaged, dealtKind, damagedTypes)) thisTurn
-          Lookback.AsThisObject -> any (\(damaged, dealtKind, damagedTypes, _) -> hit dealerId (damaged, dealtKind, damagedTypes)) thisTurn || any (hit dealerId) allEarlier
+          Lookback.ThisTurn -> Foldable.any (\(damaged, dealtKind, damagedTypes, _) -> hit dealerId (damaged, dealtKind, damagedTypes)) thisTurn
+          Lookback.ThisCombat -> Foldable.any (\(damaged, dealtKind, damagedTypes, thisCombat) -> thisCombat && hit dealerId (damaged, dealtKind, damagedTypes)) thisTurn
+          Lookback.AsThisObject -> Foldable.any (\(damaged, dealtKind, damagedTypes, _) -> hit dealerId (damaged, dealtKind, damagedTypes)) thisTurn || Foldable.any (hit dealerId) allEarlier
      in case dealer of
           Actor.Candidate -> dealtBy (identity view, dealtDamageTo view, dealtDamageEarlier view)
           Actor.Source -> dealtBy (source context, sourceDealtDamage context, sourceDealtDamageEarlier context)
@@ -3710,7 +3710,7 @@ matches context view predicate = case predicate of
           -- ControllerRelatesToBound's reason: CR 601.2c's offer before the
           -- sibling is chosen, which Parun.Engine.Target.selectionLegal's joint
           -- check narrows.
-          Actor.InSlot slot -> maybe True (any (\(oid, thisTurn, allEarlier) -> dealtBy (Just oid, thisTurn, allEarlier))) (Map.lookup slot (slotDealtDamage context))
+          Actor.InSlot slot -> maybe True (Foldable.any (\(oid, thisTurn, allEarlier) -> dealtBy (Just oid, thisTurn, allEarlier))) (Map.lookup slot (slotDealtDamage context))
   -- CR 400.7 / 608.2i: the same look-back over the zone changes. A permanent
   -- that left and came back is a new object whose entry this is; one that phased
   -- in or turned face up made no entry at all (CR 702.26d, CR 708.8). A card that
@@ -3729,7 +3729,7 @@ matches context view predicate = case predicate of
           (Just you, Just player) -> relationHolds context relation you player
           _ -> False
      in case arrival of
-          Just moved -> MovedBetween.to moved == to && (Set.null from || Set.member (MovedBetween.from moved) from) && all enteredUnder under && (not discarded || discardedThisTurn view)
+          Just moved -> MovedBetween.to moved == to && (Set.null from || Set.member (MovedBetween.from moved) from) && Foldable.all enteredUnder under && (not discarded || discardedThisTurn view)
           Nothing -> False
   -- CR 122.6 / 122.6a: the same look-back over the counters moved; see
   -- countersMoved.
@@ -3761,7 +3761,7 @@ matches context view predicate = case predicate of
   -- abilities, or with Just one keyword's, read off its own field. Vacuously
   -- False for a context with no source, ConvokedSourceThisTurn's reason.
   Filter.TappedToPaySourceThisTurn paying -> case source context of
-    Just src -> any (\(paidFor, keyword) -> paidFor == src && maybe True ((== keyword) . Just) paying) (tappedToPayThisTurn view)
+    Just src -> Foldable.any (\(paidFor, keyword) -> paidFor == src && maybe True ((== keyword) . Just) paying) (tappedToPayThisTurn view)
     Nothing -> False
   -- CR 302.6: not a look-back over the log at all, unlike DeclaredThisTurn,
   -- LeftLibraryThisTurn and DealtDamageThisTurn -- the engine keeps the answer as
@@ -3786,7 +3786,7 @@ matches context view predicate = case predicate of
   -- Each attacher's view is matched against the SAME context, for the reason
   -- AttachedTo's arm gives: CR 109.5's "you" stays the ability's controller, so
   -- `HasAttached (HeldBy Controller You)` asks after Auras YOU control.
-  Filter.HasAttached f -> any (\attacher -> matches context attacher f) (attachedViews view)
+  Filter.HasAttached f -> Foldable.any (\attacher -> matches context attacher f) (attachedViews view)
   -- CR 701.3a / 301.5a: IsSource's comparison in the other direction -- the
   -- candidate's HOST against the anchored object, rather than the candidate
   -- itself. A live read of Object.attachedTo, so an Equipment unequipped by CR
@@ -3840,7 +3840,7 @@ matches context view predicate = case predicate of
   Filter.IsCommander -> commander view
   -- CR 113.3b against rule 113.3c, read the way IsToken above is: a live read of
   -- what the object IS (Object.source), which no layer rewrites.
-  Filter.IsActivatedAbility criteria -> any (abilityMeets criteria) (activatedAbility view)
+  Filter.IsActivatedAbility criteria -> Foldable.any (abilityMeets criteria) (activatedAbility view)
   -- CR 113.1c, the atom above widened to both of CR 113.3's kinds, and read the
   -- same way: a live read of what the object IS (Object.source).
   Filter.IsAbility -> ability view
@@ -3872,7 +3872,7 @@ matches context view predicate = case predicate of
   -- the abilities. A live read: the projection is re-asked on every match, so a
   -- land Humility has stripped stops matching at once, and CR 702.29b's and CR
   -- 702.77b's abilities are in the list the builder measured.
-  Filter.HasActivatedAbility kind costs -> any (\(k, cost) -> all (== k) kind && reachesCost costs cost) (activatedAbilityCosts view)
+  Filter.HasActivatedAbility kind costs -> Foldable.any (\(k, cost) -> Foldable.all (== k) kind && reachesCost costs cost) (activatedAbilityCosts view)
   -- CR 113.1a, applied by the builder that holds the abilities, the arm above's
   -- posture.
   Filter.HasAbility name -> hasAbility view name
@@ -3894,10 +3894,10 @@ matches context view predicate = case predicate of
   -- CR 601.2b either way: an optional additional cost declared, or the
   -- alternative cost the candidate was cast for (Henzie "Toolbox" Torre's
   -- "blitz costs you pay").
-  Filter.Paid designator -> Keyword.timesPaid designator (paidCosts view) > 0 || any (Keyword.designates designator) (castUsing view)
+  Filter.Paid designator -> Keyword.timesPaid designator (paidCosts view) > 0 || Foldable.any (Keyword.designates designator) (castUsing view)
   -- CR 400.7: a stamp written as the object arrived, so it answers the same way
   -- for as long as the object lasts, and off LastKnown once it has left.
-  Filter.EnteredUsing designator -> any (Keyword.designates designator) (enteredUsing view)
+  Filter.EnteredUsing designator -> Foldable.any (Keyword.designates designator) (enteredUsing view)
   Filter.IsPrototyped -> prototyped view
   Filter.IsPreparedSpell -> preparedSpell view
   Filter.IsModal -> Maybe.isJust (modesChosen view)
@@ -3965,13 +3965,13 @@ matches context view predicate = case predicate of
   -- a zero placement outright, and its removeCounters DELETES the key rather than
   -- leaving it at zero -- so that half is a regression fence rather than a
   -- behaviour a board can show. Parun.FilterSpec's own case says so at the site.
-  Filter.HasCountersOfAnyKind -> any (> 0) (Map.elems (counters view))
+  Filter.HasCountersOfAnyKind -> Foldable.any (> 0) (Map.elems (counters view))
   -- CR 123.6-123.9: read off the object, never a projection (CR 123.1).
-  Filter.HasSticker kind -> any ((== kind) . stickerKindOf) (stickers view)
+  Filter.HasSticker kind -> Foldable.any ((== kind) . stickerKindOf) (stickers view)
   -- CR 123.4.
-  Filter.Stickered -> not (null (stickers view))
-  Filter.And fs -> all (matches context view) fs
-  Filter.Or fs -> any (matches context view) fs
+  Filter.Stickered -> not (Foldable.null (stickers view))
+  Filter.And fs -> Foldable.all (matches context view) fs
+  Filter.Or fs -> Foldable.any (matches context view) fs
   Filter.Not f -> not (matches context view f)
   Filter.Unwritten f -> matches context view f
 
@@ -4007,7 +4007,7 @@ roleHolders context role = case role of
 -- answers it, so a decoded event's facts without it still meet the default.
 abilityMeets :: ActivationCriteria.ActivationCriteria Keyword.Type.Keyword -> AbilityFacts.AbilityFacts -> Bool
 abilityMeets criteria facts =
-  maybe True (\g -> any (Keyword.designates g) (AbilityFacts.keyword facts)) (ActivationCriteria.grantedBy criteria)
+  maybe True (\g -> Foldable.any (Keyword.designates g) (AbilityFacts.keyword facts)) (ActivationCriteria.grantedBy criteria)
     && maybe True ((== Binding.asWritten (AbilityFacts.name facts)) . Just) (ActivationCriteria.whichAbility criteria)
     && maybe True (== AbilityFacts.kind facts) (ActivationCriteria.whichKind criteria)
     && maybe True (== AbilityFacts.loyalty facts) (ActivationCriteria.whichLoyalty criteria)
@@ -4367,8 +4367,8 @@ manaValueThresholds predicate = case predicate of
     Operand.OfEachOtherCandidate _ -> []
     Operand.Yours _ -> []
     Operand.ChosenNumber -> []
-  Filter.And fs -> concatMap manaValueThresholds fs
-  Filter.Or fs -> concatMap manaValueThresholds fs
+  Filter.And fs -> Foldable.concatMap manaValueThresholds fs
+  Filter.Or fs -> Foldable.concatMap manaValueThresholds fs
   Filter.Not f -> manaValueThresholds f
   Filter.Unwritten f -> manaValueThresholds f
   -- Descended into, which OVER-reports: the literals inside bound the mana value
@@ -4562,8 +4562,8 @@ manaValueThresholds predicate = case predicate of
 -- Exhaustive, not over Parun.Engine.Children: a classification, every atom judged by someone reading it.
 statesAQuality :: Filter.Filter keyword -> Bool
 statesAQuality predicate = case predicate of
-  Filter.And fs -> any statesAQuality fs
-  Filter.Or fs -> all statesAQuality fs
+  Filter.And fs -> Foldable.any statesAQuality fs
+  Filter.Or fs -> Foldable.all statesAQuality fs
   Filter.Not _ -> True
   Filter.Unwritten f -> statesAQuality f
   -- A quality like any other atom's, whatever the nested filter says: a search
@@ -4771,8 +4771,8 @@ statesAQuality predicate = case predicate of
 -- Exhaustive, not over Parun.Engine.Children: a classification, every atom judged by someone reading it.
 readsSourceValues :: Filter.Filter keyword -> Bool
 readsSourceValues predicate = case predicate of
-  Filter.And fs -> any readsSourceValues fs
-  Filter.Or fs -> any readsSourceValues fs
+  Filter.And fs -> Foldable.any readsSourceValues fs
+  Filter.Or fs -> Foldable.any readsSourceValues fs
   Filter.Not f -> readsSourceValues f
   Filter.Unwritten f -> readsSourceValues f
   Filter.Controls _ f -> readsSourceValues f
@@ -4870,9 +4870,9 @@ readsSourceValues predicate = case predicate of
   Filter.IsAttackingPlayer _ -> False
   Filter.IsAttackingPlaneswalker _ -> False
   Filter.IsAttackingBattle _ -> False
-  Filter.IsBlocking f -> any readsSourceValues f
+  Filter.IsBlocking f -> Foldable.any readsSourceValues f
   Filter.HasBlockStatus _ -> False
-  Filter.DeclaredThisTurn _ role -> any readsSourceValues (blockPartner role)
+  Filter.DeclaredThisTurn _ role -> Foldable.any readsSourceValues (blockPartner role)
   Filter.CouldAttackThisTurn -> False
   Filter.DeclaredAttackerThisCombat -> False
   Filter.DeclaredAttackedThisCombat _ -> False
@@ -4881,7 +4881,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsGoaded -> False
   Filter.LeftLibraryThisTurn _ -> False
   Filter.CantPayKeywordCost _ -> False
-  Filter.DealtDamageThisTurn _ by _ _ -> any readsSourceValues by
+  Filter.DealtDamageThisTurn _ by _ _ -> Foldable.any readsSourceValues by
   Filter.LostLifeThisTurn -> False
   Filter.ActivatedThisTurn -> False
   Filter.ActedThisTurn _ -> False
@@ -4896,7 +4896,7 @@ readsSourceValues predicate = case predicate of
   Filter.AttachedTo f -> readsSourceValues f
   Filter.BeforeMove f -> readsSourceValues f
   Filter.HasAttached f -> readsSourceValues f
-  Filter.IsAttachedTo anchor -> any readsSourceValues (anchorFilter anchor)
+  Filter.IsAttachedTo anchor -> Foldable.any readsSourceValues (anchorFilter anchor)
   Filter.IsEvaluated -> False
   Filter.IsHostOfSource -> False
   Filter.EnteredWithSource -> False
@@ -4922,7 +4922,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsDoubleFaced -> False
   Filter.IsRingBearer -> False
   Filter.IsPaired -> False
-  Filter.IsPairedWith anchor -> any readsSourceValues (anchorFilter anchor)
+  Filter.IsPairedWith anchor -> Foldable.any readsSourceValues (anchorFilter anchor)
   Filter.BlockPartnerOfSource _ -> False
   Filter.BandmateOfSource -> False
   Filter.HasDesignation _ -> False
@@ -5194,7 +5194,7 @@ manaCostKey cost =
       generic symbol = case symbol of
         ManaSymbol.Generic n -> Just n
         _ -> Nothing
-   in (sum (Maybe.mapMaybe generic symbols), List.sort (filter (Maybe.isNothing . generic) symbols))
+   in (Foldable.sum (Maybe.mapMaybe generic symbols), List.sort (filter (Maybe.isNothing . generic) symbols))
 
 -- CR 506.1 / 511.3: whether a query over the first window reaches a
 -- declaration whose narrowest window is the second.

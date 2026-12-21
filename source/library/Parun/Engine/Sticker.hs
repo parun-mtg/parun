@@ -8,7 +8,6 @@ module Parun.Engine.Sticker where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import Data.Sequence ((|>))
@@ -134,7 +133,7 @@ place optional placer oid kinds cap free = do
         if optional
           then Game.mayChooseAmong (\decider who -> Prompt.ChooseStickerOrNone decider who oid) placer candidates
           else Game.chooseAmong (\decider who -> Prompt.ChooseSticker decider who oid) placer candidates
-  Monad.forM_ picked $ \ref -> do
+  Foldable.for_ picked $ \ref -> do
     position <- if StickerRef.kind ref == StickerKind.Name then fmap Just (namePosition oid) else pure Nothing
     Monad.unless free (State.modify' (payTickets oid ref))
     State.modify' (put placer oid ref position)
@@ -149,7 +148,7 @@ place optional placer oid kinds cap free = do
 namePosition :: ObjectId.ObjectId -> Game.Type.Game Natural.Natural
 namePosition oid = do
   gs <- State.get
-  let most = List.foldl' max 0 (fmap NameWords.wordCount (Set.toList (Projection.namesOf oid gs)))
+  let most = Foldable.foldl' max 0 (fmap NameWords.wordCount (Set.toList (Projection.namesOf oid gs)))
   case Projection.controllerOf oid gs of
     Just pid | most > 0 -> Maybe.fromMaybe 0 <$> Game.chooseAmong (\decider who -> Prompt.ChooseNamePosition decider who oid) pid [0 .. most]
     _ -> pure 0

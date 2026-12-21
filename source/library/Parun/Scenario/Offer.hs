@@ -7,6 +7,7 @@ module Parun.Scenario.Offer where
 
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Codec.Cost as Codec.Cost
@@ -54,7 +55,7 @@ offer namer gs action =
            in ( "Activate",
                 on oid
                   <> ( do
-                         Monad.guard (elem ability abilities)
+                         Monad.guard (Foldable.elem ability abilities)
                          [("ability", natural (Natural.length (takeWhile (/= ability) abilities)))]
                      )
                   <> fmap (\text -> ("text", R.Text text)) (take 1 (Oracle.activated (Oracle.contextOf (nameOf oid) []) (Oracle.contextOf (nameOf oid) []) ability <> keyworded oid abilities ability))
@@ -81,7 +82,7 @@ offer namer gs action =
       keyworded oid abilities ability =
         do
           Just k <- [ActivatedAbility.keyword ability]
-          Monad.guard (all (\other -> other == ability || ActivatedAbility.keyword other /= Just k) abilities)
+          Monad.guard (Foldable.all (\other -> other == ability || ActivatedAbility.keyword other /= Just k) abilities)
           Oracle.Keyword.printed (nameOf oid) k
       -- What the ability's Oracle text calls its source.
       nameOf oid = case Set.toList (ProjectedCharacteristics.names (Projection.project oid gs)) of
@@ -108,7 +109,7 @@ linesOf offers =
               Monad.guard (key == Text.pack "action" || key == Text.pack "object" || differs (take i pairs) key value)
               pure (word value)
          in Text.unwords kept
-      differs before key value = any (\other -> all (\(k, v) -> lookup k (pairsOf other) == Just v) before && lookup key (pairsOf other) /= Just value) offers
+      differs before key value = Foldable.any (\other -> Foldable.all (\(k, v) -> lookup k (pairsOf other) == Just v) before && lookup key (pairsOf other) /= Just value) offers
       pairsOf o = case o of
         R.Object pairs -> pairs
         _ -> []

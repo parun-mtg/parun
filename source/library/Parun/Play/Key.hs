@@ -7,6 +7,7 @@ module Parun.Play.Key where
 import Data.Bits ((.&.), (.|.))
 import qualified Data.Bits as Bits
 import qualified Data.ByteString as ByteString
+import qualified Data.Foldable as Foldable
 import Data.Sequence ((<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
@@ -32,7 +33,7 @@ fresh = do
 fromBytes :: ByteString.ByteString -> Maybe Key.Key
 fromBytes bytes =
   let word :: [Word.Word8] -> Word.Word32
-      word = foldr (\b w -> Bits.shiftL w 8 .|. Word8.toWord32 b) 0
+      word = Foldable.foldr (\b w -> Bits.shiftL w 8 .|. Word8.toWord32 b) 0
       chunked xs = case splitAt 4 xs of
         ([], _) -> Seq.empty
         (chunk, rest) -> word chunk <| chunked rest
@@ -53,5 +54,5 @@ toHex :: Key.Key -> Text.Text
 toHex key =
   let digits :: Word.Word32 -> String
       digits b = (if b < 0x10 then ('0' :) else id) (Numeric.showHex b "")
-      word w = concatMap (\i -> digits (Bits.shiftR w (8 * i) .&. 0xff)) [0, 1, 2, 3]
-   in Text.pack (concatMap word (Key.unwrap key))
+      word w = Foldable.concatMap (\i -> digits (Bits.shiftR w (8 * i) .&. 0xff)) [0, 1, 2, 3]
+   in Text.pack (Foldable.concatMap word (Key.unwrap key))

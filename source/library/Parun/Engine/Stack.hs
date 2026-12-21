@@ -5,7 +5,6 @@ module Parun.Engine.Stack where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -141,7 +140,7 @@ outlivesResolution stack =
         ControlDuration.UntilTurnEnds -> True
         ControlDuration.UntilCombatEnds -> True
         ControlDuration.UntilResolutionEnds -> False
-        ControlDuration.WhileResolving oid -> elem oid stack
+        ControlDuration.WhileResolving oid -> Foldable.elem oid stack
         -- Lifted by the search that installed it, which ends inside the
         -- resolution; none is left here to keep.
         ControlDuration.WhileSearching -> False
@@ -324,7 +323,7 @@ afterMadness condition exiled before = case condition of
               Nothing -> False
               Just Zone.Stack -> False
               Just zone -> not (Game.isHiddenZone zone)
-        Monad.forM_ (filter found (Game.arrivalsOf WhichTurn.ThisTurn exiled now)) $ \arrival ->
+        Foldable.for_ (filter found (Game.arrivalsOf WhichTurn.ThisTurn exiled now)) $ \arrival ->
           State.modify' (Event.findDeclinedMadness exiled arrival)
   _ -> pure ()
 
@@ -546,17 +545,17 @@ resolveCardBacked runSubgame oid rest printingId = do
             arrivals <- Event.changeZoneAttaching (Resolve.settleWith runSubgame) Nothing Set.empty oid Zone.Battlefield LibraryPosition.defaultValue seed (maybe TapState.Untapped EntryRiders.tapped sneak) Map.empty (Just controller) entering facing False False CarryOver.Carried False Seq.empty
             -- CR 608.3c / 702.16p: an Aura the host refused enters anyway, and
             -- is marked so that no `spares` keeps it there (Parun.Engine.Sba).
-            Monad.when defiant (State.modify' (\g -> g {GameState.objects = foldr (Map.adjust (\o -> o {Object.attachedInDefiance = True})) (GameState.objects g) arrivals}))
+            Monad.when defiant (State.modify' (\g -> g {GameState.objects = Foldable.foldr (Map.adjust (\o -> o {Object.attachedInDefiance = True})) (GameState.objects g) arrivals}))
             -- After the move, against the instances the permanent has.
-            State.modify' (\g -> foldr settlePromises g arrivals)
+            State.modify' (\g -> Foldable.foldr settlePromises g arrivals)
             -- CR 400.7d / 707.2: once it has entered as whatever it copied,
             -- the permanent keeps its cast board only for its own abilities.
-            State.modify' (\g -> foldr (Event.forgetCastBoard snd) g arrivals)
+            State.modify' (\g -> Foldable.foldr (Event.forgetCastBoard snd) g arrivals)
             -- AFTER the move, ninjutsu's ordering one opcode over
             -- (Parun.Engine.Resolve.Arms.Zones's MoveToZone arm): the permanent has
             -- to be on the battlefield before CR 508.4 can put it in combat, and
             -- CR 506.3a-c are guards inside that function rather than here.
-            Monad.forM_ sneakAttack (\choice -> Monad.mapM_ (Combat.putOntoBattlefieldAttacking choice) arrivals)
+            Foldable.for_ sneakAttack (\choice -> Foldable.traverse_ (Combat.putOntoBattlefieldAttacking choice) arrivals)
             armBecame oid obj gs1 arrivals
           entersOrdinarily = entersAs Nothing (Object.facing obj) False
        in if not (Card.isPermanent face)
@@ -684,9 +683,9 @@ carryGrants :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 carryGrants oid gs =
   let subtypes = Projection.subtypesOf oid gs
       stored = StoredEffects.continuousEffects (GameState.stored gs)
-      isNew row = functionsOnBattlefield subtypes (ContinuousEffect.modification row) && notElem row stored
+      isNew row = functionsOnBattlefield subtypes (ContinuousEffect.modification row) && Foldable.notElem row stored
       rows = filter isNew (Event.staticGrantsTo oid gs)
-   in if null rows then gs else gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = stored <> rows}}
+   in if Foldable.null rows then gs else gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = stored <> rows}}
 
 -- CR 400.7d / 702.174a: the gift payments and promises a permanent carried from
 -- the spell it was, kept for the instances it has as it enters: its own, and the
@@ -729,16 +728,16 @@ settlePromises oid gs = case Game.lookupObject oid gs of
                       (i, (_, opponent)) <- zip [1 ..] promised
                       pure (PlayerChoice.Promised something (KeywordInstance.Own i), opponent)
                   )
-              settledPaid = if any (> 0) settled then Map.insert keyword settled paid else Map.delete keyword paid
+              settledPaid = if Foldable.any (> 0) settled then Map.insert keyword settled paid else Map.delete keyword paid
            in (settledPaid, Map.union rekeyed unpromised)
         isPromiseOf something key = case key of
           PlayerChoice.Promised g _ -> g == something
           PlayerChoice.ChosenPlayer -> False
           PlayerChoice.SecretChooser -> False
           PlayerChoice.Targeted {} -> False
-        (paid', promises') = List.foldl' settle (Object.paidCosts obj, promises) gifts
+        (paid', promises') = Foldable.foldl' settle (Object.paidCosts obj, promises) gifts
         settledObject = obj {Object.paidCosts = paid'}
-     in if null gifts then gs else Game.recordChoice Chosen.Players acquisition (const (Just promises')) oid (gs {GameState.objects = Map.insert oid settledObject (GameState.objects gs)})
+     in if Foldable.null gifts then gs else Game.recordChoice Chosen.Players acquisition (const (Just promises')) oid (gs {GameState.objects = Map.insert oid settledObject (GameState.objects gs)})
 
 -- CR 400.7b's "an ability ... that functions on the battlefield", asked of one
 -- part of a grant. A keyword by Keyword.functionsOnBattlefield; a whole quoted
@@ -804,7 +803,7 @@ armBecame oid obj gs1 arrivals = do
         | DelayedTrigger.source entry == oid = entry {DelayedTrigger.bindings = Map.adjust (Binding.renameObject oid permanent) Keyword.becameSlot (DelayedTrigger.bindings entry)}
         | otherwise = entry
   Foldable.for_ permanents (\permanent -> State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.delayedTriggers = fmap (follow permanent) (StoredEffects.delayedTriggers (GameState.stored g))}}))
-  Foldable.for_ ability (\delayed -> State.modify' (\g -> List.foldl' (flip (arm delayed)) g permanents))
+  Foldable.for_ ability (\delayed -> State.modify' (\g -> Foldable.foldl' (flip (arm delayed)) g permanents))
   -- CR 702.62a's last sentence, off the same record and at the same moment the
   -- delayed abilities above are armed: a spell cast for the cost suspend's third
   -- ability offered gains haste, which the permanent it becomes is what carries.
@@ -828,7 +827,7 @@ armBecame oid obj gs1 arrivals = do
       gaveAway eff = case (ContinuousEffect.modification eff, ContinuousEffect.affected eff) of
         (Modification.SetController pid, Affected.TheseObjects oids) -> pid /= caster && Set.member oid oids
         _ -> False
-      keptSpell = not (any gaveAway (StoredEffects.continuousEffects (GameState.stored gs1)))
+      keptSpell = not (Foldable.any gaveAway (StoredEffects.continuousEffects (GameState.stored gs1)))
       hasted = if keptSpell && Set.member CardType.Creature (Projection.cardTypesOf oid gs1) then Keyword.castUsingHaste (Object.castUsing obj) else Nothing
   Foldable.for_ hasted $ \duration ->
     Foldable.for_ permanents (grantHaste duration caster)

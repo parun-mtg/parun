@@ -245,7 +245,7 @@ collect :: Page msg -> IO ()
 collect page = do
   names <- fmap (Text.lines . Text.pack . Prim.fromJSString) takeArrivals
   let arrival n = maybe (MkArrived n) MkFailed (Text.stripPrefix (Text.pack "!") n)
-  Monad.unless (null names) . IORef.atomicModifyIORef' (arrived page) $ \cs -> (cs <> Seq.fromList (fmap arrival names), ())
+  Monad.unless (Foldable.null names) . IORef.atomicModifyIORef' (arrived page) $ \cs -> (cs <> Seq.fromList (fmap arrival names), ())
 
 -- | What a data channel said first since last asked, without waiting;
 -- nothing while a game is set aside (aside).
@@ -305,7 +305,7 @@ gather page =
    in do
         received <- fmap (Text.lines . Text.pack . Prim.fromJSString) takeLinks
         let parsed = foldMap (either (const []) pure . (Common.parse >=> linkedOf)) received
-        Monad.unless (null parsed) . IORef.atomicModifyIORef' (heard page) $ \ls -> (ls <> Seq.fromList parsed, ())
+        Monad.unless (Foldable.null parsed) . IORef.atomicModifyIORef' (heard page) $ \ls -> (ls <> Seq.fromList parsed, ())
 
 -- | Data channel `n` as one end of a link (Parun.Web.Link), each message
 -- stamped with this build and one from another build refused.
@@ -433,8 +433,8 @@ hearNow page = do
     gather page
     listening <- IORef.readIORef (hearers page)
     said' <- IORef.readIORef (heard page)
-    let spoke n = any (\l -> link l == n && elem (kind l) [Text.pack "message", Text.pack "closed"]) said'
-    Monad.forM_ (Map.toList listening) $ \(n, hear) -> Monad.when (spoke n) (deaf page n hear)
+    let spoke n = Foldable.any (\l -> link l == n && Foldable.elem (kind l) [Text.pack "message", Text.pack "closed"]) said'
+    Foldable.for_ (Map.toList listening) $ \(n, hear) -> Monad.when (spoke n) (deaf page n hear)
 
 -- | Waits as 'wait' does, giving up (Expired) where the deadline 'within'
 -- set has passed, before or after, and (Interrupted) where the data
@@ -445,13 +445,13 @@ waitOn page =
   let expire = do
         deadline <- IORef.readIORef (due page)
         now <- Clock.getMonotonicTime
-        Monad.when (any (now >=) deadline) (Exception.Extra.throw Expired.MkExpired)
+        Monad.when (Foldable.any (now >=) deadline) (Exception.Extra.throw Expired.MkExpired)
         hearNow page
         heed <- IORef.readIORef (heeded page)
         holding <- IORef.readIORef (held page)
-        Monad.forM_ heed $ \n -> Monad.unless holding $ do
+        Foldable.for_ heed $ \n -> Monad.unless holding $ do
           gather page
-          said' <- any ((== n) . link) <$> IORef.readIORef (heard page)
+          said' <- Foldable.any ((== n) . link) <$> IORef.readIORef (heard page)
           Monad.when said' (Exception.Extra.throw Interrupted.MkInterrupted)
    in expire >> wait >> expire
 

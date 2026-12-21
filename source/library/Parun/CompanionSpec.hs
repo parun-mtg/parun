@@ -36,7 +36,7 @@
 --   that is supposed to fail bob's deck.
 module Parun.CompanionSpec where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -150,7 +150,7 @@ startingDeck s registry = Spec.describe s "CR 103.2a the starting deck" $ do
     Spec.assertEqWith s "CR 103.2a: the twenty Mountains are in it" (idOf mountain >>= \i -> Map.lookup i recorded) (Just 20)
     Spec.assertEqWith s "CR 103.2a: and the sideboard's Zirda is not" (idOf zirda >>= \i -> Map.lookup i recorded) Nothing
     Spec.assertEqWith s "CR 400.11a: Zirda is outside the game instead" (fmap (\i -> Map.findWithDefault 0 i (maybe Map.empty Player.outsideTheGame (Map.lookup S.alice (GameState.players gs)))) (idOf zirda)) (Just 1)
-    Spec.assertEqWith s "CR 103.5's seven draws did not shrink it" (sum (Map.elems recorded)) 28
+    Spec.assertEqWith s "CR 103.5's seven draws did not shrink it" (Foldable.sum (Map.elems recorded)) 28
 
   -- CR 702.139b's second sentence: "in a Commander game, this is also before
   -- you've set aside your commander". So the commander is IN the starting deck
@@ -282,7 +282,7 @@ newGames s registry = Spec.describe s "CR 728.1 / 730.2 a new game" $ do
     Spec.assertEqWith s "CR 103.2b: the new deck holds the Traveler, so Zirda is not her companion" (companionOf S.alice changed) Nothing
     Spec.assertEqWith s "CR 103.2b: and without it she reveals Zirda again" (companionOf S.alice unchanged) (fmap OutsideCard.InPool (idOf unchanged zirda))
     Spec.assertEqWith s "CR 103.2a: the Traveler is in the new starting deck" (idOf changed traveler >>= \i -> Map.lookup i (startingDeckOf S.alice changed)) (Just 1)
-    Spec.assertEqWith s "CR 103.2a: which is all twenty-nine of her cards" (sum (Map.elems (startingDeckOf S.alice changed))) 29
+    Spec.assertEqWith s "CR 103.2a: which is all twenty-nine of her cards" (Foldable.sum (Map.elems (startingDeckOf S.alice changed))) 29
 
   -- CR 702.139b counts the commander, which CR 903.6 holds back from the new
   -- library exactly as it did from the first.
@@ -293,7 +293,7 @@ newGames s registry = Spec.describe s "CR 728.1 / 730.2 a new game" $ do
         restarted = S.runPure S.identityAnswer built (Setup.restartGame S.performer Set.empty S.alice)
         idOf printing = Map.lookup printing (Bookkeeping.printingIds (GameState.bookkeeping restarted))
     Spec.assertEqWith s "CR 702.139b: Shimatsu is in the new starting deck" (idOf shimatsu >>= \i -> Map.lookup i (startingDeckOf S.alice restarted)) (Just 1)
-    Spec.assertEqWith s "CR 903.6: having begun the new game in the command zone" (length (Game.zoneMembers Zone.Command S.alice restarted)) 1
+    Spec.assertEqWith s "CR 903.6: having begun the new game in the command zone" (Foldable.length (Game.zoneMembers Zone.Command S.alice restarted)) 1
 
   -- CR 103.2b's "if any players WISH to reveal" is asked anew: a player who
   -- declined in the restarted game may reveal in the new one.
@@ -341,7 +341,7 @@ mainGameCompanion s registry = Spec.describe s "CR 730.4 a subgame's companion" 
         (zirdaInHand, parent) = S.addHandCard zirda S.alice onField
         hidden = parent {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.Manifested}) faceDown (GameState.objects parent)}
         sub = S.runPure revealingAnswer (Setup.subgameStateFrom S.alice hidden) (Setup.startGameFromCards S.performer Set.empty)
-        withLands = List.foldl' (\g _ -> snd (S.addPermanent mountain S.alice g)) sub [1 :: Int, 2, 3]
+        withLands = Foldable.foldl' (\g _ -> snd (S.addPermanent mountain S.alice g)) sub [1 :: Int, 2, 3]
         ready =
           withLands
             { GameState.turn =
@@ -353,8 +353,8 @@ mainGameCompanion s registry = Spec.describe s "CR 730.4 a subgame's companion" 
         taken = S.runPure S.identityAnswer ready (Companion.take S.manaPerformer S.alice)
         zirdasInHand gs = filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just (CardName.MkCardName (Text.pack "Zirda, the Dawnwaker"))) (Game.zoneMembers Zone.Hand S.alice gs)
     Spec.assertEqWith s "CR 103.2b / 730.4: she reveals the Zirda in her main-game hand, not the face-down one" (companionOf S.alice sub) (Just (OutsideCard.InAnotherGame zirdaInHand))
-    Spec.assertEqWith s "CR 116.2g: paying {3} puts it into her subgame hand" (length (zirdasInHand taken)) 1
-    Spec.assertBool s (List.notElem zirdaInHand (Game.zoneMembers Zone.Hand S.alice (Setup.applyCrossings taken hidden))) "CR 730.4a: and the main game has lost it"
+    Spec.assertEqWith s "CR 116.2g: paying {3} puts it into her subgame hand" (Foldable.length (zirdasInHand taken)) 1
+    Spec.assertBool s (Foldable.notElem zirdaInHand (Game.zoneMembers Zone.Hand S.alice (Setup.applyCrossings taken hidden))) "CR 730.4a: and the main game has lost it"
 
 -- alice with `lands` Mountains untapped in her precombat main phase holding
 -- priority, TWO Zirdas outside the game, and `chosen` saying whether CR 103.2b's
@@ -409,7 +409,7 @@ commanderGame s registry = Spec.describe s "CR 903.11a a Commander game" $ do
     mountain <- S.printingOf s registry "Mountain"
     let ready deck =
           let built = setup revealingAnswer deck aliceDeck
-              withLands = List.foldl' (\g _ -> snd (S.addPermanent mountain S.alice g)) built [1 :: Int, 2, 3]
+              withLands = Foldable.foldl' (\g _ -> snd (S.addPermanent mountain S.alice g)) built [1 :: Int, 2, 3]
            in withLands
                 { GameState.turn =
                     (GameState.turn withLands)
@@ -421,8 +421,8 @@ commanderGame s registry = Spec.describe s "CR 903.11a a Commander game" $ do
         commanded = ready (aliceDeck {Deck.commander = Map.singleton zirda 1})
         plain = ready aliceDeck
     Spec.assertBool s (Maybe.isJust (companionOf S.alice commanded)) "CR 103.2b: she reveals the companion"
-    Spec.assertBool s (List.notElem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice commanded)) "CR 903.11a: but may not take it"
-    Spec.assertBool s (List.elem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice plain)) "with no commander she may"
+    Spec.assertBool s (Foldable.notElem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice commanded)) "CR 903.11a: but may not take it"
+    Spec.assertBool s (Foldable.elem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice plain)) "with no commander she may"
 
   -- CR 903.11a's two name limbs apart. "Owns in the current game": a Zirda in
   -- her hand that was never in her starting deck bars the action, and only in a
@@ -434,7 +434,7 @@ commanderGame s registry = Spec.describe s "CR 903.11a a Commander game" $ do
     let (zirdaId, plain) = actionBoard mountain zirda True 3
         commanded = commandedBoard [aurelia] zirdaId plain
         holding = snd . S.addHandCard zirda S.alice
-        offeredOn gs = List.elem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice gs)
+        offeredOn gs = Foldable.elem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice gs)
     Spec.assertBool s (offeredOn commanded) "CR 702.139d: a Commander game offers the action"
     Spec.assertBool s (not (offeredOn (holding commanded))) "CR 903.11a: not with a Zirda in her hand"
     Spec.assertBool s (offeredOn (holding plain)) "CR 903.11: outside a Commander game the Zirda in hand is no bar"
@@ -449,7 +449,7 @@ commanderGame s registry = Spec.describe s "CR 903.11a a Commander game" $ do
         commanded = commandedBoard [aurelia] zirdaId plain
         stamp p = p {Player.startingDeck = Map.insert zirdaId 1 (Player.startingDeck p)}
         stamped = commanded {GameState.players = Map.adjust stamp S.alice (GameState.players commanded)}
-    Spec.assertBool s (List.notElem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice stamped)) "CR 903.11a: a Zirda in her starting deck bars it"
+    Spec.assertBool s (Foldable.notElem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice stamped)) "CR 903.11a: a Zirda in her starting deck bars it"
 
   -- The colour-identity limb: Zirda is red and white. Shimatsu's red alone bars
   -- her, and so does Rograkh's; Aurelia's red and white admit her, and so do
@@ -462,7 +462,7 @@ commanderGame s registry = Spec.describe s "CR 903.11a a Commander game" $ do
     rograkh <- S.printingOf s registry "Rograkh, Son of Rohgahh"
     sidar <- S.printingOf s registry "Sidar Kondo of Jamuraa"
     let (zirdaId, plain) = actionBoard mountain zirda True 3
-        offeredUnder commanders = List.elem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice (commandedBoard commanders zirdaId plain))
+        offeredUnder commanders = Foldable.elem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice (commandedBoard commanders zirdaId plain))
     Spec.assertBool s (not (offeredUnder [shimatsu])) "CR 903.11a: not under a mono-red commander"
     Spec.assertBool s (offeredUnder [aurelia]) "CR 903.4: a red and white commander admits her"
     Spec.assertBool s (not (offeredUnder [rograkh])) "CR 903.4: Rograkh's colour indicator is red alone"

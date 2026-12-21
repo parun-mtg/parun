@@ -11,7 +11,7 @@ module Parun.SubtypeSpec where
 
 import qualified Data.ByteString as ByteString
 import qualified Data.Char as Char
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -44,13 +44,13 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
     printed dataRoot s "205.4a" ["The supertypes are "] (fmap (Text.toLower . Oracle.Filter.supertypeWord) enumerate)
   Spec.it s "CR 105.1 each colour's word is the one the CR prints" $
     printed dataRoot s "105.1." ["There are five colors in the Magic game: "] (fmap (Text.toLower . Oracle.Filter.colorWord) enumerate)
-  mapM_
+  Foldable.traverse_
     ( \(rule, markers, cardTypes) ->
         Spec.it s ("CR " <> rule <> " the subtypes it lists are exactly those correlatedCardTypes files under " <> show cardTypes) $
           agrees dataRoot s rule markers (named (filter (inFamily cardTypes) enumerate))
     )
     families
-  mapM_
+  Foldable.traverse_
     ( \(rule, markers, cardTypes) ->
         Spec.it s ("CR " <> rule <> " each subtype's word is the one the list prints") $
           printed dataRoot s rule markers (fmap Subtype.subtypeWord (filter (inFamily cardTypes) enumerate))
@@ -115,14 +115,14 @@ printed dataRoot s rule markers words' = do
 -- stop, with "(see rule N)" asides dropped.
 listedBy :: (Stack.HasCallStack) => Text.Text -> String -> [String] -> Set.Set Text.Text
 listedBy rules rule markers =
-  let line = Maybe.fromMaybe Text.empty (List.find (Text.isPrefixOf (Text.pack (rule <> " "))) (Text.lines rules))
+  let line = Maybe.fromMaybe Text.empty (Foldable.find (Text.isPrefixOf (Text.pack (rule <> " "))) (Text.lines rules))
       items :: (Stack.HasCallStack) => String -> [Text.Text]
       items marker = case Text.Extra.breakOn (Text.pack marker) line of
         (_, rest)
           | Text.null rest -> []
           | otherwise ->
-              let body = Text.takeWhile (/= '.') (dropAsides (Text.drop (length marker) rest))
-               in filter (not . Text.null) (fmap item (concatMap (Text.Extra.splitOn (' ' :| "and ")) (Text.Extra.splitOn (pure ',') body)))
+              let body = Text.takeWhile (/= '.') (dropAsides (Text.drop (Foldable.length marker) rest))
+               in filter (not . Text.null) (fmap item (Foldable.concatMap (Text.Extra.splitOn (' ' :| "and ")) (Text.Extra.splitOn (pure ',') body)))
       item = stripAnd . Text.strip
       stripAnd x = Maybe.fromMaybe x (Text.stripPrefix (Text.pack "and ") x)
       dropAsides :: (Stack.HasCallStack) => Text.Text -> Text.Text
@@ -130,7 +130,7 @@ listedBy rules rule markers =
         (before, rest)
           | Text.null rest -> before
           | otherwise -> before <> dropAsides (Text.drop 1 (Text.dropWhile (/= ')') rest))
-   in Set.fromList (concatMap items markers)
+   in Set.fromList (Foldable.concatMap items markers)
 
 rulesText :: (Stack.HasCallStack) => DataRoot.DataRoot -> IO Text.Text
 rulesText dataRoot = do

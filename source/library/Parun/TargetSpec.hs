@@ -75,7 +75,7 @@
 module Parun.TargetSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -177,7 +177,7 @@ verdictBoard s registry n k = do
   giant <- S.printingOf s registry "Hill Giant"
   verdict <- S.printingOf s registry "Synthetic Counted Verdict"
   let addRat (ids, gs) _ = let (oid, gs') = S.addPermanent rats S.alice gs in (ids <> [oid], gs')
-      (ratIds, g1) = List.foldl' addRat ([], S.landsInPlay swamp 4) [1 .. n]
+      (ratIds, g1) = Foldable.foldl' addRat ([], S.landsInPlay swamp 4) [1 .. n]
       (pikerId, g2) = S.addPermanent piker S.bob g1
       (giantId, g3) = S.addPermanent giant S.bob g2
       (board, verdictId) = S.handOne verdict g3
@@ -193,7 +193,7 @@ countedBoard s registry name mine theirs k = do
   minePrintings <- traverse (S.printingOf s registry) mine
   theirPrinting <- S.printingOf s registry theirs
   let add (ids, gs) printing = let (oid, gs') = S.addPermanent printing S.alice gs in (ids <> [oid], gs')
-      (mineIds, g1) = List.foldl' add ([], S.landsInPlay swamp 6) minePrintings
+      (mineIds, g1) = Foldable.foldl' add ([], S.landsInPlay swamp 6) minePrintings
       (theirId, g2) = S.addPermanent theirPrinting S.bob g1
       (board, verdictId) = S.handOne verdict g2
   k mineIds theirId board verdictId
@@ -206,7 +206,7 @@ offeredVictims verdict board =
 
 -- Is the Verdict offered on this board?
 verdictOffered :: ObjectId.ObjectId -> GameState.GameState -> Bool
-verdictOffered verdictId board = any (S.isCastOf verdictId) (Action.legalActions S.alice board)
+verdictOffered verdictId board = Foldable.any (S.isCastOf verdictId) (Action.legalActions S.alice board)
 
 -- Casts the Verdict and resolves it, announcing `x` for CR 601.2b's X,
 -- `gauges` for its gauge slot and `victim` for its victim slot, the offered sets
@@ -221,7 +221,7 @@ castVerdict x gauges victim board verdictId =
           Map.mapWithKey
             ( \slot (_, offered) ->
                 let wanted = if slot == SlotName.MkSlotName (Text.pack "gauge") then gauges else [victim]
-                 in Set.filter (maybe False (\y -> elem y wanted) . Recipient.objectOf) offered
+                 in Set.filter (maybe False (\y -> Foldable.elem y wanted) . Recipient.objectOf) offered
             )
             asked
         _ -> S.identityAnswer p
@@ -351,7 +351,7 @@ gripOfChaosSpec s registry = Spec.describe s "Grip of Chaos (CR 115.5)" $ do
           _ -> False
         answer :: Prompt.Prompt r -> r
         answer p = case p of
-          Prompt.ChooseAction _ who actions -> Maybe.fromMaybe A.Pass (List.find (wanted who) actions)
+          Prompt.ChooseAction _ who actions -> Maybe.fromMaybe A.Pass (Foldable.find (wanted who) actions)
           Prompt.ChooseTargets _ _ _ offered -> fmap (const (Set.singleton (Recipient.ToPlayer S.alice))) offered
           Prompt.RandomTarget offered -> NonEmpty.last offered
           _ -> S.identityAnswer p
@@ -489,7 +489,7 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
     verdictBoard s registry 4 $ \verdict rats piker giant board verdictId -> do
       let victims = offeredVictims verdict board
           after = castVerdict 0 (take 2 rats) piker board verdictId
-      Spec.assertBool s (notElem piker (Game.zoneMembers Zone.Battlefield S.bob after)) "tapping two Rats, the mana value 2 Piker is destroyed"
+      Spec.assertBool s (Foldable.notElem piker (Game.zoneMembers Zone.Battlefield S.bob after)) "tapping two Rats, the mana value 2 Piker is destroyed"
       Spec.assertEqWith s "and exactly those two Rats are tapped" (fmap (tapStateIn after) rats) (fmap Just [TapState.Tapped, TapState.Tapped, TapState.Untapped, TapState.Untapped])
       Spec.assertBool s (Set.member (Recipient.ToCreature piker) victims) "the victim slot is offered the Piker"
       Spec.assertBool s (not (Set.member (Recipient.ToCreature giant) victims)) "and not the Hill Giant no announcement of three gauges reaches"
@@ -499,7 +499,7 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
   Spec.it s "CR 601.2c the sibling-count offer stays bounded on a wide board" $ do
     verdictBoard s registry 18 $ \_ rats piker _ board verdictId -> do
       let after = castVerdict 0 (take 2 rats) piker board verdictId
-      Spec.assertBool s (notElem piker (Game.zoneMembers Zone.Battlefield S.bob after)) "tapping two of eighteen Rats, the Piker is destroyed"
+      Spec.assertBool s (Foldable.notElem piker (Game.zoneMembers Zone.Battlefield S.bob after)) "tapping two of eighteen Rats, the Piker is destroyed"
   -- Past Target.subsetBudget the bound is not enumerated: forty Rats are 10701
   -- announcements of at most three. A bare Members bound is still answered
   -- exactly (Target.membersBoundValues), so the Hill Giant no announcement reaches
@@ -509,8 +509,8 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
       let victims = offeredVictims verdict board
           after = castVerdict 0 (take 2 rats) piker board verdictId
           refused = castVerdict 0 (take 2 rats) giant board verdictId
-      Spec.assertBool s (notElem piker (Game.zoneMembers Zone.Battlefield S.bob after)) "tapping two of forty Rats, the Piker is destroyed"
-      Spec.assertBool s (elem giant (Game.zoneMembers Zone.Battlefield S.bob refused)) "naming the Hill Giant against two Rats instead, it survives: the cast is refused"
+      Spec.assertBool s (Foldable.notElem piker (Game.zoneMembers Zone.Battlefield S.bob after)) "tapping two of forty Rats, the Piker is destroyed"
+      Spec.assertBool s (Foldable.elem giant (Game.zoneMembers Zone.Battlefield S.bob refused)) "naming the Hill Giant against two Rats instead, it survives: the cast is refused"
       Spec.assertBool s (not (Set.member (Recipient.ToCreature giant) victims)) "the offer excludes the Hill Giant no announcement reaches"
       Spec.assertBool s (Set.member (Recipient.ToCreature piker) victims) "and includes the Piker"
 
@@ -527,7 +527,7 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
   Spec.it s "CR 601.2b a sibling-count bound over X targets is searched at every X" $ do
     countedBoard s registry "Synthetic Announced Verdict" ["Hill Giant", "Hill Giant"] "Goblin Piker" $ \giants piker board verdictId -> do
       let after = castVerdict 2 giants piker board verdictId
-      Spec.assertBool s (notElem piker (Game.zoneMembers Zone.Battlefield S.bob after)) "announcing X=2 and tapping both Giants, the Piker is destroyed"
+      Spec.assertBool s (Foldable.notElem piker (Game.zoneMembers Zone.Battlefield S.bob after)) "announcing X=2 and tapping both Giants, the Piker is destroyed"
       Spec.assertBool s (verdictOffered verdictId board) "and the cast is offered"
     countedBoard s registry "Synthetic Announced Verdict" ["Hill Giant"] "Goblin Piker" $ \_ _ board verdictId ->
       Spec.assertBool s (not (verdictOffered verdictId board)) "with one Giant, no X has a legal announcement and the cast is not offered"
@@ -553,7 +553,7 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
   Spec.it s "CR 601.2c past the cap a sibling-count mode is judged exactly, and a witness there still resolves" $ do
     countedBoard s registry "Synthetic Wide Verdict" (replicate 26 "Goblin Piker" <> replicate 4 "Typhoid Rats") "Hill Giant" $ \mine giant board verdictId -> do
       let after = castVerdict 0 (drop 26 mine) giant board verdictId
-      Spec.assertBool s (notElem giant (Game.zoneMembers Zone.Battlefield S.bob after)) "tapping the four Rats, the Hill Giant is destroyed"
+      Spec.assertBool s (Foldable.notElem giant (Game.zoneMembers Zone.Battlefield S.bob after)) "tapping the four Rats, the Hill Giant is destroyed"
     countedBoard s registry "Synthetic Wide Verdict" (replicate 30 "Goblin Piker") "Goblin Piker" $ \_ _ board verdictId ->
       Spec.assertBool s (not (verdictOffered verdictId board)) "with thirty red gauges no announcement is legal, past the cap too, and the cast is not offered"
 
@@ -589,14 +589,14 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
     verdict <- S.printingOf s registry "Synthetic Total Verdict"
     countedBoard s registry "Synthetic Total Verdict" (replicate 30 "Goblin Piker") "Hill Giant" $ \mine giant board verdictId -> do
       let after = castVerdict 0 (take 2 mine) giant board verdictId
-      Spec.assertBool s (notElem giant (Game.zoneMembers Zone.Battlefield S.bob after)) "tapping two Pikers, the Hill Giant is destroyed"
+      Spec.assertBool s (Foldable.notElem giant (Game.zoneMembers Zone.Battlefield S.bob after)) "tapping two Pikers, the Hill Giant is destroyed"
     countedBoard s registry "Synthetic Total Verdict" (replicate 30 "Goblin Piker") "Typhoid Rats" $ \mine rats board verdictId -> do
       let after = castVerdict 0 (take 1 mine) rats board verdictId
       Spec.assertBool s (Set.member (Recipient.ToCreature rats) (offeredVictims verdict board)) "the open bound offers the Rats"
       Spec.assertBool s (verdictOffered verdictId board) "and the cast is offered past the cap"
-      Spec.assertBool s (elem rats (Game.zoneMembers Zone.Battlefield S.bob after)) "the attempt is reversed: the Rats survive"
-      Spec.assertBool s (elem verdictId (Game.zoneMembers Zone.Hand S.alice after)) "the Verdict is back in alice's hand"
-      Spec.assertBool s (all ((/= Just TapState.Tapped) . tapStateIn after) mine) "and no gauge is tapped"
+      Spec.assertBool s (Foldable.elem rats (Game.zoneMembers Zone.Battlefield S.bob after)) "the attempt is reversed: the Rats survive"
+      Spec.assertBool s (Foldable.elem verdictId (Game.zoneMembers Zone.Hand S.alice after)) "the Verdict is back in alice's hand"
+      Spec.assertBool s (Foldable.all ((/= Just TapState.Tapped) . tapStateIn after) mine) "and no gauge is tapped"
 
   -- Synthetic Divided Verdict {3}{B} Sorcery
   -- (data/cards/synthetic-divided-verdict.json): "Synthetic Divided Verdict deals
@@ -611,7 +611,7 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
     verdict <- S.printingOf s registry "Synthetic Divided Verdict"
     countedBoard s registry "Synthetic Divided Verdict" (replicate 26 "Goblin Piker" <> replicate 4 "Typhoid Rats") "Goblin Piker" $ \mine piker board verdictId -> do
       let after = castVerdict 0 (take 2 (drop 26 mine)) piker board verdictId
-      Spec.assertBool s (notElem piker (Game.zoneMembers Zone.Battlefield S.bob after)) "dividing the damage between two Rats, the Piker is destroyed"
+      Spec.assertBool s (Foldable.notElem piker (Game.zoneMembers Zone.Battlefield S.bob after)) "dividing the damage between two Rats, the Piker is destroyed"
     countedBoard s registry "Synthetic Divided Verdict" (replicate 26 "Goblin Piker" <> replicate 4 "Typhoid Rats") "Hill Giant" $ \_ giant board verdictId -> do
       Spec.assertBool s (not (Set.member (Recipient.ToCreature giant) (offeredVictims verdict board))) "the offer excludes the Hill Giant"
       Spec.assertBool s (not (verdictOffered verdictId board)) "and the cast is not offered"
@@ -685,9 +685,9 @@ razorfinSpec s registry = Spec.describe s "HasCountersOfAnyKind (CR 122.1)" $ do
         let after = activateAt giantId board (abolisherOf board) ability
         -- THE GAMEPLAY ASSERTION.
         Spec.assertBool s (not (S.onBattlefield giantId after)) "CR 122.1 the creature with a counter on it left the battlefield"
-        Spec.assertBool s (elem (S.printingName giant) (namesInHand S.bob after)) "and CR 400.7's new object is in its OWNER's hand"
+        Spec.assertBool s (Foldable.elem (S.printingName giant) (namesInHand S.bob after)) "and CR 400.7's new object is in its OWNER's hand"
         Spec.assertBool s (S.onBattlefield pikerId after) "with the counterless creature untouched"
-        Spec.assertBool s (notElem (S.printingName piker) (namesInHand S.bob after)) "and nowhere near bob's hand"
+        Spec.assertBool s (Foldable.notElem (S.printingName piker) (namesInHand S.bob after)) "and nowhere near bob's hand"
 
 -- Razorfin Abolisher's board: alice's settled Abolisher and two Islands for the
 -- {1}{U}, bob's Hill Giant carrying a stun counter and his counterless Goblin
@@ -733,7 +733,7 @@ abolisherOf :: GameState.GameState -> ObjectId.ObjectId
 abolisherOf gs =
   Maybe.fromMaybe
     S.noSource
-    ( List.find
+    ( Foldable.find
         (\oid -> fmap Face.name (Game.faceOf oid gs) == Just (CardName.MkCardName (Text.pack "Razorfin Abolisher")))
         (Set.toList (GameState.battlefield gs))
     )
@@ -846,7 +846,7 @@ stirTheGraveSpec s registry =
         swamp <- S.printingOf s registry "Swamp"
         cards <- traverse (S.printingOf s registry) graveyard
         let (gs0, stirId) = S.boltInHand swamp stir swamps Phase.PrecombatMain
-            (ids, gs1) = List.foldl' (\(acc, g) c -> let (oid, g2) = S.addGraveyardCard c S.alice g in (acc <> [oid], g2)) ([], gs0) cards
+            (ids, gs1) = Foldable.foldl' (\(acc, g) c -> let (oid, g2) = S.addGraveyardCard c S.alice g in (acc <> [oid], g2)) ([], gs0) cards
         pure (stirId, ids, gs1)
    in Spec.describe s "EnclosingAmount (CR 202.3)" $ do
         -- CR 700.2a asked before CR 601.2b exists, as a pair of boards differing in
@@ -927,10 +927,10 @@ borrowedExhumationSpec s registry = Spec.describe s "EnclosingAmount (CR 202.3)"
     Spec.assertEqWith s "CR 601.2h so the casting was not reversed: all three Swamps paid {2}{B}" (S.tappedCount S.alice atBob) 3
     Spec.assertEqWith s "with the mana value 4 card in the same graveyard left behind, unoffered" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Russet Wolves")) S.bob atBob) 0
     Spec.assertEqWith s "and his card gone from his graveyard (CR 400.7: a new object arrived)" (Game.zoneMembers Zone.Graveyard S.bob atBob) [hisBigId]
-    Spec.assertEqWith s "CR 601.2e naming bob and a card in CAROL's graveyard, the joint check rejects and the whole cast is reversed" (length (TurnRegisters.stack (GameState.turn castAtCarol))) 0
+    Spec.assertEqWith s "CR 601.2e naming bob and a card in CAROL's graveyard, the joint check rejects and the whole cast is reversed" (Foldable.length (TurnRegisters.stack (GameState.turn castAtCarol))) 0
     Spec.assertEqWith s "so carol's card stayed in her graveyard" (Game.zoneMembers Zone.Graveyard S.carol castAtCarol) [hersId]
-    Spec.assertBool s (elem spellId (Game.zoneMembers Zone.Hand S.alice castAtCarol)) "and the spell is back in alice's hand"
-    Spec.assertEqWith s "where naming his own card put it on the stack" (length (TurnRegisters.stack (GameState.turn castAtBob))) 1
+    Spec.assertBool s (Foldable.elem spellId (Game.zoneMembers Zone.Hand S.alice castAtCarol)) "and the spell is back in alice's hand"
+    Spec.assertEqWith s "where naming his own card put it on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn castAtBob))) 1
   -- The same announcement under bob's Kopala, Warden of Waves, whose tax reads
   -- the spell's targets: CR 601.2f's payability gate then prices every aiming
   -- (Parun.Engine.Cast.castAimable) and joint-checks each. That check is asked
@@ -1004,7 +1004,7 @@ itzquinthSpec s registry = Spec.describe s "Announcing a trigger's targets (CR 6
         placed = S.runPure S.identityAnswer together Engine.settleForPriority
         ((_, ceased), asks) = State.runState (Engine.runGame (answeringItzquinthAfresh dinoId) placed (Stack.resolveTop >> Engine.settleForPriority)) 0
     -- The gameplay-level assertions first.
-    Spec.assertEqWith s "the reflexive ability is removed from the stack rather than announced forever" (length (TurnRegisters.stack (GameState.turn ceased))) 0
+    Spec.assertEqWith s "the reflexive ability is removed from the stack rather than announced forever" (Foldable.length (TurnRegisters.stack (GameState.turn ceased))) 0
     Spec.assertEqWith s "so the Wall took no damage" (S.damageOf wallId ceased) (Just 0)
     Spec.assertEqWith s "and neither did Itzquinth" (S.damageOf dinoId ceased) (Just 0)
     -- The proxies last. The payment happened, so the removal is the announcement
@@ -1139,7 +1139,7 @@ deflectionSpec s registry =
             (deflectionId, g1) = S.addHandCard deflection S.bob withGrowth
             (pikerId, g2) = S.addPermanent piker S.alice g1
             place (ids, g) (who, printing) = let (oid, g') = S.addPermanent printing who g in (ids <> [oid], g')
-            (otherIds, board) = List.foldl' place ([], g2) printings
+            (otherIds, board) = Foldable.foldl' place ([], g2) printings
             cast = S.runPure (aimingAs S.alice (Recipient.ToCreature pikerId)) board (S.cast S.alice growthId)
         case topOfStack cast of
           Nothing -> Spec.assertFailure s "Giant Growth never reached the stack" >> pure (pikerId, otherIds, cast)
@@ -1185,7 +1185,7 @@ wantingBack piker otherIds p = case p of
   Prompt.ChooseTargets _ player _ asked
     | player == S.bob ->
         let back = Set.filter (== Recipient.ToCreature piker) . snd
-            elves = Set.filter (\r -> any (\oid -> Recipient.objectOf r == Just oid) (take 1 (drop 1 otherIds))) . snd
+            elves = Set.filter (\r -> Foldable.any (\oid -> Recipient.objectOf r == Just oid) (take 1 (drop 1 otherIds))) . snd
          in fmap (\offer -> if Set.null (back offer) then elves offer else back offer) asked
   _ -> S.identityAnswer p
 
@@ -1214,7 +1214,7 @@ deflectFealty s registry twice = do
       cast = S.runPure (aimFealty twice giantId) board (S.cast S.alice fealtyId)
   case topOfStack cast of
     Nothing -> Spec.assertFailure s "Twisted Fealty never reached the stack" >> pure 0
-    Just spell -> pure (length (TurnRegisters.stack (GameState.turn (S.runPure (aimingAs S.bob (Recipient.ToObject spell)) cast (S.cast S.bob deflectionId)))))
+    Just spell -> pure (Foldable.length (TurnRegisters.stack (GameState.turn (S.runPure (aimingAs S.bob (Recipient.ToObject spell)) cast (S.cast S.bob deflectionId)))))
 
 -- Answer every target prompt put to `who` by FILTERING the offered set down to
 -- `recipient`; a target prompt put to another seat gets the identity answer.

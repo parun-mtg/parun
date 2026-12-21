@@ -32,6 +32,7 @@
 -- its Saga's rule 715.3c counter to the end step.
 module Parun.Engine.Saga where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -167,7 +168,7 @@ chaptersOf = Maybe.mapMaybe chapterOf . PC.triggeredAbilities
 finalChapterOf :: PC.ProjectedCharacteristics -> Natural.Natural
 finalChapterOf pc = case chaptersOf pc of
   [] -> 0
-  ns -> maximum ns
+  ns -> Foldable.maximum ns
 
 -- | CR 205.3h / 715.1: is this permanent a Saga?
 isSaga :: PC.ProjectedCharacteristics -> Bool
@@ -186,7 +187,7 @@ isSaga = Set.member Subtype.Saga . PC.subtypes
 -- subtype to a permanent that is not one. So a Saga is an enchantment, and a
 -- card-type conjunct here would restate the layer-4 rule rather than add to it.
 tracksLore :: PC.ProjectedCharacteristics -> Bool
-tracksLore pc = isSaga pc && not (null (chaptersOf pc))
+tracksLore pc = isSaga pc && not (Foldable.null (chaptersOf pc))
 
 -- | CR 715.3a: "Each Saga without read ahead has the intrinsic ability 'This Saga
 -- enters with a lore counter on it.' This ability creates a replacement effect
@@ -311,12 +312,12 @@ awaitingChapter pcs events gs oid =
       -- reaches CR 704.5s's threshold only at the chapter it chose, which is the
       -- one the equality admits anyway. Kept because `crossed` above requires
       -- the SBA and the matcher to agree, not because a test reddens without it.
-      restricted = any (\pc -> readAheadRestricted pc gs oid) (Map.lookup oid pcs)
+      restricted = Foldable.any (\pc -> readAheadRestricted pc gs oid) (Map.lookup oid pcs)
       pending event = case event of
         GameEvent.CountersPut (CountersPlaced.MkCountersPlaced _ target CounterKind.Lore before after _) ->
-          target == oid && any (chapterTriggers restricted before after) chapters
+          target == oid && Foldable.any (chapterTriggers restricted before after) chapters
         _ -> False
-   in any onStack (Game.allStacks gs) || any pending events
+   in Foldable.any onStack (Game.allStacks gs) || Foldable.any pending events
 
 -- | CR 704.5s / 715.4: the Sagas whose controllers sacrifice them, paired with the
 -- sacrificing player. The state-based action's CLASSIFIER half, taking the

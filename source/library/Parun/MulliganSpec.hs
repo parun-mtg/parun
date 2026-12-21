@@ -7,6 +7,7 @@
 module Parun.MulliganSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -54,7 +55,7 @@ poolToLibrary pid gs =
   let mine = Map.keys (Map.filter (\o -> Object.owner o == pid) (GameState.objects gs))
       onLibrary o = o {Object.zone = Zone.Library}
    in gs
-        { GameState.objects = List.foldl' (flip (Map.adjust onLibrary)) (GameState.objects gs) mine,
+        { GameState.objects = Foldable.foldl' (flip (Map.adjust onLibrary)) (GameState.objects gs) mine,
           GameState.battlefield = Set.difference (GameState.battlefield gs) (Set.fromList mine),
           GameState.library = Map.insert pid (Seq.fromList mine) (GameState.library gs)
         }
@@ -68,11 +69,11 @@ libraryGame = libraryGameWith GameSettings.plain
 libraryGameWith :: GameSettings.GameSettings -> Printing.Printing -> Int -> GameState.GameState
 libraryGameWith settings mountain n =
   let g0 = Setup.gameWith settings S.bothPlayers
-      addMany pid g = List.foldl' (\h _ -> snd (S.addPermanent mountain pid h)) g (replicate n ())
+      addMany pid g = Foldable.foldl' (\h _ -> snd (S.addPermanent mountain pid h)) g (replicate n ())
    in poolToLibrary S.bob (poolToLibrary S.alice (addMany S.bob (addMany S.alice g0)))
 
 libSize :: PlayerId.PlayerId -> GameState.GameState -> Int
-libSize pid gs = length (Game.zoneMembers Zone.Library pid gs)
+libSize pid gs = Foldable.length (Game.zoneMembers Zone.Library pid gs)
 
 libBottom :: Int -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 libBottom k pid gs = reverse (take k (reverse (Game.zoneMembers Zone.Library pid gs)))
@@ -101,7 +102,7 @@ run answer gs = snd (Engine.runGamePure answer gs (Mulligan.openingHands S.perfo
 libraryGame3 :: Printing.Printing -> Int -> GameState.GameState
 libraryGame3 mountain n =
   let g0 = Setup.emptyGame S.threePlayers
-      addMany pid g = List.foldl' (\h _ -> snd (S.addPermanent mountain pid h)) g (replicate n ())
+      addMany pid g = Foldable.foldl' (\h _ -> snd (S.addPermanent mountain pid h)) g (replicate n ())
    in poolToLibrary S.carol (poolToLibrary S.bob (poolToLibrary S.alice (addMany S.carol (addMany S.bob (addMany S.alice g0)))))
 
 -- run, for three seats. CR 103.5: the declaration order is the turn order, so
@@ -136,7 +137,7 @@ recordAlwaysMulligan p = case p of
 -- assertion.
 distinctPrintings :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m [Printing.Printing]
 distinctPrintings s registry =
-  mapM
+  traverse
     (S.printingOf s registry)
     [ "Mountain",
       "Swamp",
@@ -163,8 +164,8 @@ distinctPrintings s registry =
 orderedLibraryGame :: Printing.Printing -> [Printing.Printing] -> GameState.GameState
 orderedLibraryGame mountain printings =
   let g0 = Setup.emptyGame S.bothPlayers
-      addOrdered pid g = List.foldl' (\h p -> snd (S.addPermanent p pid h)) g printings
-      addUniform pid g = List.foldl' (\h _ -> snd (S.addPermanent mountain pid h)) g printings
+      addOrdered pid g = Foldable.foldl' (\h p -> snd (S.addPermanent p pid h)) g printings
+      addUniform pid g = Foldable.foldl' (\h _ -> snd (S.addPermanent mountain pid h)) g printings
    in poolToLibrary S.bob (poolToLibrary S.alice (addUniform S.bob (addOrdered S.alice g0)))
 
 -- Alice mulligans exactly twice then keeps; bob keeps at once. On each Bottom
@@ -186,7 +187,7 @@ bottomReversedAnswer p = case p of
 powderGame :: Printing.Printing -> Printing.Printing -> Int -> GameState.GameState
 powderGame powder mountain n =
   let g0 = Setup.emptyGame S.bothPlayers
-      addMany p pid k g = List.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
+      addMany p pid k g = Foldable.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
       withAlice = addMany mountain S.alice n (addMany powder S.alice 1 g0)
    in poolToLibrary S.bob (poolToLibrary S.alice (addMany mountain S.bob n withAlice))
 
@@ -215,7 +216,7 @@ usePowder p = case p of
 useActionAt :: Natural.Natural -> Prompt.Prompt r -> r
 useActionAt i p = case p of
   Prompt.MulliganAction _ _ candidates ->
-    List.find (\(_, index) -> index == HandActionIndex.MkHandActionIndex i) candidates
+    Foldable.find (\(_, index) -> index == HandActionIndex.MkHandActionIndex i) candidates
   Prompt.DeclareMulligan {} -> MulliganDecision.Keep
   _ -> S.identityAnswer p
 
@@ -225,7 +226,7 @@ useActionAt i p = case p of
 twofoldGame :: Printing.Printing -> Printing.Printing -> Int -> GameState.GameState
 twofoldGame twofold mountain n =
   let g0 = Setup.emptyGame S.bothPlayers
-      addMany p pid k g = List.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
+      addMany p pid k g = Foldable.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
       withAlice = addMany mountain S.alice n (addMany twofold S.alice 1 g0)
    in poolToLibrary S.bob (poolToLibrary S.alice (addMany mountain S.bob n withAlice))
 
@@ -235,7 +236,7 @@ twofoldGame twofold mountain n =
 chancellorGame :: Printing.Printing -> Printing.Printing -> Int -> GameState.GameState
 chancellorGame chancellor mountain n =
   let g0 = Setup.emptyGame S.bothPlayers
-      addMany p pid k g = List.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
+      addMany p pid k g = Foldable.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
       withAlice = addMany mountain S.alice n (addMany chancellor S.alice 1 g0)
    in poolToLibrary S.bob (poolToLibrary S.alice (addMany mountain S.bob n withAlice))
 
@@ -245,7 +246,7 @@ chancellorGame chancellor mountain n =
 twofoldLeylineGame :: Printing.Printing -> Printing.Printing -> Int -> GameState.GameState
 twofoldLeylineGame leyline mountain n =
   let g0 = Setup.emptyGame S.bothPlayers
-      addMany p pid k g = List.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
+      addMany p pid k g = Foldable.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
       withAlice = addMany mountain S.alice n (addMany leyline S.alice 1 g0)
    in poolToLibrary S.bob (poolToLibrary S.alice (addMany mountain S.bob n withAlice))
 
@@ -257,8 +258,8 @@ takeOpeningAt picks p = case p of
   Prompt.OpeningHandAction _ _ candidates -> do
     seen <- State.get
     State.put (candidates : seen)
-    pure $ case drop (length seen) picks of
-      i : _ -> List.find (\(_, index) -> index == HandActionIndex.MkHandActionIndex i) candidates
+    pure $ case drop (Foldable.length seen) picks of
+      i : _ -> Foldable.find (\(_, index) -> index == HandActionIndex.MkHandActionIndex i) candidates
       [] -> Nothing
   Prompt.DeclareMulligan {} -> pure MulliganDecision.Keep
   _ -> pure (S.identityAnswer p)
@@ -275,7 +276,7 @@ takeOpeningThenDecline k p = case p of
   Prompt.OpeningHandAction _ _ candidates -> do
     seen <- State.get
     State.put (candidates : seen)
-    pure (if length seen < k then Maybe.listToMaybe candidates else Nothing)
+    pure (if Foldable.length seen < k then Maybe.listToMaybe candidates else Nothing)
   Prompt.DeclareMulligan {} -> pure MulliganDecision.Keep
   _ -> pure (S.identityAnswer p)
 
@@ -311,7 +312,7 @@ recordOffers p = case p of
 leylineGame :: Printing.Printing -> Printing.Printing -> Int -> GameState.GameState
 leylineGame leyline mountain n =
   let g0 = Setup.emptyGame S.bothPlayers
-      addMany p pid k g = List.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
+      addMany p pid k g = Foldable.foldl' (\h _ -> snd (S.addPermanent p pid h)) g (replicate k ())
       withAlice = addMany mountain S.alice n (addMany leyline S.alice 1 g0)
    in poolToLibrary S.bob (poolToLibrary S.alice (addMany mountain S.bob n withAlice))
 
@@ -403,12 +404,12 @@ trustedAnswerSpec s registry =
     Spec.it s "#222 a bottoming answer that repeats a card still bottoms two" $ do
       mountain <- S.printingOf s registry "Mountain"
       let after = run bottomDuplicatingFirst (libraryGame mountain 20)
-      Spec.assertEqWith s "alice mulliganed twice, so she keeps five" (length (Game.zoneMembers Zone.Hand S.alice after)) 5
+      Spec.assertEqWith s "alice mulliganed twice, so she keeps five" (Foldable.length (Game.zoneMembers Zone.Hand S.alice after)) 5
     Spec.it s "#222 a bottoming answer naming cards not in hand still bottoms from the hand" $ do
       mountain <- S.printingOf s registry "Mountain"
       let after = run bottomInventing (libraryGame mountain 20)
-      Spec.assertEqWith s "alice still ends on five" (length (Game.zoneMembers Zone.Hand S.alice after)) 5
-      Spec.assertBool s (List.notElem (ObjectId.MkObjectId 9999) (Game.zoneMembers Zone.Library S.alice after)) "and no invented card reached her library"
+      Spec.assertEqWith s "alice still ends on five" (Foldable.length (Game.zoneMembers Zone.Hand S.alice after)) 5
+      Spec.assertBool s (Foldable.notElem (ObjectId.MkObjectId 9999) (Game.zoneMembers Zone.Library S.alice after)) "and no invented card reached her library"
     Spec.it s "#222 a shuffle answer that duplicates a card is refused" $ do
       forest <- S.printingOf s registry "Forest"
       let (a, g1) = S.addLibraryCard forest S.alice (Setup.emptyGame S.bothPlayers)
@@ -451,7 +452,7 @@ spec s registry =
         [card] -> do
           Spec.assertEqWith s "CR 103.6b: the opponent sees it before the first turn" (Visibility.sees S.bob card afterWindow) Visibility.Type.Visible
           Spec.assertEqWith s "CR 103.6b: and not once the first turn's first step has begun" (Visibility.sees S.bob card begun) Visibility.Type.Obscured
-        cards -> Spec.assertEqWith s "one Chancellor in alice's hand" (length cards) 1
+        cards -> Spec.assertEqWith s "one Chancellor in alice's hand" (Foldable.length cards) 1
     Spec.it s "CR 103.6: a card revealed first may still begin the game on the battlefield" $ do
       -- The discriminating case for CR 103.6's "any such actions in any order":
       -- CR 103.6b caps the reveal and nothing else, so the battlefield action
@@ -461,7 +462,7 @@ spec s registry =
       mountain <- S.printingOf s registry "Mountain"
       let gs0 = twofoldLeylineGame leyline mountain 20
           ((_, after), offers) = State.runState (Engine.runGame (takeOpeningAt [1, 0]) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-      Spec.assertEqWith s "CR 103.6a: the revealed card is on the battlefield" (length (Game.zoneMembers Zone.Battlefield S.alice after)) 1
+      Spec.assertEqWith s "CR 103.6a: the revealed card is on the battlefield" (Foldable.length (Game.zoneMembers Zone.Battlefield S.alice after)) 1
       Spec.assertEqWith s "and her hand is one smaller" (S.handSize S.alice after) 6
       Spec.assertEqWith s "CR 701.20a: it was revealed once" (revealedNames after) ["Synthetic Twofold Leyline"]
       Spec.assertEqWith
@@ -476,9 +477,9 @@ spec s registry =
       mountain <- S.printingOf s registry "Mountain"
       let gs0 = twofoldLeylineGame leyline mountain 20
           ((_, after), offers) = State.runState (Engine.runGame (takeOpeningAt [0, 1]) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-      Spec.assertEqWith s "CR 103.6a: the card is on the battlefield" (length (Game.zoneMembers Zone.Battlefield S.alice after)) 1
+      Spec.assertEqWith s "CR 103.6a: the card is on the battlefield" (Foldable.length (Game.zoneMembers Zone.Battlefield S.alice after)) 1
       Spec.assertEqWith s "and nothing was revealed" (revealedNames after) []
-      Spec.assertEqWith s "after one offer, none" (length offers) 1
+      Spec.assertEqWith s "after one offer, none" (Foldable.length offers) 1
     Spec.it s "CR 103.5b: one card granting two actions offers both" $ do
       -- Nothing in CR 103 caps how many such actions a card grants, so the two
       -- are two offers with the same granting card and different indices. A
@@ -487,8 +488,8 @@ spec s registry =
       mountain <- S.printingOf s registry "Mountain"
       let gs0 = twofoldGame twofold mountain 20
           ((_, _after), offered) = State.runState (Engine.runGame recordWindow gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-      Spec.assertEqWith s "exactly one offer -- alice's, in the one round she declares" (length offered) 1
-      Spec.assertEqWith s "and it offered two actions" (fmap length offered) [2]
+      Spec.assertEqWith s "exactly one offer -- alice's, in the one round she declares" (Foldable.length offered) 1
+      Spec.assertEqWith s "and it offered two actions" (fmap Foldable.length offered) [2]
       Spec.assertEqWith
         s
         "both from the same card, as its first and second action"
@@ -503,9 +504,9 @@ spec s registry =
       twofold <- S.printingOf s registry "Synthetic Twofold Powder"
       mountain <- S.printingOf s registry "Mountain"
       let after = run (useActionAt 0) (twofoldGame twofold mountain 20)
-      Spec.assertEqWith s "her opening seven are exiled" (length (Game.zoneMembers Zone.Exile S.alice after)) 7
+      Spec.assertEqWith s "her opening seven are exiled" (Foldable.length (Game.zoneMembers Zone.Exile S.alice after)) 7
       Spec.assertEqWith s "her hand is a full seven again" (S.handSize S.alice after) 7
-      Spec.assertEqWith s "and nothing went to the battlefield" (length (Game.zoneMembers Zone.Battlefield S.alice after)) 0
+      Spec.assertEqWith s "and nothing went to the battlefield" (Foldable.length (Game.zoneMembers Zone.Battlefield S.alice after)) 0
     Spec.it s "CR 103.5b: taking the SECOND of two actions does the second one's thing" $ do
       -- The discriminating case: the same card, the same window, the other
       -- index. Exiling nothing and putting exactly the granting card onto the
@@ -513,9 +514,9 @@ spec s registry =
       twofold <- S.printingOf s registry "Synthetic Twofold Powder"
       mountain <- S.printingOf s registry "Mountain"
       let after = run (useActionAt 1) (twofoldGame twofold mountain 20)
-      Spec.assertEqWith s "the granting card is on the battlefield" (length (Game.zoneMembers Zone.Battlefield S.alice after)) 1
+      Spec.assertEqWith s "the granting card is on the battlefield" (Foldable.length (Game.zoneMembers Zone.Battlefield S.alice after)) 1
       Spec.assertEqWith s "her hand is one smaller" (S.handSize S.alice after) 6
-      Spec.assertEqWith s "and nothing was exiled" (length (Game.zoneMembers Zone.Exile S.alice after)) 0
+      Spec.assertEqWith s "and nothing was exiled" (Foldable.length (Game.zoneMembers Zone.Exile S.alice after)) 0
     Spec.it s "CR 103.5b: a two-action card replays deterministically" $ do
       twofold <- S.printingOf s registry "Synthetic Twofold Powder"
       mountain <- S.printingOf s registry "Mountain"
@@ -524,7 +525,7 @@ spec s registry =
           ((_, replayed), desync) = Replay.replay responses gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])
       Spec.assertEqWith s "the transcript answered every prompt" desync Nothing
       Spec.assertEqWith s "the battlefield the second action made matches" (Game.zoneMembers Zone.Battlefield S.alice recorded) (Game.zoneMembers Zone.Battlefield S.alice replayed)
-      Spec.assertEqWith s "and the replay exiled nothing either" (length (Game.zoneMembers Zone.Exile S.alice replayed)) 0
+      Spec.assertEqWith s "and the replay exiled nothing either" (Foldable.length (Game.zoneMembers Zone.Exile S.alice replayed)) 0
     Spec.it s "CR 103.5b: a hand with no granting card is not asked" $ do
       -- Where the rules leave nothing to ask, don't prompt.
       mountain <- S.printingOf s registry "Mountain"
@@ -597,8 +598,8 @@ spec s registry =
       mountain <- S.printingOf s registry "Mountain"
       let gs0 = libraryGame mountain 20
           ((_, _after), asked) = State.runState (Engine.runGame recordAsks gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
-      Spec.assertEqWith s "alice kept round 1, so was asked exactly once" (length (filter (== S.alice) asked)) 1
-      Spec.assertBool s (length (filter (== S.bob) asked) > 1) "bob mulliganed twice then kept, so was asked more than once"
+      Spec.assertEqWith s "alice kept round 1, so was asked exactly once" (Foldable.length (filter (== S.alice) asked)) 1
+      Spec.assertBool s (Foldable.length (filter (== S.bob) asked) > 1) "bob mulliganed twice then kept, so was asked more than once"
     Spec.it s "CR 103.5: a game with mulligans replays deterministically" $ do
       mountain <- S.printingOf s registry "Mountain"
       let gs0 = libraryGame mountain 20
@@ -619,7 +620,7 @@ spec s registry =
       -- the initial draw -- "regardless of any mulligans" (CR 728.3 / 730.3).
       mountain <- S.printingOf s registry "Mountain"
       let g0 = Setup.emptyGame S.bothPlayers
-          addMany pid n g = List.foldl' (\h _ -> snd (S.addPermanent mountain pid h)) g (replicate n ())
+          addMany pid n g = Foldable.foldl' (\h _ -> snd (S.addPermanent mountain pid h)) g (replicate n ())
           gs0 = poolToLibrary S.bob (poolToLibrary S.alice (addMany S.bob 5 (addMany S.alice 20 g0)))
           after = run (mulliganUpTo 1) gs0
       Spec.assertBool s (Set.member S.bob (GameState.drewFromEmpty after)) "bob drew from an empty library"
@@ -673,8 +674,8 @@ spec s registry =
       let asksIn gs0 = snd (State.runState (Engine.runGame recordAlwaysMulligan gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) [])
           brawl = asksIn (libraryGameWith GameSettings.plain {GameSettings.brawl = True} mountain 20)
           ordinary = asksIn (libraryGame mountain 20)
-      Spec.assertEqWith s "two-seat Brawl: alice may take eight mulligans" (length (filter (== S.alice) brawl)) 8
-      Spec.assertEqWith s "two seats outside Brawl: seven" (length (filter (== S.alice) ordinary)) 7
+      Spec.assertEqWith s "two-seat Brawl: alice may take eight mulligans" (Foldable.length (filter (== S.alice) brawl)) 8
+      Spec.assertEqWith s "two seats outside Brawl: seven" (Foldable.length (filter (== S.alice) ordinary)) 7
     Spec.it s "CR 103.5c second clause: the free mulligan does not count toward the limit either" $ do
       -- Hand + library is 20 throughout, so the redraw is always a full seven
       -- and the process ends exactly when the bottomed count reaches seven.
@@ -685,8 +686,8 @@ spec s registry =
       let asksIn owners gs0 = snd (State.runState (Engine.runGame recordAlwaysMulligan gs0 (Mulligan.openingHands S.performer owners)) [])
           three = asksIn [S.alice, S.bob, S.carol] (libraryGame3 mountain 20)
           two = asksIn [S.alice, S.bob] (libraryGame mountain 20)
-      Spec.assertEqWith s "three seats: alice may take eight mulligans" (length (filter (== S.alice) three)) 8
-      Spec.assertEqWith s "two seats: seven, unchanged" (length (filter (== S.alice) two)) 7
+      Spec.assertEqWith s "three seats: alice may take eight mulligans" (Foldable.length (filter (== S.alice) three)) 8
+      Spec.assertEqWith s "two seats: seven, unchanged" (Foldable.length (filter (== S.alice) two)) 7
     Spec.it s "CR 103.5c: the declaration says what the mulligan COSTS, not just how many were taken" $ do
       -- The two seat counts agree on `taken` at every step and disagree on the
       -- cost at every step: three seats get CR 103.5c's free first mulligan,
@@ -717,7 +718,7 @@ spec s registry =
             _ -> S.identityAnswer p
           after = run3 answer (libraryGame3 mountain 20)
           declarations = do
-            logged <- foldr (:) [] (TurnRegisters.events (GameState.turn after))
+            logged <- Foldable.foldr (:) [] (TurnRegisters.events (GameState.turn after))
             GameEvent.MulliganDeclared d <- [LoggedEvent.event logged]
             pure (d, Visibility.witnessed S.bob logged)
           declaredBy pid decision n = (MulliganDeclared.MkMulliganDeclared pid decision n, Visibility.Type.Visible)
@@ -757,7 +758,7 @@ spec s registry =
                 isBottom r = case r of
                   Response.PutOnBottom _ -> True
                   _ -> False
-             in length (filter isBottom log_)
+             in Foldable.length (filter isBottom log_)
       Spec.assertEqWith s "three seats: no bottom choice is asked for a free mulligan" (bottomsIn [S.alice, S.bob, S.carol] (libraryGame3 mountain 20)) 0
       Spec.assertEqWith s "two seats: both players are still asked" (bottomsIn [S.alice, S.bob] (libraryGame mountain 20)) 2
     trustedAnswerSpec s registry

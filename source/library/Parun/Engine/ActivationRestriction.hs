@@ -23,7 +23,7 @@
 -- classification, not an effect's identity.
 module Parun.Engine.ActivationRestriction where
 
-import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -93,7 +93,7 @@ import qualified Parun.Types.TurnRole as TurnRole
 -- Nothing is CR 305.6's intrinsic route, which is printed on no card and prints
 -- no rider, so no arm here can be asked of it.
 restrictionsOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> [ActivationRestriction.ActivationRestriction] -> GameState.GameState -> Bool
-restrictionsOk pid srcId ability restrictions gs = all (restrictionMet pid srcId ability gs) restrictions
+restrictionsOk pid srcId ability restrictions gs = Foldable.all (restrictionMet pid srcId ability gs) restrictions
 
 -- Does the game state satisfy this one printed clause?
 --
@@ -217,7 +217,7 @@ restrictionMet pid srcId ability gs restriction =
         -- to reroll -- Pippa, Duchess of Dice's rulings let a Die creature be
         -- rerolled at any time -- and not with nothing to reroll
         -- (docs/decisions/whether-goblin-bookie-can-be-activated-with-nothing-to-reroll.md).
-        ActivationRestriction.DuringThrow -> Maybe.isJust (Scratch.throwing (GameState.scratch gs)) || not (null (Game.diceOnBattlefield gs))
+        ActivationRestriction.DuringThrow -> Maybe.isJust (Scratch.throwing (GameState.scratch gs)) || not (Foldable.null (Game.diceOnBattlefield gs))
         -- A payment rule, not a gate: Parun.Engine.Mana.admitsUnder spends only the
         -- mana it names (PaymentSubject.Activating's narrowing).
         ActivationRestriction.SpendOnly _ -> True
@@ -248,7 +248,7 @@ onlyIfHolds pid srcId board condition =
   let framed = Projection.sourceContext board (Just pid) srcId
       holdsIn context = Condition.holds (Projection.fullView board) context board srcId condition
    in case Turn.roleHolders TurnRole.Defending board of
-        designated@(_ : _) | null (Filter.defendingPlayers framed) -> any (\one -> holdsIn framed {Filter.defendingPlayers = [one]}) designated
+        designated@(_ : _) | Foldable.null (Filter.defendingPlayers framed) -> Foldable.any (\one -> holdsIn framed {Filter.defendingPlayers = [one]}) designated
         _ -> holdsIn framed
 
 -- CR 602.5 under a grant relaxing one clause of a keyword's rider, every other
@@ -305,8 +305,8 @@ relaxedBy clause restriction = case restriction of
 riderOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> [ActivationRestriction.ActivationRestriction] -> [RiderClause.RiderClause] -> GameState.GameState -> Bool
 riderOk pid srcId ability printed grants gs =
   restrictionsOk pid srcId ability printed gs
-    || ( not (null grants)
-           && restrictionsOk pid srcId ability (Maybe.mapMaybe (\r -> Monad.foldM (flip relaxedBy) r grants) printed) gs
+    || ( not (Foldable.null grants)
+           && restrictionsOk pid srcId ability (Maybe.mapMaybe (\r -> Foldable.foldlM (flip relaxedBy) r grants) printed) gs
        )
 
 -- CR 602.5b / 602.5c: does `srcId` bear a copy of `this` activated fewer than
@@ -350,15 +350,15 @@ activationsLeft srcId ability printed grants gs =
         _ -> False
    in case ability of
         Just this
-          | any counted printed ->
-              let standing = if null grants then printed else Maybe.mapMaybe (\r -> Monad.foldM (flip relaxedBy) r grants) printed
+          | Foldable.any counted printed ->
+              let standing = if Foldable.null grants then printed else Maybe.mapMaybe (\r -> Foldable.foldlM (flip relaxedBy) r grants) printed
                   leftUnder restriction = case restriction of
                     ActivationRestriction.TimesEver limit -> fmap (\object -> timesLeft limit srcId this (Object.activatedOnce object) gs) (Game.lookupObject srcId gs)
                     ActivationRestriction.TimesEachTurn limit -> Just (timesLeft limit srcId this (spentThisTurn srcId gs) gs)
                     _ -> Nothing
                in case Maybe.mapMaybe leftUnder standing of
                     [] -> Nothing
-                    lefts -> Just (minimum lefts)
+                    lefts -> Just (Foldable.minimum lefts)
         _ -> Nothing
 
 -- `unspent`'s count rather than its answer: `limit` times the copies the source
@@ -407,8 +407,8 @@ recordActivation srcId ability gs =
                 { TurnRegisters.activatedThisTurn = Map.insertWith (Map.unionWith (+)) srcId (Map.singleton key 1) (TurnRegisters.activatedThisTurn (GameState.turn g))
                 }
           }
-   in (if any perTurnLimited (Keyword.restrictionsOf ability) then perTurn else id)
-        ((if any perGameLimited (Keyword.restrictionsOf ability) then perGame else id) gs)
+   in (if Foldable.any perTurnLimited (Keyword.restrictionsOf ability) then perTurn else id)
+        ((if Foldable.any perGameLimited (Keyword.restrictionsOf ability) then perGame else id) gs)
 
 -- CR 602.2: log that `pid` began activating an ability of `srcId` aimed at
 -- `targets`, for Parun.Types.CostModifier.onlyNth,
@@ -553,7 +553,7 @@ narrowingOfAll srcId specifications gs =
   let narrowings = fmap (\specified -> narrowingFor srcId specified gs) specifications
       types = case Maybe.mapMaybe ManaNarrowing.types narrowings of
         [] -> Nothing
-        first : rest -> Just (List.foldl' Set.intersection first rest)
+        first : rest -> Just (Foldable.foldl' Set.intersection first rest)
    in ManaNarrowing.none {ManaNarrowing.types = types, ManaNarrowing.tags = Set.unions (fmap ManaNarrowing.tags narrowings)}
 
 -- CR 601.2h / 602.2b: the mana one spend rule of `srcId`'s admits. A chosen

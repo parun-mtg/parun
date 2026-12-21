@@ -27,7 +27,6 @@
 module Parun.Engine.CombatRestriction where
 
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -127,12 +126,12 @@ cantAttack candidates gs =
             -- rather than a foldr1, since an empty one would mean no restriction
             -- reaches any creature.
             [] -> Set.empty
-            first : rest -> List.foldl' Set.intersection first rest,
+            first : rest -> Foldable.foldl' Set.intersection first rest,
           detained candidates gs,
           attackProhibited candidates gs,
           -- CR 508.1c: a player who can't attack with creatures (Angelic
           -- Arbiter) attacks with none of those they control, at every seat.
-          Set.fromList (filter (\oid -> any (\x -> PlayerEffect.prohibitsAttackingWithCreatures x gs) (Projection.controllerOf oid gs)) candidates)
+          Set.fromList (filter (\oid -> Foldable.any (\x -> PlayerEffect.prohibitsAttackingWithCreatures x gs) (Projection.controllerOf oid gs)) candidates)
         ]
 
 -- CR 802.3a: which (creature, defending player) pairs a CR 508.1c restriction
@@ -220,7 +219,7 @@ cantBlock defending candidates gs =
 attackProhibited :: [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 attackProhibited candidates gs =
   let unaimed = filter (Maybe.isNothing . ActiveAttackProhibition.aimedAt) (liveAttackProhibitions gs)
-   in Set.fromList (concatMap (storedSubjects candidates gs) unaimed)
+   in Set.fromList (Foldable.concatMap (storedSubjects candidates gs) unaimed)
 
 -- CR 611.2a: the stored attack restrictions whose duration is UNDER WAY, which
 -- is every row but one whose window begins on a later turn
@@ -300,7 +299,7 @@ data Company = MkCompany
 -- CR 508.1c / CR 509.1b: whether a declaration, given as its membership test,
 -- obeys this demand.
 companyHolds :: (ObjectId.ObjectId -> Bool) -> Company -> Bool
-companyHolds declared company = not (companyLacking declared company) && not (any declared (companyRefused company))
+companyHolds declared company = not (companyLacking declared company) && not (Foldable.any declared (companyRefused company))
 
 -- Whether a declaration is still short of the company this demand wants.
 companyLacking :: (ObjectId.ObjectId -> Bool) -> Company -> Bool
@@ -436,7 +435,7 @@ attackLimit gs =
         Just (n, Just AttackLimitScope.Source)
           | not (lifted (Foldable.asum [Battle.protectorOf source gs, Projection.controllerOf source gs]) gs row) -> Just (AttackedPermanent source, n)
         _ -> Nothing
-      tightest select = List.foldl' tighter Nothing . Maybe.mapMaybe select
+      tightest select = Foldable.foldl' tighter Nothing . Maybe.mapMaybe select
       forSeat player = tightest (scopedAt player) (filter (not . lifted (Just player) gs) rows)
       defenders = Defender.defendingPlayers gs
       -- The seats whose announcements an unscoped row counts: those its gate
@@ -509,7 +508,7 @@ everyBlocker (MkCounted m) = Map.findWithDefault mempty Nothing m
 -- or more, or any floor over only some blockers (a teammate's lone blocker
 -- counts none of Tromokratis', CR 805.10d).
 wantsCompany :: Counted -> Bool
-wantsCompany (MkCounted m) = any (\(key, bounds) -> fewest bounds > maybe 1 (const 0) key) (Map.toList m)
+wantsCompany (MkCounted m) = Foldable.any (\(key, bounds) -> fewest bounds > maybe 1 (const 0) key) (Map.toList m)
 
 -- Whether a block by `blockers` obeys every bound: none always does (CR
 -- 509.1c's Example), and otherwise each bound holds over the blockers it
@@ -517,7 +516,7 @@ wantsCompany (MkCounted m) = any (\(key, bounds) -> fewest bounds > maybe 1 (con
 -- Tromokratis' and is refused.
 admits :: Counted -> Set.Set ObjectId.ObjectId -> Bool
 admits (MkCounted m) blockers =
-  Set.null blockers || all (\(key, bounds) -> within bounds (Set.size (maybe blockers (Set.intersection blockers) key))) (Map.toList m)
+  Set.null blockers || Foldable.all (\(key, bounds) -> within bounds (Set.size (maybe blockers (Set.intersection blockers) key))) (Map.toList m)
 
 -- A bound's comparison against its number (printed, or counted by rowBounds),
 -- as an interval.
@@ -548,10 +547,10 @@ blockedLimits defending attackers gs =
       grants = Projection.controlGrants gs
       fromRestriction row@(source, changes, _) = case rowBounds defending gs row of
         Just (bounds, Just affected) ->
-          let named = if null changes then affected else Projection.rewriteAffected changes affected
+          let named = if Foldable.null changes then affected else Projection.rewriteAffected changes affected
            in fmap (\attacker -> (attacker, bounds)) (filter (\attacker -> Projection.affectsOn pcs grants source attacker named gs) attackers)
         _ -> []
-   in Map.fromListWith (<>) (concatMap fromRestriction (filter (reachesDeclarer defending gs) (inForce defending gs)))
+   in Map.fromListWith (<>) (Foldable.concatMap fromRestriction (filter (reachesDeclarer defending gs) (inForce defending gs)))
 
 -- The selectors, written out rather than a wildcard: an exhaustive case is what
 -- makes a new arm a compile error at every site that would have to decide about
@@ -723,12 +722,12 @@ rowBounds :: Maybe PlayerId.PlayerId -> GameState.GameState -> (ObjectId.ObjectI
 rowBounds defending gs (source, changes, restriction) = case blockingBound restriction of
   Nothing -> Nothing
   Just (comparison, quantity, attackers, counting) ->
-    let rewritten = if null changes then quantity else Projection.rewriteQuantity changes quantity
+    let rewritten = if Foldable.null changes then quantity else Projection.rewriteQuantity changes quantity
         atSeat frame = frame {Filter.defendingPlayers = Maybe.maybeToList defending}
         context = atSeat (Projection.sourceContext gs (Projection.controllerOf source gs) source)
         n = maybe 0 Integer.toNaturalSaturating (Quantity.evaluate (Projection.fullView gs) context gs source rewritten)
         countedOf affected =
-          let named = if null changes then affected else Projection.rewriteAffected changes affected
+          let named = if Foldable.null changes then affected else Projection.rewriteAffected changes affected
               pcs = Projection.projectAll gs
               grants = Projection.controlGrants gs
            in Set.fromList (filter (\oid -> Projection.affectsOnFramed atSeat pcs grants source oid named gs) (Map.keys pcs))
@@ -782,7 +781,7 @@ amountFrame :: GameState.GameState -> (ObjectId.ObjectId, [(TextWord.TextWord, T
 amountFrame gs (source, changes, restriction) = case amountOf restriction of
   Nothing -> id
   Just quantity ->
-    let rewritten = if null changes then quantity else Projection.rewriteQuantity changes quantity
+    let rewritten = if Foldable.null changes then quantity else Projection.rewriteQuantity changes quantity
         amount = Quantity.evaluate (Projection.fullView gs) (Projection.sourceContext gs (Projection.controllerOf source gs) source) gs source rewritten
      in \context -> context {Filter.slotAmount = const amount}
 
@@ -857,15 +856,15 @@ gathered gs =
       -- read: rule 122.1b's list and Keyword.mintsReplacement's set are disjoint.
       -- An ability sticker (CR 123.7) is the fifth road, Projection.stickerWrites.
       anyMinted =
-        any baseCouldMint (Set.toList (GameState.battlefield gs))
+        Foldable.any baseCouldMint (Set.toList (GameState.battlefield gs))
           || Projection.storedWrites minting gs
           || Projection.elsewhereGrants minting gs
           || Projection.stickerWrites minting gs
       minting = Projection.grantsKeywordWhere Keyword.mintsCombatRestriction
       baseCouldMint oid =
-        any (any (Projection.grantsKeywordWhere Keyword.mintsCombatRestriction) . StaticAbility.modifications) (Projection.staticAbilitiesOf oid gs)
+        Foldable.any (Foldable.any (Projection.grantsKeywordWhere Keyword.mintsCombatRestriction) . StaticAbility.modifications) (Projection.staticAbilitiesOf oid gs)
           || Projection.anyCopiableKeyword Keyword.mintsCombatRestriction oid gs
-          || any countedKeywordMints (Map.keys (Projection.countersOf oid gs))
+          || Foldable.any countedKeywordMints (Map.keys (Projection.countersOf oid gs))
           -- CR 612.6: a keyword the full text brought is on no copiable value.
           || Maybe.isJust (Projection.fullTextOf oid gs)
       -- CR 122.1b: the keyword a keyword counter grants, asked of the counters
@@ -937,7 +936,7 @@ gathered gs =
       -- grant is not generated from rules text, and what a layer-6 removal costs a
       -- RULES-granted ability is a timestamp question that only the printed rows
       -- can settle with a bare bit.
-      keepsRulesText source = null setEffs || Projection.liveAfterLayers setEffs source gs
+      keepsRulesText source = Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs
       --
       -- The CR 613.1f half is asked per ROW, by the row's name
       -- (RuleAbilities.Engine.nameOf): a removal naming one restriction
@@ -1002,8 +1001,8 @@ gathered gs =
         | Vanguard.functionsFromCommandZone source gs =
             fmap (\restriction -> (source, [], restriction)) (RuleAbilities.combatRestrictions (Projection.ruleAbilitiesOf source gs))
         | otherwise = []
-   in concatMap fromPermanent (Set.toList (GameState.battlefield gs))
-        <> concatMap fromCommandZone (Set.toList (GameState.command gs))
+   in Foldable.concatMap fromPermanent (Set.toList (GameState.battlefield gs))
+        <> Foldable.concatMap fromCommandZone (Set.toList (GameState.command gs))
 
 -- CR 508.1c / CR 509.1b's second clause, asked of ONE row against ONE defending
 -- player. A gate that HOLDS lifts the restriction, so `inForce` drops it; one
@@ -1046,7 +1045,7 @@ lifted defending gs (source, changes, restriction) = case gate restriction of
         }
       gs
       source
-      (if null changes then condition else Projection.rewriteCondition changes condition)
+      (if Foldable.null changes then condition else Projection.rewriteCondition changes condition)
 
 -- The rows `gathered` found whose CR 508.1c / CR 509.1b gate does not lift them,
 -- judged against the defending player the caller names. Every reader below goes
@@ -1121,9 +1120,9 @@ restrictedIn rows select candidates gs =
         Just affected ->
           let frame = amountFrame gs row
            in filter
-                (\creature -> named frame source (if null changes then affected else Projection.rewriteAffected changes affected) creature && not (IgnoredAbility.ignoredForSubject creature source (RuleAbilities.Engine.nameOf restriction) gs))
+                (\creature -> named frame source (if Foldable.null changes then affected else Projection.rewriteAffected changes affected) creature && not (IgnoredAbility.ignoredForSubject creature source (RuleAbilities.Engine.nameOf restriction) gs))
                 candidates
-   in Set.fromList (concatMap fromRestriction rows)
+   in Set.fromList (Foldable.concatMap fromRestriction rows)
 
 -- The "alone" readers' walk: each of `subjects` a row `select` keeps restricts,
 -- mapped to the company that row wants -- the members of `pool` other than the
@@ -1141,7 +1140,7 @@ companionsIn rows select subjects pool gs =
   let fromRow row@(_, changes, restriction) = case select restriction of
         Nothing -> []
         Just aloneUnless ->
-          let wanted = fmap (if null changes then id else Filter.rewrite changes) (AloneUnless.alongside aloneUnless)
+          let wanted = fmap (if Foldable.null changes then id else Filter.rewrite changes) (AloneUnless.alongside aloneUnless)
               company creature =
                 MkCompany
                   (AloneUnless.others aloneUnless)
@@ -1152,7 +1151,7 @@ companionsIn rows select subjects pool gs =
                       )
                   )
            in fmap (\creature -> (creature, [company creature])) (Set.toList (restrictedIn [row] (fmap AloneUnless.affected . select) subjects gs))
-   in Map.fromListWith (flip (<>)) (concatMap fromRow rows)
+   in Map.fromListWith (flip (<>)) (Foldable.concatMap fromRow rows)
 
 -- The printed WHO on the object axis: the permanents that `source`'s ability
 -- named `name` restricts right now. Parun.Engine.Ignore turns that into the offer,
@@ -1179,7 +1178,7 @@ namedSubjects source name gs =
             RuleAbilities.Engine.nameOf restriction == Just name ->
               let frame = amountFrame gs row
                in filter
-                    (\candidate -> Projection.affectsOnFramed frame pcs grants source candidate (if null changes then affected else Projection.rewriteAffected changes affected) gs)
+                    (\candidate -> Projection.affectsOnFramed frame pcs grants source candidate (if Foldable.null changes then affected else Projection.rewriteAffected changes affected) gs)
                     candidates
         _ -> []
       -- CR 508.5a: a gate naming the defending player is read per seat, so a row
@@ -1190,8 +1189,8 @@ namedSubjects source name gs =
       seats = case Defender.defendingPlayers gs of
         [] -> [Nothing]
         players -> fmap Just players
-      live row = any (\seat -> not (lifted seat gs row)) seats
-   in concatMap fromRestriction (filter live (gathered gs))
+      live row = Foldable.any (\seat -> not (lifted seat gs row)) seats
+   in Foldable.concatMap fromRestriction (filter live (gathered gs))
 
 -- The union of the subject-naming selectors above -- what CR 116.2d's offer
 -- reads, where each declaration's reader takes one of them. The two BOUNDING
@@ -1272,8 +1271,8 @@ cantBeBlockedBy reaching defending blockers attackers gs =
       fromRestriction row@(source, changes, restriction) = case blockedBy restriction of
         Nothing -> []
         Just (affected, criterion, frame) ->
-          let subject = if null changes then affected else Projection.rewriteAffected changes affected
-              wanted = if null changes then criterion else Filter.rewrite changes criterion
+          let subject = if Foldable.null changes then affected else Projection.rewriteAffected changes affected
+              wanted = if Foldable.null changes then criterion else Filter.rewrite changes criterion
               amounted = amountFrame gs row
               stating = Projection.sourceContext gs (Projection.controllerOf source gs) source
               -- Lazy in the power and toughness, which a filter naming no
@@ -1299,8 +1298,8 @@ cantBeBlockedBy reaching defending blockers attackers gs =
               -- CantBlock -- so the filter is a regression fence here rather
               -- than a proven behaviour.
               unignored attacker = not (IgnoredAbility.ignoredForSubject attacker source (RuleAbilities.Engine.nameOf restriction) gs)
-           in concatMap barred (filter (\attacker -> named amounted source subject attacker && unignored attacker) attackers)
-   in Set.fromList (concatMap fromRestriction (inForce defending gs))
+           in Foldable.concatMap barred (filter (\attacker -> named amounted source subject attacker && unignored attacker) attackers)
+   in Set.fromList (Foldable.concatMap fromRestriction (inForce defending gs))
 
 -- CR 509.1b's pairwise restrictions from BOTH sides: every (blocker, attacker)
 -- pair `cantBeBlockedBy`, `cantBlockCreatures` or `storedEvasions` forbids. What
@@ -1366,7 +1365,7 @@ storedEvasions reaching blockers attackers gs =
               attacker <- filter (\oid -> Filter.matches context (Projection.viewOfObject oid gs) (ActiveEvasion.affected active)) attackers
               blocker <- barredFrom attacker
               pure (blocker, attacker)
-   in Set.fromList (concatMap evading (StoredEffects.evasions (GameState.stored gs)))
+   in Set.fromList (Foldable.concatMap evading (StoredEffects.evasions (GameState.stored gs)))
 
 -- CR 509.1b: which (blocker, attacker) pairs a restriction written from the
 -- BLOCKER's side forbids -- Brassclaw Orcs' "can't block creatures with power 2
@@ -1389,8 +1388,8 @@ cantBlockCreatures reaching defending blockers attackers gs =
       fromRestriction (source, changes, restriction) = case blocksNot restriction of
         Nothing -> []
         Just (affected, criterion) ->
-          let subject = if null changes then affected else Projection.rewriteAffected changes affected
-              wanted = if null changes then criterion else Filter.rewrite changes criterion
+          let subject = if Foldable.null changes then affected else Projection.rewriteAffected changes affected
+              wanted = if Foldable.null changes then criterion else Filter.rewrite changes criterion
               context = Projection.pairwiseContext gs
               matched blocker attacker = Filter.matches (context blocker) (Projection.viewOfObject attacker gs) wanted
               -- Asked once per blocker each way, lazily: a board with no
@@ -1403,8 +1402,8 @@ cantBlockCreatures reaching defending blockers attackers gs =
               -- CR 116.2d, `cantBeBlockedBy`'s filter with the BLOCKERS as the
               -- subject; a regression fence for its reason.
               unignored blocker = not (IgnoredAbility.ignoredForSubject blocker source (RuleAbilities.Engine.nameOf restriction) gs)
-           in concatMap barred (filter unignored blockers)
-   in Set.fromList (concatMap fromRestriction (inForce defending gs))
+           in Foldable.concatMap barred (filter unignored blockers)
+   in Set.fromList (Foldable.concatMap fromRestriction (inForce defending gs))
 
 -- CR 508.1c through CR 802.3a: which (creature, player, kind) rows an effect in
 -- force right now forbids -- the announcements a creature may not make against
@@ -1468,7 +1467,7 @@ cantAttackPlayer candidates players gs =
       fromRestriction player (source, changes, restriction) = case attackingPlayer restriction of
         Nothing -> []
         Just (affected, scope, kinds) ->
-          let subject = if null changes then affected else Projection.rewriteAffected changes affected
+          let subject = if Foldable.null changes then affected else Projection.rewriteAffected changes affected
               barred = case Projection.controllerOf source gs of
                 Nothing -> []
                 Just you -> filter (\pid -> PlayerEffect.inScopeWithin (Just source) (Just you) pid you gs scope) [player]
@@ -1485,8 +1484,8 @@ cantAttackPlayer candidates players gs =
       -- of that announcement. One gather, one gate reading per seat,
       -- cantAttackDefender's shape: Arboria's "that player", whose scenarios
       -- in data/scenarios/arboria prove it.
-      forSeat player = concatMap (fromRestriction player) (filter (not . lifted (Just player) gs) rows)
-   in Set.fromList (concatMap forSeat players <> concatMap stored (liveAttackProhibitions gs))
+      forSeat player = Foldable.concatMap (fromRestriction player) (filter (not . lifted (Just player) gs) rows)
+   in Set.fromList (Foldable.concatMap forSeat players <> Foldable.concatMap stored (liveAttackProhibitions gs))
 
 -- CR 508.1c: which (creature, permanent) announcements a stored row naming an
 -- AimedAt permanents filter forbids, Jace, Multiverse Architect's "creatures
@@ -1507,7 +1506,7 @@ cantAttackPermanent candidates permanents gs =
                 creature <- subjects
                 pure (creature, oid)
         _ -> []
-   in Set.fromList (concatMap fromRow (liveAttackProhibitions gs))
+   in Set.fromList (Foldable.concatMap fromRow (liveAttackProhibitions gs))
 
 -- Whether a stored row's AimedPlayers names this seat: CR 109.5 read against the
 -- controller the resolution stored.
@@ -1551,5 +1550,5 @@ reachesDeclarer :: Maybe PlayerId.PlayerId -> GameState.GameState -> (ObjectId.O
 reachesDeclarer declarer gs (source, _, _) = case declarer of
   Just pid
     | not (Map.null (RangeOfInfluence.unwrap (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))))) && not (Plane.exemptFromRange source gs) ->
-        all (\you -> Game.inRangeOf you pid gs) (Projection.controllerOf source gs)
+        Foldable.all (\you -> Game.inRangeOf you pid gs) (Projection.controllerOf source gs)
   _ -> True

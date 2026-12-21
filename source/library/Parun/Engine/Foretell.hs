@@ -24,6 +24,7 @@ module Parun.Engine.Foretell where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Numeric.Natural as Natural
@@ -123,14 +124,14 @@ foretellCostsOf offBoard oid gs = case Game.cardOfHandMember oid gs of
 -- none: legalActions is asked only of the priority holder.
 canForetell :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 canForetell offBoard pid oid gs =
-  not (null (foretellCostsOf offBoard oid gs))
-    && elem oid (Game.zoneMembers Zone.Hand pid gs)
+  not (Foldable.null (foretellCostsOf offBoard oid gs))
+    && Foldable.elem oid (Game.zoneMembers Zone.Hand pid gs)
     && (Turn.hasTurnRunning gs pid || PlayerEffect.mayForetellDuringAnyTurn pid gs)
     && let (adjustments, cost) = foretellCost pid oid gs
            payableWith manaCost = Cost.canPay (PaymentSubject.Foretelling oid) pid oid cost {Cost.Type.mana = manaCost} gs
         in case Cost.Type.mana cost of
              Nothing -> payableWith Nothing
-             Just manaCost -> any (payableWith . Just) (Cost.totalManas adjustments manaCost)
+             Just manaCost -> Foldable.any (payableWith . Just) (Cost.totalManas adjustments manaCost)
 
 -- CR 118.7 / 116.2h: what an effect changes about foretelling this card (Cosmos
 -- Charger's "Foretelling cards from your hand costs {1} less"), gathered over
@@ -184,14 +185,14 @@ foretell perform pid oid = do
     let (adjustments, cost) = foretellCost pid oid before
     announced <- Cost.announceReductions pid oid before cost adjustments
     paid <- Cost.payAction perform before (PaymentSubject.Foretelling oid) 0 pid oid (Cost.totalWith announced cost)
-    Monad.forM_ paid $ \_ -> do
+    Foldable.for_ paid $ \_ -> do
       -- One stamp per arrival, Parun.Engine.Plot's reason: the funnel answers
       -- with more than one only for a melded permanent leaving the battlefield
       -- (CR 713.8), and this action exiles a card from a hand.
       exiled <- Event.changeZoneEntering (ManaAbilityPerformer.settle perform) oid Zone.Exile LibraryPosition.defaultValue riders Nothing
-      Monad.forM_ exiled (State.modify' . becomeForetold (Maybe.listToMaybe (Maybe.mapMaybe reductionOf (foretellCostsOf Map.empty oid before))))
+      Foldable.for_ exiled (State.modify' . becomeForetold (Maybe.listToMaybe (Maybe.mapMaybe reductionOf (foretellCostsOf Map.empty oid before))))
       -- CR 702.143c: "foretelling a card" is this special action.
-      Monad.unless (null exiled) (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Foretell pid))))
+      Monad.unless (Foldable.null exiled) (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Foretell pid))))
 
 -- A granted foretell stops applying once the card leaves the hand, yet the card
 -- keeps the cost it was given (Dream Devourer's ruling): so a reduction off the

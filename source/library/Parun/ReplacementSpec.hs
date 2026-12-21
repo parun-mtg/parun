@@ -12,8 +12,8 @@
 -- than here.
 module Parun.ReplacementSpec where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -133,7 +133,7 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         (_, g1) = S.addPermanent restInPeace S.alice g0
         (piker, g2) = S.addPermanent pikerPrinting S.bob g1
         after = S.runPure S.identityAnswer g2 (Event.changeZone Settle.none piker Zone.Graveyard)
-    Spec.assertEqWith s "not in a graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
+    Spec.assertEqWith s "not in a graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
     Spec.assertEqWith s "exactly one object in exile" (Set.size (GameState.exile after)) 1
   Spec.it s "CR 616.1 value-equal candidates elide the prompt (nothing to choose)" $ do
     restInPeace <- S.printingOf s registry "Rest in Peace"
@@ -218,10 +218,10 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
     Spec.assertEqWith s "setup: the Aura is an unattached 5/5" (S.powerToughnessOf aura armed) (Just (5, 5))
     Spec.assertEqWith s "setup: attached to nothing, so CR 704.5m names it" (fmap Object.attachedTo (Game.lookupObject aura armed)) (Just Nothing)
     Spec.assertEqWith s "setup: with lethal damage, so CR 704.5g names it as well" (S.damageOf aura armed) (Just 5)
-    Spec.assertEqWith s "setup: exactly one floating replacement, the shield" (length (StoredEffects.replacements (GameState.stored armed))) 1
+    Spec.assertEqWith s "setup: exactly one floating replacement, the shield" (Foldable.length (StoredEffects.replacements (GameState.stored armed))) 1
     Spec.assertBool s (not (Set.member aura (GameState.battlefield after))) "CR 704.5m buried it"
-    Spec.assertEqWith s "in its owner's graveyard, not regenerated" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-    Spec.assertEqWith s "and the shield was never spent on a destruction that did not happen" (length (StoredEffects.replacements (GameState.stored after))) 1
+    Spec.assertEqWith s "in its owner's graveyard, not regenerated" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+    Spec.assertEqWith s "and the shield was never spent on a destruction that did not happen" (Foldable.length (StoredEffects.replacements (GameState.stored after))) 1
   Spec.it s "CR 614.1a a move whose destination the pattern misses is untouched" $ do
     restInPeace <- S.printingOf s registry "Rest in Peace"
     pikerPrinting <- S.printingOf s registry "Goblin Piker"
@@ -230,7 +230,7 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         -- Rest in Peace watches graveyard-bound moves only; a bounce to hand
         -- is not one, so the loop finds no candidate and the move stands.
         after = S.runPure S.identityAnswer g1 (Event.changeZone Settle.none piker Zone.Hand)
-    Spec.assertEqWith s "in bob's hand" (length (Game.zoneMembers Zone.Hand S.bob after)) 1
+    Spec.assertEqWith s "in bob's hand" (Foldable.length (Game.zoneMembers Zone.Hand S.bob after)) 1
     Spec.assertEqWith s "nothing was exiled" (Set.size (GameState.exile after)) 0
   Spec.it s "CR 614.7 an event that never happens does not consume a shield" $ do
     darksteelMyr <- S.printingOf s registry "Darksteel Myr"
@@ -239,7 +239,7 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         shielded = S.addRegenShield myr g1
         after = S.runPure S.identityAnswer shielded (Event.destroy Settle.none Regenerability.Regenerable [myr])
     Spec.assertBool s (Set.member myr (GameState.battlefield after)) "the indestructible creature survives"
-    Spec.assertEqWith s "the shield is intact" (length (StoredEffects.replacements (GameState.stored after))) 1
+    Spec.assertEqWith s "the shield is intact" (Foldable.length (StoredEffects.replacements (GameState.stored after))) 1
   -- CR 208.2b's own elision, at the ChoiceOf boundary: such an ability
   -- "lists two or more specific power and toughness values", so a
   -- single-option as-enters choice is not a 208.2b choice at all and
@@ -261,9 +261,9 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         (theirs, g3) = S.addPermanent pikerPrinting S.bob g2
         g4 = S.addReplacement (PreventionSpec.leylineShape src (fst (Game.freshTimestamp g3))) g3
         after = S.runPure S.identityAnswer g4 (Event.changeZone Settle.none mine Zone.Graveyard >> Event.changeZone Settle.none theirs Zone.Graveyard)
-    Spec.assertEqWith s "alice's own card reaches her graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-    Spec.assertEqWith s "bob's does not" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
-    Spec.assertEqWith s "it was exiled instead" (length (Game.zoneMembers Zone.Exile S.bob after)) 1
+    Spec.assertEqWith s "alice's own card reaches her graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+    Spec.assertEqWith s "bob's does not" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
+    Spec.assertEqWith s "it was exiled instead" (Foldable.length (Game.zoneMembers Zone.Exile S.bob after)) 1
   Spec.it s "CR 400.3 the zone-change subject is the card's OWNER, not its controller" $ do
     -- A card alice OWNS but bob CONTROLS still dies to alice's graveyard
     -- (CR 400.3), so alice's own redirect must not exile it. A
@@ -278,8 +278,8 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
             Resolve.applyEffect S.noSource S.noSource S.bob (Map.singleton slot (Set.singleton (Recipient.ToObject oid))) (Map.singleton slot (Set.singleton (Recipient.ToObject oid))) (Effect.GainControl (GainControl.MkGainControl Duration.Indefinite (ObjectRef.InSlot slot) Nothing (PlayerRef.Relative PlayerRelation.You)))
         after = S.runPure S.identityAnswer stolen (Event.changeZone Settle.none oid Zone.Graveyard)
     Spec.assertEqWith s "bob really did take control of it" (Projection.controllerOf oid stolen) (Just S.bob)
-    Spec.assertEqWith s "it reaches its OWNER's graveyard, unexiled" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-    Spec.assertEqWith s "and nothing was exiled" (length (Game.zoneMembers Zone.Exile S.alice after)) 0
+    Spec.assertEqWith s "it reaches its OWNER's graveyard, unexiled" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+    Spec.assertEqWith s "and nothing was exiled" (Foldable.length (Game.zoneMembers Zone.Exile S.alice after)) 0
   Spec.it s "CR 208.2b a single-option ChoiceOf is not a choice and must not prompt" $ do
     pikerPrinting <- S.printingOf s registry "Goblin Piker"
     let (piker, g1) = S.addPermanent pikerPrinting S.alice (Setup.emptyGame S.bothPlayers)
@@ -414,10 +414,10 @@ surgeBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Pri
 surgeBoard mountain splitter surge firebolt artifacts =
   let base = S.landsFor mountain S.alice 5 (Setup.emptyGame S.bothPlayers)
       addArtifact (ids, g) _ = let (oid, g4) = S.addPermanent splitter S.alice g in (ids <> [oid], g4)
-      (splitters, g1) = List.foldl' addArtifact ([], base) [1 .. artifacts]
+      (splitters, g1) = Foldable.foldl' addArtifact ([], base) [1 .. artifacts]
       (surgeId, g2) = S.addHandCard surge S.alice g1
       addBolt (ids, g) _ = let (oid, g4) = S.addHandCard firebolt S.alice g in (ids <> [oid], g4)
-      (bolts, g3) = List.foldl' addBolt ([], g2) [1 :: Int, 2]
+      (bolts, g3) = Foldable.foldl' addBolt ([], g2) [1 :: Int, 2]
    in ( g3
           { GameState.turn =
               (GameState.turn g3)
@@ -458,7 +458,7 @@ voltaicSurgeSpec s registry =
           -- on this board, so S.countOnBattlefieldByName's owner index answers
           -- the control question too (see Parun.Support).
           Spec.assertEqWith s "setup: alice is down to two artifacts" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Bonesplitter")) S.alice shrunk) 2
-          Spec.assertEqWith s "and the row is still installed -- it stopped applying, it was not removed" (length (StoredEffects.replacements (GameState.stored after))) 1
+          Spec.assertEqWith s "and the row is still installed -- it stopped applying, it was not removed" (Foldable.length (StoredEffects.replacements (GameState.stored after))) 1
         _ -> Spec.assertFailure s "fixture should hold two Firebolts and three artifacts"
 
 -- Galvanic Blast's metalcraft clause as a floating row: the damage THIS source is
@@ -541,19 +541,19 @@ festivalAfter s registry top = do
   forest <- S.printingOf s registry "Forest"
   island <- S.printingOf s registry "Island"
   elves <- S.printingOf s registry "Llanowar Elves"
-  tops <- Monad.mapM (S.printingOf s registry) top
-  let withElves = List.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (S.landsFor island S.alice 3 (Setup.emptyGame S.bothPlayers)) (replicate 3 elves)
-      islands = List.foldl' (\g p -> snd (S.addLibraryCard p S.alice g)) withElves (replicate 4 island)
+  tops <- traverse (S.printingOf s registry) top
+  let withElves = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (S.landsFor island S.alice 3 (Setup.emptyGame S.bothPlayers)) (replicate 3 elves)
+      islands = Foldable.foldl' (\g p -> snd (S.addLibraryCard p S.alice g)) withElves (replicate 4 island)
       -- Bottom first: S.addLibraryCard puts each new card on top.
       addTop (ids, g) p = let (oid, g1) = S.addLibraryCard p S.alice g in (oid : ids, g1)
-      (topIds, stocked) = List.foldl' addTop ([], islands) (reverse tops)
+      (topIds, stocked) = Foldable.foldl' addTop ([], islands) (reverse tops)
       (withSpell, spell) = S.handOne storm stocked
       cast = S.runPure S.identityAnswer withSpell (S.cast S.alice spell)
       (firstForest, board1) = S.addPermanent forest S.alice cast
       (_, gs) = S.addPermanent forest S.alice board1
       answer :: Prompt.Prompt r -> State.State Int r
       answer p = case p of
-        Prompt.ChooseAnyNumber _ _ _ AnyNumberOf.CardsFromAmong offered _ _ -> pure (Set.fromList (filter (\x -> List.elem x topIds) offered))
+        Prompt.ChooseAnyNumber _ _ _ AnyNumberOf.CardsFromAmong offered _ _ -> pure (Set.fromList (filter (\x -> Foldable.elem x topIds) offered))
         Prompt.ChooseAnyNumber _ _ _ AnyNumberOf.ToSacrifice candidates _ _ -> do
           asked <- State.get
           State.put (asked + 1)
@@ -578,9 +578,9 @@ riotBoard mountain mountains forest forests hand =
       -- settled; nothing in it is creature-specific, which is what lets a second
       -- land printing join a board S.landsInPlay built from one.
       addLand g _ = snd (S.addPermanent forest S.alice g)
-      withForests = List.foldl' addLand base (replicate forests ())
+      withForests = Foldable.foldl' addLand base (replicate forests ())
       addOne (ids, g) p = let (oid, g1) = S.addHandCard p S.alice g in (ids <> [oid], g1)
-      (held, gs) = List.foldl' addOne ([], withForests) hand
+      (held, gs) = Foldable.foldl' addOne ([], withForests) hand
    in ( gs
           { GameState.turn =
               (GameState.turn gs)
@@ -602,7 +602,7 @@ riotAsks responses =
   let isRiot r = case r of
         Response.ChoseRiot _ -> True
         _ -> False
-   in length (filter isRiot responses)
+   in Foldable.length (filter isRiot responses)
 
 -- CR 702.52a / 614.11: Darkblast ({B} Instant, "Target creature gets -1/-1 until
 -- end of turn. / Dredge 3" -- name, cost, type line and Oracle text checked
@@ -627,8 +627,8 @@ darkblastSpec s registry = Spec.describe s "Darkblast (CR 702.52)" $ do
     board <- dredgeBoard s registry 4
     let after = S.runPure dredging board (Event.drawCard Settle.none S.alice)
     Spec.assertEqWith s "CR 702.52a the Darkblast came back, and no library card was drawn" (handNames S.alice after) [CardName.MkCardName (Text.pack "Darkblast")]
-    Spec.assertEqWith s "CR 701.17a three cards were milled, not one drawn" (length (Game.zoneMembers Zone.Library S.alice after)) 1
-    Spec.assertEqWith s "CR 614.6 and the graveyard holds those three alone" (length (DamageReplacementSpec.graveyardNames S.alice after)) 3
+    Spec.assertEqWith s "CR 701.17a three cards were milled, not one drawn" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 1
+    Spec.assertEqWith s "CR 614.6 and the graveyard holds those three alone" (Foldable.length (DamageReplacementSpec.graveyardNames S.alice after)) 3
   -- The CONTROL for the case above: the same board and the same answerer, one
   -- card short of rule 702.52a's "at least N cards in your library", which rule
   -- 702.52b is the other half of. Parun.Engine.Replacement.stocked keeps the row
@@ -638,7 +638,7 @@ darkblastSpec s registry = Spec.describe s "Darkblast (CR 702.52)" $ do
     let after = S.runPure dredging board (Event.drawCard Settle.none S.alice)
     Spec.assertEqWith s "CR 702.52b the Darkblast stayed in the graveyard" (DamageReplacementSpec.graveyardNames S.alice after) [CardName.MkCardName (Text.pack "Darkblast")]
     Spec.assertEqWith s "CR 121.1 so alice drew her card" (S.handSize S.alice after) 1
-    Spec.assertEqWith s "and only that one card left her library" (length (Game.zoneMembers Zone.Library S.alice after)) 1
+    Spec.assertEqWith s "and only that one card left her library" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 1
 
 -- Alice's graveyard holding one Darkblast, and her library `n` basics of
 -- distinct names. Distinct names so a milled card cannot be mistaken for
@@ -646,9 +646,9 @@ darkblastSpec s registry = Spec.describe s "Darkblast (CR 702.52)" $ do
 dredgeBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
 dredgeBoard s registry n = do
   darkblast <- S.printingOf s registry "Darkblast"
-  basics <- Monad.mapM (S.printingOf s registry) (take n ["Island", "Mountain", "Forest", "Plains"])
+  basics <- traverse (S.printingOf s registry) (take n ["Island", "Mountain", "Forest", "Plains"])
   let (_, g1) = S.addGraveyardCard darkblast S.alice (Setup.emptyGame S.bothPlayers)
-  pure (List.foldl' (\g b -> snd (S.addLibraryCard b S.alice g)) g1 basics)
+  pure (Foldable.foldl' (\g b -> snd (S.addLibraryCard b S.alice g)) g1 basics)
 
 -- Exercises the dredge and nothing else, pinned rather than searched: every
 -- other decision falls through to S.identityAnswer, which declines.

@@ -3,6 +3,7 @@
 module Parun.Codec.CounterNameSpec where
 
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -73,7 +74,7 @@ spec s = Spec.describe s "Parun.Codec.CounterName" $ do
   Spec.it s "every counter kind but the named one reserves a spelling" $
     Spec.assertBool
       s
-      ( all
+      ( Foldable.all
           ( \family ->
               if family == CounterKindFamily.Named || family == CounterKindFamily.PowerToughness
                 then Set.null (CounterName.spellings family)
@@ -96,11 +97,11 @@ spec s = Spec.describe s "Parun.Codec.CounterName" $ do
   Spec.it s "rejects a CR 122.1a +X/+Y spelling" $ do
     Spec.assertBool
       s
-      (all (Either.isLeft . CounterName.make . Text.pack) ["+2/+0", "+0/+2", "-0/-2", "+10/+10"])
+      (Foldable.all (Either.isLeft . CounterName.make . Text.pack) ["+2/+0", "+0/+2", "-0/-2", "+10/+10"])
       "expected each +X/+Y spelling rejected"
     Spec.assertBool
       s
-      (all (Either.isRight . CounterName.make . Text.pack) ["2/0", "+2/", "w/+2"])
+      (Foldable.all (Either.isRight . CounterName.make . Text.pack) ["2/0", "+2/", "w/+2"])
       "expected a name that is not +X/+Y accepted"
 
   -- Pairs each family with a kind that has it, so CounterName.familyOf answers
@@ -110,7 +111,7 @@ spec s = Spec.describe s "Parun.Codec.CounterName" $ do
   Spec.it s "every family names a counter kind" $
     Spec.assertBool
       s
-      (all (\family -> CounterName.familyOf (representative family) == family) [minBound .. maxBound])
+      (Foldable.all (\family -> CounterName.familyOf (representative family) == family) [minBound .. maxBound])
       "expected familyOf to answer each family"
 
 -- | One 'CounterKind.CounterKind' per family, for the case above.

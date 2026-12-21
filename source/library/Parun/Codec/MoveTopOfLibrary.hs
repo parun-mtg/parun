@@ -2,6 +2,7 @@
 
 module Parun.Codec.MoveTopOfLibrary where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Parun.Codec.Zone as Zone
 import qualified Parun.JsonCodec.Codec as Codec
@@ -25,6 +26,6 @@ codec =
 -- moves the cards only there.
 printed :: MoveTopOfLibrary.MoveTopOfLibrary -> Either Text.Text MoveTopOfLibrary.MoveTopOfLibrary
 printed move =
-  if elem (MoveTopOfLibrary.destination move) [Zone.Type.Graveyard, Zone.Type.Exile]
+  if Foldable.elem (MoveTopOfLibrary.destination move) [Zone.Type.Graveyard, Zone.Type.Exile]
     then Right move
     else Left (Text.pack "MoveTopOfLibrary: only Graveyard and Exile are printed and supported")

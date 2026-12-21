@@ -19,6 +19,7 @@ module Parun.Engine.Suspend where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Parun.Engine.Card as Card
@@ -97,7 +98,7 @@ canSuspend :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.
 canSuspend offBoard pid oid gs = case suspendOf offBoard oid gs of
   Nothing -> False
   Just ability ->
-    elem oid (Game.zoneMembers Zone.Hand pid gs)
+    Foldable.elem oid (Game.zoneMembers Zone.Hand pid gs)
       && maybe False (\card -> Cast.couldBeginToCast pid oid (Face.name (Card.combined card)) gs) (Game.cardOfHandMember oid gs)
       && Cost.actionPayableAt (PaymentSubject.ForNeither Nothing ManaNarrowing.none) (SuspendCounters.leastX (Suspend.counters ability)) pid oid (Suspend.cost ability) gs
 
@@ -155,7 +156,7 @@ suspend perform pid oid = do
     -- Scryfall `keyword:suspend o:"suspend x"`, 2026-09-17, five cards, each
     -- stating a floor and no maximum.
     paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) (SuspendCounters.leastX (Suspend.counters ability)) pid oid (Suspend.cost ability)
-    Monad.forM_ paid $ \announcedX -> do
+    Foldable.for_ paid $ \announcedX -> do
       -- Rule 107.3i: one announcement, both halves of "Suspend X--{X}...".
       let counters = case Suspend.counters ability of
             SuspendCounters.Literal n -> n
@@ -169,4 +170,4 @@ suspend perform pid oid = do
       -- only for a melded permanent leaving the battlefield (CR 713.8), and this
       -- special action exiles a card from a hand.
       exiled <- Event.changeZoneReturning (ManaAbilityPerformer.settle perform) oid Zone.Exile
-      Monad.forM_ exiled (\newId -> Event.putCounters (CounterCause.ByRule pid) newId CounterKind.Time counters)
+      Foldable.for_ exiled (\newId -> Event.putCounters (CounterCause.ByRule pid) newId CounterKind.Time counters)

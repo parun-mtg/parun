@@ -35,7 +35,7 @@
 module Parun.RangeOfInfluenceSpec where
 
 import qualified Control.Monad as Monad
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -242,7 +242,7 @@ spec s registry =
               losing pid = S.withEvents [GameEvent.LifeLost (LifeChange.MkLifeChange pid 2 True (Just LifeLossCause.ByEffect) Nothing)] fast
               settle gs =
                 let placed = S.runPure S.identityAnswer gs (Engine.placePendingTriggers [])
-                 in if null (TurnRegisters.stack (GameState.turn placed)) then placed else S.runPure S.identityAnswer placed Stack.resolveTop
+                 in if Foldable.null (TurnRegisters.stack (GameState.turn placed)) then placed else S.runPure S.identityAnswer placed Stack.resolveTop
               speedAfter gs = Player.speed =<< Map.lookup S.alice (GameState.players (settle gs))
           Spec.assertEqWith s "alice is the active player" (TurnRegisters.activePlayer (GameState.turn fast)) S.alice
           Spec.assertEqWith s "CR 801.11 at range 1 carol's loss raises nothing" (speedAfter (S.withRange 1 (losing S.carol))) (Just 1)
@@ -286,7 +286,7 @@ spec s registry =
         -- seats from alice, so at range 1 alice may move the Bolt only to dave. She
         -- moves it to carol where she may, else to dave. Paired with the board at an
         -- unlimited range.
-        Monad.forM_ ["Deflection", "Redirect"] $ \name ->
+        Foldable.for_ ["Deflection", "Redirect"] $ \name ->
           Spec.it s ("CR 801.5a " <> name <> " offers only new targets within its caster's range") $ do
             let outcome gs = do
                   after <- retargetBolt s registry name gs
@@ -311,11 +311,11 @@ spec s registry =
               (spell, board) = S.addHandCard clone S.alice g1
               copying :: Prompt.Prompt r -> r
               copying p = case p of
-                Prompt.ChooseCopyTarget _ _ _ offered -> List.find (\x -> elem x offered) [giantId, pikerId]
+                Prompt.ChooseCopyTarget _ _ _ offered -> Foldable.find (\x -> Foldable.elem x offered) [giantId, pikerId]
                 _ -> S.identityAnswer p
               cloned gs =
                 let after = S.runPure copying (onMain gs) (S.cast S.alice spell >> Stack.resolveTop)
-                 in fmap (\x -> S.powerToughnessOf x after) (filter (\x -> notElem x (Game.zoneMembers Zone.Battlefield S.alice board)) (Game.zoneMembers Zone.Battlefield S.alice after))
+                 in fmap (\x -> S.powerToughnessOf x after) (filter (\x -> Foldable.notElem x (Game.zoneMembers Zone.Battlefield S.alice board)) (Game.zoneMembers Zone.Battlefield S.alice after))
           Spec.assertEqWith s "CR 801.5a at range 1 the Clone enters as a copy of bob's Piker" (cloned (S.withRange 1 board)) [Just (2, 1)]
           Spec.assertEqWith s "at an unlimited range it copies carol's Giant" (cloned board) [Just (3, 3)]
 
@@ -408,7 +408,7 @@ retargetBolt s registry name base = do
       spell = take 1 (TurnRegisters.stack (GameState.turn aimed))
       alices = [(S.alice, fmap (\oid -> (== Just oid) . Recipient.objectOf) spell <> fmap (\pid -> (== Just pid) . Recipient.playerOf) [S.carol, S.dave])]
       cast = S.runPure (aimingFirst alices) aimed (S.cast S.alice retargetId)
-  Monad.when (null spell) (Spec.assertFailure s "the Bolt never reached the stack")
+  Monad.when (Foldable.null spell) (Spec.assertFailure s "the Bolt never reached the stack")
   pure (S.runPure (aimingFirst alices) cast (Stack.resolveTop >> Stack.resolveTop))
 
 -- Answers each Prompt.ChooseTargets put to a seat with, per slot, the one

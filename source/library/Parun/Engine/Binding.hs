@@ -6,7 +6,6 @@ import Control.Monad ((<=<))
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -759,7 +758,7 @@ isLinkedExile reader acquisition pile src link =
 linkAsSeenBy :: ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> ExileLink.ExileLink -> Maybe ExileLink.ExileLink
 linkAsSeenBy src creator link
   | ExileLink.source link == src = Just link
-  | Set.member src (ExileLink.tokens link) || any (\c -> isLinkedExile Nothing Acquisition.Own ExiledPile.OwnAbilities c link) creator =
+  | Set.member src (ExileLink.tokens link) || Foldable.any (\c -> isLinkedExile Nothing Acquisition.Own ExiledPile.OwnAbilities c link) creator =
       Just link {ExileLink.source = src, ExileLink.ability = Just creatorLink, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False}
   | otherwise = Nothing
 
@@ -1431,7 +1430,7 @@ announcedTargets = SlotName.MkSlotName (Text.pack "announcedTargets")
 -- Bind every object a slot map names under announcedTargets.
 setAnnouncedTargets :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setAnnouncedTargets chosen =
-  let objects = Set.fromList (concatMap (Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.elems chosen))
+  let objects = Set.fromList (Foldable.concatMap (Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.elems chosen))
    in if Set.null objects then id else Map.insert announcedTargets (toObjects (Seq.fromList (Set.toAscList objects)))
 
 -- A gate's aiming with announcedTargets added, the shape Cost.announcedSlots
@@ -2028,7 +2027,7 @@ paidObjects slot recipients = Map.singleton slot (paidRecipients recipients)
 paidRecipients :: Set.Set Recipient.Recipient -> Binding.Binding
 paidRecipients recipients =
   let oids = Maybe.mapMaybe Recipient.objectOf (Set.toAscList recipients)
-   in if length oids >= 2
+   in if Foldable.length oids >= 2
         then (toRecipients recipients) {Binding.objects = Just (Seq.fromList oids)}
         else toRecipients recipients
 
@@ -2059,7 +2058,7 @@ paidMana = SlotName.MkSlotName (Text.pack "manaSpentThisWay")
 -- Bind `spent` under paidMana; nothing for a payment that spent no mana.
 setPaidMana :: Mana.Mana -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setPaidMana spent
-  | null (Mana.unwrap spent) = id
+  | Foldable.null (Mana.unwrap spent) = id
   | otherwise = Map.insert paidMana (Binding.empty {Binding.mana = Just spent})
 
 -- Bind a number under the reserved eventAmount slot (CR 603.2).
@@ -2365,7 +2364,7 @@ setDivisions divisions bindings = Map.foldrWithKey (\slot division -> Map.insert
 -- referent so a recipient retagged on its way to the effect still finds its
 -- part. A slot that gave it nothing has no key.
 sharesOf :: Recipient.Recipient -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Natural.Natural
-sharesOf recipient = Map.mapMaybe (fmap snd . List.find (Recipient.sameReferent recipient . fst) . Map.toList <=< Binding.division)
+sharesOf recipient = Map.mapMaybe (fmap snd . Foldable.find (Recipient.sameReferent recipient . fst) . Map.toList <=< Binding.division)
 
 -- CR 601.2b: the counts announced beside X (Parun.Engine.Cost.announcedCounts),
 -- each bound as an amount under its own slot, as `fromChoices` binds X.

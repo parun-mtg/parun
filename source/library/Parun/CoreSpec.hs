@@ -8,6 +8,7 @@
 module Parun.CoreSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified GHC.Stack as Stack
@@ -99,7 +100,7 @@ programSpec s = Spec.describe s "Parun.Types.Program" $ do
           Ask -> do
             xs <- State.get
             State.put (label : xs)
-            pure (length xs)
+            pure (Foldable.length xs)
     Spec.assertEq s (State.runState (Program.foldProgramM answer labelled) []) (1, [7, 7])
 
 -- A GameState holding one object whose binding environment carries the given

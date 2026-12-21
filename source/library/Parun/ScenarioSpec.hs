@@ -822,7 +822,7 @@ spec s registry = Spec.describe s "Scenario" $ do
       Left (ScenarioFailure.MkCheckFailed (Just key) _ observed skipped) -> do
         Spec.assertEqWith s "the moment it ran at" key (When.MkWhen 1 S.endOfCombat (S.seatLabel S.alice) 0)
         Spec.assertEqWith s "what it saw" observed (Text.pack "18")
-        Spec.assertEqWith s "nothing skipped before it" (length skipped) 0
+        Spec.assertEqWith s "nothing skipped before it" (Foldable.length skipped) 0
       Left failure -> Spec.assertFailure s (S.renderFailure failure)
       Right _ -> Spec.assertFailure s "a false check passed"
 
@@ -831,7 +831,7 @@ spec s registry = Spec.describe s "Scenario" $ do
     -- waiting for alice's priority there never runs.
     result <- runJson s registry (attackThen "{\"turn\":1,\"step\":\"Cleanup\",\"player\":\"alice\",\"check\":{\"Life\":{\"player\":\"bob\",\"life\":18}}}" "[]")
     case result of
-      Left (ScenarioFailure.MkUnrunChecks _ _ entries) -> Spec.assertEqWith s "the unrun check" (length entries) 1
+      Left (ScenarioFailure.MkUnrunChecks _ _ entries) -> Spec.assertEqWith s "the unrun check" (Foldable.length entries) 1
       Left failure -> Spec.assertFailure s (S.renderFailure failure)
       Right _ -> Spec.assertFailure s "an unrun check passed"
 
@@ -946,7 +946,7 @@ loadSpec dataRoot s = Spec.describe s "Parun.Scenario.Load" $ do
       Directory.createDirectoryIfMissing True (dir <> "/sub")
       ByteString.writeFile (dir <> "/sub/a.json") (Encoding.encodeUtf8 (Text.pack "{}"))
       listed <- Load.listRoot dir
-      pure (fmap (drop (length dir)) listed)
+      pure (fmap (drop (Foldable.length dir)) listed)
     Spec.assertEqWith s "both .json files, the nested one included" found ["/b.json", "/sub/a.json"]
 
   -- script/build-web.sh writes them; the replay lists each scenario by its
@@ -960,7 +960,7 @@ loadSpec dataRoot s = Spec.describe s "Parun.Scenario.Load" $ do
     let root = Load.rootIn dataRoot
     contents <- ByteString.readFile (Load.manifestPath dataRoot)
     themes <- either (Spec.assertFailure s . Text.unpack) pure (Load.parseManifest contents)
-    missing <- Monad.filterM (fmap not . Directory.doesFileExist . (\name -> root <> "/" <> Text.unpack name <> ".json")) (concat (Map.elems themes))
+    missing <- Monad.filterM (fmap not . Directory.doesFileExist . (\name -> root <> "/" <> Text.unpack name <> ".json")) (Foldable.concat (Map.elems themes))
     Spec.assertEqWith s "the names with no file" missing []
 
 -- A run looks up the cards it places and the names the engine asks, nothing
@@ -1059,7 +1059,7 @@ corpusSpec dataRoot s registry = Spec.describe s "Scenarios" $ do
   -- body, so building the test tree reads no scenario.
   let root = Load.rootIn dataRoot
   paths <- MonadIO.liftIO (Load.listRoot root)
-  mapM_ (scenarioCase s registry) paths
+  Foldable.traverse_ (scenarioCase s registry) paths
 
 -- The emitted document rooted at the scenario branch, for the reason
 -- Parun.CardsSpec roots it at the card's.
@@ -1241,7 +1241,7 @@ attackThen :: String -> String -> String
 attackThen entry final =
   "{\"description\":\"x\",\"board\":{\"seats\":[{\"name\":\"alice\",\"battlefield\":[{\"card\":\"Goblin Piker\",\"label\":\"attacker\",\"ready\":true}]},{\"name\":\"bob\"}],\"active\":\"alice\",\"step\":\"DeclareAttackers\"},"
     <> "\"timeline\":[{\"turn\":1,\"step\":\"DeclareAttackers\",\"player\":\"alice\",\"do\":{\"Attack\":[\"$attacker\"]}}"
-    <> (if null entry then "" else "," <> entry)
+    <> (if Foldable.null entry then "" else "," <> entry)
     <> "],\"final\":"
     <> final
     <> "}"

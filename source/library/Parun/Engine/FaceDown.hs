@@ -36,7 +36,7 @@ module Parun.Engine.FaceDown where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -218,7 +218,7 @@ canTurnFaceUp pid procedure oid gs =
    in maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs)
         && Projection.controllerOf oid gs == Just pid
         && eligible
-        && any (payable procedure pid oid gs) (costsOf procedure oid gs)
+        && Foldable.any (payable procedure pid oid gs) (costsOf procedure oid gs)
         && not (ObjectRestriction.prohibited RestrictedAction.TurnFaceUp oid gs)
 
 -- Cost.canPay for the special action, canTurnFaceUp's last conjunct and the
@@ -231,7 +231,7 @@ payable procedure pid oid gs printed =
       payableWith manaCost = Cost.actionPayableAt (PaymentSubject.TurningFaceUp oid procedure ManaNarrowing.none) 0 pid oid cost {Cost.Type.mana = manaCost} gs
    in case Cost.Type.mana cost of
         Nothing -> payableWith Nothing
-        Just manaCost -> any (payableWith . Just) (Cost.totalManas adjustments manaCost)
+        Just manaCost -> Foldable.any (payableWith . Just) (Cost.totalManas adjustments manaCost)
 
 -- Every way this player may turn a permanent face up right now, in battlefield
 -- order -- what Action.TurnFaceUp is built from.
@@ -291,13 +291,13 @@ turnFaceUp perform pid procedure oid = do
         [only] -> pure (Just only)
         offered -> do
           answer <- Game.choose (Prompt.ChooseCost (Decide.deciderFor pid before) pid oid (fmap Cost.untagged offered) Seq.empty CostStep.Elsewhere)
-          pure (List.find ((== answer) . Cost.untagged) offered)
-      Monad.forM_ chosen $ \cost -> do
+          pure (Foldable.find ((== answer) . Cost.untagged) offered)
+      Foldable.for_ chosen $ \cost -> do
         let (adjustments, adjusted) = turnUpCost procedure pid oid cost before
         announced <- Cost.announceReductions pid oid before adjusted adjustments
         paid <- Cost.payAction perform before (PaymentSubject.TurningFaceUp oid procedure ManaNarrowing.none) 0 pid oid (Cost.totalWith announced adjusted)
         -- The PRINTED cost rides the proposed event, since CR 702.37b's
         -- megamorph row compares it against the card's; the X rides beside it,
         -- and nothing where the cost has no X.
-        Monad.forM_ paid $ \announcedX ->
+        Foldable.for_ paid $ \announcedX ->
           Event.performTurnFaceUp pid (Just (procedure, cost)) (if Cost.hasVariable cost then Just announcedX else Nothing) oid

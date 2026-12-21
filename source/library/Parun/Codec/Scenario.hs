@@ -2,6 +2,7 @@
 
 module Parun.Codec.Scenario where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
@@ -75,7 +76,7 @@ startFields =
                   (Just _, Nothing, _, _, Just _, _) -> Left (Text.pack "a starting player is a game's, not a board's")
                   (Just _, Nothing, _, _, _, Just _) -> Left (Text.pack "a player picked to choose the starting player is a game's, not a board's")
                   (Nothing, Just g, f, o, s, p)
-                    | any (Maybe.isJust . GameSettings.Type.format) o -> Left (Text.pack "a game's format is under \"format\", not its settings")
+                    | Foldable.any (Maybe.isJust . GameSettings.Type.format) o -> Left (Text.pack "a game's format is under \"format\", not its settings")
                     | otherwise -> Right (Start.FromDecks (Maybe.fromMaybe GameSettings.Type.plain o) {GameSettings.Type.format = f} g s p)
                   _ -> Left (Text.pack "expected exactly one of board and game")
             }

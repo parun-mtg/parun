@@ -7,6 +7,7 @@ module Parun.Play.Bot where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
@@ -74,7 +75,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.DeclareAttackers _ _ attackers -> Monad.filterM (const coin) attackers
   -- CR 508.1e / 702.22c: any disjoint bands of the attackers; the engine drops
   -- a band the rules do not allow (Parun.Engine.Combat's legalBand).
-  Prompt.DeclareBands _ _ attackers -> fmap (List.sort . fmap Set.fromList . filter ((> 1) . length)) (partition attackers)
+  Prompt.DeclareBands _ _ attackers -> fmap (List.sort . fmap Set.fromList . filter ((> 1) . Foldable.length)) (partition attackers)
   Prompt.ChooseAttackTarget _ _ _ targets -> Generator.pick targets
   Prompt.DeclareBlockers _ _ blockers _ ->
     fmap (Map.fromList . Maybe.catMaybes) . Traversable.for blockers $ \(blocker, blockable) ->
@@ -222,7 +223,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseCounterRemoval _ _ _ candidates -> Generator.pick candidates
   Prompt.ChooseCounterRemovalAmong _ _ _ owed offered -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Cost.dividesRemoval owed offered) (removals offered))
   Prompt.ChooseCounterRemovalAtLeast _ _ _ least offered -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Cost.dividesRemovalAtLeast least offered) (removals offered))
-  Prompt.ChooseCounterRemovalUpTo _ _ _ most offered -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter ((<= most) . sum) (removals offered))
+  Prompt.ChooseCounterRemovalUpTo _ _ _ most offered -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter ((<= most) . Foldable.sum) (removals offered))
   -- CR 122.1 / 601.2h / 608.2d: the same by permanent and kind.
   Prompt.ChooseMixedCounterRemoval _ _ _ spread owed offered ->
     pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Cost.dividesMixedRemoval spread owed offered) (fmap Cost.unflattenMixed (removals (Cost.flattenMixed offered))))
@@ -368,7 +369,7 @@ upTo = fmap (Map.filter (> 0)) . traverse (Generator.between 0)
 -- equally likely; empty only when the tallies offer nothing.
 untilSome :: (Monad m) => Map.Map k Natural.Type.Natural -> State.StateT Generator.Type.Generator m (Map.Map r v) -> State.StateT Generator.Type.Generator m (Map.Map r v)
 untilSome offered draw
-  | all (== 0) offered = pure Map.empty
+  | Foldable.all (== 0) offered = pure Map.empty
   | otherwise = do
       answer <- draw
       if Map.null answer then untilSome offered draw else pure answer
@@ -382,8 +383,8 @@ spreadMoved spread offered recipients =
   let perKind shares = fmap byRecipient (traverse (pickOr Map.empty . shares) offered)
       byRecipient divided = Map.unionsWith Map.union (fmap (\(kind, division) -> fmap (Map.singleton kind) division) (Map.toList divided))
    in case spread of
-        MoveSpread.AnyNumber -> perKind (\held -> concatMap (divisions recipients) [0 .. held])
-        MoveSpread.AtLeastOne -> untilSome offered (perKind (\held -> concatMap (divisions recipients) [0 .. held]))
+        MoveSpread.AnyNumber -> perKind (\held -> Foldable.concatMap (divisions recipients) [0 .. held])
+        MoveSpread.AtLeastOne -> untilSome offered (perKind (\held -> Foldable.concatMap (divisions recipients) [0 .. held]))
         MoveSpread.Exactly -> perKind (divisions recipients)
         MoveSpread.OneKind count ->
           pickOr
@@ -453,10 +454,10 @@ reachCounts values = case values of
   [] -> pure (\total -> if total <= 0 then 1 else 0)
   value : rest ->
     let later@(next :| _) = reachCounts rest
-        least = sum (filter (< 0) values)
-        table = Map.fromList (fmap (\total -> (total, next total + next (total - value))) [least + 1 .. sum (filter (> 0) values)])
+        least = Foldable.sum (filter (< 0) values)
+        table = Map.fromList (fmap (\total -> (total, next total + next (total - value))) [least + 1 .. Foldable.sum (filter (> 0) values)])
         count total
-          | total <= least = 2 ^ List.length values
+          | total <= least = 2 ^ Foldable.length values
           | otherwise = Map.findWithDefault 0 total table
      in NonEmpty.cons count later
 
@@ -465,7 +466,7 @@ reachCounts values = case values of
 arrangement :: (Monad m) => [a] -> State.StateT Generator.Type.Generator m [a]
 arrangement items = do
   let total = List.genericLength items :: Natural.Type.Natural
-  size <- weighted (fmap (\size -> (size, product [total - size + 1 .. total])) [0 .. total])
+  size <- weighted (fmap (\size -> (size, Foldable.product [total - size + 1 .. total])) [0 .. total])
   fmap (List.genericTake size) (Generator.shuffle items)
 
 -- | A partition of the items into nonempty blocks, each partition equally
@@ -484,17 +485,17 @@ partition items = case items of
 -- | One of the values, each as likely as its weight, which are not all zero.
 weighted :: (Monad m) => [(Natural.Type.Natural, Natural.Type.Natural)] -> State.StateT Generator.Type.Generator m Natural.Type.Natural
 weighted options = do
-  draw <- Generator.between 0 (sum (fmap snd options) - 1)
-  pure (maybe 0 fst (List.find ((> draw) . snd) (zip (fmap fst options) (scanl1 (+) (fmap snd options)))))
+  draw <- Generator.between 0 (Foldable.sum (fmap snd options) - 1)
+  pure (maybe 0 fst (Foldable.find ((> draw) . snd) (zip (fmap fst options) (scanl1 (+) (fmap snd options)))))
 
 -- | How many ways to choose k of n.
 choose :: Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural
-choose n k = div (product [n - k + 1 .. n]) (product [1 .. k])
+choose n k = div (Foldable.product [n - k + 1 .. n]) (Foldable.product [1 .. k])
 
 -- | How many partitions a set of n items has.
 bell :: Natural.Type.Natural -> Natural.Type.Natural
 bell =
-  let bells = 1 : fmap (\n -> sum (zipWith (\k b -> choose n k * b) [0 .. n] bells)) [0 ..]
+  let bells = 1 : fmap (\n -> Foldable.sum (zipWith (\k b -> choose n k * b) [0 .. n] bells)) [0 ..]
    in List.genericIndex bells
 
 -- | A permutation of the items' indices, each equally likely.

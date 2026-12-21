@@ -5,6 +5,7 @@ module Parun.CommandLine.Translate.Config where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.CommandLine as CommandLine
@@ -36,7 +37,7 @@ initial = MkConfig {sources = Nothing, out = Nothing, set = Nothing, names = [],
 -- a file is missing.
 fromFlags :: (Stack.HasCallStack, Catch.MonadThrow m) => [Flag.Flag] -> [String] -> m Config
 fromFlags fs positional = do
-  config <- Monad.foldM applyFlag initial fs
+  config <- Foldable.foldlM applyFlag initial fs
   Monad.unless (help config) $ CommandLine.positionals ["MTGISH", "CANDIDATES"] Nothing positional
   pure $ case positional of
     mtgish : candidates : rest -> config {sources = Just (mtgish, candidates), names = fmap Text.pack rest}

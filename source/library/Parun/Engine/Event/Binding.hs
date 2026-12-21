@@ -9,7 +9,6 @@ module Parun.Engine.Event.Binding where
 import qualified Control.Monad as Monad
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -515,7 +514,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- and the player the recipient names here is CR 109.5's "you", already bound.
   (TriggerCondition.DamageToPlayerPrevented relation, GameEvent.DamagePrevented prevented) ->
     Binding.setEventAmount
-      ( sum
+      ( Foldable.sum
           ( Map.filterWithKey
               (\recipient _ -> maybe False (PlayerRelation.holds (Game.teams gs) relation you) (Recipient.playerOf recipient))
               (Map.unionsWith (+) (DamagePrevented.amounts prevented))
@@ -545,7 +544,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- same stamp.
   (TriggerCondition.SelfPreventsDamage f, GameEvent.DamagePrevented prevented) ->
     let admitted = admittedPreventedSources (Projection.sourceContext gs (Just you) bearer) gs f prevented
-     in Binding.setPreventedDamageSources (Map.keysSet admitted) (Binding.setEventAmount (sum (fmap sum admitted)) Map.empty)
+     in Binding.setPreventedDamageSources (Map.keysSet admitted) (Binding.setEventAmount (Foldable.sum (fmap Foldable.sum admitted)) Map.empty)
   -- CR 603.2's "that much" and "that player": the amount the change recorded,
   -- never a life total (Sanguine Bond, Exquisite Blood), and the player whose
   -- life changed (False Cure, Mindcrank). Bound whichever relation matched, since
@@ -1099,7 +1098,7 @@ batchPartition cond bindings =
         TriggerCondition.BecomesTargeted c | BecomesTargetedTrigger.batching c == Batching.OneOrMore -> object Binding.targetingObject
         -- The branch that matched is the one that stamped, eventBindings' AnyOf arm's
         -- reading.
-        TriggerCondition.AnyOf conditions -> Maybe.fromMaybe Seq.empty (List.find (not . Seq.null) (fmap (\x -> batchPartition x bindings) conditions))
+        TriggerCondition.AnyOf conditions -> Maybe.fromMaybe Seq.empty (Foldable.find (not . Seq.null) (fmap (\x -> batchPartition x bindings) conditions))
         TriggerCondition.CausedBy narrowed -> batchPartition (CausedBy.condition narrowed) bindings
         -- CR 508.3b / 603.2c: one occurrence per attacked player, however many
         -- attacking players' BecameAttacked name them -- Garruk, Curse Breaker's
@@ -1142,7 +1141,7 @@ batchBindings (first :| rest) =
             Binding.Type.objects = Binding.Type.objects a <> Binding.Type.objects b,
             Binding.Type.kinds = Foldable.asum [Map.unionWith (+) <$> Binding.Type.kinds a <*> Binding.Type.kinds b, Binding.Type.kinds a, Binding.Type.kinds b]
           }
-   in List.foldl' (Map.unionWith join) first rest
+   in Foldable.foldl' (Map.unionWith join) first rest
 
 -- CR 509.3b / 509.3d: whether one end of a block is what the pair's Filter
 -- watches, as the event's own board sample shows it (`postEventView`, CR
@@ -1263,7 +1262,7 @@ admitsDeparture gs bearer you t departed =
 admittedPreventedSources :: Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> DamagePrevented.DamagePrevented -> Map.Map ObjectId.ObjectId (Map.Map Recipient.Recipient Numeric.Natural.Natural)
 admittedPreventedSources context gs f =
   let admits damager share =
-        sum share > 0 && maybe False (\view -> Filter.matches context (Count.lastZoned gs damager view) f) (Projection.viewWithLastKnown damager gs damager)
+        Foldable.sum share > 0 && maybe False (\view -> Filter.matches context (Count.lastZoned gs damager view) f) (Projection.viewWithLastKnown damager gs damager)
    in Map.filterWithKey admits . DamagePrevented.amounts
 
 -- The attackers the declaring players declared that the Filter admits, CR
@@ -1458,7 +1457,7 @@ entersAttacking :: EntersTrigger.EntersTrigger -> Filter.Type.Filter keyword -> 
 entersAttacking t f =
   let requiresAttacking g = case g of
         Filter.Type.IsAttacking _ -> True
-        Filter.Type.And gs -> any requiresAttacking gs
+        Filter.Type.And gs -> Foldable.any requiresAttacking gs
         _ -> False
    in EntersTrigger.batching t == Batching.EachOccurrence && requiresAttacking f
 
@@ -1602,8 +1601,8 @@ leavesSlots t =
   let destinations = LeavesTrigger.destinations t
       public = fmap (not . Game.isHiddenZone . OwnedZone.zone) (Set.toList destinations)
       arrival slot
-        | not (null public) && and public = (Set.singleton slot, Set.empty)
-        | null public || or public = (Set.empty, Set.singleton slot)
+        | not (Foldable.null public) && Foldable.and public = (Set.singleton slot, Set.empty)
+        | Foldable.null public || Foldable.or public = (Set.empty, Set.singleton slot)
         | otherwise = (Set.empty, Set.empty)
       bystander = let (always, sometimes) = arrival Binding.became in (Set.union (Set.fromList [Binding.departedPermanent, Binding.triggerPlayer]) always, sometimes)
    in if LeavesTrigger.batching t == Batching.OneOrMore
@@ -2034,7 +2033,7 @@ eventBindingSlots cond = case cond of
   -- can never fire.
   TriggerCondition.AnyOf conditions -> case fmap eventBindingSlots conditions of
     [] -> Set.empty
-    slots : rest -> List.foldl' Set.intersection slots rest
+    slots : rest -> Foldable.foldl' Set.intersection slots rest
   TriggerCondition.CausedBy narrowed -> Set.insert Binding.causingController (eventBindingSlots (CausedBy.condition narrowed))
   TriggerCondition.TurnedFaceUp trigger -> fst (turnedFaceUpSlots (TurnedFaceUpTrigger.permanent trigger))
   -- A Self subject binds nothing: CR 701.27f's event names the permanent that
@@ -2337,7 +2336,7 @@ namesRecipients watched =
       isPlayer r = case r of
         DamageRecipient.Player _ -> True
         DamageRecipient.Permanent {} -> False
-   in (any isPlayer recipients, not (all isPlayer recipients))
+   in (Foldable.any isPlayer recipients, not (Foldable.all isPlayer recipients))
 
 -- CR 609.1: the spell or ability whose effect made this
 -- event, on the four events that record one. Every other event records no

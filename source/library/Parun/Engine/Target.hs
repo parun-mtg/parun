@@ -204,7 +204,7 @@ legalRecipients kind perspective source slot gs =
 -- A list, since two modes may name their slots alike. Every announcement-side
 -- entry point takes it after `reader`.
 requirementsOf :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Modal.Modal card ability -> [TargetSlot.TargetSlot]
-requirementsOf extra modal = Map.elems extra <> concatMap (Map.elems . Mode.targetSlots) (Modal.modes modal)
+requirementsOf extra modal = Map.elems extra <> Foldable.concatMap (Map.elems . Mode.targetSlots) (Modal.modes modal)
 
 -- The same set given the Pools of a board the CALLER has already walked:
 -- threading them in is what makes the whole ENUMERATION take one projection,
@@ -252,7 +252,7 @@ legalRecipientListGiven kind reader requirements pools perspective unannounced b
   let Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants} = board pools
       -- CR 115.5's gate, hoisted out of the fold: one scan of the stack per
       -- slot rather than one per candidate.
-      sourceOnStack = elem source (Game.allStacks gs)
+      sourceOnStack = Foldable.elem source (Game.allStacks gs)
       -- CR 702.11d's "[quality] spells ... or abilities ... from [quality]
       -- sources" -- the SOURCE's characteristics, which no other targeting
       -- question here reads. `source` is already the object rule 702.11d names in
@@ -279,9 +279,9 @@ legalRecipientListGiven kind reader requirements pools perspective unannounced b
       reach = perspective >>= \you -> Plane.rangePerspective source you gs
       keep recipient =
         not (sourceOnStack && Recipient.objectOf recipient == Just source)
-          && all (\you -> inRangeGiven grants you recipient gs) reach
+          && Foldable.all (\you -> inRangeGiven grants you recipient gs) reach
           && targetable kind pcs rowsOf perspective source sourceView gs recipient
-          && not (any stopped (Recipient.objectOf recipient))
+          && not (Foldable.any stopped (Recipient.objectOf recipient))
       -- CR 101.2's printed prohibitions (Parun.Engine.TargetRestriction), asked
       -- of `kind` rather than of `source`: Dense Foliage stops a spell and not
       -- a triggered ability whose source is that spell.
@@ -292,11 +292,11 @@ legalRecipientListGiven kind reader requirements pools perspective unannounced b
       -- permanent (Autumn's Veil): the candidate's controller's rows, read
       -- live, so a creature they gained control of later is covered. Hoisted,
       -- and empty on almost every board, so no candidate's controller is read.
-      playerBans = filter (not . null . snd) (fmap (\pid -> (pid, PlayerEffect.targetingRestrictions (rowsOf pid))) (Game.stillPlaying gs))
+      playerBans = filter (not . Foldable.null . snd) (fmap (\pid -> (pid, PlayerEffect.targetingRestrictions (rowsOf pid))) (Game.stillPlaying gs))
       bannedByPlayer oid =
-        not (null playerBans)
-          && any
-            (\pid -> any (\bans -> PlayerEffect.forbidsTargeting bans pid kind sourceView oid gs) (lookup pid playerBans))
+        not (Foldable.null playerBans)
+          && Foldable.any
+            (\pid -> Foldable.any (\bans -> PlayerEffect.forbidsTargeting bans pid kind sourceView oid gs) (lookup pid playerBans))
             (Projection.controllerOfGiven grants oid gs)
    in filter keep (admittedListGiven reader pools perspective unannounced bindings acquisition source slot gs)
 
@@ -307,7 +307,7 @@ legalRecipientListGiven kind reader requirements pools perspective unannounced b
 inChooserRange :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Set.Set Recipient.Recipient -> Set.Set Recipient.Recipient
 inChooserRange source chooser gs =
   let grants = Projection.controlGrants gs
-   in Set.filter (\r -> all (\you -> inRangeGiven grants you r gs) (Plane.rangePerspective source chooser gs))
+   in Set.filter (\r -> Foldable.all (\you -> inRangeGiven grants you r gs) (Plane.rangePerspective source chooser gs))
 
 -- CR 801.2: is this recipient within @you@'s range of influence -- a player
 -- within range, or an object Projection.objectInRangeGiven admits? CR 801.4 is
@@ -412,7 +412,7 @@ admittedOnceGiven reader pools perspective unannounced bindings acquisition sour
       isPlayerCandidate (recipient, _) = Maybe.isJust (Recipient.playerOf recipient)
       (players, objects) = List.partition isPlayerCandidate offered
       objectView oid = Just (Projection.viewOfObjectGiven pcs grants oid gs)
-      admitsPlayer f (recipient, _) = any (Count.playerMatches objectView context gs f) (Recipient.playerOf recipient)
+      admitsPlayer f (recipient, _) = Foldable.any (Count.playerMatches objectView context gs f) (Recipient.playerOf recipient)
       -- Back to the offer's ascending order, which the partition broke.
       inOfferOrder kept = let keep = Set.fromList (fmap fst kept) in filter (\(recipient, _) -> Set.member recipient keep) offered
    in fmap fst $ case narrowing of
@@ -426,7 +426,7 @@ admittedOnceGiven reader pools perspective unannounced bindings acquisition sour
         Just f
           | Filter.comparesCandidates f ->
               let reach = perspective >>= \you -> Plane.rangePerspective source you gs
-               in inOfferOrder (filter (admitsPlayer f) players <> Filter.amongCandidates context snd f (filter (\(recipient, _) -> all (\you -> inRangeGiven grants you recipient gs) reach) objects))
+               in inOfferOrder (filter (admitsPlayer f) players <> Filter.amongCandidates context snd f (filter (\(recipient, _) -> Foldable.all (\you -> inRangeGiven grants you recipient gs) reach) objects))
           | otherwise -> inOfferOrder (filter (admitsPlayer f) players <> Filter.amongCandidates context snd f objects)
 
 -- THE Filter.Context a target SLOT's own filter is matched against. Extracted
@@ -665,9 +665,9 @@ poolHeldLastKnown pool view =
       hasType t = Set.member t types
    in case pool of
         Pool.Creatures -> hasType CardType.Creature
-        Pool.Permanents -> any Card.isPermanentType (Set.toList types)
+        Pool.Permanents -> Foldable.any Card.isPermanentType (Set.toList types)
         Pool.AnyTarget -> hasType CardType.Creature || hasType CardType.Planeswalker || hasType CardType.Battle
-        Pool.SpellsAndPermanents -> any Card.isPermanentType (Set.toList types)
+        Pool.SpellsAndPermanents -> Foldable.any Card.isPermanentType (Set.toList types)
         -- Only the planeswalker half can be asked: the player half is looked up by
         -- PlayerId, as Pool.Players below is. A REGRESSION FENCE rather than a
         -- proven behaviour: the one caller asks about an ENCHANT slot, and CR
@@ -676,7 +676,7 @@ poolHeldLastKnown pool view =
         Pool.PlayersAndPlaneswalkers -> hasType CardType.Planeswalker
         -- The permanent half, Pool.Permanents's answer, for the arm above's reason
         -- and, for an exiled partner, CR 400.7's below.
-        Pool.PermanentsAnd _ -> any Card.isPermanentType (Set.toList types)
+        Pool.PermanentsAnd _ -> Foldable.any Card.isPermanentType (Set.toList types)
         Pool.Players -> False
         Pool.Spells -> False
         Pool.Abilities -> False
@@ -689,7 +689,7 @@ poolHeldLastKnown pool view =
         Pool.CardsInGraveyardAnd partner _ -> case partner of
           GraveyardPartner.BattlefieldCreatures -> hasType CardType.Creature
           GraveyardPartner.ExiledCards -> False
-          GraveyardPartner.SpellsAndPermanents -> any Card.isPermanentType (Set.toList types)
+          GraveyardPartner.SpellsAndPermanents -> Foldable.any Card.isPermanentType (Set.toList types)
 
 -- CR 702.18a (shroud), CR 702.11b/702.11d (hexproof) and CR 702.16b
 -- (protection): THE targeting-restriction gate, the one every restriction rule
@@ -831,15 +831,15 @@ targetable kind pcs rowsOf perspective source sourceView gs recipient =
             -- its own controller is aiming past reads no source view, and only
             -- the last conjunct of each forces it. `any` over an empty list is
             -- False without forcing either.
-            pastFor waived = any (\you -> PlayerEffect.targetsPastOf waived exemptions you oid gs) perspective
+            pastFor waived = Foldable.any (\you -> PlayerEffect.targetsPastOf waived exemptions you oid gs) perspective
             restricted =
               (Map.member Keyword.Shroud keywords && not (pastFor Untargetable.Shroud))
-                || ( not (null hexproofs)
+                || ( not (Foldable.null hexproofs)
                        && opponentOf (Game.teams gs) perspective controller
-                       && any stops hexproofs
+                       && Foldable.any stops hexproofs
                        && not (pastFor Untargetable.Hexproof)
                    )
-                || any protects (Maybe.mapMaybe Filter.protectionQuality (Map.keys keywords))
+                || Foldable.any protects (Maybe.mapMaybe Filter.protectionQuality (Map.keys keywords))
          in not (Set.member oid (GameState.battlefield gs) && restricted)
    in case recipient of
         -- CR 702.18a's and CR 702.11c's player halves, then CR 702.16b's. Two
@@ -1046,7 +1046,7 @@ creatureRecipientsGiven pcs gs =
   let isCreatureId oid = Projection.isCreatureGiven pcs oid gs
    in Set.fromList
         . fmap Recipient.ToCreature
-        $ concatMap
+        $ Foldable.concatMap
           (filter isCreatureId . (\pid -> Game.zoneMembers Zone.Battlefield pid gs))
           (Game.stillPlaying gs)
 
@@ -1071,7 +1071,7 @@ planeswalkerRecipientsGiven pcs gs =
   let isPlaneswalkerId oid = Projection.isPlaneswalkerGiven pcs oid gs
    in Set.fromList
         . fmap Recipient.ToPlaneswalker
-        $ concatMap
+        $ Foldable.concatMap
           (filter isPlaneswalkerId . (\pid -> Game.zoneMembers Zone.Battlefield pid gs))
           (Game.stillPlaying gs)
 
@@ -1095,7 +1095,7 @@ battleRecipientsGiven pcs gs =
   let isBattleId oid = Projection.isBattleGiven pcs oid gs
    in Set.fromList
         . fmap Recipient.ToBattle
-        $ concatMap
+        $ Foldable.concatMap
           (filter isBattleId . (\pid -> Game.zoneMembers Zone.Battlefield pid gs))
           (Game.stillPlaying gs)
 
@@ -1125,7 +1125,7 @@ onePerObject sets =
           if Set.member oid seen
             then (seen, kept)
             else (Set.insert oid seen, recipient : kept)
-   in Set.fromList (snd (Foldable.foldl' step (Set.empty, []) (concatMap Set.toList sets)))
+   in Set.fromList (snd (Foldable.foldl' step (Set.empty, []) (Foldable.concatMap Set.toList sets)))
 
 -- CR 115: players still in the game, tagged ToPlayer.
 playerRecipients :: GameState.GameState -> Set.Set Recipient.Recipient
@@ -1238,27 +1238,27 @@ zoneScopePlayers reach perspective bindings scope gs =
       named = case scope of
         ZoneScope.Scoped playerScope -> Maybe.fromMaybe [] (PlayerEffect.playersInScope Nothing reach perspective gs playerScope)
         ZoneScope.InSlot slot ->
-          filter (\x -> elem x reached) (Maybe.mapMaybe Recipient.playerOf (Set.toList (Map.findWithDefault Set.empty slot bindings)))
+          filter (\x -> Foldable.elem x reached) (Maybe.mapMaybe Recipient.playerOf (Set.toList (Map.findWithDefault Set.empty slot bindings)))
         ZoneScope.ControllerOfBound slot Nothing ->
-          filter (\x -> elem x reached) $
+          filter (\x -> Foldable.elem x reached) $
             Maybe.mapMaybe
               (\oid -> Projection.controllerWithLastKnown oid gs)
               (objectsIn slot)
         ZoneScope.ControllerOfBound slot (Just blocker) ->
-          filter (\x -> elem x reached) $ do
+          filter (\x -> Foldable.elem x reached) $ do
             oid <- objectsIn slot
             wall <- objectsIn blocker
             Maybe.maybeToList (Count.controllerWhenLastBlockedBy oid wall gs)
-        ZoneScope.BoundPlayer pid -> filter (\x -> elem x reached) [pid]
+        ZoneScope.BoundPlayer pid -> filter (\x -> Foldable.elem x reached) [pid]
       objectsIn slot = Maybe.mapMaybe Recipient.objectOf (Set.toList (Map.findWithDefault Set.empty slot bindings))
-   in filter (\x -> elem x named) (Game.apnapOrder gs)
+   in filter (\x -> Foldable.elem x named) (Game.apnapOrder gs)
 
 -- CR 404.1 over a list of players, deduplicated by the Set the caller gets back.
 graveyardsOf :: [PlayerId.PlayerId] -> GameState.GameState -> Set.Set Recipient.Recipient
 graveyardsOf pids gs =
   Set.fromList
     . fmap Recipient.ToObject
-    $ concatMap (\pid -> Game.cardsIn Zone.Graveyard pid gs) pids
+    $ Foldable.concatMap (\pid -> Game.cardsIn Zone.Graveyard pid gs) pids
 
 -- CR 406.1: the cards in the exile zone, tagged ToObject -- Riftsweeper's
 -- "choose target face-up exiled card". CR 115.2's clause (a) again, the same
@@ -1400,14 +1400,14 @@ aimingsBy referent signature ranges slots =
       -- count its range admits.
       draws name =
         let (lo, hi) = Map.findWithDefault (1, 1) name ranges
-            open = fmap (Bifunctor.second length) (filter (\(i, _) -> legalIn name i) classes)
+            open = fmap (Bifunctor.second Foldable.length) (filter (\(i, _) -> legalIn name i) classes)
             split k avail = case avail of
               [] -> Monad.guard (k == 0) *> [Map.empty]
               (i, n) : rest -> do
                 j <- [0 .. min k n]
                 m <- split (k - j) rest
                 pure (if j == 0 then m else Map.insert i j m)
-         in concatMap (\x -> split x open) [Natural.toIntSaturating lo .. Natural.toIntSaturating hi]
+         in Foldable.concatMap (\x -> split x open) [Natural.toIntSaturating lo .. Natural.toIntSaturating hi]
       realise drawn =
         let demands i = do
               (name, m) <- drawn
@@ -1416,9 +1416,9 @@ aimingsBy referent signature ranges slots =
             unions = do
               (i, members) <- classes
               let ds = demands i
-              Monad.guard (not (null ds))
-              pure (fmap ((,) i) [maximum (fmap snd ds) .. min (sum (fmap snd ds)) (length members)])
-         in fmap (build drawn . Map.fromList) (sequence unions)
+              Monad.guard (not (Foldable.null ds))
+              pure (fmap ((,) i) [Foldable.maximum (fmap snd ds) .. min (Foldable.sum (fmap snd ds)) (Foldable.length members)])
+         in fmap (build drawn . Map.fromList) (sequenceA unions)
       build drawn sizes =
         let dealt (i, members) =
               case Map.lookup i sizes of
@@ -1436,8 +1436,8 @@ aimingsBy referent signature ranges slots =
                             pure (name, j)
                         )
             place m (name, r) = maybe m (\a -> Map.insertWith Set.union name (Set.singleton a) m) (Map.lookup name =<< Map.lookup r forms)
-         in List.foldl' place Map.empty (concatMap dealt classes)
-   in concatMap realise (traverse (\name -> fmap ((,) name) (draws name)) (Map.keys slots))
+         in Foldable.foldl' place Map.empty (Foldable.concatMap dealt classes)
+   in Foldable.concatMap realise (traverse (\name -> fmap ((,) name) (draws name)) (Map.keys slots))
 
 -- CR 601.2c: the legal sets once per answer the slots a POOL names could take,
 -- and which slots those are. Each answer narrows the slot it names to itself
@@ -1483,7 +1483,7 @@ exclusions declared slot =
         Filter.Type.Not (Filter.Type.IsBound name) | Set.member name declared -> Just name
         _ -> Nothing
       (named, rest) = List.partition (Maybe.isJust . excluded) conjuncts
-   in if all (Set.disjoint declared . BoundSlots.boundSlots) rest then Just (Set.fromList (Maybe.mapMaybe excluded named)) else Nothing
+   in if Foldable.all (Set.disjoint declared . BoundSlots.boundSlots) rest then Just (Set.fromList (Maybe.mapMaybe excluded named)) else Nothing
 
 -- CR 601.2c: the slots whose members the joint check tells apart one by one --
 -- a slot whose pool names one poolSplits did not split (`split`), whose filter
@@ -1518,8 +1518,8 @@ cappedWalk apart matched ranges slots =
       differing slot = case TargetSlot.together slot of
         Just (Together.Differing _) -> True
         _ -> False
-   in ((not (Set.null apart) || not (null (crowdedPairs (Map.keysSet slots) slots))) && any wide (Map.keys slots))
-        || any wide (Set.toList (Set.difference (Map.keysSet (Map.filter differing slots)) matched))
+   in ((not (Set.null apart) || not (Foldable.null (crowdedPairs (Map.keysSet slots) slots))) && Foldable.any wide (Map.keys slots))
+        || Foldable.any wide (Set.toList (Set.difference (Map.keysSet (Map.filter differing slots)) matched))
 
 -- CR 601.2c: the Differing slots taking several targets whose candidates no
 -- sibling slot holds, which jointSignature classes without the values they
@@ -1536,7 +1536,7 @@ matchedSlots ranges slots sets =
       differing slot = case TargetSlot.together slot of
         Just (Together.Differing _) -> True
         _ -> False
-      alone name = all (Set.disjoint (referents name) . referents) (filter (/= name) (Map.keys slots))
+      alone name = Foldable.all (Set.disjoint (referents name) . referents) (filter (/= name) (Map.keys slots))
    in Set.filter (\name -> wide name && alone name) (Map.keysSet (Map.filter differing slots))
 
 -- What a recipient IS (Parun.Engine.Cost.aimedReferent): one object answering
@@ -1563,10 +1563,10 @@ apartAiming gs classOf slots matched sets aiming =
                 a <- candidates
                 Just values <- [differingValues axis gs a]
                 pure (classOf (aimedAt a), values, a)
-              refilled picked = if null picked then Map.delete name aimed else Map.insert name (Set.fromList picked) aimed
+              refilled picked = if Foldable.null picked then Map.delete name aimed else Map.insert name (Set.fromList picked) aimed
            in if Set.null drawn then Just aimed else fmap refilled (pickApart demand valued)
         _ -> Just aimed
-   in Monad.foldM refill aiming (Set.toList matched)
+   in Foldable.foldlM refill aiming (Set.toList matched)
 
 -- As many candidates of each class as `demand` asks, no two sharing a value,
 -- or Nothing where there are not. Exact: a candidate holding no value another
@@ -1613,10 +1613,10 @@ pickApart demand candidates =
                     Monad.guard (not (Set.member v used))
                     pure ((k, v), a)
                 )
-            units = Map.fromList (zip [0 :: Int ..] (concatMap (\k -> List.genericReplicate (unmet k) k) (Map.keys demand)))
+            units = Map.fromList (zip [0 :: Int ..] (Foldable.concatMap (\k -> List.genericReplicate (unmet k) k) (Map.keys demand)))
             adjacency k = fmap snd (filter (\(k', _) -> k' == k) (Map.keys options))
             matchedTo matching = Maybe.mapMaybe (\(v, unit) -> Map.lookup unit units >>= \k -> Map.lookup (k, v) options) (Map.toList matching)
-         in fmap (\matching -> picked <> concatMap freeTaken (Map.keys demand) <> matchedTo matching) (matchAll (fmap adjacency (Map.elems units)))
+         in fmap (\matching -> picked <> Foldable.concatMap freeTaken (Map.keys demand) <> matchedTo matching) (matchAll (fmap adjacency (Map.elems units)))
    in Maybe.listToMaybe (Maybe.mapMaybe complete (packings Set.empty Map.empty several))
 
 -- A value for every unit among those it may take, no value taken twice, as
@@ -1637,14 +1637,14 @@ matchAll units =
                       Left visited' -> go more visited'
          in go (Map.findWithDefault [] unit adjacency) seen
       place matching unit = either (const Nothing) Just (augment unit Set.empty matching)
-   in Monad.foldM place Map.empty (Map.keys adjacency)
+   in Foldable.foldlM place Map.empty (Map.keys adjacency)
 
 -- Every (excluder, excluded) pair of `exclusions` with a slot of `among` named
 -- between its two.
 crowdedPairs :: Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> [(SlotName.SlotName, SlotName.SlotName)]
 crowdedPairs among slots =
   let declared = Map.keysSet slots
-      between a b = any (\name -> min a b < name && name < max a b) among
+      between a b = Foldable.any (\name -> min a b < name && name < max a b) among
    in do
         (name, slot) <- Map.toList slots
         other <- foldMap Set.toList (exclusions declared slot)
@@ -1710,8 +1710,8 @@ jointSignature gs valueOf legalUnder apart matched slots sets =
           )
    in \held r ->
         let heldSlots = Map.restrictKeys slots held
-            crowded = any (\(a, b) -> Set.member a held && Set.member b held) (crowdedPairs held slots)
-            zone = if any ((== Just Together.InOneZone) . TargetSlot.together) heldSlots then zoneHolding gs r else Nothing
+            crowded = Foldable.any (\(a, b) -> Set.member a held && Set.member b held) (crowdedPairs held slots)
+            zone = if Foldable.any ((== Just Together.InOneZone) . TargetSlot.together) heldSlots then zoneHolding gs r else Nothing
             shares name axis = if Set.member name matched then Set.empty else Map.findWithDefault Set.empty axis sharedOn
             differing = do
               (name, Just (Together.Differing axis)) <- Map.toList (fmap TargetSlot.together heldSlots)
@@ -1868,8 +1868,8 @@ siblingAssignments counting announced slots sets siblings =
   let optionsOf sibling = do
         let candidates = Map.findWithDefault Set.empty sibling sets
         sizes <- Map.lookup sibling slots >>= finiteRange counting announced (Natural.length candidates) . TargetSlot.count
-        pure (fmap (\subset -> (sibling, Binding.toRecipients subset)) (concatMap (\size -> subsetsOfSize size candidates) sizes))
-   in fmap sequence (traverse optionsOf (Set.toList siblings))
+        pure (fmap (\subset -> (sibling, Binding.toRecipients subset)) (Foldable.concatMap (\size -> subsetsOfSize size candidates) sizes))
+   in fmap sequenceA (traverse optionsOf (Set.toList siblings))
 
 -- The sizes one announcement could name a slot of this count at, among this
 -- many candidates, given CR 601.2b's X where it has been announced -- Nothing
@@ -1885,7 +1885,7 @@ finiteRange counting announced candidates count =
         SlotCount.Computed _ -> False
       known = if readsX then announced else Just 0
       sizes range most = [TargetCount.least range .. min most candidates]
-      within sizes_ = if sum (fmap (choose candidates) sizes_) <= subsetBudget then Just sizes_ else Nothing
+      within sizes_ = if Foldable.sum (fmap (choose candidates) sizes_) <= subsetBudget then Just sizes_ else Nothing
    in do
         x <- known
         let range = SlotCount.at counting x count
@@ -1969,7 +1969,7 @@ openSlot = SlotName.MkSlotName (Text.pack "openBound")
 choose :: Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural
 choose n k
   | k > n = 0
-  | otherwise = div (product [n - k + 1 .. n]) (product [1 .. k])
+  | otherwise = div (Foldable.product [n - k + 1 .. n]) (Foldable.product [1 .. k])
 
 -- Which slots the second pass re-answers. The POOL's dependency is one half; the
 -- CR 202.3 computed BOUND's is the other, and it is here for the pool's reason
@@ -2029,7 +2029,7 @@ siblingCountOffered :: (Map.Map SlotName.SlotName Binding.Type.Binding -> Quanti
 siblingCountOffered countingUnder x seed slots sets slot =
   let count = TargetSlot.count slot
       siblings = Set.intersection (Map.keysSet slots) (foldMap QuantitySlot.allSlots (SlotCount.quantity count))
-      hull ranges = TargetCount.MkTargetCount (minimum (fmap TargetCount.least ranges)) (fmap maximum (traverse TargetCount.most ranges))
+      hull ranges = TargetCount.MkTargetCount (Foldable.minimum (fmap TargetCount.least ranges)) (fmap Foldable.maximum (traverse TargetCount.most ranges))
       under assigned = SlotCount.at (countingUnder (Map.union (Map.fromList assigned) seed)) x count
       -- No sibling announcement at all leaves the slot unfillable however it is
       -- counted, so the seed's count stands.
@@ -2317,7 +2317,7 @@ slotCapacities counting x slots sets gs =
                       k = snd (announcedRange counting x namedSlot (Natural.length candidates))
                       per = List.sortBy (flip compare) (fmap (\pid -> Natural.length (Set.intersection legal (graveyardsOf [pid] gs))) pids)
                       elsewhere = Natural.length (Set.difference legal (graveyardsOf pids gs))
-                   in elsewhere + sum (take (Natural.toIntSaturating k) per)
+                   in elsewhere + Foldable.sum (take (Natural.toIntSaturating k) per)
    in Map.mapWithKey capacity slots
 
 -- CR 601.2c's announcement over one slot map, split by WHO announces each slot
@@ -2363,7 +2363,7 @@ slotCapacities counting x slots sets gs =
 chooseTargets :: Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Natural.Type.Natural -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Set.Set ObjectId.ObjectId, Map.Map SlotName.SlotName PlayerId.PlayerId)
 chooseTargets reader pid oid source seed x slots sets = do
   let groups = Map.fromListWith Set.union (fmap (\(name, slot) -> (fmap SlotChooser.player (TargetSlot.chooser slot), Set.singleton name)) (Map.toList slots))
-  Monad.foldM
+  Foldable.foldlM
     ( \(chosen, drawn, seats) (named, mine) -> do
         seat <- chooserOf pid oid source (Map.unionWith Binding.mergeBinding (fmap Binding.toRecipients chosen) seed) named
         case seat of
@@ -2505,7 +2505,7 @@ askChooser reader controller chooser oid source seed x slots sets mine = do
       (random, decided) = Map.partitionWithKey (\name _ -> atRandom name) asked
       -- Every slot taking all it is offered admits one answer, so it is bound
       -- unasked. Should that answer fail the joint check, no other passes either.
-      forced = all (\(n, legal) -> Natural.length legal == n) decided
+      forced = Foldable.all (\(n, legal) -> Natural.length legal == n) decided
   case unoffered of
     slot : _ -> pure (Map.singleton slot (Set.singleton (Recipient.ToObject oid)), Set.empty)
     []
@@ -2551,12 +2551,12 @@ announceDivision reader pid oid source seed slots seats chosen = do
   let counting = countingBy reader (Just pid) seed source gs
       divide divider total targets
         | Natural.length (NonEmpty.tail targets) + 1 == total = pure (Just (Map.fromList (fmap (\r -> (r, 1)) (NonEmpty.toList targets))))
-        | null (NonEmpty.tail targets) = pure (Just (Map.singleton (NonEmpty.head targets) total))
+        | Foldable.null (NonEmpty.tail targets) = pure (Just (Map.singleton (NonEmpty.head targets) total))
         | otherwise = do
             let dividing = Dividing.Total total
             answer <- Game.choose (Prompt.ChooseDivision (Decide.deciderFor divider gs) divider oid dividing targets)
             pure (Monad.mfilter (divides dividing targets) (Just answer))
-  fmap sequence $
+  fmap sequenceA $
     Map.traverseMaybeWithKey
       ( \slot quantity -> case NonEmpty.nonEmpty (Set.toList (Map.findWithDefault Set.empty slot chosen)) of
           Nothing -> pure Nothing
@@ -2569,9 +2569,9 @@ announceDivision reader pid oid source seed slots seats chosen = do
 divides :: Dividing.Dividing -> NonEmpty.NonEmpty Recipient.Recipient -> Map.Map Recipient.Recipient Natural.Type.Natural -> Bool
 divides dividing targets answer =
   Map.keysSet answer == Set.fromList (NonEmpty.toList targets)
-    && all (>= 1) answer
+    && Foldable.all (>= 1) answer
     && case dividing of
-      Dividing.Total total -> sum answer == total
+      Dividing.Total total -> Foldable.sum answer == total
       Dividing.Parts parts -> List.sort (Map.elems answer) == NonEmpty.toList parts
 
 -- The division nobody chose: for CR 601.2d one to each target and the rest to
@@ -2645,7 +2645,7 @@ piledOffer most perspective gs recipients =
          in fmap
               (\n -> Recipient.ToPile PileDraw.MkPileDraw {PileDraw.pile = pile, PileDraw.ordinal = n})
               [1 .. maybe size (min size) most]
-   in Set.union named (Set.fromList (concatMap draws (Set.toList piles)))
+   in Set.union named (Set.fromList (Foldable.concatMap draws (Set.toList piles)))
 
 -- CR 406.4: "and then a card is chosen at random from within that pile" -- every
 -- pile an announcement named, replaced by the card the draw picked out of it, so
@@ -2704,7 +2704,7 @@ drawFromPiles perspective picked = do
       -- "target", which CR 115.3 forbids naming one card twice.
       drawOut pile n = State.gets (pileMembers perspective pile) >>= Game.drawDistinct Prompt.RandomObject n
   drawn <- Map.traverseWithKey drawOut wanted
-  let cards = concat (Map.elems drawn)
+  let cards = Foldable.concat (Map.elems drawn)
   pure (Set.union named (Set.fromList (fmap Recipient.ToObject cards)), Set.fromList cards)
 
 -- CR 406.4's pile itself: every exiled card this chooser may not name that
@@ -2749,7 +2749,7 @@ onePiled source earlier byName who available = do
   let hidden candidate = not (Exile.mayChoose (Just who) candidate gs) && Maybe.isJust (Exile.pileOf candidate gs)
       pool = Set.fromList available
       offer = ListUtils.nubOrd (fmap (\candidate -> Set.intersection pool (pileOption (Just who) candidate gs)) available)
-  if any hidden available
+  if Foldable.any hidden available
     then do
       picked <- Game.chooseAmong (\decider asked offered -> Prompt.ChoosePile decider asked source offered earlier) who offer
       Monad.join <$> traverse (Game.drawAmong Prompt.RandomObject . Set.toAscList) picked
@@ -2839,12 +2839,12 @@ selectionAdmitted kind reader requirements perspective seed source x slots sets 
             -- targets". Judged here rather than narrowed out of the offer, the
             -- announced X's posture above.
             -- data/scenarios/divide's Rolling Thunder case proves it.
-            Set.isSubsetOf picked legal && size >= demanded && size <= hi && all (size <=) (divisionCap counting targetSlot)
+            Set.isSubsetOf picked legal && size >= demanded && size <= hi && Foldable.all (size <=) (divisionCap counting targetSlot)
    in Set.isSubsetOf (Map.keysSet chosen) (Map.keysSet sets)
-        && and (Map.elems (Map.mapWithKey slotLegal slots))
+        && Foldable.and (Map.elems (Map.mapWithKey slotLegal slots))
         && jointlyCoherentGiven kind reader requirements (wholePools gs) perspective False seed source slots chosen gs
         -- CR 802.2a: one defending player, whom the targets chose.
-        && all ((<= 1) . Set.size) (targetsChoseDefending source slots chosen gs)
+        && Foldable.all ((<= 1) . Set.size) (targetsChoseDefending source slots chosen gs)
 
 -- CR 601.2c's requirements: does `chosen` obey as many of the effects saying
 -- an object must be chosen (Parun.Engine.TargetRestriction.demands, Standard
@@ -2878,23 +2878,23 @@ demandsObeyed kind requirements perspective source slots sets admitted chosen gs
       aimerView = (Projection.viewOfObjectGiven (Snapshot.projected b) (Snapshot.grants b) source gs) {Filter.controller = perspective}
       required = TargetRestriction.demands (Snapshot.projected b) (Snapshot.grants b) rowsInForce kind requirements aimerView gs
       own = Map.keysSet (Map.filter (\slot -> Maybe.isNothing (TargetSlot.chooser slot) && TargetSlot.selection slot /= CardSelection.AtRandom) slots)
-      met recipients = length (filter (\demand -> any demand (Maybe.mapMaybe Recipient.objectOf (Set.toList recipients))) required)
+      met recipients = Foldable.length (filter (\demand -> Foldable.any demand (Maybe.mapMaybe Recipient.objectOf (Set.toList recipients))) required)
       score selection = met (Set.unions (Map.elems (Map.restrictKeys selection own)))
       held = score chosen
       ownSets = Map.restrictKeys sets own
       declared = Map.keysSet slots
       joint = Map.keysSet (Map.filter (jointlyJudged declared) slots)
       signature recipient =
-        ( if any (\name -> Set.member name joint && Set.member recipient (Map.findWithDefault Set.empty name ownSets)) (Set.toList own) then Just recipient else Nothing,
+        ( if Foldable.any (\name -> Set.member name joint && Set.member recipient (Map.findWithDefault Set.empty name ownSets)) (Set.toList own) then Just recipient else Nothing,
           fmap (\demand -> maybe False demand (Recipient.objectOf recipient)) required
         )
       ranges = Map.fromSet (\name -> let n = Natural.length (Map.findWithDefault Set.empty name chosen) in (n, n)) own
       others = Map.withoutKeys chosen own
       better = filter (\selection -> score selection > held && admitted selection) (fmap (\aiming -> Map.union aiming others) (aimingsBy id signature ranges ownSets))
-   in null rowsInForce
-        || null required
+   in Foldable.null rowsInForce
+        || Foldable.null required
         || held >= met (Set.unions (Map.elems ownSets))
-        || null better
+        || Foldable.null better
 
 -- CR 601.2c's JOINT CHECK on its own: every jointly judged slot re-derived
 -- against what the whole announcement chose, under `seed`. Two callers, and
@@ -2910,7 +2910,7 @@ demandsObeyed kind requirements perspective source slots sets admitted chosen gs
 -- slotCapacities by selectionLegal, and the CR 707.10c / 115.7d caller has no
 -- count to judge at all, its re-target taking the recipients the object has.
 jointlyCoherent :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Bool
-jointlyCoherent kind reader requirements perspective seed source slots chosen gs = all Set.null (jointlyIllegal kind reader requirements perspective seed source slots chosen gs)
+jointlyCoherent kind reader requirements perspective seed source slots chosen gs = Foldable.all Set.null (jointlyIllegal kind reader requirements perspective seed source slots chosen gs)
 
 -- The same check, answering WHICH chosen recipients it refuses, per jointly
 -- judged slot. CR 115.7d's re-target needs the set rather than the verdict: an
@@ -2923,7 +2923,7 @@ jointlyIllegal kind reader requirements perspective seed source slots chosen gs 
 -- legalRecipientsGiven, whose `unannounced` this passes through: True for a gate
 -- asking ahead of CR 601.2b's X (Parun.Engine.Cast.castAimable).
 jointlyCoherentGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Bool
-jointlyCoherentGiven kind reader requirements pools perspective unannounced seed source slots chosen gs = all Set.null (jointlyIllegalGiven kind reader requirements pools perspective unannounced seed source slots chosen gs)
+jointlyCoherentGiven kind reader requirements pools perspective unannounced seed source slots chosen gs = Foldable.all Set.null (jointlyIllegalGiven kind reader requirements pools perspective unannounced seed source slots chosen gs)
 
 jointlyIllegalGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
 jointlyIllegalGiven kind reader requirements pools perspective unannounced seed source slots chosen gs =
@@ -2974,7 +2974,7 @@ subtypesIn family gs recipient = maybe Set.empty (\oid -> Set.filter (Subtype.En
 sharedSubtypes :: SubtypeFamily.SubtypeFamily -> GameState.GameState -> Set.Set Recipient.Recipient -> Set.Set Subtype.Subtype
 sharedSubtypes family gs picked = case fmap (subtypesIn family gs) (Set.toList picked) of
   [] -> Set.fromList (filter (Subtype.Engine.inFamily family) Subtype.Engine.everyInRules)
-  first : rest -> List.foldl' Set.intersection first rest
+  first : rest -> Foldable.foldl' Set.intersection first rest
 
 -- CR 601.2c: the caster's choice of the subtype an OfChosenSubtype slot's
 -- targets have in common, among those the announced targets share, recorded
@@ -2999,7 +2999,7 @@ announceChosenSubtype pid oid slots chosen =
 -- Whether no two of these value sets share a value: a group's members kept
 -- apart on its Filter.differingOf axes.
 keptApart :: (Ord v) => [Set.Set v] -> Bool
-keptApart sets = sum (fmap Set.size sets) == Set.size (Set.unions sets)
+keptApart sets = Foldable.sum (fmap Set.size sets) == Set.size (Set.unions sets)
 
 -- One target's values on a `Differing` axis (Filter.differingOf), off its CR
 -- 613 projection, so a split card's two names count (CR 201.2a). Nothing for a
@@ -3024,7 +3024,7 @@ mostApart sets =
   let packing remaining = case remaining of
         [] -> 0
         s : more
-          | all (Set.disjoint s) more -> 1 + packing more
+          | Foldable.all (Set.disjoint s) more -> 1 + packing more
           | otherwise -> max (1 + packing (filter (Set.disjoint s) more)) (packing more)
    in let (alone, several) = List.partition ((<= 1) . Set.size) sets
           held = Set.unions alone
@@ -3037,7 +3037,7 @@ mostApart sets =
 totalRefused :: (Quantity.Type.Quantity -> Natural.Type.Natural) -> TargetSlot.TargetSlot -> Set.Set Recipient.Recipient -> GameState.GameState -> Set.Set Recipient.Recipient
 totalRefused counting slot picked gs = case TargetSlot.total slot of
   Just (TotalCap.MkTotalCap weight most)
-    | sum (fmap (weighing gs weight) (Set.toList picked)) > toInteger (counting most) -> picked
+    | Foldable.sum (fmap (weighing gs weight) (Set.toList picked)) > toInteger (counting most) -> picked
   _ -> Set.empty
 
 -- TotalCap.weight's read for one target: against that object's own
@@ -3141,7 +3141,7 @@ jointlyFillableGiven kind reader requirements pools perspective seed source slot
         let (lo, hi) = announcedRange counting announced slot (Map.findWithDefault 0 name caps)
          in [lo .. hi]
       assignments =
-        List.foldr
+        Foldable.foldr
           ( \(name, slot) rest -> do
               size <- sizesOf name slot
               option <- subsetsOfSize size (legalOf name)
@@ -3156,15 +3156,15 @@ jointlyFillableGiven kind reader requirements pools perspective seed source slot
               let legal = legalRecipientsGiven kind reader requirements pools perspective True bindings (Game.acquisitionFor reader source gs) source slot gs
                in Set.isSubsetOf (Map.findWithDefault Set.empty name chosen) legal
                     && Natural.length legal >= demanded slot
-         in and (Map.elems (Map.mapWithKey admits readers))
+         in Foldable.and (Map.elems (Map.mapWithKey admits readers))
       -- Lazy, so only the visited prefix and one assignment past it are built.
       (visited, beyond) = List.genericSplitAt subsetBudget assignments
       exact = case Map.elems readers of
         [reader_] -> do
           values <- membersBoundValues counting announced (boundValueUnder reader perspective True source gs reader_) seed declared slots sets reader_
-          pure (any (\k -> Natural.length (legalRecipientsGiven kind reader requirements pools perspective True seed (Game.acquisitionFor reader source gs) source reader_ {TargetSlot.amount = Just (Quantity.Type.Literal k)} gs) >= demanded reader_) values)
+          pure (Foldable.any (\k -> Natural.length (legalRecipientsGiven kind reader requirements pools perspective True seed (Game.acquisitionFor reader source gs) source reader_ {TargetSlot.amount = Just (Quantity.Type.Literal k)} gs) >= demanded reader_) values)
         _ -> Nothing
-   in Map.null readers || Maybe.fromMaybe (any coherent visited || not (null beyond)) exact
+   in Map.null readers || Maybe.fromMaybe (Foldable.any coherent visited || not (Foldable.null beyond)) exact
 
 -- The subsets of exactly this size, ascending, which is the shape the search
 -- above enumerates one slot's candidate answers in. Empty when the set is
@@ -3238,7 +3238,7 @@ crossModeReads :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card
 crossModeReads modal =
   let declared = Map.keysSet (Modal.Engine.allTargetSlots modal)
       crossReads m = not (Set.isSubsetOf (foldMap (siblingReads declared) (Mode.targetSlots m)) (Map.keysSet (Mode.targetSlots m)))
-   in any crossReads (Modal.modes modal)
+   in Foldable.any crossReads (Modal.modes modal)
 
 -- CR 700.2b / 601.2c: the selections a modal TRIGGER may announce, of those
 -- `Modal.selections` lists over `legal`: each one's chosen modes' targets
@@ -3305,7 +3305,7 @@ slotsFillableGiven kind reader requirements pools perspective seed source unanno
       enough slot =
         let demand = floorOf slot
          in demand == 0
-              || not (null (List.genericDrop (demand - 1) (legalRecipientListGiven kind reader requirements pools perspective True seed (Game.acquisitionFor reader source gs) source slot gs)))
+              || not (Foldable.null (List.genericDrop (demand - 1) (legalRecipientListGiven kind reader requirements pools perspective True seed (Game.acquisitionFor reader source gs) source slot gs)))
       -- CR 115.6 / 601.2c: a slot is unfillable when the board cannot supply
       -- the MINIMUM its count demands. An "up to one" slot with no legal
       -- recipient demands none, and is answered with zero targets.
@@ -3314,10 +3314,10 @@ slotsFillableGiven kind reader requirements pools perspective seed source unanno
       -- target at all, which no sibling's filter or bound can refuse, so
       -- its slots are not judged even jointly (#6472).
       filled
-        | all ((== 0) . floorOf) slots = True
-        | not (any (jointlyJudged declared) slots) = all enough slots
+        | Foldable.all ((== 0) . floorOf) slots = True
+        | not (Foldable.any (jointlyJudged declared) slots) = Foldable.all enough slots
         | otherwise =
-            not (or (Map.elems (Map.intersectionWith short slots (slotCapacities counting announced slots sets gs))))
+            not (Foldable.or (Map.elems (Map.intersectionWith short slots (slotCapacities counting announced slots sets gs))))
               && jointlyFillableGiven kind reader requirements pools perspective seed source slots sets gs
       -- CR 601.2b: a slot counting the announced X demands no target until that
       -- announcement exists (countAt), and a seed's X where it holds one (CR
@@ -3442,7 +3442,7 @@ targetsChoseDefending source slots chosen gs = case Defender.defendingPlayerOf P
                   recipient <- Set.toList (Map.findWithDefault Set.empty name chosen)
                   Just oid <- [Recipient.objectOf recipient]
                   Just pid <- [Projection.controllerOf oid gs]
-                  Monad.guard (List.elem pid designated)
+                  Monad.guard (Foldable.elem pid designated)
                   pure pid
               )
           )
@@ -3458,7 +3458,7 @@ targetsChoseDefending source slots chosen gs = case Defender.defendingPlayerOf P
 settlesDefendingPlayer :: Filter.Type.Filter keyword -> Bool
 settlesDefendingPlayer predicate = case predicate of
   Filter.Type.ControlledByRole TurnRole.Defending -> True
-  Filter.Type.And conjuncts -> any settlesDefendingPlayer conjuncts
+  Filter.Type.And conjuncts -> Foldable.any settlesDefendingPlayer conjuncts
   _ -> False
 
 -- CR 608.2b: the copies an announcement BOUND, read back off the binding names,

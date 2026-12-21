@@ -2,6 +2,7 @@
 
 module Parun.Codec.CostModifier where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Codec.CostChange as CostChange
@@ -76,7 +77,7 @@ codec =
       keywordCostCheck family modifier = case CostModifier.change modifier of
         CostChange.Type.Reduce reduction
           | family == KeywordFamily.Buyback,
-            all isGeneric (ManaCost.unwrap (AppliedReduction.amount reduction)),
+            Foldable.all isGeneric (ManaCost.unwrap (AppliedReduction.amount reduction)),
             AppliedReduction.atLeast reduction == 0,
             Maybe.isNothing (AppliedReduction.reducesOnly reduction),
             Maybe.isNothing (CostModifier.onlyNth modifier),

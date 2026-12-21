@@ -10,6 +10,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
@@ -353,9 +354,9 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "CR 305.6 the basic land types" (options basic) (Right [Subtype.Forest, Subtype.Island, Subtype.Mountain, Subtype.Plains, Subtype.Swamp])
     Spec.assertEqWith s "CR 205.3m every creature type" (fmap Set.fromList (options creature)) (Right Engine.Subtype.everyCreatureType)
     Spec.assertEqWith s "CR 205.3j every planeswalker type" (fmap Set.fromList (options walker)) (Right (Set.fromList (filter Engine.Subtype.isPlaneswalkerType [minBound ..])))
-    Spec.assertBool s (either (const False) (all (Scenario.withinOffer creature)) (options creature)) "every creature type within the offer"
-    Spec.assertBool s (not (any (Scenario.withinOffer creature) [Subtype.Clamfolk, Subtype.Die])) "CR 205.3m no un-set creature type within the offer"
-    Spec.assertBool s (not (any (Scenario.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) Set.empty)) [(TextWord.SubtypeWord Subtype.Elf, TextWord.SubtypeWord Subtype.Clamfolk), (TextWord.SubtypeWord Subtype.Die, TextWord.SubtypeWord Subtype.Elf)])) "CR 612.2 nor a word a creature-type swap may name"
+    Spec.assertBool s (either (const False) (Foldable.all (Scenario.withinOffer creature)) (options creature)) "every creature type within the offer"
+    Spec.assertBool s (not (Foldable.any (Scenario.withinOffer creature) [Subtype.Clamfolk, Subtype.Die])) "CR 205.3m no un-set creature type within the offer"
+    Spec.assertBool s (not (Foldable.any (Scenario.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) Set.empty)) [(TextWord.SubtypeWord Subtype.Elf, TextWord.SubtypeWord Subtype.Clamfolk), (TextWord.SubtypeWord Subtype.Die, TextWord.SubtypeWord Subtype.Elf)])) "CR 612.2 nor a word a creature-type swap may name"
     Spec.assertEqWith s "CR 614.12a only the creature types a card lists" (options listed) (Right [Subtype.Kithkin, Subtype.Treefolk])
     Spec.assertBool s (not (Scenario.withinOffer listed Subtype.Goblin)) "a creature type off the list is outside the offer"
     Spec.assertEqWith s "CR 612.2 a swap's families and forbidden words, beside its source and slot" (fmap (\key -> field key swap) ["source", "slot", "families", "forbidden"]) [Just (PromptOffer.object Protocol.namer o7), Just (R.Text (Text.pack "target")), Just (R.Array [R.Text (Text.pack "BasicLandType"), R.Text (Text.pack "Color")]), Just (Reply.encode (Reply.list Reply.textWord) Protocol.namer [TextWord.ColorWord Color.Black])]
@@ -401,7 +402,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "attack targets" (listed "options" (Prompt.ChooseAttackTarget alice S.alice o7 (AttackTarget.OfPlayer S.bob :| [AttackTarget.OfPlaneswalker o9]))) (Right (Just (PromptOffer.object Protocol.namer o7), [AttackTarget.OfPlayer S.bob, AttackTarget.OfPlaneswalker o9]))
     Spec.assertEqWith s "no source" (listed "players" (Prompt.ChooseActivePlayer alice S.alice (S.bob :| [S.alice]))) (Right (Nothing, [S.bob, S.alice]))
     Spec.assertEqWith s "turn markers" (listed "options" (Prompt.ChooseTurnMarker alice S.alice (2 :| [1]))) (Right (Nothing, [2, 1]))
-    Spec.assertBool s (all (Scenario.withinOffer hand) [o9, o11]) "every option within the offer"
+    Spec.assertBool s (Foldable.all (Scenario.withinOffer hand) [o9, o11]) "every option within the offer"
     -- CR 101.4b: what earlier choosers took.
     let graveyard = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCardInGraveyard alice S.alice o7 (o9 :| []) (Seq.singleton (S.bob, o11)))
     Spec.assertEqWith s "earlier" (field "earlier" graveyard) (Just (R.Array [R.Array [R.Text (Text.pack "1"), PromptOffer.object Protocol.namer o11]]))
@@ -431,7 +432,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "cost components, beside their source" (field "source" (offerOf cost), fmap (traverse (either (const Nothing) Just . Codec.decode (Codec.CostComponent.codec Codec.Keyword.codec) . Codec.Reply.toValue)) (field "order" (offerOf cost) >>= arrayOf)) (Just (PromptOffer.object Protocol.namer o7), Just (Just components))
     Spec.assertEqWith s "damage events" (field "order" (offerOf (Prompt.OrderDamage alice S.alice [hit]))) (Just (R.Array [R.Object [(Text.pack "source", PromptOffer.object Protocol.namer o7), (Text.pack "target", R.Array [R.Text (Text.pack "Player"), R.Text (Text.pack "1")]), (Text.pack "amount", R.Number 2)]]))
     Spec.assertEqWith s "recipients, beside their source" (field "source" (offerOf each), field "order" (offerOf each)) (Just (PromptOffer.object Protocol.namer o7), Just (Reply.encode (Reply.list Reply.recipient) Protocol.namer [Recipient.ToCreature o9, Recipient.ToPlayer S.bob]))
-    Spec.assertBool s (all (Scenario.withinOffer arrivals) [[0, 1], [1, 0]] && not (Scenario.withinOffer arrivals [0, 0])) "each permutation within the offer, and only those"
+    Spec.assertBool s (Foldable.all (Scenario.withinOffer arrivals) [[0, 1], [1, 0]] && not (Scenario.withinOffer arrivals [0, 0])) "each permutation within the offer, and only those"
 
   Spec.it s "a prompt answered by one of a fixed set offers each value as the answer that picks it, beside what it decides about" $ do
     let o7 = ObjectId.MkObjectId 7
@@ -447,7 +448,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "a mutate's sides" (options (Prompt.ChooseMutateSide alice S.alice o7 o9)) (Right [MutateSide.Over, MutateSide.Under])
     Spec.assertEqWith s "a library's ends" (options (Prompt.ChooseLibraryEnd alice S.alice o7 0)) (Right [LibraryPosition.Top, LibraryPosition.Bottom])
     Spec.assertEqWith s "a die reroll, with no source, beside every die of the roll" (fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs (Prompt.Rethrow alice S.alice (ThrowResult.DieCameUp 4 :| [ThrowResult.DieCameUp 2]) 1 Nothing))) ["source", "result", "results", "place", "cost"]) [Nothing, Just (R.Number 2), Just (R.Array [R.Number 4, R.Number 2]), Just (R.Number 1), Nothing]
-    Spec.assertBool s (all (Scenario.withinOffer dredge) [OptionalDecision.Exercises, OptionalDecision.Declines]) "every option within the offer"
+    Spec.assertBool s (Foldable.all (Scenario.withinOffer dredge) [OptionalDecision.Exercises, OptionalDecision.Declines]) "every option within the offer"
 
   Spec.it s "a prompt answered by a set offers each candidate as an element of the answer, within its bounds" $ do
     let o7 = ObjectId.MkObjectId 7
@@ -484,7 +485,7 @@ spec s registry = Spec.describe s "Protocol" $ do
           let offer = PromptOffer.offerOf Protocol.namer gs prompt
           options <- maybe (Left (Text.pack "no options")) Right (field "options" offer >>= arrayOf)
           answers <- traverse (Protocol.decodeAnswer prompt) options
-          if all (Scenario.withinOffer prompt) answers then Right (answers, field "entries" offer) else Left (Text.pack "an option outside the offer")
+          if Foldable.all (Scenario.withinOffer prompt) answers then Right (answers, field "entries" offer) else Left (Text.pack "an option outside the offer")
         entries = Just . R.Array
         came who face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = who, DieResult.result = face, DieResult.reading = RollReading.NaturalResult}
         carried who face = R.Object [(Text.pack "thrower", Reply.encode Reply.player Protocol.namer who), (Text.pack "events", R.Array [Reply.encode (Reply.viaCodec Codec.GameEvent.codec) Protocol.namer (came who face)])]
@@ -548,7 +549,7 @@ spec s registry = Spec.describe s "Protocol" $ do
           )
       )
     Spec.assertEqWith s "beside the results, unclamped, and the amount" (fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs adjust)) ["results", "amount", "cost"]) [Just (R.Array [R.Number 4, R.Number (-1)]), Just (R.Number 2), Nothing]
-    Spec.assertBool s (all (Scenario.withinOffer (Prompt.ChooseAssistAmount alice S.alice o7 3)) [0, 3] && not (Scenario.withinOffer (Prompt.ChooseAssistAmount alice S.alice o7 3) 4)) "the bounds are the offer's"
+    Spec.assertBool s (Foldable.all (Scenario.withinOffer (Prompt.ChooseAssistAmount alice S.alice o7 3)) [0, 3] && not (Scenario.withinOffer (Prompt.ChooseAssistAmount alice S.alice o7 3) 4)) "the bounds are the offer's"
 
   Spec.it s "CR 700.2a a modal spell's legal modes are each named by its Oracle text" $ do
     charm <- S.printingOf s registry "Ebony Charm"
@@ -656,11 +657,11 @@ spec s registry = Spec.describe s "Protocol" $ do
         leaks (at, line) =
           let hidden = hiddenOf S.alice at
               names = Set.difference (Set.unions (fmap (\x -> Projection.namesOf x at) hidden)) (seenBy S.bob at)
-           in any (\name -> List.isInfixOf (Text.unpack (CardName.unwrap name)) line) (Set.toList names)
-                || any (\oid -> List.isInfixOf ("\"$" <> show (ObjectId.unwrap oid) <> "\"") line) hidden
-    Spec.assertBool s (not (null (to S.alice))) "alice asked"
-    Spec.assertBool s (not (null (to S.bob))) "bob asked"
-    Spec.assertBool s (not (any leaks (to S.bob))) "no leak"
+           in Foldable.any (\name -> List.isInfixOf (Text.unpack (CardName.unwrap name)) line) (Set.toList names)
+                || Foldable.any (\oid -> List.isInfixOf ("\"$" <> show (ObjectId.unwrap oid) <> "\"") line) hidden
+    Spec.assertBool s (not (Foldable.null (to S.alice))) "alice asked"
+    Spec.assertBool s (not (Foldable.null (to S.bob))) "bob asked"
+    Spec.assertBool s (not (Foldable.any leaks (to S.bob))) "no leak"
   Spec.it s "a prompt no seat answers is never sent" $ do
     Spec.assertBool s (Maybe.isNothing (Protocol.questionOf S.threePlayerGame (Prompt.Shuffle [ObjectId.MkObjectId 7, ObjectId.MkObjectId 8]))) "shuffle"
     Spec.assertBool s (Maybe.isNothing (Protocol.questionOf S.threePlayerGame (Prompt.RollDie 6))) "die"
@@ -706,7 +707,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     case undone of
       next : later -> do
         Spec.assertEqWith s "the next priority says the cost was not paid" next (Just Undoing.UnpaidCost)
-        Spec.assertBool s (not (null later)) "alice is asked again"
+        Spec.assertBool s (not (Foldable.null later)) "alice is asked again"
         Spec.assertEqWith s "and no later one says anything" (filter Maybe.isJust later) []
       [] -> Spec.assertFailure s "alice never stopped a payment"
 
@@ -1082,10 +1083,10 @@ answeringBySeat reply game gs =
       send line = State.state $ \out ->
         let question = fmap Request.question (requestOf (Text.unpack line))
             alike q = (Question.kind q, Question.seat q)
-            earlier q = length (filter ((== Just (alike q)) . fmap (alike . Request.question) . requestOf) out)
+            earlier q = Foldable.length (filter ((== Just (alike q)) . fmap (alike . Request.question) . requestOf) out)
             answer = question >>= \q -> reply (Text.unpack (Question.kind q)) (Question.seat q) (earlier q)
          in case answer of
-              Just r | length out < 40 -> (Common.render (Codec.Reply.toValue r), out <> [Text.unpack line])
+              Just r | Foldable.length out < 40 -> (Common.render (Codec.Reply.toValue r), out <> [Text.unpack line])
               _ -> error ("no reply for " <> Text.unpack line)
       fallback :: Answerer.Answerer (Asked.Asked GameState.GameState) (State.State [String])
       fallback = Answerer.MkAnswerer (pure . Replay.defaultAnswer . Asked.prompt)
@@ -1137,21 +1138,21 @@ chance = Answerer.MkAnswerer (pure . Replay.defaultAnswer . Asked.prompt)
 -- Answers "nonsense" to the first line it is sent, then as `client` does.
 once :: (Stack.HasCallStack) => Text.Text -> State.State Log Text.Text
 once line = do
-  sent <- State.gets (length . Either.rights)
+  sent <- State.gets (Foldable.length . Either.rights)
   if sent == 1 then pure (Text.pack "nonsense") else client line
 
 -- Discards a card that does not exist the first time it is asked to discard,
 -- then answers as `client` does.
 stray :: (Stack.HasCallStack) => Text.Text -> State.State Log Text.Text
 stray line = do
-  asked <- State.gets (length . filter (Text.isInfixOf (Text.pack "\"kind\":\"ChooseDiscard\"") . Text.pack) . Either.rights)
+  asked <- State.gets (Foldable.length . filter (Text.isInfixOf (Text.pack "\"kind\":\"ChooseDiscard\"") . Text.pack) . Either.rights)
   if asked == 1 && Text.isInfixOf (Text.pack "\"kind\":\"ChooseDiscard\"") line then pure (Text.pack "[\"$9999\"]") else client line
 
 -- Casts the first spell offered and stops paying for it, the first time; then
 -- answers as `client` does.
 stopsOnce :: (Stack.HasCallStack) => Text.Text -> State.State Log Text.Text
 stopsOnce line = do
-  stopped <- State.gets (any (List.isInfixOf "\"kind\":\"ChooseManaSource\"") . Either.rights)
+  stopped <- State.gets (Foldable.any (List.isInfixOf "\"kind\":\"ChooseManaSource\"") . Either.rights)
   case fmap Request.question (requestOf (Text.unpack line)) of
     Just question
       | Question.kind question == Text.pack "ChooseManaSource" -> pure (Text.pack "null")
@@ -1164,7 +1165,7 @@ stopsOnce line = do
 
 -- Each of `printings` onto alice's battlefield.
 addPermanents :: [Printing.Printing] -> GameState.GameState -> ([ObjectId.ObjectId], GameState.GameState)
-addPermanents printings gs = foldr (\printing (oids, g) -> let (oid, g') = S.addPermanent printing S.alice g in (oid : oids, g')) ([], gs) printings
+addPermanents printings gs = Foldable.foldr (\printing (oids, g) -> let (oid, g') = S.addPermanent printing S.alice g in (oid : oids, g')) ([], gs) printings
 
 -- Alice casts `card` on `board` and withdraws it at the first prompt offering
 -- a withdrawal, which is a `kind`: it is back in her hand, the stack is empty
@@ -1195,7 +1196,7 @@ assertWithdrawn s kind card lands board = do
 -- offers should the cast go on regardless; then answers as `client` does.
 withdrawsOnce :: (Stack.HasCallStack) => Text.Text -> ObjectId.ObjectId -> Text.Text -> State.State Log Text.Text
 withdrawsOnce kind card line = do
-  offers <- State.gets (length . filter (maybe False (\request -> Question.kind (Request.question request) == kind && Maybe.isJust (Question.withdraw (Request.question request)))) . fmap requestOf . Either.rights)
+  offers <- State.gets (Foldable.length . filter (maybe False (\request -> Question.kind (Request.question request) == kind && Maybe.isJust (Question.withdraw (Request.question request)))) . fmap requestOf . Either.rights)
   let withdrawn = offers > 0
   case fmap (\request -> (request, Request.question request)) (requestOf (Text.unpack line)) of
     Just (request, question)
@@ -1300,7 +1301,7 @@ seenBy pid gs =
         owner <- [S.alice, S.bob]
         zone <- [Zone.Battlefield, Zone.Graveyard, Zone.Exile, Zone.Stack]
         pure (Game.zoneMembers zone owner gs)
-   in Set.unions (fmap (\x -> Projection.namesOf x gs) (Game.zoneMembers Zone.Hand pid gs <> concat public))
+   in Set.unions (fmap (\x -> Projection.namesOf x gs) (Game.zoneMembers Zone.Hand pid gs <> Foldable.concat public))
 
 redGreen :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
 redGreen s registry = do

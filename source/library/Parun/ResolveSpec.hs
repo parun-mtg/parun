@@ -214,7 +214,7 @@ targetSpec s registry = Spec.describe s "Target" $ do
               (Effect.GainControl (GainControl.MkGainControl Duration.Indefinite (ObjectRef.InSlot slot) Nothing (PlayerRef.Relative PlayerRelation.You)))
     Spec.assertEqWith s "no control effect is stored for a departed controller" (StoredEffects.continuousEffects (GameState.stored after)) []
     Spec.assertEqWith s "and the Myr's controller is unchanged" (Projection.controllerOf myr after) (Just S.carol)
-    Spec.assertEqWith s "the same call for a player still in the game DOES store one -- the guard is what did it" (length (StoredEffects.continuousEffects (GameState.stored control))) 1
+    Spec.assertEqWith s "the same call for a player still in the game DOES store one -- the guard is what did it" (Foldable.length (StoredEffects.continuousEffects (GameState.stored control))) 1
     Spec.assertEqWith s "and takes control" (Projection.controllerOf myr control) (Just S.bob)
   Spec.it s "CR 608.2b a creature that left its zone is no longer legal" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -424,7 +424,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     lightningBolt <- S.printingOf s registry "Lightning Bolt"
     let (_, cast, _) = S.boltAtBobsPiker piker mountain lightningBolt
         after = snd (Engine.runGamePure S.identityAnswer cast Stack.resolveTop)
-    Spec.assertEqWith s "one card" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+    Spec.assertEqWith s "one card" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
   Spec.it s "the resolved damage flows through the event funnel" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     mountain <- S.printingOf s registry "Mountain"
@@ -446,7 +446,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     lightningBolt <- S.printingOf s registry "Lightning Bolt"
     let (_, cast, _) = S.boltAtBobsPiker piker mountain lightningBolt
         after = snd (Engine.runGamePure S.identityAnswer cast Stack.resolveTop)
-    Spec.assertEqWith s "one card in the graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+    Spec.assertEqWith s "one card in the graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
   Spec.it s "CR 612 slotsOf finds a ChangeText slot" $ do
     let slot = SlotName.MkSlotName (Text.pack "target")
     Spec.assertEqWith s "slotsOf" (Resolve.slotsOf (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (Set.singleton (TextWord.SubtypeWord Subtype.Wall)) slot Duration.Indefinite))) (Map.singleton slot SlotArity.One)
@@ -600,7 +600,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
                   }
             }
         resolved = snd (Engine.runGamePure findFirst g4 Stack.resolveTop)
-    Spec.assertEqWith s "one permanent on the battlefield" (length (Game.zoneMembers Zone.Battlefield S.alice resolved)) 1
+    Spec.assertEqWith s "one permanent on the battlefield" (Foldable.length (Game.zoneMembers Zone.Battlefield S.alice resolved)) 1
     Spec.assertEqWith s "it is tapped" (S.tappedCount S.alice resolved) 1
     Spec.assertEqWith s "library empty" (Game.zoneMembers Zone.Library S.alice resolved) []
   Spec.it s "CR 701.23b Search may fail to find" $ do
@@ -669,7 +669,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
             }
         resolved = snd (Engine.runGamePure findFirst g4 Stack.resolveTop)
     Spec.assertEqWith s "the basic land is offered and fetched to the battlefield" (S.countOnBattlefieldByName (CardName.MkCardName $ Text.pack "Mountain") S.alice resolved) 1
-    Spec.assertBool s (elem (Just (S.printingName piker)) (libraryNames S.alice resolved)) "the nonland is not offered -- it remains in the library"
+    Spec.assertBool s (Foldable.elem (Just (S.printingName piker)) (libraryNames S.alice resolved)) "the nonland is not offered -- it remains in the library"
   -- #222: CR 701.23a's filter defines what the search may find. An
   -- interpreter that names a card the filter excluded must find nothing --
   -- "fails to find" is already a legal outcome, so rejecting needs no new
@@ -710,7 +710,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
             }
         resolved = snd (Engine.runGamePure (findForbidden pikerId) g4 Stack.resolveTop)
     Spec.assertEqWith s "the Piker was NOT fetched to the battlefield" (S.countOnBattlefieldByName (CardName.MkCardName $ Text.pack "Goblin Piker") S.alice resolved) 0
-    Spec.assertBool s (elem (Just (S.printingName piker)) (libraryNames S.alice resolved)) "it is still in the library"
+    Spec.assertBool s (Foldable.elem (Just (S.printingName piker)) (libraryNames S.alice resolved)) "it is still in the library"
     Spec.assertEqWith s "and nothing else was fetched either" (S.countOnBattlefieldByName (CardName.MkCardName $ Text.pack "Mountain") S.alice resolved) 0
   -- CR 608.2d, the half that says an option has to be a real one: "the player
   -- can't choose an option that's illegal or impossible". The SAME Tweeze off a
@@ -727,7 +727,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     (gs, tweezeId) <- emptyHandedTweezeBoard s registry
     let ((_, after), asked) = Replay.record (tweezeAnswer OptionalDecision.Exercises tweezeId) gs (S.cast S.alice tweezeId >> Stack.resolveTop)
     Spec.assertEqWith s "CR 608.2d nothing was discarded and so nothing was drawn: alice's hand is empty" (namesIn Zone.Hand S.alice after) []
-    Spec.assertEqWith s "and her library still holds all three Pikers" (length (Game.zoneMembers Zone.Library S.alice after)) 3
+    Spec.assertEqWith s "and her library still holds all three Pikers" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 3
     Spec.assertEqWith s "CR 603.5's \"may\" was never put" (optionalsAnswered asked) []
     Spec.assertEqWith s "the control: the mandatory first clause still happened, so bob took the 3 damage" (S.lifeOf S.bob after) (Just 17)
   -- CR 603.12: an object loop clears its name as it begins and leaves its
@@ -766,7 +766,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   Spec.it s "CR 118.12 Gristle Glutton with an empty hand draws nothing" $ do
     after <- gluttonRun s registry False
     Spec.assertEqWith s "CR 118.12 nothing was discarded, so alice's hand is still empty" (namesIn Zone.Hand S.alice after) []
-    Spec.assertEqWith s "and her library still holds all three Pikers" (length (Game.zoneMembers Zone.Library S.alice after)) 3
+    Spec.assertEqWith s "and her library still holds all three Pikers" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 3
   Spec.it s "CR 118.12 Gristle Glutton with a card in hand discards it and draws" $ do
     after <- gluttonRun s registry True
     Spec.assertEqWith s "CR 118.12 the Hill Giant was discarded and a Piker drawn" (namesIn Zone.Hand S.alice after, namesIn Zone.Graveyard S.alice after) ([Just (CardName.MkCardName (Text.pack "Goblin Piker"))], [Just (CardName.MkCardName (Text.pack "Hill Giant"))])
@@ -781,7 +781,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   -- so an offer made to her would show as a third draw.
   Spec.it s "CR 118.12a Development makes a token only for the offer no opponent took" $ do
     (gs, spellId) <- developmentBoard s registry
-    let takes pid cIdx = pid == S.alice || elem (pid, cIdx) [(S.carol, ClauseIndex.MkClauseIndex 0), (S.bob, ClauseIndex.MkClauseIndex 2)]
+    let takes pid cIdx = pid == S.alice || Foldable.elem (pid, cIdx) [(S.carol, ClauseIndex.MkClauseIndex 0), (S.bob, ClauseIndex.MkClauseIndex 2)]
         answer :: Prompt.Prompt r -> r
         answer p = case p of
           Prompt.ChooseOptional _ pid _ _ cIdx _ -> if takes pid cIdx then OptionalDecision.Exercises else OptionalDecision.Declines
@@ -804,7 +804,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     (gs, fodder) <- anuridBoard s registry False
     let (asked, after) = enteredAndResolved (anuridAnswer fodder) gs
     Spec.assertEqWith s "CR 608.2d nothing was sacrificed and so nothing was drawn: alice's hand is empty" (namesIn Zone.Hand S.alice after) []
-    Spec.assertEqWith s "and her library still holds all three Pikers" (length (Game.zoneMembers Zone.Library S.alice after)) 3
+    Spec.assertEqWith s "and her library still holds all three Pikers" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 3
     Spec.assertEqWith s "nothing reached her graveyard either" (namesIn Zone.Graveyard S.alice after) []
     Spec.assertEqWith s "CR 603.5's \"may\" was never put" (optionalsAnswered asked) []
   -- The control, the same board plus the two lands: the option is a real one, so
@@ -814,7 +814,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     let (asked, after) = enteredAndResolved (anuridAnswer fodder) gs
         nameOf = Just . CardName.MkCardName . Text.pack
     Spec.assertEqWith s "CR 608.2c the rider ran: the drawn Piker is in alice's hand" (namesIn Zone.Hand S.alice after) [nameOf "Goblin Piker"]
-    Spec.assertEqWith s "and her library is one card shorter" (length (Game.zoneMembers Zone.Library S.alice after)) 2
+    Spec.assertEqWith s "and her library is one card shorter" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 2
     Spec.assertEqWith s "the land she was asked for, and only it, is in her graveyard" (namesIn Zone.Graveyard S.alice after) [nameOf "Mountain"]
     Spec.assertEqWith s "the Forest she was offered instead is still on the battlefield" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Forest")) S.alice after) 1
     Spec.assertEqWith s "CR 603.5's \"may\" was asked once" (optionalsAnswered asked) [OptionalDecision.Exercises]
@@ -833,7 +833,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     gs <- spiderBoard s registry 1
     let (asked, after) = enteredAndResolved spiderAnswer gs
     Spec.assertEqWith s "CR 701.17b the card was not milled: alice's graveyard is empty" (namesIn Zone.Graveyard S.alice after) []
-    Spec.assertEqWith s "and her library still holds it" (length (Game.zoneMembers Zone.Library S.alice after)) 1
+    Spec.assertEqWith s "and her library still holds it" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 1
     Spec.assertEqWith s "CR 603.5's \"may\" was never put" (optionalsAnswered asked) []
   -- The control, the same board with a library deep enough to pay for it.
   Spec.it s "CR 701.17b Mineshaft Spider's mill is offered over a three-card library" $ do
@@ -841,7 +841,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     let (asked, after) = enteredAndResolved spiderAnswer gs
         nameOf = Just . CardName.MkCardName . Text.pack
     Spec.assertEqWith s "CR 701.17a both cards were milled" (namesIn Zone.Graveyard S.alice after) [nameOf "Goblin Piker", nameOf "Goblin Piker"]
-    Spec.assertEqWith s "and the third is still in her library" (length (Game.zoneMembers Zone.Library S.alice after)) 1
+    Spec.assertEqWith s "and the third is still in her library" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 1
     Spec.assertEqWith s "CR 603.5's \"may\" was asked once" (optionalsAnswered asked) [OptionalDecision.Exercises]
   -- CR 608.2d with a COUNT: Thrilling Discovery -- "You gain 2 life. Then you
   -- may discard two cards. If you do, draw three cards." -- cast by alice holding
@@ -855,7 +855,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     (gs, spellId, _) <- discoveryBoard s registry 1
     let ((_, after), asked) = Replay.record (discoveryAnswer []) gs (S.cast S.alice spellId >> Stack.resolveTop)
     Spec.assertEqWith s "CR 608.2d nothing was discarded and so nothing was drawn: alice holds her one card" (namesIn Zone.Hand S.alice after) [Just (CardName.MkCardName (Text.pack "Bird Maiden"))]
-    Spec.assertEqWith s "and her library still holds all four Pikers" (length (Game.zoneMembers Zone.Library S.alice after)) 4
+    Spec.assertEqWith s "and her library still holds all four Pikers" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 4
     Spec.assertEqWith s "CR 603.5's \"may\" was never put" (optionalsAnswered asked) []
     Spec.assertEqWith s "the control: the mandatory first clause still happened" (S.lifeOf S.alice after) (Just 22)
   -- CR 608.2d: "choose a creature" over a board holding none is an action
@@ -901,9 +901,9 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     (gs, spellId, held) <- discoveryBoard s registry 3
     let pinned = take 2 held
         ((_, after), asked) = Replay.record (discoveryAnswer pinned) gs (S.cast S.alice spellId >> Stack.resolveTop)
-    Spec.assertEqWith s "CR 608.2c the rider ran: alice holds the card she kept and three Pikers" (length (Game.zoneMembers Zone.Hand S.alice after)) 4
-    Spec.assertEqWith s "and her library is three cards shorter" (length (Game.zoneMembers Zone.Library S.alice after)) 1
-    Spec.assertEqWith s "CR 701.9a the pinned pair and the spell are in her graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 3
+    Spec.assertEqWith s "CR 608.2c the rider ran: alice holds the card she kept and three Pikers" (Foldable.length (Game.zoneMembers Zone.Hand S.alice after)) 4
+    Spec.assertEqWith s "and her library is three cards shorter" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 1
+    Spec.assertEqWith s "CR 701.9a the pinned pair and the spell are in her graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 3
     Spec.assertEqWith s "CR 603.5's \"may\" was asked once" (optionalsAnswered asked) [OptionalDecision.Exercises]
   -- The same judgement for a sacrifice, in CR 608.2d's other offer, the
   -- either-or: Giant Opportunity -- "You may sacrifice two Foods. If you do,
@@ -943,7 +943,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
         (_, entered) = S.entersWithTrigger toll S.alice stocked
         resolveEverything gs =
           let settled = S.runPure S.identityAnswer gs Engine.settleForPriority
-           in if null (TurnRegisters.stack (GameState.turn settled))
+           in if Foldable.null (TurnRegisters.stack (GameState.turn settled))
                 then settled
                 else resolveEverything (S.runPure S.identityAnswer settled Stack.resolveTop)
         after = resolveEverything entered
@@ -1058,7 +1058,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     let after = valeyardCombat board
     Spec.assertEqWith s "CR 701.55c carol's second facing ran: alice has a token from each of bob's one facing and carol's second" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Dalek Token")) S.alice after) 2
     Spec.assertEqWith s "CR 701.55a and carol's first facing, a different choice, ran too: one Construct is gone" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Bonded Construct")) S.carol after) 1
-    Spec.assertEqWith s "The Valeyard reads only its controller's opponents, so bob faced the choice once and keeps all three creatures" (length (Game.zoneMembers Zone.Battlefield S.bob after)) 3
+    Spec.assertEqWith s "The Valeyard reads only its controller's opponents, so bob faced the choice once and keeps all three creatures" (Foldable.length (Game.zoneMembers Zone.Battlefield S.bob after)) 3
   -- The same board and answers without The Valeyard: carol faces the choice
   -- once, her queue's first answer, so no token of hers is made.
   Spec.it s "CR 701.55a without The Valeyard carol faces the choice once" $ do
@@ -1091,13 +1091,13 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     let g0 = Setup.emptyGame S.bothPlayers
         (_, g1) = S.addHandCard mountain S.alice g0
         (_, g2) = S.addHandCard swamp S.alice g1
-        g3 = List.foldl' (\g _ -> snd (S.addLibraryCard mountain S.alice g)) g2 (replicate 5 ())
+        g3 = Foldable.foldl' (\g _ -> snd (S.addLibraryCard mountain S.alice g)) g2 (replicate 5 ())
         after =
           S.runPure S.identityAnswer g3 $
             Resolve.applyEffect S.noSource S.noSource S.alice Map.empty Map.empty Effect.ExileHandThenDraw
     Spec.assertEqWith s "the hand is refilled to the size it had" (S.handSize S.alice after) 2
-    Spec.assertEqWith s "both old cards went to exile" (length (Game.zoneMembers Zone.Exile S.alice after)) 2
-    Spec.assertEqWith s "and the library is two shorter" (length (Game.zoneMembers Zone.Library S.alice after)) 3
+    Spec.assertEqWith s "both old cards went to exile" (Foldable.length (Game.zoneMembers Zone.Exile S.alice after)) 2
+    Spec.assertEqWith s "and the library is two shorter" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 3
   Spec.it s "CR 724.1a: a second player-controlling effect overwrites the first (last created wins)" $ do
     mindslaver <- S.printingOf s registry "Mindslaver"
     let base = Setup.emptyGame S.bothPlayers
@@ -1171,7 +1171,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
             }
         after = snd (Engine.runGamePure S.identityAnswer g6 Stack.resolveTop)
     Spec.assertEqWith s "the game restarted with bob as the starting player (CR 728.1a)" (TurnRegisters.activePlayer (GameState.turn after)) S.bob
-    Spec.assertEqWith s "alice's 8 cards all survived the restart, still hers (CR 728.2)" (length (filter (\o -> Object.owner o == S.alice) (Map.elems (GameState.objects after)))) 8
+    Spec.assertEqWith s "alice's 8 cards all survived the restart, still hers (CR 728.2)" (Foldable.length (filter (\o -> Object.owner o == S.alice) (Map.elems (GameState.objects after)))) 8
     Spec.assertEqWith s "the resolving ability object ceased to exist (not a card)" (Game.lookupObject abilId after) Nothing
   Spec.it s "CR 730.1b: PlaySubgame binds the winner, a later LoseLife reads it (mid-resolution binding visible)" $ do
     lightningBolt <- S.printingOf s registry "Lightning Bolt"
@@ -1217,7 +1217,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     -- perspectives, neither welded into a constructor.
     piker <- S.printingOf s registry "Goblin Piker"
     let gs0 = Setup.emptyGame S.bothPlayers
-        fill pid n g0 = List.foldl' (\g _ -> snd (S.addHandCard piker pid g)) g0 [1 .. (n :: Int)]
+        fill pid n g0 = Foldable.foldl' (\g _ -> snd (S.addHandCard piker pid g)) g0 [1 .. (n :: Int)]
         gs = fill S.alice 5 (fill S.bob 2 gs0)
         yourHand =
           Count.Type.MkCount
@@ -1257,7 +1257,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
         stored = store (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal 3) (Quantity.Literal 3)))
     Spec.assertEqWith s "no effect is stored for an unevaluable quantity" (StoredEffects.continuousEffects (GameState.stored refused)) []
     Spec.assertEqWith s "and the Piker is its printed 2/1" (Projection.powerOf pikerId refused, Projection.toughnessOf pikerId refused) (Just 2, Just 1)
-    Spec.assertEqWith s "the same call with two Literals DOES store one -- the refusal is what did it" (length (StoredEffects.continuousEffects (GameState.stored stored))) 1
+    Spec.assertEqWith s "the same call with two Literals DOES store one -- the refusal is what did it" (Foldable.length (StoredEffects.continuousEffects (GameState.stored stored))) 1
     Spec.assertEqWith s "and pumps the Piker to 5/4" (Projection.powerOf pikerId stored, Projection.toughnessOf pikerId stored) (Just 5, Just 4)
   -- Onward ({2}{R} Instant, the first half of Onward // Victory: "Target
   -- creature gets +X/+0 until end of turn, where X is its power."), Oracle text
@@ -1279,7 +1279,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
 -- pool of owned cards). replicate n () avoids a list comprehension (rules/no-list-comprehensions.yml).
 addMany :: Printing.Printing -> Int -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 addMany mountain n pid gs =
-  List.foldl' (\g _ -> snd (S.addPermanent mountain pid g)) gs (replicate n ())
+  Foldable.foldl' (\g _ -> snd (S.addPermanent mountain pid g)) gs (replicate n ())
 
 -- Build a Mindslaver-shaped ControlPlayerNext ability owned by `controller`,
 -- targeting `target`, put it on the stack, and resolve it. Returns the resulting
@@ -1427,7 +1427,7 @@ gluttonRun s registry holding = do
   piker <- S.printingOf s registry "Goblin Piker"
   giant <- S.printingOf s registry "Hill Giant"
   let (gluttonId, g0) = S.addPermanent glutton S.alice (Setup.emptyGame S.bothPlayers)
-      stocked = List.foldl' (\gs _ -> snd (S.addLibraryCard piker S.alice gs)) g0 [1 :: Int .. 3]
+      stocked = Foldable.foldl' (\gs _ -> snd (S.addLibraryCard piker S.alice gs)) g0 [1 :: Int .. 3]
       board =
         Game.overTurn
           ( \registers ->
@@ -1451,7 +1451,7 @@ emptyHandedTweezeBoard s registry = do
   tweeze <- S.printingOf s registry "Tweeze"
   piker <- S.printingOf s registry "Goblin Piker"
   let (base, tweezeId) = S.handOne tweeze (S.landsInPlay mountain 3)
-      stocked = List.foldl' (\gs _ -> snd (S.addLibraryCard piker S.alice gs)) base [1 :: Int .. 3]
+      stocked = Foldable.foldl' (\gs _ -> snd (S.addLibraryCard piker S.alice gs)) base [1 :: Int .. 3]
   pure (stocked, tweezeId)
 
 -- Three seats; an Island and four Mountains pay Development's {3}{U}{R}. Four
@@ -1464,7 +1464,7 @@ developmentBoard s registry = do
   card <- S.printingOf s registry "Research"
   piker <- S.printingOf s registry "Goblin Piker"
   let lands = S.landsFor island S.alice 1 (S.landsFor mountain S.alice 4 S.threePlayerGame)
-      stocked = List.foldl' (\gs _ -> snd (S.addLibraryCard piker S.alice gs)) lands [1 :: Int .. 4]
+      stocked = Foldable.foldl' (\gs _ -> snd (S.addLibraryCard piker S.alice gs)) lands [1 :: Int .. 4]
   pure (S.handOne card stocked)
 
 -- Tweeze's three answers in one: the damage aimed at bob by FILTERING the offer
@@ -1537,7 +1537,7 @@ emperorBoard s registry = do
   emperor <- S.printingOf s registry "The Dalek Emperor"
   piker <- S.printingOf s registry "Goblin Piker"
   construct <- S.printingOf s registry "Bonded Construct"
-  let placed pr pid n base = List.foldl' (\acc _ -> snd (S.addPermanent pr pid acc)) base [1 .. n :: Int]
+  let placed pr pid n base = Foldable.foldl' (\acc _ -> snd (S.addPermanent pr pid acc)) base [1 .. n :: Int]
       (emperorId, withEmperor) = S.addPermanent emperor S.alice S.threePlayerGame
   pure (placed construct S.carol 2 (placed piker S.bob 2 withEmperor), emperorId)
 
@@ -1597,7 +1597,7 @@ valeyardAnswer queues p = case p of
     asked <- State.gets (Map.findWithDefault 0 pid)
     State.modify' (Map.insertWith (+) pid 1)
     let wanted = Maybe.fromMaybe (NonEmpty.head live) (Maybe.listToMaybe (drop asked (Map.findWithDefault [] pid queues)))
-    pure (Just (if elem wanted live then wanted else NonEmpty.head live))
+    pure (Just (if Foldable.elem wanted live then wanted else NonEmpty.head live))
   Prompt.ChooseSacrifices _ _ _ offered _ _ -> pure (Set.fromList (take 1 offered))
   _ -> pure (S.identityAnswer p)
 
@@ -1610,7 +1610,7 @@ emperorAnswer picks p = case p of
   Prompt.ChooseClause _ pid _ _ live _ _ -> do
     State.modify' ((pid, NonEmpty.toList live) :)
     let wanted = Map.findWithDefault (NonEmpty.head live) pid picks
-    pure (Just (if elem wanted live then wanted else NonEmpty.head live))
+    pure (Just (if Foldable.elem wanted live then wanted else NonEmpty.head live))
   Prompt.ChooseSacrifices _ _ _ offered _ _ -> pure (Set.fromList (take 1 offered))
   _ -> pure (S.identityAnswer p)
 
@@ -1639,7 +1639,7 @@ anuridBoard s registry withLands = do
   forest <- S.printingOf s registry "Forest"
   mountain <- S.printingOf s registry "Mountain"
   piker <- S.printingOf s registry "Goblin Piker"
-  let stocked = List.foldl' (\gs _ -> snd (S.addLibraryCard piker S.alice gs)) (Setup.emptyGame S.bothPlayers) [1 :: Int .. 3]
+  let stocked = Foldable.foldl' (\gs _ -> snd (S.addLibraryCard piker S.alice gs)) (Setup.emptyGame S.bothPlayers) [1 :: Int .. 3]
       (fodder, landed) =
         if withLands
           then
@@ -1666,7 +1666,7 @@ spiderBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Regist
 spiderBoard s registry depth = do
   spider <- S.printingOf s registry "Mineshaft Spider"
   piker <- S.printingOf s registry "Goblin Piker"
-  let stocked = List.foldl' (\gs _ -> snd (S.addLibraryCard piker S.alice gs)) (Setup.emptyGame S.bothPlayers) [1 .. depth]
+  let stocked = Foldable.foldl' (\gs _ -> snd (S.addLibraryCard piker S.alice gs)) (Setup.emptyGame S.bothPlayers) [1 .. depth]
   pure (snd (S.entersWithTrigger spider S.alice stocked))
 
 -- CR 603.5's "may" always taken, for the reason anuridAnswer gives.
@@ -1688,8 +1688,8 @@ discoveryBoard s registry held = do
   piker <- S.printingOf s registry "Goblin Piker"
   others <- traverse (S.printingOf s registry) (take held ["Bird Maiden", "Chaos Charm", "Lightning Bolt"])
   let (base, spellId) = S.handOne discovery (S.landsFor plains S.alice 1 (S.landsInPlay mountain 1))
-      (ids, withHand) = List.foldl' (\(acc, gs) printing -> let (oid, gs') = S.addHandCard printing S.alice gs in (acc <> [oid], gs')) ([], base) others
-      stocked = List.foldl' (\gs _ -> snd (S.addLibraryCard piker S.alice gs)) withHand [1 :: Int .. 4]
+      (ids, withHand) = Foldable.foldl' (\(acc, gs) printing -> let (oid, gs') = S.addHandCard printing S.alice gs in (acc <> [oid], gs')) ([], base) others
+      stocked = Foldable.foldl' (\gs _ -> snd (S.addLibraryCard piker S.alice gs)) withHand [1 :: Int .. 4]
   pure (stocked, spellId, ids)
 
 -- CR 603.5's "may" always taken, so an offer the engine should have withheld
@@ -1697,7 +1697,7 @@ discoveryBoard s registry held = do
 discoveryAnswer :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 discoveryAnswer pinned p = case p of
   Prompt.ChooseOptional {} -> OptionalDecision.Exercises
-  Prompt.ChooseDiscard _ _ ids n _ -> List.genericTake n (filter (\x -> elem x pinned) ids <> filter (\x -> notElem x pinned) ids)
+  Prompt.ChooseDiscard _ _ ids n _ -> List.genericTake n (filter (\x -> Foldable.elem x pinned) ids <> filter (\x -> Foldable.notElem x pinned) ids)
   _ -> S.identityAnswer p
 
 -- The board the two Giant Opportunity cases share, differing in exactly one
@@ -1709,7 +1709,7 @@ opportunityBoard s registry eggs = do
   opportunity <- S.printingOf s registry "Giant Opportunity"
   egg <- S.printingOf s registry "Golden Egg"
   let (base, spellId) = S.handOne opportunity (S.landsInPlay forest 3)
-      (ids, placed) = List.foldl' (\(acc, gs) _ -> let (oid, gs') = S.addPermanent egg S.alice gs in (acc <> [oid], gs')) ([], base) [1 .. eggs]
+      (ids, placed) = Foldable.foldl' (\(acc, gs) _ -> let (oid, gs') = S.addPermanent egg S.alice gs in (acc <> [oid], gs')) ([], base) [1 .. eggs]
   pure (placed, spellId, ids)
 
 -- CR 608.2d's announcement always takes the sacrifice when it is offered, so a
@@ -1717,8 +1717,8 @@ opportunityBoard s registry eggs = do
 -- pick is pinned by id.
 opportunityAnswer :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 opportunityAnswer pinned p = case p of
-  Prompt.ChooseClause _ _ _ _ live _ _ -> Just (if elem (ClauseIndex.MkClauseIndex 0) live then ClauseIndex.MkClauseIndex 0 else NonEmpty.head live)
-  Prompt.ChooseSacrifices _ _ _ offered n _ -> Set.fromList (List.genericTake n (filter (\x -> elem x pinned) offered <> filter (\x -> notElem x pinned) offered))
+  Prompt.ChooseClause _ _ _ _ live _ _ -> Just (if Foldable.elem (ClauseIndex.MkClauseIndex 0) live then ClauseIndex.MkClauseIndex 0 else NonEmpty.head live)
+  Prompt.ChooseSacrifices _ _ _ offered n _ -> Set.fromList (List.genericTake n (filter (\x -> Foldable.elem x pinned) offered <> filter (\x -> Foldable.notElem x pinned) offered))
   _ -> S.identityAnswer p
 
 -- The CR 608.2d announcements a transcript holds.
@@ -2025,8 +2025,8 @@ wormsSpec s registry =
           Spec.assertEqWith s "CR 701.21a bob sacrificed two of his three Forests, and nobody else lost a land" (lands after) (3, 1, 3)
           Spec.assertEqWith s "CR 608.2d the branch he did not announce did not happen: no seat took the 5 damage" (lives after) (Just 20, Just 20, Just 20)
           Spec.assertEqWith s "CR 608.2c \"if a player does either\": the enchantment is gone" (wormsStands after) 0
-          Spec.assertEqWith s "CR 701.8a and it is in its owner's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-          Spec.assertEqWith s "CR 603.2 the upkeep trigger really was on the stack" (length (TurnRegisters.stack (GameState.turn onStack))) 1
+          Spec.assertEqWith s "CR 701.8a and it is in its owner's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+          Spec.assertEqWith s "CR 603.2 the upkeep trigger really was on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn onStack))) 1
           Spec.assertEqWith s "and the board it resolved against had every seat level, with three lands each" (lives onStack, lands onStack) ((Just 20, Just 20, Just 20), (3, 3, 3))
         Spec.it s "CR 608.2d the seat that announced the damage takes it instead, and the enchantment is destroyed" $ do
           (_, onStack) <- boardOf 3
@@ -2039,7 +2039,7 @@ wormsSpec s registry =
           let after = S.runPure (announcing (Map.fromList [(S.bob, sacrificeBranch), (S.carol, damageBranch)])) onStack Stack.resolveTop
           Spec.assertEqWith s "CR 701.21a bob paid with two Forests and carol paid nothing" (lands after) (3, 1, 3)
           Spec.assertEqWith s "CR 120.1 carol took the 5 damage and bob, who sacrificed instead, did not" (lives after) (Just 20, Just 20, Just 15)
-          Spec.assertEqWith s "CR 608.2c the one destruction the sentence prints happened: alice's graveyard holds the enchantment alone" (wormsStands after, length (Game.zoneMembers Zone.Graveyard S.alice after)) (0, 1)
+          Spec.assertEqWith s "CR 608.2c the one destruction the sentence prints happened: alice's graveyard holds the enchantment alone" (wormsStands after, Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) (0, 1)
         -- A pair differing only in what alice announces; bob copies it.
         Spec.it s "CR 101.4b a later seat knows the branch the seat before it announced" $ do
           (_, onStack) <- boardOf 3
@@ -2072,7 +2072,7 @@ wormsSpec s registry =
           let preferringSacrifice :: Prompt.Prompt r -> r
               preferringSacrifice p = case p of
                 Prompt.ChooseClause (Decider.MkDecider d) player _ _ live _ _
-                  | d == player && player == S.carol -> Just (if elem sacrificeBranch live then sacrificeBranch else damageBranch)
+                  | d == player && player == S.carol -> Just (if Foldable.elem sacrificeBranch live then sacrificeBranch else damageBranch)
                 _ -> announcing Map.empty p
               after = S.runPure preferringSacrifice onStack Stack.resolveTop
           Spec.assertEqWith s "CR 608.2d carol took the damage, kept her one Mountain, and the enchantment is gone" (lives after, lands after, wormsStands after) ((Just 20, Just 20, Just 15), (3, 3, 1), 0)
@@ -2154,7 +2154,7 @@ perforatingSpec s registry =
                     }
                 )
         pure (bearsId, giantId, snd (Engine.runGamePure S.identityAnswer begun Engine.settleForPriority))
-      sacrifices cost = any (\c -> case c of CostComponent.Sacrifice {} -> True; _ -> False) (Cost.Type.components cost)
+      sacrifices cost = Foldable.any (\c -> case c of CostComponent.Sacrifice {} -> True; _ -> False) (Cost.Type.components cost)
       -- bob picks the sacrifice exactly when `bobSacrifices`; carol logs what
       -- her ChooseCost told her and picks the option it says bob paid with.
       copying :: Bool -> Prompt.Prompt r -> State.State [[(PlayerId.PlayerId, PayerAnswer.PayerAnswer)]] r
@@ -2166,7 +2166,7 @@ perforatingSpec s registry =
                 | otherwise = case lookup S.bob (Foldable.toList earlier) of
                     Just (PayerAnswer.Paid cost _) -> sacrifices cost
                     _ -> False
-          pure (Maybe.fromMaybe (S.identityAnswer p) (List.find ((== wanted) . sacrifices . CandidateCost.cost) candidates))
+          pure (Maybe.fromMaybe (S.identityAnswer p) (Foldable.find ((== wanted) . sacrifices . CandidateCost.cost) candidates))
         Prompt.ChooseToPay (Decider.MkDecider d) player _ _ _ _ | d == player -> pure PaymentDecision.Pays
         _ -> pure (S.identityAnswer p)
       resolveWith bobSacrifices onStack = State.runState (Engine.runGame (copying bobSacrifices) onStack Stack.resolveTop) []
@@ -2186,7 +2186,7 @@ perforatingSpec s registry =
           Spec.assertEqWith s "nobody lost life" (lives sacrificed, lives discarded) ([Just 20, Just 20], [Just 20, Just 20])
           Spec.assertEqWith s "CR 101.4b carol was told bob sacrificed, naming the Bears" (toldOf toldSacrifice) [[(S.bob, Just (True, Set.singleton bearsId))]]
           Spec.assertEqWith s "CR 101.4a carol was told bob discarded, naming no card" (toldOf toldDiscard) [[(S.bob, Just (False, Set.empty))]]
-          Spec.assertEqWith s "setup: the trigger is on the stack and bob's Bears with it" (length (TurnRegisters.stack (GameState.turn onStack)), S.onBattlefield bearsId onStack) (1, True)
+          Spec.assertEqWith s "setup: the trigger is on the stack and bob's Bears with it" (Foldable.length (TurnRegisters.stack (GameState.turn onStack)), S.onBattlefield bearsId onStack) (1, True)
 
 -- Truce {2}{W} Instant: "Each player may draw up to two cards. For each card
 -- less than two a player draws this way, that player gains 2 life." A CR 608.2f
@@ -2203,7 +2203,7 @@ truceSpec s registry =
         giant <- S.printingOf s registry "Hill Giant"
         let lands = S.landsFor plains S.alice 3 S.threePlayerGame
             (withTruce, truceId) = S.handOne truce lands
-            stock pid n gs = List.foldl' (\g _ -> snd (S.addLibraryCard giant pid g)) gs [1 .. n :: Int]
+            stock pid n gs = Foldable.foldl' (\g _ -> snd (S.addLibraryCard giant pid g)) gs [1 .. n :: Int]
             stocked = stock S.carol carolLibrary (stock S.bob 3 (stock S.alice 3 withTruce))
         pure
           ( truceId,

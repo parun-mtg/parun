@@ -103,7 +103,7 @@ lingeringHandover oid lastController gs =
         (n, sa) <- zip [0 ..] (Projection.staticAbilitiesOf oid gs)
         duration <- Maybe.maybeToList (StaticAbility.lingers sa)
         pure (n, duration)
-   in if null lingering
+   in if Foldable.null lingering
         then []
         else do
           (n, ts, modification, frozen) <- Projection.frozenStaticParts oid gs
@@ -146,7 +146,7 @@ permissionRiders src gs played =
           Affected.PlayedThisWay duration -> pure (n, duration)
           _ -> []
       controller = Projection.controllerOf src gs
-   in if null riders
+   in if Foldable.null riders
         then []
         else do
           (n, ts, modification, _) <- Projection.frozenStaticParts src gs

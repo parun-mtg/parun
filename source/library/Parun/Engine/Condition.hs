@@ -33,6 +33,7 @@
 --     against and it passes Projection.fullView.
 module Parun.Engine.Condition where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
@@ -74,19 +75,19 @@ holds viewOf context gs oid condition =
         -- Each disjunct collapses its own unanswerable quantities to False, so an
         -- empty list is False and a disjunct reading a slot nothing filled cannot
         -- poison the ones beside it.
-        Condition.Type.Any conditions -> any (holds viewOf context gs oid) conditions
+        Condition.Type.Any conditions -> Foldable.any (holds viewOf context gs oid) conditions
         -- Each conjunct collapses its own unanswerable quantities to False, so a
         -- conjunct nothing could evaluate makes the whole conjunction False rather
         -- than leaving it undetermined -- the same conservative reading the header
         -- gives one comparison. An empty list is True, the fold's unit.
-        Condition.Type.All conditions -> all (holds viewOf context gs oid) conditions
+        Condition.Type.All conditions -> Foldable.all (holds viewOf context gs oid) conditions
         -- CR 500.1's window by containment, and CR 109.5's "your" as the
         -- context's perspective: the reader's two conjuncts
         -- (Parun.Engine.ActivationRestriction's DuringPhase arm). With no
         -- perspective only a scope naming no player can hold.
         Condition.Type.During (DuringPhase.MkDuringPhase window scope) ->
           maybe
-            (Turn.perspectiveFree scope && any (Turn.inWindow window . snd) (Turn.runningTurns gs))
+            (Turn.perspectiveFree scope && Foldable.any (Turn.inWindow window . snd) (Turn.runningTurns gs))
             (Turn.duringRunningTurn (Count.scopePlayers viewOf context gs) gs (Just window) scope)
             (Filter.perspective context)
         -- An unanswerable quantity is False, as for one comparison.
@@ -96,7 +97,7 @@ holds viewOf context gs oid condition =
 -- numbers are small; zero is even (Parun.Types.Parity).
 isNumber :: NumberClass.NumberClass -> Integer -> Bool
 isNumber kind n = case kind of
-  NumberClass.Prime -> n >= 2 && all (\d -> mod n d /= 0) (takeWhile (\d -> d * d <= n) [2 ..])
+  NumberClass.Prime -> n >= 2 && Foldable.all (\d -> mod n d /= 0) (takeWhile (\d -> d * d <= n) [2 ..])
   NumberClass.OfParity Parity.Even -> even n
   NumberClass.OfParity Parity.Odd -> odd n
 

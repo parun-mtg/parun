@@ -8,8 +8,8 @@ module Parun.Engine.Projection.Rewrite where
 
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
-import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -111,7 +111,7 @@ rewriteModification pairs =
   let swap inFamily = subtypeAfterIn inFamily pairs
    in -- No pairs, no rebuild: Parun.Engine.Projection's staticParts asks this of
       -- every static ability on every projection.
-      if null pairs
+      if Foldable.null pairs
         then id
         else
           Identity.runIdentity
@@ -312,7 +312,7 @@ rewriteEffect pairs effect = case effect of
 -- A swap never crosses families, so a colour pair and a subtype pair never meet.
 composeWordChanges :: [(TextWord.TextWord, TextWord.TextWord)] -> [(TextWord.TextWord, TextWord.TextWord)]
 composeWordChanges pairs =
-  let image s = List.foldl' (\x (from, to) -> if x == from then to else x) s pairs
+  let image s = Foldable.foldl' (\x (from, to) -> if x == from then to else x) s pairs
    in Map.toList (Map.filterWithKey (/=) (Map.fromSet image (Set.fromList (fmap fst pairs))))
 
 -- CR 612.2 over a mana type a card WRITES as a word -- "white mana", "spent as
@@ -339,7 +339,7 @@ rewriteAsThough :: [(TextWord.TextWord, TextWord.TextWord)] -> Set.Set ManaType.
 rewriteAsThough pairs asThough =
   -- CR 609.4b's "mana of any color" (Celestial Dawn) names no colour word,
   -- and a set holding all five can only have been written that way.
-  if all (\c -> Set.member (ManaType.Colored c) asThough) [minBound ..]
+  if Foldable.all (\c -> Set.member (ManaType.Colored c) asThough) [minBound ..]
     then asThough
     else Set.map (rewriteWrittenManaType pairs) asThough
 
@@ -363,8 +363,8 @@ rewriteDamagePattern pairs =
 -- constructor -- a ChangeText's forbidden-word set, an amass's creature type.
 swapTextWordIn :: Set.Set WordFamily.WordFamily -> [(TextWord.TextWord, TextWord.TextWord)] -> TextWord.TextWord -> TextWord.TextWord
 swapTextWordIn families pairs word =
-  let step s (from, to) = if s == from && any (\x -> TextWord.Engine.inFamily x from) families then to else s
-   in List.foldl' step word pairs
+  let step s (from, to) = if s == from && Foldable.any (\x -> TextWord.Engine.inFamily x from) families then to else s
+   in Foldable.foldl' step word pairs
 
 -- An amass's subtype word (CR 612.2a); empower Jace prints none.
 rewriteAmassKind :: [(TextWord.TextWord, TextWord.TextWord)] -> AmassKind.AmassKind -> AmassKind.AmassKind
@@ -430,7 +430,7 @@ rewriteFace pairs face =
                   }
               Nothing -> f
          in Identity.runIdentity (Children.faceChildren (faceRewrites [(from, to)]) renamed)
-   in List.foldl' apply1 face pairs
+   in Foldable.foldl' apply1 face pairs
 
 -- CR 612.1 over a face's children. Left as written, as before this walk was
 -- shared: its printed power and toughness, its rule-affecting rows, its costs
@@ -710,7 +710,7 @@ copyRewrites pairs =
       Children.copyPlayer = pure,
       -- CR 611.2e's effects, ModifyTarget's modification rewrite.
       Children.copyModification = Identity.Identity . rewriteModification pairs,
-      Children.copyTypeLine = \typeLine -> Identity.Identity (List.foldl' (\line pair -> maybe line (\(_, _, swapped) -> swapped) (swapSubtype pair line)) typeLine pairs),
+      Children.copyTypeLine = \typeLine -> Identity.Identity (Foldable.foldl' (\line pair -> maybe line (\(_, _, swapped) -> swapped) (swapSubtype pair line)) typeLine pairs),
       Children.copyPower = pure,
       Children.copyToughness = pure,
       Children.copyListedKeyword = pure
@@ -949,7 +949,7 @@ swapSubtype pair typeLine =
   let subtypes = TypeLine.subtypes typeLine
    in case pair of
         (TextWord.SubtypeWord old, TextWord.SubtypeWord new)
-          | elem old subtypes -> Just (old, new, typeLine {TypeLine.subtypes = ListUtils.nubOrd (fmap (\s -> if s == old then new else s) subtypes)})
+          | Foldable.elem old subtypes -> Just (old, new, typeLine {TypeLine.subtypes = ListUtils.nubOrd (fmap (\s -> if s == old then new else s) subtypes)})
         _ -> Nothing
 
 -- CR 612.1 through CR 208.2a's characteristic-defining power and toughness. Both

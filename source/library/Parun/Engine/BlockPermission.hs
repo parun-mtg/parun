@@ -12,6 +12,7 @@
 module Parun.Engine.BlockPermission where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
@@ -76,7 +77,7 @@ additionalBlocks candidates gs =
             (contextOf source)
             gs
             source
-            (if null changes then condition else Projection.rewriteCondition changes condition)
+            (if Foldable.null changes then condition else Projection.rewriteCondition changes condition)
       -- CR 509.1a's number, which the card may COUNT rather than print (Kemba's
       -- Legion). Nothing stays "any number of creatures" untouched; a quantity is
       -- evaluated against the SOURCE, which is the "this creature" a counted
@@ -101,7 +102,7 @@ additionalBlocks candidates gs =
               (contextOf source)
               gs
               source
-            $ if null changes then quantity else Projection.rewriteQuantity changes quantity
+            $ if Foldable.null changes then quantity else Projection.rewriteQuantity changes quantity
       fromPermanent source = case RuleAbilities.blockPermissions (Projection.ruleAbilitiesOf source gs) of
         -- Every permanent in almost every game.
         [] -> []
@@ -109,7 +110,7 @@ additionalBlocks candidates gs =
           -- The same two ability losses CombatRestriction.inForce asks about:
           -- CR 305.7's basic-land subtype set, and CR 604.2 against a CR
           -- 613.1f layer-6 removal.
-          if (null setEffs || Projection.liveAfterLayers setEffs source gs) && not (removed source)
+          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs) && not (removed source)
             then
               -- CR 612.1's word swap over the source's own text, computed here
               -- rather than hoisted for CombatRestriction.inForce's reason: the
@@ -125,7 +126,7 @@ additionalBlocks candidates gs =
         let extra = amount source changes permission
             affected = BlockPermission.affected permission
         creature <- candidates
-        Monad.guard (named source (if null changes then affected else Projection.rewriteAffected changes affected) creature)
+        Monad.guard (named source (if Foldable.null changes then affected else Projection.rewriteAffected changes affected) creature)
         pure (creature, extra)
       -- CR 613.1f: what a stored grant gave the permanent, whose gates
       -- Projection.grantedRuleAbilities has asked already, with no CR 612.1
@@ -143,6 +144,6 @@ additionalBlocks candidates gs =
         | otherwise = []
    in Map.fromListWith
         (\a b -> (+) <$> a <*> b)
-        ( concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
-            <> concatMap fromCommandZone (Set.toList (GameState.command gs))
+        ( Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
+            <> Foldable.concatMap fromCommandZone (Set.toList (GameState.command gs))
         )

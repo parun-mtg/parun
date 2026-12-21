@@ -339,7 +339,7 @@ activatorOfGiven grants oid gs = case Game.lookupObject oid gs of
 mayActivateGiven :: [Projection.ControlGrant] -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 mayActivateGiven grants pid srcId ability gs = case activatorOfGiven grants srcId gs of
   Nothing -> False
-  Just usual -> Players.activatorPermits (\x -> Projection.controllerOf x gs) (ActivatedAbility.activator ability) usual srcId pid gs && elem pid (Game.stillPlaying gs)
+  Just usual -> Players.activatorPermits (\x -> Projection.controllerOf x gs) (ActivatedAbility.activator ability) usual srcId pid gs && Foldable.elem pid (Game.stillPlaying gs)
 
 -- The objects whose activated abilities `pid` may be offered, which is the
 -- candidate half of CR 602.2 as mayActivateGiven above is the permission half:
@@ -383,10 +383,10 @@ activationSourcesGiven grants pcs pid gs =
   let own = Projection.controlsGiven grants pid gs
       mine = Set.fromList own
       openToThem oid ability = ActivatedAbility.activator ability /= Activator.Related PlayerRelation.You && mayActivateGiven grants pid oid ability gs
-      others = filter (\oid -> not (Set.member oid mine) && any (openToThem oid) (abilitiesForGiven pcs Map.empty oid gs)) (Set.toList (GameState.battlefield gs))
+      others = filter (\oid -> not (Set.member oid mine) && Foldable.any (openToThem oid) (abilitiesForGiven pcs Map.empty oid gs)) (Set.toList (GameState.battlefield gs))
       -- CR 113.6b: a spell on the live stack whose own ability `pid` may
       -- activate, whoever controls it (Lightning Storm's "any player").
-      spells = filter (\oid -> any (\ability -> mayActivateGiven grants pid oid ability gs) (abilitiesForGiven pcs Map.empty oid gs)) (TurnRegisters.stack (GameState.turn gs))
+      spells = filter (\oid -> Foldable.any (\ability -> mayActivateGiven grants pid oid ability gs) (abilitiesForGiven pcs Map.empty oid gs)) (TurnRegisters.stack (GameState.turn gs))
    in own <> others <> Game.activationZoneMembers pid gs <> spells
 
 -- CR 606.3 (CR 306.5d says the same for planeswalkers): a loyalty ability may be
@@ -433,19 +433,19 @@ loyaltyOk pid srcId ability gs =
   not (Loyalty.isLoyaltyCost (ActivatedAbility.cost ability))
     || let grants = PlayerEffect.loyaltyGrants pid srcId gs
            additional =
-             length
+             Foldable.length
                ( do
                    LoyaltyClause.OncePerTurn <- grants
                    pure ()
                )
            times =
-             maximum
+             Foldable.maximum
                ( 1 : do
                    LoyaltyClause.TimesEachTurn n <- grants
                    pure n
                )
            grace = Natural.toIntSaturating times - 1 + additional
-        in (Turn.sorcerySpeedWindow pid gs || elem LoyaltyClause.Window grants)
+        in (Turn.sorcerySpeedWindow pid gs || Foldable.elem LoyaltyClause.Window grants)
              && (not (loyaltyActivatedThisTurn srcId gs) || graceUsed pid srcId gs < grace)
 
 -- CR 602.5: ActivationRestriction.riderOk over the grants reaching this
@@ -463,7 +463,7 @@ loyaltyActivatedThisTurn srcId gs =
   let loyaltyOf event = case event of
         GameEvent.AbilityActivated a -> AbilityFacts.loyalty (AbilityWasActivated.facts a) == LoyaltyKind.LoyaltyAbility && AbilityWasActivated.source a == srcId
         _ -> False
-   in any (loyaltyOf . LoggedEvent.event) (Turn.eventsThisTurn gs)
+   in Foldable.any (loyaltyOf . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
 -- How many of `pid`'s loyalty activations of `srcId` this turn went past CR
 -- 606.3's one, so spent a grant: all of theirs, less the turn's first
@@ -472,8 +472,8 @@ loyaltyActivatedThisTurn srcId gs =
 graceUsed :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Int
 graceUsed pid srcId gs =
   let activators =
-        fmap PastActivation.activator (filter (\past -> (ObjectSnapshot.object (PastActivation.source past) == srcId) && any (Loyalty.isLoyaltyCost . ActivatedAbility.cost) (PastActivation.ability past)) (Foldable.toList (Turn.activationsThisTurn gs)))
-      theirs = length (filter (== pid) activators)
+        fmap PastActivation.activator (filter (\past -> (ObjectSnapshot.object (PastActivation.source past) == srcId) && Foldable.any (Loyalty.isLoyaltyCost . ActivatedAbility.cost) (PastActivation.ability past)) (Foldable.toList (Turn.activationsThisTurn gs)))
+      theirs = Foldable.length (filter (== pid) activators)
    in case activators of
         first : _ | first == pid -> theirs - 1
         _ -> theirs
@@ -599,7 +599,7 @@ aimingSomewhere effects costWith aimable facts pid srcId gs payable =
   -- addition is totalled in here only for an ability whose own cost carries a
   -- loyalty symbol.
   let gather aimedAt = PlayerEffect.activationCostAdjustmentsGiven effects pid aimedAt facts srcId gs
-      candidates = Set.unions (concatMap (Map.elems . snd) aimable)
+      candidates = Set.unions (Foldable.concatMap (Map.elems . snd) aimable)
       blind = gather Set.empty
       -- The added components are the blind gather's under every aiming:
       -- Parun.Codec.CostModifier refuses a target criterion on an addition to an
@@ -610,10 +610,10 @@ aimingSomewhere effects costWith aimable facts pid srcId gs payable =
       -- no spell sentence applying to an activation.
       key = Cost.aimingKey [] pid srcId gs (costWith blind) . Recipient.ToObject
    in if slotReading || increasesReadTargets
-        then any (\(ranges, sets) -> any (\aiming -> payable (Binding.withAnnouncedTargets (fmap (Set.map Recipient.ToObject) aiming)) (gather (Set.unions (Map.elems aiming)))) (Target.aimingsBy id key ranges sets)) aimable
+        then Foldable.any (\(ranges, sets) -> Foldable.any (\aiming -> payable (Binding.withAnnouncedTargets (fmap (Set.map Recipient.ToObject) aiming)) (gather (Set.unions (Map.elems aiming)))) (Target.aimingsBy id key ranges sets)) aimable
         else
           payable Map.empty blind
-            || (gather candidates /= blind && any (payable Map.empty . gather . Set.singleton) (Set.toList candidates))
+            || (gather candidates /= blind && Foldable.any (payable Map.empty . gather . Set.singleton) (Set.toList candidates))
 
 -- The objects a chosen or offered target set names. CR 601.2c lets a player be a
 -- target too, and Recipient.objectOf drops those: a reduction's criterion is
@@ -682,7 +682,7 @@ leastX pid srcId ability gs =
         | otherwise = traverse (fmap Set.singleton . Set.toList) (Target.legalSets StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) True Map.empty srcId (Map.restrictKeys slots reading) gs)
    in case Maybe.catMaybes (Cost.definedX <$> players <*> cards <*> aimed <*> pure pid <*> pure srcId <*> pure ability <*> pure gs) of
         [] -> Cost.variableFloor (ActivatedAbility.cost ability)
-        xs -> minimum xs
+        xs -> Foldable.minimum xs
 
 -- CR 601.2b via 602.2b: the greatest X this player could actually pay for, which
 -- is what Prompt.ChooseX carries. The climb itself is Cost.greatestPayableX,
@@ -709,7 +709,7 @@ affordableX mCeiling aimable facts spendable pid srcId gs cost =
 -- Does a component's criterion compare against X (CostAmount.Engine.criterionReadsOfX),
 -- or its total other than as a floor (Cost.costTotalReadsX)?
 criterionReadsX :: Cost.Type.Cost Keyword.Type.Keyword -> Bool
-criterionReadsX cost = not (all (null . CostAmount.Engine.criterionReadsOfX) (Cost.Type.components cost)) || Cost.costTotalReadsX cost
+criterionReadsX cost = not (Foldable.all (Foldable.null . CostAmount.Engine.criterionReadsOfX) (Cost.Type.components cost)) || Cost.costTotalReadsX cost
 
 -- CR 601.2b via 602.2b: the values of X a gate asks an activation cost at, in
 -- ascending order. The least X alone, unless a component's criterion compares
@@ -722,8 +722,8 @@ criterionReadsX cost = not (all (null . CostAmount.Engine.criterionReadsOfX) (Co
 -- Cast.gateXs extends it with a spell's own climb.
 gateXs :: Maybe Natural.Type.Natural -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
 gateXs mCeiling floorX pid srcId gs cost =
-  let compared = fmap (Filter.measureOf . Measures.measure) (concatMap CostAmount.Engine.criterionReadsOfX (Cost.Type.components cost))
-      totals = filter (\x -> (x > floorX) && all (x <=) mCeiling) (Cost.totallingXs pid srcId gs cost)
+  let compared = fmap (Filter.measureOf . Measures.measure) (Foldable.concatMap CostAmount.Engine.criterionReadsOfX (Cost.Type.components cost))
+      totals = filter (\x -> (x > floorX) && Foldable.all (x <=) mCeiling) (Cost.totallingXs pid srcId gs cost)
    in floorX : Set.toAscList (Set.fromList (breakpointXs [0, 1] mCeiling floorX gs compared <> totals))
 
 -- The values of X, past the floor and up to CR 101.1's ceiling, lying at one of
@@ -743,7 +743,7 @@ breakpointXs offsets mCeiling floorX gs compared =
         offset <- offsets
         Just n <- [Integer.toNatural (v + offset)]
         Monad.guard (n > floorX)
-        Monad.guard (all (n <=) mCeiling)
+        Monad.guard (Foldable.all (n <=) mCeiling)
         pure n
 
 -- Does a target slot read CR 601.2b's X, through its computed bound
@@ -752,8 +752,8 @@ breakpointXs offsets mCeiling floorX gs compared =
 -- Knight of Windgrace's "power X or less")?
 boundReadsX :: Modal.Type.Modal card ability -> Bool
 boundReadsX =
-  let readsX slot = maybe False (Set.member Binding.variableX . QuantitySlot.allSlots) (TargetSlot.amount slot) || not (null (xReads slot))
-   in any (any readsX . Mode.targetSlots) . Modal.Type.modes
+  let readsX slot = maybe False (Set.member Binding.variableX . QuantitySlot.allSlots) (TargetSlot.amount slot) || not (Foldable.null (xReads slot))
+   in Foldable.any (Foldable.any readsX . Mode.targetSlots) . Modal.Type.modes
 
 -- The numbers a target slot's filter compares against X itself
 -- (Filter.comparedReads of Operand.AmountInSlot X).
@@ -769,8 +769,8 @@ xReads = foldMap (Filter.comparedReads (Operand.AmountInSlot Binding.variableX))
 boundXs :: Maybe Natural.Type.Natural -> Natural.Type.Natural -> Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Natural.Type.Natural] -> [Natural.Type.Natural]
 boundXs mCeiling floorX modal gs costXs
   | boundReadsX modal =
-      let slots = concatMap (Map.elems . Mode.targetSlots) (Modal.Type.modes modal)
-          compared = concatMap (\slot -> foldMap (Filter.comparedReads Operand.EnclosingAmount) (TargetSlot.filter slot) <> xReads slot) slots
+      let slots = Foldable.concatMap (Map.elems . Mode.targetSlots) (Modal.Type.modes modal)
+          compared = Foldable.concatMap (\slot -> foldMap (Filter.comparedReads Operand.EnclosingAmount) (TargetSlot.filter slot) <> xReads slot) slots
        in Set.toAscList (Set.fromList (costXs <> breakpointXs [-1, 0, 1] mCeiling floorX gs compared))
   | otherwise = costXs
 
@@ -787,7 +787,7 @@ boundXs mCeiling floorX modal gs costXs
 -- once per card it could name (Cost.withManaCostsOf).
 costsFor :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 costsFor effects pid srcId ability gs =
-  let printed = concatMap (Cost.withManaCostsOf pid srcId gs) (Cost.withChoices (ActivatedAbility.costChoices ability) (ActivatedAbility.cost ability))
+  let printed = Foldable.concatMap (Cost.withManaCostsOf pid srcId gs) (Cost.withChoices (ActivatedAbility.costChoices ability) (ActivatedAbility.cost ability))
       alternatives = fmap (\alternative -> alternative {Cost.Type.components = Cost.Type.components alternative <> ruleComponents ability}) (PlayerEffect.alternativeActivationCosts effects pid srcId (ActivatedAbility.keyword ability) gs)
    in ListUtils.nubOrd (printed <> alternatives)
 
@@ -897,7 +897,7 @@ activatableGiven pools sources pid srcId ability gs =
         -- their sources are the permanents the player controls
         -- (Mana.manaSourcesGiven), always in range by CR 801.2b.
         && Projection.objectInRangeGiven grants pid srcId gs
-        && elem ability (abilitiesForGiven pcs offBoard srcId gs)
+        && Foldable.elem ability (abilitiesForGiven pcs offBoard srcId gs)
         && not (ManaAbility.isManaAbility ability)
         -- CR 702.61a's other limb -- "players can't ... activate abilities that
         -- aren't mana abilities" -- and it sits AFTER the mana conjunct on purpose:
@@ -938,4 +938,4 @@ activatableGiven pools sources pid srcId ability gs =
         && selectable fillable
         -- CR 107.3c: an X its text defines off no card is undefined.
         && not (Cost.undefinedX pid srcId ability gs)
-        && any (\cost -> any (legalAt cost) (xsFor cost)) (costsFor rows pid srcId ability gs)
+        && Foldable.any (\cost -> Foldable.any (legalAt cost) (xsFor cost)) (costsFor rows pid srcId ability gs)

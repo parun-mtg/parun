@@ -7,12 +7,13 @@ module Parun.Engine.Event.Propose where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Coin as Coin
 import qualified Parun.Engine.Decide as Decide
@@ -111,7 +112,7 @@ proposeUntap oid = do
 -- which a counter trigger whose holder admits players reads (All Will Be One).
 putPlayerCounters :: [(CounterCause.CounterCause, PlayerId.PlayerId, PlayerCounterKind.PlayerCounterKind, Natural.Type.Natural)] -> Game.Type.Game [Natural.Type.Natural]
 putPlayerCounters placements = do
-  settled <- Monad.forM placements $ \(cause, pid, kind, n) -> do
+  settled <- Traversable.for placements $ \(cause, pid, kind, n) -> do
     -- CR 101.2 with CR 122.1: a player an effect in force says can't get counters
     -- gets none (Solemnity, Melira, Sylvok Outcast). putCountersWithin's gate on
     -- the player axis, ahead of CR 616.1's loop for CR 614.17c's reason.
@@ -119,9 +120,9 @@ putPlayerCounters placements = do
     resolved <- if prohibited then pure Nothing else resolvePlayerCounters cause pid kind n
     -- Past the gate, a prohibition in force now is one this placement's own
     -- replacement installed.
-    ownBar <- State.gets (\gs -> any (\(target, settledKind, _) -> PlayerEffect.prohibitsCounters target settledKind gs) resolved)
+    ownBar <- State.gets (\gs -> Foldable.any (\(target, settledKind, _) -> PlayerEffect.prohibitsCounters target settledKind gs) resolved)
     pure (cause, resolved, ownBar)
-  Monad.forM settled $ \(cause, resolved, ownBar) -> case resolved of
+  Traversable.for settled $ \(cause, resolved, ownBar) -> case resolved of
     Nothing -> pure 0
     Just (target, settledKind, settledCount)
       | settledCount == 0 -> pure 0
@@ -144,7 +145,7 @@ putPlayerCounters placements = do
                 let bump p = p {Player.counters = Map.insertWith (+) settledKind settledCount (Player.counters p)}
                     before = maybe 0 (Map.findWithDefault 0 settledKind . Player.counters) (Map.lookup target (GameState.players gs))
                     placed = PlayerCountersPlaced.MkPlayerCountersPlaced (CounterCause.putter cause) target settledKind before (before + settledCount)
-                 in Record.recordEvent (GameEvent.PlayerCountersPut placed) gs {GameState.players = List.foldl' (flip (Map.adjust bump)) (GameState.players gs) (Game.counterSharers settledKind target gs)}
+                 in Record.recordEvent (GameEvent.PlayerCountersPut placed) gs {GameState.players = Foldable.foldl' (flip (Map.adjust bump)) (GameState.players gs) (Game.counterSharers settledKind target gs)}
               pure settledCount
 
 -- CR 122.1: resolveCounters for a player recipient, and read the same way -- the

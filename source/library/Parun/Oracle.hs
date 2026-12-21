@@ -101,8 +101,8 @@ renderFace face = fmap (Text.intercalate (Text.pack "\n")) (traverse Maybe.listT
 -- for is read: every ability of any other card is listed unrendered.
 abilities :: Card.Card -> [[Text.Text]]
 abilities card = case renderable card of
-  Just faces -> concatMap faceAbilities faces
-  Nothing -> concatMap (fmap (const []) . faceAbilities) (Card.faces card)
+  Just faces -> Foldable.concatMap faceAbilities faces
+  Nothing -> Foldable.concatMap (fmap (const []) . faceAbilities) (Card.faces card)
 
 -- | The card's faces, when it is a card this renders: one normal face, or a
 -- preparation card's (CR 723), each face's text its own. A card of any other
@@ -125,7 +125,7 @@ says card name text =
         face <- NonEmpty.toList faces
         Monad.guard (Face.name face == name)
         pure face
-   in Maybe.isJust (render card) && any (any null . leftovers name text . faceAbilities) named
+   in Maybe.isJust (render card) && Foldable.any (Foldable.any Foldable.null . leftovers name text . faceAbilities) named
 
 -- | The text's pieces left over once each ability has taken the pieces of one
 -- of its wordings, one list per way they can. The face keeps no printed
@@ -135,7 +135,7 @@ says card name text =
 leftovers :: CardName.CardName -> Text.Text -> [[Text.Text]] -> [[Text.Text]]
 leftovers name text =
   let taken pieces = Maybe.mapMaybe (without pieces . Normalise.normalise name)
-   in Monad.foldM taken (Normalise.normalise name (Normalise.withoutFlavorWords text))
+   in Foldable.foldlM taken (Normalise.normalise name (Normalise.withoutFlavorWords text))
 
 -- | The first sorted list less the second, or 'Nothing' when the second is
 -- not a sub-multiset of the first.
@@ -201,7 +201,7 @@ described face =
       host = do
         word <- Maybe.maybeToList attached
         slot' <-
-          Face.enchant face <> (Monad.guard (null (Face.enchant face)) *> [TargetSlot.required Pool.Creatures Nothing])
+          Face.enchant face <> (Monad.guard (Foldable.null (Face.enchant face)) *> [TargetSlot.required Pool.Creatures Nothing])
         -- Free: a later reference leaves out what the enchant ability asks of
         -- the creature's controller (Aquitect's Defenses).
         (one, _) <- Target.described context slot' <> Target.described context slot' {TargetSlot.filter = Nothing}
@@ -228,7 +228,7 @@ described face =
         stated <- Effect.modal context {Target.breaks = [Text.pack " ", Text.pack "\n"]} (Face.spell face)
         heading <- Text.empty : Trigger.effectWord stated
         pure (heading <> stated)
-      bestowed = any (\k -> case k of Keyword.Type.Bestow _ -> True; _ -> False) (Map.keys (Face.keywords face))
+      bestowed = Foldable.any (\k -> case k of Keyword.Type.Bestow _ -> True; _ -> False) (Map.keys (Face.keywords face))
       attached = Continuous.attachedWord subtypes bestowed
       (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities face) (Face.combatRestrictions face)
       each k word = fmap (\x -> MkDescribed k (show x) (word x))
@@ -242,17 +242,17 @@ described face =
         pure t
       domainWalks = do
         basic <- ["plains", "island", "swamp", "mountain", "forest"]
-        s <- take 1 (filter (not . null . domainWalk basic) statics)
+        s <- take 1 (filter (not . Foldable.null . domainWalk basic) statics)
         pure (basic, s)
-      domain = Monad.guard (length domainWalks == 5) *> fmap snd domainWalks
+      domain = Monad.guard (Foldable.length domainWalks == 5) *> fmap snd domainWalks
       domainSentence = Text.pack "Domain \8212 For each basic land type among lands you control, " <> Target.self context <> Text.pack " has landwalk of that type."
    in grouped Keyword (Face.keywords face) (Keyword.abilities self (Face.keywords face))
         <> each Enchant (Continuous.enchant context) (Face.enchant face)
         <> each DefiningPowerToughness (Continuous.defining context (Face.power face) (Face.toughness face)) (Maybe.maybeToList (Face.characteristicPT face))
         <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
-        <> grouped Static (filter (\y -> notElem y statics) (Face.staticAbilities face), filter (\y -> notElem y combat) (Face.combatRestrictions face)) joint
-        <> each Static (Continuous.static context attached (Face.enchant face)) (filter (\y -> notElem y domain) statics)
-        <> grouped Static domain (Monad.guard (not (null domain)) *> [[domainSentence]])
+        <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities face), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions face)) joint
+        <> each Static (Continuous.static context attached (Face.enchant face)) (filter (\y -> Foldable.notElem y domain) statics)
+        <> grouped Static domain (Monad.guard (not (Foldable.null domain)) *> [[domainSentence]])
         <> each Static selfCost (Face.costReductions face)
         <> each Replacement (Replacement.replacement context) (Face.replacementEffects face)
         <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
@@ -290,7 +290,7 @@ selfCost reduction = case reduction of
 -- them. An 'Unread' ability is left out: its node is the whole face.
 blockers :: [Described] -> Map.Map String (Int, Int)
 blockers pool =
-  let (unworded, worded) = List.partition (null . wordings) (filter ((/= Unread) . kind) pool)
+  let (unworded, worded) = List.partition (Foldable.null . wordings) (filter ((/= Unread) . kind) pool)
       seen = foldMap (constructors . node) worded
       held = fmap (\a -> Set.difference (constructors (node a)) seen) unworded
    in Map.fromListWith
@@ -375,7 +375,7 @@ grantedText context a =
         -- Only the grants whose words are checked against a card are spelled
         -- out: a creature's damage, and the cost of unattaching the granter.
         GrantedAbility.Triggered t | isDamage (TriggeredAbility.condition t) -> filter (Text.isPrefixOf (Text.pack "Whenever this creature deals damage,")) (triggered this True [] t)
-        GrantedAbility.Activated ab | any isUnattach (Cost.Type.components (ActivatedAbility.cost ab)) -> activated context this ab
+        GrantedAbility.Activated ab | Foldable.any isUnattach (Cost.Type.components (ActivatedAbility.cost ab)) -> activated context this ab
         _ -> []
 
 -- | A triggered ability: "[When/Whenever/At] [trigger event], [effect]" (CR
@@ -450,7 +450,7 @@ trailingWord effect =
           pure c
    in case conditions of
         [] -> [Text.empty]
-        _ -> concatMap Trigger.abilityWord conditions
+        _ -> Foldable.concatMap Trigger.abilityWord conditions
 
 -- | An activated ability: "[Cost]: [Effect.]" (CR 602.1a), and after it the
 -- restrictions on activating it (CR 602.5), "Activate only as a sorcery." An
@@ -462,7 +462,7 @@ trailingWord effect =
 activated :: Target.Context -> Target.Context -> ActivatedAbility.ActivatedAbility Card.Card Continuous.Ability -> [Text.Text]
 activated context effects a
   | not (keywordChosen (ActivatedAbility.modal a)),
-    null (ActivatedAbility.maximumX a),
+    Foldable.null (ActivatedAbility.maximumX a),
     Maybe.isNothing (ActivatedAbility.definedX a),
     ActivatedAbility.activator a == Activator.Related PlayerRelation.You,
     Maybe.isNothing (ActivatedAbility.condition a),
@@ -475,13 +475,13 @@ activated context effects a
       -- Death Dealer). A cost of nothing else prints no {0} before it.
       choices <- traverse (fmap (Prose.capitalise . fst) . Cost.paymentChoice (Target.self context) (Target.keyword context) . CostChoice.unwrap) (ActivatedAbility.costChoices a)
       let shared = do
-            Monad.guard (null choices || not (null components) || maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost a)))
+            Monad.guard (Foldable.null choices || not (Foldable.null components) || maybe False (not . Foldable.null . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost a)))
             [printed]
           -- CR 602.2b: a choice between costs of mana alone beside a shared cost
           -- of components alone says the shared cost with each option, "{3}, {T}
           -- or {U}, {T}" (Crystal Shard).
-          manaOnly c = null (Cost.Type.components c) && maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana c)
-          sharedOnly = not (null components) && maybe True (null . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost a))
+          manaOnly c = Foldable.null (Cost.Type.components c) && maybe False (not . Foldable.null . ManaCost.unwrap) (Cost.Type.mana c)
+          sharedOnly = not (Foldable.null components) && maybe True (Foldable.null . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost a))
       alternatives <- case ActivatedAbility.costChoices a of
         [choice]
           | sharedOnly,
@@ -492,7 +492,7 @@ activated context effects a
               [Text.intercalate (Text.pack " or ") (fmap (<> Text.pack ", " <> printed) parts)]
         _ -> [Text.intercalate (Text.pack ", ") (shared <> choices)]
       let cost = alternatives
-      after <- if any Cost.namesSelf components then [effects {Target.self = Text.pack "it"}, effects] else [effects]
+      after <- if Foldable.any Cost.namesSelf components then [effects {Target.self = Text.pack "it"}, effects] else [effects]
       effect <- Effect.modal after (ActivatedAbility.modal a)
       rider <- case ActivatedAbility.restrictions a of
         [] -> [Text.empty]
@@ -508,7 +508,7 @@ activated context effects a
       -- exiling its card from a graveyard (Rot-Curse Rakshasa).
       word <-
         (if cohort then [Text.pack "Cohort \8212 ", Text.empty] else [Text.empty])
-          <> (Monad.guard (elem (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.Exile)) components && elem ActivationRestriction.SorcerySpeed (ActivatedAbility.restrictions a)) *> [Text.pack "Renew \8212 "])
+          <> (Monad.guard (Foldable.elem (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.Exile)) components && Foldable.elem ActivationRestriction.SorcerySpeed (ActivatedAbility.restrictions a)) *> [Text.pack "Renew \8212 "])
       [word <> cost <> Text.pack ": " <> effect <> rider]
   | otherwise = []
 
@@ -522,7 +522,7 @@ keywordChosen m =
         Just (Filter.HasKeyword _) -> True
         _ -> False
       modes = Foldable.toList (Modal.modes m)
-   in length modes > 1 && all (any readsKeyword . Map.elems . Mode.targetSlots) modes
+   in Foldable.length modes > 1 && Foldable.all (Foldable.any readsKeyword . Map.elems . Mode.targetSlots) modes
 
 -- | The clauses of "Activate only ...", joined by "and only", except that a
 -- time before attackers are declared follows the turn it is in after a comma:

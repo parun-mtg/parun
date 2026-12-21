@@ -6,7 +6,7 @@ module Parun.Engine.Event.Status where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Lazy as Map.Lazy
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -79,7 +79,7 @@ recordTransformed oids gs = case oids of
   _ ->
     Record.simultaneouslyPure
       ( \g0 ->
-          List.foldl'
+          Foldable.foldl'
             (\g oid -> Record.recordEvent (GameEvent.Transformed (transformedAt oid g)) g)
             g0
             oids
@@ -253,7 +253,7 @@ revealsInsteadOfTurningUp oid gs =
       components = foldMap (Seq.filter (not . Game.componentIsToken) . Game.componentsOf . Object.source) object
       merged =
         maybe False (Facing.isFaceDown . Object.facing) object
-          && any (maybe False (isInstantOrSorcery . TypeLine.types . Face.typeLine . Card.combined) . (\x -> Game.cardOfPrinting x gs) . Game.printingOfComponent) components
+          && Foldable.any (maybe False (isInstantOrSorcery . TypeLine.types . Face.typeLine . Card.combined) . (\x -> Game.cardOfPrinting x gs) . Game.printingOfComponent) components
    in manifested || merged
 
 -- CR 101.2 / 508.1f: may `cause` tap `oid` past the TapExceptAttacking
@@ -337,8 +337,8 @@ unlockHalves actor oid halves = do
           let open o = o {Object.unlockedHalves = opened}
            in g {GameState.objects = Map.adjust open oid (GameState.objects g)}
         let fully = fullyUnlockedAfter opened (Just card)
-        Monad.forM_ (Set.toAscList given) $ \position ->
-          Monad.forM_ (Card.halfNameAt position card) $ \half ->
+        Foldable.for_ (Set.toAscList given) $ \position ->
+          Foldable.for_ (Card.halfNameAt position card) $ \half ->
             State.modify' (Record.recordEvent (GameEvent.HalfUnlocked (HalfUnlocked.MkHalfUnlocked oid actor half (fully && Set.lookupMax given == Just position))))
     _ -> pure ()
 
@@ -400,4 +400,4 @@ lockHalf oid half =
 fullyUnlockedAfter :: Set.Set RoomHalf.RoomHalf -> Maybe Card.Type.Card -> Bool
 fullyUnlockedAfter halves card = case card of
   Nothing -> False
-  Just c -> Card.hasSharedTypeLine c && all fst (Card.withOpenness halves c)
+  Just c -> Card.hasSharedTypeLine c && Foldable.all fst (Card.withOpenness halves c)
