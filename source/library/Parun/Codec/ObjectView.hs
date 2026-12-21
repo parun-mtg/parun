@@ -15,6 +15,7 @@ import qualified Parun.Codec.CounterKind as CounterKind
 import qualified Parun.Codec.Designation as Designation
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.ManaCost as ManaCost
+import qualified Parun.Codec.ModeIndex as ModeIndex
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.ObjectLink as ObjectLink
 import qualified Parun.Codec.PlayerChoice as PlayerChoice
@@ -38,7 +39,7 @@ import qualified Parun.Types.ObjectView as ObjectView
 -- spell or ability on the stack with a target; `merged` lists a hidden
 -- component as null; `beneathCopy` is omitted for anything but a permanent a
 -- copy effect changed; `printedPowerToughness` for anything but a noncreature
--- permanent printing both; it, `links` and each chosen field are omitted when empty,
+-- permanent printing both; it, `modes`, `links` and each chosen field are omitted when empty,
 -- Parun.Codec.Object's keys and shapes otherwise.
 codec :: Codec.Codec ObjectView.ObjectView
 codec =
@@ -60,6 +61,7 @@ codec =
       <*> Fields.required "foretellCostReduction" (Common.maybe ManaCost.codec) ObjectView.foretellCostReduction
       <*> Fields.required "ability" (Common.maybe AbilityView.codec) ObjectView.ability
       <*> Fields.required "targets" (Common.list Recipient.codec) ObjectView.targets
+      <*> Fields.defaulted "modes" Seq.empty (Common.seq ModeIndex.codec) ObjectView.modes
       <*> Fields.defaulted "summoningSick" False Common.boolean ObjectView.summoningSick
       <*> Fields.defaulted "ringBearerFor" Nothing (Common.maybe PlayerId.codec) ObjectView.ringBearerFor
       <*> Fields.defaulted "protector" Nothing (Common.maybe PlayerId.codec) ObjectView.protector

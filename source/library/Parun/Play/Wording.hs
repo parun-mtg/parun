@@ -18,11 +18,13 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Keyword as Engine.Keyword
+import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Cost as Oracle.Cost
+import qualified Parun.Oracle.Effect as Oracle.Effect
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Scenario.PromptOffer as PromptOffer
@@ -82,6 +84,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 import qualified Parun.Types.Hybrid as Hybrid
@@ -102,6 +105,8 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestedDread as ManifestedDread
 import qualified Parun.Types.Mentored as Mentored
 import qualified Parun.Types.Milled as Milled
+import qualified Parun.Types.Modal as Modal.Type
+import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MulliganDeclared as MulliganDeclared
@@ -143,6 +148,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Transformed as Transformed
 import qualified Parun.Types.TriggerSource as TriggerSource
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.Undoing as Undoing
@@ -178,7 +184,8 @@ ordered :: PlayerView.PlayerView -> [ObjectView.ObjectView] -> [ObjectView.Objec
 ordered view = List.sortOn (\o -> (Maybe.fromMaybe 0 (ObjectView.characteristics o >>= ProjectedCharacteristics.manaValue), Text.toLower (nameOf view o)))
 
 -- | An object's name, power and toughness, status, which ability it is (CR
--- 113.7a), and what it targets (CR 601.2c / 602.2b / 603.3d).
+-- 113.7a), the modes chosen for it (CR 700.2), and what it targets (CR 601.2c /
+-- 602.2b / 603.3d).
 describe :: Naming.Naming -> PlayerView.PlayerView -> ObjectView.ObjectView -> Text.Text
 describe naming view o =
   let pt = do
@@ -196,8 +203,34 @@ describe naming view o =
       targeting = case ObjectView.targets o of
         [] -> Text.empty
         targets -> Text.pack " targeting " <> listing (fmap (recipientName naming view) targets)
+      moded = case Foldable.toList (ObjectView.modes o) of
+        [] -> Text.empty
+        [idx] -> Text.pack " with mode " <> modeWords idx
+        several -> Text.pack " with modes " <> listing (fmap modeWords several)
+      modeWords idx = maybe (modeNumber idx) (\text -> Text.pack "\"" <> text <> Text.pack "\"") (modeText view o idx)
       which = foldMap (\text -> Text.pack " \"" <> text <> Text.pack "\"") (ObjectView.ability o >>= abilityText view)
-   in nameOf view o <> Maybe.fromMaybe Text.empty pt <> (if null status then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack ", ") status <> Text.pack ")") <> which <> targeting
+   in nameOf view o <> Maybe.fromMaybe Text.empty pt <> (if null status then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack ", ") status <> Text.pack ")") <> which <> moded <> targeting
+
+-- | CR 700.2: the modal a spell or ability on the stack carries out.
+modalOf :: ObjectView.ObjectView -> Maybe (Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card))
+modalOf o = case fmap AbilityView.ability (ObjectView.ability o) of
+  Just (StackedAbility.Activated activated) -> Just (ActivatedAbility.modal activated)
+  Just (StackedAbility.Triggered triggered) -> Just (TriggeredAbility.modal triggered)
+  Nothing -> fmap ProjectedCharacteristics.spell (ObjectView.characteristics o)
+
+-- | CR 700.2: the Oracle text of a mode of a spell or ability on the stack,
+-- its source named as abilityText names it; Nothing for one Parun.Oracle does
+-- not render yet.
+modeText :: PlayerView.PlayerView -> ObjectView.ObjectView -> ModeIndex.ModeIndex -> Maybe Text.Text
+modeText view o idx = do
+  mode <- modalOf o >>= Modal.modeAtIndex idx
+  let source = maybe (Just (ObjectView.object o)) AbilityView.source (ObjectView.ability o)
+      name = Maybe.fromMaybe (Text.pack "this object") (source >>= knownName view)
+  List.find (not . Text.null) (Oracle.Effect.mode (Oracle.contextOf name []) mode)
+
+-- | A mode by its place in the printed list, the first being 1.
+modeNumber :: ModeIndex.ModeIndex -> Text.Text
+modeNumber idx = Text.pack (show (ModeIndex.unwrap idx + 1))
 
 -- | CR 113.7a: an ability on the stack's Oracle text, which tells apart two
 -- abilities of one source, its source called by the name the seat knows it
@@ -378,6 +411,7 @@ recalled view oid = case Map.lookup oid (objects view) of
         ObjectView.beneathCopy = Nothing,
         ObjectView.ability = Nothing,
         ObjectView.targets = [],
+        ObjectView.modes = Seq.empty,
         ObjectView.summoningSick = False,
         ObjectView.ringBearerFor = Nothing,
         ObjectView.protector = Nothing,
