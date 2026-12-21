@@ -2612,7 +2612,9 @@ eventTriggersGiven scope standing events gs =
             -- the controller gaining life (Dr. Beverly Crusher), the gain being
             -- the event. So may the controller casting or copying a spell
             -- (Veyran, Voice of Duality), the cast or the copy being the event,
-            -- and a crime or an expend the cast makes being that cast.
+            -- and a crime or an expend the cast makes being that cast. So may
+            -- any player drawing a card (Krang, the All-Powerful), the draw
+            -- being the event, a drawn card's move into a hand included.
             additional (cond, ab) =
               Match.additionalTriggers gs (controllerFor cond) oid ab (LoggedEvent.group logged) (looksBack cond)
                 + Match.additionalAttackTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) (Event.Binding.attackCausers board gs oid (controllerFor cond) cond event)

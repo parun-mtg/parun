@@ -1,0 +1,18 @@
+{
+  "description": "CR 603.2d / 121.1: under Krang, the All-Powerful each ability of a permanent you control that any player drawing a card causes to trigger triggers an additional time, an opponent's permanent's once",
+  "note": "Alice activates Faerie Mastermind and each player draws a card: alice's Underworld Dreams triggers twice on bob's draw and twice on carol's, so bob is at 18 and carol 17; bob's Underworld Dreams triggers once on alice's draw and once on carol's, so alice is at 19 and carol loses one more. Undoubled, bob would be at 19 and carol 18.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Krang, the All-Powerful", "label": "krang"}, {"card": "Underworld Dreams", "label": "dreams"}, {"card": "Faerie Mastermind", "label": "mm"}, {"card": "Island", "label": "i1"}, {"card": "Island", "label": "i2"}, {"card": "Island", "label": "i3"}, {"card": "Island", "label": "i4"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "battlefield": [{"card": "Underworld Dreams", "label": "bdreams"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "carol", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$mm", "mana": ["$i1", "$i2", "$i3", "$i4"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"OrderTriggers": ["$dreams", "$dreams", "$dreams", "$dreams"]}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"OrderTriggers": ["$bdreams", "$bdreams"]}},
+    {"turn": 1, "step": "BeginningOfCombat", "player": "alice", "check": {"Life": {"player": "bob", "life": 18}}},
+    {"turn": 1, "step": "BeginningOfCombat", "player": "alice", "check": {"Life": {"player": "carol", "life": 17}}},
+    {"turn": 1, "step": "BeginningOfCombat", "player": "alice", "check": {"Life": {"player": "alice", "life": 19}}}
+  ]
+}

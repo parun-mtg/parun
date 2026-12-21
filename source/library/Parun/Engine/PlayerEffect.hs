@@ -1673,10 +1673,12 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
-      -- CR 119.9: a life gain is no permanent's, so no entrant is read.
+      -- CR 119.9 / 121.1: a life gain or a draw is no permanent's, so no
+      -- entrant is read.
       --
-      -- Unprinted: a life gain's doubler naming an entrant; Parun.CardSpec's
-      -- "no card names an entrant for a life gain" keeps it out of card data.
+      -- Unprinted: a life gain's or a draw's doubler naming an entrant;
+      -- Parun.CardSpec's "no card names an entrant for a life gain or a draw"
+      -- keeps it out of card data.
       admitsSubjects source entries = case move of
         TriggeringMove.Entering -> anySubject source entries
         TriggeringMove.Dying -> anySubject source entries
@@ -1684,6 +1686,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         TriggeringMove.Attacking -> anySubject source entries
         TriggeringMove.GainingLife -> True
         TriggeringMove.CastingOrCopying -> anySubject source entries
+        TriggeringMove.Drawing -> True
       anySubject source entries = any (\subject -> matchesObjectFor pid source (EntriesTrigger.entrants entries) subject board) subjects
    in Maybe.mapMaybe triggering (applying pid effects)
 
