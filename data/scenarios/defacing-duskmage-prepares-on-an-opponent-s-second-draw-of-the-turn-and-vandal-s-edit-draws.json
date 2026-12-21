@@ -65,16 +65,11 @@
             "card": "Island",
             "label": "i1",
             "ready": true
-          },
-          {
-            "card": "Island",
-            "label": "i2",
-            "ready": true
           }
         ],
         "hand": [
           {
-            "card": "Divination",
+            "card": "Think Twice",
             "label": "div"
           }
         ],
@@ -110,7 +105,7 @@
     "turn": 2
   },
   "description": "CR 121.2 / 723.3a: Defacing Duskmage becomes prepared when an opponent draws their second card in a turn, and the prepared copy of Vandal's Edit draws its controller two cards and makes each player lose 2 life",
-  "note": "Bob's turn: the draw step is his first draw (not prepared at main), Divination's first card is his second; alice casts the copy during his turn.",
+  "note": "Bob's turn: the draw step is his first draw (not prepared at main), Think Twice's card is his second; alice casts the copy during his turn.",
   "timeline": [
     {
       "check": {
@@ -130,8 +125,7 @@
           "object": "$div",
           "mana": [
             "$i0",
-            "$i1",
-            "$i2"
+            "$i1"
           ]
         }
       },
