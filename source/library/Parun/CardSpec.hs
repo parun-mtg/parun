@@ -2805,7 +2805,11 @@ reservedSlots =
         Binding.earthbentLand,
         Binding.airbentObjects,
         Binding.discoveredCards,
+        Binding.assimilatedPermanents,
+        Binding.assimilatedCards,
+        Binding.reassembledContraption,
         Binding.eventAmount,
+        Binding.thoseKinds,
         Binding.paidMana,
         Binding.preventedDamageSource,
         Binding.sacrificedAsEntered,
@@ -9572,6 +9576,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       "and the real card binds no reserved slot"
       (reservedBindings (S.combinedFace baneOfProgress))
       Set.empty
+    -- Every Binding slot left out of reservedSlots until #13905 (thoseKinds, and
+    -- the three Reserved-for-airbentObjects slots), each in NEITHER sweep before.
+    Spec.assertEqWith
+      s
+      "a Destroy binding thoseKinds, or an assimilate or reassemble slot, is caught"
+      (fmap (\slot -> reservedBindings (withBind slot (S.combinedFace baneOfProgress))) [Binding.thoseKinds, Binding.assimilatedPermanents, Binding.assimilatedCards, Binding.reassembledContraption])
+      (fmap Set.singleton [Binding.thoseKinds, Binding.assimilatedPermanents, Binding.assimilatedCards, Binding.reassembledContraption])
     -- CR 106.12a's `thatManaSource`, asserted for the same reason reservedSlots
     -- is Parun.Engine.Binding's whole list rather than a subset: a name missing
     -- from it is in NEITHER sweep, and nothing else in the tree would say so.
@@ -9773,6 +9784,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       "CR 400.7e became declared on a delayed ability is caught, and the spell-modes view misses it"
       (catches Binding.became withDelayed tidalWave)
       (Set.singleton Binding.became, False)
+    Spec.assertEqWith
+      s
+      "thoseKinds declared on a triggered ability is caught (#13905)"
+      (catches Binding.thoseKinds withTriggered roaches)
+      (Set.singleton Binding.thoseKinds, False)
     -- Not vacuous the other way either: the sweep reaches an ability's
     -- ORDINARY slots, which Card.allTargetSlots cannot see -- Prodigal
     -- Sorcerer's spell is a creature's empty mode, so its "target" is
