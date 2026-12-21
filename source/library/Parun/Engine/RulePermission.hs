@@ -24,6 +24,7 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.WordSwap as WordSwap
 import qualified Parun.Types.ActiveRuleWaiver as ActiveRuleWaiver
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AimedPlayers as AimedPlayers
@@ -128,11 +129,11 @@ granted candidates gs =
            in Just (Set.fromList ((,) <$> players <*> Set.toList kinds))
       fromPermission source changes permission =
         let affected = RulePermission.affected permission
-            attackers = (if null changes then id else Filter.rewrite changes) <$> RulePermission.attackers permission
+            attackers = (if null changes then id else WordSwap.rewrite changes) <$> RulePermission.attackers permission
             -- CR 612.2: a land type word in the landwalk named is a word a
             -- text change reaches, as in the attackers filter.
             waives = case RulePermission.waives permission of
-              RuleWaiver.LandwalkEvasion criterion | not (null changes) -> RuleWaiver.LandwalkEvasion (Filter.rewrite changes <$> criterion)
+              RuleWaiver.LandwalkEvasion criterion | not (null changes) -> RuleWaiver.LandwalkEvasion (WordSwap.rewrite changes <$> criterion)
               waiver -> waiver
          in if gated source changes permission
               then (\candidate -> (candidate, waives, reach source permission, attackers)) <$> filter (named source (if null changes then affected else Projection.rewriteAffected changes affected)) candidates

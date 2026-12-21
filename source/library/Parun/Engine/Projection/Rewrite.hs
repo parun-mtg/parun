@@ -14,9 +14,9 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Engine.Children as Children
-import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.TextWord as TextWord.Engine
+import qualified Parun.Engine.WordSwap as WordSwap
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
@@ -117,12 +117,12 @@ rewriteModification pairs =
           Identity.runIdentity
             . Children.modificationChildren
               Children.MkModificationChildren
-                { Children.modificationKeyword = Identity.Identity . Filter.rewriteKeyword pairs,
+                { Children.modificationKeyword = Identity.Identity . WordSwap.rewriteKeyword pairs,
                   Children.modificationStampedKeyword = pure,
                   Children.modificationTargetSlot = Identity.Identity . rewriteTargetSlot pairs,
                   Children.modificationCastingPermission = Identity.Identity . rewriteCastingPermission pairs,
                   Children.modificationAbility = Identity.Identity . rewriteGrantedAbility pairs,
-                  Children.modificationFilter = Identity.Identity . Filter.rewrite pairs,
+                  Children.modificationFilter = Identity.Identity . WordSwap.rewrite pairs,
                   Children.modificationRestriction = Identity.Identity . rewriteRestriction pairs,
                   Children.modificationAbilityName = pure,
                   Children.modificationQuantity = Identity.Identity . rewriteQuantity pairs,
@@ -151,7 +151,7 @@ rewriteAffected pairs =
     . Children.affectedChildren
       Children.MkAffectedChildren
         { Children.affectedObjects = pure,
-          Children.affectedFilter = Identity.Identity . Filter.rewrite pairs,
+          Children.affectedFilter = Identity.Identity . WordSwap.rewrite pairs,
           Children.affectedDuration = pure,
           Children.affectedOrdinal = pure
         }
@@ -170,12 +170,12 @@ rewriteAffected pairs =
 -- never on which player effect it is, so no rule in the closed half learns an
 -- effect's identity from it.
 --
--- Children.playerEffectChildren's descent: every Filter takes Filter.rewrite
+-- Children.playerEffectChildren's descent: every Filter takes WordSwap.rewrite
 -- (Thalia's "noncreature spells", Edgewalker's "Cleric spells" on the printed
 -- road, Liliana's "Zombie spells" on the stored one; a cost modifier's own
 -- criterion, its target criteria, its per-target and per-each counts and each
 -- component it adds), every Quantity rewriteQuantity, every cost and component
--- Filter.rewriteCost's reading (Wall of Fortune's "tap an untapped Wall"; a
+-- WordSwap.rewriteCost's reading (Wall of Fortune's "tap an untapped Wall"; a
 -- component an effect adds), the mana a
 -- clause keeps or spends rewriteManaFilter's colour word (Celestial Dawn's
 -- "white mana"), a creature type a cast permission adds a creature-type word
@@ -187,7 +187,7 @@ rewriteAffected pairs =
 -- CR 612.2's second sentence keeps a swap off a card name even if they were not.
 --
 -- CR 612.2's family gate is not restated at the Filter descent, for the reason
--- Filter.rewrite's own comment gives: a HasSubtype atom may name a word of any
+-- WordSwap.rewrite's own comment gives: a HasSubtype atom may name a word of any
 -- family, so the family the word is used AS is the family it belongs to, and the
 -- exact lookup already asks CR 612.2's question. A Magical Hack's land-type pair
 -- therefore leaves Edgewalker's Cleric alone.
@@ -196,16 +196,16 @@ rewritePlayerEffect pairs =
   Identity.runIdentity
     . Children.playerEffectChildren
       Children.playerEffectLeaves
-        { Children.playerFilter = Identity.Identity . Filter.rewrite pairs,
+        { Children.playerFilter = Identity.Identity . WordSwap.rewrite pairs,
           Children.playerQuantity = Identity.Identity . rewriteQuantity pairs,
-          Children.playerCost = Identity.Identity . Filter.rewriteCost pairs,
-          Children.playerCostComponent = Identity.Identity . Filter.rewriteComponent pairs,
+          Children.playerCost = Identity.Identity . WordSwap.rewriteCost pairs,
+          Children.playerCostComponent = Identity.Identity . WordSwap.rewriteComponent pairs,
           Children.playerColor = Identity.Identity . TextWord.Engine.colorAfter pairs,
           Children.playerManaFilter = Identity.Identity . rewriteManaFilter pairs,
           Children.playerSpending = Identity.Identity . rewriteSpendManaAsThough pairs,
           Children.playerManaRestriction = Identity.Identity . rewriteManaRestriction pairs,
           Children.playerDamage = Identity.Identity . rewriteDamagePattern pairs,
-          Children.playerKeyword = Identity.Identity . Filter.rewriteKeyword pairs,
+          Children.playerKeyword = Identity.Identity . WordSwap.rewriteKeyword pairs,
           Children.playerCreatureSubtype = Identity.Identity . subtypeAfterIn Subtype.isCreatureType pairs,
           Children.playerAttackCost = Identity.Identity . rewriteAttackCost pairs,
           Children.playerBlockCost = Identity.Identity . rewriteBlockCost pairs
@@ -234,11 +234,11 @@ rewriteSpendManaAsThough pairs = Identity.runIdentity . Children.spendManaAsThou
 manaRewrites :: [(TextWord.TextWord, TextWord.TextWord)] -> Children.ManaChildren Identity.Identity
 manaRewrites pairs =
   Children.manaLeaves
-    { Children.manaCriterion = Identity.Identity . Filter.rewrite pairs,
+    { Children.manaCriterion = Identity.Identity . WordSwap.rewrite pairs,
       Children.manaQuantity = Identity.Identity . rewriteQuantity pairs,
       Children.manaSpent = Identity.Identity . rewriteManaFilter pairs,
       Children.manaAsThough = Identity.Identity . rewriteAsThough pairs,
-      Children.manaKeyword = Identity.Identity . Filter.rewriteKeyword pairs,
+      Children.manaKeyword = Identity.Identity . WordSwap.rewriteKeyword pairs,
       Children.manaDuration = Identity.Identity . rewriteDuration pairs
     }
 
@@ -276,7 +276,7 @@ rewriteEffect pairs effect = case effect of
     Identity.runIdentity
       ( Children.effectChildren
           Children.effectLeaves
-            { Children.onFilter = Identity.Identity . Filter.rewrite pairs,
+            { Children.onFilter = Identity.Identity . WordSwap.rewrite pairs,
               Children.onQuantity = Identity.Identity . rewriteQuantity pairs,
               Children.onEffect = Identity.Identity . rewriteEffect pairs,
               Children.onObjectRef = Identity.Identity . rewriteObjectRef pairs,
@@ -284,9 +284,9 @@ rewriteEffect pairs effect = case effect of
               Children.onCondition = Identity.Identity . rewriteCondition pairs,
               Children.onCard = Identity.Identity . rewriteCard pairs,
               Children.onAbility = Identity.Identity . rewriteGrantedAbility pairs,
-              Children.onCost = Identity.Identity . Filter.rewriteCost pairs,
-              Children.onCounterKind = Identity.Identity . Filter.rewriteCounterKind pairs,
-              Children.onWhichCounters = Identity.Identity . Filter.rewriteWhichCounters pairs,
+              Children.onCost = Identity.Identity . WordSwap.rewriteCost pairs,
+              Children.onCounterKind = Identity.Identity . WordSwap.rewriteCounterKind pairs,
+              Children.onWhichCounters = Identity.Identity . WordSwap.rewriteWhichCounters pairs,
               Children.onMovedKinds = Identity.Identity . rewriteMovedKinds pairs,
               Children.onRemovalCount = Identity.Identity . rewriteRemovalCount pairs,
               Children.onModification = Identity.Identity . rewriteModification pairs,
@@ -351,7 +351,7 @@ rewriteDamagePattern pairs =
   Identity.runIdentity
     . Children.damagePatternChildren
       Children.MkDamagePatternChildren
-        { Children.damageFilter = Identity.Identity . Filter.rewrite pairs,
+        { Children.damageFilter = Identity.Identity . WordSwap.rewrite pairs,
           Children.damageRecipient = pure,
           Children.damageObject = pure,
           Children.damageSlot = pure,
@@ -399,7 +399,7 @@ rewriteChosenPermanents pairs = Identity.runIdentity . Children.chosenPermanents
 objectRefRewrites :: [(TextWord.TextWord, TextWord.TextWord)] -> Children.ObjectRefChildren Identity.Identity
 objectRefRewrites pairs =
   Children.objectRefLeaves
-    { Children.refFilter = Identity.Identity . Filter.rewrite pairs,
+    { Children.refFilter = Identity.Identity . WordSwap.rewrite pairs,
       Children.refQuantity = Identity.Identity . rewriteQuantity pairs,
       Children.refCondition = Identity.Identity . rewriteCondition pairs,
       Children.refNested = Identity.Identity . rewriteObjectRef pairs
@@ -440,7 +440,7 @@ faceRewrites pair =
   Children.faceLeaves
     { -- CR 702.14a's land-type word inside a landwalk. Two instances the
       -- rewrite collapses onto one keyword stay two instances.
-      Children.faceKeyword = Identity.Identity . Filter.rewriteKeyword pair,
+      Children.faceKeyword = Identity.Identity . WordSwap.rewriteKeyword pair,
       -- CR 612.2's colour word in the defining text ("a 1/1 black Rat
       -- token"), which is where a token's colour comes from (CR 111.3).
       Children.faceColor = Identity.Identity . TextWord.Engine.colorAfter pair,
@@ -505,10 +505,10 @@ ruleRewrites :: [(TextWord.TextWord, TextWord.TextWord)] -> Children.RuleChildre
 ruleRewrites pairs =
   Children.MkRuleChildren
     { Children.ruleAffected = Identity.Identity . rewriteAffected pairs,
-      Children.ruleFilter = Identity.Identity . Filter.rewrite pairs,
+      Children.ruleFilter = Identity.Identity . WordSwap.rewrite pairs,
       Children.ruleCondition = Identity.Identity . rewriteCondition pairs,
       Children.ruleQuantity = Identity.Identity . rewriteQuantity pairs,
-      Children.ruleCost = Identity.Identity . Filter.rewriteCost pairs,
+      Children.ruleCost = Identity.Identity . WordSwap.rewriteCost pairs,
       -- A counter restriction's kind is left as it is.
       Children.ruleCounterKind = pure,
       -- An activation prohibition's criteria are left as they are.
@@ -555,7 +555,7 @@ replaceWholeWord from to =
 
 -- CR 612.1 over an ability record's children: Parun.Engine.Children's
 -- traversal at Identity, shared by every kind of ability below. Every Cost takes
--- Filter.rewriteCost (CR 118.1, CR 602.1a), so a Magical Hack naming Forest
+-- WordSwap.rewriteCost (CR 118.1, CR 602.1a), so a Magical Hack naming Forest
 -- moves which land Dark Heart of the Wood's cost demands. Every Condition takes
 -- rewriteCondition: CR 702.178a's "as long as" gate, CR 603.4's intervening
 -- "if", a reduction's or an alternative cost's. CR 602.5's "activate only if"
@@ -579,7 +579,7 @@ replaceWholeWord from to =
 abilityRewrites :: [(TextWord.TextWord, TextWord.TextWord)] -> Children.AbilityChildren Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) Identity.Identity
 abilityRewrites pairs =
   Children.abilityLeaves
-    { Children.abilityCost = Identity.Identity . Filter.rewriteCost pairs,
+    { Children.abilityCost = Identity.Identity . WordSwap.rewriteCost pairs,
       Children.abilityQuantity = Identity.Identity . rewriteQuantity pairs,
       Children.abilityModal = Identity.Identity . rewriteModal pairs,
       Children.abilityRestriction = Identity.Identity . rewriteRestriction pairs,
@@ -589,7 +589,7 @@ abilityRewrites pairs =
       Children.abilityModification = Identity.Identity . rewriteModification pairs,
       Children.abilityPlayerEffect = Identity.Identity . rewritePlayerEffect pairs,
       Children.abilityReplacement = Identity.Identity . rewriteReplacementEffect pairs,
-      Children.abilityFilter = Identity.Identity . Filter.rewrite pairs,
+      Children.abilityFilter = Identity.Identity . WordSwap.rewrite pairs,
       Children.abilitySpendMana = Identity.Identity . rewriteSpendManaAsThough pairs
     }
 
@@ -616,7 +616,7 @@ rewritePrintedReplacement :: [(TextWord.TextWord, TextWord.TextWord)] -> Printed
 rewritePrintedReplacement pairs = Identity.runIdentity . Children.printedReplacementChildren (abilityRewrites pairs)
 
 -- CR 612.1 through the replacement effect itself: Parun.Engine.Children's
--- traversal at Identity. Every Filter takes Filter.rewrite (the moving,
+-- traversal at Identity. Every Filter takes WordSwap.rewrite (the moving,
 -- entering, destroyed, turned-up or attached object; a token pattern's;
 -- Steamflogger Boss's Rigger performer, per the Unstable FAQ; Naked
 -- Singularity's land type, per its 2004-10-04 ruling; a printed redirection
@@ -627,7 +627,7 @@ rewritePrintedReplacement pairs = Identity.runIdentity . Children.printedReplace
 -- rewriteEffect, a token's card rewriteCard, a granted ability
 -- rewriteGrantedAbility, a keyword CR 702.14a's word, an entry option's
 -- subtype and each type a choice of a subtype lists CR 205.3's, a counter kind
--- Filter.rewriteCounterKind, entry counters rewriteWithCounters and a copy
+-- WordSwap.rewriteCounterKind, entry counters rewriteWithCounters and a copy
 -- rewriteAsCopy. The listed types are proved by
 -- data/scenarios/text-change's two evolved Dawn-Blessed Pennant scenarios.
 --
@@ -649,15 +649,15 @@ rewriteReplacementEffect pairs =
   Identity.runIdentity
     . Children.replacementEffectChildren
       Children.replacementLeaves
-        { Children.replacementFilter = Identity.Identity . Filter.rewrite pairs,
+        { Children.replacementFilter = Identity.Identity . WordSwap.rewrite pairs,
           Children.replacementQuantity = Identity.Identity . rewriteQuantity pairs,
           Children.replacementEffect = Identity.Identity . rewriteEffect pairs,
           Children.replacementAbility = Identity.Identity . rewriteGrantedAbility pairs,
           Children.replacementCard = Identity.Identity . rewriteCard pairs,
-          Children.replacementKeyword = Identity.Identity . Filter.rewriteKeyword pairs,
+          Children.replacementKeyword = Identity.Identity . WordSwap.rewriteKeyword pairs,
           Children.replacementSubtype = Identity.Identity . TextWord.Engine.subtypeAfter pairs,
           Children.replacementColor = Identity.Identity . TextWord.Engine.colorAfter pairs,
-          Children.replacementCounterKind = Identity.Identity . Filter.rewriteCounterKind pairs,
+          Children.replacementCounterKind = Identity.Identity . WordSwap.rewriteCounterKind pairs,
           Children.replacementDamage = Identity.Identity . rewriteDamagePattern pairs,
           Children.replacementCounters = Identity.Identity . rewriteWithCounters pairs,
           Children.replacementCopy = Identity.Identity . rewriteAsCopy pairs,
@@ -691,14 +691,14 @@ rewriteReplacementEffect pairs =
 copyRewrites :: [(TextWord.TextWord, TextWord.TextWord)] -> Children.CopyChildren (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) Identity.Identity
 copyRewrites pairs =
   Children.MkCopyChildren
-    { Children.copyFilter = Identity.Identity . Filter.rewrite pairs,
+    { Children.copyFilter = Identity.Identity . WordSwap.rewrite pairs,
       Children.copyQuantity = Identity.Identity . rewriteQuantity pairs,
       -- CR 122.1b's keyword counter is the one counter kind holding a word.
-      Children.copyCounterKind = Identity.Identity . Filter.rewriteCounterKind pairs,
-      Children.copyKeyword = Identity.Identity . Filter.rewriteKeyword pairs,
+      Children.copyCounterKind = Identity.Identity . WordSwap.rewriteCounterKind pairs,
+      Children.copyKeyword = Identity.Identity . WordSwap.rewriteKeyword pairs,
       -- "A Wall in addition to its other types" is one of the "all instances
       -- of one creature type" Artificial Evolution changes, exactly as a
-      -- Filter's HasSubtype atom is (Filter.rewrite).
+      -- Filter's HasSubtype atom is (WordSwap.rewrite).
       Children.copySubtype = Identity.Identity . TextWord.Engine.subtypeAfter pairs,
       -- CR 612.2's colour word used as a colour word ("except it's white").
       Children.copyColor = Identity.Identity . TextWord.Engine.colorAfter pairs,
@@ -770,8 +770,8 @@ countRewrites pairs =
   Children.MkCountChildren
     { Children.countQuantity = Identity.Identity . rewriteQuantity pairs,
       Children.countPlayer = pure,
-      Children.countKind = Identity.Identity . Filter.rewriteCounterKind pairs,
-      Children.countCost = Identity.Identity . Filter.rewriteCost pairs,
+      Children.countKind = Identity.Identity . WordSwap.rewriteCounterKind pairs,
+      Children.countCost = Identity.Identity . WordSwap.rewriteCost pairs,
       Children.countBasis = pure
     }
 
@@ -796,13 +796,13 @@ rewriteTargetSlot pairs = Identity.runIdentity . Children.targetSlotChildren (pe
 permissionRewrites :: [(TextWord.TextWord, TextWord.TextWord)] -> Children.PermissionChildren Identity.Identity
 permissionRewrites pairs =
   Children.MkPermissionChildren
-    { Children.permissionFilter = Identity.Identity . Filter.rewrite pairs,
+    { Children.permissionFilter = Identity.Identity . WordSwap.rewrite pairs,
       Children.permissionQuantity = Identity.Identity . rewriteQuantity pairs,
       Children.permissionPlayer = pure,
       Children.permissionZones = pure,
       Children.permissionSlot = pure,
       Children.permissionCondition = Identity.Identity . rewriteCondition pairs,
-      Children.permissionCost = Identity.Identity . Filter.rewriteComponent pairs,
+      Children.permissionCost = Identity.Identity . WordSwap.rewriteComponent pairs,
       Children.permissionTurn = pure,
       Children.permissionMana = Identity.Identity . rewriteManaSpecification pairs,
       Children.permissionLooksBack = const (pure ())
@@ -819,7 +819,7 @@ rewriteTriggerCondition pairs =
   Identity.runIdentity
     . Children.triggerConditionChildren
       Children.triggerLeaves
-        { Children.triggerFilter = Identity.Identity . Filter.rewrite pairs,
+        { Children.triggerFilter = Identity.Identity . WordSwap.rewrite pairs,
           Children.triggerNested = Identity.Identity . rewriteTriggerCondition pairs,
           Children.triggerState = Identity.Identity . rewriteCondition pairs,
           Children.triggerMana = Identity.Identity . rewriteManaSpecification pairs
@@ -877,7 +877,7 @@ rewriteDuration pairs =
     . Children.durationChildren
       Children.durationLeaves
         { Children.durationCondition = Identity.Identity . rewriteCondition pairs,
-          Children.durationFilter = Identity.Identity . Filter.rewrite pairs
+          Children.durationFilter = Identity.Identity . WordSwap.rewrite pairs
         }
 
 -- CR 612.1 through the counters a CR 122.5 move carries: the count, and the
@@ -924,7 +924,7 @@ rewriteQuantity pairs quantity = case quantity of
     Identity.runIdentity
       ( Children.quantityChildren
           (Children.descendingQuantities (Identity.Identity . rewriteQuantity pairs))
-            { Children.nest = Identity.Identity . Filter.rewrite pairs
+            { Children.nest = Identity.Identity . WordSwap.rewrite pairs
             }
           quantity
       )
