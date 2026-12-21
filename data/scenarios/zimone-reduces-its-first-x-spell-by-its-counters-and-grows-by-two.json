@@ -6,7 +6,6 @@
     "seats": [
       {
         "name": "alice",
-        "manaPool": "RRRRR",
         "battlefield": [
           {
             "card": "Zimone, Infinite Analyst",
@@ -19,6 +18,22 @@
                 "value": 2
               }
             ]
+          },
+          {
+            "card": "Mountain",
+            "label": "m0"
+          },
+          {
+            "card": "Mountain",
+            "label": "m1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
+          },
+          {
+            "card": "Mountain",
+            "label": "m3"
           }
         ],
         "hand": [
@@ -89,7 +104,11 @@
           "targets": [
             "$bob"
           ],
-          "x": 2
+          "x": 2,
+          "mana": [
+            "$m0",
+            null
+          ]
         }
       }
     },
@@ -152,7 +171,24 @@
           "targets": [
             "$bob"
           ],
-          "x": 2
+          "x": 2,
+          "mana": [
+            "$m1",
+            "$m2",
+            "$m3"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "alice"
         }
       }
     },

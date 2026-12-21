@@ -1,5 +1,5 @@
 {
-  "description": "CR 603.7, 510.2: the same board with the creature blocked deals combat damage to a creature and not a player, so Sanguinist is not prepared",
+  "description": "CR 603.7, 510.2: the targeted creature blocked deals combat damage to a creature and not a player, and a second attacker hitting bob is not that creature, so Sanguinist stays unprepared",
   "board": {
     "active": "alice",
     "step": "BeginningOfCombat",
@@ -14,6 +14,11 @@
           {
             "card": "Grizzly Bears",
             "label": "bears",
+            "ready": true
+          },
+          {
+            "card": "Runeclaw Bear",
+            "label": "rb",
             "ready": true
           }
         ],
@@ -77,7 +82,8 @@
       "player": "alice",
       "do": {
         "Attack": [
-          "$bears"
+          "$bears",
+          "$rb"
         ]
       }
     },

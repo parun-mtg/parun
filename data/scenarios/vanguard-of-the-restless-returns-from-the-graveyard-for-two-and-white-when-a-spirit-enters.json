@@ -39,6 +39,11 @@
             "card": "Grizzly Bears",
             "label": "cmdr",
             "commander": true
+          },
+          {
+            "card": "Runeclaw Bear",
+            "label": "cmdr2",
+            "commander": true
           }
         ],
         "library": [
