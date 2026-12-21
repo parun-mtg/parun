@@ -49,7 +49,9 @@ data Player = MkPlayer
     --
     -- Read by Parun.Engine.Ring, which is where CR 701.54c's "as long as the Ring
     -- has tempted that player N or more times" turns this number into the
-    -- emblem's ability set -- every tier of it.
+    -- emblem's ability set -- every tier of it -- and by
+    -- Parun.Engine.Quantity.recordOf, Frodo, Sauron's Bane's "if the Ring has
+    -- tempted you four or more times this game".
     ringTemptations :: Natural.Natural,
     -- | CR 702.179b: this player's speed, or Nothing for a player who has none.
     -- "Players do not have speed until a rule or effect sets their speed to a
@@ -220,7 +222,7 @@ data Player = MkPlayer
     -- a counter a MARKER an effect can add or remove, and rule 309 never calls
     -- this one -- proliferate (CR 701.34a) would find it if it were.
     --
-    -- Read by Parun.Engine.Quantity's Quantity.DungeonsCompleted arm.
+    -- Read by Parun.Engine.Quantity.recordOf.
     completedDungeons :: Natural.Natural,
     -- | CR 309.7: WHICH dungeons this player has completed, by name -- Acererak
     -- the Archlich's "if you haven't completed Tomb of Annihilation". Written by

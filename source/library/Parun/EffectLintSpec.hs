@@ -557,8 +557,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.SpellsCastUsingThisTurn {} -> False
   Quantity.Type.PhasesBegunThisTurn {} -> False
   Quantity.Type.SubgamesThisMatch -> False
-  Quantity.Type.DungeonsCompleted {} -> False
-  Quantity.Type.CommanderCasts {} -> False
+  Quantity.Type.Recorded {} -> False
   Quantity.Type.CommanderColors {} -> False
   Quantity.Type.CompletedDungeon {} -> False
   Quantity.Type.DraftNotes {} -> False

@@ -1009,8 +1009,7 @@ quantityChildren children quantity =
         Quantity.SpellsCastUsingThisTurn _ -> pure quantity
         Quantity.PhasesBegunThisTurn _ -> pure quantity
         Quantity.SubgamesThisMatch -> pure quantity
-        Quantity.DungeonsCompleted ref -> fmap Quantity.DungeonsCompleted (player children ref)
-        Quantity.CommanderCasts ref -> fmap Quantity.CommanderCasts (player children ref)
+        Quantity.Recorded record ref -> fmap (Quantity.Recorded record) (player children ref)
         Quantity.CommanderColors (CommanderColors.MkCommanderColors ref colors) -> fmap (\renamed -> Quantity.CommanderColors (CommanderColors.MkCommanderColors renamed colors)) (player children ref)
         Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon ref name) -> fmap (\renamed -> Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon renamed name)) (player children ref)
         Quantity.DraftNotes (DraftNoteTally.MkDraftNoteTally ref name fold) -> fmap (\renamed -> Quantity.DraftNotes (DraftNoteTally.MkDraftNoteTally renamed name fold)) (player children ref)

@@ -75,6 +75,7 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerDesignation as PlayerDesignation
 import qualified Parun.Types.PlayerDesignationTally as PlayerDesignationTally
+import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Plus as Plus
@@ -985,20 +986,27 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.DungeonsCompleted (PlayerRef.Relative PlayerRelation.You))
+      (Quantity.Recorded PlayerRecord.DungeonsCompleted (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"DungeonsCompleted\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.DungeonsCompleted (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
+      (Quantity.Recorded PlayerRecord.DungeonsCompleted (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"DungeonsCompleted\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   -- CR 903.8's tally, a PlayerRef and nothing else (Henzie "Toolbox" Torre).
   Spec.it s "CommanderCasts" $
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.CommanderCasts (PlayerRef.Relative PlayerRelation.You))
+      (Quantity.Recorded PlayerRecord.CommanderCasts (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"CommanderCasts\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  -- CR 701.54c's tally, a PlayerRef and nothing else (Frodo, Sauron's Bane).
+  Spec.it s "RingTemptations" $
+    Common.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Recorded PlayerRecord.RingTemptations (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"RingTemptations\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   Spec.it s "CommanderColors" $
     Common.assertCodec
       s

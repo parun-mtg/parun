@@ -104,6 +104,7 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerDesignationTally as PlayerDesignationTally
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.PowerToughnessSticker as PowerToughnessSticker
@@ -1319,11 +1320,11 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- Always a number, never Nothing: nothing here is read off an object, so an
         -- evaluation aimed at none still answers, and a match with no subgame is 0.
         Quantity.SubgamesThisMatch -> Just (toInteger (MatchScope.subgamesThisMatch (GameState.match gs)))
-        -- CR 309.7: how many dungeons that player has completed. LifeTotal's arm in
-        -- ARITY -- one player's tally, so a reference naming several answers "whose?"
-        -- rather than a sum -- and in SOURCE: read straight off the player, because
-        -- Dungeon.remove writes it there and the log GameEvent.PlayerActed goes
-        -- into is cleared at every turn handoff.
+        -- CR 309.7 / 903.8 / 701.54c: that player's game-long tally. LifeTotal's
+        -- arm in ARITY -- one player's tally, so a reference naming several
+        -- answers "whose?" rather than a sum -- and in SOURCE: read straight off
+        -- the player, because the log GameEvent.PlayerActed goes into is cleared
+        -- at every turn handoff.
         --
         -- LIVE, which is what CR 611.3a needs: Gloom Stalker's "as long as
         -- you've completed a dungeon" is re-asked by Projection.conditionHolds
@@ -1333,8 +1334,8 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- An ABSENT player answers 0 rather than Nothing, as SpellsCast's absent
         -- entry does: having completed none is an answered question. What is unanswered
         -- is only the reference.
-        Quantity.DungeonsCompleted ref -> case playersOf ref of
-          Just [pid] -> Just (toInteger (maybe 0 Player.completedDungeons (Map.lookup pid (GameState.players gs))))
+        Quantity.Recorded record ref -> case playersOf ref of
+          Just [pid] -> Just (maybe 0 (recordOf record) (Map.lookup pid (GameState.players gs)))
           _ -> Nothing
         -- CR 309.7 asked of ONE dungeon, the arm above's shape in arity, source and
         -- liveness: 1 if that player's completed names hold this one and 0 if not.
@@ -1346,7 +1347,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
             let completed = maybe Set.empty Player.completedDungeonNames (Map.lookup pid (GameState.players gs))
              in Just (if Set.member name completed then 1 else 0)
           _ -> Nothing
-        -- CR 905.2b off Player.draftNotes, DungeonsCompleted's arm in arity and
+        -- CR 905.2b off Player.draftNotes, Recorded's arm in arity and
         -- source. A copy entering under another player reads its controller's
         -- notes, which are none if they drafted none (Lurking Automaton's and
         -- Cogwork Grinder's rulings of 2014-05-29).
@@ -1359,13 +1360,6 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                   NoteFold.Total -> sum noted
                   NoteFold.Highest -> foldr max 0 noted
              in Just (toInteger folded)
-          _ -> Nothing
-        -- CR 903.8's tally, DungeonsCompleted's arm in arity, source and
-        -- liveness: every commander's count summed, Commander's Insignia's ruling
-        -- for a partner pair. A cast in progress is not among them: Cast records
-        -- it only after CR 601.2f has priced it.
-        Quantity.CommanderCasts ref -> case playersOf ref of
-          Just [pid] -> Just (toInteger (maybe 0 (sum . Player.commanderCasts) (Map.lookup pid (GameState.players gs))))
           _ -> Nothing
         -- CR 903.4 / 702.124c off Commander.commanderColorIdentity, which reads
         -- each commander's printed card (CR 903.4a); Nothing without a commander
@@ -1941,6 +1935,16 @@ bakePlayerRef players objects ref = case ref of
   -- Each part baked as it would be alone.
   PlayerRef.Together refs -> PlayerRef.Together (fmap (bakePlayerRef players objects) refs)
 
+-- | The game-long tally a Quantity.Recorded names, off one player. Commander
+-- casts sum every commander's (Commander's Insignia's ruling for a partner
+-- pair); a cast in progress is not among them, Cast recording it only after
+-- CR 601.2f has priced it.
+recordOf :: PlayerRecord.PlayerRecord -> Player.Player -> Integer
+recordOf record p = toInteger $ case record of
+  PlayerRecord.DungeonsCompleted -> Player.completedDungeons p
+  PlayerRecord.CommanderCasts -> sum (Player.commanderCasts p)
+  PlayerRecord.RingTemptations -> Player.ringTemptations p
+
 -- Does this quantity make the read `wanted` names, anywhere inside it? CR
 -- 601.2b's announced X is a Quantity.InSlot naming Binding.variableX (#14
 -- retired its dedicated constructor), and either read can sit anywhere inside a
@@ -2089,8 +2093,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.SpellsCastUsingThisTurn _ -> False
   Quantity.PhasesBegunThisTurn _ -> False
   Quantity.SubgamesThisMatch -> False
-  Quantity.DungeonsCompleted _ -> False
-  Quantity.CommanderCasts _ -> False
+  Quantity.Recorded _ _ -> False
   Quantity.CommanderColors _ -> False
   Quantity.CompletedDungeon {} -> False
   Quantity.DraftNotes {} -> False
