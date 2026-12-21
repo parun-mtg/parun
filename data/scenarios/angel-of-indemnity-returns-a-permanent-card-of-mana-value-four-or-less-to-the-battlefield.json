@@ -1,0 +1,29 @@
+{
+  "description": "Angel of Indemnity enters and returns Grizzly Bears (mana value 2) from alice's graveyard to the battlefield, leaving Serra Angel (mana value 5) and bob's graveyard Bears there",
+  "note": "Bears is the only legal target, so it is bound unasked; the mana value 5 Serra Angel and the opponent's graveyard card are what a wrong filter would offer. The Bears returns to the battlefield, not hand.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Plains", "label": "p1" }, { "card": "Plains", "label": "p2" }, { "card": "Plains", "label": "p3" },
+          { "card": "Plains", "label": "p4" }, { "card": "Plains", "label": "p5" }, { "card": "Plains", "label": "p6" }
+        ],
+        "hand": [{ "card": "Angel of Indemnity", "label": "angel" }],
+        "graveyard": [{ "card": "Grizzly Bears", "label": "bears" }, { "card": "Serra Angel", "label": "serra" }],
+        "library": [{ "card": "Island" }]
+      },
+      { "name": "bob", "graveyard": [{ "card": "Grizzly Bears", "label": "bobbears" }], "library": [{ "card": "Island" }] }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$angel", "mana": ["$p1", "$p2", "$p3", "$p4", "$p5", "$p6"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Grizzly Bears", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Serra Angel", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Grizzly Bears", "count": 1 } } }
+  ]
+}
