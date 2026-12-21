@@ -1193,7 +1193,9 @@ manaSource = SlotName.MkSlotName (Text.pack "thatManaSource")
 -- enchanted creature, an Attached Leaves, where Banewasp Affliction's "that
 -- creature's controller loses life equal to its toughness" reads it, and
 -- CR 701.21a's PermanentSacrificed, where Prowling Geistcatcher's "if that
--- creature was a token" reads it. Under a self TriggerCondition.Leaves the
+-- creature was a token" reads it. A batched TriggerCondition.LeavesZone binds
+-- its departed CARDS here as a group, Spirit of Resilience's "those cards"
+-- (Parun.Engine.Event.Binding.leavesZoneSlots). Under a self TriggerCondition.Leaves the
 -- departed id already IS CR 113.7a's `triggerSource`, so a second name for one
 -- object would be the redundancy a Self PutIntoZone's empty floor
 -- declines.

@@ -160,7 +160,7 @@ spec s registry = Spec.describe s "Meld" $ do
     tally <- S.printingOf s registry "Synthetic Exile Tally"
     let (_, g0) = S.addPermanent tally S.alice (Setup.emptyGame S.bothPlayers)
         (bId, g1) = S.addPermanent battlements S.alice g0
-        (_, g2) = S.addPermanent garrison S.alice g1
+        (gId, g2) = S.addPermanent garrison S.alice g1
         board = readyFor mountain g2
     case Projection.abilitiesOf bId board of
       [_, _, melding] -> do
@@ -177,6 +177,8 @@ spec s registry = Spec.describe s "Meld" $ do
             -- CR 400.7: the incarnations the printed "exile them" minted, which
             -- are what the meld then takes out of exile.
             exiled = List.sort (fmap (ZoneChange.object . Moved.change) (movesBetween Zone.Battlefield Zone.Exile))
+            -- Hanweir Garrison's exiled incarnation, the one creature card.
+            exiledGarrison = fmap (ZoneChange.object . Moved.change) (filter ((== gId) . ZoneChange.departed . Moved.change) (movesBetween Zone.Battlefield Zone.Exile))
         Spec.assertEqWith s "CR 701.42a alice gained 2 life, one for each card that left exile" (S.lifeOf S.alice after) (Just 22)
         -- The proxies, AFTER the assertion above so neither can absorb a
         -- mutation aimed at the departures.
@@ -185,13 +187,14 @@ spec s registry = Spec.describe s "Meld" $ do
         Spec.assertEqWith s "setup: alice started at 20" (S.lifeOf S.alice board) (Just 20)
         -- CR 603.2c's "that many" counts the cards the FILTER admits: the same
         -- entry read under a creature-card filter binds 1, Hanweir Garrison
-        -- being the one creature and Hanweir Battlements a land.
+        -- being the one creature and Hanweir Battlements a land, and "those
+        -- cards" names the Garrison alone.
         let creatures = TriggerCondition.LeavesZone (LeavesZoneTrigger.self Zone.Exile) {LeavesZoneTrigger.card = ActingPermanent.Matching (Filter.Type.HasCardType CardType.Creature), LeavesZoneTrigger.batching = Batching.OneOrMore}
         Spec.assertEqWith
           s
           "a creature-card filter admits one of the two departures"
           (fmap (Event.eventBindings resolved Nothing Map.empty bId S.alice creatures . GameEvent.Moved) entries)
-          [Map.singleton Binding.eventAmount (Binding.toAmount 1)]
+          [Map.fromList [(Binding.eventAmount, Binding.toAmount 1), (Binding.departedPermanent, Binding.toObjects (Seq.fromList exiledGarrison))]]
       abilities -> Spec.assertFailure s ("expected three activated abilities on Hanweir Battlements, got " <> show (length abilities))
   -- CR 608.2f: "some spells and abilities include actions taken on multiple
   -- players and/or objects. In most cases, each such action is processed

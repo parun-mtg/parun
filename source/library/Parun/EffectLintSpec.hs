@@ -1974,12 +1974,13 @@ effectObjectRefs effect =
         Effect.CreateCopy (CreateCopy.MkCreateCopy _ original _ _ _ _ _ _) -> do
           CopyOriginal.OfObject ref <- [original]
           pure ([CardFromAmong, ChosenAmong], ref)
-        -- Volatile Chimera's "choose a card at random" and Olag, Ludevic's
-        -- Hubris's "a creature card exiled with it", the original alone.
+        -- Volatile Chimera's "choose a card at random", Olag, Ludevic's
+        -- Hubris's "a creature card exiled with it" and Spirit of Resilience's
+        -- "a card from among those cards", the original alone.
         Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject _ _ _) ->
           ( do
               CopyOriginal.OfObject ref <- [original]
-              pure ([RandomAmong, ChosenAmong], ref)
+              pure ([CardFromAmong, RandomAmong, ChosenAmong], ref)
           )
             <> read_ [subject]
         Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets _ _ _ _ carrier) -> read_ (ref : CardSpec.copyTargetsRefs targets <> Foldable.toList carrier)

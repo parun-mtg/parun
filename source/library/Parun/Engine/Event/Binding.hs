@@ -975,13 +975,18 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- is one event moving two (CR 701.42a); every other move, one. batchBindings
   -- sums the contributions across the group. Unconditional given a match, which
   -- admits a zone change only.
+  --
+  -- Beside it, "those cards" (Spirit of Resilience): the admitted departures
+  -- themselves under `departedPermanent`, a group batchBindings joins, each read
+  -- by CR 608.2h's last known information, leavesZoneSlots' reason.
   (TriggerCondition.LeavesZone t, GameEvent.Moved m)
     | LeavesZoneTrigger.batching t == Batching.OneOrMore ->
-        Binding.setEventAmount (Natural.length (admittedDepartures gs bearer you t m)) Map.empty
+        let admitted = admittedDepartures gs bearer you t m
+         in departedGroup t admitted (Binding.setEventAmount (Natural.length admitted) Map.empty)
   -- CR 730.4a's crossing moves one card, which the match arm has admitted.
-  (TriggerCondition.LeavesZone t, GameEvent.LeftTheGame _)
+  (TriggerCondition.LeavesZone t, GameEvent.LeftTheGame l)
     | LeavesZoneTrigger.batching t == Batching.OneOrMore ->
-        Binding.setEventAmount 1 Map.empty
+        departedGroup t (Seq.singleton (LeftTheGame.object l)) (Binding.setEventAmount 1 Map.empty)
   -- The card a hand received, under Binding.handArrival rather than CR 400.7e's
   -- `became`, which a hidden destination withholds (CR 400.2). Kithkin
   -- Brinefarer, Volatile Rift and Veteran Ghoulcaller read it.
@@ -1215,6 +1220,13 @@ combatDamagerOn board victim event = case event of
 admittedDepartures :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> LeavesZoneTrigger.LeavesZoneTrigger -> Moved.Moved -> Seq.Seq ObjectId.ObjectId
 admittedDepartures gs bearer you t = Seq.filter (admitsDeparture gs bearer you t) . Moved.departures
 
+-- leavesZoneSlots' batch group: the admitted departures for a Matching subject,
+-- nothing for a Self one, whose card the source slot names.
+departedGroup :: LeavesZoneTrigger.LeavesZoneTrigger -> Seq.Seq ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
+departedGroup t departed = case LeavesZoneTrigger.card t of
+  ActingPermanent.Matching _ -> Map.insert Binding.departedPermanent (Binding.toObjects departed)
+  ActingPermanent.Self -> id
+
 -- Whether the trigger's subject is one departed card, from the pile it names:
 -- the bearer by id, or a card its Filter admits off CR 608.2h's last known
 -- information.
@@ -1330,14 +1342,20 @@ attacksPlayersAlone subject = case subject of
 -- a match, bound for some matches only). CR 400.7e's `became` is never bound:
 -- the trigger admits hidden destinations (CR 400.2), and no payload in the pool
 -- names the card. A batch binds CR 603.2c's "that many" (Rakshasa Vizier), each
--- event's share summed by batchBindings. A single card that reached a hand is
+-- event's share summed by batchBindings, and, for a Matching subject, "those
+-- cards" (Spirit of Resilience's "from among those cards") under
+-- `departedPermanent`, Leaves' batch slot: the departed ids, read by CR
+-- 608.2h's last known information, bound whatever the destination (CR 603.10a
+-- looks back at the cards as they left). A single card that reached a hand is
 -- bound under Binding.handArrival (Kithkin Brinefarer's "that card"),
 -- guaranteed when the trigger pins the destination to a hand and bound only
--- sometimes when it names none. A Self subject binds the same: the bearer is
--- the card that left, which the source slot already names.
+-- sometimes when it names none. A Self subject binds the same less the group:
+-- the bearer is the card that left, which the source slot already names.
 leavesZoneSlots :: LeavesZoneTrigger.LeavesZoneTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
 leavesZoneSlots t = case LeavesZoneTrigger.batching t of
-  Batching.OneOrMore -> (Set.singleton Binding.eventAmount, Set.empty)
+  Batching.OneOrMore -> case LeavesZoneTrigger.card t of
+    ActingPermanent.Matching _ -> (Set.fromList [Binding.eventAmount, Binding.departedPermanent], Set.empty)
+    ActingPermanent.Self -> (Set.singleton Binding.eventAmount, Set.empty)
   Batching.EachOccurrence -> case LeavesZoneTrigger.to t of
     Just Zone.Hand -> (Set.singleton Binding.handArrival, Set.empty)
     Just _ -> (Set.empty, Set.empty)
