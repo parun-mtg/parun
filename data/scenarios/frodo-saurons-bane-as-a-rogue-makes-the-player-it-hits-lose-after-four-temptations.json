@@ -24,6 +24,10 @@
           {
             "card": "Island",
             "label": "i4"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "pk"
           }
         ],
         "hand": [
@@ -117,7 +121,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 104.3e / 701.54c: Frodo, Sauron's Bane as a Rogue makes the player it hits lose the game once the Ring has tempted its controller four times",
-  "note": "Three seats, so \"that player\" is bob and not every opponent: carol keeps her Plains and takes only the emblem's drain. Two temptations' loot discards a drawn Piker as Frodo attacks.",
+  "note": "Three seats, so \"that player\" is bob and not every opponent: carol keeps her Plains and takes only the emblem's drain. A Goblin Piker beside Frodo makes every temptation ask for a Ring-bearer, so a fifth temptation (the second clause wrongly firing) would leave an unanswered prompt and bob would not lose. Two temptations' loot discards a drawn Piker as Frodo attacks.",
   "timeline": [
     {
       "do": {
@@ -221,6 +225,17 @@
     },
     {
       "do": {
+        "Answer": {
+          "prompt": "ChooseRingBearer",
+          "with": "$frodo"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
         "Cast": {
           "mana": [
             "$i2",
@@ -235,6 +250,17 @@
     },
     {
       "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseRingBearer",
+          "with": "$frodo"
+        }
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -261,6 +287,17 @@
     },
     {
       "do": {
+        "Answer": {
+          "prompt": "ChooseRingBearer",
+          "with": "$frodo"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
         "Cast": {
           "mana": [
             "$i4"
@@ -274,6 +311,17 @@
     },
     {
       "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseRingBearer",
+          "with": "$frodo"
+        }
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
