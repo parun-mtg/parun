@@ -1451,7 +1451,7 @@ castGrantsOf held castFor sid spent gs = Maybe.maybeToList (grantedCastKeyword c
 -- The first half is Keyword.permissionsFor's, over the card types the projection
 -- gives the object -- rule 400.7g is about an ability "that allows it to be
 -- cast", so an alternative cost that states no permission (evoke, dash) carries
--- nothing. A REGRESSION FENCE and not a proved behaviour: dropping it leaves the
+-- nothing HERE; Event.castForGrant stores its battlefield half (CR 611.3d). A REGRESSION FENCE and not a proved behaviour: dropping it leaves the
 -- whole suite green (2026-09-16), no card in data/cards/ reading the keywords of
 -- a spell cast for an alternative cost that grants no permission.
 --
@@ -4376,7 +4376,7 @@ fileCastBoard sid gs =
 --     own clauseAppliesAt (the live, post-announcement read) judges the slots
 --     once the choice is in.
 --   * Quantity.CastUsing reads 1 exactly when its designator names
---     `castFor` -- by family, or the one instance (Keyword.designates) --
+--     `castFor` -- by family, or the one instance (Keyword.designatesCast) --
 --     Parun.Engine.Quantity's CastUsing arm's board read done here without a
 --     board. This is what SUBSUMES
 --     Keyword.castOverloaded's old special case below -- Cyclonic Rift's two
@@ -4404,7 +4404,7 @@ candidateQuantity :: Maybe Keyword.Type.Keyword -> Integer -> Quantity.Quantity 
 candidateQuantity castFor paid q = case q of
   Quantity.Literal n -> Just n
   Quantity.TimesPaid _ -> Just paid
-  Quantity.CastUsing designator -> Just (if any (Keyword.designates designator) castFor then 1 else 0)
+  Quantity.CastUsing designator -> Just (if any (Keyword.designatesCast designator) castFor then 1 else 0)
   _ -> Nothing
 
 -- The TimesPaid readings the pre-announcement gates union over: every optional
@@ -5093,6 +5093,10 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- CR 400.7h / 613.1f: and so do the keywords the card's own exile
               -- permission gives the spell, where the cast is made under it.
               State.modify' (stampCastGrants (castGrantsOf (if not ownPermission && Maybe.isNothing permissionUsed then held else []) castFor sid (spent castFor) gsChosen) sid)
+              -- CR 611.3d: and the ability it is cast for, where a static
+              -- ability grants it. Read here, since a cost of this cast may take
+              -- the granter away, and stored with the permission's rider below.
+              let castForGranted = Event.castForGrant castFor sid gsChosen
               Monad.unless (not ownPermission && Maybe.isNothing permissionUsed) (State.modify' (stampCastCostChanges [] sid))
               -- CR 601.2b / 719.3b: the spell's colors once the announcement
               -- above has fixed its characteristics (the prototype stamp), ahead
@@ -5612,7 +5616,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- effect that modifies the spell as it is cast, so it
                               -- is stored before the event below snapshots the spell.
                               -- Nothing past the convoke record rejects.
-                              State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.continuousEffects = ridersUsed <> StoredEffects.continuousEffects (GameState.stored g)}})
+                              State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.continuousEffects = castForGranted <> ridersUsed <> StoredEffects.continuousEffects (GameState.stored g)}})
                               -- CR 614.1d: so is its entry rider, as a row naming the
                               -- spell.
                               State.modify' (installPermissionEntry pid permissionUsed sid)

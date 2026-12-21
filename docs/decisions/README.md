@@ -189,6 +189,7 @@ exist and on an entry the index misses.
 - [Whom Attuma's Merfolk attack](whom-attumas-merfolk-attack.md)
 - [How often Rigo draws for a player and their planeswalker](how-often-rigo-draws-for-a-player-and-their-planeswalker.md)
 - [Does a permission's entry rider outlive its source?](does-a-permissions-entry-rider-outlive-its-source.md)
+- [Whether a granted offspring outlives its granter](whether-a-granted-offspring-outlives-its-granter.md)
 - [Whether a replaced copy effect's exceptions reach Mirrormind Crown's copies](whether-a-replaced-copy-effects-exceptions-reach-mirrormind-crowns-copies.md)
 - [Which creatures Twilight Diviner's "they" are in a batch only partly from a graveyard](which-creatures-twilight-diviners-they-are-in-a-batch-only-partly-from-a-graveyard.md)
 - [Whether a token creation that creates nothing spends Mirrormind Crown's first time](whether-a-token-creation-that-creates-nothing-spends-mirrormind-crowns-first-time.md)
