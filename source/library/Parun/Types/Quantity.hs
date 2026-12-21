@@ -374,9 +374,16 @@ data Quantity
     -- rule 707.10b's third sentence here: a copy of the ability counts toward
     -- the same total, the copy keeping the original's Source.
     --
-    -- Unprinted: any window but this turn for a happening other than Mutated,
-    -- and any but this game for Mutated; Parun.EffectLintSpec's "no card writes
-    -- a tally window nothing prints" keeps them out of card data.
+    -- Happening.CastFromCommandZone reads Player.commanderCasts instead, keyed
+    -- by the commander's card (CR 903.3), so the count survives CR 400.7 --
+    -- Opal Palace's and Study Hall's "the number of times it's been cast from
+    -- the command zone this game"; data/scenarios/commander's Opal Palace and
+    -- Study Hall cases prove it.
+    --
+    -- Unprinted: any window but this turn for a happening other than Mutated
+    -- and CastFromCommandZone, and any but this game for those two;
+    -- Parun.EffectLintSpec's "no card writes a tally window nothing prints"
+    -- keeps them out of card data.
     TimesHappened TimesHappened.TimesHappened
   | -- | CR 602.2 / 608.2i: how many of the turn's activations by that player
     -- match, read off TurnRegisters.activationsThisTurn -- The Chain Veil's "if you

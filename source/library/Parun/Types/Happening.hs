@@ -19,4 +19,7 @@ data Happening
   | -- | CR 701.19a: it regenerated, a regeneration shield replacing its
     -- destruction.
     Regenerated
+  | -- | CR 903.8: it was cast from the command zone, counted per commander card
+    -- (CR 903.3) rather than per object.
+    CastFromCommandZone
   deriving (Eq, Ord, Show)
