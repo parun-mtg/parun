@@ -1593,7 +1593,7 @@ schemesCantBeSetInMotion gs =
 entryTriggerings :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> [EntryTriggering.EntryTriggering]
 entryTriggerings pid entrant bearer gs = moveTriggerings TriggeringMove.Entering pid [entrant] (bearer, gs) gs gs
 
--- CR 603.6a / 603.2d / 700.4 / 508.3 / 119.9 / 613.11 / 101.2: how the effects
+-- CR 603.6a / 603.2d / 603.6c / 700.4 / 508.3 / 119.9 / 613.11 / 101.2: how the effects
 -- applying to `pid` in `effects` change the triggering of `pid`'s abilities of
 -- the bearer that `subjects` making `move`, or `pid` gaining life, cause to
 -- trigger, one entry per effect admitting any of them (Windcrag Siege's "a
@@ -1680,6 +1680,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
       admitsSubjects source entries = case move of
         TriggeringMove.Entering -> anySubject source entries
         TriggeringMove.Dying -> anySubject source entries
+        TriggeringMove.Leaving -> anySubject source entries
         TriggeringMove.Attacking -> anySubject source entries
         TriggeringMove.GainingLife -> True
       anySubject source entries = any (\subject -> matchesObjectFor pid source (EntriesTrigger.entrants entries) subject board) subjects

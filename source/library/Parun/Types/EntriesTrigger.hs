@@ -7,13 +7,13 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 
--- | A rule over the abilities a permanent entering, dying or attacking, or the
+-- | A rule over the abilities a permanent entering, leaving, dying or attacking, or the
 -- player gaining life, causes to trigger, read for the player whose abilities
 -- they are
 -- (Parun.Types.PlayerEffect.EntriesTrigger).
 data EntriesTrigger = MkEntriesTrigger
   { -- | Which permanents it applies to: an entrant read as it exists on the
-    -- battlefield, a dying one as it last existed there, an attacker after
+    -- battlefield, a leaving or dying one as it last existed there, an attacker after
     -- the declaration.
     entrants :: Filter.Filter Keyword.Keyword,
     -- | CR 603.2d / 113.7: whose triggered abilities it applies to, the bearer

@@ -1,0 +1,129 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Gandalf the White"
+          },
+          {
+            "card": "Teysa Karlov"
+          },
+          {
+            "card": "Zulaport Cutthroat"
+          },
+          {
+            "card": "Plains",
+            "label": "p1"
+          },
+          {
+            "card": "Plains",
+            "label": "p2"
+          },
+          {
+            "card": "Plains",
+            "label": "p3"
+          },
+          {
+            "card": "Plains",
+            "label": "p4"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Wrath of God",
+            "label": "wrath"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.10a / 603.6c / 603.2d: Gandalf the White dying beside a legendary creature still doubles the dies abilities its death triggers, on top of Teysa Karlov",
+  "final": [
+    {
+      "Life": {
+        "life": 28,
+        "player": "alice"
+      }
+    },
+    {
+      "Life": {
+        "life": 12,
+        "player": "bob"
+      }
+    }
+  ],
+  "note": "alice's Wrath of God destroys Gandalf, Teysa and Zulaport Cutthroat at once, all read on the board before the deaths (their rulings). Gandalf's and Teysa's deaths, each legendary, trigger the Cutthroat three times apiece, Teysa and Gandalf each adding one; the Cutthroat's own, neither legendary nor an artifact, twice, Teysa alone adding one: eight.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$p1",
+            "$p2",
+            "$p3",
+            "$p4"
+          ],
+          "object": "$wrath"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of Zulaport Cutthroat",
+            "trigger of Zulaport Cutthroat",
+            "trigger of Zulaport Cutthroat",
+            "trigger of Zulaport Cutthroat",
+            "trigger of Zulaport Cutthroat",
+            "trigger of Zulaport Cutthroat",
+            "trigger of Zulaport Cutthroat",
+            "trigger of Zulaport Cutthroat"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

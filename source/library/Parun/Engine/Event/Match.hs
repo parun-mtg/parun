@@ -1097,25 +1097,35 @@ deathTriggers effects before you bearer zc =
 -- CR 603.2d: how many additional times an ability of `you`'s that this zone
 -- change caused `bearer` to trigger triggers -- none unless it is a move onto
 -- the battlefield (Yarok, the Desecrated), with the scope `entryTriggers` has,
--- or a death (CR 700.4, Teysa Karlov), with the scope `deathTriggers` has.
+-- or a move off it (`additionalLeavingTriggers`).
 --
 -- An entry is read off the same filed game as `entryTriggers`, so a Yarok
 -- entering beside the entrant, or being it, counts (its ruling), and so is the
--- bearer. A death is read off the board before it
--- (Snapshots.boardBeforeEvent), the dying permanent as it last existed and the
--- doubler too, so a Teysa dying beside it, or being it, counts (its rulings),
--- whether or not the ability looks back. Its bearer is read off the board the
--- ability reads (`additionalTriggers`' choice), the first holding it; a death
--- with no board filed before it counts none. Whether the bearer is a
--- permanent (CR 110.1) or an emblem (CR 114.4) is the effect's
--- (EntriesTrigger.bearers).
+-- bearer.
 additionalMoveTriggers :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> EventGroup.EventGroup -> Bool -> ZoneChange.ZoneChange -> Natural.Type.Natural
 additionalMoveTriggers gs you bearer group looksBack zc
   | ZoneChange.to zc == Zone.Battlefield =
       let atIt = atEntry gs (ZoneChange.object zc)
        in PlayerEffect.additionalMoveTriggers TriggeringMove.Entering you [ZoneChange.object zc] (bearer, atIt) atIt atIt
-  | Game.dies zc,
-    Just before <- Map.lookup group (Snapshots.boardBeforeEvent (GameState.snapshots gs)),
+  | ZoneChange.from zc == Zone.Battlefield = additionalLeavingTriggers gs you bearer group looksBack (ZoneChange.departed zc) (Game.dies zc)
+  | otherwise = 0
+
+-- CR 603.2d: how many additional times an ability of `you`'s that `departed`
+-- leaving the battlefield (CR 603.6c: a move to another zone or leaving the
+-- game with its owner) caused `bearer` to trigger triggers (Gandalf the
+-- White), plus, when `dies` (CR 700.4), those its dying adds (Teysa Karlov),
+-- each effect counted under its own move, with the scope `deathTriggers` has.
+--
+-- Read off the board before it (Snapshots.boardBeforeEvent), the departing
+-- permanent as it last existed and the doubler too, so a Teysa or a Gandalf
+-- leaving beside it, or being it, counts (their rulings), whether or not the
+-- ability looks back. Its bearer is read off the board the ability reads
+-- (`additionalTriggers`' choice), the first holding it; a departure with no
+-- board filed before it counts none. Whether the bearer is a permanent (CR
+-- 110.1) or an emblem (CR 114.4) is the effect's (EntriesTrigger.bearers).
+additionalLeavingTriggers :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> EventGroup.EventGroup -> Bool -> ObjectId.ObjectId -> Bool -> Natural.Type.Natural
+additionalLeavingTriggers gs you bearer group looksBack departed dies
+  | Just before <- Map.lookup group (Snapshots.boardBeforeEvent (GameState.snapshots gs)),
     atBearer : _ <-
       filter
         (Maybe.isJust . Game.lookupObject bearer)
@@ -1125,7 +1135,7 @@ additionalMoveTriggers gs you bearer group looksBack zc
           )
             <> [gameAfter group gs]
         ) =
-      PlayerEffect.additionalMoveTriggers TriggeringMove.Dying you [ZoneChange.departed zc] (bearer, atBearer) before before
+      sum (fmap (\move -> PlayerEffect.additionalMoveTriggers move you [departed] (bearer, atBearer) before before) (TriggeringMove.Leaving : (TriggeringMove.Dying <$ Monad.guard dies)))
   | otherwise = 0
 
 -- CR 603.2d: how many additional times `bearer`'s triggered ability triggers on

@@ -2604,8 +2604,10 @@ eventTriggersGiven scope standing events gs =
             -- it. Delayed and reflexive triggers are gathered elsewhere and
             -- never multiplied, as CR 603.2d asks. Each effect adds its own, so
             -- one that names the bearer (Sanctum of All) adds to one that names
-            -- the entry. So may a creature attacking (Windcrag Siege), counted
-            -- over the creatures whose attacking was the event
+            -- the entry. So may a permanent leaving the battlefield (Gandalf the
+            -- White), dying included, the two counted apart, or leaving the game
+            -- with its owner (CR 603.6c). So may a creature attacking (Windcrag
+            -- Siege), counted over the creatures whose attacking was the event
             -- (Binding.attackCausers, Firebender Ascension's reading). So may
             -- the controller gaining life (Dr. Beverly Crusher), the gain being
             -- the event.
@@ -2615,7 +2617,11 @@ eventTriggersGiven scope standing events gs =
                 + Match.additionalLifeGainTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) event
                 + case Game.enteredBattlefieldChange event of
                   Just zc -> Match.additionalMoveTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) zc
-                  _ -> maybe 0 (Match.additionalMoveTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond)) (Monad.mfilter Game.dies (movedOf event))
+                  _ -> case event of
+                    GameEvent.LeftTheGame left
+                      | LeftTheGame.from left == Zone.Battlefield ->
+                          Match.additionalLeavingTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) (LeftTheGame.object left) False
+                    _ -> maybe 0 (Match.additionalMoveTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond)) (Monad.mfilter ((== Zone.Battlefield) . ZoneChange.from) (movedOf event))
             -- CR 805.4d: one trigger per player whose step this is (stepCopies).
             -- Each paired with which of CR 603.2d's instances it is.
             pends (cond, ab) =

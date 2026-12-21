@@ -953,6 +953,7 @@ causerNames move = case move of
   TriggeringMove.Attacking -> True
   TriggeringMove.Entering -> False
   TriggeringMove.Dying -> False
+  TriggeringMove.Leaving -> False
   TriggeringMove.GainingLife -> False
 
 -- Whether a counted activation (CR 602.5b) spent an ability named for this
