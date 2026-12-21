@@ -53,8 +53,8 @@
                         "faces": [
                           {
                             "colorIndicator": [
-                              "Red",
-                              "White"
+                              "White",
+                              "Red"
                             ],
                             "name": "Spirit Token",
                             "power": {

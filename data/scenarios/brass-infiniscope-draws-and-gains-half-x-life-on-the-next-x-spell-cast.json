@@ -1,5 +1,5 @@
 {
-  "description": "Brass Infiniscope: alice taps it for {C}{C} and casts Blaze with X=2 from it and a Mountain; she draws a card and gains 1 life (half of 2)",
+  "description": "Brass Infiniscope: alice taps it for {C}{C} and casts Blaze with X=3 from it and two Mountains; she draws a card and gains 1 life (half of 3, rounded down)",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -15,6 +15,10 @@
           {
             "card": "Mountain",
             "label": "m1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
           }
         ],
         "hand": [
@@ -50,9 +54,10 @@
           "object": "$blaze",
           "mana": [
             "$scope",
-            "$m1"
+            "$m1",
+            "$m2"
           ],
-          "x": 2,
+          "x": 3,
           "targets": [
             "$bob"
           ]
@@ -89,7 +94,7 @@
       "check": {
         "Life": {
           "player": "bob",
-          "life": 18
+          "life": 17
         }
       }
     },

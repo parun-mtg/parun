@@ -74,6 +74,17 @@
           "life": 16
         }
       }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "Tapped": {
+          "object": "Inkling Token",
+          "tapped": true
+        }
+      }
     }
   ]
 }
