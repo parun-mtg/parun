@@ -15,7 +15,8 @@ codec =
       Arm.nullary "BecameTapped" Happening.BecameTapped,
       Arm.nullary "Attacked" Happening.Attacked,
       Arm.nullary "Mutated" Happening.Mutated,
-      Arm.nullary "Regenerated" Happening.Regenerated
+      Arm.nullary "Regenerated" Happening.Regenerated,
+      Arm.nullary "CastFromCommandZone" Happening.CastFromCommandZone
     ]
 
 tagOf :: Happening.Happening -> String
@@ -25,3 +26,4 @@ tagOf x = case x of
   Happening.Attacked {} -> "Attacked"
   Happening.Mutated {} -> "Mutated"
   Happening.Regenerated {} -> "Regenerated"
+  Happening.CastFromCommandZone {} -> "CastFromCommandZone"

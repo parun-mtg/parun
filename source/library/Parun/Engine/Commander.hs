@@ -596,6 +596,15 @@ castCount :: PlayerId.PlayerId -> CardIdentity.CardIdentity -> GameState.GameSta
 castCount pid identity gs =
   maybe 0 (Map.findWithDefault 0 identity . Player.commanderCasts) (Map.lookup pid (GameState.players gs))
 
+-- | CR 903.8: how many times the commander this object is has been cast from
+-- the command zone this game, the cast in progress included once recorded;
+-- 0 for an object that is no commander. Summed over every player's tally,
+-- though only the owner can cast it from there.
+timesCastFromCommandZone :: ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
+timesCastFromCommandZone oid gs = case commanderCardOf oid gs of
+  Nothing -> 0
+  Just (_, identity) -> sum (fmap (Map.findWithDefault 0 identity . Player.commanderCasts) (GameState.players gs))
+
 -- | CR 903.8's tax as a function on ONE candidate cost: add {2} per previous cast
 -- to its mana part, or leave it alone when there is no tax to add.
 --

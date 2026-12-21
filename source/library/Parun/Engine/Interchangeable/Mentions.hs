@@ -1223,13 +1223,17 @@ quantityNames asking x =
         Quantity.DamageDealtToPlayersThisTurn _ -> history asking HistoryRead.Damage
         Quantity.DamageDealtThisTurn _ -> history asking HistoryRead.Damage
         Quantity.SpellsCast tally -> turnHistory asking (SpellTally.turn tally) HistoryRead.Casts
-        Quantity.TimesHappened (TimesHappened.MkTimesHappened happening which) -> turnHistory asking which $ case happening of
-          Happening.BecameTapped -> HistoryRead.Taps
-          Happening.Attacked -> HistoryRead.Attacks
-          Happening.Mutated -> HistoryRead.PermanentActs PermanentAction.Mutate
-          Happening.Regenerated -> HistoryRead.Regenerations
-          Happening.ToAbility AbilityAct.Activated -> HistoryRead.Activations
-          Happening.ToAbility AbilityAct.Resolved -> HistoryRead.Resolutions
+        Quantity.TimesHappened (TimesHappened.MkTimesHappened happening which) ->
+          let read' = turnHistory asking which
+           in case happening of
+                Happening.BecameTapped -> read' HistoryRead.Taps
+                Happening.Attacked -> read' HistoryRead.Attacks
+                Happening.Mutated -> read' (HistoryRead.PermanentActs PermanentAction.Mutate)
+                Happening.Regenerated -> read' HistoryRead.Regenerations
+                Happening.ToAbility AbilityAct.Activated -> read' HistoryRead.Activations
+                Happening.ToAbility AbilityAct.Resolved -> read' HistoryRead.Resolutions
+                -- Player.commanderCasts, keyed by card identity, names no object.
+                Happening.CastFromCommandZone -> mempty
         Quantity.ActivationsThisTurn _ -> history asking HistoryRead.Activations
         -- TurnRegisters.rollsThisTurn, which Parun.Engine.Fragmented.digest
         -- compares, so no history.

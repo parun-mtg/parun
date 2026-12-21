@@ -1190,6 +1190,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Attacked which) -> fmap (Game.timesIn (Game.turnLog which (Filter.windowPlayer which context) gs) Game.declaredAttackerOf) mOid
         Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Mutated which) -> fmap (Game.timesIn (Game.turnLog which (Filter.windowPlayer which context) gs) Game.mutatedOf) mOid
         Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Regenerated which) -> fmap (Game.timesIn (Game.turnLog which (Filter.windowPlayer which context) gs) Game.regeneratedOf) mOid
+        -- CR 903.8's tally of the commander this object is, which CR 903.3
+        -- keys by card, so it survives CR 400.7; the window is this game
+        -- (Parun.EffectLintSpec's tally-window lint).
+        Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.CastFromCommandZone _) -> fmap (\oid -> toInteger (Commander.timesCastFromCommandZone oid gs)) mOid
         -- CR 608.2n / 608.2i: how many times the ability this evaluation is aimed at
         -- has resolved during the turns named, activated or triggered, folded off
         -- their log (Game.turnLog).
