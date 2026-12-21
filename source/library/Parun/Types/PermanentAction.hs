@@ -43,4 +43,7 @@ data PermanentAction
   | -- | CR 701.14a, only where CR 701.14b let the fight happen; a self-fight
     -- (CR 701.14c) is one act.
     Fight
+  | -- | CR 701.54a: its controller chose it as their Ring-bearer, even one that
+    -- already was (Call of the Ring's ruling).
+    ChosenAsRingBearer
   deriving (Bounded, Enum, Eq, Ord, Show)

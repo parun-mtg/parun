@@ -86,6 +86,8 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
+import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
@@ -623,7 +625,12 @@ tempt pid = do
   -- CR 701.54d: an impossible choice is not a failed temptation, so no
   -- creature designates nothing. Rule 701.54a is not a "may".
   chosen <- Game.chooseAmong Prompt.ChooseRingBearer pid candidates
-  Monad.forM_ chosen (designate pid)
+  -- CR 701.54a: the choice itself, which "whenever you choose a creature as your
+  -- Ring-bearer" watches: only where a creature was chosen, the one already
+  -- the Ring-bearer included (Call of the Ring's ruling).
+  Monad.forM_ chosen $ \oid -> do
+    designate pid oid
+    State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.ChosenAsRingBearer oid Nothing Nothing [])))
   -- CR 701.54d: the temptation itself, which is what a count of temptations
   -- counts and what a "Whenever the Ring tempts you" ability triggers on.
   State.modify'
