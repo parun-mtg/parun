@@ -1562,6 +1562,9 @@ blockingOrBlocked = SlotName.MkSlotName (Text.pack "thatBlockingOrBlockedCreatur
 -- Enters whose Filter requires it (Parun.Engine.Event.Binding.entersSlots), so
 -- "attacks or enters attacking" names one creature (Arni Metalbrow).
 --
+-- Also CR 508.1h's taxed creature, bound by Parun.Engine.AttackCost.costsOn
+-- while a counted share is read (Nils, Discipline Enforcer's "that creature").
+--
 -- One object, never a group: the slot is stamped per declaration event, and the
 -- only condition that reads it is one that fires when the declaration named
 -- exactly one creature. Not a target (nothing was chosen), so the same CR 608.2b

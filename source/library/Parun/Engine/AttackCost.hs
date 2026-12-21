@@ -20,6 +20,7 @@ module Parun.Engine.AttackCost where
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
@@ -140,14 +141,21 @@ costsOn attacker target gs =
       -- the cost's own (fromCostOver), and the source is the taxing object so
       -- that a Filter.IsSource written inside the count names it.
       --
+      -- The taxed creature is bound under Binding.attackingCreature, so a count
+      -- of "that creature"'s own counters aims there through AgainstSlot (Nils,
+      -- Discipline Enforcer); the bare object stays the source, Myr Prototype's
+      -- "on it".
+      --
       -- An unanswerable count contributes no symbols rather than blocking the
       -- attack -- the honest reading, since a Quantity that cannot say how many
       -- has not said "many". No printed counted share can reach it: every one
-      -- counts permanents in a zone, which always answers.
+      -- counts permanents in a zone or counters on a permanent, which always
+      -- answers.
       shareOf you source ac = case AttackCost.perAttacker ac of
         PerCreature.Fixed cost -> [cost]
         PerCreature.Counted quantity ->
-          let context = Projection.sourceContext gs you source
+          let framed = Projection.sourceContext gs you source
+              context = framed {Filter.slotObjects = Map.insert Binding.attackingCreature (Set.singleton attacker) (Filter.slotObjects framed)}
               generic n = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic (Integer.toNaturalSaturating n)])) []
            in Maybe.maybeToList (fmap generic (Quantity.evaluate (Projection.fullView gs) context gs source quantity))
       -- CR 611.3a: an "as long as" is asked live, once per cost, with CR

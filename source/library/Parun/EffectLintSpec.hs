@@ -57,6 +57,7 @@ import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.PlayerEffect as PlayerEffect.Engine
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Quantity as Quantity.Engine
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.Subtype as Subtype.Engine
@@ -95,12 +96,14 @@ import qualified Parun.Types.AttachR as AttachR
 import qualified Parun.Types.AttachRewrite as AttachRewrite
 import qualified Parun.Types.AttachTarget as AttachTarget
 import qualified Parun.Types.AttachedToBound as AttachedToBound
+import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.BindObjects as BindObjects
+import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
@@ -270,6 +273,7 @@ import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
+import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PerformerR as PerformerR
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
@@ -330,6 +334,7 @@ import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.RoomIndex as RoomIndex
+import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.SacrificeAnyNumber as SacrificeAnyNumber
 import qualified Parun.Types.SacrificeCause as SacrificeCause
@@ -1648,6 +1653,34 @@ cardPlayerScopes :: Face.Face Card.Type.Card -> [(AffectedPlayers.AffectedPlayer
 cardPlayerScopes card =
   fmap printedPlayerScope (Face.playerAbilities card)
     <> Maybe.mapMaybe storedPlayerScope (CardSpec.cardResolutionEffects card)
+
+-- CR 508.1h / 509.1d: every combat cost's counted share a face writes --
+-- printed, granted (CR 613.1f) or stored by a resolution (CR 611.2a) -- paired
+-- with the slots it aims a read at through AgainstSlot, and True where the
+-- share is read with the taxed attacker bound: a printed (object or player
+-- axis) or granted cost to attack. A stored share is baked as the resolution stores it
+-- (Parun.Engine.PlayerEffect.overResolutionQuantities), before any attack.
+combatShareSlots :: Face.Face Card.Type.Card -> [(Bool, Set.Set SlotName.SlotName)]
+combatShareSlots card =
+  let granted = CardSpec.grantedRuleAbilities card
+      printed = fmap PlayerStaticAbility.effect (Face.playerAbilities card)
+      stored = fmap snd (Maybe.mapMaybe storedPlayerScope (CardSpec.cardResolutionEffects card))
+      attacks = Face.attackCosts card <> concatMap RuleAbilities.attackCosts granted <> Maybe.mapMaybe (\e -> case e of PlayerEffect.CostToAttack c -> Just c; _ -> Nothing) printed
+      storedAttacks = Maybe.mapMaybe (\e -> case e of PlayerEffect.CostToAttack c -> Just c; _ -> Nothing) stored
+      blocks = Face.blockCosts card <> concatMap RuleAbilities.blockCosts granted <> Maybe.mapMaybe (\e -> case e of PlayerEffect.CostToBlock c -> Just c; _ -> Nothing) (printed <> stored)
+      aimed share = case share of
+        PerCreature.Fixed _ -> Set.empty
+        PerCreature.Counted quantity -> Quantity.Engine.objectSlots quantity
+   in fmap ((,) True . aimed . AttackCost.perAttacker) attacks
+        <> fmap ((,) False . aimed . AttackCost.perAttacker) storedAttacks
+        <> fmap ((,) False . aimed . BlockCost.perBlocker) blocks
+
+-- The one slot Parun.Engine.AttackCost.costsOn binds for a counted share (the
+-- taxed attacker), and none anywhere else: a read aimed at a slot nothing binds
+-- taxes {0}.
+combatShareSlotOffends :: (Bool, Set.Set SlotName.SlotName) -> Bool
+combatShareSlotOffends (bindsAttacker, slots) =
+  not (Set.isSubsetOf slots (if bindsAttacker then Set.singleton Binding.attackingCreature else Set.empty))
 
 -- The printed carrier's pair: the record's two fields, in the order the lint
 -- above reads them. Wrapped as Scoped so the two carriers read as one list --
@@ -4748,6 +4781,27 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (offends silenced)) "the real Silence, whose stored effect is scoped to its opponents, is accepted"
     Spec.assertBool s (offends (overSpell unpreventable silenced)) "a stored CR 615.12 effect scoped to opponents is rejected"
     Spec.assertBool s (not (offends (overSpell (widen . unpreventable) silenced))) "and the same stored effect scoped to every player is accepted"
+  -- CR 508.1h: Parun.Engine.AttackCost.costsOn binds the taxed attacker for a
+  -- counted share (Nils, Discipline Enforcer's "that creature"), and
+  -- Parun.Engine.BlockCost.costsOn binds nothing. See combatShareSlotOffends.
+  Spec.it s "a combat cost's counted share aims only at the slot its frame binds" $ do
+    ps <- S.allPrintings s corpus
+    let offenders = filter (CardSpec.anyFaceOrMinted (any combatShareSlotOffends . combatShareSlots) . Printing.card) ps
+    Spec.assertEqWith s "no counted share aims at a slot nothing binds" (fmap (S.nameOf . Printing.card) offenders) []
+    nils <- S.printingOf s registry "Nils, Discipline Enforcer"
+    myr <- S.printingOf s registry "Myr Prototype"
+    let card = S.combinedFace nils
+        offends = any combatShareSlotOffends . combatShareSlots
+        reaim slot cost = case AttackCost.perAttacker cost of
+          PerCreature.Counted (Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot _ inner)) ->
+            cost {AttackCost.perAttacker = PerCreature.Counted (Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner))}
+          _ -> cost
+        -- Myr Prototype's cost to block, its share swapped for Nils'.
+        asBlock cost = fmap (\b -> b {BlockCost.perBlocker = AttackCost.perAttacker cost}) (Face.blockCosts (S.combinedFace myr))
+    Spec.assertEqWith s "Nils' share aims at the taxed attacker" (combatShareSlots card) [(True, Set.singleton Binding.attackingCreature)]
+    Spec.assertBool s (not (offends card)) "the real Nils is accepted"
+    Spec.assertBool s (offends card {Face.attackCosts = fmap (reaim Binding.blockingCreature) (Face.attackCosts card)}) "a cost to attack aimed at another slot is rejected"
+    Spec.assertBool s (offends card {Face.attackCosts = [], Face.blockCosts = concatMap asBlock (Face.attackCosts card)}) "the same share on a cost to block is rejected"
   -- The pattern axis of the same carrier, and engineOnlyOffends' twin: a card
   -- may narrow CR 615.12 by kind or by source, and may not name the RECIPIENT,
   -- which only Resolve can bake. See unpreventablePatternOffends.
