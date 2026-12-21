@@ -1915,7 +1915,7 @@ representativeEvents cond =
         -- CR 700.13's own event: committing a crime binds nothing.
         TriggerCondition.PlayerCommitsCrime _ -> one (GameEvent.CommittedCrime (CommittedCrime.MkCommittedCrime S.bob departed))
         -- CR 700.14's own event, crossing the amount the condition states.
-        TriggerCondition.PlayerExpends e -> one (GameEvent.Expended Expended.MkExpended {Expended.player = S.bob, Expended.before = 0, Expended.after = PlayerExpends.amount e})
+        TriggerCondition.PlayerExpends e -> one (GameEvent.Expended Expended.MkExpended {Expended.player = S.bob, Expended.spell = departed, Expended.before = 0, Expended.after = PlayerExpends.amount e})
         -- CR 706.2's per-die event, or CR 701.52a's for a roll to visit,
         -- carrying the number the condition states, read as it reads it.
         TriggerCondition.PlayerRollsResult watched ->

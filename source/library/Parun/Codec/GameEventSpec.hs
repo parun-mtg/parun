@@ -747,8 +747,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.Expended (Expended.MkExpended (PlayerId.MkPlayerId 1) 2 5))
-      " {\"type\":\"Expended\",\"value\":{\"player\":1,\"before\":2,\"after\":5}} "
+      (GameEvent.Expended (Expended.MkExpended (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) 2 5))
+      " {\"type\":\"Expended\",\"value\":{\"player\":1,\"spell\":7,\"before\":2,\"after\":5}} "
   -- CR 706.2. The roller, a number distinct from it so a codec that swapped
   -- them would not round-trip, and a natural result's reading.
   Spec.it s "DieResultSettled" $
