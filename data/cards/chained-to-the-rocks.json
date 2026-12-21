@@ -11,10 +11,6 @@
                 "value": "Mountain"
               },
               {
-                "type": "HasCardType",
-                "value": "Land"
-              },
-              {
                 "type": "HeldBy",
                 "value": {
                   "holder": "Controller",

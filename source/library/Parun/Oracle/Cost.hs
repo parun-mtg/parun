@@ -213,6 +213,7 @@ component self named c =
           returning <- [returned, Text.replace (Text.pack " you control") Text.empty returned]
           [Text.pack "Return " <> returning <> Text.pack " to its owner's hand"]
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _ Nothing) -> [Text.pack "Discard your hand"]
+        CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Announced _)) (Filter.Type.And []) CardSelection.ByChoice Nothing) -> [Text.pack "Discard X cards"]
         CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand ObjectCount.Every (Filter.Type.And []) Nothing) -> [Text.pack "Reveal your hand"]
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.AtRandom Nothing) -> do
           p <- Filter.phrase f named

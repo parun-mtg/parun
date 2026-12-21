@@ -151,6 +151,7 @@ import qualified Parun.MtgishSpec
 import qualified Parun.MulliganSpec
 import qualified Parun.MutateSpec
 import qualified Parun.ObjectRestrictionSpec
+import qualified Parun.OracleReadingSpec
 import qualified Parun.OracleSpec
 import qualified Parun.OutsideTheGameSpec
 import qualified Parun.PhasingSpec
@@ -430,6 +431,7 @@ spec s dataRoot reference corpus = do
   Parun.MulliganSpec.spec s registry
   Parun.MutateSpec.spec s registry
   Parun.MtgishSpec.spec s
+  Parun.OracleReadingSpec.spec s dataRoot corpus
   Parun.OracleSpec.spec s
   Parun.OutsideTheGameSpec.spec s registry
   Parun.PhasingSpec.spec s registry

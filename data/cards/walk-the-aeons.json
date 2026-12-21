@@ -14,20 +14,8 @@
                     "value": 3
                   },
                   "whichPermanents": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "HasSubtype",
-                        "value": "Island"
-                      },
-                      {
-                        "type": "HeldBy",
-                        "value": {
-                          "holder": "Controller",
-                          "relation": "You"
-                        }
-                      }
-                    ]
+                    "type": "HasSubtype",
+                    "value": "Island"
                   }
                 }
               }

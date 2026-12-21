@@ -2676,8 +2676,19 @@ library
     Parun.Oracle.Predicate
     Parun.Oracle.Prose
     Parun.Oracle.Replacement
+    Parun.Oracle.Syntax.Ability
+    Parun.Oracle.Syntax.Cost
+    Parun.Oracle.Syntax.Effect
+    Parun.Oracle.Syntax.Grammar
+    Parun.Oracle.Syntax.Keyword
+    Parun.Oracle.Syntax.Noun
+    Parun.Oracle.Syntax.Number
+    Parun.Oracle.Syntax.Reference
+    Parun.Oracle.Syntax.Scope
+    Parun.Oracle.Syntax.Trigger
     Parun.Oracle.Target
     Parun.Oracle.Trigger
+    Parun.OracleReadingSpec
     Parun.OracleSpec
     Parun.OutsideTheGameSpec
     Parun.PhasingSpec
