@@ -31,6 +31,7 @@ codec =
       Arm.payload "ChooseUpTo" Quantity.codec ModeSelection.ChooseUpTo (\x -> case x of ModeSelection.ChooseUpTo y -> Just y; _ -> Nothing),
       -- Recurses on 'codec' itself, as ChooseInstead does.
       Arm.payload "ChooseOptionally" codec ModeSelection.ChooseOptionally (\x -> case x of ModeSelection.ChooseOptionally y -> Just y; _ -> Nothing),
+      Arm.payload "ChooseExactlyAtRandom" Common.natural ModeSelection.ChooseExactlyAtRandom (\x -> case x of ModeSelection.ChooseExactlyAtRandom y -> Just y; _ -> Nothing),
       Arm.payload "ChoosePawprintsWithRepeats" ChoosePawprints.codec ModeSelection.ChoosePawprintsWithRepeats (\x -> case x of ModeSelection.ChoosePawprintsWithRepeats y -> Just y; _ -> Nothing)
     ]
 
@@ -43,4 +44,5 @@ tagOf x = case x of
   ModeSelection.ChooseInstead {} -> "ChooseInstead"
   ModeSelection.ChooseUpTo {} -> "ChooseUpTo"
   ModeSelection.ChooseOptionally {} -> "ChooseOptionally"
+  ModeSelection.ChooseExactlyAtRandom {} -> "ChooseExactlyAtRandom"
   ModeSelection.ChoosePawprintsWithRepeats {} -> "ChoosePawprintsWithRepeats"

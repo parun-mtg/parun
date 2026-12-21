@@ -99,15 +99,12 @@
                           }
                         }
                       }
-                    ],
-                    "orElse": {
-                      "selection": "AtRandom",
-                      "siblings": [
-                        1,
-                        2
-                      ]
-                    }
-                  },
+                    ]
+                  }
+                ]
+              },
+              {
+                "clauses": [
                   {
                     "effects": [
                       {
@@ -155,15 +152,12 @@
                           }
                         }
                       }
-                    ],
-                    "orElse": {
-                      "selection": "AtRandom",
-                      "siblings": [
-                        0,
-                        2
-                      ]
-                    }
-                  },
+                    ]
+                  }
+                ]
+              },
+              {
+                "clauses": [
                   {
                     "effects": [
                       {
@@ -252,18 +246,15 @@
                           }
                         }
                       }
-                    ],
-                    "orElse": {
-                      "selection": "AtRandom",
-                      "siblings": [
-                        0,
-                        1
-                      ]
-                    }
+                    ]
                   }
                 ]
               }
-            ]
+            ],
+            "selection": {
+              "type": "ChooseExactlyAtRandom",
+              "value": 1
+            }
           }
         }
       ],
