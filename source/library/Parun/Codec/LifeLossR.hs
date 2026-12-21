@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LifeLossR where
@@ -10,11 +9,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.LifeLossR as LifeLossR
 
 codec :: Codec.Codec LifeLossR.LifeLossR
-codec = Fields.object $ do
-  matching <- Fields.required "matching" LifeLossPattern.codec LifeLossR.matching
-  rewrite <- Fields.required "rewrite" LifeLossRewrite.codec LifeLossR.rewrite
-  pure
+codec =
+  Fields.object $
     LifeLossR.MkLifeLossR
-      { LifeLossR.matching = matching,
-        LifeLossR.rewrite = rewrite
-      }
+      <$> Fields.required "matching" LifeLossPattern.codec LifeLossR.matching
+      <*> Fields.required "rewrite" LifeLossRewrite.codec LifeLossR.rewrite

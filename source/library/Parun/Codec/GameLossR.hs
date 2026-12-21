@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.GameLossR where
@@ -15,11 +14,8 @@ codec ::
   (Typeable.Typeable effect) =>
   Codec.Codec effect ->
   Codec.Codec (GameLossR.GameLossR effect)
-codec effectCodec = Fields.object $ do
-  whose <- Fields.required "whose" ControllerRelation.codec GameLossR.whose
-  instead <- Fields.required "instead" (Common.seq effectCodec) GameLossR.instead
-  pure
+codec effectCodec =
+  Fields.object $
     GameLossR.MkGameLossR
-      { GameLossR.whose = whose,
-        GameLossR.instead = instead
-      }
+      <$> Fields.required "whose" ControllerRelation.codec GameLossR.whose
+      <*> Fields.required "instead" (Common.seq effectCodec) GameLossR.instead

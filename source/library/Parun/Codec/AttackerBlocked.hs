@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttackerBlocked where
@@ -15,16 +14,12 @@ import qualified Parun.Types.AttackerBlocked as AttackerBlocked
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
 -- never card data.
 codec :: Codec.Codec AttackerBlocked.AttackerBlocked
-codec = Fields.object $ do
-  attacker <- Fields.required "attacker" ObjectId.codec AttackerBlocked.attacker
-  defender <- Fields.required "defender" PlayerId.codec AttackerBlocked.defender
-  -- Defaulted rather than required, and to NO creature: CR 509.1h's escape
-  -- clause is the one producer that leaves nobody blocking the creature, so
-  -- the key rides on every other road.
-  blockers <- Fields.defaulted "blockers" Set.empty (Common.set ObjectId.codec) AttackerBlocked.blockers
-  pure
+codec =
+  Fields.object $
     AttackerBlocked.MkAttackerBlocked
-      { AttackerBlocked.attacker = attacker,
-        AttackerBlocked.defender = defender,
-        AttackerBlocked.blockers = blockers
-      }
+      <$> Fields.required "attacker" ObjectId.codec AttackerBlocked.attacker
+      <*> Fields.required "defender" PlayerId.codec AttackerBlocked.defender
+      -- Defaulted rather than required, and to NO creature: CR 509.1h's escape
+      -- clause is the one producer that leaves nobody blocking the creature, so
+      -- the key rides on every other road.
+      <*> Fields.defaulted "blockers" Set.empty (Common.set ObjectId.codec) AttackerBlocked.blockers

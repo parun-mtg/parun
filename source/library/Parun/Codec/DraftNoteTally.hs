@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DraftNoteTally where
@@ -12,8 +11,9 @@ import qualified Parun.Types.DraftNoteTally as DraftNoteTally
 
 -- | The tag that picks it is Parun.Codec.Quantity's "DraftNotes".
 codec :: Codec.Codec DraftNoteTally.DraftNoteTally
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec DraftNoteTally.player
-  card <- Fields.required "card" CardName.codec DraftNoteTally.card
-  fold <- Fields.required "fold" NoteFold.codec DraftNoteTally.fold
-  pure DraftNoteTally.MkDraftNoteTally {DraftNoteTally.player = player, DraftNoteTally.card = card, DraftNoteTally.fold = fold}
+codec =
+  Fields.object $
+    DraftNoteTally.MkDraftNoteTally
+      <$> Fields.required "player" PlayerRef.codec DraftNoteTally.player
+      <*> Fields.required "card" CardName.codec DraftNoteTally.card
+      <*> Fields.required "fold" NoteFold.codec DraftNoteTally.fold

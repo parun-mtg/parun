@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.EntersTrigger where
@@ -12,11 +11,8 @@ import qualified Parun.Types.EntersTrigger as EntersTrigger
 -- | A bare object keyed by the record's field names. The source and
 -- EachOccurrence write no key (EntersTrigger.defaultValue).
 codec :: Codec.Codec EntersTrigger.EntersTrigger
-codec = Fields.object $ do
-  permanent <- Fields.defaulted "permanent" (EntersTrigger.permanent EntersTrigger.defaultValue) ActingPermanent.codec EntersTrigger.permanent
-  batching <- Fields.defaulted "batching" (EntersTrigger.batching EntersTrigger.defaultValue) Batching.codec EntersTrigger.batching
-  pure
+codec =
+  Fields.object $
     EntersTrigger.MkEntersTrigger
-      { EntersTrigger.permanent = permanent,
-        EntersTrigger.batching = batching
-      }
+      <$> Fields.defaulted "permanent" (EntersTrigger.permanent EntersTrigger.defaultValue) ActingPermanent.codec EntersTrigger.permanent
+      <*> Fields.defaulted "batching" (EntersTrigger.batching EntersTrigger.defaultValue) Batching.codec EntersTrigger.batching

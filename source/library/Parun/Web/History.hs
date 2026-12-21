@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 -- | The games this browser finished (#9431): each kept as the summary its
@@ -97,27 +96,31 @@ key :: Game -> Text.Text
 key = Text.pack . show . ended
 
 codec :: Codec.Codec Game
-codec = Fields.object $ do
-  ended' <- Fields.required "ended" Common.integer ended
-  offset' <- Fields.required "offset" Common.integer offset
-  build' <- Fields.required "build" Common.text build
-  verdict' <- Fields.required "verdict" Ending.verdictCodec verdict
-  turns' <- Fields.required "turns" Common.natural turns
-  said' <- Fields.required "said" (Common.list Common.text) said
-  seats' <- Fields.required "seats" (Common.list seatCodec) seats
-  format' <- Fields.defaulted "format" Nothing (Common.maybe Common.text) format
-  imported' <- Fields.defaulted "imported" False Common.boolean imported
-  pure (MkGame ended' offset' build' verdict' turns' said' seats' format' imported')
+codec =
+  Fields.object $
+    MkGame
+      <$> Fields.required "ended" Common.integer ended
+      <*> Fields.required "offset" Common.integer offset
+      <*> Fields.required "build" Common.text build
+      <*> Fields.required "verdict" Ending.verdictCodec verdict
+      <*> Fields.required "turns" Common.natural turns
+      <*> Fields.required "said" (Common.list Common.text) said
+      <*> Fields.required "seats" (Common.list seatCodec) seats
+      <*> Fields.defaulted "format" Nothing (Common.maybe Common.text) format
+      <*> Fields.defaulted "imported" False Common.boolean imported
 
 seatCodec :: Codec.Codec Seat
-seatCodec = Fields.object $ do
-  who' <- Fields.required "who" Arm.enum who
-  deck' <- Fields.required "deck" Common.text deck
-  name' <- Fields.required "name" (Common.maybe Common.text) deckName
-  colours' <- Fields.required "colours" (Common.set Codec.Color.codec) colours
-  -- A summary kept before seats had names reads as one naming none.
-  called <- Fields.defaulted "seatName" Nothing (Common.maybe Common.text) (fmap Name.text . seatName)
-  pure (MkSeat who' deck' name' colours' (called >>= Name.chosen))
+seatCodec =
+  Fields.object $
+    ( \who' deck' name' colours' called ->
+        MkSeat who' deck' name' colours' (called >>= Name.chosen)
+    )
+      <$> Fields.required "who" Arm.enum who
+      <*> Fields.required "deck" Common.text deck
+      <*> Fields.required "name" (Common.maybe Common.text) deckName
+      <*> Fields.required "colours" (Common.set Codec.Color.codec) colours
+      -- A summary kept before seats had names reads as one naming none.
+      <*> Fields.defaulted "seatName" Nothing (Common.maybe Common.text) (fmap Name.text . seatName)
 
 -- | A game's summary as the page keeps it: one line.
 encode :: Game -> Text.Text

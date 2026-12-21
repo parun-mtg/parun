@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Cloak where
@@ -15,15 +14,10 @@ import qualified Parun.Types.Cloak as Cloak
 -- of their own library. The order is elided when unshuffled and the slot when
 -- absent, ManifestDread's.
 codec :: Codec.Codec Cloak.Cloak
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec Cloak.player
-  cards <- Fields.defaulted "cards" Nothing (Common.maybe ObjectRef.codec) Cloak.cards
-  shuffled <- Fields.defaulted "shuffled" False Common.boolean Cloak.shuffled
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Cloak.slot
-  pure
+codec =
+  Fields.object $
     Cloak.MkCloak
-      { Cloak.player = player,
-        Cloak.cards = cards,
-        Cloak.shuffled = shuffled,
-        Cloak.slot = slot
-      }
+      <$> Fields.required "player" PlayerRef.codec Cloak.player
+      <*> Fields.defaulted "cards" Nothing (Common.maybe ObjectRef.codec) Cloak.cards
+      <*> Fields.defaulted "shuffled" False Common.boolean Cloak.shuffled
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Cloak.slot

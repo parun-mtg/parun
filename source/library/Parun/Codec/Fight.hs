@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Fight where
@@ -16,20 +15,14 @@ import qualified Parun.Types.Hop as Hop
 -- Both slot keys required: CR 701.14a's fight has no one-sided form, so a card
 -- that named only one slot would be a fight with nothing.
 codec :: Codec.Codec Fight.Fight
-codec = Fields.objectWith printedShape $ do
-  first <- Fields.required "first" SlotName.codec Fight.first
-  second <- Fields.required "second" SlotName.codec Fight.second
-  hop <- Fields.defaulted "hop" Hop.Itself Hop.codec Fight.hop
-  excessTally <- Fields.defaulted "excessTally" Nothing (Common.maybe SlotName.codec) Fight.excessTally
-  paired <- Fields.defaulted "paired" False Common.boolean Fight.paired
-  pure
+codec =
+  Fields.objectWith printedShape $
     Fight.MkFight
-      { Fight.first = first,
-        Fight.second = second,
-        Fight.hop = hop,
-        Fight.excessTally = excessTally,
-        Fight.paired = paired
-      }
+      <$> Fields.required "first" SlotName.codec Fight.first
+      <*> Fields.required "second" SlotName.codec Fight.second
+      <*> Fields.defaulted "hop" Hop.Itself Hop.codec Fight.hop
+      <*> Fields.defaulted "excessTally" Nothing (Common.maybe SlotName.codec) Fight.excessTally
+      <*> Fields.defaulted "paired" False Common.boolean Fight.paired
 
 -- Unprinted: a paired fight tallying excess damage, whose second creature is
 -- several, and one slot named as both beside a hop, a pairing or a tally, none

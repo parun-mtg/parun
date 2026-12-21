@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ActiveCopy where
@@ -14,21 +13,13 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ActiveCopy as ActiveCopy
 
 codec :: Codec.Codec ActiveCopy.ActiveCopy
-codec = Fields.object $ do
-  source <- Fields.required "source" ObjectId.codec ActiveCopy.source
-  timestamp <- Fields.required "timestamp" Timestamp.codec ActiveCopy.timestamp
-  expiry <- Fields.required "expiry" Expiry.codec ActiveCopy.expiry
-  covers <- Fields.required "covers" CopyCoverage.codec ActiveCopy.covers
-  snapshot <- Fields.required "snapshot" ProjectedCharacteristics.codec ActiveCopy.snapshot
-  turned <- Fields.defaulted "turned" Nothing (Common.maybe ProjectedCharacteristics.codec) ActiveCopy.turned
-  up <- Fields.defaulted "up" Nothing (Common.maybe ProjectedCharacteristics.codec) ActiveCopy.up
-  pure
+codec =
+  Fields.object $
     ActiveCopy.MkActiveCopy
-      { ActiveCopy.source = source,
-        ActiveCopy.timestamp = timestamp,
-        ActiveCopy.expiry = expiry,
-        ActiveCopy.covers = covers,
-        ActiveCopy.snapshot = snapshot,
-        ActiveCopy.turned = turned,
-        ActiveCopy.up = up
-      }
+      <$> Fields.required "source" ObjectId.codec ActiveCopy.source
+      <*> Fields.required "timestamp" Timestamp.codec ActiveCopy.timestamp
+      <*> Fields.required "expiry" Expiry.codec ActiveCopy.expiry
+      <*> Fields.required "covers" CopyCoverage.codec ActiveCopy.covers
+      <*> Fields.required "snapshot" ProjectedCharacteristics.codec ActiveCopy.snapshot
+      <*> Fields.defaulted "turned" Nothing (Common.maybe ProjectedCharacteristics.codec) ActiveCopy.turned
+      <*> Fields.defaulted "up" Nothing (Common.maybe ProjectedCharacteristics.codec) ActiveCopy.up

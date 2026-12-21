@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Repeat where
@@ -23,21 +22,13 @@ codec ::
   (Typeable.Typeable effect, Eq effect) =>
   Codec.Codec effect ->
   Codec.Codec (Repeat.Repeat effect)
-codec effectCodec = Fields.object $ do
-  again <- Fields.required "again" Again.codec Repeat.again
-  body <- Fields.required "body" (Common.seq effectCodec) Repeat.body
-  gate <- Fields.defaulted "gate" Nothing (Common.maybe Condition.codec) Repeat.gate
-  otherChooser <- Fields.defaulted "otherChooser" Nothing (Common.maybe PlayerRef.codec) Repeat.otherChooser
-  ifAgain <- Fields.defaulted "ifAgain" Seq.empty (Common.seq effectCodec) Repeat.ifAgain
-  payGate <- Fields.defaulted "payGate" Nothing (Common.maybe PayGate.codec) Repeat.payGate
-  across <- Fields.defaulted "across" Set.empty (Common.set SlotName.codec) Repeat.across
-  pure
+codec effectCodec =
+  Fields.object $
     Repeat.MkRepeat
-      { Repeat.again = again,
-        Repeat.body = body,
-        Repeat.gate = gate,
-        Repeat.otherChooser = otherChooser,
-        Repeat.ifAgain = ifAgain,
-        Repeat.payGate = payGate,
-        Repeat.across = across
-      }
+      <$> Fields.required "again" Again.codec Repeat.again
+      <*> Fields.required "body" (Common.seq effectCodec) Repeat.body
+      <*> Fields.defaulted "gate" Nothing (Common.maybe Condition.codec) Repeat.gate
+      <*> Fields.defaulted "otherChooser" Nothing (Common.maybe PlayerRef.codec) Repeat.otherChooser
+      <*> Fields.defaulted "ifAgain" Seq.empty (Common.seq effectCodec) Repeat.ifAgain
+      <*> Fields.defaulted "payGate" Nothing (Common.maybe PayGate.codec) Repeat.payGate
+      <*> Fields.defaulted "across" Set.empty (Common.set SlotName.codec) Repeat.across

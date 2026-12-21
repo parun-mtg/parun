@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CountedAct where
@@ -11,8 +10,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CountedAct as CountedAct
 
 codec :: Codec.Codec CountedAct.CountedAct
-codec = Fields.object $ do
-  action <- Fields.required "action" PlayerAction.codec CountedAct.action
-  player <- Fields.required "player" PlayerId.codec CountedAct.player
-  value <- Fields.required "value" Common.natural CountedAct.value
-  pure CountedAct.MkCountedAct {CountedAct.action = action, CountedAct.player = player, CountedAct.value = value}
+codec =
+  Fields.object $
+    CountedAct.MkCountedAct
+      <$> Fields.required "action" PlayerAction.codec CountedAct.action
+      <*> Fields.required "player" PlayerId.codec CountedAct.player
+      <*> Fields.required "value" Common.natural CountedAct.value

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PreventionRider where
@@ -22,19 +21,12 @@ import qualified Parun.Types.SlotName as SlotName
 -- so it takes 'Common.textMap' rather than 'Common.naturalMap' -- the same wrap
 -- Parun.Codec.Binding and Parun.Codec.TargetSlot pass.
 codec :: Codec.Codec PreventionRider.PreventionRider
-codec = Fields.object $ do
-  effects <- Fields.required "effects" (Common.seq (Effect.codec Card.codec (GrantedAbility.codec Card.codec))) PreventionRider.effects
-  targets <- Fields.required "targets" (Common.textMap SlotName.unwrap (Right . SlotName.MkSlotName) (Common.set Recipient.codec)) PreventionRider.targets
-  controller <- Fields.required "controller" PlayerId.codec PreventionRider.controller
-  source <- Fields.required "source" ObjectId.codec PreventionRider.source
-  kind <- Fields.defaulted "kind" Nothing (Common.maybe StackObjectKind.codec) PreventionRider.kind
-  obligation <- Fields.defaulted "obligation" RiderObligation.Mandatory RiderObligation.codec PreventionRider.obligation
-  pure
+codec =
+  Fields.object $
     PreventionRider.MkPreventionRider
-      { PreventionRider.effects = effects,
-        PreventionRider.targets = targets,
-        PreventionRider.controller = controller,
-        PreventionRider.source = source,
-        PreventionRider.kind = kind,
-        PreventionRider.obligation = obligation
-      }
+      <$> Fields.required "effects" (Common.seq (Effect.codec Card.codec (GrantedAbility.codec Card.codec))) PreventionRider.effects
+      <*> Fields.required "targets" (Common.textMap SlotName.unwrap (Right . SlotName.MkSlotName) (Common.set Recipient.codec)) PreventionRider.targets
+      <*> Fields.required "controller" PlayerId.codec PreventionRider.controller
+      <*> Fields.required "source" ObjectId.codec PreventionRider.source
+      <*> Fields.defaulted "kind" Nothing (Common.maybe StackObjectKind.codec) PreventionRider.kind
+      <*> Fields.defaulted "obligation" RiderObligation.Mandatory RiderObligation.codec PreventionRider.obligation

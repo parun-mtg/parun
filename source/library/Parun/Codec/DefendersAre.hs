@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DefendersAre where
@@ -10,6 +9,7 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.DefendersAre as DefendersAre
 
 codec :: Codec.Codec DefendersAre.DefendersAre
-codec = Fields.object $ do
-  players <- Fields.required "players" (Common.list Label.codec) DefendersAre.players
-  pure DefendersAre.MkDefendersAre {DefendersAre.players = players}
+codec =
+  Fields.object $
+    DefendersAre.MkDefendersAre
+      <$> Fields.required "players" (Common.list Label.codec) DefendersAre.players

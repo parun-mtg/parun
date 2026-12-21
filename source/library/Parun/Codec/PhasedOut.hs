@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PhasedOut where
@@ -31,11 +30,12 @@ codec =
 -- | Until's three fields as an object; a spent ending and an unchanged
 -- phase-in status are absent keys.
 untilCodec :: Codec.Codec (PlayerId.Type.PlayerId, Maybe ReturnEnding.Type.ReturnEnding, Maybe TapState.Type.TapState)
-untilCodec = Fields.object $ do
-  under <- Fields.required "under" PlayerId.codec (\(x, _, _) -> x)
-  ending <- Fields.defaulted "ending" Nothing (Common.maybe ReturnEnding.codec) (\(_, x, _) -> x)
-  phasesIn <- Fields.defaulted "phasesIn" Nothing (Common.maybe TapState.codec) (\(_, _, x) -> x)
-  pure (under, ending, phasesIn)
+untilCodec =
+  Fields.object $
+    (,,)
+      <$> Fields.required "under" PlayerId.codec (\(x, _, _) -> x)
+      <*> Fields.defaulted "ending" Nothing (Common.maybe ReturnEnding.codec) (\(_, x, _) -> x)
+      <*> Fields.defaulted "phasesIn" Nothing (Common.maybe TapState.codec) (\(_, _, x) -> x)
 
 tagOf :: PhasedOut.PhasedOut -> String
 tagOf x = case x of

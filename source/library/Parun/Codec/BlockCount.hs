@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BlockCount where
@@ -25,10 +24,11 @@ codec =
 
 -- | AtLeast's two fields as an object; "others" defaults to any creature.
 floorCodec :: Codec.Codec (Natural.Natural, FilterType.Filter KeywordType.Keyword)
-floorCodec = Fields.object $ do
-  floor_ <- Fields.required "floor" Common.natural fst
-  others <- Fields.defaulted "others" (FilterType.And []) (Filter.codec Keyword.codec) snd
-  pure (floor_, others)
+floorCodec =
+  Fields.object $
+    (,)
+      <$> Fields.required "floor" Common.natural fst
+      <*> Fields.defaulted "others" (FilterType.And []) (Filter.codec Keyword.codec) snd
 
 tagOf :: BlockCount.BlockCount -> String
 tagOf x = case x of

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CounterChange where
@@ -16,17 +15,11 @@ import qualified Parun.Types.CounterChange as CounterChange
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
 -- never card data.
 codec :: Codec.Codec CounterChange.CounterChange
-codec = Fields.object $ do
-  object <- Fields.required "object" ObjectId.codec CounterChange.object
-  kind <- Fields.required "kind" (CounterKind.codec Keyword.codec) CounterChange.kind
-  before <- Fields.required "before" Common.natural CounterChange.before
-  after <- Fields.required "after" Common.natural CounterChange.after
-  snapshot <- Fields.required "snapshot" ObjectSnapshot.codec CounterChange.snapshot
-  pure
+codec =
+  Fields.object $
     CounterChange.MkCounterChange
-      { CounterChange.object = object,
-        CounterChange.kind = kind,
-        CounterChange.before = before,
-        CounterChange.after = after,
-        CounterChange.snapshot = snapshot
-      }
+      <$> Fields.required "object" ObjectId.codec CounterChange.object
+      <*> Fields.required "kind" (CounterKind.codec Keyword.codec) CounterChange.kind
+      <*> Fields.required "before" Common.natural CounterChange.before
+      <*> Fields.required "after" Common.natural CounterChange.after
+      <*> Fields.required "snapshot" ObjectSnapshot.codec CounterChange.snapshot

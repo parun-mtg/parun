@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LeavesTrigger where
@@ -26,22 +25,15 @@ import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 -- activation. It is refused, and Parun.Codec.LeavesTriggerSpec's "rejects
 -- whileActivating without a destination" proves the refusal.
 codec :: Codec.Codec LeavesTrigger.LeavesTrigger
-codec = Fields.objectWith activationHasDestination $ do
-  permanent <- Fields.defaulted "permanent" (LeavesTrigger.permanent LeavesTrigger.defaultValue) LeavingPermanent.codec LeavesTrigger.permanent
-  destinations <- Fields.defaulted "destinations" (LeavesTrigger.destinations LeavesTrigger.defaultValue) (Common.set OwnedZone.codec) LeavesTrigger.destinations
-  excluded <- Fields.defaulted "excluded" (LeavesTrigger.excluded LeavesTrigger.defaultValue) (Common.set OwnedZone.codec) LeavesTrigger.excluded
-  batching <- Fields.defaulted "batching" (LeavesTrigger.batching LeavesTrigger.defaultValue) Batching.codec LeavesTrigger.batching
-  whileActivating <- Fields.defaulted "whileActivating" Nothing (Common.maybe (KeywordDesignator.codec Keyword.codec)) LeavesTrigger.whileActivating
-  removal <- Fields.defaulted "removal" (LeavesTrigger.removal LeavesTrigger.defaultValue) RemovalIs.codec LeavesTrigger.removal
-  pure
+codec =
+  Fields.objectWith activationHasDestination $
     LeavesTrigger.MkLeavesTrigger
-      { LeavesTrigger.permanent = permanent,
-        LeavesTrigger.destinations = destinations,
-        LeavesTrigger.excluded = excluded,
-        LeavesTrigger.batching = batching,
-        LeavesTrigger.whileActivating = whileActivating,
-        LeavesTrigger.removal = removal
-      }
+      <$> Fields.defaulted "permanent" (LeavesTrigger.permanent LeavesTrigger.defaultValue) LeavingPermanent.codec LeavesTrigger.permanent
+      <*> Fields.defaulted "destinations" (LeavesTrigger.destinations LeavesTrigger.defaultValue) (Common.set OwnedZone.codec) LeavesTrigger.destinations
+      <*> Fields.defaulted "excluded" (LeavesTrigger.excluded LeavesTrigger.defaultValue) (Common.set OwnedZone.codec) LeavesTrigger.excluded
+      <*> Fields.defaulted "batching" (LeavesTrigger.batching LeavesTrigger.defaultValue) Batching.codec LeavesTrigger.batching
+      <*> Fields.defaulted "whileActivating" Nothing (Common.maybe (KeywordDesignator.codec Keyword.codec)) LeavesTrigger.whileActivating
+      <*> Fields.defaulted "removal" (LeavesTrigger.removal LeavesTrigger.defaultValue) RemovalIs.codec LeavesTrigger.removal
 
 activationHasDestination :: LeavesTrigger.LeavesTrigger -> Either Text.Text LeavesTrigger.LeavesTrigger
 activationHasDestination t

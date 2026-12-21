@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChangeWord where
@@ -11,11 +10,8 @@ import qualified Parun.Types.ChangeWord as ChangeWord
 -- | A bare object keyed by the record's field names, replacing the two-element
 -- array this payload used to be (#1464).
 codec :: Codec.Codec ChangeWord.ChangeWord
-codec = Fields.object $ do
-  from_ <- Fields.required "from" TextWord.codec ChangeWord.from
-  to <- Fields.required "to" TextWord.codec ChangeWord.to
-  pure
+codec =
+  Fields.object $
     ChangeWord.MkChangeWord
-      { ChangeWord.from = from_,
-        ChangeWord.to = to
-      }
+      <$> Fields.required "from" TextWord.codec ChangeWord.from
+      <*> Fields.required "to" TextWord.codec ChangeWord.to

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TopOfGraveyard where
@@ -18,9 +17,10 @@ import qualified Parun.Types.TopOfGraveyard as TopOfGraveyard
 -- shape without its side deck. @filter@ and @end@ are defaulted, so the
 -- unnarrowed top writes neither key.
 codec :: Codec.Codec TopOfGraveyard.TopOfGraveyard
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec TopOfGraveyard.player
-  count <- Fields.required "count" Quantity.codec TopOfGraveyard.count
-  filter_ <- Fields.defaulted "filter" (Filter.And []) (Filter.codec Keyword.codec) TopOfGraveyard.filter
-  end <- Fields.defaulted "end" LibraryPosition.Top LibraryPosition.codec TopOfGraveyard.end
-  pure TopOfGraveyard.MkTopOfGraveyard {TopOfGraveyard.player = player, TopOfGraveyard.count = count, TopOfGraveyard.filter = filter_, TopOfGraveyard.end = end}
+codec =
+  Fields.object $
+    TopOfGraveyard.MkTopOfGraveyard
+      <$> Fields.required "player" PlayerRef.codec TopOfGraveyard.player
+      <*> Fields.required "count" Quantity.codec TopOfGraveyard.count
+      <*> Fields.defaulted "filter" (Filter.And []) (Filter.codec Keyword.codec) TopOfGraveyard.filter
+      <*> Fields.defaulted "end" LibraryPosition.Top LibraryPosition.codec TopOfGraveyard.end

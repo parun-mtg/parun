@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.InZone where
@@ -36,7 +35,8 @@ undividedShared inZone
 -- | A bare object keyed by the record's field names, replacing the two-element
 -- array this payload used to be (#1464).
 codec :: Codec.Codec InZone.InZone
-codec = Fields.objectWith undividedShared $ do
-  zone <- Fields.required "zone" Zone.codec InZone.zone
-  player <- Fields.required "player" PlayerRef.codec InZone.player
-  pure InZone.MkInZone {InZone.zone = zone, InZone.player = player}
+codec =
+  Fields.objectWith undividedShared $
+    InZone.MkInZone
+      <$> Fields.required "zone" Zone.codec InZone.zone
+      <*> Fields.required "player" PlayerRef.codec InZone.player

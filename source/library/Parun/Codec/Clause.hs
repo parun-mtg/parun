@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Clause where
@@ -22,19 +21,12 @@ import qualified Parun.Types.Optionality as Optionality
 -- 118.12's "If you do", CR 701.46a's "if", CR 608.2d's "or", CR 603.5's "may",
 -- and CR 118.12's resolution cost.
 codec :: (Typeable.Typeable card, Eq card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (Clause.Clause card ability)
-codec cardCodec abilityCodec = Fields.object $ do
-  condition <- Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) Clause.condition
-  effects <- Fields.defaulted "effects" Seq.empty (Common.seq (Effect.codec cardCodec abilityCodec)) Clause.effects
-  ifTaken <- Fields.defaulted "ifTaken" Nothing (Common.maybe IfTaken.codec) Clause.ifTaken
-  optionality <- Fields.defaulted "optionality" Optionality.Mandatory Optionality.codec Clause.optionality
-  orElse <- Fields.defaulted "orElse" Nothing (Common.maybe OrElse.codec) Clause.orElse
-  payGate <- Fields.defaulted "payGate" Nothing (Common.maybe PayGate.codec) Clause.payGate
-  pure
+codec cardCodec abilityCodec =
+  Fields.object $
     Clause.MkClause
-      { Clause.ifTaken = ifTaken,
-        Clause.condition = condition,
-        Clause.orElse = orElse,
-        Clause.optionality = optionality,
-        Clause.payGate = payGate,
-        Clause.effects = effects
-      }
+      <$> Fields.defaulted "ifTaken" Nothing (Common.maybe IfTaken.codec) Clause.ifTaken
+      <*> Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) Clause.condition
+      <*> Fields.defaulted "orElse" Nothing (Common.maybe OrElse.codec) Clause.orElse
+      <*> Fields.defaulted "optionality" Optionality.Mandatory Optionality.codec Clause.optionality
+      <*> Fields.defaulted "payGate" Nothing (Common.maybe PayGate.codec) Clause.payGate
+      <*> Fields.defaulted "effects" Seq.empty (Common.seq (Effect.codec cardCodec abilityCodec)) Clause.effects

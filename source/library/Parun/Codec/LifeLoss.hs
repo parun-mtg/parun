@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LifeLoss where
@@ -17,15 +16,10 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause.Type
 -- written exactly as it was before the cause existed, plus a "cause" ELIDED at
 -- CR 119.3's ordinary one -- which is every printing in data\/cards\/.
 codec :: Codec.Codec LifeLoss.LifeLoss
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec LifeLoss.player
-  quantity <- Fields.required "quantity" Quantity.codec LifeLoss.quantity
-  cause <- Fields.defaulted "cause" LifeLossCause.Type.ByEffect LifeLossCause.codec LifeLoss.cause
-  tally <- Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) LifeLoss.tally
-  pure
+codec =
+  Fields.object $
     LifeLoss.MkLifeLoss
-      { LifeLoss.player = player,
-        LifeLoss.quantity = quantity,
-        LifeLoss.cause = cause,
-        LifeLoss.tally = tally
-      }
+      <$> Fields.required "player" PlayerRef.codec LifeLoss.player
+      <*> Fields.required "quantity" Quantity.codec LifeLoss.quantity
+      <*> Fields.defaulted "cause" LifeLossCause.Type.ByEffect LifeLossCause.codec LifeLoss.cause
+      <*> Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) LifeLoss.tally

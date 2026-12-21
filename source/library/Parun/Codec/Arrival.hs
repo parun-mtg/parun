@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Arrival where
@@ -12,13 +11,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Arrival as Arrival
 
 codec :: Codec.Codec Arrival.Arrival
-codec = Fields.object $ do
-  owner <- Fields.required "owner" PlayerId.codec Arrival.owner
-  end <- Fields.required "end" ArrivalEnd.codec Arrival.end
-  cards <- Fields.required "cards" (Common.seq ObjectId.codec) Arrival.cards
-  pure
+codec =
+  Fields.object $
     Arrival.MkArrival
-      { Arrival.owner = owner,
-        Arrival.end = end,
-        Arrival.cards = cards
-      }
+      <$> Fields.required "owner" PlayerId.codec Arrival.owner
+      <*> Fields.required "end" ArrivalEnd.codec Arrival.end
+      <*> Fields.required "cards" (Common.seq ObjectId.codec) Arrival.cards

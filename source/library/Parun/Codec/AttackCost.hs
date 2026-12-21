@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttackCost where
@@ -24,15 +23,10 @@ import qualified Parun.Types.AttackCost as AttackCost
 -- weaker card than printed, in the attacking player's favour -- so every card
 -- states which family it belongs to. "while" is absent for an ungated cost.
 codec :: Codec.Codec AttackCost.AttackCost
-codec = Fields.object $ do
-  subject <- Fields.required "subject" Affected.codec AttackCost.subject
-  perAttacker <- Fields.required "perAttacker" PerCreature.codec AttackCost.perAttacker
-  scope <- Fields.required "scope" AttackCostScope.codec AttackCost.scope
-  while <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) AttackCost.while
-  pure
+codec =
+  Fields.object $
     AttackCost.MkAttackCost
-      { AttackCost.subject = subject,
-        AttackCost.perAttacker = perAttacker,
-        AttackCost.scope = scope,
-        AttackCost.while = while
-      }
+      <$> Fields.required "subject" Affected.codec AttackCost.subject
+      <*> Fields.required "perAttacker" PerCreature.codec AttackCost.perAttacker
+      <*> Fields.required "scope" AttackCostScope.codec AttackCost.scope
+      <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) AttackCost.while

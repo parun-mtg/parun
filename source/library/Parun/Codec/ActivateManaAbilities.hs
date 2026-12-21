@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ActivateManaAbilities where
@@ -13,11 +12,8 @@ import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
 -- | A bare object keyed by the record's field names. The tag that picks it is
 -- written by Parun.Codec.Effect's ActivateManaAbilities arm.
 codec :: Codec.Codec ActivateManaAbilities.ActivateManaAbilities
-codec = Fields.object $ do
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) ActivateManaAbilities.filter
-  player <- Fields.required "player" PlayerRef.codec ActivateManaAbilities.player
-  pure
+codec =
+  Fields.object $
     ActivateManaAbilities.MkActivateManaAbilities
-      { ActivateManaAbilities.filter = filter_,
-        ActivateManaAbilities.player = player
-      }
+      <$> Fields.required "player" PlayerRef.codec ActivateManaAbilities.player
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) ActivateManaAbilities.filter

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Casualty where
@@ -15,8 +14,9 @@ import qualified Parun.Types.Casualty as Casualty
 -- @amount@ is null for X; the copy's exceptions are defaulted, so plain casualty
 -- N writes neither key.
 codec :: Codec.Codec Casualty.Casualty
-codec = Fields.object $ do
-  amount <- Fields.required "amount" (Common.maybe Common.natural) Casualty.amount
-  copyLoses <- Fields.defaulted "copyLoses" Set.empty (Common.set Supertype.codec) Casualty.copyLoses
-  copyLoyalty <- Fields.defaulted "copyLoyalty" Nothing (Common.maybe Loyalty.codec) Casualty.copyLoyalty
-  pure Casualty.MkCasualty {Casualty.amount = amount, Casualty.copyLoses = copyLoses, Casualty.copyLoyalty = copyLoyalty}
+codec =
+  Fields.object $
+    Casualty.MkCasualty
+      <$> Fields.required "amount" (Common.maybe Common.natural) Casualty.amount
+      <*> Fields.defaulted "copyLoses" Set.empty (Common.set Supertype.codec) Casualty.copyLoses
+      <*> Fields.defaulted "copyLoyalty" Nothing (Common.maybe Loyalty.codec) Casualty.copyLoyalty

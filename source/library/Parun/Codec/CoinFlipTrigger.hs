@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CoinFlipTrigger where
@@ -12,7 +11,8 @@ import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
 -- | A bare object keyed by the record's field names. Both keys are required:
 -- neither a seat nor an outcome has a reading every printing shares.
 codec :: Codec.Codec CoinFlipTrigger.CoinFlipTrigger
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRelation.codec CoinFlipTrigger.player
-  outcome <- Fields.required "outcome" FlipOutcome.codec CoinFlipTrigger.outcome
-  pure CoinFlipTrigger.MkCoinFlipTrigger {CoinFlipTrigger.player = player, CoinFlipTrigger.outcome = outcome}
+codec =
+  Fields.object $
+    CoinFlipTrigger.MkCoinFlipTrigger
+      <$> Fields.required "player" PlayerRelation.codec CoinFlipTrigger.player
+      <*> Fields.required "outcome" FlipOutcome.codec CoinFlipTrigger.outcome

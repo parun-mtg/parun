@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.GameSettings where
@@ -22,35 +21,20 @@ import qualified Parun.Types.GameSettings as GameSettings
 -- would have to guess, and CR 800.2's options are settled before the game
 -- begins (CR 806.2).
 codec :: Codec.Codec GameSettings.GameSettings
-codec = Fields.object $ do
-  brawl <- Fields.required "brawl" Common.boolean GameSettings.brawl
-  attackOption <- Fields.required "attackOption" (Common.maybe AttackOption.codec) GameSettings.attackOption
-  teams <- Fields.required "teams" Teams.codec GameSettings.teams
-  sharedTeamTurns <- Fields.required "sharedTeamTurns" Common.boolean GameSettings.sharedTeamTurns
-  sharedTeamLife <- Fields.required "sharedTeamLife" Common.boolean GameSettings.sharedTeamLife
-  rangeOfInfluence <- Fields.required "rangeOfInfluence" RangeOfInfluence.codec GameSettings.rangeOfInfluence
-  deployCreatures <- Fields.required "deployCreatures" Common.boolean GameSettings.deployCreatures
-  emperors <- Fields.required "emperors" Emperors.codec GameSettings.emperors
-  twoHeadedGiant <- Fields.required "twoHeadedGiant" Common.boolean GameSettings.twoHeadedGiant
-  alternatingTeams <- Fields.required "alternatingTeams" Common.boolean GameSettings.alternatingTeams
-  grandMelee <- Fields.required "grandMelee" Common.boolean GameSettings.grandMelee
-  ante <- Fields.required "ante" Common.boolean GameSettings.ante
-  singlePlanarDeck <- Fields.required "singlePlanarDeck" Common.boolean GameSettings.singlePlanarDeck
-  format <- Fields.required "format" (Common.maybe Format.codec) GameSettings.format
-  pure
+codec =
+  Fields.object $
     GameSettings.MkGameSettings
-      { GameSettings.brawl = brawl,
-        GameSettings.attackOption = attackOption,
-        GameSettings.teams = teams,
-        GameSettings.sharedTeamTurns = sharedTeamTurns,
-        GameSettings.sharedTeamLife = sharedTeamLife,
-        GameSettings.rangeOfInfluence = rangeOfInfluence,
-        GameSettings.deployCreatures = deployCreatures,
-        GameSettings.emperors = emperors,
-        GameSettings.twoHeadedGiant = twoHeadedGiant,
-        GameSettings.alternatingTeams = alternatingTeams,
-        GameSettings.grandMelee = grandMelee,
-        GameSettings.ante = ante,
-        GameSettings.singlePlanarDeck = singlePlanarDeck,
-        GameSettings.format = format
-      }
+      <$> Fields.required "brawl" Common.boolean GameSettings.brawl
+      <*> Fields.required "attackOption" (Common.maybe AttackOption.codec) GameSettings.attackOption
+      <*> Fields.required "teams" Teams.codec GameSettings.teams
+      <*> Fields.required "sharedTeamTurns" Common.boolean GameSettings.sharedTeamTurns
+      <*> Fields.required "sharedTeamLife" Common.boolean GameSettings.sharedTeamLife
+      <*> Fields.required "rangeOfInfluence" RangeOfInfluence.codec GameSettings.rangeOfInfluence
+      <*> Fields.required "deployCreatures" Common.boolean GameSettings.deployCreatures
+      <*> Fields.required "emperors" Emperors.codec GameSettings.emperors
+      <*> Fields.required "twoHeadedGiant" Common.boolean GameSettings.twoHeadedGiant
+      <*> Fields.required "alternatingTeams" Common.boolean GameSettings.alternatingTeams
+      <*> Fields.required "grandMelee" Common.boolean GameSettings.grandMelee
+      <*> Fields.required "ante" Common.boolean GameSettings.ante
+      <*> Fields.required "singlePlanarDeck" Common.boolean GameSettings.singlePlanarDeck
+      <*> Fields.required "format" (Common.maybe Format.codec) GameSettings.format

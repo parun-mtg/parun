@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.IgnoredAbility where
@@ -12,15 +11,10 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.IgnoredAbility as IgnoredAbility
 
 codec :: Codec.Codec IgnoredAbility.IgnoredAbility
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec IgnoredAbility.player
-  source <- Fields.required "source" ObjectId.codec IgnoredAbility.source
-  ability <- Fields.required "ability" AbilityName.codec IgnoredAbility.ability
-  expiry <- Fields.required "expiry" Expiry.codec IgnoredAbility.expiry
-  pure
+codec =
+  Fields.object $
     IgnoredAbility.MkIgnoredAbility
-      { IgnoredAbility.player = player,
-        IgnoredAbility.source = source,
-        IgnoredAbility.ability = ability,
-        IgnoredAbility.expiry = expiry
-      }
+      <$> Fields.required "player" PlayerId.codec IgnoredAbility.player
+      <*> Fields.required "source" ObjectId.codec IgnoredAbility.source
+      <*> Fields.required "ability" AbilityName.codec IgnoredAbility.ability
+      <*> Fields.required "expiry" Expiry.codec IgnoredAbility.expiry

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Measures where
@@ -13,13 +12,9 @@ import qualified Parun.Types.Measures as Measures
 -- | A bare object keyed by the record's field names. The tag that picks it is
 -- written by Parun.Codec.Filter's Measures arm.
 codec :: Codec.Codec Measures.Measures
-codec = Fields.object $ do
-  measure <- Fields.required "measure" Measure.codec Measures.measure
-  comparison <- Fields.required "comparison" Comparison.codec Measures.comparison
-  operand <- Fields.required "operand" Operand.codec Measures.operand
-  pure
+codec =
+  Fields.object $
     Measures.MkMeasures
-      { Measures.measure = measure,
-        Measures.comparison = comparison,
-        Measures.operand = operand
-      }
+      <$> Fields.required "measure" Measure.codec Measures.measure
+      <*> Fields.required "comparison" Comparison.codec Measures.comparison
+      <*> Fields.required "operand" Operand.codec Measures.operand

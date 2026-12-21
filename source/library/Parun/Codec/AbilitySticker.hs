@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AbilitySticker where
@@ -15,15 +14,10 @@ import qualified Parun.Types.AbilitySticker as AbilitySticker
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec AbilitySticker.AbilitySticker
-codec = Fields.object $ do
-  tickets <- Fields.required "tickets" Common.natural AbilitySticker.tickets
-  keywords <- Fields.defaulted "keywords" Map.empty (Common.repeats Keyword.codec) AbilitySticker.keywords
-  abilities <- Fields.defaulted "abilities" [] (Common.list (GrantedAbility.codec Card.codec)) AbilitySticker.abilities
-  castingPermissions <- Fields.defaulted "castingPermissions" [] (Common.list CastingPermission.codec) AbilitySticker.castingPermissions
-  pure
+codec =
+  Fields.object $
     AbilitySticker.MkAbilitySticker
-      { AbilitySticker.tickets = tickets,
-        AbilitySticker.keywords = keywords,
-        AbilitySticker.abilities = abilities,
-        AbilitySticker.castingPermissions = castingPermissions
-      }
+      <$> Fields.required "tickets" Common.natural AbilitySticker.tickets
+      <*> Fields.defaulted "keywords" Map.empty (Common.repeats Keyword.codec) AbilitySticker.keywords
+      <*> Fields.defaulted "abilities" [] (Common.list (GrantedAbility.codec Card.codec)) AbilitySticker.abilities
+      <*> Fields.defaulted "castingPermissions" [] (Common.list CastingPermission.codec) AbilitySticker.castingPermissions

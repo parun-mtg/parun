@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ActiveRuleWaiver where
@@ -16,21 +15,13 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ActiveRuleWaiver as ActiveRuleWaiver
 
 codec :: Codec.Codec ActiveRuleWaiver.ActiveRuleWaiver
-codec = Fields.object $ do
-  source <- Fields.required "source" ObjectId.codec ActiveRuleWaiver.source
-  controller <- Fields.required "controller" PlayerId.codec ActiveRuleWaiver.controller
-  timestamp <- Fields.required "timestamp" Timestamp.codec ActiveRuleWaiver.timestamp
-  expiry <- Fields.required "expiry" Expiry.codec ActiveRuleWaiver.expiry
-  affected <- Fields.required "affected" (Filter.codec Keyword.codec) ActiveRuleWaiver.affected
-  waives <- Fields.required "waives" RuleWaiver.codec ActiveRuleWaiver.waives
-  while <- Fields.optional "while" Condition.codec ActiveRuleWaiver.while
-  pure
+codec =
+  Fields.object $
     ActiveRuleWaiver.MkActiveRuleWaiver
-      { ActiveRuleWaiver.source = source,
-        ActiveRuleWaiver.controller = controller,
-        ActiveRuleWaiver.timestamp = timestamp,
-        ActiveRuleWaiver.expiry = expiry,
-        ActiveRuleWaiver.affected = affected,
-        ActiveRuleWaiver.waives = waives,
-        ActiveRuleWaiver.while = while
-      }
+      <$> Fields.required "source" ObjectId.codec ActiveRuleWaiver.source
+      <*> Fields.required "controller" PlayerId.codec ActiveRuleWaiver.controller
+      <*> Fields.required "timestamp" Timestamp.codec ActiveRuleWaiver.timestamp
+      <*> Fields.required "expiry" Expiry.codec ActiveRuleWaiver.expiry
+      <*> Fields.required "affected" (Filter.codec Keyword.codec) ActiveRuleWaiver.affected
+      <*> Fields.required "waives" RuleWaiver.codec ActiveRuleWaiver.waives
+      <*> Fields.optional "while" Condition.codec ActiveRuleWaiver.while

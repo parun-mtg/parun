@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.HalfUnlocked where
@@ -15,15 +14,10 @@ import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
 -- never card data.
 codec :: Codec.Codec HalfUnlocked.HalfUnlocked
-codec = Fields.object $ do
-  object <- Fields.required "object" ObjectId.codec HalfUnlocked.object
-  actor <- Fields.required "actor" PlayerId.codec HalfUnlocked.actor
-  name <- Fields.required "name" CardName.codec HalfUnlocked.name
-  fully <- Fields.required "fully" Common.boolean HalfUnlocked.fully
-  pure
+codec =
+  Fields.object $
     HalfUnlocked.MkHalfUnlocked
-      { HalfUnlocked.object = object,
-        HalfUnlocked.actor = actor,
-        HalfUnlocked.name = name,
-        HalfUnlocked.fully = fully
-      }
+      <$> Fields.required "object" ObjectId.codec HalfUnlocked.object
+      <*> Fields.required "actor" PlayerId.codec HalfUnlocked.actor
+      <*> Fields.required "name" CardName.codec HalfUnlocked.name
+      <*> Fields.required "fully" Common.boolean HalfUnlocked.fully

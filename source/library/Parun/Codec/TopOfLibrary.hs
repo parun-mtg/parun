@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TopOfLibrary where
@@ -20,9 +19,10 @@ import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 -- Impulse's three is now @{"type":"Literal","value":3}@ and Commune with Lava's X
 -- is an @InSlot@ naming it.
 codec :: Codec.Codec TopOfLibrary.TopOfLibrary
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec TopOfLibrary.player
-  count <- Fields.required "count" Quantity.codec TopOfLibrary.count
-  deck <- Fields.defaulted "deck" Nothing (Common.maybe SideDeck.codec) TopOfLibrary.deck
-  end <- Fields.defaulted "end" LibraryPosition.Top LibraryPosition.codec TopOfLibrary.end
-  pure TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = player, TopOfLibrary.count = count, TopOfLibrary.deck = deck, TopOfLibrary.end = end}
+codec =
+  Fields.object $
+    TopOfLibrary.MkTopOfLibrary
+      <$> Fields.required "player" PlayerRef.codec TopOfLibrary.player
+      <*> Fields.required "count" Quantity.codec TopOfLibrary.count
+      <*> Fields.defaulted "deck" Nothing (Common.maybe SideDeck.codec) TopOfLibrary.deck
+      <*> Fields.defaulted "end" LibraryPosition.Top LibraryPosition.codec TopOfLibrary.end

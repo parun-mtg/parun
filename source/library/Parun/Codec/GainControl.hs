@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.GainControl where
@@ -17,15 +16,10 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- | A bare object keyed by the record's field names. `to` elided is "you", the
 -- effect's controller (CR 109.5).
 codec :: Codec.Codec GainControl.GainControl
-codec = Fields.object $ do
-  duration <- Fields.required "duration" Duration.codec GainControl.duration
-  ref <- Fields.required "ref" ObjectRef.codec GainControl.ref
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) GainControl.slot
-  to <- Fields.defaulted "to" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec GainControl.to
-  pure
+codec =
+  Fields.object $
     GainControl.MkGainControl
-      { GainControl.duration = duration,
-        GainControl.ref = ref,
-        GainControl.slot = slot,
-        GainControl.to = to
-      }
+      <$> Fields.required "duration" Duration.codec GainControl.duration
+      <*> Fields.required "ref" ObjectRef.codec GainControl.ref
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) GainControl.slot
+      <*> Fields.defaulted "to" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec GainControl.to

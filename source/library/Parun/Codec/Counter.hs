@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Counter where
@@ -15,15 +14,10 @@ import qualified Parun.Types.Counter as Counter
 -- absent, so a card that says nothing about counting its sweep writes only the
 -- @ref@ key. What was a bare slot string is now that key's @InSlot@ (#1507).
 codec :: Codec.Codec Counter.Counter
-codec = Fields.object $ do
-  ref <- Fields.required "ref" ObjectRef.codec Counter.ref
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Counter.slot
-  sources <- Fields.defaulted "sources" Nothing (Common.maybe SlotName.codec) Counter.sources
-  instead <- Fields.defaulted "instead" Nothing (Common.maybe CounterDestination.codec) Counter.instead
-  pure
+codec =
+  Fields.object $
     Counter.MkCounter
-      { Counter.ref = ref,
-        Counter.slot = slot,
-        Counter.sources = sources,
-        Counter.instead = instead
-      }
+      <$> Fields.required "ref" ObjectRef.codec Counter.ref
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Counter.slot
+      <*> Fields.defaulted "sources" Nothing (Common.maybe SlotName.codec) Counter.sources
+      <*> Fields.defaulted "instead" Nothing (Common.maybe CounterDestination.codec) Counter.instead

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.HostOfBound where
@@ -13,11 +12,8 @@ import qualified Parun.Types.HostOfBound as HostOfBound
 -- | A bare object keyed by the record's field names. The tag that picks it is
 -- written by Parun.Codec.ObjectRef's HostOfBound arm.
 codec :: Codec.Codec HostOfBound.HostOfBound
-codec = Fields.object $ do
-  slot <- Fields.required "slot" SlotName.codec HostOfBound.slot
-  filter_ <- Fields.optional "filter" (Filter.codec Keyword.codec) HostOfBound.filter
-  pure
+codec =
+  Fields.object $
     HostOfBound.MkHostOfBound
-      { HostOfBound.slot = slot,
-        HostOfBound.filter = filter_
-      }
+      <$> Fields.required "slot" SlotName.codec HostOfBound.slot
+      <*> Fields.optional "filter" (Filter.codec Keyword.codec) HostOfBound.filter

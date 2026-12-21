@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DieRollR where
@@ -10,11 +9,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.DieRollR as DieRollR
 
 codec :: Codec.Codec DieRollR.DieRollR
-codec = Fields.object $ do
-  whose <- Fields.required "whose" ControllerRelation.codec DieRollR.whose
-  rewrite <- Fields.required "rewrite" DieRollRewrite.codec DieRollR.rewrite
-  pure
+codec =
+  Fields.object $
     DieRollR.MkDieRollR
-      { DieRollR.whose = whose,
-        DieRollR.rewrite = rewrite
-      }
+      <$> Fields.required "whose" ControllerRelation.codec DieRollR.whose
+      <*> Fields.required "rewrite" DieRollRewrite.codec DieRollR.rewrite

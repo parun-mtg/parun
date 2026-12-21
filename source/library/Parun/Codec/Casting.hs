@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Casting where
@@ -12,15 +11,10 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Casting as Casting
 
 codec :: Codec.Codec Casting.Casting
-codec = Fields.object $ do
-  object <- Fields.required "object" Reference.codec Casting.object
-  choices <- Fields.contramap Casting.choices Choices.fields
-  faceDown <- Fields.defaulted "faceDown" Nothing (Common.maybe Common.boolean) Casting.faceDown
-  face <- Fields.defaulted "face" Nothing (Common.maybe CardName.codec) Casting.face
-  pure
+codec =
+  Fields.object $
     Casting.MkCasting
-      { Casting.object = object,
-        Casting.choices = choices,
-        Casting.faceDown = faceDown,
-        Casting.face = face
-      }
+      <$> Fields.required "object" Reference.codec Casting.object
+      <*> Fields.contramap Casting.choices Choices.fields
+      <*> Fields.defaulted "faceDown" Nothing (Common.maybe Common.boolean) Casting.faceDown
+      <*> Fields.defaulted "face" Nothing (Common.maybe CardName.codec) Casting.face

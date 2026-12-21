@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ComponentCard where
@@ -12,13 +11,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ComponentCard as ComponentCard
 
 codec :: Codec.Codec ComponentCard.ComponentCard
-codec = Fields.object $ do
-  printing <- Fields.required "printing" PrintingId.codec ComponentCard.printing
-  identity <- Fields.defaulted "identity" Nothing (Common.maybe CardIdentity.codec) ComponentCard.identity
-  duplicate <- Fields.defaulted "duplicate" Nothing (Common.maybe ProjectedCharacteristics.codec) ComponentCard.duplicate
-  pure
+codec =
+  Fields.object $
     ComponentCard.MkComponentCard
-      { ComponentCard.printing = printing,
-        ComponentCard.identity = identity,
-        ComponentCard.duplicate = duplicate
-      }
+      <$> Fields.required "printing" PrintingId.codec ComponentCard.printing
+      <*> Fields.defaulted "identity" Nothing (Common.maybe CardIdentity.codec) ComponentCard.identity
+      <*> Fields.defaulted "duplicate" Nothing (Common.maybe ProjectedCharacteristics.codec) ComponentCard.duplicate

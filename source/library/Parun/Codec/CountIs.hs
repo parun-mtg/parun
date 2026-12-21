@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CountIs where
@@ -12,15 +11,10 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CountIs as CountIs
 
 codec :: Codec.Codec CountIs.CountIs
-codec = Fields.object $ do
-  player <- Fields.required "player" Label.codec CountIs.player
-  zone <- Fields.required "zone" Arm.enum CountIs.zone
-  card <- Fields.required "card" CardName.codec CountIs.card
-  count <- Fields.required "count" Common.natural CountIs.count
-  pure
+codec =
+  Fields.object $
     CountIs.MkCountIs
-      { CountIs.player = player,
-        CountIs.zone = zone,
-        CountIs.card = card,
-        CountIs.count = count
-      }
+      <$> Fields.required "player" Label.codec CountIs.player
+      <*> Fields.required "zone" Arm.enum CountIs.zone
+      <*> Fields.required "card" CardName.codec CountIs.card
+      <*> Fields.required "count" Common.natural CountIs.count

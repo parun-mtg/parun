@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.FromReference where
@@ -14,11 +13,8 @@ import qualified Parun.Types.FromReference as FromReference
 -- | A bare object keyed by the record's field names. The amount is omitted where
 -- the filter names none, Parun.Codec.TargetSlot's posture for its own amount.
 codec :: Codec.Codec FromReference.FromReference
-codec = Fields.object $ do
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) FromReference.filter
-  amount <- Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) FromReference.amount
-  pure
+codec =
+  Fields.object $
     FromReference.MkFromReference
-      { FromReference.filter = filter_,
-        FromReference.amount = amount
-      }
+      <$> Fields.required "filter" (Filter.codec Keyword.codec) FromReference.filter
+      <*> Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) FromReference.amount

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TargetRestriction where
@@ -23,10 +22,11 @@ codec ::
   (Typeable.Typeable affected) =>
   Codec.Codec affected ->
   Codec.Codec (TargetRestriction.TargetRestriction affected)
-codec affectedCodec = Fields.object $ do
-  affected <- Fields.required "affected" affectedCodec TargetRestriction.affected
-  kind <- Fields.required "kind" StackObjectKind.codec TargetRestriction.kind
-  aimers <- Fields.defaulted "aimers" (Filter.And []) (Filter.codec Keyword.codec) TargetRestriction.aimers
-  canTargetOnly <- Fields.optional "canTargetOnly" (Filter.codec Keyword.codec) TargetRestriction.canTargetOnly
-  stance <- Fields.defaulted "stance" TargetStance.CantBeChosen TargetStance.codec TargetRestriction.stance
-  pure TargetRestriction.MkTargetRestriction {TargetRestriction.affected = affected, TargetRestriction.kind = kind, TargetRestriction.aimers = aimers, TargetRestriction.canTargetOnly = canTargetOnly, TargetRestriction.stance = stance}
+codec affectedCodec =
+  Fields.object $
+    TargetRestriction.MkTargetRestriction
+      <$> Fields.required "affected" affectedCodec TargetRestriction.affected
+      <*> Fields.required "kind" StackObjectKind.codec TargetRestriction.kind
+      <*> Fields.defaulted "aimers" (Filter.And []) (Filter.codec Keyword.codec) TargetRestriction.aimers
+      <*> Fields.optional "canTargetOnly" (Filter.codec Keyword.codec) TargetRestriction.canTargetOnly
+      <*> Fields.defaulted "stance" TargetStance.CantBeChosen TargetStance.codec TargetRestriction.stance

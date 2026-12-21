@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.MulliganDeclared where
@@ -12,13 +11,9 @@ import qualified Parun.Types.MulliganDeclared as MulliganDeclared
 
 -- | A bare object keyed by the record's field names. Runtime-only.
 codec :: Codec.Codec MulliganDeclared.MulliganDeclared
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec MulliganDeclared.player
-  decision <- Fields.required "decision" MulliganDecision.codec MulliganDeclared.decision
-  bottomCount <- Fields.required "bottomCount" Common.natural MulliganDeclared.bottomCount
-  pure
+codec =
+  Fields.object $
     MulliganDeclared.MkMulliganDeclared
-      { MulliganDeclared.player = player,
-        MulliganDeclared.decision = decision,
-        MulliganDeclared.bottomCount = bottomCount
-      }
+      <$> Fields.required "player" PlayerId.codec MulliganDeclared.player
+      <*> Fields.required "decision" MulliganDecision.codec MulliganDeclared.decision
+      <*> Fields.required "bottomCount" Common.natural MulliganDeclared.bottomCount

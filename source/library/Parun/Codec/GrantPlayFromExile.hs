@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.GrantPlayFromExile where
@@ -34,35 +33,20 @@ import qualified Parun.Types.TapState as TapState.Type
 -- permission naming no seat means, and Parun.Codec.OfferCast's `caster` takes the
 -- same default.
 codec :: Codec.Codec GrantPlayFromExile.GrantPlayFromExile
-codec = Fields.object $ do
-  duration <- Fields.required "duration" Duration.codec GrantPlayFromExile.duration
-  player <- Fields.defaulted "player" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec GrantPlayFromExile.player
-  ref <- Fields.required "ref" ObjectRef.codec GrantPlayFromExile.ref
-  spending <- Fields.defaulted "spending" ManaSpending.AsProduced ManaSpending.codec GrantPlayFromExile.spending
-  alternativeCost <- Fields.defaulted "alternativeCost" Nothing (Common.maybe PermissionCost.codec) GrantPlayFromExile.alternativeCost
-  condition <- Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) GrantPlayFromExile.condition
-  verb <- Fields.defaulted "verb" PermissionVerb.Type.Play PermissionVerb.codec GrantPlayFromExile.verb
-  increase <- Fields.defaulted "increase" 0 Common.natural GrantPlayFromExile.increase
-  increaseUnless <- Fields.defaulted "increaseUnless" Nothing (Common.maybe (Filter.codec Keyword.codec)) GrantPlayFromExile.increaseUnless
-  landEnters <- Fields.defaulted "landEnters" TapState.Type.Untapped TapState.codec GrantPlayFromExile.landEnters
-  spellEnters <- Fields.defaulted "spellEnters" TapState.Type.Untapped TapState.codec GrantPlayFromExile.spellEnters
-  upTo <- Fields.defaulted "upTo" Nothing (Common.maybe PlayAllowance.codec) GrantPlayFromExile.upTo
-  keywords <- Fields.defaulted "keywords" [] (Common.list Keyword.codec) GrantPlayFromExile.keywords
-  zone <- Fields.defaulted "zone" GrantZone.Type.Exile GrantZone.codec GrantPlayFromExile.zone
-  pure
+codec =
+  Fields.object $
     GrantPlayFromExile.MkGrantPlayFromExile
-      { GrantPlayFromExile.duration = duration,
-        GrantPlayFromExile.player = player,
-        GrantPlayFromExile.ref = ref,
-        GrantPlayFromExile.spending = spending,
-        GrantPlayFromExile.alternativeCost = alternativeCost,
-        GrantPlayFromExile.condition = condition,
-        GrantPlayFromExile.verb = verb,
-        GrantPlayFromExile.increase = increase,
-        GrantPlayFromExile.increaseUnless = increaseUnless,
-        GrantPlayFromExile.landEnters = landEnters,
-        GrantPlayFromExile.spellEnters = spellEnters,
-        GrantPlayFromExile.upTo = upTo,
-        GrantPlayFromExile.keywords = keywords,
-        GrantPlayFromExile.zone = zone
-      }
+      <$> Fields.required "duration" Duration.codec GrantPlayFromExile.duration
+      <*> Fields.defaulted "player" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec GrantPlayFromExile.player
+      <*> Fields.required "ref" ObjectRef.codec GrantPlayFromExile.ref
+      <*> Fields.defaulted "spending" ManaSpending.AsProduced ManaSpending.codec GrantPlayFromExile.spending
+      <*> Fields.defaulted "alternativeCost" Nothing (Common.maybe PermissionCost.codec) GrantPlayFromExile.alternativeCost
+      <*> Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) GrantPlayFromExile.condition
+      <*> Fields.defaulted "verb" PermissionVerb.Type.Play PermissionVerb.codec GrantPlayFromExile.verb
+      <*> Fields.defaulted "increase" 0 Common.natural GrantPlayFromExile.increase
+      <*> Fields.defaulted "increaseUnless" Nothing (Common.maybe (Filter.codec Keyword.codec)) GrantPlayFromExile.increaseUnless
+      <*> Fields.defaulted "landEnters" TapState.Type.Untapped TapState.codec GrantPlayFromExile.landEnters
+      <*> Fields.defaulted "spellEnters" TapState.Type.Untapped TapState.codec GrantPlayFromExile.spellEnters
+      <*> Fields.defaulted "upTo" Nothing (Common.maybe PlayAllowance.codec) GrantPlayFromExile.upTo
+      <*> Fields.defaulted "keywords" [] (Common.list Keyword.codec) GrantPlayFromExile.keywords
+      <*> Fields.defaulted "zone" GrantZone.Type.Exile GrantZone.codec GrantPlayFromExile.zone

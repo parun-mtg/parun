@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChoosePlayer where
@@ -18,21 +17,13 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- different printed sentences, and picking one as the default would let the
 -- other be written by omission.
 codec :: Codec.Codec ChoosePlayer.ChoosePlayer
-codec = Fields.object $ do
-  scope <- Fields.required "scope" PlayerScope.codec ChoosePlayer.scope
-  slot <- Fields.required "slot" SlotName.codec ChoosePlayer.slot
-  excluding <- Fields.defaulted "excluding" Nothing (Common.maybe SlotName.codec) ChoosePlayer.excluding
-  attaching <- Fields.defaulted "attaching" False Common.boolean ChoosePlayer.attaching
-  linked <- Fields.defaulted "linked" False Common.boolean ChoosePlayer.linked
-  chooser <- Fields.defaulted "chooser" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec ChoosePlayer.chooser
-  perspective <- Fields.defaulted "perspective" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec ChoosePlayer.perspective
-  pure
+codec =
+  Fields.object $
     ChoosePlayer.MkChoosePlayer
-      { ChoosePlayer.scope = scope,
-        ChoosePlayer.slot = slot,
-        ChoosePlayer.excluding = excluding,
-        ChoosePlayer.attaching = attaching,
-        ChoosePlayer.linked = linked,
-        ChoosePlayer.chooser = chooser,
-        ChoosePlayer.perspective = perspective
-      }
+      <$> Fields.required "scope" PlayerScope.codec ChoosePlayer.scope
+      <*> Fields.required "slot" SlotName.codec ChoosePlayer.slot
+      <*> Fields.defaulted "excluding" Nothing (Common.maybe SlotName.codec) ChoosePlayer.excluding
+      <*> Fields.defaulted "attaching" False Common.boolean ChoosePlayer.attaching
+      <*> Fields.defaulted "linked" False Common.boolean ChoosePlayer.linked
+      <*> Fields.defaulted "chooser" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec ChoosePlayer.chooser
+      <*> Fields.defaulted "perspective" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec ChoosePlayer.perspective

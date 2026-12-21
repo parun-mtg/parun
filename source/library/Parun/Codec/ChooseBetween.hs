@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChooseBetween where
@@ -22,11 +21,7 @@ codec =
         if ChooseBetween.least cb > ChooseBetween.most cb
           then Left (Text.pack "ChooseBetween: least must not exceed most")
           else Right cb
-   in Fields.objectWith check $ do
-        least <- Fields.required "least" Common.natural ChooseBetween.least
-        most <- Fields.required "most" Common.natural ChooseBetween.most
-        pure
-          ChooseBetween.MkChooseBetween
-            { ChooseBetween.least = least,
-              ChooseBetween.most = most
-            }
+   in Fields.objectWith check $
+        ChooseBetween.MkChooseBetween
+          <$> Fields.required "least" Common.natural ChooseBetween.least
+          <*> Fields.required "most" Common.natural ChooseBetween.most

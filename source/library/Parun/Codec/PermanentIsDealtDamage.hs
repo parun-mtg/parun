@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PermanentIsDealtDamage where
@@ -15,10 +14,11 @@ import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
 -- | A bare object keyed by the record's field names. OneOrMore, the printed
 -- "is dealt damage", writes no `batching` key.
 codec :: Codec.Codec PermanentIsDealtDamage.PermanentIsDealtDamage
-codec = Fields.object $ do
-  dealt <- Fields.required "dealt" (DealtDamage.codec ActingPermanent.codec) PermanentIsDealtDamage.dealt
-  batching <- Fields.defaulted "batching" BatchingType.OneOrMore Batching.codec PermanentIsDealtDamage.batching
-  wholeBatch <- Fields.defaulted "wholeBatch" False Common.boolean PermanentIsDealtDamage.wholeBatch
-  excess <- Fields.defaulted "excess" False Common.boolean PermanentIsDealtDamage.excess
-  atLeast <- Fields.defaulted "atLeast" 0 Common.natural PermanentIsDealtDamage.atLeast
-  pure PermanentIsDealtDamage.MkPermanentIsDealtDamage {PermanentIsDealtDamage.dealt = dealt, PermanentIsDealtDamage.batching = batching, PermanentIsDealtDamage.wholeBatch = wholeBatch, PermanentIsDealtDamage.excess = excess, PermanentIsDealtDamage.atLeast = atLeast}
+codec =
+  Fields.object $
+    PermanentIsDealtDamage.MkPermanentIsDealtDamage
+      <$> Fields.required "dealt" (DealtDamage.codec ActingPermanent.codec) PermanentIsDealtDamage.dealt
+      <*> Fields.defaulted "batching" BatchingType.OneOrMore Batching.codec PermanentIsDealtDamage.batching
+      <*> Fields.defaulted "wholeBatch" False Common.boolean PermanentIsDealtDamage.wholeBatch
+      <*> Fields.defaulted "excess" False Common.boolean PermanentIsDealtDamage.excess
+      <*> Fields.defaulted "atLeast" 0 Common.natural PermanentIsDealtDamage.atLeast

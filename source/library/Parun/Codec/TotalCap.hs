@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TotalCap where
@@ -10,7 +9,8 @@ import qualified Parun.Types.TotalCap as TotalCap
 
 -- | A bare object keyed by the record's field names, both required.
 codec :: Codec.Codec TotalCap.TotalCap
-codec = Fields.object $ do
-  weight <- Fields.required "weight" Quantity.codec TotalCap.weight
-  most <- Fields.required "most" Quantity.codec TotalCap.most
-  pure TotalCap.MkTotalCap {TotalCap.weight = weight, TotalCap.most = most}
+codec =
+  Fields.object $
+    TotalCap.MkTotalCap
+      <$> Fields.required "weight" Quantity.codec TotalCap.weight
+      <*> Fields.required "most" Quantity.codec TotalCap.most

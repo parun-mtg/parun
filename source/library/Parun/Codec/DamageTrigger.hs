@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DamageTrigger where
@@ -20,19 +19,12 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequencyType
 -- | A bare object keyed by the record's field names. Any kind, any
 -- recipient, any amount, every occurrence and each one apart write no key.
 codec :: Codec.Codec DamageTrigger.DamageTrigger
-codec = Fields.object $ do
-  actor <- Fields.required "actor" ActingPermanent.codec DamageTrigger.actor
-  kind <- Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) DamageTrigger.kind
-  recipients <- Fields.defaulted "recipients" Set.empty (Common.set (DamageRecipient.codec Keyword.codec)) DamageTrigger.recipients
-  atLeast <- Fields.defaulted "atLeast" 0 Common.natural DamageTrigger.atLeast
-  frequency <- Fields.defaulted "frequency" TriggerFrequencyType.EveryTime TriggerFrequency.codec DamageTrigger.frequency
-  batching <- Fields.defaulted "batching" BatchingType.EachOccurrence Batching.codec DamageTrigger.batching
-  pure
+codec =
+  Fields.object $
     DamageTrigger.MkDamageTrigger
-      { DamageTrigger.actor = actor,
-        DamageTrigger.kind = kind,
-        DamageTrigger.recipients = recipients,
-        DamageTrigger.atLeast = atLeast,
-        DamageTrigger.frequency = frequency,
-        DamageTrigger.batching = batching
-      }
+      <$> Fields.required "actor" ActingPermanent.codec DamageTrigger.actor
+      <*> Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) DamageTrigger.kind
+      <*> Fields.defaulted "recipients" Set.empty (Common.set (DamageRecipient.codec Keyword.codec)) DamageTrigger.recipients
+      <*> Fields.defaulted "atLeast" 0 Common.natural DamageTrigger.atLeast
+      <*> Fields.defaulted "frequency" TriggerFrequencyType.EveryTime TriggerFrequency.codec DamageTrigger.frequency
+      <*> Fields.defaulted "batching" BatchingType.EachOccurrence Batching.codec DamageTrigger.batching

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DealtDamageTo where
@@ -18,9 +17,10 @@ import qualified Parun.Types.Lookback as Lookback.Type
 -- `dealer` are 'Fields.defaulted', so a card asking about any damage the
 -- candidate dealt this turn writes only `party`.
 codec :: Codec.Codec DealtDamageTo.DealtDamageTo
-codec = Fields.object $ do
-  party <- Fields.required "party" DamagedParty.codec DealtDamageTo.party
-  kind <- Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) DealtDamageTo.kind
-  window <- Fields.defaulted "window" Lookback.Type.ThisTurn Lookback.codec DealtDamageTo.window
-  dealer <- Fields.defaulted "dealer" Actor.Type.Candidate Actor.codec DealtDamageTo.dealer
-  pure DealtDamageTo.MkDealtDamageTo {DealtDamageTo.party = party, DealtDamageTo.kind = kind, DealtDamageTo.window = window, DealtDamageTo.dealer = dealer}
+codec =
+  Fields.object $
+    DealtDamageTo.MkDealtDamageTo
+      <$> Fields.required "party" DamagedParty.codec DealtDamageTo.party
+      <*> Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) DealtDamageTo.kind
+      <*> Fields.defaulted "window" Lookback.Type.ThisTurn Lookback.codec DealtDamageTo.window
+      <*> Fields.defaulted "dealer" Actor.Type.Candidate Actor.codec DealtDamageTo.dealer

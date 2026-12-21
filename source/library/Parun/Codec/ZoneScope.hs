@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ZoneScope where
@@ -39,7 +38,8 @@ tagOf x = case x of
 
 -- The blocked creature's slot and its blocker's, named rather than positional.
 whenBlocked :: Codec.Codec (SlotName.Type.SlotName, SlotName.Type.SlotName)
-whenBlocked = Fields.object $ do
-  blocked <- Fields.required "blocked" SlotName.codec fst
-  blocker <- Fields.required "blocker" SlotName.codec snd
-  pure (blocked, blocker)
+whenBlocked =
+  Fields.object $
+    (,)
+      <$> Fields.required "blocked" SlotName.codec fst
+      <*> Fields.required "blocker" SlotName.codec snd

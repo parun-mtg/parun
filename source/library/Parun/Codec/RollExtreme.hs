@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RollExtreme where
@@ -12,7 +11,8 @@ import qualified Parun.Types.RollExtreme as RollExtreme
 -- | Both keys required: neither end is the usual one, and a slot nothing names
 -- binds nothing a card reads.
 codec :: Codec.Codec RollExtreme.RollExtreme
-codec = Fields.object $ do
-  end <- Fields.required "end" RollEnd.codec RollExtreme.end
-  slot <- Fields.required "slot" SlotName.codec RollExtreme.slot
-  pure RollExtreme.MkRollExtreme {RollExtreme.end = end, RollExtreme.slot = slot}
+codec =
+  Fields.object $
+    RollExtreme.MkRollExtreme
+      <$> Fields.required "end" RollEnd.codec RollExtreme.end
+      <*> Fields.required "slot" SlotName.codec RollExtreme.slot

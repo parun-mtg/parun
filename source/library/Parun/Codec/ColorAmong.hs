@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ColorAmong where
@@ -13,7 +12,8 @@ import qualified Parun.Types.ColorAmong as ColorAmong
 
 -- | No spread means one mana of each colour, no choice in it.
 codec :: Codec.Codec ColorAmong.ColorAmong
-codec = Fields.object $ do
-  among <- Fields.required "among" (Filter.codec Keyword.codec) ColorAmong.among
-  spread <- Fields.defaulted "spread" Nothing (Common.maybe ColorSpread.codec) ColorAmong.spread
-  pure ColorAmong.MkColorAmong {ColorAmong.among = among, ColorAmong.spread = spread}
+codec =
+  Fields.object $
+    ColorAmong.MkColorAmong
+      <$> Fields.required "among" (Filter.codec Keyword.codec) ColorAmong.among
+      <*> Fields.defaulted "spread" Nothing (Common.maybe ColorSpread.codec) ColorAmong.spread

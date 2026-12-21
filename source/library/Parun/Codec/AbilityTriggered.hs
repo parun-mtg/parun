@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AbilityTriggered where
@@ -25,17 +24,11 @@ import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 -- object's abilities triggered. Parun.Codec.TriggeredAbilitySource is the same
 -- ability beside the same kind of key, once the ability is on the stack.
 codec :: Codec.Codec AbilityTriggered.AbilityTriggered
-codec = Fields.object $ do
-  source <- Fields.required "source" TriggerSource.codec AbilityTriggered.source
-  controller <- Fields.required "controller" PlayerId.codec AbilityTriggered.controller
-  ability <- Fields.required "ability" (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec)) AbilityTriggered.ability
-  stackObject <- Fields.defaulted "stackObject" Nothing (Common.maybe ObjectId.codec) AbilityTriggered.stackObject
-  causers <- Fields.defaulted "causers" Map.empty (Common.keyedList (Common.keyValue TriggeringMove.codec (Common.set ObjectId.codec))) AbilityTriggered.causers
-  pure
+codec =
+  Fields.object $
     AbilityTriggered.MkAbilityTriggered
-      { AbilityTriggered.source = source,
-        AbilityTriggered.controller = controller,
-        AbilityTriggered.ability = ability,
-        AbilityTriggered.stackObject = stackObject,
-        AbilityTriggered.causers = causers
-      }
+      <$> Fields.required "source" TriggerSource.codec AbilityTriggered.source
+      <*> Fields.required "controller" PlayerId.codec AbilityTriggered.controller
+      <*> Fields.required "ability" (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec)) AbilityTriggered.ability
+      <*> Fields.defaulted "stackObject" Nothing (Common.maybe ObjectId.codec) AbilityTriggered.stackObject
+      <*> Fields.defaulted "causers" Map.empty (Common.keyedList (Common.keyValue TriggeringMove.codec (Common.set ObjectId.codec))) AbilityTriggered.causers

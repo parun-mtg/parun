@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Limits where
@@ -9,6 +8,7 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Limits as Limits
 
 codec :: Codec.Codec Limits.Limits
-codec = Fields.object $ do
-  objects <- Fields.required "objects" Common.natural Limits.objects
-  pure Limits.MkLimits {Limits.objects = objects}
+codec =
+  Fields.object $
+    Limits.MkLimits
+      <$> Fields.required "objects" Common.natural Limits.objects

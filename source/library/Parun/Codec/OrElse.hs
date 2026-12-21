@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.OrElse where
@@ -22,13 +21,14 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- A choice of one branch is likewise unmarked, so only a random group or one
 -- happening more than once writes its selection or count.
 codec :: Codec.Codec OrElse.OrElse
-codec = Fields.object $ do
-  siblings <- Fields.required "siblings" (Common.set ClauseIndex.codec) OrElse.siblings
-  chooser <- Fields.defaulted "chooser" defaultChooser PlayerRef.codec OrElse.chooser
-  villainous <- Fields.defaulted "villainous" False Common.boolean OrElse.villainous
-  selection <- Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec OrElse.selection
-  count <- Fields.defaulted "count" 1 Common.natural OrElse.count
-  pure OrElse.MkOrElse {OrElse.siblings = siblings, OrElse.chooser = chooser, OrElse.villainous = villainous, OrElse.selection = selection, OrElse.count = count}
+codec =
+  Fields.object $
+    OrElse.MkOrElse
+      <$> Fields.required "siblings" (Common.set ClauseIndex.codec) OrElse.siblings
+      <*> Fields.defaulted "chooser" defaultChooser PlayerRef.codec OrElse.chooser
+      <*> Fields.defaulted "villainous" False Common.boolean OrElse.villainous
+      <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec OrElse.selection
+      <*> Fields.defaulted "count" 1 Common.natural OrElse.count
 
 -- | CR 608.2d: who announces the branch unless the card names somebody else.
 defaultChooser :: PlayerRef.Type.PlayerRef

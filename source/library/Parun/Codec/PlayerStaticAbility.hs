@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayerStaticAbility where
@@ -30,20 +29,14 @@ import qualified Parun.Types.Zone as Zone.Type
 -- or Stack. It is refused, and Parun.Codec.PlayerStaticAbilitySpec's "rejects
 -- a zone" proves the refusal.
 codec :: Codec.Codec PlayerStaticAbility.PlayerStaticAbility
-codec = Fields.objectWith zonesArePrinted $ do
-  scope <- Fields.required "scope" PlayerScope.codec PlayerStaticAbility.scope
-  condition <- Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) PlayerStaticAbility.condition
-  functionsFrom <- Fields.defaulted "functionsFrom" Set.empty (Common.set Zone.codec) PlayerStaticAbility.functionsFrom
-  name <- Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) PlayerStaticAbility.name
-  effect <- Fields.required "effect" PlayerEffect.codec PlayerStaticAbility.effect
-  pure
+codec =
+  Fields.objectWith zonesArePrinted $
     PlayerStaticAbility.MkPlayerStaticAbility
-      { PlayerStaticAbility.scope = scope,
-        PlayerStaticAbility.condition = condition,
-        PlayerStaticAbility.functionsFrom = functionsFrom,
-        PlayerStaticAbility.name = name,
-        PlayerStaticAbility.effect = effect
-      }
+      <$> Fields.required "scope" PlayerScope.codec PlayerStaticAbility.scope
+      <*> Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) PlayerStaticAbility.condition
+      <*> Fields.defaulted "functionsFrom" Set.empty (Common.set Zone.codec) PlayerStaticAbility.functionsFrom
+      <*> Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) PlayerStaticAbility.name
+      <*> Fields.required "effect" PlayerEffect.codec PlayerStaticAbility.effect
 
 zonesArePrinted :: PlayerStaticAbility.PlayerStaticAbility -> Either Text.Text PlayerStaticAbility.PlayerStaticAbility
 zonesArePrinted ability

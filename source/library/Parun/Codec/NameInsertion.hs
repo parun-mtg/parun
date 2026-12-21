@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.NameInsertion where
@@ -10,7 +9,8 @@ import qualified Parun.Types.NameInsertion as NameInsertion
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec NameInsertion.NameInsertion
-codec = Fields.object $ do
-  word <- Fields.required "word" Common.text NameInsertion.word
-  after <- Fields.required "after" Common.natural NameInsertion.after
-  pure NameInsertion.MkNameInsertion {NameInsertion.word = word, NameInsertion.after = after}
+codec =
+  Fields.object $
+    NameInsertion.MkNameInsertion
+      <$> Fields.required "word" Common.text NameInsertion.word
+      <*> Fields.required "after" Common.natural NameInsertion.after

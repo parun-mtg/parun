@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LifeChange where
@@ -16,17 +15,11 @@ import qualified Parun.Types.LifeChange as LifeChange
 -- never card data. A gain's Nothing cause writes no key, nor does a Nothing
 -- causedBy.
 codec :: Codec.Codec LifeChange.LifeChange
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec LifeChange.player
-  amount <- Fields.required "amount" Common.natural LifeChange.amount
-  first <- Fields.required "first" Common.boolean LifeChange.first
-  cause <- Fields.defaulted "cause" Nothing (Common.maybe LifeLossCause.codec) LifeChange.cause
-  causedBy <- Fields.defaulted "causedBy" Nothing (Common.maybe Cause.codec) LifeChange.causedBy
-  pure
+codec =
+  Fields.object $
     LifeChange.MkLifeChange
-      { LifeChange.player = player,
-        LifeChange.amount = amount,
-        LifeChange.first = first,
-        LifeChange.cause = cause,
-        LifeChange.causedBy = causedBy
-      }
+      <$> Fields.required "player" PlayerId.codec LifeChange.player
+      <*> Fields.required "amount" Common.natural LifeChange.amount
+      <*> Fields.required "first" Common.boolean LifeChange.first
+      <*> Fields.defaulted "cause" Nothing (Common.maybe LifeLossCause.codec) LifeChange.cause
+      <*> Fields.defaulted "causedBy" Nothing (Common.maybe Cause.codec) LifeChange.causedBy

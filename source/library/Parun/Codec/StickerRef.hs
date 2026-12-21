@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.StickerRef where
@@ -12,15 +11,10 @@ import qualified Parun.Types.StickerRef as StickerRef
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec StickerRef.StickerRef
-codec = Fields.object $ do
-  owner <- Fields.required "owner" PlayerId.codec StickerRef.owner
-  sheet <- Fields.required "sheet" Common.natural StickerRef.sheet
-  kind <- Fields.required "kind" StickerKind.codec StickerRef.kind
-  index <- Fields.required "index" Common.natural StickerRef.index
-  pure
+codec =
+  Fields.object $
     StickerRef.MkStickerRef
-      { StickerRef.owner = owner,
-        StickerRef.sheet = sheet,
-        StickerRef.kind = kind,
-        StickerRef.index = index
-      }
+      <$> Fields.required "owner" PlayerId.codec StickerRef.owner
+      <*> Fields.required "sheet" Common.natural StickerRef.sheet
+      <*> Fields.required "kind" StickerKind.codec StickerRef.kind
+      <*> Fields.required "index" Common.natural StickerRef.index

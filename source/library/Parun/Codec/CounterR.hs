@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CounterR where
@@ -13,13 +12,9 @@ import qualified Parun.Types.CounterR as CounterR
 -- | A bare object keyed by the record's field names, replacing the two-element
 -- array this payload used to be (#1464).
 codec :: Codec.Codec CounterR.CounterR
-codec = Fields.object $ do
-  matching <- Fields.required "matching" CounterPattern.codec CounterR.matching
-  scaling <- Fields.required "scaling" Scaling.codec CounterR.scaling
-  barsAdditional <- Fields.defaulted "barsAdditional" False Common.boolean CounterR.barsAdditional
-  pure
+codec =
+  Fields.object $
     CounterR.MkCounterR
-      { CounterR.matching = matching,
-        CounterR.scaling = scaling,
-        CounterR.barsAdditional = barsAdditional
-      }
+      <$> Fields.required "matching" CounterPattern.codec CounterR.matching
+      <*> Fields.required "scaling" Scaling.codec CounterR.scaling
+      <*> Fields.defaulted "barsAdditional" False Common.boolean CounterR.barsAdditional

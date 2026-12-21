@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PowerToughnessSticker where
@@ -10,13 +9,9 @@ import qualified Parun.Types.PowerToughnessSticker as PowerToughnessSticker
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec PowerToughnessSticker.PowerToughnessSticker
-codec = Fields.object $ do
-  tickets <- Fields.required "tickets" Common.natural PowerToughnessSticker.tickets
-  power <- Fields.required "power" Common.integer PowerToughnessSticker.power
-  toughness <- Fields.required "toughness" Common.integer PowerToughnessSticker.toughness
-  pure
+codec =
+  Fields.object $
     PowerToughnessSticker.MkPowerToughnessSticker
-      { PowerToughnessSticker.tickets = tickets,
-        PowerToughnessSticker.power = power,
-        PowerToughnessSticker.toughness = toughness
-      }
+      <$> Fields.required "tickets" Common.natural PowerToughnessSticker.tickets
+      <*> Fields.required "power" Common.integer PowerToughnessSticker.power
+      <*> Fields.required "toughness" Common.integer PowerToughnessSticker.toughness

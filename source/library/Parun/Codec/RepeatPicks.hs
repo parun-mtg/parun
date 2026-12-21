@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RepeatPicks where
@@ -13,7 +12,8 @@ import qualified Parun.Types.RepeatPicks as RepeatPicks
 
 -- | An object keyed by the record's field names, each defaulting to empty.
 codec :: Codec.Codec RepeatPicks.RepeatPicks
-codec = Fields.object $ do
-  picked <- Fields.defaulted "picked" Map.empty (Common.naturalMap PlayerId.codec (Common.set ObjectId.codec)) RepeatPicks.picked
-  refused <- Fields.defaulted "refused" Map.empty (Common.naturalMap PlayerId.codec (Common.set ObjectId.codec)) RepeatPicks.refused
-  pure RepeatPicks.MkRepeatPicks {RepeatPicks.picked = picked, RepeatPicks.refused = refused}
+codec =
+  Fields.object $
+    RepeatPicks.MkRepeatPicks
+      <$> Fields.defaulted "picked" Map.empty (Common.naturalMap PlayerId.codec (Common.set ObjectId.codec)) RepeatPicks.picked
+      <*> Fields.defaulted "refused" Map.empty (Common.naturalMap PlayerId.codec (Common.set ObjectId.codec)) RepeatPicks.refused

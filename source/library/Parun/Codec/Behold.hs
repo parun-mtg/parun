@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Behold where
@@ -16,9 +15,10 @@ import qualified Parun.Types.Zone as ZoneType
 -- | A bare object keyed by the record's field names, Parun.Codec.ExileMaterials'
 -- shape. The keyword codec is a PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Behold.Behold keyword)
-codec keywordCodec = Fields.object $ do
-  count <- Fields.required "count" Common.natural Behold.count
-  whichObjects <- Fields.required "whichObjects" (Filter.codec keywordCodec) Behold.whichObjects
-  chosenType <- Fields.defaulted "chosenType" Nothing (Common.maybe SubtypeFamily.codec) Behold.chosenType
-  cardZone <- Fields.defaulted "cardZone" ZoneType.Hand Zone.codec Behold.cardZone
-  pure Behold.MkBehold {Behold.count = count, Behold.whichObjects = whichObjects, Behold.chosenType = chosenType, Behold.cardZone = cardZone}
+codec keywordCodec =
+  Fields.object $
+    Behold.MkBehold
+      <$> Fields.required "count" Common.natural Behold.count
+      <*> Fields.required "whichObjects" (Filter.codec keywordCodec) Behold.whichObjects
+      <*> Fields.defaulted "chosenType" Nothing (Common.maybe SubtypeFamily.codec) Behold.chosenType
+      <*> Fields.defaulted "cardZone" ZoneType.Hand Zone.codec Behold.cardZone

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.HexproofExemption where
@@ -15,13 +14,9 @@ import qualified Parun.Types.Untargetable as Untargetable.Type
 -- | A bare object keyed by the record's field names, as every other
 -- Parun.Types.PlayerEffect payload is (#1464).
 codec :: Codec.Codec HexproofExemption.HexproofExemption
-codec = Fields.object $ do
-  permanents <- Fields.required "permanents" (Filter.codec Keyword.codec) HexproofExemption.permanents
-  players <- Fields.defaulted "players" False Common.boolean HexproofExemption.players
-  waives <- Fields.defaulted "waives" Untargetable.Type.Hexproof Untargetable.codec HexproofExemption.waives
-  pure
+codec =
+  Fields.object $
     HexproofExemption.MkHexproofExemption
-      { HexproofExemption.permanents = permanents,
-        HexproofExemption.players = players,
-        HexproofExemption.waives = waives
-      }
+      <$> Fields.required "permanents" (Filter.codec Keyword.codec) HexproofExemption.permanents
+      <*> Fields.defaulted "players" False Common.boolean HexproofExemption.players
+      <*> Fields.defaulted "waives" Untargetable.Type.Hexproof Untargetable.codec HexproofExemption.waives

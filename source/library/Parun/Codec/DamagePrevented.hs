@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DamagePrevented where
@@ -19,14 +18,11 @@ import qualified Parun.Types.Recipient as Recipient.Type
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
 -- never card data.
 codec :: Codec.Codec DamagePrevented.DamagePrevented
-codec = Fields.object $ do
-  by <- Fields.required "by" CandidateId.codec DamagePrevented.by
-  amounts <- Fields.required "amounts" amountsCodec DamagePrevented.amounts
-  pure
+codec =
+  Fields.object $
     DamagePrevented.MkDamagePrevented
-      { DamagePrevented.by = by,
-        DamagePrevented.amounts = amounts
-      }
+      <$> Fields.required "by" CandidateId.codec DamagePrevented.by
+      <*> Fields.required "amounts" amountsCodec DamagePrevented.amounts
 
 -- | The prevented amount per CR 120.1 source and, within it, per recipient: an
 -- array of source/count-map entries ascending by source, each count map a

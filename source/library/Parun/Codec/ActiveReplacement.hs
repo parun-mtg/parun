@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ActiveReplacement where
@@ -32,33 +31,20 @@ import qualified Parun.Types.SlotName as SlotName
 -- pass. Its VALUE is a set of recipients rather than one, because CR 603.7c's
 -- snapshot can name several, and a recipient because a slot can name a player.
 codec :: Codec.Codec ActiveReplacement.ActiveReplacement
-codec = Fields.object $ do
-  effect <- Fields.required "effect" (ReplacementEffect.codec Card.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec))) ActiveReplacement.effect
-  source <- Fields.required "source" ObjectId.codec ActiveReplacement.source
-  controller <- Fields.required "controller" PlayerId.codec ActiveReplacement.controller
-  timestamp <- Fields.required "timestamp" Timestamp.codec ActiveReplacement.timestamp
-  expiry <- Fields.required "expiry" Expiry.codec ActiveReplacement.expiry
-  uses <- Fields.required "uses" Uses.codec ActiveReplacement.uses
-  origin <- Fields.required "origin" ReplacementOrigin.codec ActiveReplacement.origin
-  condition <- Fields.required "condition" (Common.maybe Condition.codec) ActiveReplacement.condition
-  rider <- Fields.required "rider" (Common.maybe PreventionRider.codec) ActiveReplacement.rider
-  slots <-
-    Fields.required
-      "slots"
-      (Common.textMap SlotName.unwrap (Right . SlotName.MkSlotName) (Common.set Recipient.codec))
-      ActiveReplacement.slots
-  choices <- Fields.required "choices" SourceChoices.codec ActiveReplacement.choices
-  pure
+codec =
+  Fields.object $
     ActiveReplacement.MkActiveReplacement
-      { ActiveReplacement.effect = effect,
-        ActiveReplacement.source = source,
-        ActiveReplacement.controller = controller,
-        ActiveReplacement.timestamp = timestamp,
-        ActiveReplacement.expiry = expiry,
-        ActiveReplacement.uses = uses,
-        ActiveReplacement.origin = origin,
-        ActiveReplacement.condition = condition,
-        ActiveReplacement.rider = rider,
-        ActiveReplacement.slots = slots,
-        ActiveReplacement.choices = choices
-      }
+      <$> Fields.required "effect" (ReplacementEffect.codec Card.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec))) ActiveReplacement.effect
+      <*> Fields.required "source" ObjectId.codec ActiveReplacement.source
+      <*> Fields.required "controller" PlayerId.codec ActiveReplacement.controller
+      <*> Fields.required "timestamp" Timestamp.codec ActiveReplacement.timestamp
+      <*> Fields.required "expiry" Expiry.codec ActiveReplacement.expiry
+      <*> Fields.required "uses" Uses.codec ActiveReplacement.uses
+      <*> Fields.required "origin" ReplacementOrigin.codec ActiveReplacement.origin
+      <*> Fields.required "condition" (Common.maybe Condition.codec) ActiveReplacement.condition
+      <*> Fields.required "rider" (Common.maybe PreventionRider.codec) ActiveReplacement.rider
+      <*> Fields.required
+        "slots"
+        (Common.textMap SlotName.unwrap (Right . SlotName.MkSlotName) (Common.set Recipient.codec))
+        ActiveReplacement.slots
+      <*> Fields.required "choices" SourceChoices.codec ActiveReplacement.choices

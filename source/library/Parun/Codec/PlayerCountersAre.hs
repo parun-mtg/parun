@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayerCountersAre where
@@ -11,8 +10,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.PlayerCountersAre as PlayerCountersAre
 
 codec :: Codec.Codec PlayerCountersAre.PlayerCountersAre
-codec = Fields.object $ do
-  player <- Fields.required "player" Label.codec PlayerCountersAre.player
-  kind <- Fields.required "kind" PlayerCounterKind.codec PlayerCountersAre.kind
-  count <- Fields.required "count" Common.natural PlayerCountersAre.count
-  pure PlayerCountersAre.MkPlayerCountersAre {PlayerCountersAre.player = player, PlayerCountersAre.kind = kind, PlayerCountersAre.count = count}
+codec =
+  Fields.object $
+    PlayerCountersAre.MkPlayerCountersAre
+      <$> Fields.required "player" Label.codec PlayerCountersAre.player
+      <*> Fields.required "kind" PlayerCounterKind.codec PlayerCountersAre.kind
+      <*> Fields.required "count" Common.natural PlayerCountersAre.count

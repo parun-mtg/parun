@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Discover where
@@ -16,13 +15,9 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- | The player, ELIDED when it is you; the N; and the slot, ELIDED when
 -- absent, as Parun.Codec.Surveil's is.
 codec :: Codec.Codec Discover.Discover
-codec = Fields.object $ do
-  player <- Fields.defaulted "player" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec Discover.player
-  quantity <- Fields.required "quantity" Quantity.codec Discover.quantity
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Discover.slot
-  pure
+codec =
+  Fields.object $
     Discover.MkDiscover
-      { Discover.player = player,
-        Discover.quantity = quantity,
-        Discover.slot = slot
-      }
+      <$> Fields.defaulted "player" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec Discover.player
+      <*> Fields.required "quantity" Quantity.codec Discover.quantity
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Discover.slot

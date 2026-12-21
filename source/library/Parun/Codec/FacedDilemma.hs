@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.FacedDilemma where
@@ -12,11 +11,8 @@ import qualified Parun.Types.FacedDilemma as FacedDilemma
 -- | A bare object keyed by the record's field names. Runtime-only: GameEvent
 -- serialises transcripts, never card data.
 codec :: Codec.Codec FacedDilemma.FacedDilemma
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec FacedDilemma.player
-  object <- Fields.required "object" ObjectId.codec FacedDilemma.object
-  pure
+codec =
+  Fields.object $
     FacedDilemma.MkFacedDilemma
-      { FacedDilemma.player = player,
-        FacedDilemma.object = object
-      }
+      <$> Fields.required "player" PlayerId.codec FacedDilemma.player
+      <*> Fields.required "object" ObjectId.codec FacedDilemma.object

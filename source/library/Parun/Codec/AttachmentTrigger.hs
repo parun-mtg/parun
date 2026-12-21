@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttachmentTrigger where
@@ -14,8 +13,9 @@ import qualified Parun.Types.AttachmentTrigger as AttachmentTrigger
 -- | A bare object keyed by the record's field names. Every key is required:
 -- each printing names its end, its direction and the other end's quality.
 codec :: Codec.Codec AttachmentTrigger.AttachmentTrigger
-codec = Fields.object $ do
-  end <- Fields.required "end" AttachmentEnd.codec AttachmentTrigger.end
-  direction <- Fields.required "direction" AttachDirection.codec AttachmentTrigger.direction
-  other <- Fields.required "other" (Filter.codec Keyword.codec) AttachmentTrigger.other
-  pure AttachmentTrigger.MkAttachmentTrigger {AttachmentTrigger.end = end, AttachmentTrigger.direction = direction, AttachmentTrigger.other = other}
+codec =
+  Fields.object $
+    AttachmentTrigger.MkAttachmentTrigger
+      <$> Fields.required "end" AttachmentEnd.codec AttachmentTrigger.end
+      <*> Fields.required "direction" AttachDirection.codec AttachmentTrigger.direction
+      <*> Fields.required "other" (Filter.codec Keyword.codec) AttachmentTrigger.other

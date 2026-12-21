@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ControlPlayer where
@@ -12,11 +11,8 @@ import qualified Parun.Types.ControlPlayer as ControlPlayer
 -- | An object keyed by the record's field names, with rule 724.7's restriction
 -- elided when it is absent.
 codec :: Codec.Codec ControlPlayer.ControlPlayer
-codec = Fields.object $ do
-  slot <- Fields.required "slot" SlotName.codec ControlPlayer.slot
-  manaFromLandsOnly <- Fields.defaulted "manaFromLandsOnly" False Common.boolean ControlPlayer.manaFromLandsOnly
-  pure
+codec =
+  Fields.object $
     ControlPlayer.MkControlPlayer
-      { ControlPlayer.slot = slot,
-        ControlPlayer.manaFromLandsOnly = manaFromLandsOnly
-      }
+      <$> Fields.required "slot" SlotName.codec ControlPlayer.slot
+      <*> Fields.defaulted "manaFromLandsOnly" False Common.boolean ControlPlayer.manaFromLandsOnly

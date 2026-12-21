@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Shows where
@@ -13,8 +12,9 @@ import qualified Parun.Types.Shows as Shows
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec Shows.Shows
-codec = Fields.object $ do
-  cards <- Fields.required "cards" ShownCards.codec Shows.cards
-  to <- Fields.required "to" Audience.codec Shows.to
-  matching <- Fields.optional "matching" (Filter.codec Keyword.codec) Shows.matching
-  pure Shows.MkShows {Shows.cards = cards, Shows.to = to, Shows.matching = matching}
+codec =
+  Fields.object $
+    Shows.MkShows
+      <$> Fields.required "cards" ShownCards.codec Shows.cards
+      <*> Fields.required "to" Audience.codec Shows.to
+      <*> Fields.optional "matching" (Filter.codec Keyword.codec) Shows.matching

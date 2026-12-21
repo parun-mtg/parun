@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AnyNumberDiscard where
@@ -15,13 +14,9 @@ import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 -- shape: the tag is Parun.Codec.Discard's, and the bound slot is ELIDED when
 -- absent.
 codec :: Codec.Codec AnyNumberDiscard.AnyNumberDiscard
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec AnyNumberDiscard.player
-  cards <- Fields.required "cards" AnyNumberMatching.codec AnyNumberDiscard.cards
-  discarded <- Fields.defaulted "discarded" Nothing (Common.maybe SlotName.codec) AnyNumberDiscard.discarded
-  pure
+codec =
+  Fields.object $
     AnyNumberDiscard.MkAnyNumberDiscard
-      { AnyNumberDiscard.player = player,
-        AnyNumberDiscard.cards = cards,
-        AnyNumberDiscard.discarded = discarded
-      }
+      <$> Fields.required "player" PlayerRef.codec AnyNumberDiscard.player
+      <*> Fields.required "cards" AnyNumberMatching.codec AnyNumberDiscard.cards
+      <*> Fields.defaulted "discarded" Nothing (Common.maybe SlotName.codec) AnyNumberDiscard.discarded

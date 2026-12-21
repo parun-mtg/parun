@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DungeonRoom where
@@ -18,19 +17,15 @@ import qualified Parun.Types.Face as Face
 -- | The wire format is unchanged by the conversion to a bundle; what it adds is
 -- the schema.
 codec :: (Typeable.Typeable card, Eq card) => Codec.Codec card -> Codec.Codec (DungeonRoom.DungeonRoom card)
-codec cardCodec = Fields.object $ do
-  name <- Fields.required "name" AbilityName.codec DungeonRoom.name
-  -- CR 309.4c: a room whose printed effect parun cannot express writes no
-  -- ability, and the default is Face.defaultSpell -- one empty mode, the same
-  -- value a vanilla creature's spell takes. No room in data/cards writes it
-  -- today; every transcribed dungeon states all of its rooms' effects.
-  ability <- Fields.defaulted "ability" Face.defaultSpell (Modal.codec cardCodec (GrantedAbility.codec cardCodec)) DungeonRoom.ability
-  -- CR 309.4: the bottommost room has no arrows out of it, so an empty set is
-  -- the common case and writes no key.
-  exits <- Fields.defaulted "exits" Set.empty (Common.set RoomIndex.codec) DungeonRoom.exits
-  pure
+codec cardCodec =
+  Fields.object $
     DungeonRoom.MkDungeonRoom
-      { DungeonRoom.name = name,
-        DungeonRoom.ability = ability,
-        DungeonRoom.exits = exits
-      }
+      <$> Fields.required "name" AbilityName.codec DungeonRoom.name
+      -- CR 309.4c: a room whose printed effect parun cannot express writes no
+      -- ability, and the default is Face.defaultSpell -- one empty mode, the same
+      -- value a vanilla creature's spell takes. No room in data/cards writes it
+      -- today; every transcribed dungeon states all of its rooms' effects.
+      <*> Fields.defaulted "ability" Face.defaultSpell (Modal.codec cardCodec (GrantedAbility.codec cardCodec)) DungeonRoom.ability
+      -- CR 309.4: the bottommost room has no arrows out of it, so an empty set is
+      -- the common case and writes no key.
+      <*> Fields.defaulted "exits" Set.empty (Common.set RoomIndex.codec) DungeonRoom.exits

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.MakeForetold where
@@ -14,11 +13,8 @@ import qualified Parun.Types.MakeForetold as MakeForetold
 -- 702.143d's second sentence is a "may", and a card that states only the first
 -- (The Foretold Soldier) leaves the exiled card its own printed foretell cost.
 codec :: Codec.Codec MakeForetold.MakeForetold
-codec = Fields.object $ do
-  cards <- Fields.required "cards" ObjectRef.codec MakeForetold.cards
-  manaCostReducedBy <- Fields.defaulted "manaCostReducedBy" Nothing (Common.maybe ManaCost.codec) MakeForetold.manaCostReducedBy
-  pure
+codec =
+  Fields.object $
     MakeForetold.MkMakeForetold
-      { MakeForetold.cards = cards,
-        MakeForetold.manaCostReducedBy = manaCostReducedBy
-      }
+      <$> Fields.required "cards" ObjectRef.codec MakeForetold.cards
+      <*> Fields.defaulted "manaCostReducedBy" Nothing (Common.maybe ManaCost.codec) MakeForetold.manaCostReducedBy

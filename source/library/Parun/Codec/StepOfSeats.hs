@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.StepOfSeats where
@@ -14,13 +13,9 @@ import qualified Parun.Types.StepOfSeats as StepOfSeats
 -- | A bare object keyed by the record's field names. Runtime-only, as
 -- Parun.Codec.Expiry is.
 codec :: Codec.Codec StepOfSeats.StepOfSeats
-codec = Fields.object $ do
-  step <- Fields.required "step" Phase.codec StepOfSeats.step
-  seats <- Fields.required "seats" (Common.set PlayerId.codec) StepOfSeats.seats
-  endsAfter <- Fields.optional "endsAfter" StepOccurrence.codec StepOfSeats.endsAfter
-  pure
+codec =
+  Fields.object $
     StepOfSeats.MkStepOfSeats
-      { StepOfSeats.step = step,
-        StepOfSeats.seats = seats,
-        StepOfSeats.endsAfter = endsAfter
-      }
+      <$> Fields.required "step" Phase.codec StepOfSeats.step
+      <*> Fields.required "seats" (Common.set PlayerId.codec) StepOfSeats.seats
+      <*> Fields.optional "endsAfter" StepOccurrence.codec StepOfSeats.endsAfter

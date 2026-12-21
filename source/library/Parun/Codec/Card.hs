@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 -- | Where the card knot is tied: @Parun.Codec.Face@ carries the printed
@@ -38,18 +37,18 @@ codec = Fields.object (fields id)
 -- | A card's keys, read off whatever record holds it -- Parun.Codec.Printing
 -- writes them beside a printing's own.
 fields :: (o -> Card.Card) -> Fields.Fields o Card.Card
-fields project = do
-  -- Common.nonEmpty rejects an empty array, which is where the at-least-one-face
-  -- invariant is enforced -- the UnsafeX posture Parun.Types.Modal's modes field
-  -- documents.
-  faces <- Fields.required "faces" (Common.nonEmpty (Face.codec codec)) (Card.faces . project)
-  -- CR 709-723: Normal is the absence of a card saying otherwise, so it is a
-  -- default rather than a required key and most single-face files say nothing
-  -- about it.
-  layout <- Fields.defaulted "layout" Layout.Normal Layout.codec (Card.layout . project)
-  -- A real card says nothing, so the key is a default.
-  synthetic <- Fields.defaulted "synthetic" False Common.boolean (Card.synthetic . project)
-  pure Card.MkCard {Card.layout = layout, Card.faces = faces, Card.synthetic = synthetic}
+fields project =
+  Card.MkCard
+    -- CR 709-723: Normal is the absence of a card saying otherwise, so it is a
+    -- default rather than a required key and most single-face files say nothing
+    -- about it.
+    <$> Fields.defaulted "layout" Layout.Normal Layout.codec (Card.layout . project)
+    -- Common.nonEmpty rejects an empty array, which is where the at-least-one-face
+    -- invariant is enforced -- the UnsafeX posture Parun.Types.Modal's modes field
+    -- documents.
+    <*> Fields.required "faces" (Common.nonEmpty (Face.codec codec)) (Card.faces . project)
+    -- A real card says nothing, so the key is a default.
+    <*> Fields.defaulted "synthetic" False Common.boolean (Card.synthetic . project)
 
 -- | CR 108.1: a card as far as a judgment of the reference by its
 -- characteristics reads it (Parun.Engine.Filter.readsCharacteristicsOnly):

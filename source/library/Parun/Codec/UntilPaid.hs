@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.UntilPaid where
@@ -14,7 +13,8 @@ import qualified Parun.Types.UntilPaid as UntilPaid
 
 -- | The default payer is CR 109.5's "you", the Licid wording.
 codec :: Codec.Codec UntilPaid.UntilPaid
-codec = Fields.object $ do
-  payer <- Fields.defaulted "payer" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec UntilPaid.payer
-  cost <- Fields.required "cost" (Cost.codec Keyword.codec) UntilPaid.cost
-  pure UntilPaid.MkUntilPaid {UntilPaid.payer = payer, UntilPaid.cost = cost}
+codec =
+  Fields.object $
+    UntilPaid.MkUntilPaid
+      <$> Fields.defaulted "payer" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec UntilPaid.payer
+      <*> Fields.required "cost" (Cost.codec Keyword.codec) UntilPaid.cost

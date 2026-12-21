@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.FromAnywhere where
@@ -14,13 +13,9 @@ import qualified Parun.Types.Reach as Reach
 -- | A bare object keyed by the record's field names, @among@ omitted when it
 -- names no slot and @reach@ when it is CR 400.7j's own 'Reach.PublicZone'.
 codec :: Codec.Codec FromAnywhere.FromAnywhere
-codec = Fields.object $ do
-  slot <- Fields.required "slot" SlotName.codec FromAnywhere.slot
-  among <- Fields.defaulted "among" Nothing (Common.maybe SlotName.codec) FromAnywhere.among
-  reach <- Fields.defaulted "reach" Reach.PublicZone Reach.codec FromAnywhere.reach
-  pure
+codec =
+  Fields.object $
     FromAnywhere.MkFromAnywhere
-      { FromAnywhere.slot = slot,
-        FromAnywhere.among = among,
-        FromAnywhere.reach = reach
-      }
+      <$> Fields.required "slot" SlotName.codec FromAnywhere.slot
+      <*> Fields.defaulted "among" Nothing (Common.maybe SlotName.codec) FromAnywhere.among
+      <*> Fields.defaulted "reach" Reach.PublicZone Reach.codec FromAnywhere.reach

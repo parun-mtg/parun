@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayerScope where
@@ -42,7 +41,8 @@ tagOf x = case x of
 
 -- | PlayerScope.AttackedYou's two keys, "kinds" required for Parun.Codec.AimedAt's reason.
 attackedYou :: Codec.Codec (AttackedDuring.AttackedDuring, Set.Set AttackTargetKind.AttackTargetKind)
-attackedYou = Fields.object $ do
-  during <- Fields.required "during" AttackedDuring.codec fst
-  kinds <- Fields.required "kinds" (Common.set AttackTargetKind.codec) snd
-  pure (during, kinds)
+attackedYou =
+  Fields.object $
+    (,)
+      <$> Fields.required "during" AttackedDuring.codec fst
+      <*> Fields.required "kinds" (Common.set AttackTargetKind.codec) snd

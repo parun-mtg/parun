@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttackingPlayers where
@@ -12,11 +11,8 @@ import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 -- | A bare object keyed by the record's field names. Card data, unlike its
 -- neighbours under Parun.Codec.GameEvent: Curse of Vitality writes one.
 codec :: Codec.Codec AttackingPlayers.AttackingPlayers
-codec = Fields.object $ do
-  relation <- Fields.required "relation" PlayerRelation.codec AttackingPlayers.relation
-  attacked <- Fields.required "attacked" SlotName.codec AttackingPlayers.attacked
-  pure
+codec =
+  Fields.object $
     AttackingPlayers.MkAttackingPlayers
-      { AttackingPlayers.relation = relation,
-        AttackingPlayers.attacked = attacked
-      }
+      <$> Fields.required "relation" PlayerRelation.codec AttackingPlayers.relation
+      <*> Fields.required "attacked" SlotName.codec AttackingPlayers.attacked

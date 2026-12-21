@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ControlTrigger where
@@ -18,14 +17,11 @@ import qualified Parun.Types.ControlTrigger as ControlTrigger
 -- control of a permanent from an opponent"). It is refused, and
 -- Parun.Codec.ControlTriggerSpec's "rejects" case proves it.
 codec :: Codec.Codec ControlTrigger.ControlTrigger
-codec = Fields.objectWith gainIsPrinted $ do
-  direction <- Fields.required "direction" ControlDirection.codec ControlTrigger.direction
-  subject <- Fields.required "subject" ControlSubject.codec ControlTrigger.subject
-  pure
+codec =
+  Fields.objectWith gainIsPrinted $
     ControlTrigger.MkControlTrigger
-      { ControlTrigger.direction = direction,
-        ControlTrigger.subject = subject
-      }
+      <$> Fields.required "direction" ControlDirection.codec ControlTrigger.direction
+      <*> Fields.required "subject" ControlSubject.codec ControlTrigger.subject
 
 gainIsPrinted :: ControlTrigger.ControlTrigger -> Either Text.Text ControlTrigger.ControlTrigger
 gainIsPrinted trigger = case (ControlTrigger.direction trigger, ControlTrigger.subject trigger) of

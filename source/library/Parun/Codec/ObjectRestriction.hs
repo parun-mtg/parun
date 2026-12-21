@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ObjectRestriction where
@@ -23,8 +22,9 @@ import qualified Parun.Types.ObjectRestriction as ObjectRestriction
 -- The wire format is unchanged by the conversion to a bundle; what it adds is
 -- the schema.
 codec :: Codec.Codec ObjectRestriction.ObjectRestriction
-codec = Fields.object $ do
-  action <- Fields.required "action" RestrictedAction.codec ObjectRestriction.action
-  affected <- Fields.required "affected" Affected.codec ObjectRestriction.affected
-  while <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) ObjectRestriction.while
-  pure ObjectRestriction.MkObjectRestriction {ObjectRestriction.action = action, ObjectRestriction.affected = affected, ObjectRestriction.while = while}
+codec =
+  Fields.object $
+    ObjectRestriction.MkObjectRestriction
+      <$> Fields.required "action" RestrictedAction.codec ObjectRestriction.action
+      <*> Fields.required "affected" Affected.codec ObjectRestriction.affected
+      <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) ObjectRestriction.while

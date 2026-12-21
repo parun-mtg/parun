@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RandomCard where
@@ -22,15 +21,10 @@ import qualified Parun.Types.RandomCard as RandomCard
 -- hand" -- writes neither key, and Gate to Seatower's "seek a nonland card"
 -- writes its filter alone.
 codec :: Codec.Codec RandomCard.RandomCard
-codec = Fields.object $ do
-  zone <- Fields.required "zone" HiddenZone.codec RandomCard.zone
-  player <- Fields.required "player" PlayerRef.codec RandomCard.player
-  filter_ <- Fields.defaulted "filter" (Filter.And []) (Filter.codec Keyword.codec) RandomCard.filter
-  count <- Fields.defaulted "count" (Quantity.Literal 1) Quantity.codec RandomCard.count
-  pure
+codec =
+  Fields.object $
     RandomCard.MkRandomCard
-      { RandomCard.zone = zone,
-        RandomCard.player = player,
-        RandomCard.filter = filter_,
-        RandomCard.count = count
-      }
+      <$> Fields.required "zone" HiddenZone.codec RandomCard.zone
+      <*> Fields.required "player" PlayerRef.codec RandomCard.player
+      <*> Fields.defaulted "filter" (Filter.And []) (Filter.codec Keyword.codec) RandomCard.filter
+      <*> Fields.defaulted "count" (Quantity.Literal 1) Quantity.codec RandomCard.count

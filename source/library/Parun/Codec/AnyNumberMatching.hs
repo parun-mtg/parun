@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AnyNumberMatching where
@@ -13,11 +12,8 @@ import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
 
 -- | The ceiling is ELIDED when absent, so "any number" writes no key.
 codec :: Codec.Codec AnyNumberMatching.AnyNumberMatching
-codec = Fields.object $ do
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) AnyNumberMatching.filter
-  atMost <- Fields.defaulted "atMost" Nothing (Common.maybe Quantity.codec) AnyNumberMatching.atMost
-  pure
+codec =
+  Fields.object $
     AnyNumberMatching.MkAnyNumberMatching
-      { AnyNumberMatching.filter = filter_,
-        AnyNumberMatching.atMost = atMost
-      }
+      <$> Fields.required "filter" (Filter.codec Keyword.codec) AnyNumberMatching.filter
+      <*> Fields.defaulted "atMost" Nothing (Common.maybe Quantity.codec) AnyNumberMatching.atMost

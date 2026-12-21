@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.EntryFlip where
@@ -12,11 +11,8 @@ import qualified Parun.Types.EntryFlip as EntryFlip
 -- card that named only one face would leave the engine nothing to apply on the
 -- other.
 codec :: Codec.Codec EntryFlip.EntryFlip
-codec = Fields.object $ do
-  heads <- Fields.required "heads" EntryOption.codec EntryFlip.heads
-  tails <- Fields.required "tails" EntryOption.codec EntryFlip.tails
-  pure
+codec =
+  Fields.object $
     EntryFlip.MkEntryFlip
-      { EntryFlip.heads = heads,
-        EntryFlip.tails = tails
-      }
+      <$> Fields.required "heads" EntryOption.codec EntryFlip.heads
+      <*> Fields.required "tails" EntryOption.codec EntryFlip.tails

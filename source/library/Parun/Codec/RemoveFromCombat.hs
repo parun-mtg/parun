@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RemoveFromCombat where
@@ -11,11 +10,8 @@ import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
 import qualified Parun.Types.Unblocking as Unblocking.Type
 
 codec :: Codec.Codec RemoveFromCombat.RemoveFromCombat
-codec = Fields.object $ do
-  removed <- Fields.required "removed" ObjectRef.codec RemoveFromCombat.removed
-  unblocking <- Fields.defaulted "unblocking" Unblocking.Type.StayBlocked Unblocking.codec RemoveFromCombat.unblocking
-  pure
+codec =
+  Fields.object $
     RemoveFromCombat.MkRemoveFromCombat
-      { RemoveFromCombat.removed = removed,
-        RemoveFromCombat.unblocking = unblocking
-      }
+      <$> Fields.required "removed" ObjectRef.codec RemoveFromCombat.removed
+      <*> Fields.defaulted "unblocking" Unblocking.Type.StayBlocked Unblocking.codec RemoveFromCombat.unblocking

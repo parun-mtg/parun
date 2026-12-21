@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttackerDeclared where
@@ -16,19 +15,12 @@ import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
 -- never card data.
 codec :: Codec.Codec AttackerDeclared.AttackerDeclared
-codec = Fields.object $ do
-  attacker <- Fields.required "attacker" ObjectId.codec AttackerDeclared.attacker
-  defender <- Fields.required "defender" PlayerId.codec AttackerDeclared.defender
-  target <- Fields.required "target" AttackTarget.codec AttackerDeclared.target
-  count <- Fields.required "count" Common.natural AttackerDeclared.count
-  attackingPlayer <- Fields.required "attackingPlayer" PlayerId.codec AttackerDeclared.attackingPlayer
-  snapshot <- Fields.required "snapshot" ObjectSnapshot.codec AttackerDeclared.snapshot
-  pure
+codec =
+  Fields.object $
     AttackerDeclared.MkAttackerDeclared
-      { AttackerDeclared.attacker = attacker,
-        AttackerDeclared.defender = defender,
-        AttackerDeclared.target = target,
-        AttackerDeclared.count = count,
-        AttackerDeclared.attackingPlayer = attackingPlayer,
-        AttackerDeclared.snapshot = snapshot
-      }
+      <$> Fields.required "attacker" ObjectId.codec AttackerDeclared.attacker
+      <*> Fields.required "defender" PlayerId.codec AttackerDeclared.defender
+      <*> Fields.required "target" AttackTarget.codec AttackerDeclared.target
+      <*> Fields.required "count" Common.natural AttackerDeclared.count
+      <*> Fields.required "attackingPlayer" PlayerId.codec AttackerDeclared.attackingPlayer
+      <*> Fields.required "snapshot" ObjectSnapshot.codec AttackerDeclared.snapshot

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.SecretChoice where
@@ -13,13 +12,9 @@ import qualified Parun.Types.SecretChoice as SecretChoice
 -- | A bare object keyed by the record's field names. Runtime-only, as
 -- Parun.Codec.Voted is.
 codec :: Codec.Codec SecretChoice.SecretChoice
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec SecretChoice.player
-  object <- Fields.required "object" ObjectId.codec SecretChoice.object
-  subtype <- Fields.required "subtype" Subtype.codec SecretChoice.subtype
-  pure
+codec =
+  Fields.object $
     SecretChoice.MkSecretChoice
-      { SecretChoice.player = player,
-        SecretChoice.object = object,
-        SecretChoice.subtype = subtype
-      }
+      <$> Fields.required "player" PlayerId.codec SecretChoice.player
+      <*> Fields.required "object" ObjectId.codec SecretChoice.object
+      <*> Fields.required "subtype" Subtype.codec SecretChoice.subtype

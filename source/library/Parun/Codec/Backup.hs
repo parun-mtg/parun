@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Backup where
@@ -14,7 +13,8 @@ import qualified Parun.Types.Backup as Backup
 -- backup first. The keyword codec is a PARAMETER; see Parun.Codec.Filter's
 -- header.
 codec :: (Typeable.Typeable keyword, Ord keyword) => Codec.Codec keyword -> Codec.Codec (Backup.Backup keyword)
-codec keywordCodec = Fields.object $ do
-  count <- Fields.required "count" Common.natural Backup.count
-  printedAbove <- Fields.defaulted "printedAbove" Set.empty (Common.set keywordCodec) Backup.printedAbove
-  pure Backup.MkBackup {Backup.count = count, Backup.printedAbove = printedAbove}
+codec keywordCodec =
+  Fields.object $
+    Backup.MkBackup
+      <$> Fields.required "count" Common.natural Backup.count
+      <*> Fields.defaulted "printedAbove" Set.empty (Common.set keywordCodec) Backup.printedAbove

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttackCount where
@@ -23,8 +22,8 @@ codec =
         if AttackCount.floor p == 0
           then Left (Text.pack "attack trigger has a zero attackers floor")
           else Right p
-   in Fields.objectWith check $ do
-        measure_ <- Fields.defaulted "measure" AttackMeasureType.Creatures AttackMeasure.codec AttackCount.measure
-        floor_ <- Fields.required "floor" Common.natural AttackCount.floor
-        filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) AttackCount.filter
-        pure AttackCount.MkAttackCount {AttackCount.measure = measure_, AttackCount.floor = floor_, AttackCount.filter = filter_}
+   in Fields.objectWith check $
+        AttackCount.MkAttackCount
+          <$> Fields.defaulted "measure" AttackMeasureType.Creatures AttackMeasure.codec AttackCount.measure
+          <*> Fields.required "floor" Common.natural AttackCount.floor
+          <*> Fields.required "filter" (Filter.codec Keyword.codec) AttackCount.filter

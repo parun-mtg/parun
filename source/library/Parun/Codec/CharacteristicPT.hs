@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CharacteristicPT where
@@ -12,11 +11,8 @@ import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 -- @[power, toughness]@ array this payload used to be. A card face's
 -- characteristic-defining pair and a projection's alike.
 codec :: Codec.Codec CharacteristicPT.CharacteristicPT
-codec = Fields.object $ do
-  power <- Fields.required "power" Quantity.codec CharacteristicPT.power
-  toughness <- Fields.required "toughness" Quantity.codec CharacteristicPT.toughness
-  pure
+codec =
+  Fields.object $
     CharacteristicPT.MkCharacteristicPT
-      { CharacteristicPT.power = power,
-        CharacteristicPT.toughness = toughness
-      }
+      <$> Fields.required "power" Quantity.codec CharacteristicPT.power
+      <*> Fields.required "toughness" Quantity.codec CharacteristicPT.toughness

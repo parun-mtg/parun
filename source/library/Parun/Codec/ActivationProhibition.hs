@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ActivationProhibition where
@@ -25,13 +24,9 @@ import qualified Parun.Types.ActivationProhibition as ActivationProhibition
 -- codec argues: a missing affected set has no defensible default -- the empty
 -- one disarms the prohibition and the full one widens it to the whole board.
 codec :: Codec.Codec ActivationProhibition.ActivationProhibition
-codec = Fields.object $ do
-  affected <- Fields.required "affected" Affected.codec ActivationProhibition.affected
-  criteria <- Fields.defaulted "criteria" Filter.everyActivation (ActivationCriteria.codec Keyword.codec) ActivationProhibition.criteria
-  name <- Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) ActivationProhibition.name
-  pure
+codec =
+  Fields.object $
     ActivationProhibition.MkActivationProhibition
-      { ActivationProhibition.affected = affected,
-        ActivationProhibition.criteria = criteria,
-        ActivationProhibition.name = name
-      }
+      <$> Fields.required "affected" Affected.codec ActivationProhibition.affected
+      <*> Fields.defaulted "criteria" Filter.everyActivation (ActivationCriteria.codec Keyword.codec) ActivationProhibition.criteria
+      <*> Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) ActivationProhibition.name

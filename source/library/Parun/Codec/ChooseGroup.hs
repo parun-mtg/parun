@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChooseGroup where
@@ -18,17 +17,11 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec ChooseGroup.ChooseGroup
-codec = Fields.object $ do
-  among <- Fields.required "among" Grouping.codec ChooseGroup.among
-  slot <- Fields.required "slot" SlotName.codec ChooseGroup.slot
-  about <- Fields.defaulted "about" Nothing (Common.maybe ObjectRef.codec) ChooseGroup.about
-  chooser <- Fields.defaulted "chooser" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec ChooseGroup.chooser
-  selection <- Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec ChooseGroup.selection
-  pure
+codec =
+  Fields.object $
     ChooseGroup.MkChooseGroup
-      { ChooseGroup.among = among,
-        ChooseGroup.slot = slot,
-        ChooseGroup.about = about,
-        ChooseGroup.chooser = chooser,
-        ChooseGroup.selection = selection
-      }
+      <$> Fields.required "among" Grouping.codec ChooseGroup.among
+      <*> Fields.required "slot" SlotName.codec ChooseGroup.slot
+      <*> Fields.defaulted "about" Nothing (Common.maybe ObjectRef.codec) ChooseGroup.about
+      <*> Fields.defaulted "chooser" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec ChooseGroup.chooser
+      <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec ChooseGroup.selection

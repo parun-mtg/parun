@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ActivationCriteria where
@@ -22,10 +21,11 @@ import qualified Parun.Types.ProhibitedCost as ProhibitedCost.Type
 --
 -- The keyword codec is a PARAMETER for Parun.Codec.Filter's reason.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (ActivationCriteria.ActivationCriteria keyword)
-codec keywordCodec = Fields.object $ do
-  grantedBy <- Fields.defaulted "grantedBy" Nothing (Common.maybe (KeywordDesignator.codec keywordCodec)) ActivationCriteria.grantedBy
-  whichKind <- Fields.defaulted "whichKind" Nothing (Common.maybe AbilityKind.codec) ActivationCriteria.whichKind
-  whichLoyalty <- Fields.defaulted "whichLoyalty" Nothing (Common.maybe LoyaltyKind.codec) ActivationCriteria.whichLoyalty
-  whichAbility <- Fields.defaulted "whichAbility" Nothing (Common.maybe AbilityName.codec) ActivationCriteria.whichAbility
-  whichCost <- Fields.defaulted "whichCost" ProhibitedCost.Type.EveryCost ProhibitedCost.codec ActivationCriteria.whichCost
-  pure ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = grantedBy, ActivationCriteria.whichKind = whichKind, ActivationCriteria.whichLoyalty = whichLoyalty, ActivationCriteria.whichAbility = whichAbility, ActivationCriteria.whichCost = whichCost}
+codec keywordCodec =
+  Fields.object $
+    ActivationCriteria.MkActivationCriteria
+      <$> Fields.defaulted "grantedBy" Nothing (Common.maybe (KeywordDesignator.codec keywordCodec)) ActivationCriteria.grantedBy
+      <*> Fields.defaulted "whichKind" Nothing (Common.maybe AbilityKind.codec) ActivationCriteria.whichKind
+      <*> Fields.defaulted "whichLoyalty" Nothing (Common.maybe LoyaltyKind.codec) ActivationCriteria.whichLoyalty
+      <*> Fields.defaulted "whichAbility" Nothing (Common.maybe AbilityName.codec) ActivationCriteria.whichAbility
+      <*> Fields.defaulted "whichCost" ProhibitedCost.Type.EveryCost ProhibitedCost.codec ActivationCriteria.whichCost

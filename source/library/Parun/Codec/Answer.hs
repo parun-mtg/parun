@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Answer where
@@ -10,8 +9,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Answer as Answer
 
 codec :: Codec.Codec Answer.Answer
-codec = Fields.object $ do
-  prompt <- Fields.required "prompt" Common.text Answer.prompt
-  with <- Fields.required "with" Reply.codec Answer.with
-  unoffered <- Fields.defaulted "unoffered" False Common.boolean Answer.unoffered
-  pure Answer.MkAnswer {Answer.prompt = prompt, Answer.with = with, Answer.unoffered = unoffered}
+codec =
+  Fields.object $
+    Answer.MkAnswer
+      <$> Fields.required "prompt" Common.text Answer.prompt
+      <*> Fields.required "with" Reply.codec Answer.with
+      <*> Fields.defaulted "unoffered" False Common.boolean Answer.unoffered

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ExileMaterials where
@@ -14,9 +13,10 @@ import qualified Parun.Types.ExileMaterials as ExileMaterials
 -- Parun.Codec.MoveCardsFromGraveyard's shape. The keyword codec is a PARAMETER;
 -- see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (ExileMaterials.ExileMaterials keyword)
-codec keywordCodec = Fields.object $ do
-  count <- Fields.required "count" Common.natural ExileMaterials.count
-  orMore <- Fields.defaulted "orMore" False Common.boolean ExileMaterials.orMore
-  whichObjects <- Fields.required "whichObjects" (Filter.codec keywordCodec) ExileMaterials.whichObjects
-  oneEach <- Fields.defaulted "oneEach" [] (Common.list (Filter.codec keywordCodec)) ExileMaterials.oneEach
-  pure ExileMaterials.MkExileMaterials {ExileMaterials.count = count, ExileMaterials.orMore = orMore, ExileMaterials.whichObjects = whichObjects, ExileMaterials.oneEach = oneEach}
+codec keywordCodec =
+  Fields.object $
+    ExileMaterials.MkExileMaterials
+      <$> Fields.required "count" Common.natural ExileMaterials.count
+      <*> Fields.defaulted "orMore" False Common.boolean ExileMaterials.orMore
+      <*> Fields.required "whichObjects" (Filter.codec keywordCodec) ExileMaterials.whichObjects
+      <*> Fields.defaulted "oneEach" [] (Common.list (Filter.codec keywordCodec)) ExileMaterials.oneEach

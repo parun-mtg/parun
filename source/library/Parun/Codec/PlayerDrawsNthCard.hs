@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayerDrawsNthCard where
@@ -14,15 +13,10 @@ import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 -- array this payload used to be. The ordinal and the step are ELIDED when
 -- absent, so "a card" writes no key.
 codec :: Codec.Codec PlayerDrawsNthCard.PlayerDrawsNthCard
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerScope.codec PlayerDrawsNthCard.player
-  nth <- Fields.defaulted "nth" Nothing (Common.maybe Common.natural) PlayerDrawsNthCard.nth
-  within <- Fields.defaulted "within" Nothing (Common.maybe StepBegins.codec) PlayerDrawsNthCard.within
-  exceptFirstInDrawStep <- Fields.defaulted "exceptFirstInDrawStep" False Common.boolean PlayerDrawsNthCard.exceptFirstInDrawStep
-  pure
+codec =
+  Fields.object $
     PlayerDrawsNthCard.MkPlayerDrawsNthCard
-      { PlayerDrawsNthCard.player = player,
-        PlayerDrawsNthCard.nth = nth,
-        PlayerDrawsNthCard.within = within,
-        PlayerDrawsNthCard.exceptFirstInDrawStep = exceptFirstInDrawStep
-      }
+      <$> Fields.required "player" PlayerScope.codec PlayerDrawsNthCard.player
+      <*> Fields.defaulted "nth" Nothing (Common.maybe Common.natural) PlayerDrawsNthCard.nth
+      <*> Fields.defaulted "within" Nothing (Common.maybe StepBegins.codec) PlayerDrawsNthCard.within
+      <*> Fields.defaulted "exceptFirstInDrawStep" False Common.boolean PlayerDrawsNthCard.exceptFirstInDrawStep

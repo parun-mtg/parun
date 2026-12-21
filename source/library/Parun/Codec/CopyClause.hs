@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CopyClause where
@@ -16,9 +15,10 @@ import qualified Parun.Types.CopyClause as CopyClause
 -- parts state no condition (Quicksilver Gargantuan), Altered Ego's states
 -- counters alone, Dominion Saboteur's copied counters alone, and Vizier of Many Faces' exceptions alone.
 codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (CopyClause.CopyClause ability)
-codec abilityCodec = Fields.object $ do
-  condition <- Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) CopyClause.condition
-  exceptions <- Fields.defaulted "exceptions" [] (Common.list (CopyException.codec abilityCodec)) CopyClause.exceptions
-  counters <- Fields.defaulted "counters" Nothing (Common.maybe WithCounters.codec) CopyClause.counters
-  copiedCounters <- Fields.defaulted "copiedCounters" False Common.boolean CopyClause.copiedCounters
-  pure CopyClause.MkCopyClause {CopyClause.condition = condition, CopyClause.exceptions = exceptions, CopyClause.counters = counters, CopyClause.copiedCounters = copiedCounters}
+codec abilityCodec =
+  Fields.object $
+    CopyClause.MkCopyClause
+      <$> Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) CopyClause.condition
+      <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec abilityCodec)) CopyClause.exceptions
+      <*> Fields.defaulted "counters" Nothing (Common.maybe WithCounters.codec) CopyClause.counters
+      <*> Fields.defaulted "copiedCounters" False Common.boolean CopyClause.copiedCounters

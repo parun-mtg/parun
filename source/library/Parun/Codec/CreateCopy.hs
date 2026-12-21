@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CreateCopy where
@@ -32,23 +31,14 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- Littjara Mirrorlake's. So are the CR 707.9 exceptions, and for AsCopy's
 -- reason: the "except ..." clause is absent from most printings.
 codec :: (Typeable.Typeable card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (CreateCopy.CreateCopy card ability)
-codec cardCodec abilityCodec = Fields.object $ do
-  quantity <- Fields.defaulted "quantity" CreateCopy.defaultQuantity Quantity.codec CreateCopy.quantity
-  original <- Fields.required "original" (CopyOriginal.codec cardCodec) CreateCopy.original
-  riders <- Fields.defaulted "riders" EntryRiders.defaultValue (EntryRiders.codec abilityCodec) CreateCopy.riders
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) CreateCopy.slot
-  exceptions <- Fields.defaulted "exceptions" [] (Common.list (CopyException.codec abilityCodec)) CreateCopy.exceptions
-  creator <- Fields.defaulted "creator" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec CreateCopy.creator
-  linked <- Fields.defaulted "linked" False Common.boolean CreateCopy.linked
-  linkExiled <- Fields.defaulted "linkExiled" Nothing (Common.maybe SlotName.codec) CreateCopy.linkExiled
-  pure
+codec cardCodec abilityCodec =
+  Fields.object $
     CreateCopy.MkCreateCopy
-      { CreateCopy.quantity = quantity,
-        CreateCopy.original = original,
-        CreateCopy.riders = riders,
-        CreateCopy.slot = slot,
-        CreateCopy.exceptions = exceptions,
-        CreateCopy.creator = creator,
-        CreateCopy.linked = linked,
-        CreateCopy.linkExiled = linkExiled
-      }
+      <$> Fields.defaulted "quantity" CreateCopy.defaultQuantity Quantity.codec CreateCopy.quantity
+      <*> Fields.required "original" (CopyOriginal.codec cardCodec) CreateCopy.original
+      <*> Fields.defaulted "riders" EntryRiders.defaultValue (EntryRiders.codec abilityCodec) CreateCopy.riders
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) CreateCopy.slot
+      <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec abilityCodec)) CreateCopy.exceptions
+      <*> Fields.defaulted "creator" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec CreateCopy.creator
+      <*> Fields.defaulted "linked" False Common.boolean CreateCopy.linked
+      <*> Fields.defaulted "linkExiled" Nothing (Common.maybe SlotName.codec) CreateCopy.linkExiled

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TypesAre where
@@ -12,7 +11,8 @@ import qualified Parun.Types.TypesAre as TypesAre
 
 -- | Card types as bare names: @["Battle", "Creature"]@.
 codec :: Codec.Codec TypesAre.TypesAre
-codec = Fields.object $ do
-  object <- Fields.required "object" Reference.codec TypesAre.object
-  types <- Fields.required "types" (Common.set Arm.enum) TypesAre.types
-  pure TypesAre.MkTypesAre {TypesAre.object = object, TypesAre.types = types}
+codec =
+  Fields.object $
+    TypesAre.MkTypesAre
+      <$> Fields.required "object" Reference.codec TypesAre.object
+      <*> Fields.required "types" (Common.set Arm.enum) TypesAre.types

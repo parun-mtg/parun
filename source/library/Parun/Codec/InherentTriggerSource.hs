@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.InherentTriggerSource where
@@ -15,11 +14,8 @@ import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 -- separates this from Parun.Codec.TriggeredAbilitySource: CR 726.2's inherent
 -- trigger has no source object to name.
 codec :: Codec.Codec InherentTriggerSource.InherentTriggerSource
-codec = Fields.object $ do
-  controller <- Fields.required "controller" PlayerId.codec InherentTriggerSource.controller
-  ability <- Fields.required "ability" (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec)) InherentTriggerSource.ability
-  pure
+codec =
+  Fields.object $
     InherentTriggerSource.MkInherentTriggerSource
-      { InherentTriggerSource.controller = controller,
-        InherentTriggerSource.ability = ability
-      }
+      <$> Fields.required "controller" PlayerId.codec InherentTriggerSource.controller
+      <*> Fields.required "ability" (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec)) InherentTriggerSource.ability

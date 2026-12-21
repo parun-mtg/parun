@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Morph where
@@ -14,7 +13,8 @@ import qualified Parun.Types.Morph as Morph
 -- array this payload used to be (#1464). The keyword codec is a PARAMETER; see
 -- Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Morph.Morph keyword)
-codec keywordCodec = Fields.object $ do
-  cost <- Fields.required "cost" (Cost.codec keywordCodec) Morph.cost
-  variant <- Fields.required "variant" MorphVariant.codec Morph.variant
-  pure Morph.MkMorph {Morph.cost = cost, Morph.variant = variant}
+codec keywordCodec =
+  Fields.object $
+    Morph.MkMorph
+      <$> Fields.required "cost" (Cost.codec keywordCodec) Morph.cost
+      <*> Fields.required "variant" MorphVariant.codec Morph.variant

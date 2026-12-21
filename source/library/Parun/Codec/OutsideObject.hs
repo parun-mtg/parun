@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.OutsideObject where
@@ -16,15 +15,10 @@ import qualified Parun.Types.OutsideObject as OutsideObject
 -- | A bare object keyed by the record's field names, mirroring
 -- Parun.Codec.Amass's shape.
 codec :: Codec.Codec OutsideObject.OutsideObject
-codec = Fields.object $ do
-  owner <- Fields.required "owner" PlayerId.codec OutsideObject.owner
-  printing <- Fields.required "printing" PrintingId.codec OutsideObject.printing
-  facing <- Fields.defaulted "facing" Facing.Type.FaceUp Facing.codec OutsideObject.facing
-  cards <- Fields.required "cards" (Common.nonEmpty ComponentCard.codec) OutsideObject.cards
-  pure
+codec =
+  Fields.object $
     OutsideObject.MkOutsideObject
-      { OutsideObject.owner = owner,
-        OutsideObject.printing = printing,
-        OutsideObject.facing = facing,
-        OutsideObject.cards = cards
-      }
+      <$> Fields.required "owner" PlayerId.codec OutsideObject.owner
+      <*> Fields.required "printing" PrintingId.codec OutsideObject.printing
+      <*> Fields.defaulted "facing" Facing.Type.FaceUp Facing.codec OutsideObject.facing
+      <*> Fields.required "cards" (Common.nonEmpty ComponentCard.codec) OutsideObject.cards

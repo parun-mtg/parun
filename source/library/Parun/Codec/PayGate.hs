@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PayGate where
@@ -50,31 +49,33 @@ import qualified Parun.Types.PayerGrouping as PayerGrouping
 -- `cost` is the gate's first option and `orCosts` the rest, in printed order
 -- (Parun.Types.PayGate.cost), so a one-option gate writes no list.
 codec :: Codec.Codec PayGate.PayGate
-codec = Fields.objectWith marksAnOffer $ do
-  payer <- Fields.required "payer" PlayerRef.codec PayGate.payer
-  grouping <- Fields.defaulted "grouping" PayerGrouping.Severally PayerGrouping.codec PayGate.grouping
-  cost <- Fields.required "cost" (Cost.codec Keyword.codec) (NonEmpty.head . CostChoice.unwrap . PayGate.cost)
-  orCosts <- Fields.defaulted "orCosts" [] (Common.list (Cost.codec Keyword.codec)) (NonEmpty.tail . CostChoice.unwrap . PayGate.cost)
-  basis <- Fields.defaulted "basis" Nothing (Common.maybe CostBasis.codec) PayGate.basis
-  branch <- Fields.required "branch" PayBranch.codec PayGate.branch
-  obligation <- Fields.defaulted "obligation" PayObligation.Optional PayObligation.codec PayGate.obligation
-  perEach <- Fields.defaulted "perEach" Nothing (Common.maybe Quantity.codec) PayGate.perEach
-  x <- Fields.defaulted "x" Nothing (Common.maybe GateX.codec) PayGate.x
-  offeredAt <- Fields.defaulted "offeredAt" Nothing (Common.maybe ClauseIndex.codec) PayGate.offeredAt
-  marks <- Fields.defaulted "marks" Map.empty (Common.keyedList (Common.keyValue PayBranch.codec PermanentAction.codec)) PayGate.marks
-  pure
-    PayGate.MkPayGate
-      { PayGate.payer = payer,
-        PayGate.grouping = grouping,
-        PayGate.cost = CostChoice.MkCostChoice (cost :| orCosts),
-        PayGate.basis = basis,
-        PayGate.branch = branch,
-        PayGate.obligation = obligation,
-        PayGate.perEach = perEach,
-        PayGate.x = x,
-        PayGate.offeredAt = offeredAt,
-        PayGate.marks = marks
-      }
+codec =
+  Fields.objectWith marksAnOffer $
+    ( \payer grouping cost orCosts basis branch obligation perEach x offeredAt marks ->
+        PayGate.MkPayGate
+          { PayGate.payer = payer,
+            PayGate.grouping = grouping,
+            PayGate.cost = CostChoice.MkCostChoice (cost :| orCosts),
+            PayGate.basis = basis,
+            PayGate.branch = branch,
+            PayGate.obligation = obligation,
+            PayGate.perEach = perEach,
+            PayGate.x = x,
+            PayGate.offeredAt = offeredAt,
+            PayGate.marks = marks
+          }
+    )
+      <$> Fields.required "payer" PlayerRef.codec PayGate.payer
+      <*> Fields.defaulted "grouping" PayerGrouping.Severally PayerGrouping.codec PayGate.grouping
+      <*> Fields.required "cost" (Cost.codec Keyword.codec) (NonEmpty.head . CostChoice.unwrap . PayGate.cost)
+      <*> Fields.defaulted "orCosts" [] (Common.list (Cost.codec Keyword.codec)) (NonEmpty.tail . CostChoice.unwrap . PayGate.cost)
+      <*> Fields.defaulted "basis" Nothing (Common.maybe CostBasis.codec) PayGate.basis
+      <*> Fields.required "branch" PayBranch.codec PayGate.branch
+      <*> Fields.defaulted "obligation" PayObligation.Optional PayObligation.codec PayGate.obligation
+      <*> Fields.defaulted "perEach" Nothing (Common.maybe Quantity.codec) PayGate.perEach
+      <*> Fields.defaulted "x" Nothing (Common.maybe GateX.codec) PayGate.x
+      <*> Fields.defaulted "offeredAt" Nothing (Common.maybe ClauseIndex.codec) PayGate.offeredAt
+      <*> Fields.defaulted "marks" Map.empty (Common.keyedList (Common.keyValue PayBranch.codec PermanentAction.codec)) PayGate.marks
 
 -- Unprinted: an act marked on the outcome where nobody paid, which
 -- Parun.Engine.Resolve.Effect.payOffers would record nothing for.

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Sacrifice where
@@ -17,10 +16,11 @@ import qualified Parun.Types.Sacrifice as Sacrifice
 -- array this payload used to be (#1464). The keyword codec is a PARAMETER; see
 -- Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Sacrifice.Sacrifice keyword)
-codec keywordCodec = Fields.object $ do
-  count <- Fields.required "count" ObjectCount.codec Sacrifice.count
-  whichPermanents <- Fields.required "whichPermanents" (Filter.codec keywordCodec) Sacrifice.whichPermanents
-  -- Defaulted: an absent key is a cost that prints no "with different ...",
-  -- which is nearly every card file.
-  differentIn <- Fields.defaulted "differentIn" Set.empty (Common.set DifferentIn.codec) Sacrifice.differentIn
-  pure Sacrifice.MkSacrifice {Sacrifice.count = count, Sacrifice.whichPermanents = whichPermanents, Sacrifice.differentIn = differentIn}
+codec keywordCodec =
+  Fields.object $
+    Sacrifice.MkSacrifice
+      <$> Fields.required "count" ObjectCount.codec Sacrifice.count
+      <*> Fields.required "whichPermanents" (Filter.codec keywordCodec) Sacrifice.whichPermanents
+      -- Defaulted: an absent key is a cost that prints no "with different ...",
+      -- which is nearly every card file.
+      <*> Fields.defaulted "differentIn" Set.empty (Common.set DifferentIn.codec) Sacrifice.differentIn

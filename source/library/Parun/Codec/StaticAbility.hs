@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.StaticAbility where
@@ -37,21 +36,13 @@ import qualified Parun.Types.StaticAbility as StaticAbility
 -- Takes the granted-ability codec rather than building it, for the reason
 -- Parun.Types.StaticAbility is parametric: Parun.Codec.GrantedAbility calls this.
 codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (StaticAbility.StaticAbility ability)
-codec abilityCodec = Fields.object $ do
-  affected <- Fields.required "affected" Affected.codec StaticAbility.affected
-  condition <- Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) StaticAbility.condition
-  functionsFrom <- Fields.defaulted "functionsFrom" Set.empty (Common.set Zone.codec) StaticAbility.functionsFrom
-  lingers <- Fields.defaulted "lingers" Nothing (Common.maybe Duration.codec) StaticAbility.lingers
-  name <- Fields.defaulted "name" Nothing (Common.maybe AbilityNameCodec.codec) StaticAbility.name
-  characteristicDefining <- Fields.defaulted "characteristicDefining" False Common.boolean StaticAbility.characteristicDefining
-  modifications <- Fields.required "modifications" (Common.nonEmpty (Modification.codec abilityCodec)) StaticAbility.modifications
-  pure
+codec abilityCodec =
+  Fields.object $
     StaticAbility.MkStaticAbility
-      { StaticAbility.affected = affected,
-        StaticAbility.condition = condition,
-        StaticAbility.functionsFrom = functionsFrom,
-        StaticAbility.lingers = lingers,
-        StaticAbility.name = name,
-        StaticAbility.characteristicDefining = characteristicDefining,
-        StaticAbility.modifications = modifications
-      }
+      <$> Fields.required "affected" Affected.codec StaticAbility.affected
+      <*> Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) StaticAbility.condition
+      <*> Fields.defaulted "functionsFrom" Set.empty (Common.set Zone.codec) StaticAbility.functionsFrom
+      <*> Fields.defaulted "lingers" Nothing (Common.maybe Duration.codec) StaticAbility.lingers
+      <*> Fields.defaulted "name" Nothing (Common.maybe AbilityNameCodec.codec) StaticAbility.name
+      <*> Fields.defaulted "characteristicDefining" False Common.boolean StaticAbility.characteristicDefining
+      <*> Fields.required "modifications" (Common.nonEmpty (Modification.codec abilityCodec)) StaticAbility.modifications

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttackerUnblocked where
@@ -12,11 +11,8 @@ import qualified Parun.Types.AttackerUnblocked as AttackerUnblocked
 -- | A bare object keyed by the record's field names. Runtime-only: GameEvent
 -- serialises transcripts, never card data.
 codec :: Codec.Codec AttackerUnblocked.AttackerUnblocked
-codec = Fields.object $ do
-  attacker <- Fields.required "attacker" ObjectId.codec AttackerUnblocked.attacker
-  defender <- Fields.required "defender" PlayerId.codec AttackerUnblocked.defender
-  pure
+codec =
+  Fields.object $
     AttackerUnblocked.MkAttackerUnblocked
-      { AttackerUnblocked.attacker = attacker,
-        AttackerUnblocked.defender = defender
-      }
+      <$> Fields.required "attacker" ObjectId.codec AttackerUnblocked.attacker
+      <*> Fields.required "defender" PlayerId.codec AttackerUnblocked.defender

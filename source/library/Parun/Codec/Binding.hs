@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Binding where
@@ -25,32 +24,20 @@ import qualified Parun.Types.SlotName as SlotName
 -- The wire format is unchanged by the conversion to a bundle; what it adds is
 -- the schema.
 codec :: Codec.Codec Binding.Binding
-codec = Fields.object $ do
-  targets <- Fields.defaulted "targets" Nothing (Common.maybe (Common.set Recipient.codec)) Binding.targets
-  amount <- Fields.defaulted "amount" Nothing (Common.maybe Common.natural) Binding.amount
-  modes <- Fields.defaulted "modes" Nothing (Common.maybe (Common.seq ModeIndex.codec)) Binding.modes
-  copy <- Fields.defaulted "copy" Nothing (Common.maybe ProjectedCharacteristics.codec) Binding.copy
-  objects <- Fields.defaulted "objects" Nothing (Common.maybe (Common.seq ObjectId.codec)) Binding.objects
-  sticker <- Fields.defaulted "sticker" Nothing (Common.maybe StickerRef.codec) Binding.sticker
-  votes <- Fields.defaulted "votes" Nothing (Common.maybe (Common.naturalMap PlayerId.codec Common.natural)) Binding.votes
-  division <- Fields.defaulted "division" Nothing (Common.maybe (Common.multiset Recipient.codec)) Binding.division
-  perMember <- Fields.defaulted "perMember" Nothing (Common.maybe (Common.multiset Recipient.codec)) Binding.perMember
-  mana <- Fields.defaulted "mana" Nothing (Common.maybe Mana.codec) Binding.mana
-  kinds <- Fields.defaulted "kinds" Nothing (Common.maybe (Common.set (CounterKind.codec Keyword.codec))) Binding.kinds
-  pure
+codec =
+  Fields.object $
     Binding.MkBinding
-      { Binding.targets = targets,
-        Binding.amount = amount,
-        Binding.modes = modes,
-        Binding.copy = copy,
-        Binding.objects = objects,
-        Binding.sticker = sticker,
-        Binding.votes = votes,
-        Binding.division = division,
-        Binding.perMember = perMember,
-        Binding.mana = mana,
-        Binding.kinds = kinds
-      }
+      <$> Fields.defaulted "targets" Nothing (Common.maybe (Common.set Recipient.codec)) Binding.targets
+      <*> Fields.defaulted "amount" Nothing (Common.maybe Common.natural) Binding.amount
+      <*> Fields.defaulted "modes" Nothing (Common.maybe (Common.seq ModeIndex.codec)) Binding.modes
+      <*> Fields.defaulted "copy" Nothing (Common.maybe ProjectedCharacteristics.codec) Binding.copy
+      <*> Fields.defaulted "objects" Nothing (Common.maybe (Common.seq ObjectId.codec)) Binding.objects
+      <*> Fields.defaulted "sticker" Nothing (Common.maybe StickerRef.codec) Binding.sticker
+      <*> Fields.defaulted "votes" Nothing (Common.maybe (Common.naturalMap PlayerId.codec Common.natural)) Binding.votes
+      <*> Fields.defaulted "division" Nothing (Common.maybe (Common.multiset Recipient.codec)) Binding.division
+      <*> Fields.defaulted "perMember" Nothing (Common.maybe (Common.multiset Recipient.codec)) Binding.perMember
+      <*> Fields.defaulted "mana" Nothing (Common.maybe Mana.codec) Binding.mana
+      <*> Fields.defaulted "kinds" Nothing (Common.maybe (Common.set (CounterKind.codec Keyword.codec))) Binding.kinds
 
 -- | A name-keyed map as a JSON OBJECT keyed by the slot name.
 codecMap :: Codec.Codec (Map.Map SlotName.SlotName Binding.Binding)

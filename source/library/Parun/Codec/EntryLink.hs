@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.EntryLink where
@@ -13,8 +12,9 @@ import qualified Parun.Types.EntryLink as EntryLink
 -- | An object keyed by the record's field names; "acquisition" defaults to
 -- Own, the abilities the source has of its own.
 codec :: Codec.Codec EntryLink.EntryLink
-codec = Fields.object $ do
-  source <- Fields.required "source" ObjectId.codec EntryLink.source
-  acquisition <- Fields.defaulted "acquisition" Acquisition.Own Acquisition.codec EntryLink.acquisition
-  resolution <- Fields.required "resolution" ObjectId.codec EntryLink.resolution
-  pure EntryLink.MkEntryLink {EntryLink.source = source, EntryLink.acquisition = acquisition, EntryLink.resolution = resolution}
+codec =
+  Fields.object $
+    EntryLink.MkEntryLink
+      <$> Fields.required "source" ObjectId.codec EntryLink.source
+      <*> Fields.defaulted "acquisition" Acquisition.Own Acquisition.codec EntryLink.acquisition
+      <*> Fields.required "resolution" ObjectId.codec EntryLink.resolution

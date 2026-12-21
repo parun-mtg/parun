@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DealtDamage where
@@ -19,8 +18,8 @@ codec = Fields.object . fields
 
 -- | The keys alone, which Parun.Codec.DamageTally writes into its own object.
 fields :: Codec.Codec recipient -> Fields.Fields (DealtDamage.DealtDamage recipient) (DealtDamage.DealtDamage recipient)
-fields recipientCodec = do
-  recipient <- Fields.required "recipient" recipientCodec DealtDamage.recipient
-  kind <- Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) DealtDamage.kind
-  by <- Fields.defaulted "by" Nothing (Common.maybe CardType.codec) DealtDamage.by
-  pure DealtDamage.MkDealtDamage {DealtDamage.recipient = recipient, DealtDamage.kind = kind, DealtDamage.by = by}
+fields recipientCodec =
+  DealtDamage.MkDealtDamage
+    <$> Fields.required "recipient" recipientCodec DealtDamage.recipient
+    <*> Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) DealtDamage.kind
+    <*> Fields.defaulted "by" Nothing (Common.maybe CardType.codec) DealtDamage.by

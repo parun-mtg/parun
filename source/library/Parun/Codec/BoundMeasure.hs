@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BoundMeasure where
@@ -11,7 +10,8 @@ import qualified Parun.Types.BoundMeasure as BoundMeasure
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec BoundMeasure.BoundMeasure
-codec = Fields.object $ do
-  slot <- Fields.required "slot" SlotName.codec BoundMeasure.slot
-  measure <- Fields.required "measure" Measure.codec BoundMeasure.measure
-  pure BoundMeasure.MkBoundMeasure {BoundMeasure.slot = slot, BoundMeasure.measure = measure}
+codec =
+  Fields.object $
+    BoundMeasure.MkBoundMeasure
+      <$> Fields.required "slot" SlotName.codec BoundMeasure.slot
+      <*> Fields.required "measure" Measure.codec BoundMeasure.measure

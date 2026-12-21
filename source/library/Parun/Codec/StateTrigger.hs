@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.StateTrigger where
@@ -13,11 +12,8 @@ import qualified Parun.Types.StateTrigger as StateTrigger
 -- | A bare object keyed by the record's field names. The source writes no key
 -- (StateTrigger.ofSelf).
 codec :: Codec.Codec StateTrigger.StateTrigger
-codec = Fields.object $ do
-  subject <- Fields.defaulted "subject" ActingPermanent.Type.Self ActingPermanent.codec StateTrigger.subject
-  condition <- Fields.required "condition" Condition.codec StateTrigger.condition
-  pure
+codec =
+  Fields.object $
     StateTrigger.MkStateTrigger
-      { StateTrigger.subject = subject,
-        StateTrigger.condition = condition
-      }
+      <$> Fields.defaulted "subject" ActingPermanent.Type.Self ActingPermanent.codec StateTrigger.subject
+      <*> Fields.required "condition" Condition.codec StateTrigger.condition

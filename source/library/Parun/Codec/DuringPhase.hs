@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DuringPhase where
@@ -17,7 +16,8 @@ import qualified Parun.Types.DuringPhase as DuringPhase
 -- spelling: two spellings of one window is the thing Parun.Types.PhaseSelector
 -- exists to prevent.
 codec :: Codec.Codec DuringPhase.DuringPhase
-codec = Fields.object $ do
-  window <- Fields.required "window" PhaseSelector.codec DuringPhase.window
-  scope <- Fields.required "scope" TurnScope.codec DuringPhase.scope
-  pure DuringPhase.MkDuringPhase {DuringPhase.window = window, DuringPhase.scope = scope}
+codec =
+  Fields.object $
+    DuringPhase.MkDuringPhase
+      <$> Fields.required "window" PhaseSelector.codec DuringPhase.window
+      <*> Fields.required "scope" TurnScope.codec DuringPhase.scope

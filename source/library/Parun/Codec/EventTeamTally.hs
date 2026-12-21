@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.EventTeamTally where
@@ -12,7 +11,8 @@ import qualified Parun.Types.EventTeamTally as EventTeamTally
 -- | A bare object keyed by the record's field names. The tag that picks it is
 -- Parun.Codec.Quantity's "OnEventTeam".
 codec :: Codec.Codec EventTeamTally.EventTeamTally
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec EventTeamTally.player
-  team <- Fields.required "team" EventTeam.codec EventTeamTally.team
-  pure EventTeamTally.MkEventTeamTally {EventTeamTally.player = player, EventTeamTally.team = team}
+codec =
+  Fields.object $
+    EventTeamTally.MkEventTeamTally
+      <$> Fields.required "player" PlayerRef.codec EventTeamTally.player
+      <*> Fields.required "team" EventTeam.codec EventTeamTally.team

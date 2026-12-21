@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DeferredLot where
@@ -13,13 +12,9 @@ import qualified Parun.Types.DeferredLot as DeferredLot
 
 -- | A lot without riders writes only its tokens.
 codec :: Codec.Codec DeferredLot.DeferredLot
-codec = Fields.object $ do
-  tokens <- Fields.required "tokens" (Common.list ObjectId.codec) DeferredLot.tokens
-  attacking <- Fields.defaulted "attacking" Nothing (Common.maybe AttackChoice.codec) DeferredLot.attacking
-  blocking <- Fields.defaulted "blocking" Nothing (Common.maybe BlockChoice.codec) DeferredLot.blocking
-  pure
+codec =
+  Fields.object $
     DeferredLot.MkDeferredLot
-      { DeferredLot.tokens = tokens,
-        DeferredLot.attacking = attacking,
-        DeferredLot.blocking = blocking
-      }
+      <$> Fields.required "tokens" (Common.list ObjectId.codec) DeferredLot.tokens
+      <*> Fields.defaulted "attacking" Nothing (Common.maybe AttackChoice.codec) DeferredLot.attacking
+      <*> Fields.defaulted "blocking" Nothing (Common.maybe BlockChoice.codec) DeferredLot.blocking

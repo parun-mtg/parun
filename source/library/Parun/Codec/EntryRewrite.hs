@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.EntryRewrite where
@@ -88,10 +87,10 @@ codec abilityCodec effectCodec =
 -- | ChooseQuality's payload, @chooser@ defaulting to the controller.
 chooseQuality :: Codec.Codec (PlayerRelation.Type.PlayerRelation, ChosenQuality.Type.ChosenQuality Keyword.Type.Keyword)
 chooseQuality =
-  Fields.object $ do
-    chooser <- Fields.defaulted "chooser" PlayerRelation.Type.You PlayerRelation.codec fst
-    quality <- Fields.required "quality" (ChosenQuality.codec Keyword.codec) snd
-    pure (chooser, quality)
+  Fields.object $
+    (,)
+      <$> Fields.defaulted "chooser" PlayerRelation.Type.You PlayerRelation.codec fst
+      <*> Fields.required "quality" (ChosenQuality.codec Keyword.codec) snd
 
 tagOf :: EntryRewrite.EntryRewrite ability effect -> String
 tagOf x = case x of

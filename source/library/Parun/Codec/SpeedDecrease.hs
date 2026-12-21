@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.SpeedDecrease where
@@ -14,13 +13,9 @@ import qualified Parun.Types.SpeedDecrease as SpeedDecrease
 -- The floor is ELIDED when it is 0, which is what a card printing no such
 -- sentence says.
 codec :: Codec.Codec SpeedDecrease.SpeedDecrease
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec SpeedDecrease.player
-  quantity <- Fields.required "quantity" Quantity.codec SpeedDecrease.quantity
-  floor_ <- Fields.defaulted "floor" 0 Common.natural SpeedDecrease.floor
-  pure
+codec =
+  Fields.object $
     SpeedDecrease.MkSpeedDecrease
-      { SpeedDecrease.player = player,
-        SpeedDecrease.quantity = quantity,
-        SpeedDecrease.floor = floor_
-      }
+      <$> Fields.required "player" PlayerRef.codec SpeedDecrease.player
+      <*> Fields.required "quantity" Quantity.codec SpeedDecrease.quantity
+      <*> Fields.defaulted "floor" 0 Common.natural SpeedDecrease.floor

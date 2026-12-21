@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.MoveCardsFromHand where
@@ -18,11 +17,12 @@ import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 -- exile, which every card but Leashling, Hidden Retreat and Penance prints. The
 -- keyword codec is a PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (MoveCardsFromHand.MoveCardsFromHand keyword)
-codec keywordCodec = Fields.objectWith printed $ do
-  count <- Fields.required "count" CostAmount.codec MoveCardsFromHand.count
-  whichCards <- Fields.required "whichCards" (Filter.codec keywordCodec) MoveCardsFromHand.whichCards
-  destination <- Fields.defaulted "destination" CostDestination.Type.Exile CostDestination.codec MoveCardsFromHand.destination
-  pure MoveCardsFromHand.MkMoveCardsFromHand {MoveCardsFromHand.count = count, MoveCardsFromHand.whichCards = whichCards, MoveCardsFromHand.destination = destination}
+codec keywordCodec =
+  Fields.objectWith printed $
+    MoveCardsFromHand.MkMoveCardsFromHand
+      <$> Fields.required "count" CostAmount.codec MoveCardsFromHand.count
+      <*> Fields.required "whichCards" (Filter.codec keywordCodec) MoveCardsFromHand.whichCards
+      <*> Fields.defaulted "destination" CostDestination.Type.Exile CostDestination.codec MoveCardsFromHand.destination
 
 -- Unprinted: a cost putting cards from a hand on the bottom of a library, or
 -- more than one on top (MTGJSON AtomicCards, 2026-12-10, a cost "Put ... from

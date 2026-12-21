@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Activation where
@@ -11,13 +10,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Activation as Activation
 
 codec :: Codec.Codec Activation.Activation
-codec = Fields.object $ do
-  object <- Fields.required "object" Reference.codec Activation.object
-  ability <- Fields.defaulted "ability" Nothing (Common.maybe Common.natural) Activation.ability
-  choices <- Fields.contramap Activation.choices Choices.fields
-  pure
+codec =
+  Fields.object $
     Activation.MkActivation
-      { Activation.object = object,
-        Activation.ability = ability,
-        Activation.choices = choices
-      }
+      <$> Fields.required "object" Reference.codec Activation.object
+      <*> Fields.defaulted "ability" Nothing (Common.maybe Common.natural) Activation.ability
+      <*> Fields.contramap Activation.choices Choices.fields

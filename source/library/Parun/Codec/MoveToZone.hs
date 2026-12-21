@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.MoveToZone where
@@ -28,23 +27,14 @@ import qualified Parun.Types.MoveToZone as MoveToZone
 -- need none of it: absence is absence, and two objects that are both objects no
 -- longer have to be told apart.
 codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (MoveToZone.MoveToZone ability)
-codec abilityCodec = Fields.object $ do
-  ref <- Fields.required "ref" ObjectRef.codec MoveToZone.ref
-  zone <- Fields.required "zone" Zone.codec MoveToZone.zone
-  riders <- Fields.defaulted "riders" EntryRiders.defaultValue (EntryRiders.codec abilityCodec) MoveToZone.riders
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) MoveToZone.slot
-  origin <- Fields.defaulted "origin" Nothing (Common.maybe Zone.codec) MoveToZone.origin
-  placement <- Fields.defaulted "placement" LibraryPlacement.defaultValue LibraryPlacement.codec MoveToZone.placement
-  duration <- Fields.defaulted "duration" Nothing (Common.maybe MoveDuration.codec) MoveToZone.duration
-  shuffled <- Fields.defaulted "shuffled" False Common.boolean MoveToZone.shuffled
-  pure
+codec abilityCodec =
+  Fields.object $
     MoveToZone.MkMoveToZone
-      { MoveToZone.ref = ref,
-        MoveToZone.zone = zone,
-        MoveToZone.riders = riders,
-        MoveToZone.slot = slot,
-        MoveToZone.origin = origin,
-        MoveToZone.placement = placement,
-        MoveToZone.duration = duration,
-        MoveToZone.shuffled = shuffled
-      }
+      <$> Fields.required "ref" ObjectRef.codec MoveToZone.ref
+      <*> Fields.required "zone" Zone.codec MoveToZone.zone
+      <*> Fields.defaulted "riders" EntryRiders.defaultValue (EntryRiders.codec abilityCodec) MoveToZone.riders
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) MoveToZone.slot
+      <*> Fields.defaulted "origin" Nothing (Common.maybe Zone.codec) MoveToZone.origin
+      <*> Fields.defaulted "placement" LibraryPlacement.defaultValue LibraryPlacement.codec MoveToZone.placement
+      <*> Fields.defaulted "duration" Nothing (Common.maybe MoveDuration.codec) MoveToZone.duration
+      <*> Fields.defaulted "shuffled" False Common.boolean MoveToZone.shuffled

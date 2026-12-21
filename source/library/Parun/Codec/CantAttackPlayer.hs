@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CantAttackPlayer where
@@ -27,17 +26,11 @@ import qualified Parun.Types.CantAttackPlayer as CantAttackPlayer
 --
 -- "name" defaults to Nothing, Parun.Codec.AffectedUnless's reason.
 codec :: Codec.Codec CantAttackPlayer.CantAttackPlayer
-codec = Fields.object $ do
-  affected <- Fields.required "affected" Affected.codec CantAttackPlayer.affected
-  defenders <- Fields.required "defenders" PlayerScope.codec CantAttackPlayer.defenders
-  kinds <- Fields.required "kinds" (Common.set AttackTargetKind.codec) CantAttackPlayer.kinds
-  unless <- Fields.defaulted "unless" Nothing (Common.maybe Condition.codec) CantAttackPlayer.unless
-  name <- Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) CantAttackPlayer.name
-  pure
+codec =
+  Fields.object $
     CantAttackPlayer.MkCantAttackPlayer
-      { CantAttackPlayer.affected = affected,
-        CantAttackPlayer.defenders = defenders,
-        CantAttackPlayer.kinds = kinds,
-        CantAttackPlayer.unless = unless,
-        CantAttackPlayer.name = name
-      }
+      <$> Fields.required "affected" Affected.codec CantAttackPlayer.affected
+      <*> Fields.required "defenders" PlayerScope.codec CantAttackPlayer.defenders
+      <*> Fields.required "kinds" (Common.set AttackTargetKind.codec) CantAttackPlayer.kinds
+      <*> Fields.defaulted "unless" Nothing (Common.maybe Condition.codec) CantAttackPlayer.unless
+      <*> Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) CantAttackPlayer.name

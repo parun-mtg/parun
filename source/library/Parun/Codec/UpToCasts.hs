@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.UpToCasts where
@@ -13,7 +12,8 @@ import qualified Parun.Types.UpToCasts as UpToCasts
 -- | A bare object keyed by the record's field names, @total@ omitted when
 -- Nothing.
 codec :: Codec.Codec UpToCasts.UpToCasts
-codec = Fields.object $ do
-  casts <- Fields.required "casts" Quantity.codec UpToCasts.casts
-  total <- Fields.defaulted "total" Nothing (Common.maybe TotalCap.codec) UpToCasts.total
-  pure UpToCasts.MkUpToCasts {UpToCasts.casts = casts, UpToCasts.total = total}
+codec =
+  Fields.object $
+    UpToCasts.MkUpToCasts
+      <$> Fields.required "casts" Quantity.codec UpToCasts.casts
+      <*> Fields.defaulted "total" Nothing (Common.maybe TotalCap.codec) UpToCasts.total

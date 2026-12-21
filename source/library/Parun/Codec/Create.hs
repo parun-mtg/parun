@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Create where
@@ -31,26 +30,16 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- keyword: this arm is where card data nests inside card data, and
 -- Parun.Codec.Card is what ties the knot.
 codec :: (Typeable.Typeable card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (Create.Create card ability)
-codec cardCodec abilityCodec = Fields.object $ do
-  quantity <- Fields.required "quantity" Quantity.codec Create.quantity
-  card <- Fields.required "card" cardCodec Create.card
-  riders <- Fields.defaulted "riders" EntryRiders.defaultValue (EntryRiders.codec abilityCodec) Create.riders
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Create.slot
-  -- CR 111.2 under CR 109.5: elided is "you", which is all but one printing.
-  creator <- Fields.defaulted "creator" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec Create.creator
-  linked <- Fields.defaulted "linked" False Common.boolean Create.linked
-  investigate <- Fields.defaulted "investigate" False Common.boolean Create.investigate
-  die <- Fields.defaulted "die" Nothing (Common.maybe (ShownDie.codec Quantity.codec)) Create.die
-  lenders <- Fields.defaulted "triggeredAbilitiesOf" Nothing (Common.maybe ObjectRef.codec) Create.triggeredAbilitiesOf
-  pure
+codec cardCodec abilityCodec =
+  Fields.object $
     Create.MkCreate
-      { Create.quantity = quantity,
-        Create.card = card,
-        Create.riders = riders,
-        Create.slot = slot,
-        Create.creator = creator,
-        Create.linked = linked,
-        Create.investigate = investigate,
-        Create.die = die,
-        Create.triggeredAbilitiesOf = lenders
-      }
+      <$> Fields.required "quantity" Quantity.codec Create.quantity
+      <*> Fields.required "card" cardCodec Create.card
+      <*> Fields.defaulted "riders" EntryRiders.defaultValue (EntryRiders.codec abilityCodec) Create.riders
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Create.slot
+      -- CR 111.2 under CR 109.5: elided is "you", which is all but one printing.
+      <*> Fields.defaulted "creator" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec Create.creator
+      <*> Fields.defaulted "linked" False Common.boolean Create.linked
+      <*> Fields.defaulted "investigate" False Common.boolean Create.investigate
+      <*> Fields.defaulted "die" Nothing (Common.maybe (ShownDie.codec Quantity.codec)) Create.die
+      <*> Fields.defaulted "triggeredAbilitiesOf" Nothing (Common.maybe ObjectRef.codec) Create.triggeredAbilitiesOf

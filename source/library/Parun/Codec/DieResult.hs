@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DieResult where
@@ -14,8 +13,9 @@ import qualified Parun.Types.RollReading as RollReading.Type
 -- | A bare object keyed by the record's field names, the roller written with
 -- whichever codec its parameter takes. The reading defaults to the result.
 codec :: (Typeable.Typeable player) => Codec.Codec player -> Codec.Codec (DieResult.DieResult player)
-codec player = Fields.object $ do
-  roller <- Fields.required "roller" player DieResult.roller
-  result <- Fields.required "result" Common.natural DieResult.result
-  reading <- Fields.defaulted "reading" RollReading.Type.FinalResult RollReading.codec DieResult.reading
-  pure DieResult.MkDieResult {DieResult.roller = roller, DieResult.result = result, DieResult.reading = reading}
+codec player =
+  Fields.object $
+    DieResult.MkDieResult
+      <$> Fields.required "roller" player DieResult.roller
+      <*> Fields.required "result" Common.natural DieResult.result
+      <*> Fields.defaulted "reading" RollReading.Type.FinalResult RollReading.codec DieResult.reading

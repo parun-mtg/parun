@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttachedToBound where
@@ -19,16 +18,12 @@ import qualified Parun.Types.Zone as Zone
 -- @zone@ is defaulted to the battlefield, and must be it or CR 400.7f's
 -- graveyard.
 codec :: Codec.Codec AttachedToBound.AttachedToBound
-codec = Fields.objectWith validZone $ do
-  slot <- Fields.required "slot" SlotName.codec AttachedToBound.slot
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) AttachedToBound.filter
-  zone <- Fields.defaulted "zone" Zone.Battlefield Zone.codec AttachedToBound.zone
-  pure
+codec =
+  Fields.objectWith validZone $
     AttachedToBound.MkAttachedToBound
-      { AttachedToBound.slot = slot,
-        AttachedToBound.filter = filter_,
-        AttachedToBound.zone = zone
-      }
+      <$> Fields.required "slot" SlotName.codec AttachedToBound.slot
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) AttachedToBound.filter
+      <*> Fields.defaulted "zone" Zone.Battlefield Zone.codec AttachedToBound.zone
 
 validZone :: AttachedToBound.AttachedToBound -> Either Text.Text AttachedToBound.AttachedToBound
 validZone ref = case AttachedToBound.zone ref of

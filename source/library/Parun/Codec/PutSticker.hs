@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PutSticker where
@@ -15,21 +14,13 @@ import qualified Parun.Types.PutSticker as PutSticker
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec PutSticker.PutSticker
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec PutSticker.player
-  ref <- Fields.required "ref" ObjectRef.codec PutSticker.ref
-  kinds <- Fields.required "kinds" (Common.set StickerKind.codec) PutSticker.kinds
-  ticketCap <- Fields.defaulted "ticketCap" Nothing (Common.maybe Quantity.codec) PutSticker.ticketCap
-  free <- Fields.defaulted "free" False Common.boolean PutSticker.free
-  bound <- Fields.defaulted "bound" Nothing (Common.maybe SlotName.codec) PutSticker.bound
-  optional <- Fields.defaulted "optional" False Common.boolean PutSticker.optional
-  pure
+codec =
+  Fields.object $
     PutSticker.MkPutSticker
-      { PutSticker.player = player,
-        PutSticker.ref = ref,
-        PutSticker.kinds = kinds,
-        PutSticker.ticketCap = ticketCap,
-        PutSticker.free = free,
-        PutSticker.bound = bound,
-        PutSticker.optional = optional
-      }
+      <$> Fields.required "player" PlayerRef.codec PutSticker.player
+      <*> Fields.required "ref" ObjectRef.codec PutSticker.ref
+      <*> Fields.required "kinds" (Common.set StickerKind.codec) PutSticker.kinds
+      <*> Fields.defaulted "ticketCap" Nothing (Common.maybe Quantity.codec) PutSticker.ticketCap
+      <*> Fields.defaulted "free" False Common.boolean PutSticker.free
+      <*> Fields.defaulted "bound" Nothing (Common.maybe SlotName.codec) PutSticker.bound
+      <*> Fields.defaulted "optional" False Common.boolean PutSticker.optional

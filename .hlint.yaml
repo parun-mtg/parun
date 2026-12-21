@@ -2,7 +2,6 @@
 - extensions:
   - default: false
   - name:
-    - ApplicativeDo
     - DeriveGeneric # Parun.Extra.Generics.every lists a payload-carrying sum's values
     - FlexibleContexts
     - GADTs

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LifeExchange where
@@ -12,11 +11,8 @@ import qualified Parun.Types.LifeExchange as LifeExchange
 
 -- | The sides, and a "tally" elided when absent, Parun.Codec.LifeLoss's posture.
 codec :: Codec.Codec LifeExchange.LifeExchange
-codec = Fields.object $ do
-  sides <- Fields.required "sides" ExchangeSides.codec LifeExchange.sides
-  tally <- Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) LifeExchange.tally
-  pure
+codec =
+  Fields.object $
     LifeExchange.MkLifeExchange
-      { LifeExchange.sides = sides,
-        LifeExchange.tally = tally
-      }
+      <$> Fields.required "sides" ExchangeSides.codec LifeExchange.sides
+      <*> Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) LifeExchange.tally

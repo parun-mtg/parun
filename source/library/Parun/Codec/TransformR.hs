@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TransformR where
@@ -16,7 +15,8 @@ codec ::
   (Typeable.Typeable effect) =>
   Codec.Codec effect ->
   Codec.Codec (TransformR.TransformR effect)
-codec effectCodec = Fields.object $ do
-  matching <- Fields.required "matching" (Filter.codec Keyword.codec) TransformR.matching
-  rewrite <- Fields.required "rewrite" (TransformRewrite.codec effectCodec) TransformR.rewrite
-  pure TransformR.MkTransformR {TransformR.matching = matching, TransformR.rewrite = rewrite}
+codec effectCodec =
+  Fields.object $
+    TransformR.MkTransformR
+      <$> Fields.required "matching" (Filter.codec Keyword.codec) TransformR.matching
+      <*> Fields.required "rewrite" (TransformRewrite.codec effectCodec) TransformR.rewrite

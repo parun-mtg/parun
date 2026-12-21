@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BindAmount where
@@ -10,11 +9,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.BindAmount as BindAmount
 
 codec :: Codec.Codec BindAmount.BindAmount
-codec = Fields.object $ do
-  quantity <- Fields.required "quantity" Quantity.codec BindAmount.quantity
-  slot <- Fields.required "slot" SlotName.codec BindAmount.slot
-  pure
+codec =
+  Fields.object $
     BindAmount.MkBindAmount
-      { BindAmount.quantity = quantity,
-        BindAmount.slot = slot
-      }
+      <$> Fields.required "quantity" Quantity.codec BindAmount.quantity
+      <*> Fields.required "slot" SlotName.codec BindAmount.slot

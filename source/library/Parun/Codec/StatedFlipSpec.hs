@@ -35,4 +35,15 @@ spec s = Spec.describe s "Parun.Codec.StatedFlip" $ do
           StatedFlip.firstEachTurn = True
         }
       " {\"face\":\"Heads\",\"wins\":true,\"firstEachTurn\":true} "
+  -- A win stated alone, so wins and firstEachTurn cannot trade places.
+  Spec.it s "MkStatedFlip stating a win alone" $
+    Common.assertCodec
+      s
+      StatedFlip.codec
+      StatedFlip.MkStatedFlip
+        { StatedFlip.face = Nothing,
+          StatedFlip.wins = True,
+          StatedFlip.firstEachTurn = False
+        }
+      " {\"wins\":true} "
   Spec.it s "has a schema" $ Common.assertHasSchema s StatedFlip.codec

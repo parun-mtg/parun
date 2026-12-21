@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.OptionalCost where
@@ -12,7 +11,8 @@ import qualified Parun.Types.OptionalCost as OptionalCost
 
 -- | 'cost' is required; an absent 'limit' is "any number of times".
 codec :: Codec.Codec OptionalCost.OptionalCost
-codec = Fields.object $ do
-  cost <- Fields.required "cost" (Cost.codec Keyword.codec) OptionalCost.cost
-  limit <- Fields.defaulted "limit" Nothing (Common.maybe Common.natural) OptionalCost.limit
-  pure OptionalCost.MkOptionalCost {OptionalCost.cost = cost, OptionalCost.limit = limit}
+codec =
+  Fields.object $
+    OptionalCost.MkOptionalCost
+      <$> Fields.required "cost" (Cost.codec Keyword.codec) OptionalCost.cost
+      <*> Fields.defaulted "limit" Nothing (Common.maybe Common.natural) OptionalCost.limit

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TheseDiscard where
@@ -14,11 +13,8 @@ import qualified Parun.Types.TheseDiscard as TheseDiscard
 -- shape: the tag is Parun.Codec.Discard's, and the bound slot is ELIDED when
 -- absent.
 codec :: Codec.Codec TheseDiscard.TheseDiscard
-codec = Fields.object $ do
-  cards <- Fields.required "cards" ObjectRef.codec TheseDiscard.cards
-  discarded <- Fields.defaulted "discarded" Nothing (Common.maybe SlotName.codec) TheseDiscard.discarded
-  pure
+codec =
+  Fields.object $
     TheseDiscard.MkTheseDiscard
-      { TheseDiscard.cards = cards,
-        TheseDiscard.discarded = discarded
-      }
+      <$> Fields.required "cards" ObjectRef.codec TheseDiscard.cards
+      <*> Fields.defaulted "discarded" Nothing (Common.maybe SlotName.codec) TheseDiscard.discarded

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ActiveCopyCast where
@@ -17,19 +16,12 @@ import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
 -- | Every field 'Fields.required' but @recopy@, a game state's record of a row
 -- already stored.
 codec :: Codec.Codec ActiveCopyCast.ActiveCopyCast
-codec = Fields.object $ do
-  timestamp <- Fields.required "timestamp" Timestamp.codec ActiveCopyCast.timestamp
-  printing <- Fields.required "printing" PrintingId.codec ActiveCopyCast.printing
-  name <- Fields.required "name" CardName.codec ActiveCopyCast.name
-  permission <- Fields.required "permission" ExilePlayPermission.codec ActiveCopyCast.permission
-  ability <- Fields.required "ability" ObjectId.codec ActiveCopyCast.ability
-  recopy <- Fields.defaulted "recopy" Nothing (Common.maybe Condition.codec) ActiveCopyCast.recopy
-  pure
+codec =
+  Fields.object $
     ActiveCopyCast.MkActiveCopyCast
-      { ActiveCopyCast.timestamp = timestamp,
-        ActiveCopyCast.printing = printing,
-        ActiveCopyCast.name = name,
-        ActiveCopyCast.permission = permission,
-        ActiveCopyCast.ability = ability,
-        ActiveCopyCast.recopy = recopy
-      }
+      <$> Fields.required "timestamp" Timestamp.codec ActiveCopyCast.timestamp
+      <*> Fields.required "printing" PrintingId.codec ActiveCopyCast.printing
+      <*> Fields.required "name" CardName.codec ActiveCopyCast.name
+      <*> Fields.required "permission" ExilePlayPermission.codec ActiveCopyCast.permission
+      <*> Fields.required "ability" ObjectId.codec ActiveCopyCast.ability
+      <*> Fields.defaulted "recopy" Nothing (Common.maybe Condition.codec) ActiveCopyCast.recopy

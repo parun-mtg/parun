@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Prevention where
@@ -23,13 +22,9 @@ import qualified Parun.Types.Prevention as Prevention
 -- `rider` is 'Fields.required' over 'Common.maybe' rather than defaulted, the
 -- posture Parun.Codec.Combat takes: the absent case is an explicit null.
 codec :: Codec.Codec Prevention.Prevention
-codec = Fields.object $ do
-  by <- Fields.required "by" CandidateId.codec Prevention.by
-  amounts <- Fields.required "amounts" DamagePrevented.amountsCodec Prevention.amounts
-  rider <- Fields.required "rider" (Common.maybe PreventionRider.codec) Prevention.rider
-  pure
+codec =
+  Fields.object $
     Prevention.MkPrevention
-      { Prevention.by = by,
-        Prevention.amounts = amounts,
-        Prevention.rider = rider
-      }
+      <$> Fields.required "by" CandidateId.codec Prevention.by
+      <*> Fields.required "amounts" DamagePrevented.amountsCodec Prevention.amounts
+      <*> Fields.required "rider" (Common.maybe PreventionRider.codec) Prevention.rider

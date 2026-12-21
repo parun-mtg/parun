@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlanarDieRolled where
@@ -12,8 +11,9 @@ import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.PlanarRollCause as PlanarRollCause
 
 codec :: Codec.Codec PlanarDieRolled.PlanarDieRolled
-codec = Fields.object $ do
-  roller <- Fields.required "roller" PlayerId.codec PlanarDieRolled.roller
-  face <- Fields.optional "face" PlanarDieFace.codec PlanarDieRolled.face
-  cause <- Fields.defaulted "cause" PlanarRollCause.SpecialAction PlanarRollCause.codec PlanarDieRolled.cause
-  pure PlanarDieRolled.MkPlanarDieRolled {PlanarDieRolled.roller = roller, PlanarDieRolled.face = face, PlanarDieRolled.cause = cause}
+codec =
+  Fields.object $
+    PlanarDieRolled.MkPlanarDieRolled
+      <$> Fields.required "roller" PlayerId.codec PlanarDieRolled.roller
+      <*> Fields.optional "face" PlanarDieFace.codec PlanarDieRolled.face
+      <*> Fields.defaulted "cause" PlanarRollCause.SpecialAction PlanarRollCause.codec PlanarDieRolled.cause

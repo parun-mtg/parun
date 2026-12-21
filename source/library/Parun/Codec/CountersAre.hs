@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CountersAre where
@@ -13,8 +12,9 @@ import qualified Parun.Types.CountersAre as CountersAre
 
 -- | The kind is spelled as a placement's counters spell it.
 codec :: Codec.Codec CountersAre.CountersAre
-codec = Fields.object $ do
-  object <- Fields.required "object" Reference.codec CountersAre.object
-  kind <- Fields.required "kind" (CounterKind.codec Keyword.codec) CountersAre.kind
-  count <- Fields.required "count" Common.natural CountersAre.count
-  pure CountersAre.MkCountersAre {CountersAre.object = object, CountersAre.kind = kind, CountersAre.count = count}
+codec =
+  Fields.object $
+    CountersAre.MkCountersAre
+      <$> Fields.required "object" Reference.codec CountersAre.object
+      <*> Fields.required "kind" (CounterKind.codec Keyword.codec) CountersAre.kind
+      <*> Fields.required "count" Common.natural CountersAre.count

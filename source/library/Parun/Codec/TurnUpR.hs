@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TurnUpR where
@@ -25,15 +24,10 @@ codec ::
   Codec.Codec ability ->
   Codec.Codec effect ->
   Codec.Codec (TurnUpR.TurnUpR ability effect)
-codec abilityCodec effectCodec = Fields.object $ do
-  matching <- Fields.required "matching" (Filter.codec Keyword.codec) TurnUpR.matching
-  requiring <- Fields.defaulted "requiring" Nothing (Common.maybe TurnUpProcedure.codec) TurnUpR.requiring
-  paying <- Fields.defaulted "paying" Nothing (Common.maybe (Cost.codec Keyword.codec)) TurnUpR.paying
-  rewrite <- Fields.required "rewrite" (TurnUpRewrite.codec abilityCodec effectCodec) TurnUpR.rewrite
-  pure
+codec abilityCodec effectCodec =
+  Fields.object $
     TurnUpR.MkTurnUpR
-      { TurnUpR.matching = matching,
-        TurnUpR.requiring = requiring,
-        TurnUpR.paying = paying,
-        TurnUpR.rewrite = rewrite
-      }
+      <$> Fields.required "matching" (Filter.codec Keyword.codec) TurnUpR.matching
+      <*> Fields.defaulted "requiring" Nothing (Common.maybe TurnUpProcedure.codec) TurnUpR.requiring
+      <*> Fields.defaulted "paying" Nothing (Common.maybe (Cost.codec Keyword.codec)) TurnUpR.paying
+      <*> Fields.required "rewrite" (TurnUpRewrite.codec abilityCodec effectCodec) TurnUpR.rewrite

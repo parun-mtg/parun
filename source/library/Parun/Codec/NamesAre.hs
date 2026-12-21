@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.NamesAre where
@@ -11,7 +10,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.NamesAre as NamesAre
 
 codec :: Codec.Codec NamesAre.NamesAre
-codec = Fields.object $ do
-  object <- Fields.required "object" Reference.codec NamesAre.object
-  names <- Fields.required "names" (Common.set CardName.codec) NamesAre.names
-  pure NamesAre.MkNamesAre {NamesAre.object = object, NamesAre.names = names}
+codec =
+  Fields.object $
+    NamesAre.MkNamesAre
+      <$> Fields.required "object" Reference.codec NamesAre.object
+      <*> Fields.required "names" (Common.set CardName.codec) NamesAre.names

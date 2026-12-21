@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TurnedFaceUp where
@@ -13,13 +12,9 @@ import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 -- | Parun.Codec.Transformed's shape: a bare object keyed by the record's field
 -- names. Runtime-only, GameEvent serialising transcripts rather than card data.
 codec :: Codec.Codec TurnedFaceUp.TurnedFaceUp
-codec = Fields.object $ do
-  object <- Fields.required "object" ObjectId.codec TurnedFaceUp.object
-  player <- Fields.required "player" PlayerId.codec TurnedFaceUp.player
-  announcedX <- Fields.defaulted "announcedX" Nothing (Common.maybe Common.natural) TurnedFaceUp.announcedX
-  pure
+codec =
+  Fields.object $
     TurnedFaceUp.MkTurnedFaceUp
-      { TurnedFaceUp.object = object,
-        TurnedFaceUp.player = player,
-        TurnedFaceUp.announcedX = announcedX
-      }
+      <$> Fields.required "object" ObjectId.codec TurnedFaceUp.object
+      <*> Fields.required "player" PlayerId.codec TurnedFaceUp.player
+      <*> Fields.defaulted "announcedX" Nothing (Common.maybe Common.natural) TurnedFaceUp.announcedX

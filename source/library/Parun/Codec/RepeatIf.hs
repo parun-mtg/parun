@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RepeatIf where
@@ -19,15 +18,10 @@ codec ::
   (Typeable.Typeable effect) =>
   Codec.Codec effect ->
   Codec.Codec (RepeatIf.RepeatIf effect)
-codec effectCodec = Fields.object $ do
-  process <- Fields.required "process" (Common.seq effectCodec) RepeatIf.process
-  condition <- Fields.required "condition" Condition.codec RepeatIf.condition
-  ifHolds <- Fields.required "ifHolds" (Common.seq effectCodec) RepeatIf.ifHolds
-  across <- Fields.defaulted "across" Set.empty (Common.set SlotName.codec) RepeatIf.across
-  pure
+codec effectCodec =
+  Fields.object $
     RepeatIf.MkRepeatIf
-      { RepeatIf.process = process,
-        RepeatIf.condition = condition,
-        RepeatIf.ifHolds = ifHolds,
-        RepeatIf.across = across
-      }
+      <$> Fields.required "process" (Common.seq effectCodec) RepeatIf.process
+      <*> Fields.required "condition" Condition.codec RepeatIf.condition
+      <*> Fields.required "ifHolds" (Common.seq effectCodec) RepeatIf.ifHolds
+      <*> Fields.defaulted "across" Set.empty (Common.set SlotName.codec) RepeatIf.across

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Undesignate where
@@ -12,11 +11,8 @@ import qualified Parun.Types.Undesignate as Undesignate
 -- | A bare object keyed by the record's field names. The tag that picks it is
 -- written by Parun.Codec.Effect's Undesignate arm.
 codec :: Codec.Codec Undesignate.Undesignate
-codec = Fields.object $ do
-  designation <- Fields.required "designation" Designation.codec Undesignate.designation
-  ref <- Fields.required "ref" ObjectRef.codec Undesignate.ref
-  pure
+codec =
+  Fields.object $
     Undesignate.MkUndesignate
-      { Undesignate.designation = designation,
-        Undesignate.ref = ref
-      }
+      <$> Fields.required "designation" Designation.codec Undesignate.designation
+      <*> Fields.required "ref" ObjectRef.codec Undesignate.ref

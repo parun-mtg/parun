@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ExileFromGraveyard where
@@ -22,19 +21,12 @@ import qualified Parun.Types.Quantity as Quantity.Type
 -- "your graveyard", `count` to the printed singular, Living Lore's reading, and
 -- the rest to exiling with no fallback and buying nothing.
 codec :: Codec.Codec ExileFromGraveyard.ExileFromGraveyard
-codec = Fields.object $ do
-  count <- Fields.defaulted "count" HowMany.Type.one HowMany.codec ExileFromGraveyard.count
-  each <- Fields.defaulted "each" (Quantity.Type.Literal 1) Quantity.codec ExileFromGraveyard.each
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) ExileFromGraveyard.filter
-  kinds <- Fields.defaulted "kinds" [] (Common.list (CounterKind.codec Keyword.codec)) ExileFromGraveyard.kinds
-  orGraveyard <- Fields.defaulted "orGraveyard" False Common.boolean ExileFromGraveyard.orGraveyard
-  players <- Fields.defaulted "players" (PlayerScope.Type.Related PlayerRelation.You) PlayerScope.codec ExileFromGraveyard.players
-  pure
+codec =
+  Fields.object $
     ExileFromGraveyard.MkExileFromGraveyard
-      { ExileFromGraveyard.count = count,
-        ExileFromGraveyard.each = each,
-        ExileFromGraveyard.filter = filter_,
-        ExileFromGraveyard.kinds = kinds,
-        ExileFromGraveyard.orGraveyard = orGraveyard,
-        ExileFromGraveyard.players = players
-      }
+      <$> Fields.required "filter" (Filter.codec Keyword.codec) ExileFromGraveyard.filter
+      <*> Fields.defaulted "players" (PlayerScope.Type.Related PlayerRelation.You) PlayerScope.codec ExileFromGraveyard.players
+      <*> Fields.defaulted "count" HowMany.Type.one HowMany.codec ExileFromGraveyard.count
+      <*> Fields.defaulted "orGraveyard" False Common.boolean ExileFromGraveyard.orGraveyard
+      <*> Fields.defaulted "kinds" [] (Common.list (CounterKind.codec Keyword.codec)) ExileFromGraveyard.kinds
+      <*> Fields.defaulted "each" (Quantity.Type.Literal 1) Quantity.codec ExileFromGraveyard.each

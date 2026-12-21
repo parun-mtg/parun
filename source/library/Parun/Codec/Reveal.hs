@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Reveal where
@@ -16,13 +15,9 @@ import qualified Parun.Types.Reveal as Reveal
 -- 701.20a). Every printing in the pool but Wild Evocation omits the key. The
 -- revealer is optional too: only Prophecy writes it.
 codec :: Codec.Codec Reveal.Reveal
-codec = Fields.object $ do
-  ref <- Fields.required "ref" ObjectRef.codec Reveal.ref
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Reveal.slot
-  revealer <- Fields.defaulted "revealer" Nothing (Common.maybe PlayerRef.codec) Reveal.revealer
-  pure
+codec =
+  Fields.object $
     Reveal.MkReveal
-      { Reveal.ref = ref,
-        Reveal.slot = slot,
-        Reveal.revealer = revealer
-      }
+      <$> Fields.required "ref" ObjectRef.codec Reveal.ref
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Reveal.slot
+      <*> Fields.defaulted "revealer" Nothing (Common.maybe PlayerRef.codec) Reveal.revealer

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TapForTotalPower where
@@ -17,9 +16,10 @@ import qualified Parun.Types.TotalPowerAct as TotalPowerAct.Type
 -- array this payload used to be (#1464). The keyword codec is a PARAMETER; see
 -- Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (TapForTotalPower.TapForTotalPower keyword)
-codec keywordCodec = Fields.object $ do
-  totalPower <- Fields.required "totalPower" Common.natural TapForTotalPower.totalPower
-  whichPermanents <- Fields.required "whichPermanents" (Filter.codec keywordCodec) TapForTotalPower.whichPermanents
-  keywordCost <- Fields.defaulted "keywordCost" Nothing (Common.maybe TapKeyword.codec) TapForTotalPower.keywordCost
-  act <- Fields.defaulted "act" TotalPowerAct.Type.Tap TotalPowerAct.codec TapForTotalPower.act
-  pure TapForTotalPower.MkTapForTotalPower {TapForTotalPower.totalPower = totalPower, TapForTotalPower.whichPermanents = whichPermanents, TapForTotalPower.keywordCost = keywordCost, TapForTotalPower.act = act}
+codec keywordCodec =
+  Fields.object $
+    TapForTotalPower.MkTapForTotalPower
+      <$> Fields.required "totalPower" Common.natural TapForTotalPower.totalPower
+      <*> Fields.required "whichPermanents" (Filter.codec keywordCodec) TapForTotalPower.whichPermanents
+      <*> Fields.defaulted "keywordCost" Nothing (Common.maybe TapKeyword.codec) TapForTotalPower.keywordCost
+      <*> Fields.defaulted "act" TotalPowerAct.Type.Tap TotalPowerAct.codec TapForTotalPower.act

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LandPlayed where
@@ -15,9 +14,10 @@ import qualified Parun.Types.LandPlayed as LandPlayed
 -- | A bare object keyed by the record's field names, as
 -- Parun.Codec.LeftTheGame is. Every key but "exiledWith" is required.
 codec :: Codec.Codec LandPlayed.LandPlayed
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec LandPlayed.player
-  land <- Fields.required "land" ObjectId.codec LandPlayed.land
-  from <- Fields.required "from" CastOrigin.codec LandPlayed.from
-  exiledWith <- Fields.defaulted "exiledWith" Nothing (Common.maybe ExileLink.codec) LandPlayed.exiledWith
-  pure LandPlayed.MkLandPlayed {LandPlayed.player = player, LandPlayed.land = land, LandPlayed.from = from, LandPlayed.exiledWith = exiledWith}
+codec =
+  Fields.object $
+    LandPlayed.MkLandPlayed
+      <$> Fields.required "player" PlayerId.codec LandPlayed.player
+      <*> Fields.required "land" ObjectId.codec LandPlayed.land
+      <*> Fields.required "from" CastOrigin.codec LandPlayed.from
+      <*> Fields.defaulted "exiledWith" Nothing (Common.maybe ExileLink.codec) LandPlayed.exiledWith

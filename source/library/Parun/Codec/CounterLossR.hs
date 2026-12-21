@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CounterLossR where
@@ -12,13 +11,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CounterLossR as CounterLossR
 
 codec :: Codec.Codec CounterLossR.CounterLossR
-codec = Fields.object $ do
-  onWhat <- Fields.required "onWhat" (Filter.codec Keyword.codec) CounterLossR.onWhat
-  whichKind <- Fields.required "whichKind" (CounterKind.codec Keyword.codec) CounterLossR.whichKind
-  leaveAtLeast <- Fields.required "leaveAtLeast" Common.natural CounterLossR.leaveAtLeast
-  pure
+codec =
+  Fields.object $
     CounterLossR.MkCounterLossR
-      { CounterLossR.onWhat = onWhat,
-        CounterLossR.whichKind = whichKind,
-        CounterLossR.leaveAtLeast = leaveAtLeast
-      }
+      <$> Fields.required "onWhat" (Filter.codec Keyword.codec) CounterLossR.onWhat
+      <*> Fields.required "whichKind" (CounterKind.codec Keyword.codec) CounterLossR.whichKind
+      <*> Fields.required "leaveAtLeast" Common.natural CounterLossR.leaveAtLeast

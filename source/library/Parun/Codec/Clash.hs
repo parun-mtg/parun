@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Clash where
@@ -12,7 +11,8 @@ import qualified Parun.Types.Clash as Clash
 -- | A bare object keyed by the record's field names; `opponent` elides at
 -- Nothing, which every card reading only the outcome writes.
 codec :: Codec.Codec Clash.Clash
-codec = Fields.object $ do
-  slot <- Fields.required "slot" SlotName.codec Clash.slot
-  opponent <- Fields.defaulted "opponent" Nothing (Common.maybe SlotName.codec) Clash.opponent
-  pure Clash.MkClash {Clash.slot = slot, Clash.opponent = opponent}
+codec =
+  Fields.object $
+    Clash.MkClash
+      <$> Fields.required "slot" SlotName.codec Clash.slot
+      <*> Fields.defaulted "opponent" Nothing (Common.maybe SlotName.codec) Clash.opponent

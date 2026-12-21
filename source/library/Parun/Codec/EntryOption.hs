@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.EntryOption where
@@ -15,15 +14,10 @@ import qualified Parun.Types.EntryOption as EntryOption
 -- token whose printed characteristics are 0/0 is a legal EntryOption, so an
 -- absent power must not read as 0 when it means the file forgot to state one.
 codec :: Codec.Codec EntryOption.EntryOption
-codec = Fields.object $ do
-  power <- Fields.required "power" Common.integer EntryOption.power
-  toughness <- Fields.required "toughness" Common.integer EntryOption.toughness
-  keywords <- Fields.defaulted "keywords" Set.empty (Common.set Keyword.codec) EntryOption.keywords
-  subtypes <- Fields.defaulted "subtypes" Set.empty (Common.set Subtype.codec) EntryOption.subtypes
-  pure
+codec =
+  Fields.object $
     EntryOption.MkEntryOption
-      { EntryOption.power = power,
-        EntryOption.toughness = toughness,
-        EntryOption.keywords = keywords,
-        EntryOption.subtypes = subtypes
-      }
+      <$> Fields.required "power" Common.integer EntryOption.power
+      <*> Fields.required "toughness" Common.integer EntryOption.toughness
+      <*> Fields.defaulted "keywords" Set.empty (Common.set Keyword.codec) EntryOption.keywords
+      <*> Fields.defaulted "subtypes" Set.empty (Common.set Subtype.codec) EntryOption.subtypes

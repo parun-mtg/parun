@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AddPhases where
@@ -16,8 +15,9 @@ import qualified Parun.Types.PhaseGrant as PhaseGrant
 -- | The anchor defaults to the phase the effect resolves in, and the grant to
 -- "there is", what most cards say.
 codec :: Codec.Codec AddPhases.AddPhases
-codec = Fields.object $ do
-  after <- Fields.defaulted "after" PhaseAnchor.ThisPhase PhaseAnchor.codec AddPhases.after
-  grant <- Fields.defaulted "grant" PhaseGrant.ThereIs PhaseGrant.codec AddPhases.grant
-  phases <- Fields.required "phases" (Common.list ExtraPhase.codec) AddPhases.phases
-  pure AddPhases.MkAddPhases {AddPhases.after = after, AddPhases.phases = phases, AddPhases.grant = grant}
+codec =
+  Fields.object $
+    AddPhases.MkAddPhases
+      <$> Fields.defaulted "after" PhaseAnchor.ThisPhase PhaseAnchor.codec AddPhases.after
+      <*> Fields.required "phases" (Common.list ExtraPhase.codec) AddPhases.phases
+      <*> Fields.defaulted "grant" PhaseGrant.ThereIs PhaseGrant.codec AddPhases.grant

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.StackPlacement where
@@ -11,11 +10,8 @@ import qualified Parun.Types.StackPlacement as StackPlacement
 
 -- | A placement's keys beside its `owner`'s, in one object.
 codec :: Codec.Codec StackPlacement.StackPlacement
-codec = Fields.object $ do
-  owner <- Fields.required "owner" Label.codec StackPlacement.owner
-  placement <- Fields.contramap StackPlacement.placement Placement.fields
-  pure
+codec =
+  Fields.object $
     StackPlacement.MkStackPlacement
-      { StackPlacement.owner = owner,
-        StackPlacement.placement = placement
-      }
+      <$> Fields.required "owner" Label.codec StackPlacement.owner
+      <*> Fields.contramap StackPlacement.placement Placement.fields

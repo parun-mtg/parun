@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RemovePlayerCounters where
@@ -17,15 +16,10 @@ import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
 -- ELIDED when absent, Parun.Codec.RemoveCounters' posture, so a removal that
 -- nothing looks back at writes only the three keys it always did.
 codec :: Codec.Codec RemovePlayerCounters.RemovePlayerCounters
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec RemovePlayerCounters.player
-  kind <- Fields.required "kind" PlayerCounterKind.codec RemovePlayerCounters.kind
-  quantity <- Fields.required "quantity" Quantity.codec RemovePlayerCounters.quantity
-  tally <- Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) RemovePlayerCounters.tally
-  pure
+codec =
+  Fields.object $
     RemovePlayerCounters.MkRemovePlayerCounters
-      { RemovePlayerCounters.player = player,
-        RemovePlayerCounters.kind = kind,
-        RemovePlayerCounters.quantity = quantity,
-        RemovePlayerCounters.tally = tally
-      }
+      <$> Fields.required "player" PlayerRef.codec RemovePlayerCounters.player
+      <*> Fields.required "kind" PlayerCounterKind.codec RemovePlayerCounters.kind
+      <*> Fields.required "quantity" Quantity.codec RemovePlayerCounters.quantity
+      <*> Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) RemovePlayerCounters.tally

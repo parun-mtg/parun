@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LifeTrigger where
@@ -28,24 +27,16 @@ import qualified Parun.Types.TurnScope as TurnScopeType
 -- Unprinted: a cause other than ByPayment, or any cause on a gain. It is
 -- refused, and Parun.Codec.LifeTriggerSpec's "rejects" cases prove it.
 codec :: Codec.Codec LifeTrigger.LifeTrigger
-codec = Fields.objectWith causeIsPrinted $ do
-  direction <- Fields.required "direction" LifeDirection.codec LifeTrigger.direction
-  player <- Fields.required "player" PlayerRelation.codec LifeTrigger.player
-  scope <- Fields.defaulted "scope" (TurnScopeType.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) TurnScope.codec LifeTrigger.scope
-  batching <- Fields.defaulted "batching" BatchingType.EachOccurrence Batching.codec LifeTrigger.batching
-  frequency <- Fields.defaulted "frequency" TriggerFrequencyType.EveryTime TriggerFrequency.codec LifeTrigger.frequency
-  exactly <- Fields.defaulted "exactly" Nothing (Common.maybe Common.natural) LifeTrigger.exactly
-  whichCause <- Fields.defaulted "whichCause" Nothing (Common.maybe LifeLossCause.codec) LifeTrigger.whichCause
-  pure
+codec =
+  Fields.objectWith causeIsPrinted $
     LifeTrigger.MkLifeTrigger
-      { LifeTrigger.direction = direction,
-        LifeTrigger.player = player,
-        LifeTrigger.scope = scope,
-        LifeTrigger.batching = batching,
-        LifeTrigger.frequency = frequency,
-        LifeTrigger.exactly = exactly,
-        LifeTrigger.whichCause = whichCause
-      }
+      <$> Fields.required "direction" LifeDirection.codec LifeTrigger.direction
+      <*> Fields.required "player" PlayerRelation.codec LifeTrigger.player
+      <*> Fields.defaulted "scope" (TurnScopeType.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) TurnScope.codec LifeTrigger.scope
+      <*> Fields.defaulted "batching" BatchingType.EachOccurrence Batching.codec LifeTrigger.batching
+      <*> Fields.defaulted "frequency" TriggerFrequencyType.EveryTime TriggerFrequency.codec LifeTrigger.frequency
+      <*> Fields.defaulted "exactly" Nothing (Common.maybe Common.natural) LifeTrigger.exactly
+      <*> Fields.defaulted "whichCause" Nothing (Common.maybe LifeLossCause.codec) LifeTrigger.whichCause
 
 causeIsPrinted :: LifeTrigger.LifeTrigger -> Either Text.Text LifeTrigger.LifeTrigger
 causeIsPrinted trigger = case (LifeTrigger.direction trigger, LifeTrigger.whichCause trigger) of

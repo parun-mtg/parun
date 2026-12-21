@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Conjure where
@@ -37,21 +36,13 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- default to elide to -- every conjuring card states where the card goes. The
 -- conjurer is elided at CR 109.5's "you", Parun.Codec.Create's creator.
 codec :: (Typeable.Typeable card) => Codec.Codec card -> Codec.Codec (Conjure.Conjure card)
-codec cardCodec = Fields.object $ do
-  quantity <- Fields.defaulted "quantity" Conjure.defaultQuantity Quantity.codec Conjure.quantity
-  cards <- Fields.required "cards" (ConjureCards.codec cardCodec) Conjure.cards
-  selection <- Fields.defaulted "selection" Conjure.defaultSelection CardSelection.codec Conjure.selection
-  drafted <- Fields.defaulted "drafted" False Common.boolean Conjure.drafted
-  destination <- Fields.required "destination" ConjureDestination.codec Conjure.destination
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Conjure.slot
-  conjurer <- Fields.defaulted "conjurer" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec Conjure.conjurer
-  pure
+codec cardCodec =
+  Fields.object $
     Conjure.MkConjure
-      { Conjure.quantity = quantity,
-        Conjure.cards = cards,
-        Conjure.selection = selection,
-        Conjure.drafted = drafted,
-        Conjure.destination = destination,
-        Conjure.slot = slot,
-        Conjure.conjurer = conjurer
-      }
+      <$> Fields.defaulted "quantity" Conjure.defaultQuantity Quantity.codec Conjure.quantity
+      <*> Fields.required "cards" (ConjureCards.codec cardCodec) Conjure.cards
+      <*> Fields.defaulted "selection" Conjure.defaultSelection CardSelection.codec Conjure.selection
+      <*> Fields.defaulted "drafted" False Common.boolean Conjure.drafted
+      <*> Fields.required "destination" ConjureDestination.codec Conjure.destination
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Conjure.slot
+      <*> Fields.defaulted "conjurer" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec Conjure.conjurer

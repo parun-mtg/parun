@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.GrantLookAtExiled where
@@ -17,13 +16,9 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- Power) gives CR 406.3's permission alone. `player` defaults to CR 109.5's
 -- "you", Parun.Codec.GrantPlayFromExile's default for its own.
 codec :: Codec.Codec GrantLookAtExiled.GrantLookAtExiled
-codec = Fields.object $ do
-  cards <- Fields.required "cards" ObjectRef.codec GrantLookAtExiled.cards
-  player <- Fields.defaulted "player" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec GrantLookAtExiled.player
-  followsExiler <- Fields.defaulted "followsExiler" False Common.boolean GrantLookAtExiled.followsExiler
-  pure
+codec =
+  Fields.object $
     GrantLookAtExiled.MkGrantLookAtExiled
-      { GrantLookAtExiled.cards = cards,
-        GrantLookAtExiled.player = player,
-        GrantLookAtExiled.followsExiler = followsExiler
-      }
+      <$> Fields.required "cards" ObjectRef.codec GrantLookAtExiled.cards
+      <*> Fields.defaulted "player" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec GrantLookAtExiled.player
+      <*> Fields.defaulted "followsExiler" False Common.boolean GrantLookAtExiled.followsExiler

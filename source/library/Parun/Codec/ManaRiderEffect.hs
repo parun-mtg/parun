@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ManaRiderEffect where
@@ -15,10 +14,11 @@ import qualified Parun.Types.ManaRiderEffect as ManaRiderEffect
 -- and Domri, Chaos Bringer's unbounded "it gains riot" both print one.
 codec :: Codec.Codec ManaRiderEffect.ManaRiderEffect
 codec =
-  let grant = Fields.object $ do
-        keyword <- Fields.required "keyword" Keyword.codec fst
-        duration <- Fields.required "duration" Duration.codec snd
-        pure (keyword, duration)
+  let grant =
+        Fields.object $
+          (,)
+            <$> Fields.required "keyword" Keyword.codec fst
+            <*> Fields.required "duration" Duration.codec snd
    in Arm.tagged
         tagOf
         [ Arm.nullary "CantBeCountered" ManaRiderEffect.CantBeCountered,

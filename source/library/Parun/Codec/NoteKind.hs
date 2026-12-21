@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.NoteKind where
@@ -23,10 +22,11 @@ codec =
 
 -- | The "for" key elided at Nothing, CR 607.2e's replacing note.
 number :: Codec.Codec (Quantity.Type.Quantity, Maybe PlayerRef.Type.PlayerRef)
-number = Fields.object $ do
-  quantity <- Fields.required "quantity" Quantity.codec fst
-  for <- Fields.defaulted "for" Nothing (Common.maybe PlayerRef.codec) snd
-  pure (quantity, for)
+number =
+  Fields.object $
+    (,)
+      <$> Fields.required "quantity" Quantity.codec fst
+      <*> Fields.defaulted "for" Nothing (Common.maybe PlayerRef.codec) snd
 
 tagOf :: NoteKind.NoteKind -> String
 tagOf x = case x of

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CantBlockCreatures where
@@ -16,15 +15,10 @@ import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 -- | Parun.Codec.CantBeBlockedBy's shape, with "attackers" in place of
 -- "blockers".
 codec :: Codec.Codec CantBlockCreatures.CantBlockCreatures
-codec = Fields.object $ do
-  affected <- Fields.required "affected" Affected.codec CantBlockCreatures.affected
-  attackers <- Fields.required "attackers" (Filter.codec Keyword.codec) CantBlockCreatures.attackers
-  unless <- Fields.defaulted "unless" Nothing (Common.maybe Condition.codec) CantBlockCreatures.unless
-  name <- Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) CantBlockCreatures.name
-  pure
+codec =
+  Fields.object $
     CantBlockCreatures.MkCantBlockCreatures
-      { CantBlockCreatures.affected = affected,
-        CantBlockCreatures.attackers = attackers,
-        CantBlockCreatures.unless = unless,
-        CantBlockCreatures.name = name
-      }
+      <$> Fields.required "affected" Affected.codec CantBlockCreatures.affected
+      <*> Fields.required "attackers" (Filter.codec Keyword.codec) CantBlockCreatures.attackers
+      <*> Fields.defaulted "unless" Nothing (Common.maybe Condition.codec) CantBlockCreatures.unless
+      <*> Fields.defaulted "name" Nothing (Common.maybe AbilityName.codec) CantBlockCreatures.name

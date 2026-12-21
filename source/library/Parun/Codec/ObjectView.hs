@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ObjectView where
@@ -42,77 +41,41 @@ import qualified Parun.Types.ObjectView as ObjectView
 -- permanent printing both; it, `links` and each chosen field are omitted when empty,
 -- Parun.Codec.Object's keys and shapes otherwise.
 codec :: Codec.Codec ObjectView.ObjectView
-codec = Fields.object $ do
-  object <- Fields.required "object" ObjectId.codec ObjectView.object
-  owner <- Fields.required "owner" PlayerId.codec ObjectView.owner
-  controller <- Fields.required "controller" (Common.maybe PlayerId.codec) ObjectView.controller
-  tapped <- Fields.required "tapped" TapState.flag ObjectView.tapped
-  damage <- Fields.required "damage" Common.natural ObjectView.damage
-  counters <- Fields.required "counters" (Common.multiset (CounterKind.codec Keyword.codec)) ObjectView.counters
-  attachedTo <- Fields.required "attachedTo" (Common.maybe Recipient.codec) ObjectView.attachedTo
-  characteristics <- Fields.required "characteristics" (Common.maybe ProjectedCharacteristics.codec) ObjectView.characteristics
-  face <- Fields.required "face" (Common.maybe ProjectedCharacteristics.codec) ObjectView.face
-  foretellCostReduction <- Fields.required "foretellCostReduction" (Common.maybe ManaCost.codec) ObjectView.foretellCostReduction
-  ability <- Fields.required "ability" (Common.maybe AbilityView.codec) ObjectView.ability
-  targets <- Fields.required "targets" (Common.list Recipient.codec) ObjectView.targets
-  summoningSick <- Fields.defaulted "summoningSick" False Common.boolean ObjectView.summoningSick
-  ringBearerFor <- Fields.defaulted "ringBearerFor" Nothing (Common.maybe PlayerId.codec) ObjectView.ringBearerFor
-  protector <- Fields.defaulted "protector" Nothing (Common.maybe PlayerId.codec) ObjectView.protector
-  classLevel <- Fields.defaulted "classLevel" Nothing (Common.maybe ClassLevel.codec) ObjectView.classLevel
-  unlockedHalves <- Fields.defaulted "unlockedHalves" Set.empty (Common.set RoomHalf.codec) ObjectView.unlockedHalves
-  designations <- Fields.defaulted "designations" Set.empty (Common.set Designation.codec) ObjectView.designations
-  onAdventure <- Fields.defaulted "onAdventure" False Common.boolean ObjectView.onAdventure
-  ventureRoom <- Fields.defaulted "ventureRoom" Nothing (Common.maybe RoomIndex.codec) ObjectView.ventureRoom
-  chosenColors <- Fields.defaulted "chosenColors" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.set Color.codec))) ObjectView.chosenColors
-  chosenColorless <- Fields.defaulted "chosenColorless" Map.empty (Common.keySet Acquisition.codec) ObjectView.chosenColorless
-  chosenSubtype <- Fields.defaulted "chosenSubtype" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty Subtype.codec))) ObjectView.chosenSubtype
-  chosenCardType <- Fields.defaulted "chosenCardType" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty CardType.codec))) ObjectView.chosenCardType
-  chosenNames <- Fields.defaulted "chosenNames" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec (Common.set CardName.codec)))) ObjectView.chosenNames
-  chosenPlayers <- Fields.defaulted "chosenPlayers" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.keyedList (Common.keyValue PlayerChoice.codec PlayerId.codec)))) ObjectView.chosenPlayers
-  chosenNumber <- Fields.defaulted "chosenNumber" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec Common.natural)) ObjectView.chosenNumber
-  chosenNumberBy <- Fields.defaulted "chosenNumberBy" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec Common.natural))) ObjectView.chosenNumberBy
-  chosenObjects <- Fields.defaulted "chosenObjects" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.set ObjectId.codec))) ObjectView.chosenObjects
-  ownEffects <- Fields.defaulted "ownEffects" Nothing (Common.maybe ProjectedCharacteristics.codec) ObjectView.ownEffects
-  printedPowerToughness <- Fields.defaulted "printedPowerToughness" Nothing (Common.maybe (Common.tuple Common.integer Common.integer)) ObjectView.printedPowerToughness
-  merged <- Fields.defaulted "merged" Seq.empty (Common.seq (Common.maybe CardName.codec)) ObjectView.merged
-  beneathCopy <- Fields.defaulted "beneathCopy" Nothing (Common.maybe CardName.codec) ObjectView.beneathCopy
-  links <- Fields.defaulted "links" Seq.empty (Common.seq ObjectLink.codec) ObjectView.links
-  commanderTax <- Fields.defaulted "commanderTax" 0 Common.natural ObjectView.commanderTax
-  pure
+codec =
+  Fields.object $
     ObjectView.MkObjectView
-      { ObjectView.object = object,
-        ObjectView.owner = owner,
-        ObjectView.controller = controller,
-        ObjectView.tapped = tapped,
-        ObjectView.damage = damage,
-        ObjectView.counters = counters,
-        ObjectView.attachedTo = attachedTo,
-        ObjectView.characteristics = characteristics,
-        ObjectView.face = face,
-        ObjectView.ownEffects = ownEffects,
-        ObjectView.printedPowerToughness = printedPowerToughness,
-        ObjectView.merged = merged,
-        ObjectView.beneathCopy = beneathCopy,
-        ObjectView.foretellCostReduction = foretellCostReduction,
-        ObjectView.ability = ability,
-        ObjectView.targets = targets,
-        ObjectView.summoningSick = summoningSick,
-        ObjectView.ringBearerFor = ringBearerFor,
-        ObjectView.protector = protector,
-        ObjectView.classLevel = classLevel,
-        ObjectView.unlockedHalves = unlockedHalves,
-        ObjectView.designations = designations,
-        ObjectView.onAdventure = onAdventure,
-        ObjectView.ventureRoom = ventureRoom,
-        ObjectView.chosenColors = chosenColors,
-        ObjectView.chosenColorless = chosenColorless,
-        ObjectView.chosenSubtype = chosenSubtype,
-        ObjectView.chosenCardType = chosenCardType,
-        ObjectView.chosenNames = chosenNames,
-        ObjectView.chosenPlayers = chosenPlayers,
-        ObjectView.chosenNumber = chosenNumber,
-        ObjectView.chosenNumberBy = chosenNumberBy,
-        ObjectView.chosenObjects = chosenObjects,
-        ObjectView.links = links,
-        ObjectView.commanderTax = commanderTax
-      }
+      <$> Fields.required "object" ObjectId.codec ObjectView.object
+      <*> Fields.required "owner" PlayerId.codec ObjectView.owner
+      <*> Fields.required "controller" (Common.maybe PlayerId.codec) ObjectView.controller
+      <*> Fields.required "tapped" TapState.flag ObjectView.tapped
+      <*> Fields.required "damage" Common.natural ObjectView.damage
+      <*> Fields.required "counters" (Common.multiset (CounterKind.codec Keyword.codec)) ObjectView.counters
+      <*> Fields.required "attachedTo" (Common.maybe Recipient.codec) ObjectView.attachedTo
+      <*> Fields.required "characteristics" (Common.maybe ProjectedCharacteristics.codec) ObjectView.characteristics
+      <*> Fields.required "face" (Common.maybe ProjectedCharacteristics.codec) ObjectView.face
+      <*> Fields.defaulted "ownEffects" Nothing (Common.maybe ProjectedCharacteristics.codec) ObjectView.ownEffects
+      <*> Fields.defaulted "printedPowerToughness" Nothing (Common.maybe (Common.tuple Common.integer Common.integer)) ObjectView.printedPowerToughness
+      <*> Fields.defaulted "merged" Seq.empty (Common.seq (Common.maybe CardName.codec)) ObjectView.merged
+      <*> Fields.defaulted "beneathCopy" Nothing (Common.maybe CardName.codec) ObjectView.beneathCopy
+      <*> Fields.required "foretellCostReduction" (Common.maybe ManaCost.codec) ObjectView.foretellCostReduction
+      <*> Fields.required "ability" (Common.maybe AbilityView.codec) ObjectView.ability
+      <*> Fields.required "targets" (Common.list Recipient.codec) ObjectView.targets
+      <*> Fields.defaulted "summoningSick" False Common.boolean ObjectView.summoningSick
+      <*> Fields.defaulted "ringBearerFor" Nothing (Common.maybe PlayerId.codec) ObjectView.ringBearerFor
+      <*> Fields.defaulted "protector" Nothing (Common.maybe PlayerId.codec) ObjectView.protector
+      <*> Fields.defaulted "classLevel" Nothing (Common.maybe ClassLevel.codec) ObjectView.classLevel
+      <*> Fields.defaulted "unlockedHalves" Set.empty (Common.set RoomHalf.codec) ObjectView.unlockedHalves
+      <*> Fields.defaulted "designations" Set.empty (Common.set Designation.codec) ObjectView.designations
+      <*> Fields.defaulted "onAdventure" False Common.boolean ObjectView.onAdventure
+      <*> Fields.defaulted "ventureRoom" Nothing (Common.maybe RoomIndex.codec) ObjectView.ventureRoom
+      <*> Fields.defaulted "chosenColors" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.set Color.codec))) ObjectView.chosenColors
+      <*> Fields.defaulted "chosenColorless" Map.empty (Common.keySet Acquisition.codec) ObjectView.chosenColorless
+      <*> Fields.defaulted "chosenSubtype" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty Subtype.codec))) ObjectView.chosenSubtype
+      <*> Fields.defaulted "chosenCardType" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty CardType.codec))) ObjectView.chosenCardType
+      <*> Fields.defaulted "chosenNames" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec (Common.set CardName.codec)))) ObjectView.chosenNames
+      <*> Fields.defaulted "chosenPlayers" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.keyedList (Common.keyValue PlayerChoice.codec PlayerId.codec)))) ObjectView.chosenPlayers
+      <*> Fields.defaulted "chosenNumber" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec Common.natural)) ObjectView.chosenNumber
+      <*> Fields.defaulted "chosenNumberBy" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec Common.natural))) ObjectView.chosenNumberBy
+      <*> Fields.defaulted "chosenObjects" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.set ObjectId.codec))) ObjectView.chosenObjects
+      <*> Fields.defaulted "links" Seq.empty (Common.seq ObjectLink.codec) ObjectView.links
+      <*> Fields.defaulted "commanderTax" 0 Common.natural ObjectView.commanderTax

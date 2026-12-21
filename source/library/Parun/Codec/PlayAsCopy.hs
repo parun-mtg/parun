@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayAsCopy where
@@ -11,11 +10,8 @@ import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec PlayAsCopy.PlayAsCopy
-codec = Fields.object $ do
-  cards <- Fields.required "cards" (Filter.codec Keyword.codec) PlayAsCopy.cards
-  original <- Fields.required "original" (Filter.codec Keyword.codec) PlayAsCopy.original
-  pure
+codec =
+  Fields.object $
     PlayAsCopy.MkPlayAsCopy
-      { PlayAsCopy.cards = cards,
-        PlayAsCopy.original = original
-      }
+      <$> Fields.required "cards" (Filter.codec Keyword.codec) PlayAsCopy.cards
+      <*> Fields.required "original" (Filter.codec Keyword.codec) PlayAsCopy.original

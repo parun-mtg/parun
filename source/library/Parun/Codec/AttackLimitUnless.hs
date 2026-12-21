@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttackLimitUnless where
@@ -19,13 +18,9 @@ import qualified Parun.Types.AttackLimitUnless as AttackLimitUnless
 -- Arbiter and Caverns of Despair write no such key; Crawlspace writes a seat and
 -- Tomik, Orzhov Lawmage's granted ability the source.
 codec :: Codec.Codec AttackLimitUnless.AttackLimitUnless
-codec = Fields.object $ do
-  limit <- Fields.required "limit" Common.natural AttackLimitUnless.limit
-  defenders <- Fields.defaulted "defenders" Nothing (Common.maybe AttackLimitScope.codec) AttackLimitUnless.defenders
-  unless <- Fields.defaulted "unless" Nothing (Common.maybe Condition.codec) AttackLimitUnless.unless
-  pure
+codec =
+  Fields.object $
     AttackLimitUnless.MkAttackLimitUnless
-      { AttackLimitUnless.limit = limit,
-        AttackLimitUnless.defenders = defenders,
-        AttackLimitUnless.unless = unless
-      }
+      <$> Fields.required "limit" Common.natural AttackLimitUnless.limit
+      <*> Fields.defaulted "defenders" Nothing (Common.maybe AttackLimitScope.codec) AttackLimitUnless.defenders
+      <*> Fields.defaulted "unless" Nothing (Common.maybe Condition.codec) AttackLimitUnless.unless

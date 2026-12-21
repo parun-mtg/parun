@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Superlative where
@@ -14,8 +13,9 @@ import qualified Parun.Types.Superlative as Superlative
 -- | A bare object keyed by the record's field names; @among@ defaults to the
 -- whole table.
 codec :: Codec.Codec Superlative.Superlative
-codec = Fields.object $ do
-  measure <- Fields.required "measure" PlayerMeasure.codec Superlative.measure
-  comparison <- Fields.required "comparison" Comparison.codec Superlative.comparison
-  among <- Fields.defaulted "among" PlayerRelation.AnyPlayer PlayerRelation.codec Superlative.among
-  pure Superlative.MkSuperlative {Superlative.measure = measure, Superlative.comparison = comparison, Superlative.among = among}
+codec =
+  Fields.object $
+    Superlative.MkSuperlative
+      <$> Fields.required "measure" PlayerMeasure.codec Superlative.measure
+      <*> Fields.required "comparison" Comparison.codec Superlative.comparison
+      <*> Fields.defaulted "among" PlayerRelation.AnyPlayer PlayerRelation.codec Superlative.among

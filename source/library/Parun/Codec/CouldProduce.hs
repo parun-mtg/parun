@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CouldProduce where
@@ -18,10 +17,11 @@ import qualified Parun.Types.ManaFilter as ManaFilter.Type
 -- types, so a Produced filter here is refused, and
 -- Parun.Codec.CouldProduceSpec's "rejects a Produced filter" proves it.
 codec :: Codec.Codec CouldProduce.CouldProduce
-codec = Fields.objectWith typesOnly $ do
-  among <- Fields.required "among" (Filter.codec Keyword.codec) CouldProduce.among
-  types <- Fields.required "types" ManaFilter.codec CouldProduce.types
-  pure CouldProduce.MkCouldProduce {CouldProduce.among = among, CouldProduce.types = types}
+codec =
+  Fields.objectWith typesOnly $
+    CouldProduce.MkCouldProduce
+      <$> Fields.required "among" (Filter.codec Keyword.codec) CouldProduce.among
+      <*> Fields.required "types" ManaFilter.codec CouldProduce.types
 
 typesOnly :: CouldProduce.CouldProduce -> Either Text.Text CouldProduce.CouldProduce
 typesOnly could = case CouldProduce.types could of

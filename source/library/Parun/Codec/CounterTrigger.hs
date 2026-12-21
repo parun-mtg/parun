@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CounterTrigger where
@@ -30,24 +29,16 @@ import qualified Parun.Types.WhichCounters as WhichCounters
 -- | A bare object keyed by the record's field names. Self, no threshold and
 -- EachPermanent, EveryTime and @Relative AnyPlayer@ write no key.
 codec :: Codec.Codec CounterTrigger.CounterTrigger
-codec = Fields.object $ do
-  kind <- Fields.required "kind" kindCodec CounterTrigger.kind
-  motion <- Fields.required "motion" CounterMotion.codec CounterTrigger.motion
-  holder <- Fields.defaulted "holder" CounterHolderType.Self CounterHolder.codec CounterTrigger.holder
-  threshold <- Fields.defaulted "threshold" Nothing (Common.maybe Common.natural) CounterTrigger.threshold
-  grouping <- Fields.defaulted "grouping" CounterGroupingType.EachPermanent CounterGrouping.codec CounterTrigger.grouping
-  frequency <- Fields.defaulted "frequency" TriggerFrequencyType.EveryTime TriggerFrequency.codec CounterTrigger.frequency
-  scope <- Fields.defaulted "scope" (TurnScopeType.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) TurnScope.codec CounterTrigger.scope
-  pure
+codec =
+  Fields.object $
     CounterTrigger.MkCounterTrigger
-      { CounterTrigger.kind = kind,
-        CounterTrigger.motion = motion,
-        CounterTrigger.holder = holder,
-        CounterTrigger.threshold = threshold,
-        CounterTrigger.grouping = grouping,
-        CounterTrigger.frequency = frequency,
-        CounterTrigger.scope = scope
-      }
+      <$> Fields.required "kind" kindCodec CounterTrigger.kind
+      <*> Fields.required "motion" CounterMotion.codec CounterTrigger.motion
+      <*> Fields.defaulted "holder" CounterHolderType.Self CounterHolder.codec CounterTrigger.holder
+      <*> Fields.defaulted "threshold" Nothing (Common.maybe Common.natural) CounterTrigger.threshold
+      <*> Fields.defaulted "grouping" CounterGroupingType.EachPermanent CounterGrouping.codec CounterTrigger.grouping
+      <*> Fields.defaulted "frequency" TriggerFrequencyType.EveryTime TriggerFrequency.codec CounterTrigger.frequency
+      <*> Fields.defaulted "scope" (TurnScopeType.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) TurnScope.codec CounterTrigger.scope
 
 -- | Parun.Codec.WhichCounters' two tags, plus "OfPlayerKind" for the Left.
 kindCodec :: Codec.Codec (Either PlayerCounterKindType.PlayerCounterKind (WhichCounters.WhichCounters KeywordType.Keyword))

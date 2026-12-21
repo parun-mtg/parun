@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CostReduction where
@@ -37,21 +36,12 @@ codec =
           CostReduction.direction reduction == CostDirection.Type.Less =
             Left (Text.pack "CostReduction: components reduce nothing; only a More carries them")
         | otherwise = Right reduction
-   in Fields.objectWith check $ do
-        amount <- Fields.required "amount" ManaCost.codec CostReduction.amount
-        components <- Fields.defaulted "components" [] (Common.list (CostComponent.codec Keyword.codec)) CostReduction.components
-        perEach <- Fields.required "perEach" Quantity.codec CostReduction.perEach
-        condition <- Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) CostReduction.condition
-        whichTargets <- Fields.defaulted "whichTargets" Nothing (Common.maybe (Filter.codec Keyword.codec)) CostReduction.whichTargets
-        noneTargeted <- Fields.defaulted "noneTargeted" False Common.boolean CostReduction.noneTargeted
-        direction <- Fields.defaulted "direction" CostDirection.Type.Less CostDirection.codec CostReduction.direction
-        pure
-          CostReduction.MkCostReduction
-            { CostReduction.amount = amount,
-              CostReduction.components = components,
-              CostReduction.perEach = perEach,
-              CostReduction.condition = condition,
-              CostReduction.whichTargets = whichTargets,
-              CostReduction.noneTargeted = noneTargeted,
-              CostReduction.direction = direction
-            }
+   in Fields.objectWith check $
+        CostReduction.MkCostReduction
+          <$> Fields.required "amount" ManaCost.codec CostReduction.amount
+          <*> Fields.defaulted "components" [] (Common.list (CostComponent.codec Keyword.codec)) CostReduction.components
+          <*> Fields.required "perEach" Quantity.codec CostReduction.perEach
+          <*> Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) CostReduction.condition
+          <*> Fields.defaulted "whichTargets" Nothing (Common.maybe (Filter.codec Keyword.codec)) CostReduction.whichTargets
+          <*> Fields.defaulted "noneTargeted" False Common.boolean CostReduction.noneTargeted
+          <*> Fields.defaulted "direction" CostDirection.Type.Less CostDirection.codec CostReduction.direction

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.EachCardFromAmong where
@@ -14,11 +13,8 @@ import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 -- 'Parun.Types.ObjectRef' payload record takes -- and the same two keys
 -- 'Parun.Codec.ChosenCardFromAmong' writes, this type being its plural.
 codec :: Codec.Codec EachCardFromAmong.EachCardFromAmong
-codec = Fields.object $ do
-  slot <- Fields.required "slot" SlotName.codec EachCardFromAmong.slot
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) EachCardFromAmong.filter
-  pure
+codec =
+  Fields.object $
     EachCardFromAmong.MkEachCardFromAmong
-      { EachCardFromAmong.slot = slot,
-        EachCardFromAmong.filter = filter_
-      }
+      <$> Fields.required "slot" SlotName.codec EachCardFromAmong.slot
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) EachCardFromAmong.filter

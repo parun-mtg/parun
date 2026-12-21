@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TransformTrigger where
@@ -12,11 +11,8 @@ import qualified Parun.Types.TransformTrigger as TransformTrigger
 -- | A bare object keyed by the record's field names. The source and any face
 -- write no key (TransformTrigger.defaultValue).
 codec :: Codec.Codec TransformTrigger.TransformTrigger
-codec = Fields.object $ do
-  permanent <- Fields.defaulted "permanent" (TransformTrigger.permanent TransformTrigger.defaultValue) ActingPermanent.codec TransformTrigger.permanent
-  intoItself <- Fields.defaulted "intoItself" (TransformTrigger.intoItself TransformTrigger.defaultValue) Common.boolean TransformTrigger.intoItself
-  pure
+codec =
+  Fields.object $
     TransformTrigger.MkTransformTrigger
-      { TransformTrigger.permanent = permanent,
-        TransformTrigger.intoItself = intoItself
-      }
+      <$> Fields.defaulted "permanent" (TransformTrigger.permanent TransformTrigger.defaultValue) ActingPermanent.codec TransformTrigger.permanent
+      <*> Fields.defaulted "intoItself" (TransformTrigger.intoItself TransformTrigger.defaultValue) Common.boolean TransformTrigger.intoItself

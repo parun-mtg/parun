@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CompletedDungeon where
@@ -12,7 +11,8 @@ import qualified Parun.Types.CompletedDungeon as CompletedDungeon
 -- | A bare object keyed by the record's field names, Parun.Codec.PlayerCounterTally's
 -- shape. The tag that picks it is Parun.Codec.Quantity's "CompletedDungeon".
 codec :: Codec.Codec CompletedDungeon.CompletedDungeon
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec CompletedDungeon.player
-  dungeon <- Fields.required "dungeon" CardName.codec CompletedDungeon.dungeon
-  pure CompletedDungeon.MkCompletedDungeon {CompletedDungeon.player = player, CompletedDungeon.dungeon = dungeon}
+codec =
+  Fields.object $
+    CompletedDungeon.MkCompletedDungeon
+      <$> Fields.required "player" PlayerRef.codec CompletedDungeon.player
+      <*> Fields.required "dungeon" CardName.codec CompletedDungeon.dungeon

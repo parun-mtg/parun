@@ -2218,6 +2218,7 @@ library
     Parun.Codec.Vanguard
     Parun.Codec.VanguardSpec
     Parun.Codec.VanillaCreatureToken
+    Parun.Codec.VanillaCreatureTokenSpec
     Parun.Codec.VentureMarkerEntered
     Parun.Codec.VentureMarkerEnteredSpec
     Parun.Codec.ViewIs

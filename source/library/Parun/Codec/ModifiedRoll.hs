@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ModifiedRoll where
@@ -17,17 +16,11 @@ import qualified Parun.Types.PermissionLimit as PermissionLimit
 -- 706.2a cost default to Nothing, and the budget to Unlimited, so a card writes
 -- only the ones its sentence states.
 codec :: Codec.Codec ModifiedRoll.ModifiedRoll
-codec = Fields.object $ do
-  sides <- Fields.defaulted "sides" Nothing (Common.maybe Common.natural) ModifiedRoll.sides
-  natural <- Fields.defaulted "natural" Nothing (Common.maybe Common.natural) ModifiedRoll.natural
-  modifier <- Fields.required "modifier" RollModifier.codec ModifiedRoll.modifier
-  cost <- Fields.defaulted "cost" Nothing (Common.maybe (Cost.codec Keyword.codec)) ModifiedRoll.cost
-  limit <- Fields.defaulted "limit" PermissionLimit.Unlimited PermissionLimit.codec ModifiedRoll.limit
-  pure
+codec =
+  Fields.object $
     ModifiedRoll.MkModifiedRoll
-      { ModifiedRoll.sides = sides,
-        ModifiedRoll.natural = natural,
-        ModifiedRoll.modifier = modifier,
-        ModifiedRoll.cost = cost,
-        ModifiedRoll.limit = limit
-      }
+      <$> Fields.defaulted "sides" Nothing (Common.maybe Common.natural) ModifiedRoll.sides
+      <*> Fields.defaulted "natural" Nothing (Common.maybe Common.natural) ModifiedRoll.natural
+      <*> Fields.required "modifier" RollModifier.codec ModifiedRoll.modifier
+      <*> Fields.defaulted "cost" Nothing (Common.maybe (Cost.codec Keyword.codec)) ModifiedRoll.cost
+      <*> Fields.defaulted "limit" PermissionLimit.Unlimited PermissionLimit.codec ModifiedRoll.limit

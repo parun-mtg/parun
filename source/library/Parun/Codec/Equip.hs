@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Equip where
@@ -20,11 +19,12 @@ import qualified Parun.Types.EquipTarget as EquipTarget
 -- of arrays.
 -- The keyword codec is a PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Equip.Equip keyword)
-codec keywordCodec = Fields.object $ do
-  cost <- Fields.required "cost" (Cost.codec keywordCodec) Equip.cost
-  costChoices <- Fields.defaulted "costChoices" [] (Common.list (Common.nonEmpty (Cost.codec keywordCodec))) Equip.costChoices
-  definedX <- Fields.defaulted "definedX" Nothing (Common.maybe Measure.codec) Equip.definedX
-  quality <- Fields.required "quality" (Common.maybe (Filter.codec keywordCodec)) Equip.quality
-  target <- Fields.defaulted "target" EquipTarget.Creature EquipTarget.codec Equip.target
-  timesEachTurn <- Fields.defaulted "timesEachTurn" Nothing (Common.maybe Common.natural) Equip.timesEachTurn
-  pure Equip.MkEquip {Equip.cost = cost, Equip.costChoices = costChoices, Equip.definedX = definedX, Equip.quality = quality, Equip.target = target, Equip.timesEachTurn = timesEachTurn}
+codec keywordCodec =
+  Fields.object $
+    Equip.MkEquip
+      <$> Fields.required "cost" (Cost.codec keywordCodec) Equip.cost
+      <*> Fields.defaulted "costChoices" [] (Common.list (Common.nonEmpty (Cost.codec keywordCodec))) Equip.costChoices
+      <*> Fields.defaulted "definedX" Nothing (Common.maybe Measure.codec) Equip.definedX
+      <*> Fields.required "quality" (Common.maybe (Filter.codec keywordCodec)) Equip.quality
+      <*> Fields.defaulted "target" EquipTarget.Creature EquipTarget.codec Equip.target
+      <*> Fields.defaulted "timesEachTurn" Nothing (Common.maybe Common.natural) Equip.timesEachTurn

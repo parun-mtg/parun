@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChooseCastSpell where
@@ -12,13 +11,9 @@ import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
 
 -- | A bare object keyed by the record's field names, all required.
 codec :: Codec.Codec ChooseCastSpell.ChooseCastSpell
-codec = Fields.object $ do
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) ChooseCastSpell.filter
-  player <- Fields.required "player" SlotName.codec ChooseCastSpell.player
-  spell <- Fields.required "spell" SlotName.codec ChooseCastSpell.spell
-  pure
+codec =
+  Fields.object $
     ChooseCastSpell.MkChooseCastSpell
-      { ChooseCastSpell.filter = filter_,
-        ChooseCastSpell.player = player,
-        ChooseCastSpell.spell = spell
-      }
+      <$> Fields.required "filter" (Filter.codec Keyword.codec) ChooseCastSpell.filter
+      <*> Fields.required "player" SlotName.codec ChooseCastSpell.player
+      <*> Fields.required "spell" SlotName.codec ChooseCastSpell.spell

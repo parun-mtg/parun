@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TappedForMana where
@@ -17,9 +16,10 @@ import qualified Parun.Types.TappedForMana as TappedForMana
 -- every field (Parun.Engine.Cost.applyManaTriggers), so an absent `mana` would
 -- only ever be a truncated document.
 codec :: Codec.Codec TappedForMana.TappedForMana
-codec = Fields.object $ do
-  permanent <- Fields.required "permanent" ObjectId.codec TappedForMana.permanent
-  mana <- Fields.required "mana" (Common.set ManaType.codec) TappedForMana.mana
-  player <- Fields.required "player" PlayerId.codec TappedForMana.player
-  snapshot <- Fields.required "snapshot" ObjectSnapshot.codec TappedForMana.snapshot
-  pure TappedForMana.MkTappedForMana {TappedForMana.permanent = permanent, TappedForMana.mana = mana, TappedForMana.player = player, TappedForMana.snapshot = snapshot}
+codec =
+  Fields.object $
+    TappedForMana.MkTappedForMana
+      <$> Fields.required "permanent" ObjectId.codec TappedForMana.permanent
+      <*> Fields.required "mana" (Common.set ManaType.codec) TappedForMana.mana
+      <*> Fields.required "player" PlayerId.codec TappedForMana.player
+      <*> Fields.required "snapshot" ObjectSnapshot.codec TappedForMana.snapshot

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DamageRewrite where
@@ -58,25 +57,28 @@ codec effectCodec =
 -- the convention every payload follows (#1464): the remaining amount and the
 -- destination it moves damage to.
 redirectNext :: Codec.Codec (Natural.Natural, RedirectDestination.Type.RedirectDestination Recipient.Type.Recipient)
-redirectNext = Fields.object $ do
-  remaining <- Fields.required "remaining" Common.natural fst
-  to <- Fields.required "to" (RedirectDestination.codec Recipient.codec) snd
-  pure (remaining, to)
+redirectNext =
+  Fields.object $
+    (,)
+      <$> Fields.required "remaining" Common.natural fst
+      <*> Fields.required "to" (RedirectDestination.codec Recipient.codec) snd
 
 -- | The effects run instead and the "If you can't" run in their place, the
 -- latter absent for a rewrite printing none.
 runEffects :: (Typeable.Typeable effect, Eq effect) => Codec.Codec effect -> Codec.Codec (Seq.Seq effect, Seq.Seq effect)
-runEffects effectCodec = Fields.object $ do
-  effects <- Fields.required "effects" (Common.seq effectCodec) fst
-  ifCant <- Fields.defaulted "ifCant" Seq.empty (Common.seq effectCodec) snd
-  pure (effects, ifCant)
+runEffects effectCodec =
+  Fields.object $
+    (,)
+      <$> Fields.required "effects" (Common.seq effectCodec) fst
+      <*> Fields.defaulted "ifCant" Seq.empty (Common.seq effectCodec) snd
 
 -- | The ceiling and what it spans, the span absent for the usual one recipient.
 preventUpTo :: Codec.Codec (CeilingSpan.Type.CeilingSpan, Quantity.Type.Quantity)
-preventUpTo = Fields.object $ do
-  span_ <- Fields.defaulted "span" CeilingSpan.Type.EachRecipient CeilingSpan.codec fst
-  amount <- Fields.required "amount" Quantity.codec snd
-  pure (span_, amount)
+preventUpTo =
+  Fields.object $
+    (,)
+      <$> Fields.defaulted "span" CeilingSpan.Type.EachRecipient CeilingSpan.codec fst
+      <*> Fields.required "amount" Quantity.codec snd
 
 tagOf :: DamageRewrite.DamageRewrite effect -> String
 tagOf x = case x of

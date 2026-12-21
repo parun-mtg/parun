@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LookAt where
@@ -17,13 +16,9 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- is the one that makes the instruction do anything at all. @looker@ defaults to
 -- "you", the reading of every printed "look at" that names nobody.
 codec :: Codec.Codec LookAt.LookAt
-codec = Fields.object $ do
-  ref <- Fields.required "ref" ObjectRef.codec LookAt.ref
-  slot <- Fields.required "slot" SlotName.codec LookAt.slot
-  looker <- Fields.defaulted "looker" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec LookAt.looker
-  pure
+codec =
+  Fields.object $
     LookAt.MkLookAt
-      { LookAt.ref = ref,
-        LookAt.slot = slot,
-        LookAt.looker = looker
-      }
+      <$> Fields.required "ref" ObjectRef.codec LookAt.ref
+      <*> Fields.required "slot" SlotName.codec LookAt.slot
+      <*> Fields.defaulted "looker" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec LookAt.looker

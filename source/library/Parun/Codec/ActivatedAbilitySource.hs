@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ActivatedAbilitySource where
@@ -18,15 +17,10 @@ import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 -- | The ability codec is built from the card codec the same way every other
 -- parameterized codec in this library is.
 codec :: Codec.Codec ActivatedAbilitySource.ActivatedAbilitySource
-codec = Fields.object $ do
-  source <- Fields.required "source" ObjectId.codec ActivatedAbilitySource.source
-  ability <- Fields.required "ability" (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec)) ActivatedAbilitySource.ability
-  delayed <- Fields.defaulted "delayed" Map.empty (TriggeredAbility.codecDelayed Card.codec (GrantedAbility.codec Card.codec)) ActivatedAbilitySource.delayed
-  acquisition <- Fields.defaulted "acquisition" Acquisition.Type.Own Acquisition.codec ActivatedAbilitySource.acquisition
-  pure
+codec =
+  Fields.object $
     ActivatedAbilitySource.MkActivatedAbilitySource
-      { ActivatedAbilitySource.source = source,
-        ActivatedAbilitySource.ability = ability,
-        ActivatedAbilitySource.delayed = delayed,
-        ActivatedAbilitySource.acquisition = acquisition
-      }
+      <$> Fields.required "source" ObjectId.codec ActivatedAbilitySource.source
+      <*> Fields.required "ability" (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec)) ActivatedAbilitySource.ability
+      <*> Fields.defaulted "delayed" Map.empty (TriggeredAbility.codecDelayed Card.codec (GrantedAbility.codec Card.codec)) ActivatedAbilitySource.delayed
+      <*> Fields.defaulted "acquisition" Acquisition.Type.Own Acquisition.codec ActivatedAbilitySource.acquisition

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.StickerPut where
@@ -12,13 +11,9 @@ import qualified Parun.Types.StickerPut as StickerPut
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec StickerPut.StickerPut
-codec = Fields.object $ do
-  placer <- Fields.required "placer" PlayerId.codec StickerPut.placer
-  object <- Fields.required "object" ObjectId.codec StickerPut.object
-  kind <- Fields.required "kind" StickerKind.codec StickerPut.kind
-  pure
+codec =
+  Fields.object $
     StickerPut.MkStickerPut
-      { StickerPut.placer = placer,
-        StickerPut.object = object,
-        StickerPut.kind = kind
-      }
+      <$> Fields.required "placer" PlayerId.codec StickerPut.placer
+      <*> Fields.required "object" ObjectId.codec StickerPut.object
+      <*> Fields.required "kind" StickerKind.codec StickerPut.kind

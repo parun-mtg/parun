@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LifePerCounter where
@@ -12,7 +11,8 @@ import qualified Parun.Types.LifePerCounter as LifePerCounter
 
 -- | The keyword codec is a PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (LifePerCounter.LifePerCounter keyword)
-codec keywordCodec = Fields.object $ do
-  life <- Fields.required "life" Common.natural LifePerCounter.life
-  kind <- Fields.required "kind" (CounterKind.codec keywordCodec) LifePerCounter.kind
-  pure LifePerCounter.MkLifePerCounter {LifePerCounter.life = life, LifePerCounter.kind = kind}
+codec keywordCodec =
+  Fields.object $
+    LifePerCounter.MkLifePerCounter
+      <$> Fields.required "life" Common.natural LifePerCounter.life
+      <*> Fields.required "kind" (CounterKind.codec keywordCodec) LifePerCounter.kind

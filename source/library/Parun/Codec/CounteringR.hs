@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CounteringR where
@@ -15,11 +14,8 @@ codec ::
   (Typeable.Typeable effect) =>
   Codec.Codec effect ->
   Codec.Codec (CounteringR.CounteringR effect)
-codec effectCodec = Fields.object $ do
-  whose <- Fields.required "whose" ControllerRelation.codec CounteringR.whose
-  instead <- Fields.required "instead" (Common.seq effectCodec) CounteringR.instead
-  pure
+codec effectCodec =
+  Fields.object $
     CounteringR.MkCounteringR
-      { CounteringR.whose = whose,
-        CounteringR.instead = instead
-      }
+      <$> Fields.required "whose" ControllerRelation.codec CounteringR.whose
+      <*> Fields.required "instead" (Common.seq effectCodec) CounteringR.instead

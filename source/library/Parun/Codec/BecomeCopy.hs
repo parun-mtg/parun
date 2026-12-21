@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BecomeCopy where
@@ -19,17 +18,11 @@ import qualified Parun.Types.BecomeCopy as BecomeCopy
 -- printings, @newTargets@ for the same reason, and @duration@ is optional for the same reason -- most copy effects
 -- state none.
 codec :: (Typeable.Typeable card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (BecomeCopy.BecomeCopy card ability)
-codec cardCodec abilityCodec = Fields.object $ do
-  original <- Fields.required "original" (CopyOriginal.codec cardCodec) BecomeCopy.original
-  subject <- Fields.required "subject" ObjectRef.codec BecomeCopy.subject
-  duration <- Fields.defaulted "duration" Nothing (Common.maybe Duration.codec) BecomeCopy.duration
-  exceptions <- Fields.defaulted "exceptions" [] (Common.list (CopyException.codec abilityCodec)) BecomeCopy.exceptions
-  newTargets <- Fields.defaulted "newTargets" False Common.boolean BecomeCopy.newTargets
-  pure
+codec cardCodec abilityCodec =
+  Fields.object $
     BecomeCopy.MkBecomeCopy
-      { BecomeCopy.original = original,
-        BecomeCopy.subject = subject,
-        BecomeCopy.duration = duration,
-        BecomeCopy.exceptions = exceptions,
-        BecomeCopy.newTargets = newTargets
-      }
+      <$> Fields.required "original" (CopyOriginal.codec cardCodec) BecomeCopy.original
+      <*> Fields.required "subject" ObjectRef.codec BecomeCopy.subject
+      <*> Fields.defaulted "duration" Nothing (Common.maybe Duration.codec) BecomeCopy.duration
+      <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec abilityCodec)) BecomeCopy.exceptions
+      <*> Fields.defaulted "newTargets" False Common.boolean BecomeCopy.newTargets

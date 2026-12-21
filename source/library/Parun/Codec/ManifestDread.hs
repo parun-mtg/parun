@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ManifestDread where
@@ -14,13 +13,9 @@ import qualified Parun.Types.ManifestDread as ManifestDread
 -- | A bare object keyed by the record's field names, the slot ELIDED when
 -- absent as Blight's is.
 codec :: Codec.Codec ManifestDread.ManifestDread
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec ManifestDread.player
-  quantity <- Fields.required "quantity" Quantity.codec ManifestDread.quantity
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) ManifestDread.slot
-  pure
+codec =
+  Fields.object $
     ManifestDread.MkManifestDread
-      { ManifestDread.player = player,
-        ManifestDread.quantity = quantity,
-        ManifestDread.slot = slot
-      }
+      <$> Fields.required "player" PlayerRef.codec ManifestDread.player
+      <*> Fields.required "quantity" Quantity.codec ManifestDread.quantity
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) ManifestDread.slot

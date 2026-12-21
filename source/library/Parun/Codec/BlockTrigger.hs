@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BlockTrigger where
@@ -26,22 +25,15 @@ import qualified Parun.Types.PairwiseFrame as PairwiseFrameType
 -- Unprinted: a Counterpart frame beside a count other than EachCreature, which
 -- the matcher does not read (counterpartPairs).
 codec :: Codec.Codec BlockTrigger.BlockTrigger
-codec = Fields.objectWith counterpartPairs $ do
-  role <- Fields.required "role" BlockRole.codec BlockTrigger.role
-  creature <- Fields.defaulted "creature" FilterType.IsSource (Filter.codec Keyword.codec) BlockTrigger.creature
-  count <- Fields.defaulted "count" BlockCountType.Once BlockCount.codec BlockTrigger.count
-  frame <- Fields.defaulted "frame" PairwiseFrameType.Source PairwiseFrame.codec BlockTrigger.frame
-  batching <- Fields.defaulted "batching" BatchingType.EachOccurrence Batching.codec BlockTrigger.batching
-  while_ <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) BlockTrigger.while
-  pure
+codec =
+  Fields.objectWith counterpartPairs $
     BlockTrigger.MkBlockTrigger
-      { BlockTrigger.role = role,
-        BlockTrigger.creature = creature,
-        BlockTrigger.count = count,
-        BlockTrigger.frame = frame,
-        BlockTrigger.batching = batching,
-        BlockTrigger.while = while_
-      }
+      <$> Fields.required "role" BlockRole.codec BlockTrigger.role
+      <*> Fields.defaulted "creature" FilterType.IsSource (Filter.codec Keyword.codec) BlockTrigger.creature
+      <*> Fields.defaulted "count" BlockCountType.Once BlockCount.codec BlockTrigger.count
+      <*> Fields.defaulted "frame" PairwiseFrameType.Source PairwiseFrame.codec BlockTrigger.frame
+      <*> Fields.defaulted "batching" BatchingType.EachOccurrence Batching.codec BlockTrigger.batching
+      <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) BlockTrigger.while
 
 -- The Unprinted fence above: a Counterpart frame only on CR 509.3b / 509.3d's
 -- pairwise count.

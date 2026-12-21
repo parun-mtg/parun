@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Seat where
@@ -29,56 +28,32 @@ import qualified Parun.Types.Seat as Seat
 -- | Life defaults to CR 119.1's twenty, the mana pool to empty, speed to none
 -- (CR 702.179b), the event team to none, and the graveyard order to Indifferent.
 codec :: Codec.Codec Seat.Seat
-codec = Fields.object $ do
-  name <- Fields.required "name" Label.codec Seat.name
-  life <- Fields.defaulted "life" 20 Common.integer Seat.life
-  counters <- Fields.defaulted "counters" Map.empty (Common.multiset PlayerCounterKind.codec) Seat.counters
-  team <- Fields.defaulted "team" Nothing (Common.maybe TeamId.codec) Seat.team
-  range <- Fields.defaulted "range" Nothing (Common.maybe Common.natural) Seat.range
-  emperor <- Fields.defaulted "emperor" False Common.boolean Seat.emperor
-  speed <- Fields.defaulted "speed" Nothing (Common.maybe Common.natural) Seat.speed
-  eventTeam <- Fields.defaulted "eventTeam" Nothing (Common.maybe EventTeam.codec) Seat.eventTeam
-  graveyardOrder <- Fields.defaulted "graveyardOrder" GraveyardOrder.Type.Indifferent GraveyardOrder.codec Seat.graveyardOrder
-  manaPool <- Fields.defaulted "manaPool" [] symbols Seat.manaPool
-  battlefield <- Fields.defaulted "battlefield" Seq.empty (Common.seq Placement.codec) Seat.battlefield
-  hand <- Fields.defaulted "hand" Seq.empty (Common.seq Placement.codec) Seat.hand
-  graveyard <- Fields.defaulted "graveyard" Seq.empty (Common.seq Placement.codec) Seat.graveyard
-  library <- Fields.defaulted "library" Seq.empty (Common.seq Placement.codec) Seat.library
-  exile <- Fields.defaulted "exile" Seq.empty (Common.seq Placement.codec) Seat.exile
-  command <- Fields.defaulted "command" Seq.empty (Common.seq Placement.codec) Seat.command
-  ante <- Fields.defaulted "ante" Seq.empty (Common.seq Placement.codec) Seat.ante
-  sideDecks <- Fields.defaulted "sideDecks" Map.empty (Common.keyedList (Common.keyValue SideDeck.codec (Common.seq Placement.codec))) Seat.sideDecks
-  startingDeck <- Fields.defaulted "startingDeck" Map.empty (Common.multiset CardName.codec) Seat.startingDeck
-  outsideTheGame <- Fields.defaulted "outsideTheGame" Map.empty (Common.multiset CardName.codec) Seat.outsideTheGame
-  dungeons <- Fields.defaulted "dungeons" Set.empty (Common.set CardName.codec) Seat.dungeons
-  stickerSheets <- Fields.defaulted "stickerSheets" Seq.empty (Common.seq Common.text) Seat.stickerSheets
-  draftNotes <- Fields.defaulted "draftNotes" Map.empty (Common.keyedList (Common.keyValue CardName.codec (Common.seq DraftNote.codec))) Seat.draftNotes
-  pure
+codec =
+  Fields.object $
     Seat.MkSeat
-      { Seat.name = name,
-        Seat.life = life,
-        Seat.counters = counters,
-        Seat.team = team,
-        Seat.range = range,
-        Seat.emperor = emperor,
-        Seat.speed = speed,
-        Seat.eventTeam = eventTeam,
-        Seat.graveyardOrder = graveyardOrder,
-        Seat.manaPool = manaPool,
-        Seat.battlefield = battlefield,
-        Seat.hand = hand,
-        Seat.graveyard = graveyard,
-        Seat.library = library,
-        Seat.exile = exile,
-        Seat.command = command,
-        Seat.ante = ante,
-        Seat.sideDecks = sideDecks,
-        Seat.startingDeck = startingDeck,
-        Seat.outsideTheGame = outsideTheGame,
-        Seat.dungeons = dungeons,
-        Seat.stickerSheets = stickerSheets,
-        Seat.draftNotes = draftNotes
-      }
+      <$> Fields.required "name" Label.codec Seat.name
+      <*> Fields.defaulted "life" 20 Common.integer Seat.life
+      <*> Fields.defaulted "counters" Map.empty (Common.multiset PlayerCounterKind.codec) Seat.counters
+      <*> Fields.defaulted "team" Nothing (Common.maybe TeamId.codec) Seat.team
+      <*> Fields.defaulted "range" Nothing (Common.maybe Common.natural) Seat.range
+      <*> Fields.defaulted "emperor" False Common.boolean Seat.emperor
+      <*> Fields.defaulted "speed" Nothing (Common.maybe Common.natural) Seat.speed
+      <*> Fields.defaulted "eventTeam" Nothing (Common.maybe EventTeam.codec) Seat.eventTeam
+      <*> Fields.defaulted "graveyardOrder" GraveyardOrder.Type.Indifferent GraveyardOrder.codec Seat.graveyardOrder
+      <*> Fields.defaulted "manaPool" [] symbols Seat.manaPool
+      <*> Fields.defaulted "battlefield" Seq.empty (Common.seq Placement.codec) Seat.battlefield
+      <*> Fields.defaulted "hand" Seq.empty (Common.seq Placement.codec) Seat.hand
+      <*> Fields.defaulted "graveyard" Seq.empty (Common.seq Placement.codec) Seat.graveyard
+      <*> Fields.defaulted "library" Seq.empty (Common.seq Placement.codec) Seat.library
+      <*> Fields.defaulted "exile" Seq.empty (Common.seq Placement.codec) Seat.exile
+      <*> Fields.defaulted "command" Seq.empty (Common.seq Placement.codec) Seat.command
+      <*> Fields.defaulted "ante" Seq.empty (Common.seq Placement.codec) Seat.ante
+      <*> Fields.defaulted "sideDecks" Map.empty (Common.keyedList (Common.keyValue SideDeck.codec (Common.seq Placement.codec))) Seat.sideDecks
+      <*> Fields.defaulted "startingDeck" Map.empty (Common.multiset CardName.codec) Seat.startingDeck
+      <*> Fields.defaulted "outsideTheGame" Map.empty (Common.multiset CardName.codec) Seat.outsideTheGame
+      <*> Fields.defaulted "dungeons" Set.empty (Common.set CardName.codec) Seat.dungeons
+      <*> Fields.defaulted "stickerSheets" Seq.empty (Common.seq Common.text) Seat.stickerSheets
+      <*> Fields.defaulted "draftNotes" Map.empty (Common.keyedList (Common.keyValue CardName.codec (Common.seq DraftNote.codec))) Seat.draftNotes
 
 -- | A pool as one letter per unit, CR 105.1's W, U, B, R and G and CR 106.1b's
 -- C: @"RRC"@.

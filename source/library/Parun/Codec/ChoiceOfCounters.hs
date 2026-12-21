@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChoiceOfCounters where
@@ -21,11 +20,7 @@ codec =
          in if n >= 1 && toInteger n < toInteger size
               then Right choice
               else Left (Text.pack ("a choice of counters takes 1 to " <> show (size - 1) <> " of its " <> show size <> " kinds, not " <> show n))
-   in Fields.objectWith check $ do
-        from <- Fields.required "from" WithCounters.codec ChoiceOfCounters.from
-        count <- Fields.required "count" Common.natural ChoiceOfCounters.count
-        pure
-          ChoiceOfCounters.MkChoiceOfCounters
-            { ChoiceOfCounters.from = from,
-              ChoiceOfCounters.count = count
-            }
+   in Fields.objectWith check $
+        ChoiceOfCounters.MkChoiceOfCounters
+          <$> Fields.required "from" WithCounters.codec ChoiceOfCounters.from
+          <*> Fields.required "count" Common.natural ChoiceOfCounters.count

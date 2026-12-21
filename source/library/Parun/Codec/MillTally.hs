@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.MillTally where
@@ -14,11 +13,8 @@ import qualified Parun.Types.MillTally as MillTally
 -- single-constructor record in this codec writes. Parun.Codec.Mill is the only
 -- caller, and it is what says the value is a mill's tally.
 codec :: Codec.Codec MillTally.MillTally
-codec = Fields.object $ do
-  slot <- Fields.required "slot" SlotName.codec MillTally.slot
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) MillTally.filter
-  pure
+codec =
+  Fields.object $
     MillTally.MkMillTally
-      { MillTally.slot = slot,
-        MillTally.filter = filter_
-      }
+      <$> Fields.required "slot" SlotName.codec MillTally.slot
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) MillTally.filter

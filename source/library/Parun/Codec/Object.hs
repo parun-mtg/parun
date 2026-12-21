@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Object where
@@ -64,20 +63,22 @@ import qualified Parun.Types.Zone as Zone.Type
 -- 'Common.keyedList', because the key is structured, so it cannot be an object
 -- key.
 designationValue :: Codec.Codec (Designation.Type.Designation, Natural.Natural)
-designationValue = Fields.object $ do
-  designation <- Fields.required "designation" Designation.codec fst
-  value <- Fields.required "value" Common.natural snd
-  pure (designation, value)
+designationValue =
+  Fields.object $
+    (,)
+      <$> Fields.required "designation" Designation.codec fst
+      <*> Fields.required "value" Common.natural snd
 
 -- | One counter kind and CR 613.7c's timestamp for it. A pair per kind through
 -- 'Common.keyedList' rather than 'Common.multiset', which pairs a key with a
 -- COUNT: the value here is a timestamp, so the shape Parun.Codec.EntryRiders
 -- writes is the one that fits.
 counterTimestamp :: Codec.Codec (CounterKind.Type.CounterKind Keyword.Type.Keyword, Timestamp.Type.Timestamp)
-counterTimestamp = Fields.object $ do
-  kind <- Fields.required "kind" (CounterKind.codec Keyword.codec) fst
-  timestamp <- Fields.required "timestamp" Timestamp.codec snd
-  pure (kind, timestamp)
+counterTimestamp =
+  Fields.object $
+    (,)
+      <$> Fields.required "kind" (CounterKind.codec Keyword.codec) fst
+      <*> Fields.required "timestamp" Timestamp.codec snd
 
 -- | Object.new, whose four arguments are 'Fields.required' keys and so are never
 -- read off it: the one place every defaulted key's default comes from.
@@ -101,175 +102,91 @@ defaults = Object.new (PlayerId.Type.MkPlayerId 0) (Source.Type.OfCard (Printing
 -- through Parun.Codec.Binding's own 'Binding.codecMap', which is the slot-name
 -- keyed object.
 codec :: Codec.Codec Object.Object
-codec = Fields.object $ do
-  owner <- Fields.required "owner" PlayerId.codec Object.owner
-  identity <- Fields.defaulted "identity" (Object.identity defaults) (Common.maybe CardIdentity.codec) Object.identity
-  enteredUnder <- Fields.defaulted "enteredUnder" (Object.enteredUnder defaults) (Common.maybe PlayerId.codec) Object.enteredUnder
-  source <- Fields.required "source" Source.codec Object.source
-  zone <- Fields.required "zone" Zone.codec Object.zone
-  tapped <- Fields.defaulted "tapped" (Object.tapped defaults) TapState.codec Object.tapped
-  facing <- Fields.defaulted "facing" (Object.facing defaults) Facing.codec Object.facing
-  flipped <- Fields.defaulted "flipped" (Object.flipped defaults) Common.boolean Object.flipped
-  exiledFaceDown <- Fields.defaulted "exiledFaceDown" (Object.exiledFaceDown defaults) Common.boolean Object.exiledFaceDown
-  damage <- Fields.defaulted "damage" (Object.damage defaults) Common.natural Object.damage
-  damageBySource <- Fields.defaulted "damageBySource" (Object.damageBySource defaults) (Common.naturalMap ObjectId.codec Common.natural) Object.damageBySource
-  sickness <- Fields.required "sickness" Sickness.codec Object.sickness
-  controlClock <- Fields.defaulted "controlClock" (Object.controlClock defaults) (Common.keyedList ControlClock.entry) Object.controlClock
-  bindings <- Fields.defaulted "bindings" (Object.bindings defaults) Binding.codecMap Object.bindings
-  counters <- Fields.defaulted "counters" (Object.counters defaults) (Common.multiset (CounterKind.codec Keyword.codec)) Object.counters
-  counterTimestamps <- Fields.defaulted "counterTimestamps" (Object.counterTimestamps defaults) (Common.keyedList counterTimestamp) Object.counterTimestamps
-  attachedTo <- Fields.defaulted "attachedTo" (Object.attachedTo defaults) (Common.maybe Recipient.codec) Object.attachedTo
-  chosenColors <- Fields.defaulted "chosenColors" (Object.chosenColors defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.set Color.codec))) Object.chosenColors
-  chosenColorless <- Fields.defaulted "chosenColorless" (Object.chosenColorless defaults) (Common.keySet Acquisition.codec) Object.chosenColorless
-  chosenSubtype <- Fields.defaulted "chosenSubtype" (Object.chosenSubtype defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty Subtype.codec))) Object.chosenSubtype
-  chosenCardType <- Fields.defaulted "chosenCardType" (Object.chosenCardType defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty CardType.codec))) Object.chosenCardType
-  chosenNumber <- Fields.defaulted "chosenNumber" (Object.chosenNumber defaults) (Common.keyedList (Common.keyValue Acquisition.codec Common.natural)) Object.chosenNumber
-  chosenNumberBy <- Fields.defaulted "chosenNumberBy" (Object.chosenNumberBy defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec Common.natural))) Object.chosenNumberBy
-  chosenObjects <- Fields.defaulted "chosenObjects" (Object.chosenObjects defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.set ObjectId.codec))) Object.chosenObjects
-  chosenNames <- Fields.defaulted "chosenNames" (Object.chosenNames defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec (Common.set CardName.codec)))) Object.chosenNames
-  chosenPlayers <- Fields.defaulted "chosenPlayers" (Object.chosenPlayers defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.keyedList (Common.keyValue PlayerChoice.codec PlayerId.codec)))) Object.chosenPlayers
-  timestamp <- Fields.required "timestamp" Timestamp.codec Object.timestamp
-  face <- Fields.defaulted "face" (Object.face defaults) (Common.maybe CardName.codec) Object.face
-  turnedOverAt <- Fields.defaulted "turnedOverAt" (Object.turnedOverAt defaults) (Common.maybe Timestamp.codec) Object.turnedOverAt
-  worldSince <- Fields.defaulted "worldSince" (Object.worldSince defaults) (Common.maybe Timestamp.codec) Object.worldSince
-  playPermissions <- Fields.defaulted "playPermissions" (Object.playPermissions defaults) (Common.list ExilePlayPermission.codec) Object.playPermissions
-  plotted <- Fields.defaulted "plotted" (Object.plotted defaults) (Common.maybe Common.natural) Object.plotted
-  foretold <- Fields.defaulted "foretold" (Object.foretold defaults) (Common.maybe Common.natural) Object.foretold
-  foretellCostReduction <- Fields.defaulted "foretellCostReduction" (Object.foretellCostReduction defaults) (Common.maybe ManaCost.codec) Object.foretellCostReduction
-  warped <- Fields.defaulted "warped" (Object.warped defaults) (Common.maybe Common.natural) Object.warped
-  preparedCopyOf <- Fields.defaulted "preparedCopyOf" (Object.preparedCopyOf defaults) (Common.maybe ObjectId.codec) Object.preparedCopyOf
-  creator <- Fields.defaulted "creator" (Object.creator defaults) (Common.maybe ObjectId.codec) Object.creator
-  ringBearerFor <- Fields.defaulted "ringBearerFor" (Object.ringBearerFor defaults) (Common.maybe PlayerId.codec) Object.ringBearerFor
-  planarMarker <- Fields.defaulted "planarMarker" (Object.planarMarker defaults) (Common.maybe Common.natural) Object.planarMarker
-  paired <- Fields.defaulted "paired" (Object.paired defaults) (Common.maybe Pairing.codec) Object.paired
-  duplicate <- Fields.defaulted "duplicate" (Object.duplicate defaults) (Common.maybe ProjectedCharacteristics.codec) Object.duplicate
-  stickers <- Fields.defaulted "stickers" (Object.stickers defaults) (Common.seq StickerPlacement.codec) Object.stickers
-  protector <- Fields.defaulted "protector" (Object.protector defaults) (Common.maybe PlayerId.codec) Object.protector
-  ventureRoom <- Fields.defaulted "ventureRoom" (Object.ventureRoom defaults) (Common.maybe RoomIndex.codec) Object.ventureRoom
-  classLevel <- Fields.defaulted "classLevel" (Object.classLevel defaults) (Common.maybe ClassLevel.codec) Object.classLevel
-  unlockedHalves <- Fields.defaulted "unlockedHalves" (Object.unlockedHalves defaults) (Common.set RoomHalf.codec) Object.unlockedHalves
-  designations <- Fields.defaulted "designations" (Object.designations defaults) (Common.set Designation.codec) Object.designations
-  designationValues <- Fields.defaulted "designationValues" (Object.designationValues defaults) (Common.keyedList designationValue) Object.designationValues
-  storedResults <- Fields.defaulted "storedResults" (Object.storedResults defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.multiset StoredResult.codec))) Object.storedResults
-  die <- Fields.defaulted "die" (Object.die defaults) (Common.maybe (ShownDie.codec Common.natural)) Object.die
-  acquisition <- Fields.defaulted "acquisition" (Object.acquisition defaults) Acquisition.codec Object.acquisition
-  paidCosts <- Fields.defaulted "paidCosts" (Object.paidCosts defaults) (Common.keyedList (Common.keyValue Keyword.codec (Common.keyedList (Common.keyValue KeywordInstance.codec Common.natural)))) Object.paidCosts
-  tributePaid <- Fields.defaulted "tributePaid" (Object.tributePaid defaults) Common.boolean Object.tributePaid
-  attachedInDefiance <- Fields.defaulted "attachedInDefiance" (Object.attachedInDefiance defaults) Common.boolean Object.attachedInDefiance
-  bestowed <- Fields.defaulted "bestowed" (Object.bestowed defaults) Common.boolean Object.bestowed
-  mutating <- Fields.defaulted "mutating" (Object.mutating defaults) Common.boolean Object.mutating
-  prototyped <- Fields.defaulted "prototyped" (Object.prototyped defaults) Common.boolean Object.prototyped
-  castPrepared <- Fields.defaulted "castPrepared" (Object.castPrepared defaults) Common.boolean Object.castPrepared
-  boughtBack <- Fields.defaulted "boughtBack" (Object.boughtBack defaults) Common.boolean Object.boughtBack
-  unannounced <- Fields.defaulted "unannounced" (Object.unannounced defaults) Common.boolean Object.unannounced
-  spliced <- Fields.defaulted "spliced" (Object.spliced defaults) (Common.seq PrintingId.codec) Object.spliced
-  phyrexianLifePaid <- Fields.defaulted "phyrexianLifePaid" (Object.phyrexianLifePaid defaults) Common.natural Object.phyrexianLifePaid
-  manaSpent <- Fields.defaulted "manaSpent" (Object.manaSpent defaults) Mana.codec Object.manaSpent
-  announcedX <- Fields.defaulted "announcedX" (Object.announcedX defaults) (Common.maybe Common.natural) Object.announcedX
-  manaSpentOnX <- Fields.defaulted "manaSpentOnX" (Object.manaSpentOnX defaults) (Common.maybe Mana.codec) Object.manaSpentOnX
-  castFrom <- Fields.defaulted "castFrom" (Object.castFrom defaults) (Common.maybe CastOrigin.codec) Object.castFrom
-  castBy <- Fields.defaulted "castBy" (Object.castBy defaults) (Common.maybe PlayerId.codec) Object.castBy
-  landPlayedBy <- Fields.defaulted "landPlayedBy" (Object.landPlayedBy defaults) (Common.maybe PlayerId.codec) Object.landPlayedBy
-  castUsing <- Fields.defaulted "castUsing" (Object.castUsing defaults) (Common.maybe Keyword.codec) Object.castUsing
-  enteredUsing <- Fields.defaulted "enteredUsing" (Object.enteredUsing defaults) (Common.maybe Keyword.codec) Object.enteredUsing
-  castGrants <- Fields.defaulted "castGrants" (Object.castGrants defaults) (Common.list Keyword.codec) Object.castGrants
-  castCostChanges <- Fields.defaulted "castCostChanges" (Object.castCostChanges defaults) (Common.list CostReduction.codec) Object.castCostChanges
-  exileLookers <- Fields.defaulted "exileLookers" (Object.exileLookers defaults) (Common.set ExileLooker.codec) Object.exileLookers
-  exiledBy <- Fields.defaulted "exiledBy" (Object.exiledBy defaults) (Common.maybe PlayerId.codec) Object.exiledBy
-  revealed <- Fields.defaulted "revealed" (Object.revealed defaults) (Common.set RevealWindow.codec) Object.revealed
-  exposed <- Fields.defaulted "exposed" (Object.exposed defaults) Common.boolean Object.exposed
-  detainedUntil <- Fields.defaulted "detainedUntil" (Object.detainedUntil defaults) (Common.set PlayerId.codec) Object.detainedUntil
-  goadedBy <- Fields.defaulted "goadedBy" (Object.goadedBy defaults) (Common.set PlayerId.codec) Object.goadedBy
-  doesNotUntapFor <- Fields.defaulted "doesNotUntapFor" (Object.doesNotUntapFor defaults) Common.natural Object.doesNotUntapFor
-  exertedBy <- Fields.defaulted "exertedBy" (Object.exertedBy defaults) (Common.set PlayerId.codec) Object.exertedBy
-  returnsDuringUntap <- Fields.defaulted "returnsDuringUntap" (Object.returnsDuringUntap defaults) (Common.set PlayerId.codec) Object.returnsDuringUntap
-  -- Common.repeats rather than multiset: a spend count never falls to zero,
-  -- and one entry per spend is the array this field was before it counted.
-  activatedOnce <- Fields.defaulted "activatedOnce" (Object.activatedOnce defaults) (Common.repeats (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec))) Object.activatedOnce
-  chosenModes <- Fields.defaulted "chosenModes" (Object.chosenModes defaults) (Common.keyedList (Common.keyValue StackedAbility.codec (Common.naturalMap ModeIndex.codec Common.natural))) Object.chosenModes
-  pure
+codec =
+  Fields.object $
     Object.MkObject
-      { Object.owner = owner,
-        Object.identity = identity,
-        Object.enteredUnder = enteredUnder,
-        Object.source = source,
-        Object.zone = zone,
-        Object.tapped = tapped,
-        Object.facing = facing,
-        Object.flipped = flipped,
-        Object.exiledFaceDown = exiledFaceDown,
-        Object.damage = damage,
-        Object.damageBySource = damageBySource,
-        Object.sickness = sickness,
-        Object.controlClock = controlClock,
-        Object.bindings = bindings,
-        Object.counters = counters,
-        Object.counterTimestamps = counterTimestamps,
-        Object.attachedTo = attachedTo,
-        Object.chosenColors = chosenColors,
-        Object.chosenColorless = chosenColorless,
-        Object.chosenSubtype = chosenSubtype,
-        Object.chosenCardType = chosenCardType,
-        Object.chosenNumber = chosenNumber,
-        Object.chosenNumberBy = chosenNumberBy,
-        Object.chosenObjects = chosenObjects,
-        Object.chosenNames = chosenNames,
-        Object.chosenPlayers = chosenPlayers,
-        Object.timestamp = timestamp,
-        Object.face = face,
-        Object.turnedOverAt = turnedOverAt,
-        Object.worldSince = worldSince,
-        Object.playPermissions = playPermissions,
-        Object.plotted = plotted,
-        Object.foretold = foretold,
-        Object.foretellCostReduction = foretellCostReduction,
-        Object.warped = warped,
-        Object.preparedCopyOf = preparedCopyOf,
-        Object.creator = creator,
-        Object.ringBearerFor = ringBearerFor,
-        Object.planarMarker = planarMarker,
-        Object.duplicate = duplicate,
-        Object.stickers = stickers,
-        Object.paired = paired,
-        Object.protector = protector,
-        Object.ventureRoom = ventureRoom,
-        Object.classLevel = classLevel,
-        Object.unlockedHalves = unlockedHalves,
-        Object.designations = designations,
-        Object.designationValues = designationValues,
-        Object.storedResults = storedResults,
-        Object.die = die,
-        Object.acquisition = acquisition,
-        Object.paidCosts = paidCosts,
-        Object.tributePaid = tributePaid,
-        Object.attachedInDefiance = attachedInDefiance,
-        Object.bestowed = bestowed,
-        Object.mutating = mutating,
-        Object.prototyped = prototyped,
-        Object.castPrepared = castPrepared,
-        Object.boughtBack = boughtBack,
-        Object.unannounced = unannounced,
-        Object.spliced = spliced,
-        Object.phyrexianLifePaid = phyrexianLifePaid,
-        Object.manaSpent = manaSpent,
-        Object.announcedX = announcedX,
-        Object.manaSpentOnX = manaSpentOnX,
-        Object.castFrom = castFrom,
-        Object.castBy = castBy,
-        Object.landPlayedBy = landPlayedBy,
-        Object.castUsing = castUsing,
-        Object.enteredUsing = enteredUsing,
-        Object.castGrants = castGrants,
-        Object.castCostChanges = castCostChanges,
-        Object.exileLookers = exileLookers,
-        Object.exiledBy = exiledBy,
-        Object.revealed = revealed,
-        Object.exposed = exposed,
-        Object.detainedUntil = detainedUntil,
-        Object.goadedBy = goadedBy,
-        Object.doesNotUntapFor = doesNotUntapFor,
-        Object.exertedBy = exertedBy,
-        Object.returnsDuringUntap = returnsDuringUntap,
-        Object.activatedOnce = activatedOnce,
-        Object.chosenModes = chosenModes
-      }
+      <$> Fields.required "owner" PlayerId.codec Object.owner
+      <*> Fields.defaulted "identity" (Object.identity defaults) (Common.maybe CardIdentity.codec) Object.identity
+      <*> Fields.defaulted "enteredUnder" (Object.enteredUnder defaults) (Common.maybe PlayerId.codec) Object.enteredUnder
+      <*> Fields.required "source" Source.codec Object.source
+      <*> Fields.required "zone" Zone.codec Object.zone
+      <*> Fields.defaulted "tapped" (Object.tapped defaults) TapState.codec Object.tapped
+      <*> Fields.defaulted "facing" (Object.facing defaults) Facing.codec Object.facing
+      <*> Fields.defaulted "flipped" (Object.flipped defaults) Common.boolean Object.flipped
+      <*> Fields.defaulted "exiledFaceDown" (Object.exiledFaceDown defaults) Common.boolean Object.exiledFaceDown
+      <*> Fields.defaulted "exileLookers" (Object.exileLookers defaults) (Common.set ExileLooker.codec) Object.exileLookers
+      <*> Fields.defaulted "exiledBy" (Object.exiledBy defaults) (Common.maybe PlayerId.codec) Object.exiledBy
+      <*> Fields.defaulted "revealed" (Object.revealed defaults) (Common.set RevealWindow.codec) Object.revealed
+      <*> Fields.defaulted "exposed" (Object.exposed defaults) Common.boolean Object.exposed
+      <*> Fields.defaulted "damage" (Object.damage defaults) Common.natural Object.damage
+      <*> Fields.defaulted "damageBySource" (Object.damageBySource defaults) (Common.naturalMap ObjectId.codec Common.natural) Object.damageBySource
+      <*> Fields.required "sickness" Sickness.codec Object.sickness
+      <*> Fields.defaulted "controlClock" (Object.controlClock defaults) (Common.keyedList ControlClock.entry) Object.controlClock
+      <*> Fields.defaulted "bindings" (Object.bindings defaults) Binding.codecMap Object.bindings
+      <*> Fields.defaulted "counters" (Object.counters defaults) (Common.multiset (CounterKind.codec Keyword.codec)) Object.counters
+      <*> Fields.defaulted "counterTimestamps" (Object.counterTimestamps defaults) (Common.keyedList counterTimestamp) Object.counterTimestamps
+      <*> Fields.defaulted "attachedTo" (Object.attachedTo defaults) (Common.maybe Recipient.codec) Object.attachedTo
+      <*> Fields.defaulted "chosenColors" (Object.chosenColors defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.set Color.codec))) Object.chosenColors
+      <*> Fields.defaulted "chosenColorless" (Object.chosenColorless defaults) (Common.keySet Acquisition.codec) Object.chosenColorless
+      <*> Fields.defaulted "chosenSubtype" (Object.chosenSubtype defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty Subtype.codec))) Object.chosenSubtype
+      <*> Fields.defaulted "chosenCardType" (Object.chosenCardType defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty CardType.codec))) Object.chosenCardType
+      <*> Fields.defaulted "chosenNames" (Object.chosenNames defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec (Common.set CardName.codec)))) Object.chosenNames
+      <*> Fields.defaulted "chosenPlayers" (Object.chosenPlayers defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.keyedList (Common.keyValue PlayerChoice.codec PlayerId.codec)))) Object.chosenPlayers
+      <*> Fields.defaulted "chosenNumber" (Object.chosenNumber defaults) (Common.keyedList (Common.keyValue Acquisition.codec Common.natural)) Object.chosenNumber
+      <*> Fields.defaulted "chosenNumberBy" (Object.chosenNumberBy defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec Common.natural))) Object.chosenNumberBy
+      <*> Fields.defaulted "chosenObjects" (Object.chosenObjects defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.set ObjectId.codec))) Object.chosenObjects
+      <*> Fields.required "timestamp" Timestamp.codec Object.timestamp
+      <*> Fields.defaulted "face" (Object.face defaults) (Common.maybe CardName.codec) Object.face
+      <*> Fields.defaulted "turnedOverAt" (Object.turnedOverAt defaults) (Common.maybe Timestamp.codec) Object.turnedOverAt
+      <*> Fields.defaulted "worldSince" (Object.worldSince defaults) (Common.maybe Timestamp.codec) Object.worldSince
+      <*> Fields.defaulted "playPermissions" (Object.playPermissions defaults) (Common.list ExilePlayPermission.codec) Object.playPermissions
+      <*> Fields.defaulted "plotted" (Object.plotted defaults) (Common.maybe Common.natural) Object.plotted
+      <*> Fields.defaulted "foretold" (Object.foretold defaults) (Common.maybe Common.natural) Object.foretold
+      <*> Fields.defaulted "foretellCostReduction" (Object.foretellCostReduction defaults) (Common.maybe ManaCost.codec) Object.foretellCostReduction
+      <*> Fields.defaulted "warped" (Object.warped defaults) (Common.maybe Common.natural) Object.warped
+      <*> Fields.defaulted "preparedCopyOf" (Object.preparedCopyOf defaults) (Common.maybe ObjectId.codec) Object.preparedCopyOf
+      <*> Fields.defaulted "creator" (Object.creator defaults) (Common.maybe ObjectId.codec) Object.creator
+      <*> Fields.defaulted "ringBearerFor" (Object.ringBearerFor defaults) (Common.maybe PlayerId.codec) Object.ringBearerFor
+      <*> Fields.defaulted "planarMarker" (Object.planarMarker defaults) (Common.maybe Common.natural) Object.planarMarker
+      <*> Fields.defaulted "protector" (Object.protector defaults) (Common.maybe PlayerId.codec) Object.protector
+      <*> Fields.defaulted "ventureRoom" (Object.ventureRoom defaults) (Common.maybe RoomIndex.codec) Object.ventureRoom
+      <*> Fields.defaulted "classLevel" (Object.classLevel defaults) (Common.maybe ClassLevel.codec) Object.classLevel
+      <*> Fields.defaulted "unlockedHalves" (Object.unlockedHalves defaults) (Common.set RoomHalf.codec) Object.unlockedHalves
+      <*> Fields.defaulted "designations" (Object.designations defaults) (Common.set Designation.codec) Object.designations
+      <*> Fields.defaulted "designationValues" (Object.designationValues defaults) (Common.keyedList designationValue) Object.designationValues
+      <*> Fields.defaulted "storedResults" (Object.storedResults defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.multiset StoredResult.codec))) Object.storedResults
+      <*> Fields.defaulted "die" (Object.die defaults) (Common.maybe (ShownDie.codec Common.natural)) Object.die
+      <*> Fields.defaulted "acquisition" (Object.acquisition defaults) Acquisition.codec Object.acquisition
+      <*> Fields.defaulted "paidCosts" (Object.paidCosts defaults) (Common.keyedList (Common.keyValue Keyword.codec (Common.keyedList (Common.keyValue KeywordInstance.codec Common.natural)))) Object.paidCosts
+      <*> Fields.defaulted "tributePaid" (Object.tributePaid defaults) Common.boolean Object.tributePaid
+      <*> Fields.defaulted "attachedInDefiance" (Object.attachedInDefiance defaults) Common.boolean Object.attachedInDefiance
+      <*> Fields.defaulted "bestowed" (Object.bestowed defaults) Common.boolean Object.bestowed
+      <*> Fields.defaulted "mutating" (Object.mutating defaults) Common.boolean Object.mutating
+      <*> Fields.defaulted "prototyped" (Object.prototyped defaults) Common.boolean Object.prototyped
+      <*> Fields.defaulted "castPrepared" (Object.castPrepared defaults) Common.boolean Object.castPrepared
+      <*> Fields.defaulted "boughtBack" (Object.boughtBack defaults) Common.boolean Object.boughtBack
+      <*> Fields.defaulted "unannounced" (Object.unannounced defaults) Common.boolean Object.unannounced
+      <*> Fields.defaulted "spliced" (Object.spliced defaults) (Common.seq PrintingId.codec) Object.spliced
+      <*> Fields.defaulted "phyrexianLifePaid" (Object.phyrexianLifePaid defaults) Common.natural Object.phyrexianLifePaid
+      <*> Fields.defaulted "manaSpent" (Object.manaSpent defaults) Mana.codec Object.manaSpent
+      <*> Fields.defaulted "announcedX" (Object.announcedX defaults) (Common.maybe Common.natural) Object.announcedX
+      <*> Fields.defaulted "manaSpentOnX" (Object.manaSpentOnX defaults) (Common.maybe Mana.codec) Object.manaSpentOnX
+      <*> Fields.defaulted "castFrom" (Object.castFrom defaults) (Common.maybe CastOrigin.codec) Object.castFrom
+      <*> Fields.defaulted "castBy" (Object.castBy defaults) (Common.maybe PlayerId.codec) Object.castBy
+      <*> Fields.defaulted "landPlayedBy" (Object.landPlayedBy defaults) (Common.maybe PlayerId.codec) Object.landPlayedBy
+      <*> Fields.defaulted "castUsing" (Object.castUsing defaults) (Common.maybe Keyword.codec) Object.castUsing
+      <*> Fields.defaulted "enteredUsing" (Object.enteredUsing defaults) (Common.maybe Keyword.codec) Object.enteredUsing
+      <*> Fields.defaulted "castGrants" (Object.castGrants defaults) (Common.list Keyword.codec) Object.castGrants
+      <*> Fields.defaulted "castCostChanges" (Object.castCostChanges defaults) (Common.list CostReduction.codec) Object.castCostChanges
+      <*> Fields.defaulted "detainedUntil" (Object.detainedUntil defaults) (Common.set PlayerId.codec) Object.detainedUntil
+      <*> Fields.defaulted "goadedBy" (Object.goadedBy defaults) (Common.set PlayerId.codec) Object.goadedBy
+      <*> Fields.defaulted "doesNotUntapFor" (Object.doesNotUntapFor defaults) Common.natural Object.doesNotUntapFor
+      <*> Fields.defaulted "exertedBy" (Object.exertedBy defaults) (Common.set PlayerId.codec) Object.exertedBy
+      <*> Fields.defaulted "returnsDuringUntap" (Object.returnsDuringUntap defaults) (Common.set PlayerId.codec) Object.returnsDuringUntap
+      -- Common.repeats rather than multiset: a spend count never falls to zero,
+      -- and one entry per spend is the array this field was before it counted.
+      <*> Fields.defaulted "activatedOnce" (Object.activatedOnce defaults) (Common.repeats (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec))) Object.activatedOnce
+      <*> Fields.defaulted "chosenModes" (Object.chosenModes defaults) (Common.keyedList (Common.keyValue StackedAbility.codec (Common.naturalMap ModeIndex.codec Common.natural))) Object.chosenModes
+      <*> Fields.defaulted "paired" (Object.paired defaults) (Common.maybe Pairing.codec) Object.paired
+      <*> Fields.defaulted "duplicate" (Object.duplicate defaults) (Common.maybe ProjectedCharacteristics.codec) Object.duplicate
+      <*> Fields.defaulted "stickers" (Object.stickers defaults) (Common.seq StickerPlacement.codec) Object.stickers

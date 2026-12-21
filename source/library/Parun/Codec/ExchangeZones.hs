@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ExchangeZones where
@@ -11,11 +10,8 @@ import qualified Parun.Types.ExchangeZones as ExchangeZones
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec ExchangeZones.ExchangeZones
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec ExchangeZones.player
-  zones <- Fields.required "zones" ZonePair.codec ExchangeZones.zones
-  pure
+codec =
+  Fields.object $
     ExchangeZones.MkExchangeZones
-      { ExchangeZones.player = player,
-        ExchangeZones.zones = zones
-      }
+      <$> Fields.required "player" PlayerRef.codec ExchangeZones.player
+      <*> Fields.required "zones" ZonePair.codec ExchangeZones.zones

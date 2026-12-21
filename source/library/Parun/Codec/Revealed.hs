@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Revealed where
@@ -15,15 +14,10 @@ import qualified Parun.Types.Revealed as Revealed
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
 -- never card data.
 codec :: Codec.Codec Revealed.Revealed
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec Revealed.player
-  card <- Fields.required "card" ObjectId.codec Revealed.card
-  cause <- Fields.required "cause" RevealCause.codec Revealed.cause
-  characteristics <- Fields.required "characteristics" ProjectedCharacteristics.codec Revealed.characteristics
-  pure
+codec =
+  Fields.object $
     Revealed.MkRevealed
-      { Revealed.player = player,
-        Revealed.card = card,
-        Revealed.cause = cause,
-        Revealed.characteristics = characteristics
-      }
+      <$> Fields.required "player" PlayerId.codec Revealed.player
+      <*> Fields.required "card" ObjectId.codec Revealed.card
+      <*> Fields.required "cause" RevealCause.codec Revealed.cause
+      <*> Fields.required "characteristics" ProjectedCharacteristics.codec Revealed.characteristics

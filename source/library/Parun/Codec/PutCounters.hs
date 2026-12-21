@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PutCounters where
@@ -18,21 +17,13 @@ import qualified Parun.Types.PutCounters as PutCounters
 -- limit, the slot and the putter elided when absent. The tag that picks it is written by Parun.Codec.Effect's PutCounters
 -- arm.
 codec :: Codec.Codec PutCounters.PutCounters
-codec = Fields.object $ do
-  kind <- Fields.required "kind" (CounterKind.codec Keyword.codec) PutCounters.kind
-  alternatives <- Fields.defaulted "alternatives" [] (Common.list (CounterKind.codec Keyword.codec)) PutCounters.alternatives
-  quantity <- Fields.required "quantity" Quantity.codec PutCounters.quantity
-  ref <- Fields.required "ref" ObjectRef.codec PutCounters.ref
-  totalAtMost <- Fields.defaulted "totalAtMost" Nothing (Common.maybe Common.natural) PutCounters.totalAtMost
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) PutCounters.slot
-  putter <- Fields.defaulted "putter" Nothing (Common.maybe PlayerRef.codec) PutCounters.putter
-  pure
+codec =
+  Fields.object $
     PutCounters.MkPutCounters
-      { PutCounters.kind = kind,
-        PutCounters.alternatives = alternatives,
-        PutCounters.quantity = quantity,
-        PutCounters.ref = ref,
-        PutCounters.totalAtMost = totalAtMost,
-        PutCounters.slot = slot,
-        PutCounters.putter = putter
-      }
+      <$> Fields.required "kind" (CounterKind.codec Keyword.codec) PutCounters.kind
+      <*> Fields.defaulted "alternatives" [] (Common.list (CounterKind.codec Keyword.codec)) PutCounters.alternatives
+      <*> Fields.required "quantity" Quantity.codec PutCounters.quantity
+      <*> Fields.required "ref" ObjectRef.codec PutCounters.ref
+      <*> Fields.defaulted "totalAtMost" Nothing (Common.maybe Common.natural) PutCounters.totalAtMost
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) PutCounters.slot
+      <*> Fields.defaulted "putter" Nothing (Common.maybe PlayerRef.codec) PutCounters.putter

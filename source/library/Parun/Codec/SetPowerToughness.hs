@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.SetPowerToughness where
@@ -12,11 +11,8 @@ import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 -- array this payload used to be (#1464). This is the one place the order of the
 -- two boxes is stated, and it is now stated as key names.
 codec :: Codec.Codec SetPowerToughness.SetPowerToughness
-codec = Fields.object $ do
-  power <- Fields.required "power" Common.integer SetPowerToughness.power
-  toughness <- Fields.required "toughness" Common.integer SetPowerToughness.toughness
-  pure
+codec =
+  Fields.object $
     SetPowerToughness.MkSetPowerToughness
-      { SetPowerToughness.power = power,
-        SetPowerToughness.toughness = toughness
-      }
+      <$> Fields.required "power" Common.integer SetPowerToughness.power
+      <*> Fields.required "toughness" Common.integer SetPowerToughness.toughness

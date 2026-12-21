@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayerCounters where
@@ -13,13 +12,9 @@ import qualified Parun.Types.PlayerCounters as PlayerCounters
 -- | A bare object keyed by the record's field names. The tag that picks it is
 -- written by Parun.Codec.Effect's GainPlayerCounters arm.
 codec :: Codec.Codec PlayerCounters.PlayerCounters
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec PlayerCounters.player
-  kind <- Fields.required "kind" PlayerCounterKind.codec PlayerCounters.kind
-  quantity <- Fields.required "quantity" Quantity.codec PlayerCounters.quantity
-  pure
+codec =
+  Fields.object $
     PlayerCounters.MkPlayerCounters
-      { PlayerCounters.player = player,
-        PlayerCounters.kind = kind,
-        PlayerCounters.quantity = quantity
-      }
+      <$> Fields.required "player" PlayerRef.codec PlayerCounters.player
+      <*> Fields.required "kind" PlayerCounterKind.codec PlayerCounters.kind
+      <*> Fields.required "quantity" Quantity.codec PlayerCounters.quantity

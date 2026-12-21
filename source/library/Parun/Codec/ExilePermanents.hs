@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ExilePermanents where
@@ -20,11 +19,12 @@ import qualified Parun.Types.Zone as Zone.Type
 -- Unprinted: a @zone@ other than Battlefield or Stack. It is refused, and
 -- Parun.Codec.ExilePermanentsSpec's "rejects a zone" proves the refusal.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (ExilePermanents.ExilePermanents keyword)
-codec keywordCodec = Fields.objectWith zoneIsPrinted $ do
-  count <- Fields.required "count" Common.natural ExilePermanents.count
-  whichPermanents <- Fields.required "whichPermanents" (Filter.codec keywordCodec) ExilePermanents.whichPermanents
-  zone <- Fields.defaulted "zone" Zone.Type.Battlefield Zone.codec ExilePermanents.zone
-  pure ExilePermanents.MkExilePermanents {ExilePermanents.count = count, ExilePermanents.whichPermanents = whichPermanents, ExilePermanents.zone = zone}
+codec keywordCodec =
+  Fields.objectWith zoneIsPrinted $
+    ExilePermanents.MkExilePermanents
+      <$> Fields.required "count" Common.natural ExilePermanents.count
+      <*> Fields.required "whichPermanents" (Filter.codec keywordCodec) ExilePermanents.whichPermanents
+      <*> Fields.defaulted "zone" Zone.Type.Battlefield Zone.codec ExilePermanents.zone
 
 zoneIsPrinted :: ExilePermanents.ExilePermanents keyword -> Either Text.Text (ExilePermanents.ExilePermanents keyword)
 zoneIsPrinted exile

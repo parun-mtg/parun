@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.EntryR where
@@ -21,11 +20,8 @@ codec ::
   Codec.Codec ability ->
   Codec.Codec effect ->
   Codec.Codec (EntryR.EntryR ability effect)
-codec abilityCodec effectCodec = Fields.object $ do
-  matching <- Fields.required "matching" (Filter.codec Keyword.codec) EntryR.matching
-  rewrite <- Fields.required "rewrite" (EntryRewrite.codec abilityCodec effectCodec) EntryR.rewrite
-  pure
+codec abilityCodec effectCodec =
+  Fields.object $
     EntryR.MkEntryR
-      { EntryR.matching = matching,
-        EntryR.rewrite = rewrite
-      }
+      <$> Fields.required "matching" (Filter.codec Keyword.codec) EntryR.matching
+      <*> Fields.required "rewrite" (EntryRewrite.codec abilityCodec effectCodec) EntryR.rewrite

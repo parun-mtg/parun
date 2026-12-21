@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChangeText where
@@ -17,15 +16,10 @@ import qualified Parun.Types.Duration as Duration.Type
 -- written by Parun.Codec.Effect's ChangeText arm. The duration defaults to CR
 -- 611.2a's Indefinite, which every card stating none has.
 codec :: Codec.Codec ChangeText.ChangeText
-codec = Fields.object $ do
-  families <- Fields.required "families" (Common.set WordFamily.codec) ChangeText.families
-  forbidden <- Fields.required "forbidden" (Common.set TextWord.codec) ChangeText.forbidden
-  slot <- Fields.required "slot" SlotName.codec ChangeText.slot
-  duration <- Fields.defaulted "duration" Duration.Type.Indefinite Duration.codec ChangeText.duration
-  pure
+codec =
+  Fields.object $
     ChangeText.MkChangeText
-      { ChangeText.families = families,
-        ChangeText.forbidden = forbidden,
-        ChangeText.slot = slot,
-        ChangeText.duration = duration
-      }
+      <$> Fields.required "families" (Common.set WordFamily.codec) ChangeText.families
+      <*> Fields.required "forbidden" (Common.set TextWord.codec) ChangeText.forbidden
+      <*> Fields.required "slot" SlotName.codec ChangeText.slot
+      <*> Fields.defaulted "duration" Duration.Type.Indefinite Duration.codec ChangeText.duration

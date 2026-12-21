@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayerActsTrigger where
@@ -15,12 +14,14 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequency.Type
 -- | A bare object holding the action and the player beside the frequency;
 -- EveryTime writes no key.
 codec :: Codec.Codec PlayerActsTrigger.PlayerActsTrigger
-codec = Fields.object $ do
-  action <- Fields.required "action" PlayerAction.codec (PlayerActed.action . PlayerActsTrigger.acted)
-  actor <- Fields.required "player" PlayerRelation.codec (PlayerActed.player . PlayerActsTrigger.acted)
-  frequency <- Fields.defaulted "frequency" TriggerFrequency.Type.EveryTime TriggerFrequency.codec PlayerActsTrigger.frequency
-  pure
-    PlayerActsTrigger.MkPlayerActsTrigger
-      { PlayerActsTrigger.acted = PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = actor},
-        PlayerActsTrigger.frequency = frequency
-      }
+codec =
+  Fields.object $
+    ( \action actor frequency ->
+        PlayerActsTrigger.MkPlayerActsTrigger
+          { PlayerActsTrigger.acted = PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = actor},
+            PlayerActsTrigger.frequency = frequency
+          }
+    )
+      <$> Fields.required "action" PlayerAction.codec (PlayerActed.action . PlayerActsTrigger.acted)
+      <*> Fields.required "player" PlayerRelation.codec (PlayerActed.player . PlayerActsTrigger.acted)
+      <*> Fields.defaulted "frequency" TriggerFrequency.Type.EveryTime TriggerFrequency.codec PlayerActsTrigger.frequency

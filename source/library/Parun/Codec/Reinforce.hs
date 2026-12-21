@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Reinforce where
@@ -14,7 +13,8 @@ import qualified Parun.Types.Reinforce as Reinforce
 -- array this payload used to be (#1464). The keyword codec is a PARAMETER; see
 -- Parun.Codec.Filter's header. An absent amount is "Reinforce X".
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Reinforce.Reinforce keyword)
-codec keywordCodec = Fields.object $ do
-  amount <- Fields.optional "amount" Common.natural Reinforce.amount
-  cost <- Fields.required "cost" (Cost.codec keywordCodec) Reinforce.cost
-  pure Reinforce.MkReinforce {Reinforce.amount = amount, Reinforce.cost = cost}
+codec keywordCodec =
+  Fields.object $
+    Reinforce.MkReinforce
+      <$> Fields.optional "amount" Common.natural Reinforce.amount
+      <*> Fields.required "cost" (Cost.codec keywordCodec) Reinforce.cost

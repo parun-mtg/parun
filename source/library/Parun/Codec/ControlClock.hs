@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ControlClock where
@@ -17,7 +16,8 @@ codec = Arm.enum
 -- an object key having to be a string. Shared by Parun.Types.Object.controlClock and
 -- Parun.Types.LastKnown.controlClock, which hold the same map.
 entry :: Codec.Codec (PlayerId.Type.PlayerId, ControlClock.ControlClock)
-entry = Fields.object $ do
-  player <- Fields.required "player" PlayerId.codec fst
-  clock <- Fields.required "clock" codec snd
-  pure (player, clock)
+entry =
+  Fields.object $
+    (,)
+      <$> Fields.required "player" PlayerId.codec fst
+      <*> Fields.required "clock" codec snd

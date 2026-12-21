@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChosenCardInGraveyard where
@@ -23,19 +22,12 @@ import qualified Parun.Types.HowMany as HowMany
 -- @count@ is defaulted rather than required, so the printed singular writes no
 -- key, and @differentIn@ is elided rather than written empty.
 codec :: Codec.Codec ChosenCardInGraveyard.ChosenCardInGraveyard
-codec = Fields.object $ do
-  chooser <- Fields.required "chooser" Chooser.codec ChosenCardInGraveyard.chooser
-  players <- Fields.required "players" ZoneScope.codec ChosenCardInGraveyard.players
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) ChosenCardInGraveyard.filter
-  count <- Fields.defaulted "count" HowMany.one HowMany.codec ChosenCardInGraveyard.count
-  total <- Fields.defaulted "total" Nothing (Common.maybe TotalCap.codec) ChosenCardInGraveyard.total
-  differentIn <- Fields.defaulted "differentIn" Set.empty (Common.set DifferentIn.codec) ChosenCardInGraveyard.differentIn
-  pure
+codec =
+  Fields.object $
     ChosenCardInGraveyard.MkChosenCardInGraveyard
-      { ChosenCardInGraveyard.chooser = chooser,
-        ChosenCardInGraveyard.players = players,
-        ChosenCardInGraveyard.filter = filter_,
-        ChosenCardInGraveyard.count = count,
-        ChosenCardInGraveyard.total = total,
-        ChosenCardInGraveyard.differentIn = differentIn
-      }
+      <$> Fields.required "chooser" Chooser.codec ChosenCardInGraveyard.chooser
+      <*> Fields.required "players" ZoneScope.codec ChosenCardInGraveyard.players
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) ChosenCardInGraveyard.filter
+      <*> Fields.defaulted "count" HowMany.one HowMany.codec ChosenCardInGraveyard.count
+      <*> Fields.defaulted "total" Nothing (Common.maybe TotalCap.codec) ChosenCardInGraveyard.total
+      <*> Fields.defaulted "differentIn" Set.empty (Common.set DifferentIn.codec) ChosenCardInGraveyard.differentIn

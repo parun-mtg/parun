@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.EntryRestriction where
@@ -19,11 +18,8 @@ import qualified Parun.Types.EntryRestriction as EntryRestriction
 -- widen a card that names two zones to all seven -- so a card that forgets the key
 -- must fail to load rather than run wrong.
 codec :: Codec.Codec EntryRestriction.EntryRestriction
-codec = Fields.object $ do
-  affected <- Fields.required "affected" Affected.codec EntryRestriction.affected
-  origins <- Fields.required "origins" (Common.set Zone.codec) EntryRestriction.origins
-  pure
+codec =
+  Fields.object $
     EntryRestriction.MkEntryRestriction
-      { EntryRestriction.affected = affected,
-        EntryRestriction.origins = origins
-      }
+      <$> Fields.required "affected" Affected.codec EntryRestriction.affected
+      <*> Fields.required "origins" (Common.set Zone.codec) EntryRestriction.origins

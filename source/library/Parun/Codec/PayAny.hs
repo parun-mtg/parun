@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PayAny where
@@ -17,17 +16,11 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- | A bare object keyed by the record's field names, @linked@ defaulting to
 -- False, @payer@ to CR 109.5's "you" and @upTo@ to no bound.
 codec :: Codec.Codec PayAny.PayAny
-codec = Fields.object $ do
-  resource <- Fields.required "resource" PaidResource.codec PayAny.resource
-  slot <- Fields.required "slot" SlotName.codec PayAny.slot
-  linked <- Fields.defaulted "linked" False Common.boolean PayAny.linked
-  payer <- Fields.defaulted "payer" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec PayAny.payer
-  upTo <- Fields.defaulted "upTo" Nothing (Common.maybe Quantity.codec) PayAny.upTo
-  pure
+codec =
+  Fields.object $
     PayAny.MkPayAny
-      { PayAny.resource = resource,
-        PayAny.slot = slot,
-        PayAny.linked = linked,
-        PayAny.payer = payer,
-        PayAny.upTo = upTo
-      }
+      <$> Fields.required "resource" PaidResource.codec PayAny.resource
+      <*> Fields.required "slot" SlotName.codec PayAny.slot
+      <*> Fields.defaulted "linked" False Common.boolean PayAny.linked
+      <*> Fields.defaulted "payer" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec PayAny.payer
+      <*> Fields.defaulted "upTo" Nothing (Common.maybe Quantity.codec) PayAny.upTo

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.FromOutsideTheGame where
@@ -29,21 +28,13 @@ import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 -- way: the absent key is the sentence that does not print the clause, as for
 -- Parun.Codec.Search's flags.
 codec :: Codec.Codec FromOutsideTheGame.FromOutsideTheGame
-codec = Fields.object $ do
-  count <- Fields.required "count" Common.natural FromOutsideTheGame.count
-  upTo <- Fields.required "upTo" Common.boolean FromOutsideTheGame.upTo
-  destination <- Fields.required "destination" OutsideDestination.codec FromOutsideTheGame.destination
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) FromOutsideTheGame.filter
-  reveal <- Fields.required "reveal" Common.boolean FromOutsideTheGame.reveal
-  differentIn <- Fields.defaulted "differentIn" Set.empty (Common.set DifferentIn.codec) FromOutsideTheGame.differentIn
-  pick <- Fields.defaulted "pick" Nothing (Common.maybe OutsidePick.codec) FromOutsideTheGame.pick
-  pure
+codec =
+  Fields.object $
     FromOutsideTheGame.MkFromOutsideTheGame
-      { FromOutsideTheGame.count = count,
-        FromOutsideTheGame.upTo = upTo,
-        FromOutsideTheGame.destination = destination,
-        FromOutsideTheGame.filter = filter_,
-        FromOutsideTheGame.reveal = reveal,
-        FromOutsideTheGame.differentIn = differentIn,
-        FromOutsideTheGame.pick = pick
-      }
+      <$> Fields.required "count" Common.natural FromOutsideTheGame.count
+      <*> Fields.required "upTo" Common.boolean FromOutsideTheGame.upTo
+      <*> Fields.required "destination" OutsideDestination.codec FromOutsideTheGame.destination
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) FromOutsideTheGame.filter
+      <*> Fields.required "reveal" Common.boolean FromOutsideTheGame.reveal
+      <*> Fields.defaulted "differentIn" Set.empty (Common.set DifferentIn.codec) FromOutsideTheGame.differentIn
+      <*> Fields.defaulted "pick" Nothing (Common.maybe OutsidePick.codec) FromOutsideTheGame.pick

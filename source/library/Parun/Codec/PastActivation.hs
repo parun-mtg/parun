@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PastActivation where
@@ -17,19 +16,12 @@ import qualified Parun.Types.PastActivation as PastActivation
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec PastActivation.PastActivation
-codec = Fields.object $ do
-  activator <- Fields.required "activator" PlayerId.codec PastActivation.activator
-  source <- Fields.required "source" ObjectSnapshot.codec PastActivation.source
-  ability <- Fields.required "ability" (Common.maybe (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec))) PastActivation.ability
-  kind <- Fields.required "kind" AbilityKind.codec PastActivation.kind
-  targets <- Fields.required "targets" (Common.list ObjectSnapshot.codec) PastActivation.targets
-  loggedAt <- Fields.required "loggedAt" EventGroup.codec PastActivation.loggedAt
-  pure
+codec =
+  Fields.object $
     PastActivation.MkPastActivation
-      { PastActivation.activator = activator,
-        PastActivation.source = source,
-        PastActivation.ability = ability,
-        PastActivation.kind = kind,
-        PastActivation.targets = targets,
-        PastActivation.loggedAt = loggedAt
-      }
+      <$> Fields.required "activator" PlayerId.codec PastActivation.activator
+      <*> Fields.required "source" ObjectSnapshot.codec PastActivation.source
+      <*> Fields.required "ability" (Common.maybe (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec))) PastActivation.ability
+      <*> Fields.required "kind" AbilityKind.codec PastActivation.kind
+      <*> Fields.required "targets" (Common.list ObjectSnapshot.codec) PastActivation.targets
+      <*> Fields.required "loggedAt" EventGroup.codec PastActivation.loggedAt

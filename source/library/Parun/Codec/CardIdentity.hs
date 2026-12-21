@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CardIdentity where
@@ -11,11 +10,8 @@ import qualified Parun.Types.CardIdentity as CardIdentity
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec CardIdentity.CardIdentity
-codec = Fields.object $ do
-  serial <- Fields.required "serial" Common.natural CardIdentity.serial
-  startingOwner <- Fields.required "startingOwner" PlayerId.codec CardIdentity.startingOwner
-  pure
+codec =
+  Fields.object $
     CardIdentity.MkCardIdentity
-      { CardIdentity.serial = serial,
-        CardIdentity.startingOwner = startingOwner
-      }
+      <$> Fields.required "serial" Common.natural CardIdentity.serial
+      <*> Fields.required "startingOwner" PlayerId.codec CardIdentity.startingOwner

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PermanentBecomesDesignated where
@@ -13,11 +12,8 @@ import qualified Parun.Types.PermanentBecomesDesignated as PermanentBecomesDesig
 -- | A bare object keyed by the record's field names, replacing the two-element
 -- array this payload used to be.
 codec :: Codec.Codec PermanentBecomesDesignated.PermanentBecomesDesignated
-codec = Fields.object $ do
-  designation <- Fields.required "designation" Designation.codec PermanentBecomesDesignated.designation
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) PermanentBecomesDesignated.filter
-  pure
+codec =
+  Fields.object $
     PermanentBecomesDesignated.MkPermanentBecomesDesignated
-      { PermanentBecomesDesignated.designation = designation,
-        PermanentBecomesDesignated.filter = filter_
-      }
+      <$> Fields.required "designation" Designation.codec PermanentBecomesDesignated.designation
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) PermanentBecomesDesignated.filter

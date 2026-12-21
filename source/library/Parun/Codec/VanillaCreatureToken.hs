@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.VanillaCreatureToken where
@@ -14,9 +13,10 @@ import qualified Parun.Types.VanillaCreatureToken as VanillaCreatureToken
 -- | A bare object keyed by the record's field names; a colorless token elides
 -- its colors.
 codec :: Codec.Codec VanillaCreatureToken.VanillaCreatureToken
-codec = Fields.object $ do
-  colors <- Fields.defaulted "colors" Set.empty (Common.set Color.codec) VanillaCreatureToken.colors
-  subtypes <- Fields.required "subtypes" (Common.distinctList Subtype.codec) VanillaCreatureToken.subtypes
-  power <- Fields.required "power" Common.natural VanillaCreatureToken.power
-  toughness <- Fields.required "toughness" Common.natural VanillaCreatureToken.toughness
-  pure VanillaCreatureToken.MkVanillaCreatureToken {VanillaCreatureToken.colors = colors, VanillaCreatureToken.subtypes = subtypes, VanillaCreatureToken.power = power, VanillaCreatureToken.toughness = toughness}
+codec =
+  Fields.object $
+    VanillaCreatureToken.MkVanillaCreatureToken
+      <$> Fields.defaulted "colors" Set.empty (Common.set Color.codec) VanillaCreatureToken.colors
+      <*> Fields.required "subtypes" (Common.distinctList Subtype.codec) VanillaCreatureToken.subtypes
+      <*> Fields.required "power" Common.natural VanillaCreatureToken.power
+      <*> Fields.required "toughness" Common.natural VanillaCreatureToken.toughness

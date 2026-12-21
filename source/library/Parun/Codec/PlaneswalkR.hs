@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlaneswalkR where
@@ -18,13 +17,9 @@ codec ::
   (Typeable.Typeable effect, Eq effect) =>
   Codec.Codec effect ->
   Codec.Codec (PlaneswalkR.PlaneswalkR effect)
-codec effectCodec = Fields.object $ do
-  whose <- Fields.required "whose" ControllerRelation.codec PlaneswalkR.whose
-  cause <- Fields.defaulted "cause" Nothing (Common.maybe PlaneswalkCause.codec) PlaneswalkR.cause
-  rewrite <- Fields.required "rewrite" (PlaneswalkRewrite.codec effectCodec) PlaneswalkR.rewrite
-  pure
+codec effectCodec =
+  Fields.object $
     PlaneswalkR.MkPlaneswalkR
-      { PlaneswalkR.whose = whose,
-        PlaneswalkR.cause = cause,
-        PlaneswalkR.rewrite = rewrite
-      }
+      <$> Fields.required "whose" ControllerRelation.codec PlaneswalkR.whose
+      <*> Fields.defaulted "cause" Nothing (Common.maybe PlaneswalkCause.codec) PlaneswalkR.cause
+      <*> Fields.required "rewrite" (PlaneswalkRewrite.codec effectCodec) PlaneswalkR.rewrite

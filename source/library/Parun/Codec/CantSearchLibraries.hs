@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CantSearchLibraries where
@@ -12,11 +11,8 @@ import qualified Parun.Types.CantSearchLibraries as CantSearchLibraries
 -- unqualified prohibition writes AnyPlayer twice, so the card states which
 -- libraries and which causes it reaches rather than inheriting them.
 codec :: Codec.Codec CantSearchLibraries.CantSearchLibraries
-codec = Fields.object $ do
-  library <- Fields.required "library" PlayerScope.codec CantSearchLibraries.library
-  cause <- Fields.required "cause" PlayerScope.codec CantSearchLibraries.cause
-  pure
+codec =
+  Fields.object $
     CantSearchLibraries.MkCantSearchLibraries
-      { CantSearchLibraries.library = library,
-        CantSearchLibraries.cause = cause
-      }
+      <$> Fields.required "library" PlayerScope.codec CantSearchLibraries.library
+      <*> Fields.required "cause" PlayerScope.codec CantSearchLibraries.cause

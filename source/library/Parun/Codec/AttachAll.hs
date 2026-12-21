@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AttachAll where
@@ -13,11 +12,8 @@ import qualified Parun.Types.AttachAll as AttachAll
 -- | A bare object keyed by the record's field names. The tag that picks it is
 -- written by Parun.Codec.Effect's AttachAll arm.
 codec :: Codec.Codec AttachAll.AttachAll
-codec = Fields.object $ do
-  subjects <- Fields.required "subjects" ObjectRef.codec AttachAll.subjects
-  destination <- Fields.required "destination" (Filter.codec Keyword.codec) AttachAll.destination
-  pure
+codec =
+  Fields.object $
     AttachAll.MkAttachAll
-      { AttachAll.subjects = subjects,
-        AttachAll.destination = destination
-      }
+      <$> Fields.required "subjects" ObjectRef.codec AttachAll.subjects
+      <*> Fields.required "destination" (Filter.codec Keyword.codec) AttachAll.destination

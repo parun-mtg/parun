@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChoseSecretly where
@@ -13,11 +12,8 @@ import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 -- | A bare object keyed by the record's field names. Runtime-only, as
 -- Parun.Codec.Voted is.
 codec :: Codec.Codec ChoseSecretly.ChoseSecretly
-codec = Fields.object $ do
-  choice <- Fields.required "choice" SecretChoice.codec ChoseSecretly.choice
-  audience <- Fields.required "audience" (Common.set PlayerId.codec) ChoseSecretly.audience
-  pure
+codec =
+  Fields.object $
     ChoseSecretly.MkChoseSecretly
-      { ChoseSecretly.choice = choice,
-        ChoseSecretly.audience = audience
-      }
+      <$> Fields.required "choice" SecretChoice.codec ChoseSecretly.choice
+      <*> Fields.required "audience" (Common.set PlayerId.codec) ChoseSecretly.audience

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ActivePlayerEffect where
@@ -23,30 +22,19 @@ import qualified Parun.Types.SlotName as SlotName
 -- writes the slot name. Parun.Codec.AffectedPlayers takes its inner codec as a
 -- parameter so both instantiations go through the one bundle.
 codec :: Codec.Codec ActivePlayerEffect.ActivePlayerEffect
-codec = Fields.object $ do
-  source <- Fields.required "source" ObjectId.codec ActivePlayerEffect.source
-  controller <- Fields.required "controller" PlayerId.codec ActivePlayerEffect.controller
-  choices <- Fields.required "choices" SourceChoices.codec ActivePlayerEffect.choices
-  timestamp <- Fields.required "timestamp" Timestamp.codec ActivePlayerEffect.timestamp
-  expiry <- Fields.required "expiry" Expiry.codec ActivePlayerEffect.expiry
-  scope <- Fields.required "scope" (AffectedPlayers.codec PlayerId.codec) ActivePlayerEffect.scope
-  effect <- Fields.required "effect" PlayerEffect.codec ActivePlayerEffect.effect
-  ability <- Fields.defaulted "ability" Nothing (Common.maybe AbilityName.codec) ActivePlayerEffect.ability
-  slots <-
-    Fields.defaulted
-      "slots"
-      Map.empty
-      (Common.textMap SlotName.unwrap (Right . SlotName.MkSlotName) (Common.set ObjectId.codec))
-      ActivePlayerEffect.slots
-  pure
+codec =
+  Fields.object $
     ActivePlayerEffect.MkActivePlayerEffect
-      { ActivePlayerEffect.source = source,
-        ActivePlayerEffect.controller = controller,
-        ActivePlayerEffect.choices = choices,
-        ActivePlayerEffect.timestamp = timestamp,
-        ActivePlayerEffect.expiry = expiry,
-        ActivePlayerEffect.scope = scope,
-        ActivePlayerEffect.effect = effect,
-        ActivePlayerEffect.ability = ability,
-        ActivePlayerEffect.slots = slots
-      }
+      <$> Fields.required "source" ObjectId.codec ActivePlayerEffect.source
+      <*> Fields.required "controller" PlayerId.codec ActivePlayerEffect.controller
+      <*> Fields.required "choices" SourceChoices.codec ActivePlayerEffect.choices
+      <*> Fields.required "timestamp" Timestamp.codec ActivePlayerEffect.timestamp
+      <*> Fields.required "expiry" Expiry.codec ActivePlayerEffect.expiry
+      <*> Fields.required "scope" (AffectedPlayers.codec PlayerId.codec) ActivePlayerEffect.scope
+      <*> Fields.required "effect" PlayerEffect.codec ActivePlayerEffect.effect
+      <*> Fields.defaulted "ability" Nothing (Common.maybe AbilityName.codec) ActivePlayerEffect.ability
+      <*> Fields.defaulted
+        "slots"
+        Map.empty
+        (Common.textMap SlotName.unwrap (Right . SlotName.MkSlotName) (Common.set ObjectId.codec))
+        ActivePlayerEffect.slots

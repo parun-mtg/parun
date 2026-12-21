@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RemoveCounters where
@@ -18,15 +17,10 @@ import qualified Parun.Types.RemoveCounters as RemoveCounters
 -- when absent, Parun.Codec.Destroy's three bound slots' posture, so a card that
 -- looks back at no removal writes only the three keys it always did.
 codec :: Codec.Codec RemoveCounters.RemoveCounters
-codec = Fields.object $ do
-  kind <- Fields.required "kind" (CounterKind.codec Keyword.codec) RemoveCounters.kind
-  quantity <- Fields.required "quantity" Quantity.codec RemoveCounters.quantity
-  ref <- Fields.required "ref" ObjectRef.codec RemoveCounters.ref
-  tally <- Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) RemoveCounters.tally
-  pure
+codec =
+  Fields.object $
     RemoveCounters.MkRemoveCounters
-      { RemoveCounters.kind = kind,
-        RemoveCounters.quantity = quantity,
-        RemoveCounters.ref = ref,
-        RemoveCounters.tally = tally
-      }
+      <$> Fields.required "kind" (CounterKind.codec Keyword.codec) RemoveCounters.kind
+      <*> Fields.required "quantity" Quantity.codec RemoveCounters.quantity
+      <*> Fields.required "ref" ObjectRef.codec RemoveCounters.ref
+      <*> Fields.defaulted "tally" Nothing (Common.maybe SlotName.codec) RemoveCounters.tally

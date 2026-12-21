@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AimedAt where
@@ -16,13 +15,9 @@ import qualified Parun.Types.AimedAt as AimedAt
 -- that codec's reason: which of CR 506.3's three things a printing names is the
 -- sentence itself. "permanents" is elided when Nothing.
 codec :: Codec.Codec AimedAt.AimedAt
-codec = Fields.object $ do
-  defenders <- Fields.required "defenders" AimedPlayers.codec AimedAt.defenders
-  kinds <- Fields.required "kinds" (Common.set AttackTargetKind.codec) AimedAt.kinds
-  permanents <- Fields.defaulted "permanents" Nothing (Common.maybe (Filter.codec Keyword.codec)) AimedAt.permanents
-  pure
+codec =
+  Fields.object $
     AimedAt.MkAimedAt
-      { AimedAt.defenders = defenders,
-        AimedAt.kinds = kinds,
-        AimedAt.permanents = permanents
-      }
+      <$> Fields.required "defenders" AimedPlayers.codec AimedAt.defenders
+      <*> Fields.required "kinds" (Common.set AttackTargetKind.codec) AimedAt.kinds
+      <*> Fields.defaulted "permanents" Nothing (Common.maybe (Filter.codec Keyword.codec)) AimedAt.permanents

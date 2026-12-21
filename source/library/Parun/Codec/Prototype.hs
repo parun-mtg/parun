@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Prototype where
@@ -13,8 +12,9 @@ import qualified Parun.Types.Prototype as Prototype
 -- No keyword parameter, unlike that one: CR 719.1's inset frame holds a mana
 -- cost and a printed box, neither of which can name a Filter or a Cost.
 codec :: Codec.Codec Prototype.Prototype
-codec = Fields.object $ do
-  cost <- Fields.required "cost" ManaCost.codec Prototype.cost
-  power <- Fields.required "power" Common.integer Prototype.power
-  toughness <- Fields.required "toughness" Common.integer Prototype.toughness
-  pure Prototype.MkPrototype {Prototype.cost = cost, Prototype.power = power, Prototype.toughness = toughness}
+codec =
+  Fields.object $
+    Prototype.MkPrototype
+      <$> Fields.required "cost" ManaCost.codec Prototype.cost
+      <*> Fields.required "power" Common.integer Prototype.power
+      <*> Fields.required "toughness" Common.integer Prototype.toughness

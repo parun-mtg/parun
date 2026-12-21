@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PendingSkipEffect where
@@ -14,15 +13,10 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.PendingSkipEffect as PendingSkipEffect
 
 codec :: Codec.Codec PendingSkipEffect.PendingSkipEffect
-codec = Fields.object $ do
-  pending <- Fields.required "pending" PendingReplacementEffect.codec PendingSkipEffect.pending
-  extraTurns <- Fields.defaulted "extraTurns" [] (Common.list ExtraTurn.codec) PendingSkipEffect.extraTurns
-  turnMarkers <- Fields.defaulted "turnMarkers" [] (Common.list TurnMarker.codec) PendingSkipEffect.turnMarkers
-  replacements <- Fields.defaulted "replacements" Set.empty (Common.set Timestamp.codec) PendingSkipEffect.replacements
-  pure
+codec =
+  Fields.object $
     PendingSkipEffect.MkPendingSkipEffect
-      { PendingSkipEffect.pending = pending,
-        PendingSkipEffect.extraTurns = extraTurns,
-        PendingSkipEffect.turnMarkers = turnMarkers,
-        PendingSkipEffect.replacements = replacements
-      }
+      <$> Fields.required "pending" PendingReplacementEffect.codec PendingSkipEffect.pending
+      <*> Fields.defaulted "extraTurns" [] (Common.list ExtraTurn.codec) PendingSkipEffect.extraTurns
+      <*> Fields.defaulted "turnMarkers" [] (Common.list TurnMarker.codec) PendingSkipEffect.turnMarkers
+      <*> Fields.defaulted "replacements" Set.empty (Common.set Timestamp.codec) PendingSkipEffect.replacements

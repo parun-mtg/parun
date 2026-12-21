@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TapForMana where
@@ -14,11 +13,8 @@ import qualified Parun.Types.TapForMana as TapForMana
 -- | A bare object keyed by the record's field names, as every other
 -- Parun.Types.PlayerEffect payload is (#1464).
 codec :: Codec.Codec TapForMana.TapForMana
-codec = Fields.object $ do
-  permanents <- Fields.required "permanents" (Filter.codec Keyword.codec) TapForMana.permanents
-  restriction <- Fields.defaulted "restriction" Nothing (Common.maybe ManaRestriction.codec) TapForMana.restriction
-  pure
+codec =
+  Fields.object $
     TapForMana.MkTapForMana
-      { TapForMana.permanents = permanents,
-        TapForMana.restriction = restriction
-      }
+      <$> Fields.required "permanents" (Filter.codec Keyword.codec) TapForMana.permanents
+      <*> Fields.defaulted "restriction" Nothing (Common.maybe ManaRestriction.codec) TapForMana.restriction

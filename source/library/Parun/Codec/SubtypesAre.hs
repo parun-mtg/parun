@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.SubtypesAre where
@@ -12,7 +11,8 @@ import qualified Parun.Types.SubtypesAre as SubtypesAre
 
 -- | Subtypes as bare names, as Parun.Codec.TypesAre spells card types.
 codec :: Codec.Codec SubtypesAre.SubtypesAre
-codec = Fields.object $ do
-  object <- Fields.required "object" Reference.codec SubtypesAre.object
-  subtypes <- Fields.required "subtypes" (Common.set Arm.enum) SubtypesAre.subtypes
-  pure SubtypesAre.MkSubtypesAre {SubtypesAre.object = object, SubtypesAre.subtypes = subtypes}
+codec =
+  Fields.object $
+    SubtypesAre.MkSubtypesAre
+      <$> Fields.required "object" Reference.codec SubtypesAre.object
+      <*> Fields.required "subtypes" (Common.set Arm.enum) SubtypesAre.subtypes

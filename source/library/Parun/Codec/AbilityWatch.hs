@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.AbilityWatch where
@@ -12,7 +11,8 @@ import qualified Parun.Types.AbilityWatch as AbilityWatch
 -- | A bare object keyed by the record's field names, both required: neither
 -- half of the printed wording has a default.
 codec :: Codec.Codec AbilityWatch.AbilityWatch
-codec = Fields.object $ do
-  ability <- Fields.required "ability" WatchedAbility.codec AbilityWatch.ability
-  controller <- Fields.required "controller" PlayerRelation.codec AbilityWatch.controller
-  pure AbilityWatch.MkAbilityWatch {AbilityWatch.ability = ability, AbilityWatch.controller = controller}
+codec =
+  Fields.object $
+    AbilityWatch.MkAbilityWatch
+      <$> Fields.required "ability" WatchedAbility.codec AbilityWatch.ability
+      <*> Fields.required "controller" PlayerRelation.codec AbilityWatch.controller

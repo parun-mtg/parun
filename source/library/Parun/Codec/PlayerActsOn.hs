@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayerActsOn where
@@ -14,7 +13,8 @@ import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 -- printed wording spells itself out as AnyPlayer and the trivial Filter rather
 -- than leaving either out.
 codec :: Codec.Codec PlayerActsOn.PlayerActsOn
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRelation.codec PlayerActsOn.player
-  filter_ <- Fields.required "filter" (Filter.codec Keyword.codec) PlayerActsOn.filter
-  pure PlayerActsOn.MkPlayerActsOn {PlayerActsOn.player = player, PlayerActsOn.filter = filter_}
+codec =
+  Fields.object $
+    PlayerActsOn.MkPlayerActsOn
+      <$> Fields.required "player" PlayerRelation.codec PlayerActsOn.player
+      <*> Fields.required "filter" (Filter.codec Keyword.codec) PlayerActsOn.filter

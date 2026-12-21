@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Guess where
@@ -16,19 +15,12 @@ import qualified Parun.Types.Guess as Guess
 -- | A bare object keyed by the record's field names, every one required: no
 -- printed guess leaves any of them to a default.
 codec :: Codec.Codec Guess.Guess
-codec = Fields.object $ do
-  subject <- Fields.required "subject" ObjectRef.codec Guess.subject
-  over <- Fields.required "over" GuessOver.codec Guess.over
-  slot <- Fields.required "slot" SlotName.codec Guess.slot
-  guesser <- Fields.required "guesser" PlayerRef.codec Guess.guesser
-  proposition <- Fields.required "proposition" (Filter.codec Keyword.codec) Guess.proposition
-  right <- Fields.required "right" SlotName.codec Guess.right
-  pure
+codec =
+  Fields.object $
     Guess.MkGuess
-      { Guess.subject = subject,
-        Guess.over = over,
-        Guess.slot = slot,
-        Guess.guesser = guesser,
-        Guess.proposition = proposition,
-        Guess.right = right
-      }
+      <$> Fields.required "subject" ObjectRef.codec Guess.subject
+      <*> Fields.required "over" GuessOver.codec Guess.over
+      <*> Fields.required "slot" SlotName.codec Guess.slot
+      <*> Fields.required "guesser" PlayerRef.codec Guess.guesser
+      <*> Fields.required "proposition" (Filter.codec Keyword.codec) Guess.proposition
+      <*> Fields.required "right" SlotName.codec Guess.right

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.DeclaredRole where
@@ -32,7 +31,8 @@ tagOf x = case x of
 
 -- | DeclaredRole.Attacked's two keys, both optional; the bare tag is neither.
 attacked :: Codec.Codec (Maybe AttackTargetKind.Type.AttackTargetKind, Maybe PlayerRelation.Type.PlayerRelation)
-attacked = Fields.object $ do
-  kind <- Fields.optional "kind" AttackTargetKind.codec fst
-  defender <- Fields.optional "defender" PlayerRelation.codec snd
-  pure (kind, defender)
+attacked =
+  Fields.object $
+    (,)
+      <$> Fields.optional "kind" AttackTargetKind.codec fst
+      <*> Fields.optional "defender" PlayerRelation.codec snd

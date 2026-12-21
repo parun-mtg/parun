@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Draw where
@@ -13,15 +12,10 @@ import qualified Parun.Types.Draw as Draw
 
 -- | Each slot is ELIDED when absent, as Mill's is.
 codec :: Codec.Codec Draw.Draw
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec Draw.player
-  quantity <- Fields.required "quantity" Quantity.codec Draw.quantity
-  slot <- Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Draw.slot
-  drawers <- Fields.defaulted "drawers" Nothing (Common.maybe SlotName.codec) Draw.drawers
-  pure
+codec =
+  Fields.object $
     Draw.MkDraw
-      { Draw.player = player,
-        Draw.quantity = quantity,
-        Draw.slot = slot,
-        Draw.drawers = drawers
-      }
+      <$> Fields.required "player" PlayerRef.codec Draw.player
+      <*> Fields.required "quantity" Quantity.codec Draw.quantity
+      <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) Draw.slot
+      <*> Fields.defaulted "drawers" Nothing (Common.maybe SlotName.codec) Draw.drawers

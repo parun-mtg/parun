@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TakeExtraTurn where
@@ -15,13 +14,9 @@ import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 -- written by Parun.Codec.Effect's TakeExtraTurn arm. `count` defaults to the one
 -- turn all but Ral Zarek print.
 codec :: Codec.Codec TakeExtraTurn.TakeExtraTurn
-codec = Fields.object $ do
-  player <- Fields.required "player" PlayerRef.codec TakeExtraTurn.player
-  skips <- Fields.required "skips" (Common.set PhaseSelector.codec) TakeExtraTurn.skips
-  count <- Fields.defaulted "count" TakeExtraTurn.defaultCount Quantity.codec TakeExtraTurn.count
-  pure
+codec =
+  Fields.object $
     TakeExtraTurn.MkTakeExtraTurn
-      { TakeExtraTurn.player = player,
-        TakeExtraTurn.skips = skips,
-        TakeExtraTurn.count = count
-      }
+      <$> Fields.required "player" PlayerRef.codec TakeExtraTurn.player
+      <*> Fields.required "skips" (Common.set PhaseSelector.codec) TakeExtraTurn.skips
+      <*> Fields.defaulted "count" TakeExtraTurn.defaultCount Quantity.codec TakeExtraTurn.count

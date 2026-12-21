@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ActiveAttackProhibition where
@@ -15,19 +14,12 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ActiveAttackProhibition as ActiveAttackProhibition
 
 codec :: Codec.Codec ActiveAttackProhibition.ActiveAttackProhibition
-codec = Fields.object $ do
-  source <- Fields.required "source" ObjectId.codec ActiveAttackProhibition.source
-  controller <- Fields.required "controller" PlayerId.codec ActiveAttackProhibition.controller
-  timestamp <- Fields.required "timestamp" Timestamp.codec ActiveAttackProhibition.timestamp
-  expiry <- Fields.required "expiry" Expiry.codec ActiveAttackProhibition.expiry
-  affected <- Fields.required "affected" (RestrictedCreatures.codec ObjectId.codec) ActiveAttackProhibition.affected
-  aimedAt <- Fields.defaulted "aimedAt" Nothing (Common.maybe AimedAt.codec) ActiveAttackProhibition.aimedAt
-  pure
+codec =
+  Fields.object $
     ActiveAttackProhibition.MkActiveAttackProhibition
-      { ActiveAttackProhibition.source = source,
-        ActiveAttackProhibition.controller = controller,
-        ActiveAttackProhibition.timestamp = timestamp,
-        ActiveAttackProhibition.expiry = expiry,
-        ActiveAttackProhibition.affected = affected,
-        ActiveAttackProhibition.aimedAt = aimedAt
-      }
+      <$> Fields.required "source" ObjectId.codec ActiveAttackProhibition.source
+      <*> Fields.required "controller" PlayerId.codec ActiveAttackProhibition.controller
+      <*> Fields.required "timestamp" Timestamp.codec ActiveAttackProhibition.timestamp
+      <*> Fields.required "expiry" Expiry.codec ActiveAttackProhibition.expiry
+      <*> Fields.required "affected" (RestrictedCreatures.codec ObjectId.codec) ActiveAttackProhibition.affected
+      <*> Fields.defaulted "aimedAt" Nothing (Common.maybe AimedAt.codec) ActiveAttackProhibition.aimedAt

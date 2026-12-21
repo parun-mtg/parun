@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ShownComponent where
@@ -13,13 +12,9 @@ import qualified Parun.Types.Facing as Facing.Type
 import qualified Parun.Types.ShownComponent as ShownComponent
 
 codec :: Codec.Codec ShownComponent.ShownComponent
-codec = Fields.object $ do
-  component <- Fields.required "component" MergeComponent.codec ShownComponent.component
-  face <- Fields.defaulted "face" Nothing (Common.maybe CardName.codec) ShownComponent.face
-  facing <- Fields.defaulted "facing" Facing.Type.FaceUp Facing.codec ShownComponent.facing
-  pure
+codec =
+  Fields.object $
     ShownComponent.MkShownComponent
-      { ShownComponent.component = component,
-        ShownComponent.face = face,
-        ShownComponent.facing = facing
-      }
+      <$> Fields.required "component" MergeComponent.codec ShownComponent.component
+      <*> Fields.defaulted "face" Nothing (Common.maybe CardName.codec) ShownComponent.face
+      <*> Fields.defaulted "facing" Facing.Type.FaceUp Facing.codec ShownComponent.facing

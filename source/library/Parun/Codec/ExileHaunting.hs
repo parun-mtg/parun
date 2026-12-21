@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ExileHaunting where
@@ -12,11 +11,8 @@ import qualified Parun.Types.ExileHaunting as ExileHaunting
 -- both are a SlotName, so a positional payload would let a card file swap the
 -- haunting card and its host and still decode.
 codec :: Codec.Codec ExileHaunting.ExileHaunting
-codec = Fields.object $ do
-  card <- Fields.required "card" SlotName.codec ExileHaunting.card
-  host <- Fields.required "host" SlotName.codec ExileHaunting.host
-  pure
+codec =
+  Fields.object $
     ExileHaunting.MkExileHaunting
-      { ExileHaunting.card = card,
-        ExileHaunting.host = host
-      }
+      <$> Fields.required "card" SlotName.codec ExileHaunting.card
+      <*> Fields.required "host" SlotName.codec ExileHaunting.host

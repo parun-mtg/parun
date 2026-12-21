@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Plus where
@@ -17,7 +16,8 @@ import qualified Parun.Types.Plus as Plus
 -- 'Parun.Codec.Quantity.codec' in, which is the knot Parun.Codec.Count already
 -- ties from the same place.
 codec :: (Typeable.Typeable quantity) => Codec.Codec quantity -> Codec.Codec (Plus.Plus quantity)
-codec quantityCodec = Fields.object $ do
-  left <- Fields.required "left" quantityCodec Plus.left
-  right <- Fields.required "right" quantityCodec Plus.right
-  pure Plus.MkPlus {Plus.left = left, Plus.right = right}
+codec quantityCodec =
+  Fields.object $
+    Plus.MkPlus
+      <$> Fields.required "left" quantityCodec Plus.left
+      <*> Fields.required "right" quantityCodec Plus.right

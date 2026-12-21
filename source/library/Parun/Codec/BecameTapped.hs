@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BecameTapped where
@@ -13,13 +12,9 @@ import qualified Parun.Types.BecameTapped as BecameTapped
 -- | A bare object keyed by the record's field names.
 -- Runtime-only: GameEvent serialises transcripts, never card data.
 codec :: Codec.Codec BecameTapped.BecameTapped
-codec = Fields.object $ do
-  permanent <- Fields.required "permanent" ObjectId.codec BecameTapped.permanent
-  tapper <- Fields.required "tapper" PlayerId.codec BecameTapped.tapper
-  cause <- Fields.required "cause" TapCause.codec BecameTapped.cause
-  pure
+codec =
+  Fields.object $
     BecameTapped.MkBecameTapped
-      { BecameTapped.permanent = permanent,
-        BecameTapped.tapper = tapper,
-        BecameTapped.cause = cause
-      }
+      <$> Fields.required "permanent" ObjectId.codec BecameTapped.permanent
+      <*> Fields.required "tapper" PlayerId.codec BecameTapped.tapper
+      <*> Fields.required "cause" TapCause.codec BecameTapped.cause

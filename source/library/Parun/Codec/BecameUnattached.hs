@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BecameUnattached where
@@ -12,11 +11,8 @@ import qualified Parun.Types.BecameUnattached as BecameUnattached
 -- | A bare object keyed by the record's field names. Runtime-only: GameEvent
 -- serialises transcripts, never card data.
 codec :: Codec.Codec BecameUnattached.BecameUnattached
-codec = Fields.object $ do
-  attachment <- Fields.required "attachment" ObjectId.codec BecameUnattached.attachment
-  host <- Fields.required "host" Recipient.codec BecameUnattached.host
-  pure
+codec =
+  Fields.object $
     BecameUnattached.MkBecameUnattached
-      { BecameUnattached.attachment = attachment,
-        BecameUnattached.host = host
-      }
+      <$> Fields.required "attachment" ObjectId.codec BecameUnattached.attachment
+      <*> Fields.required "host" Recipient.codec BecameUnattached.host

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ManaAmong where
@@ -13,7 +12,8 @@ import qualified Parun.Types.ManaAmong as ManaAmong
 
 -- | The spread defaults to one choice for every unit, what "{R} or {G}" means.
 codec :: Codec.Codec ManaAmong.ManaAmong
-codec = Fields.object $ do
-  types <- Fields.required "types" (Common.set ManaType.codec) ManaAmong.types
-  spread <- Fields.defaulted "spread" ColorSpread.OneColor ColorSpread.codec ManaAmong.spread
-  pure ManaAmong.MkManaAmong {ManaAmong.types = types, ManaAmong.spread = spread}
+codec =
+  Fields.object $
+    ManaAmong.MkManaAmong
+      <$> Fields.required "types" (Common.set ManaType.codec) ManaAmong.types
+      <*> Fields.defaulted "spread" ColorSpread.OneColor ColorSpread.codec ManaAmong.spread

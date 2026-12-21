@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.RedirectDamage where
@@ -32,31 +31,18 @@ import qualified Parun.Types.Uses as Uses.Type
 -- count, CR 609.7b's described source, the DealtTo direction and the
 -- optional flag, for the same reason.
 codec :: Codec.Codec RedirectDamage.RedirectDamage
-codec = Fields.object $ do
-  duration <- Fields.required "duration" Duration.codec RedirectDamage.duration
-  kind <- Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) RedirectDamage.kind
-  amount <- Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) RedirectDamage.amount
-  from <- Fields.defaulted "from" Nothing (Common.maybe ObjectRef.codec) RedirectDamage.from
-  whatRecipient <- Fields.defaulted "whatRecipient" Nothing (Common.maybe (Filter.codec Keyword.codec)) RedirectDamage.whatRecipient
-  whoRecipient <- Fields.defaulted "whoRecipient" Nothing (Common.maybe PlayerRelation.codec) RedirectDamage.whoRecipient
-  to <- Fields.required "to" (RedirectDestination.codec ObjectRef.codec) RedirectDamage.to
-  chosenSource <- Fields.defaulted "chosenSource" Nothing (Common.maybe (Filter.codec Keyword.codec)) RedirectDamage.chosenSource
-  uses <- Fields.defaulted "uses" Uses.Type.Unlimited Uses.codec RedirectDamage.uses
-  whatSource <- Fields.defaulted "whatSource" (Filter.And []) (Filter.codec Keyword.codec) RedirectDamage.whatSource
-  direction <- Fields.defaulted "direction" DamageDirection.DealtTo DamageDirection.codec RedirectDamage.direction
-  optional <- Fields.defaulted "optional" False Common.boolean RedirectDamage.optional
-  pure
+codec =
+  Fields.object $
     RedirectDamage.MkRedirectDamage
-      { RedirectDamage.duration = duration,
-        RedirectDamage.kind = kind,
-        RedirectDamage.amount = amount,
-        RedirectDamage.from = from,
-        RedirectDamage.whatRecipient = whatRecipient,
-        RedirectDamage.whoRecipient = whoRecipient,
-        RedirectDamage.to = to,
-        RedirectDamage.chosenSource = chosenSource,
-        RedirectDamage.uses = uses,
-        RedirectDamage.whatSource = whatSource,
-        RedirectDamage.direction = direction,
-        RedirectDamage.optional = optional
-      }
+      <$> Fields.required "duration" Duration.codec RedirectDamage.duration
+      <*> Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) RedirectDamage.kind
+      <*> Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) RedirectDamage.amount
+      <*> Fields.defaulted "from" Nothing (Common.maybe ObjectRef.codec) RedirectDamage.from
+      <*> Fields.defaulted "whatRecipient" Nothing (Common.maybe (Filter.codec Keyword.codec)) RedirectDamage.whatRecipient
+      <*> Fields.defaulted "whoRecipient" Nothing (Common.maybe PlayerRelation.codec) RedirectDamage.whoRecipient
+      <*> Fields.required "to" (RedirectDestination.codec ObjectRef.codec) RedirectDamage.to
+      <*> Fields.defaulted "chosenSource" Nothing (Common.maybe (Filter.codec Keyword.codec)) RedirectDamage.chosenSource
+      <*> Fields.defaulted "uses" Uses.Type.Unlimited Uses.codec RedirectDamage.uses
+      <*> Fields.defaulted "whatSource" (Filter.And []) (Filter.codec Keyword.codec) RedirectDamage.whatSource
+      <*> Fields.defaulted "direction" DamageDirection.DealtTo DamageDirection.codec RedirectDamage.direction
+      <*> Fields.defaulted "optional" False Common.boolean RedirectDamage.optional

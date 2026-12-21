@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Replace where
@@ -27,17 +26,11 @@ codec ::
   Codec.Codec ability ->
   Codec.Codec effect ->
   Codec.Codec (Replace.Replace card ability effect)
-codec cardCodec abilityCodec effectCodec = Fields.object $ do
-  duration <- Fields.required "duration" Duration.codec Replace.duration
-  uses <- Fields.required "uses" Uses.codec Replace.uses
-  origin <- Fields.required "origin" ReplacementOrigin.codec Replace.origin
-  condition <- Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) Replace.condition
-  effect <- Fields.required "effect" (ReplacementEffect.codec cardCodec abilityCodec effectCodec) Replace.effect
-  pure
+codec cardCodec abilityCodec effectCodec =
+  Fields.object $
     Replace.MkReplace
-      { Replace.duration = duration,
-        Replace.uses = uses,
-        Replace.origin = origin,
-        Replace.condition = condition,
-        Replace.effect = effect
-      }
+      <$> Fields.required "duration" Duration.codec Replace.duration
+      <*> Fields.required "uses" Uses.codec Replace.uses
+      <*> Fields.required "origin" ReplacementOrigin.codec Replace.origin
+      <*> Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) Replace.condition
+      <*> Fields.required "effect" (ReplacementEffect.codec cardCodec abilityCodec effectCodec) Replace.effect

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CoinFlipped where
@@ -18,11 +17,8 @@ import qualified Parun.Types.CoinFlipped as CoinFlipped
 -- absent key is that flip -- not a default standing in for an answer the rule
 -- gives.
 codec :: Codec.Codec CoinFlipped.CoinFlipped
-codec = Fields.object $ do
-  flipper <- Fields.required "flipper" PlayerId.codec CoinFlipped.flipper
-  won <- Fields.defaulted "won" Nothing (Common.maybe Common.boolean) CoinFlipped.won
-  pure
+codec =
+  Fields.object $
     CoinFlipped.MkCoinFlipped
-      { CoinFlipped.flipper = flipper,
-        CoinFlipped.won = won
-      }
+      <$> Fields.required "flipper" PlayerId.codec CoinFlipped.flipper
+      <*> Fields.defaulted "won" Nothing (Common.maybe Common.boolean) CoinFlipped.won

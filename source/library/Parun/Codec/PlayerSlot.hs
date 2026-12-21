@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PlayerSlot where
@@ -12,11 +11,8 @@ import qualified Parun.Types.PlayerSlot as PlayerSlot
 -- | A bare object keyed by the record's field names, both required: "for each
 -- opponent" and "for each player" are different printed sentences.
 codec :: Codec.Codec PlayerSlot.PlayerSlot
-codec = Fields.object $ do
-  players <- Fields.required "players" PlayerRelation.codec PlayerSlot.players
-  slot <- Fields.required "slot" SlotName.codec PlayerSlot.slot
-  pure
+codec =
+  Fields.object $
     PlayerSlot.MkPlayerSlot
-      { PlayerSlot.players = players,
-        PlayerSlot.slot = slot
-      }
+      <$> Fields.required "players" PlayerRelation.codec PlayerSlot.players
+      <*> Fields.required "slot" SlotName.codec PlayerSlot.slot

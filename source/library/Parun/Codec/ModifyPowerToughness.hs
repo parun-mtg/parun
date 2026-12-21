@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ModifyPowerToughness where
@@ -11,11 +10,8 @@ import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 -- | A bare object keyed by the record's field names, replacing the two-element
 -- array this payload used to be (#1464).
 codec :: Codec.Codec ModifyPowerToughness.ModifyPowerToughness
-codec = Fields.object $ do
-  power <- Fields.required "power" Quantity.codec ModifyPowerToughness.power
-  toughness <- Fields.required "toughness" Quantity.codec ModifyPowerToughness.toughness
-  pure
+codec =
+  Fields.object $
     ModifyPowerToughness.MkModifyPowerToughness
-      { ModifyPowerToughness.power = power,
-        ModifyPowerToughness.toughness = toughness
-      }
+      <$> Fields.required "power" Quantity.codec ModifyPowerToughness.power
+      <*> Fields.required "toughness" Quantity.codec ModifyPowerToughness.toughness

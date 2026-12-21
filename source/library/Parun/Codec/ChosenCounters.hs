@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ChosenCounters where
@@ -12,7 +11,8 @@ import qualified Parun.Types.ChosenCounters as ChosenCounters
 
 -- | The keyword codec is a PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (ChosenCounters.ChosenCounters keyword)
-codec keywordCodec = Fields.object $ do
-  kind <- Fields.required "kind" (CounterKind.codec keywordCodec) ChosenCounters.kind
-  whichPermanent <- Fields.required "whichPermanent" (Filter.codec keywordCodec) ChosenCounters.whichPermanent
-  pure ChosenCounters.MkChosenCounters {ChosenCounters.kind = kind, ChosenCounters.whichPermanent = whichPermanent}
+codec keywordCodec =
+  Fields.object $
+    ChosenCounters.MkChosenCounters
+      <$> Fields.required "kind" (CounterKind.codec keywordCodec) ChosenCounters.kind
+      <*> Fields.required "whichPermanent" (Filter.codec keywordCodec) ChosenCounters.whichPermanent

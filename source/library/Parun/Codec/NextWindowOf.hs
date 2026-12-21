@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.NextWindowOf where
@@ -11,7 +10,8 @@ import qualified Parun.Types.NextWindowOf as NextWindowOf
 
 -- | A bare object keyed by the record's field names.
 codec :: Codec.Codec NextWindowOf.NextWindowOf
-codec = Fields.object $ do
-  window <- Fields.required "window" NextWindow.codec NextWindowOf.window
-  player <- Fields.required "player" PlayerRef.codec NextWindowOf.player
-  pure NextWindowOf.MkNextWindowOf {NextWindowOf.window = window, NextWindowOf.player = player}
+codec =
+  Fields.object $
+    NextWindowOf.MkNextWindowOf
+      <$> Fields.required "window" NextWindow.codec NextWindowOf.window
+      <*> Fields.required "player" PlayerRef.codec NextWindowOf.player

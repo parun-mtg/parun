@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.LifeLossPattern where
@@ -18,11 +17,8 @@ defaultWhose :: ControllerRelation.ControllerRelation
 defaultWhose = ControllerRelation.Related PlayerRelation.AnyPlayer
 
 codec :: Codec.Codec LifeLossPattern.LifeLossPattern
-codec = Fields.object $ do
-  whose <- Fields.defaulted "whose" defaultWhose ControllerRelation.codec LifeLossPattern.whose
-  whichCause <- Fields.defaulted "whichCause" Nothing (Common.maybe LifeLossCause.codec) LifeLossPattern.whichCause
-  pure
+codec =
+  Fields.object $
     LifeLossPattern.MkLifeLossPattern
-      { LifeLossPattern.whose = whose,
-        LifeLossPattern.whichCause = whichCause
-      }
+      <$> Fields.defaulted "whose" defaultWhose ControllerRelation.codec LifeLossPattern.whose
+      <*> Fields.defaulted "whichCause" Nothing (Common.maybe LifeLossCause.codec) LifeLossPattern.whichCause

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PastTurn where
@@ -14,13 +13,9 @@ import qualified Parun.Types.PastTurn as PastTurn
 -- | A bare object keyed by the record's field names. Runtime-only: a past turn
 -- serialises game states, never card data.
 codec :: Codec.Codec PastTurn.PastTurn
-codec = Fields.object $ do
-  activePlayers <- Fields.required "activePlayers" (Common.list PlayerId.codec) PastTurn.activePlayers
-  events <- Fields.required "events" (Common.seq LoggedEvent.codec) PastTurn.events
-  draws <- Fields.defaulted "draws" Map.empty (Common.naturalMap PlayerId.codec Common.natural) PastTurn.draws
-  pure
+codec =
+  Fields.object $
     PastTurn.MkPastTurn
-      { PastTurn.activePlayers = activePlayers,
-        PastTurn.events = events,
-        PastTurn.draws = draws
-      }
+      <$> Fields.required "activePlayers" (Common.list PlayerId.codec) PastTurn.activePlayers
+      <*> Fields.required "events" (Common.seq LoggedEvent.codec) PastTurn.events
+      <*> Fields.defaulted "draws" Map.empty (Common.naturalMap PlayerId.codec Common.natural) PastTurn.draws

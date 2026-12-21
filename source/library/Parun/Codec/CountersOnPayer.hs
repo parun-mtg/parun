@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.CountersOnPayer where
@@ -10,7 +9,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CountersOnPayer as CountersOnPayer
 
 codec :: Codec.Codec CountersOnPayer.CountersOnPayer
-codec = Fields.object $ do
-  kind <- Fields.required "kind" PlayerCounterKind.codec CountersOnPayer.kind
-  count <- Fields.required "count" Common.natural CountersOnPayer.count
-  pure CountersOnPayer.MkCountersOnPayer {CountersOnPayer.kind = kind, CountersOnPayer.count = count}
+codec =
+  Fields.object $
+    CountersOnPayer.MkCountersOnPayer
+      <$> Fields.required "kind" PlayerCounterKind.codec CountersOnPayer.kind
+      <*> Fields.required "count" Common.natural CountersOnPayer.count

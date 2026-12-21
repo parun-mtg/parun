@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ExileLink where
@@ -18,11 +17,12 @@ import qualified Parun.Types.ExileLink as ExileLink
 -- the unnamed exiling ability, "acquisition" to Own, the abilities the
 -- source has of its own, "chosen" to false, and "tokens" to none.
 codec :: Codec.Codec ExileLink.ExileLink
-codec = Fields.object $ do
-  source <- Fields.required "source" ObjectId.codec ExileLink.source
-  ability <- Fields.defaulted "ability" Nothing (Common.maybe AbilityName.codec) ExileLink.ability
-  acquisition <- Fields.defaulted "acquisition" Acquisition.Own Acquisition.codec ExileLink.acquisition
-  chosen <- Fields.defaulted "chosen" False Common.boolean ExileLink.chosen
-  controller <- Fields.defaulted "controller" Nothing (Common.maybe PlayerId.codec) ExileLink.controller
-  tokens <- Fields.defaulted "tokens" Set.empty (Common.set ObjectId.codec) ExileLink.tokens
-  pure ExileLink.MkExileLink {ExileLink.source = source, ExileLink.ability = ability, ExileLink.acquisition = acquisition, ExileLink.chosen = chosen, ExileLink.controller = controller, ExileLink.tokens = tokens}
+codec =
+  Fields.object $
+    ExileLink.MkExileLink
+      <$> Fields.required "source" ObjectId.codec ExileLink.source
+      <*> Fields.defaulted "ability" Nothing (Common.maybe AbilityName.codec) ExileLink.ability
+      <*> Fields.defaulted "acquisition" Acquisition.Own Acquisition.codec ExileLink.acquisition
+      <*> Fields.defaulted "chosen" False Common.boolean ExileLink.chosen
+      <*> Fields.defaulted "controller" Nothing (Common.maybe PlayerId.codec) ExileLink.controller
+      <*> Fields.defaulted "tokens" Set.empty (Common.set ObjectId.codec) ExileLink.tokens

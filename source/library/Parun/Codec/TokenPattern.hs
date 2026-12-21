@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.TokenPattern where
@@ -20,16 +19,11 @@ defaultWhose :: ControllerRelation.ControllerRelation
 defaultWhose = ControllerRelation.Related PlayerRelation.AnyPlayer
 
 codec :: Codec.Codec TokenPattern.TokenPattern
-codec = Fields.object $ do
-  whose <- Fields.defaulted "whose" defaultWhose ControllerRelation.codec TokenPattern.whose
-  -- CR 111.1: elided is ANY token -- Doubling Season's "one or more tokens".
-  whatToken <- Fields.defaulted "whatToken" (Filter.And []) (Filter.codec Keyword.codec) TokenPattern.whatToken
-  effectsOnly <- Fields.defaulted "effectsOnly" False Common.boolean TokenPattern.effectsOnly
-  firstEachTurn <- Fields.defaulted "firstEachTurn" False Common.boolean TokenPattern.firstEachTurn
-  pure
+codec =
+  Fields.object $
     TokenPattern.MkTokenPattern
-      { TokenPattern.whose = whose,
-        TokenPattern.whatToken = whatToken,
-        TokenPattern.effectsOnly = effectsOnly,
-        TokenPattern.firstEachTurn = firstEachTurn
-      }
+      <$> Fields.defaulted "whose" defaultWhose ControllerRelation.codec TokenPattern.whose
+      -- CR 111.1: elided is ANY token -- Doubling Season's "one or more tokens".
+      <*> Fields.defaulted "whatToken" (Filter.And []) (Filter.codec Keyword.codec) TokenPattern.whatToken
+      <*> Fields.defaulted "effectsOnly" False Common.boolean TokenPattern.effectsOnly
+      <*> Fields.defaulted "firstEachTurn" False Common.boolean TokenPattern.firstEachTurn

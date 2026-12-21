@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.ArmDelayedTrigger where
@@ -27,17 +26,11 @@ import qualified Parun.Types.Onset as Onset
 -- The carried `ability` and the `boon` are elided the same way, so an arm naming its card's
 -- declaration writes nothing more than it did.
 codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (ArmDelayedTrigger.ArmDelayedTrigger ability)
-codec abilityCodec = Fields.object $ do
-  name <- Fields.required "name" AbilityName.codec ArmDelayedTrigger.name
-  onset <- Fields.defaulted "onset" Onset.Immediately Onset.codec ArmDelayedTrigger.onset
-  duration <- Fields.defaulted "duration" Nothing (Common.maybe Duration.codec) ArmDelayedTrigger.duration
-  ability <- Fields.defaulted "ability" Nothing (Common.maybe abilityCodec) ArmDelayedTrigger.ability
-  boon <- Fields.defaulted "boon" Nothing (Common.maybe PlayerRef.codec) ArmDelayedTrigger.boon
-  pure
+codec abilityCodec =
+  Fields.object $
     ArmDelayedTrigger.MkArmDelayedTrigger
-      { ArmDelayedTrigger.name = name,
-        ArmDelayedTrigger.onset = onset,
-        ArmDelayedTrigger.duration = duration,
-        ArmDelayedTrigger.ability = ability,
-        ArmDelayedTrigger.boon = boon
-      }
+      <$> Fields.required "name" AbilityName.codec ArmDelayedTrigger.name
+      <*> Fields.defaulted "onset" Onset.Immediately Onset.codec ArmDelayedTrigger.onset
+      <*> Fields.defaulted "duration" Nothing (Common.maybe Duration.codec) ArmDelayedTrigger.duration
+      <*> Fields.defaulted "ability" Nothing (Common.maybe abilityCodec) ArmDelayedTrigger.ability
+      <*> Fields.defaulted "boon" Nothing (Common.maybe PlayerRef.codec) ArmDelayedTrigger.boon

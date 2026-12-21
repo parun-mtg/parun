@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.BlockPermission where
@@ -27,13 +26,9 @@ import qualified Parun.Types.BlockPermission as BlockPermission
 -- The wire format is unchanged by the conversion to a bundle; what it adds is
 -- the schema.
 codec :: Codec.Codec BlockPermission.BlockPermission
-codec = Fields.object $ do
-  affected <- Fields.required "affected" Affected.codec BlockPermission.affected
-  additional <- Fields.required "additional" (Common.maybe Quantity.codec) BlockPermission.additional
-  while <- Fields.defaulted "while" Nothing (Common.maybe Condition.codec) BlockPermission.while
-  pure
+codec =
+  Fields.object $
     BlockPermission.MkBlockPermission
-      { BlockPermission.affected = affected,
-        BlockPermission.additional = additional,
-        BlockPermission.while = while
-      }
+      <$> Fields.required "affected" Affected.codec BlockPermission.affected
+      <*> Fields.required "additional" (Common.maybe Quantity.codec) BlockPermission.additional
+      <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) BlockPermission.while

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.PendingReplacementEffect where
@@ -24,25 +23,15 @@ import qualified Parun.Types.SlotName as SlotName
 -- | Parun.Codec.PreventionRider's shape, field for field: the snapshotted target
 -- map takes 'Common.textMap' for that codec's reason.
 codec :: Codec.Codec PendingReplacementEffect.PendingReplacementEffect
-codec = Fields.object $ do
-  effects <- Fields.required "effects" (Common.seq (Effect.codec Card.codec (GrantedAbility.codec Card.codec))) PendingReplacementEffect.effects
-  ifCant <- Fields.defaulted "ifCant" Seq.empty (Common.seq (Effect.codec Card.codec (GrantedAbility.codec Card.codec))) PendingReplacementEffect.ifCant
-  targets <- Fields.required "targets" (Common.textMap SlotName.unwrap (Right . SlotName.MkSlotName) (Common.set Recipient.codec)) PendingReplacementEffect.targets
-  controller <- Fields.required "controller" PlayerId.codec PendingReplacementEffect.controller
-  source <- Fields.required "source" ObjectId.codec PendingReplacementEffect.source
-  origin <- Fields.defaulted "origin" PendingOrigin.Ordinary PendingOrigin.codec PendingReplacementEffect.origin
-  replaced <- Fields.defaulted "replaced" Nothing (Common.maybe Cause.codec) PendingReplacementEffect.replaced
-  amount <- Fields.defaulted "amount" Nothing (Common.maybe Common.natural) PendingReplacementEffect.amount
-  spent <- Fields.defaulted "spent" Set.empty (Common.set CandidateId.codec) PendingReplacementEffect.spent
-  pure
+codec =
+  Fields.object $
     PendingReplacementEffect.MkPendingReplacementEffect
-      { PendingReplacementEffect.effects = effects,
-        PendingReplacementEffect.ifCant = ifCant,
-        PendingReplacementEffect.targets = targets,
-        PendingReplacementEffect.controller = controller,
-        PendingReplacementEffect.source = source,
-        PendingReplacementEffect.origin = origin,
-        PendingReplacementEffect.replaced = replaced,
-        PendingReplacementEffect.amount = amount,
-        PendingReplacementEffect.spent = spent
-      }
+      <$> Fields.required "effects" (Common.seq (Effect.codec Card.codec (GrantedAbility.codec Card.codec))) PendingReplacementEffect.effects
+      <*> Fields.defaulted "ifCant" Seq.empty (Common.seq (Effect.codec Card.codec (GrantedAbility.codec Card.codec))) PendingReplacementEffect.ifCant
+      <*> Fields.required "targets" (Common.textMap SlotName.unwrap (Right . SlotName.MkSlotName) (Common.set Recipient.codec)) PendingReplacementEffect.targets
+      <*> Fields.required "controller" PlayerId.codec PendingReplacementEffect.controller
+      <*> Fields.required "source" ObjectId.codec PendingReplacementEffect.source
+      <*> Fields.defaulted "origin" PendingOrigin.Ordinary PendingOrigin.codec PendingReplacementEffect.origin
+      <*> Fields.defaulted "replaced" Nothing (Common.maybe Cause.codec) PendingReplacementEffect.replaced
+      <*> Fields.defaulted "amount" Nothing (Common.maybe Common.natural) PendingReplacementEffect.amount
+      <*> Fields.defaulted "spent" Set.empty (Common.set CandidateId.codec) PendingReplacementEffect.spent

@@ -1,4 +1,3 @@
-{-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Codec.Cause where
@@ -16,9 +15,10 @@ import qualified Parun.Types.Cause as Cause
 -- Nothing, the ability no keyword represents, and "kind" to Nothing, no stack
 -- object. Runtime-only.
 codec :: Codec.Codec Cause.Cause
-codec = Fields.object $ do
-  controller <- Fields.required "controller" PlayerId.codec Cause.controller
-  source <- Fields.required "source" ObjectId.codec Cause.source
-  keyword <- Fields.defaulted "keyword" Nothing (Common.maybe KeywordFamily.codec) Cause.keyword
-  kind <- Fields.defaulted "kind" Nothing (Common.maybe StackObjectKind.codec) Cause.kind
-  pure Cause.MkCause {Cause.controller = controller, Cause.source = source, Cause.keyword = keyword, Cause.kind = kind}
+codec =
+  Fields.object $
+    Cause.MkCause
+      <$> Fields.required "controller" PlayerId.codec Cause.controller
+      <*> Fields.required "source" ObjectId.codec Cause.source
+      <*> Fields.defaulted "keyword" Nothing (Common.maybe KeywordFamily.codec) Cause.keyword
+      <*> Fields.defaulted "kind" Nothing (Common.maybe StackObjectKind.codec) Cause.kind
