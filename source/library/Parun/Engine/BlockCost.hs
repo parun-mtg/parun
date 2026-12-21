@@ -104,6 +104,11 @@ costsOn blocker blocked gs =
       -- An unanswerable count contributes no symbols rather than blocking the
       -- block -- the honest reading, since a Quantity that cannot say how many has
       -- not said "many".
+      --
+      -- Unprinted: a share counting the blocker's own counters, which would bind
+      -- the blocker as AttackCost.costsOn binds the attacker; Parun.EffectLintSpec's
+      -- "a combat cost's counted share aims only at the slot its frame binds"
+      -- keeps it out of card data.
       shareOf you source bc = case BlockCost.perBlocker bc of
         PerCreature.Fixed cost -> [cost]
         PerCreature.Counted quantity ->
