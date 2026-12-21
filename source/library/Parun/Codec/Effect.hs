@@ -210,7 +210,7 @@ codec cardCodec abilityCodec =
           Arm.payload "SetInMotion" ObjectRef.codec Effect.SetInMotion (\x -> case x of Effect.SetInMotion y -> Just y; _ -> Nothing),
           Arm.nullary "ClaimPrize" Effect.ClaimPrize,
           Arm.nullary "Forage" Effect.Forage,
-          Arm.nullary "Populate" Effect.Populate,
+          Arm.optionalPayload "Populate" SlotName.codec Effect.Populate (\x -> case x of Effect.Populate y -> Just y; _ -> Nothing),
           Arm.nullary "TimeTravel" Effect.TimeTravel,
           Arm.nullary "Recruit" Effect.Recruit,
           Arm.payload "Discover" Discover.codec Effect.Discover (\x -> case x of Effect.Discover y -> Just y; _ -> Nothing),

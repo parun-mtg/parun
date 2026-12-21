@@ -481,7 +481,7 @@ manaProduced effect = case effect of
   Effect.SetInMotion _ -> Nothing
   Effect.ClaimPrize -> Nothing
   Effect.Forage -> Nothing
-  Effect.Populate -> Nothing
+  Effect.Populate _ -> Nothing
   Effect.TimeTravel -> Nothing
   Effect.Recruit -> Nothing
   Effect.Discover _ -> Nothing
@@ -708,7 +708,7 @@ playerChoice effect = case effect of
   Effect.SetInMotion _ -> Nothing
   Effect.ClaimPrize -> Nothing
   Effect.Forage -> Nothing
-  Effect.Populate -> Nothing
+  Effect.Populate _ -> Nothing
   Effect.TimeTravel -> Nothing
   Effect.Recruit -> Nothing
   Effect.Discover _ -> Nothing
@@ -923,7 +923,7 @@ slotFromRef effect = case effect of
   Effect.SetInMotion _ -> Nothing
   Effect.ClaimPrize -> Nothing
   Effect.Forage -> Nothing
-  Effect.Populate -> Nothing
+  Effect.Populate _ -> Nothing
   Effect.TimeTravel -> Nothing
   Effect.Recruit -> Nothing
   Effect.Discover _ -> Nothing
@@ -1204,7 +1204,7 @@ movesLibraryCard effect = case effect of
   Effect.SetInMotion _ -> False
   Effect.ClaimPrize -> False
   Effect.Forage -> False
-  Effect.Populate -> False
+  Effect.Populate _ -> False
   Effect.TimeTravel -> False
   -- CR 701.70a's first sentence is a draw, which Effect.Draw's arm above already
   -- makes a library move; an ability that recruits is no mana ability.

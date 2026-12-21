@@ -3101,15 +3101,22 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every (Just (RecipientRef.Players (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "lowest"))))) CardSelection.ByChoice))
       " {\"type\":\"ChangeTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"onto\":{\"type\":\"Players\",\"value\":{\"type\":\"InSlot\",\"value\":\"lowest\"}}}} "
-  -- CR 701.36a: nullary, rule 701.36a fixing the quality, the count and the
-  -- chooser, leaving an author nothing to write.
+  -- CR 701.36a: rule 701.36a fixes the quality, the count and the chooser, so
+  -- the only thing an author writes is the slot binding the token.
   Spec.it s "Populate" $
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      Effect.Populate
+      (Effect.Populate Nothing)
       " {\"type\":\"Populate\"} "
+  Spec.it s "Populate with a slot" $
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Populate (Just (SlotName.MkSlotName (Text.pack "token"))))
+      " {\"type\":\"Populate\",\"value\":\"token\"} "
   -- CR 701.56a: nullary, rule 701.56a fixing the candidate set and leaving the
   -- time traveller every choice the action has.
   Spec.it s "TimeTravel" $

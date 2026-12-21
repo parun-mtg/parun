@@ -1517,7 +1517,7 @@ effectChildren c effect = case effect of
   Effect.SetInMotion ref -> fmap Effect.SetInMotion (onObjectRef c ref)
   Effect.ClaimPrize -> pure effect
   Effect.Forage -> pure effect
-  Effect.Populate -> pure effect
+  Effect.Populate named -> fmap Effect.Populate (traverse (onSlot c) named)
   Effect.Learn -> pure effect
   Effect.TimeTravel -> pure effect
   Effect.Recruit -> pure effect

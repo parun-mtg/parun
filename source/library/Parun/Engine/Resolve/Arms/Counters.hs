@@ -1774,9 +1774,10 @@ forage :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.G
 forage settle resolving controller = Monad.void (Forage.forage settle (const True) controller resolving)
 
 -- CR 701.36a: the resolving controller populates; the keyword action is
--- Parun.Engine.Populate.populate's, prompt and all.
-populate :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
-populate settle resolving controller = Populate.populate settle controller resolving
+-- Parun.Engine.Populate.populate's, prompt and all. The slot binds every token
+-- created, Common.bindObjects' reading for Create.
+populate :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Maybe SlotName.SlotName -> Game.Type.Game ()
+populate settle resolving controller mSlot = Populate.populate settle controller resolving >>= Common.bindObjects resolving mSlot
 
 -- CR 701.56a: the resolving controller time travels, one procedure in
 -- Parun.Engine.TimeTravel. Targetless: no CR 608.2b legality to re-check.

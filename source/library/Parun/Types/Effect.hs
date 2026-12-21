@@ -869,9 +869,9 @@ data Effect card ability
     -- everything but the forager's own two choices.
     Forage
   | -- | CR 701.36a: the resolving controller populates, performed by
-    -- Parun.Engine.Populate.populate as one procedure. Nullary, rule 701.36a
-    -- fixing everything but which creature token is copied.
-    Populate
+    -- Parun.Engine.Populate.populate; the slot, if any, binds the token created
+    -- (CR 603.7c), as Create.slot does.
+    Populate (Maybe SlotName.SlotName)
   | -- | CR 701.48a: the resolving controller learns, performed by
     -- Parun.Engine.Learn.learn as one procedure. Nullary, rule 701.48a fixing
     -- everything but the learner's own choices.

@@ -1126,7 +1126,7 @@ effectPlayerRefs effect = case effect of
   Effect.SetInMotion _ -> []
   Effect.ClaimPrize -> []
   Effect.Forage -> []
-  Effect.Populate -> []
+  Effect.Populate _ -> []
   Effect.TimeTravel -> []
   Effect.Recruit -> []
   Effect.Discover (Discover.MkDiscover ref _ _) -> [ref]
@@ -1364,7 +1364,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.SetInMotion _ -> Map.empty
   Effect.ClaimPrize -> Map.empty
   Effect.Forage -> Map.empty
-  Effect.Populate -> Map.empty
+  Effect.Populate _ -> Map.empty
   Effect.TimeTravel -> Map.empty
   Effect.Recruit -> Map.empty
   Effect.Discover (Discover.MkDiscover _ quantity _) -> quantitySlots quantity
@@ -2409,7 +2409,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.SetInMotion _ -> True
   Effect.ClaimPrize -> True
   Effect.Forage -> True
-  Effect.Populate -> True
+  Effect.Populate _ -> True
   Effect.TimeTravel -> True
   Effect.Recruit -> True
   Effect.Discover (Discover.MkDiscover _ quantity _) -> Quantity.slotsAreExhaustive quantity
@@ -2743,7 +2743,7 @@ hasRead wanted =
         Effect.SetInMotion _ -> False
         Effect.ClaimPrize -> False
         Effect.Forage -> False
-        Effect.Populate -> False
+        Effect.Populate _ -> False
         Effect.TimeTravel -> False
         Effect.Recruit -> False
         Effect.Discover (Discover.MkDiscover _ quantity _) -> Quantity.hasRead wanted quantity
@@ -3089,7 +3089,7 @@ boundSlots effect = case effect of
   Effect.SetInMotion _ -> Set.empty
   Effect.ClaimPrize -> Set.empty
   Effect.Forage -> Set.empty
-  Effect.Populate -> Set.empty
+  Effect.Populate mSlot -> foldMap Set.singleton mSlot
   Effect.TimeTravel -> Set.empty
   Effect.Recruit -> Set.empty
   -- CR 701.57c's discovered card, as it was in exile, for a later clause.

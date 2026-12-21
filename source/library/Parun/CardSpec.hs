@@ -6241,7 +6241,7 @@ effectFilters effect = case effect of
   Effect.SetInMotion ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.ClaimPrize -> []
   Effect.Forage -> []
-  Effect.Populate -> []
+  Effect.Populate _ -> []
   Effect.TimeTravel -> []
   Effect.Recruit -> []
   Effect.Discover (Discover.MkDiscover _ quantity _) -> frame Unframed (quantityFilters quantity)
