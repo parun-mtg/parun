@@ -13,8 +13,8 @@
             "label": "m2"
           },
           {
-            "card": "Squire",
-            "label": "squire"
+            "card": "Youthful Knight",
+            "label": "knight"
           },
           {
             "card": "Grizzly Bears",
@@ -94,7 +94,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 111.1 / 611.2a / 702.10b / 514.2 Rally at the Hornburg creates two 1/1 white Human Soldier tokens and gives Humans you control haste until end of turn",
-  "note": "The summoning-sick Squire and both new tokens gain haste and attack; the sick Grizzly Bears is no Human, and bob's Benalish Hero is not alice's. The haste ends with the turn.",
+  "note": "The summoning-sick Youthful Knight, a Human but no Soldier, and both new tokens gain haste and attack; the sick Grizzly Bears is no Human, and bob's Benalish Hero is not alice's. The haste ends with the turn.",
   "timeline": [
     {
       "do": {
@@ -136,7 +136,7 @@
           "keyword": {
             "type": "Haste"
           },
-          "object": "$squire"
+          "object": "$knight"
         }
       },
       "player": "alice",
@@ -198,7 +198,7 @@
     {
       "do": {
         "Attack": [
-          "$squire",
+          "$knight",
           "Human Soldier Token",
           "Human Soldier Token#2"
         ]
@@ -218,7 +218,7 @@
     {
       "check": {
         "Life": {
-          "life": 17,
+          "life": 16,
           "player": "bob"
         }
       },
@@ -233,7 +233,7 @@
           "keyword": {
             "type": "Haste"
           },
-          "object": "$squire"
+          "object": "$knight"
         }
       },
       "player": "bob",
