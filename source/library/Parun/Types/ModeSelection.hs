@@ -44,6 +44,12 @@ import qualified Parun.Types.Quantity as Quantity
 -- Silverquill's ruling: zero or two, never one). A wrapper rather than a range,
 -- which would admit the sizes between.
 --
+-- 'ChooseExactlyAtRandom' is next: "choose one at random" (Typhoid Mary,
+-- Fractured), 'ChooseExactly' with the modes drawn from the legal ones rather
+-- than asked for, when they would be chosen (CR 700.2b). Not implemented: on a
+-- spell, whose caster would be asked (#14011). Parun.AbilitySlotLintSpec's "no
+-- spell or activated ability picks its modes at random" keeps it off both.
+--
 -- 'ChoosePawprintsWithRepeats' is the last: CR 700.2i bounds a WEIGHTED total
 -- rather than a number of modes (Parun.Types.ChoosePawprints), under CR
 -- 700.2d's exception, which every pawprint printing carries.
@@ -69,5 +75,6 @@ data ModeSelection
   | ChooseInstead (ChooseInstead.ChooseInstead ModeSelection)
   | ChooseUpTo Quantity.Quantity
   | ChooseOptionally ModeSelection
+  | ChooseExactlyAtRandom Natural.Natural
   | ChoosePawprintsWithRepeats ChoosePawprints.ChoosePawprints
   deriving (Eq, Ord, Show)

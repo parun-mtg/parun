@@ -105,6 +105,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.ChooseBetween as ChooseBetween
+import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
@@ -1039,6 +1040,25 @@ crossModeCardOffends :: Face.Face Card.Type.Card -> Bool
 crossModeCardOffends face =
   any Target.crossModeReads (Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face))
 
+-- Does this face pick modes at random somewhere the draw never runs? Only a
+-- trigger's placement draws them, and only for a settled instruction that is
+-- itself the draw (Modal.drawsModes): a spell or activated ability would ask its
+-- player, and so would a draw under "you may". Printed on triggers and on
+-- playtest spells only (gap #14011).
+randomModesCardOffends :: Face.Face Card.Type.Card -> Bool
+randomModesCardOffends face =
+  let picks selection = case selection of
+        ModeSelection.ChooseExactlyAtRandom _ -> True
+        ModeSelection.ChooseInstead ci -> picks (ChooseInstead.ordinary ci) || picks (ChooseInstead.instead ci)
+        ModeSelection.ChooseOptionally inner -> picks inner
+        _ -> False
+      underMay selection = case selection of
+        ModeSelection.ChooseInstead ci -> underMay (ChooseInstead.ordinary ci) || underMay (ChooseInstead.instead ci)
+        ModeSelection.ChooseOptionally inner -> picks inner
+        _ -> False
+   in any (picks . Modal.selection) (Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face))
+        || any (underMay . Modal.selection . TriggeredAbility.modal) (Face.triggeredAbilities face)
+
 -- Does this mode write an apart or crowded joint check
 -- Parun.Engine.Cast.castAimable prices only up to Target.subsetBudget
 -- (Target.cappedWalk), or a wide Differing slot beside another slot, which
@@ -1933,6 +1953,24 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (crossModeCardOffends face)) "the real card's trigger is accepted"
     Spec.assertBool s (any (\modal -> crossModeCardOffends face {Face.spell = modal}) modals) "its modes as a spell are rejected"
     Spec.assertBool s (any (\modal -> crossModeCardOffends face {Face.activatedAbilities = [activated modal]}) modals) "and as an activated ability"
+  -- CR 700.2a/700.2b: modes picked at random are drawn as a trigger is put on
+  -- the stack and nowhere else (gap #14011).
+  Spec.it s "no spell or activated ability picks its modes at random" $ do
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted randomModesCardOffends . snd) pool)
+    Spec.assertEqWith s "random modes are a trigger's" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The lint itself, on Typhoid Mary's modes moved onto its spell and onto an
+  -- activated ability, and put under a "you may".
+  Spec.it s "the lint itself catches a spell or activated ability picking its modes at random" $ do
+    mary <- S.printingOf s registry "Typhoid Mary, Fractured"
+    let face = S.combinedFace mary
+        abilities = Face.triggeredAbilities face
+        modals = fmap TriggeredAbility.modal abilities
+        activated modal = (CardSpec.modalActivated []) {ActivatedAbility.modal = modal}
+        optional modal = modal {Modal.selection = ModeSelection.ChooseOptionally (Modal.selection modal)}
+    Spec.assertBool s (not (randomModesCardOffends face)) "the real card's trigger is accepted"
+    Spec.assertBool s (any (\modal -> randomModesCardOffends face {Face.spell = modal}) modals) "its modes as a spell are rejected"
+    Spec.assertBool s (any (\modal -> randomModesCardOffends face {Face.activatedAbilities = [activated modal]}) modals) "and as an activated ability"
+    Spec.assertBool s (randomModesCardOffends face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = optional (TriggeredAbility.modal ability)}) abilities}) "and under a may"
   -- The same equality on the slot's THIRD read, beside its pool's and its
   -- filter's: CR 202.3's computed bound (Resolve.targetSlotSlots). A bound may
   -- name CR 603.2's "that player" through a PlayerRef buried INSIDE the number --

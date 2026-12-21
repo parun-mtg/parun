@@ -80,6 +80,14 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
       (ModeSelection.ChooseOptionally (ModeSelection.ChooseExactly 2))
       " {\"type\":\"ChooseOptionally\",\"value\":{\"type\":\"ChooseExactly\",\"value\":2}} "
 
+  -- Typhoid Mary, Fractured (data/cards/typhoid-mary-fractured.json).
+  Spec.it s "ChooseExactlyAtRandom" $
+    Common.assertCodec
+      s
+      ModeSelection.codec
+      (ModeSelection.ChooseExactlyAtRandom 1)
+      " {\"type\":\"ChooseExactlyAtRandom\",\"value\":1} "
+
   -- CR 700.2i (data/cards/season-of-loss.json).
   Spec.it s "ChoosePawprintsWithRepeats" $
     Common.assertCodec
