@@ -4463,7 +4463,7 @@ traverseCounters c =
 -- flipped, exiled face down, noted or admitting an instant or sorcery are left
 -- as they are.
 entryRidersChildren :: (Applicative f) => CopyChildren ability effect f -> EntryRiders.EntryRiders Quantity.Quantity ability -> f (EntryRiders.EntryRiders Quantity.Quantity ability)
-entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking transformed counters under exiledFaceDown attachedTo faceDown flipped noted characteristics admitsInstantOrSorcery countersOf) =
+entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking transformed counters under exiledFaceDown attachedTo faceDown flipped noted characteristics admitsInstantOrSorcery countersOf tappedIf) =
   let -- Kind and gate (CR 614.12) alike; traverseCounters' merge on collision.
       traverseEntryCounters =
         fmap (Map.fromListWith (\greater lesser -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus lesser greater))))
@@ -4494,6 +4494,7 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
         <*> traverse (copyModification c) characteristics
         <*> pure admitsInstantOrSorcery
         <*> traverse (copySlot c) countersOf
+        <*> traverse (copyFilter c) tappedIf
 
 -- | A search's printed portion: its count by the quantity visit, its pile by
 -- the slot visit.
