@@ -1,0 +1,87 @@
+{
+  "description": "Curiosity Crafter draws one card when alice's Bear token and her nontoken Bear both hit bob, so the nontoken draws nothing",
+  "note": "Distinct damage: the token and the nontoken connect together, so exactly one draw shows the filter excludes the nontoken. Alice's library is Islands; a draw is counted in hand.",
+  "board": {
+    "active": "alice",
+    "step": "DeclareAttackers",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Curiosity Crafter",
+            "label": "crafter"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "tok",
+            "token": true,
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "real",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "life": 20,
+        "library": [
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$tok",
+          "$real"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndOfCombat",
+      "player": "alice",
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 16
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndOfCombat",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Hand",
+          "card": "Island",
+          "count": 1
+        }
+      }
+    }
+  ]
+}

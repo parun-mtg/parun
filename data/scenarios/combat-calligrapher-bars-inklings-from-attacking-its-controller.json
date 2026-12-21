@@ -1,0 +1,101 @@
+{
+  "description": "Carol's Inkling may attack bob but not alice, who controls Combat Calligrapher",
+  "note": "Three seats so the Mascot has a second legal target, bob, and the bar on alice alone is what binds it to bob unasked; the Bears attack alice, so the bar is the Inkling's own. Carol's attack on bob also makes her an Inkling Token attacking bob.",
+  "board": {
+    "active": "carol",
+    "step": "DeclareAttackers",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Combat Calligrapher"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "carol",
+        "battlefield": [
+          {
+            "card": "Inkling Mascot",
+            "label": "ink",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bear",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "carol",
+      "do": {
+        "Attack": [
+          "$ink",
+          "$bear"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "carol",
+      "source": "$bear",
+      "do": {
+        "ChooseAttackTarget": "$alice"
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "carol",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "alice",
+      "do": {
+        "Block": {}
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareBlockers",
+      "player": "carol",
+      "check": {
+        "Attackers": {
+          "attackers": {
+            "Grizzly Bears": "$alice",
+            "Inkling Mascot": "$bob",
+            "Inkling Token": "$bob"
+          }
+        }
+      }
+    }
+  ]
+}
