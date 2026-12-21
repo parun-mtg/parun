@@ -1,0 +1,283 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Elementalist's Palette",
+            "label": "palette",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i0",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i3",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i4",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i5",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Braingeyser",
+            "label": "b1"
+          },
+          {
+            "card": "Braingeyser",
+            "label": "b2"
+          },
+          {
+            "card": "Divination",
+            "label": "div"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains",
+            "label": "aalib0"
+          },
+          {
+            "card": "Plains",
+            "label": "aalib1"
+          },
+          {
+            "card": "Plains",
+            "label": "aalib2"
+          },
+          {
+            "card": "Plains",
+            "label": "aalib3"
+          },
+          {
+            "card": "Plains",
+            "label": "aalib4"
+          },
+          {
+            "card": "Plains",
+            "label": "aalib5"
+          },
+          {
+            "card": "Plains",
+            "label": "aalib6"
+          },
+          {
+            "card": "Plains",
+            "label": "aalib7"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island",
+            "label": "bblib0"
+          },
+          {
+            "card": "Island",
+            "label": "bblib1"
+          },
+          {
+            "card": "Island",
+            "label": "bblib2"
+          },
+          {
+            "card": "Island",
+            "label": "bblib3"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 107.3 / 106.6 / 603.2: casting a spell with X in its cost puts two charge counters on the Palette, whose {T} ability then adds one colorless per counter that only pays a cost containing X",
+  "note": "Braingeyser X=1 paid UU+1 lands gives the two counters; X=2 is then paid entirely by the Palette's two restricted colorless mana, leaving the tapped Palette with 4 counters. The Islands i3 and i4 pay UU.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$b1",
+          "x": 1,
+          "targets": [
+            "$alice"
+          ],
+          "mana": [
+            "$i0",
+            "$i1",
+            "$i2",
+            null
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 2,
+          "kind": {
+            "type": "Named",
+            "value": "charge"
+          },
+          "object": "$palette"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$b2",
+          "x": 2,
+          "targets": [
+            "$alice"
+          ],
+          "mana": [
+            "$palette",
+            "$i3",
+            "$i4",
+            null
+          ],
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colorless"
+                },
+                "restriction": {
+                  "paysCostsContaining": [
+                    {
+                      "type": "VariableSymbol"
+                    }
+                  ]
+                },
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "tags": [
+                  {
+                    "CardType": "Artifact"
+                  }
+                ]
+              },
+              {
+                "manaType": {
+                  "type": "Colorless"
+                },
+                "restriction": {
+                  "paysCostsContaining": [
+                    {
+                      "type": "VariableSymbol"
+                    }
+                  ]
+                },
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "tags": [
+                  {
+                    "CardType": "Artifact"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Hand",
+          "card": "Plains",
+          "count": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$palette",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 4,
+          "kind": {
+            "type": "Named",
+            "value": "charge"
+          },
+          "object": "$palette"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

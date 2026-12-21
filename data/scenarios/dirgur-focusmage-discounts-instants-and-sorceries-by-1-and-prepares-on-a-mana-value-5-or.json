@@ -1,0 +1,201 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Dirgur Focusmage",
+            "label": "dirgur",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i0",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i3",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i4",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i5",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i6",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Divination",
+            "label": "div"
+          },
+          {
+            "card": "Opportunity",
+            "label": "opp"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains",
+            "label": "alib0"
+          },
+          {
+            "card": "Plains",
+            "label": "alib1"
+          },
+          {
+            "card": "Plains",
+            "label": "alib2"
+          },
+          {
+            "card": "Plains",
+            "label": "alib3"
+          },
+          {
+            "card": "Plains",
+            "label": "alib4"
+          },
+          {
+            "card": "Plains",
+            "label": "alib5"
+          },
+          {
+            "card": "Plains",
+            "label": "alib6"
+          },
+          {
+            "card": "Plains",
+            "label": "alib7"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island",
+            "label": "blib0"
+          },
+          {
+            "card": "Island",
+            "label": "blib1"
+          },
+          {
+            "card": "Island",
+            "label": "blib2"
+          },
+          {
+            "card": "Island",
+            "label": "blib3"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f / 723.3a: Dirgur Focusmage lowers each instant or sorcery's cost by {1} (Divination for two lands, Opportunity for five) and becomes prepared only when a spell with mana value 5 or greater is cast from hand",
+  "note": "Divination (mana value 3) leaves it unprepared, Opportunity (mana value 6, cast for five lands) prepares it; both are paid with exactly the reduced mana.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$div",
+          "mana": [
+            "$i0",
+            "$i1",
+            null
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "object": "$dirgur",
+          "of": "Designations"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$opp",
+          "targets": [
+            "$alice"
+          ],
+          "mana": [
+            "$i2",
+            "$i3",
+            "$i4",
+            "$i5",
+            "$i6"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Prepared"
+          ],
+          "object": "$dirgur",
+          "of": "Designations"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
