@@ -22,6 +22,7 @@
         }
       ],
       "name": "Zimone, Infinite Analyst",
+      "oracleText": "The first spell you cast with {X} in its mana cost each turn costs {1} less to cast for each +1/+1 counter on Zimone.\nWhenever you cast your first spell with {X} in its mana cost each turn, put two +1/+1 counters on Zimone.",
       "playerAbilities": [
         {
           "effect": {

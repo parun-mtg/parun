@@ -140,6 +140,7 @@
         }
       ],
       "name": "Thunderclap Drake",
+      "oracleText": "Flying\nInstant and sorcery spells you cast cost {1} less to cast.\n{2}{U}, Sacrifice this creature: When you next cast an instant or sorcery spell this turn, copy it for each time you've cast your commander from the command zone this game. You may choose new targets for the copies.",
       "playerAbilities": [
         {
           "effect": {

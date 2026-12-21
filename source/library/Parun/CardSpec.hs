@@ -3139,6 +3139,8 @@ namedTokens =
       CardName.MkCardName (Text.pack "Carnivore"),
       -- Cloudseeder's "a 1/1 blue Faerie creature token named Cloud Sprite".
       CardName.MkCardName (Text.pack "Cloud Sprite"),
+      -- Scriv, the Obligator's "a white Aura enchantment token named Contract".
+      CardName.MkCardName (Text.pack "Contract"),
       -- CR 111.10j's Cursed Role (Spiteful Hexmage).
       CardName.MkCardName (Text.pack "Cursed"),
       -- Castle Doom's "a 3/3 colorless Robot Villain artifact creature token

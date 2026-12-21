@@ -28,6 +28,7 @@
         }
       ],
       "name": "Commander's Insight",
+      "oracleText": "Target player draws X cards plus an additional card for each time they've cast a commander from the command zone this game.",
       "spell": {
         "modes": [
           {

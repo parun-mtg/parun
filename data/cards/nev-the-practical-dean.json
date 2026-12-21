@@ -15,6 +15,7 @@
         }
       ],
       "name": "Nev, the Practical Dean",
+      "oracleText": "Creatures you control with counters on them have trample.\nWhenever you cast your first spell with {X} in its mana cost each turn, put X +1/+1 counters on Nev.",
       "power": {
         "type": "Literal",
         "value": 2
