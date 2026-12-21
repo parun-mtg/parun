@@ -1527,7 +1527,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Counter {} -> Map.empty
   Effect.PutCounters (PutCounters.MkPutCounters _ _ quantity _ _ _ _) -> quantitySlots quantity
   Effect.Divide divide -> quantitySlots (Divide.quantity divide)
-  -- CR 122.8 reads its tally off ONE object, so `from` is read singly, where the
+  -- CR 122.8 reads its tally off ONE object (or one event's, under
+  -- Binding.thoseKinds), so `from` is read singly, where the
   -- destination is an ObjectRef and may sweep.
   Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _) -> oneSlot from
   Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among _) -> case among of

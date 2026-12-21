@@ -13,7 +13,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 -- Not Parun.Types.PutCounters, whose one kind the card settles: here the kinds
 -- are read off a group or a trigger event (Parun.Types.CounterKindsFrom). Not
 -- Parun.Types.PutCountersFrom either, which copies one object's tally (CR
--- 122.8) where this puts ONE counter of each kind.
+-- 122.8), or a trigger event's, where this puts ONE counter of each kind.
 data PutCounterOfEachKind = MkPutCounterOfEachKind
   { -- | Where the kinds are read, each kind once however many members bear
     -- it.

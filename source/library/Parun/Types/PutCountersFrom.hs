@@ -43,6 +43,10 @@ import qualified Parun.Types.SlotName as SlotName
 -- stated about "one object's counters", one object, and every printing reads it
 -- off a slot the ability already holds -- the source itself under Iron
 -- Apprentice's "when this creature dies".
+--
+-- `from` may instead be Parun.Engine.Binding's reserved thoseKinds slot, whose
+-- tally is what the trigger's own event put (CR 122.6) rather than all an object
+-- has: Captain Marvel, Apex Avenger's "the same number and kind of counters".
 data PutCountersFrom = MkPutCountersFrom
   { from :: SlotName.SlotName,
     kind :: Maybe (CounterKind.CounterKind Keyword.Keyword),

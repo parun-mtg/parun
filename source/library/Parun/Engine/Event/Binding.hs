@@ -287,8 +287,10 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- not the damage that caused it (CR 306.8's removal saturates), and one CR
   -- 510.2 batch is one record. Auntie Ool, Cursewretch reads the creature.
   --
-  -- The KIND under `thoseKinds`, for an object's counters: Aragorn, Company
-  -- Leader's "those kinds of counters", a batch's the union (batchBindings).
+  -- The KIND and its number under `thoseKinds`, for an object's counters:
+  -- Aragorn, Company Leader's "those kinds of counters", a batch's the sum per
+  -- kind (batchBindings). The number is the event's own, after any replacement
+  -- (CR 614.6).
   --
   -- Unconditional given a match, which is what eventBindingSlots' promise needs:
   -- every counter event carries its object and both counts. The amount needs one
@@ -311,7 +313,11 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
             withAmount = case CounterTrigger.grouping counterTrigger of
               CounterGrouping.EachPermanent -> Binding.setEventAmount amount
               _ -> id
-            withKinds = maybe id (Binding.setThoseKinds . Set.singleton) (objectCounterKind event)
+            -- EachCounter's occurrence is one counter (counterOccurrences).
+            number = case CounterTrigger.grouping counterTrigger of
+              CounterGrouping.EachCounter -> 1
+              _ -> amount
+            withKinds = maybe id (\kind -> Binding.setThoseKinds (Map.singleton kind number)) (objectCounterKind event)
          in withKinds (withObject (withAmount Map.empty))
   -- CR 603.2c's batch reading: the damagers' CONTROLLER, Norn's Decree's "that
   -- opponent", off the same `postEventView` the matcher read the Filter
@@ -1121,8 +1127,8 @@ batchPartition cond bindings =
 -- is the whole Parun.Types.EventGroup (one `batchPartition` key's share of it),
 -- so its bindings are the JOIN of what each member it matched contributes, in
 -- log order. Binding.amount ADDS across members -- "that many" counts the batch,
--- not its first event -- Binding.objects appends, and Binding.kinds unions
--- ("those kinds of counters" are the batch's); every other field keeps
+-- not its first event -- Binding.objects appends, and Binding.kinds adds per
+-- kind ("those kinds of counters" are the batch's); every other field keeps
 -- Binding.mergeBinding's left bias. Called by both gatherers, eventTriggers and delayedPending, with the
 -- per-member eventBindings of every matching member.
 --
@@ -1134,7 +1140,7 @@ batchBindings (first :| rest) =
         (Binding.mergeBinding a b)
           { Binding.Type.amount = Foldable.asum [(+) <$> Binding.Type.amount a <*> Binding.Type.amount b, Binding.Type.amount a, Binding.Type.amount b],
             Binding.Type.objects = Binding.Type.objects a <> Binding.Type.objects b,
-            Binding.Type.kinds = Binding.Type.kinds a <> Binding.Type.kinds b
+            Binding.Type.kinds = Foldable.asum [Map.unionWith (+) <$> Binding.Type.kinds a <*> Binding.Type.kinds b, Binding.Type.kinds a, Binding.Type.kinds b]
           }
    in List.foldl' (Map.unionWith join) first rest
 

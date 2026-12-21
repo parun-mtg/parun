@@ -37,7 +37,7 @@ codec =
       <*> Fields.defaulted "division" Nothing (Common.maybe (Common.multiset Recipient.codec)) Binding.division
       <*> Fields.defaulted "perMember" Nothing (Common.maybe (Common.multiset Recipient.codec)) Binding.perMember
       <*> Fields.defaulted "mana" Nothing (Common.maybe Mana.codec) Binding.mana
-      <*> Fields.defaulted "kinds" Nothing (Common.maybe (Common.set (CounterKind.codec Keyword.codec))) Binding.kinds
+      <*> Fields.defaulted "kinds" Nothing (Common.maybe (Common.multiset (CounterKind.codec Keyword.codec))) Binding.kinds
 
 -- | A name-keyed map as a JSON OBJECT keyed by the slot name.
 codecMap :: Codec.Codec (Map.Map SlotName.SlotName Binding.Binding)

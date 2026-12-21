@@ -52,7 +52,7 @@ spec s = Spec.describe s "Parun.Codec.Binding" $ do
             Binding.division = Just (Map.fromList [(Recipient.ToPlayer (PlayerId.MkPlayerId 0), 3), (Recipient.ToCreature (ObjectId.MkObjectId 7), 1)]),
             Binding.perMember = Just (Map.fromList [(Recipient.ToPlayer (PlayerId.MkPlayerId 1), 0), (Recipient.ToPlayer (PlayerId.MkPlayerId 2), 3)]),
             Binding.mana = Just (Mana.MkMana [ManaSpec.plain ManaType.Colorless]),
-            Binding.kinds = Just (Set.singleton CounterKind.PlusOnePlusOne)
+            Binding.kinds = Just (Map.singleton CounterKind.PlusOnePlusOne 2)
           }
       )
       ( "{\"targets\":[{\"type\":\"ToPlayer\",\"value\":0}],"
@@ -63,7 +63,7 @@ spec s = Spec.describe s "Parun.Codec.Binding" $ do
           <> "\"perMember\":[{\"key\":{\"type\":\"ToPlayer\",\"value\":1},\"value\":0},{\"key\":{\"type\":\"ToPlayer\",\"value\":2},\"value\":3}],"
           <> "\"mana\":["
           <> ManaSpec.plainJson "{\"type\":\"Colorless\"}"
-          <> "],\"kinds\":[{\"type\":\"PlusOnePlusOne\"}]}"
+          <> "],\"kinds\":[{\"key\":{\"type\":\"PlusOnePlusOne\"},\"value\":2}]}"
       )
   -- A name-keyed map is a JSON OBJECT keyed by the slot name, written in
   -- ascending key order. The two entries are inserted in DESCENDING slot-name
