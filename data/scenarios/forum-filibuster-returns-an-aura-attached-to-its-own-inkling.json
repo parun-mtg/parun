@@ -1,0 +1,115 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Forum Filibuster",
+            "label": "ff"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Pacifism",
+            "label": "pac"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains",
+            "label": "aalib0"
+          },
+          {
+            "card": "Plains",
+            "label": "aalib1"
+          },
+          {
+            "card": "Plains",
+            "label": "aalib2"
+          },
+          {
+            "card": "Plains",
+            "label": "aalib3"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island",
+            "label": "bblib0"
+          },
+          {
+            "card": "Island",
+            "label": "bblib1"
+          },
+          {
+            "card": "Island",
+            "label": "bblib2"
+          },
+          {
+            "card": "Island",
+            "label": "bblib3"
+          }
+        ]
+      }
+    ],
+    "step": "Upkeep"
+  },
+  "description": "CR 303.4f / 603.12: the Aura returned by Forum Filibuster's reflexive trigger enters attached to the Inkling just created, not to a creature its controller chooses",
+  "note": "Pacifism is the only creature-enchanting Aura offered; bob has no creatures, so the token is its only possible host.",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "target": [
+            "$pac"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "Inkling Token",
+          "object": "Pacifism",
+          "of": "AttachedTo"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Battlefield",
+          "card": "Pacifism",
+          "count": 1
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}
