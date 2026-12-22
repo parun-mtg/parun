@@ -140,8 +140,20 @@
                         "type": "PlusOnePlusOne"
                       },
                       "quantity": {
-                        "type": "BoundCount",
-                        "value": "binned"
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "IsInZone",
+                            "value": "Graveyard"
+                          },
+                          "scope": {
+                            "type": "OverBound",
+                            "value": "binned"
+                          }
+                        }
                       },
                       "ref": {
                         "type": "InSlot",
