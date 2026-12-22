@@ -4587,6 +4587,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Mesmerizing Dose", 1), -- Claustrophobia's entering tap, before a proliferate
         ("Blossombind", 1), -- Claustrophobia's wording
         ("Unquenchable Thirst", 1), -- Claustrophobia's wording, behind a Desert check
+        ("So Shiny", 1), -- Claustrophobia's tap, behind a token check
         ("Frozen in Ice", 1), -- Claustrophobia's wording
         ("Starlight Snare", 1), -- Claustrophobia's wording
         ("Ringing Strike Mastery", 1), -- Claustrophobia's wording
