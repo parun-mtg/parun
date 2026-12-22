@@ -99,6 +99,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Label as Label
+import qualified Parun.Types.LoopTally as LoopTally
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaActivation as ManaActivation
 import qualified Parun.Types.ManaCost as ManaCost
@@ -2572,12 +2573,12 @@ assistSpec s registry = Spec.describe s "Charging Binox" $ do
         run alice bob = State.runState (Engine.runGameAsked (seeingAssist alice bob forestId (take 3 plainsIds)) (S.runningFor 7 gs) (S.cast S.alice spell)) []
         (_, seenKeep) = run OptionalDecision.Declines OptionalDecision.Declines
         (_, seenReverse) = run OptionalDecision.Exercises OptionalDecision.Declines
-        ((_, neither), seenNeither) = run OptionalDecision.Exercises OptionalDecision.Exercises
+        ((_, neither), _) = run OptionalDecision.Exercises OptionalDecision.Exercises
     Spec.assertEqWith s "bob is asked with alice's reversed Forest untapped" (fmap (isTapped forestId) seenReverse) [False, False, False]
     Spec.assertEqWith s "and with her kept Forest tapped" (fmap (isTapped forestId) seenKeep) [True, True, True]
-    -- CR 104.4b: the tally bob's question restarted survives the final restore,
+    -- CR 104.4b: the restart bob's answer made survives the final restore,
     -- which for two reversals goes back to a state from before the cast.
-    Spec.assertEqWith s "CR 104.4b the last question's restart stands" (fmap (Bookkeeping.sinceQuestion . GameState.bookkeeping) (take 1 (reverse seenNeither))) [Bookkeeping.sinceQuestion (GameState.bookkeeping neither)]
+    Spec.assertEqWith s "CR 104.4b the last question's restart stands" (Bookkeeping.sinceQuestion (GameState.bookkeeping neither)) LoopTally.empty
 
 -- Answer CR 702.132a's two prompts with `helper` and `amount`, and each mana
 -- window with the lands that window's player is meant to tap -- alice the one

@@ -794,13 +794,18 @@ permute xs order =
 -- Bookkeeping.sinceQuestion, so a loop asking nothing else is still a draw, at
 -- a higher limit.
 -- docs/decisions/when-a-game-running-by-itself-is-a-mandatory-loop.md.
+--
+-- Written once the question is ANSWERED, so asking changes nothing: a replay
+-- stopped at any prompt of one decision holds the same state (Parun.RecordSpec's
+-- "a game cut short replays to where it stopped").
 choose :: Prompt.Prompt a -> Game.Game a
 choose p = do
+  answer <- ask p
   State.modify' . overBookkeeping $ case p of
     Prompt.OrderTriggers {} -> LoopTally.restartOrdered
     Prompt.OrderTimestamps {} -> LoopTally.restartOrdered
     _ -> LoopTally.restart
-  ask p
+  pure answer
 
 -- | CR 734.1: notes why `pid`'s cast, activation or combat declaration was
 -- reversed, once the reversal has put back the state the action began in
