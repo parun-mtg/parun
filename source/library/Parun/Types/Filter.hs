@@ -546,7 +546,7 @@ data Filter keyword
     EnteredThisTurn EnteredZone.EnteredZone
   | -- | CR 122: counters of this kind, or of any kind for Nothing, moved this
     -- way on the candidate earlier this turn, as the object it is now (CR
-    -- 400.7); a put names its putter (CR 122.6a).
+    -- 400.7); a put names its putter (CR 122.6a), a removal may name its remover.
     CountersMovedThisTurn CounterMotion.CounterMotion (Maybe (CounterKind.CounterKind keyword))
   | -- | CR 302.6: the candidate's CONTROLLER has controlled it continuously since
     -- their most recent turn began -- Total War's "creatures the player hasn't

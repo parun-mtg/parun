@@ -1806,7 +1806,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.DeclaredAttackerThisCombat)) "player"
 
   Spec.describe s "CountersMovedThisTurn" $ do
-    let putBy pid kind = blackCreature {Filter.countersMovedThisTurn = Map.singleton (Just (PlayerId.MkPlayerId pid), kind) 1}
+    let putBy pid kind = blackCreature {Filter.countersMovedThisTurn = Map.singleton (Right (PlayerId.MkPlayerId pid), kind) 1}
         yours = Filter.Type.CountersMovedThisTurn (CounterMotion.Put PlayerRelation.You) (Just CounterKind.PlusOnePlusOne)
     Spec.it s "CR 122.6a matches a candidate the perspective put the kind on" $ do
       Spec.assertBool s (Filter.matches self (putBy 0 CounterKind.PlusOnePlusOne) yours) "you put one"
@@ -1822,12 +1822,19 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "is vacuously false with no perspective" $ do
       Spec.assertBool s (not (Filter.matches noPerspective (putBy 0 CounterKind.PlusOnePlusOne) (Filter.Type.CountersMovedThisTurn (CounterMotion.Put PlayerRelation.AnyPlayer) (Just CounterKind.PlusOnePlusOne)))) "no perspective"
     Spec.it s "CR 122 a removal is no put, and a put no removal" $ do
-      let removed = blackCreature {Filter.countersMovedThisTurn = Map.singleton (Nothing, CounterKind.Time) 1}
-          timeRemoved = Filter.Type.CountersMovedThisTurn CounterMotion.Removed (Just CounterKind.Time)
+      let removed = blackCreature {Filter.countersMovedThisTurn = Map.singleton (Left Nothing, CounterKind.Time) 1}
+          timeRemoved = Filter.Type.CountersMovedThisTurn (CounterMotion.Removed Nothing) (Just CounterKind.Time)
       Spec.assertBool s (Filter.matches noPerspective removed timeRemoved) "a time counter left it"
       Spec.assertBool s (not (Filter.matches self removed (Filter.Type.CountersMovedThisTurn (CounterMotion.Put PlayerRelation.AnyPlayer) Nothing))) "a removal asked as a put"
       Spec.assertBool s (not (Filter.matches self (putBy 0 CounterKind.Time) timeRemoved)) "a put asked as a removal"
-      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.countersMovedThisTurn = Map.singleton (Nothing, CounterKind.Stun) 1}) timeRemoved)) "another kind removed"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.countersMovedThisTurn = Map.singleton (Left Nothing, CounterKind.Stun) 1}) timeRemoved)) "another kind removed"
+    Spec.it s "CR 109.5 a removal naming a player reads its remover, and one nobody made has none" $ do
+      let removedBy who = blackCreature {Filter.countersMovedThisTurn = Map.singleton (Left who, CounterKind.Time) 1}
+          youRemoved = Filter.Type.CountersMovedThisTurn (CounterMotion.Removed (Just PlayerRelation.You)) (Just CounterKind.Time)
+      Spec.assertBool s (Filter.matches self (removedBy (Just (PlayerId.MkPlayerId 0))) youRemoved) "you removed it"
+      Spec.assertBool s (not (Filter.matches self (removedBy (Just (PlayerId.MkPlayerId 1))) youRemoved)) "an opponent removed it"
+      Spec.assertBool s (not (Filter.matches self (removedBy Nothing) youRemoved)) "nobody removed it"
+      Spec.assertBool s (not (Filter.matches self (putBy 0 CounterKind.Time) youRemoved)) "you put it"
 
   Spec.describe s "IsAttackingPlayer" $ do
     -- A creature attacking the named PLAYER: Parun.Engine.Projection fills
