@@ -952,6 +952,7 @@ keywordNames asking =
           -- A gift token's creature type names no object and reads no history.
           Children.keywordSubtype = const (Const.Const mempty),
           Children.keywordScope = Const.Const . scopeNames asking,
+          Children.keywordCounterKind = Const.Const . counterKindNames asking (keywordNames asking),
           Children.keywordPlayer = Const.Const . playerRefNames asking,
           Children.keywordLooksBack = Const.Const . history asking
         }

@@ -54,6 +54,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
@@ -166,8 +167,8 @@ annihilatorSpec s registry =
         -- 702.70b makes poisonous'. The falsifier is a mint that collapses the
         -- count to one ability.
         Spec.it s "CR 702.86b each instance of annihilator is its own ability" $ do
-          Spec.assertEqWith s "annihilator 1 held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Annihilator 1) 2)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Annihilator 1)) [Keyword.annihilator 1, Keyword.annihilator 1])
-          Spec.assertEqWith s "and annihilator 2 once is one" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Annihilator 2) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Annihilator 2)) [Keyword.annihilator 2])
+          Spec.assertEqWith s "annihilator 1 held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Annihilator (KeywordCount.Fixed 1)) 2)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Annihilator (KeywordCount.Fixed 1))) [Keyword.annihilator (KeywordCount.Fixed 1), Keyword.annihilator (KeywordCount.Fixed 1)])
+          Spec.assertEqWith s "and annihilator 2 once is one" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Annihilator (KeywordCount.Fixed 2)) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Annihilator (KeywordCount.Fixed 2))) [Keyword.annihilator (KeywordCount.Fixed 2)])
         -- CR 508.5 through CR 603.2: the declaration event carries the defending
         -- player, and the scan stamps them under the reserved slot rule 702.86a's
         -- "defending player" reads. The falsifier is an arm that binds the
@@ -182,9 +183,9 @@ annihilatorSpec s registry =
           (gs, ours, yours, _) <- board
           case (ours, yours) of
             (slivdrazi : drone : _, piker : _) -> do
-              Spec.assertBool s (Projection.hasKeyword (Keyword.Type.Annihilator 1) drone gs) "the Eldrazi, made a Sliver, has annihilator 1"
-              Spec.assertBool s (Projection.hasKeyword (Keyword.Type.Annihilator 1) slivdrazi gs) "and so does Slivdrazi itself, being a Sliver"
-              Spec.assertBool s (not (Projection.hasKeyword (Keyword.Type.Annihilator 1) piker gs)) "bob's creature, which alice does not control, does not"
+              Spec.assertBool s (Projection.hasKeyword (Keyword.Type.Annihilator (KeywordCount.Fixed 1)) drone gs) "the Eldrazi, made a Sliver, has annihilator 1"
+              Spec.assertBool s (Projection.hasKeyword (Keyword.Type.Annihilator (KeywordCount.Fixed 1)) slivdrazi gs) "and so does Slivdrazi itself, being a Sliver"
+              Spec.assertBool s (not (Projection.hasKeyword (Keyword.Type.Annihilator (KeywordCount.Fixed 1)) piker gs)) "bob's creature, which alice does not control, does not"
             _ -> Spec.assertFailure s "fixture should have two permanents a side"
 
 -- CR 702.91a: "Battle cry is a triggered ability. 'Battle cry' means 'Whenever

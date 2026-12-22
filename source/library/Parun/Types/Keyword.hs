@@ -439,7 +439,7 @@ data Keyword
     Cascade
   | -- | 702.86a: whenever this creature attacks, defending player (CR 508.5)
     -- sacrifices N permanents; each instance triggers separately (CR 702.86b).
-    Annihilator Natural.Natural
+    Annihilator (KeywordCount.KeywordCount Keyword)
   | -- | 702.87a: "[Cost]: Put a level counter on this permanent. Activate only as
     -- a sorcery." The card's level symbols are ordinary conditional static
     -- abilities (CR 711.2a, CR 711.3, CR 711.4) rather than part of this keyword.

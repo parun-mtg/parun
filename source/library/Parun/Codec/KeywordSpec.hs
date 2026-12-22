@@ -1031,11 +1031,11 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     Common.assertCodec
       s
       Keyword.codec
-      (Keyword.Annihilator 1)
-      " {\"type\":\"Annihilator\",\"value\":1} "
+      (Keyword.Annihilator (KeywordCount.Fixed 1))
+      " {\"type\":\"Annihilator\",\"value\":{\"type\":\"Fixed\",\"value\":1}} "
     Spec.assertBool
       s
-      (Codec.encode Keyword.codec (Keyword.Annihilator 3) /= Codec.encode Keyword.codec (Keyword.Poisonous 3))
+      (Codec.encode Keyword.codec (Keyword.Annihilator (KeywordCount.Fixed 3)) /= Codec.encode Keyword.codec (Keyword.Poisonous 3))
       "annihilator 3 is not poisonous 3"
   -- CR 702.165a's N rides a record, beside what the card prints above it.
   Spec.it s "Backup carries its N" $
@@ -1054,7 +1054,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       " {\"type\":\"Ripple\",\"value\":4} "
     Spec.assertBool
       s
-      (Codec.encode Keyword.codec (Keyword.Ripple 3) /= Codec.encode Keyword.codec (Keyword.Annihilator 3))
+      (Codec.encode Keyword.codec (Keyword.Ripple 3) /= Codec.encode Keyword.codec (Keyword.Annihilator (KeywordCount.Fixed 3)))
       "ripple 3 is not annihilator 3"
   -- CR 702.181a's and CR 702.189a's Ns ride their constructors the same way, and
   -- the two must not share a tag with each other.
@@ -1118,7 +1118,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       " {\"type\":\"Afflict\",\"value\":2} "
     Spec.assertBool
       s
-      (Codec.encode Keyword.codec (Keyword.Afflict 3) /= Codec.encode Keyword.codec (Keyword.Annihilator 3))
+      (Codec.encode Keyword.codec (Keyword.Afflict 3) /= Codec.encode Keyword.codec (Keyword.Annihilator (KeywordCount.Fixed 3)))
       "afflict 3 is not annihilator 3"
   Spec.it s "Infect" $
     Common.assertCodec
