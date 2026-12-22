@@ -1,0 +1,20 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Codec.EnclosingEventSpec where
+
+import qualified GHC.Stack as Stack
+import qualified Parun.Codec.EnclosingEvent as EnclosingEvent
+import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Spec as Spec
+import qualified Parun.Types.DestructionCause as DestructionCause
+import qualified Parun.Types.EnclosingEvent as EnclosingEvent
+
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec s = Spec.describe s "Parun.Codec.EnclosingEvent" $ do
+  Spec.it s "a board and a cause" $
+    Common.assertCodec
+      s
+      (EnclosingEvent.codec Common.natural)
+      EnclosingEvent.MkEnclosingEvent {EnclosingEvent.board = 3, EnclosingEvent.cause = DestructionCause.ByEffect}
+      " { \"board\": 3, \"cause\": \"ByEffect\" } "
+  Spec.it s "has a schema" $ Common.assertHasSchema s (EnclosingEvent.codec Common.natural)

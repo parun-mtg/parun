@@ -5627,6 +5627,13 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                                         )
                                     )
                                 )
+                              -- CR 707.10: onto the spell too, where its text
+                              -- reads them, so a copy of it carries them
+                              -- (Binding.convokers).
+                              let readsConvokers = Foldable.any (Map.member Binding.convokers . Slots.modeSlots) (Modal.sharedMode (Face.spell face) Seq.<| Modal.Type.modes (Face.spell face))
+                              Monad.when
+                                (readsConvokers && not (Set.null convokers))
+                                (State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Binding.setPaid (Binding.paidObjects Binding.convokers (Set.map Recipient.ToObject convokers)) (Object.bindings o)}) sid (GameState.objects g)}))
                               -- CR 601.2h: each permanent a keyword's optional
                               -- cost tapped became tapped to pay that cost (Agent
                               -- Maria Hill's teamwork), recorded at the payment for

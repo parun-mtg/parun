@@ -35,7 +35,6 @@ import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.Expiry as Expiry.Type
-import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility.Type
@@ -299,16 +298,14 @@ copiedReading src gs =
       -- shown face out of it. A merge's stamp is the exception, since its
       -- topmost component's face is what it copies (CR 731.2a), until a later
       -- copy effect replaces it. data/scenarios/copy's
-      -- cr-202-3b-a-clone-of-a-transformed-thallid-* and Parun.MutateSpec's "CR
+      -- cr-202-3b-a-clone-of-* and Parun.MutateSpec's "CR
       -- 202.3b a Clone of a transformed pile that became a Hill Giant has mana
       -- value 4" prove it.
       copiedOver obj = case Object.source obj of
         Source.OfMerge _ -> Maybe.isJust (Game.storedCopyOf src gs) || not (Binding.mergeStampHolds (Object.bindings obj))
-        -- An as-enters shape stamps the shown face's own values (CR 613.2a),
-        -- told by the name they keep, and settles no mana value.
-        _ -> case Game.lookupLayerOne src gs >>= Game.copyStampOf of
-          Just stamp -> PC.names stamp /= foldMap (Set.singleton . Face.name) (Game.faceOf src gs)
-          Nothing -> False
+        -- An as-enters shape stamps the shown face's own values (CR 613.2a) and
+        -- settles no mana value, so what lies beneath it answers.
+        _ -> Maybe.isJust (Game.lookupLayerOne src gs >>= \one -> Game.copyStampOf one {Object.bindings = Binding.withoutEntryShape (Object.bindings one)})
       backFace = case (Game.lookupObject src gs, Game.cardOf src gs) of
         (Just obj, Just card) -> not (copiedOver obj) && Card.showsBackFace card (Game.shownFace obj)
         _ -> False

@@ -33,38 +33,25 @@
                     "type": "Destroy",
                     "value": {
                       "ref": {
-                        "type": "InSlot",
-                        "value": "artifact"
-                      },
-                      "regenerability": "Regenerable"
-                    }
-                  },
-                  {
-                    "type": "Destroy",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "creature"
-                      },
-                      "regenerability": "Regenerable"
-                    }
-                  },
-                  {
-                    "type": "Destroy",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "enchantment"
-                      },
-                      "regenerability": "Regenerable"
-                    }
-                  },
-                  {
-                    "type": "Destroy",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "land"
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "InSlot",
+                            "value": "artifact"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "creature"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "enchantment"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "land"
+                          }
+                        ]
                       },
                       "regenerability": "Regenerable"
                     }

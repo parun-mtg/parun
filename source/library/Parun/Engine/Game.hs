@@ -601,7 +601,7 @@ blankSnapshots =
       Snapshots.controlBarred = Map.empty,
       Snapshots.heldBoards = [],
       Snapshots.boardAsCast = Map.empty,
-      Snapshots.replacedDestruction = Nothing,
+      Snapshots.enclosingEvent = Nothing,
       Snapshots.unbegunRows = Nothing
     }
 
@@ -982,10 +982,13 @@ topOfGraveyard = topOf Zone.Graveyard
 
 -- CR 401.2 / 404.1: a player's library or graveyard from the top down: a library's
 -- top is its FIRST member, a graveyard's its LAST (topOfGraveyard). Empty for every
--- other zone: no rule orders a hand or a shared zone's cards by player.
+-- other zone: no rule orders a hand or a shared zone's cards by player. A token
+-- is no card in either (CR 108.2b), which
+-- vampire-nocturnus-keeps-its-bonus-while-a-token-lies-over-a-black-top-card
+-- proves of a library.
 topDown :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 topDown zone pid gs = case zone of
-  Zone.Library -> zoneMembers Zone.Library pid gs
+  Zone.Library -> cardsIn Zone.Library pid gs
   Zone.Graveyard -> reverse (cardsIn Zone.Graveyard pid gs)
   Zone.Hand -> []
   Zone.Battlefield -> []

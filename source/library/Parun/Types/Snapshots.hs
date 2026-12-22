@@ -5,13 +5,13 @@ module Parun.Types.Snapshots where
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
+import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
-import qualified Parun.Types.ReplacedDestruction as ReplacedDestruction
 
 -- | CR 603.10 / 608.2h: the game as it stood at earlier moments, held whole as
 -- GameState.snapshots, `state` being the whole game a board snapshot keeps.
@@ -97,9 +97,10 @@ data Snapshots state = MkSnapshots
     -- `lastKnown` does.
     boardAsCast :: !(Map.Map ObjectId.ObjectId (ObjectId.ObjectId, state)),
     -- | CR 614.6 / 608.2f: the destruction whose replacement's queued effects
-    -- are running (Parun.Engine.Event.Caused.asPartOf), its board's own copy of this
-    -- field empty. Nothing outside that drain.
-    replacedDestruction :: !(Maybe (ReplacedDestruction.ReplacedDestruction state)),
+    -- are running, or the loop action destroying or sacrificing for each member
+    -- (Parun.Engine.Event.Caused.asPartOf), its board's own copy of this
+    -- field empty. Nothing outside those two.
+    enclosingEvent :: !(Maybe (EnclosingEvent.EnclosingEvent state)),
     -- | CR 611.2b: the rows a resolution stored whose "for as long as"
     -- duration has yet to begin, held off the board on a copy of it holding
     -- no other row until a later instruction of that resolution begins them

@@ -119,6 +119,23 @@ fillable capacity entries =
               pure (index, count)
           )
 
+-- CR 609.3: how many of these pools can each give an object of its own. Greedy,
+-- which is exact: the sets of pools a matching serves are a matroid's
+-- independent sets, so every maximal one is a largest.
+served :: [Set.Set ObjectId.ObjectId] -> Natural.Type.Natural
+served =
+  Natural.length
+    . Foldable.foldl'
+      (\given pool -> if countable (fmap (\x -> (x, 1)) (pool : given)) then pool : given else given)
+      []
+
+-- The members of `pool` whose use for it leaves the pools still to come as
+-- fully served as they can be, so taking one keeps the total at its most.
+sparing :: [Set.Set ObjectId.ObjectId] -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
+sparing later pool =
+  let whole = served (Set.fromList pool : later)
+   in filter (\oid -> served (fmap (Set.delete oid) later) + 1 == whole) pool
+
 -- The exact question for one axis holding a claim with a selection: pick each
 -- of its selections, a group of objects it admits, and ask Hall's condition of
 -- the counted claims over what the selections leave.

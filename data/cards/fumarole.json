@@ -42,18 +42,17 @@
                     "type": "Destroy",
                     "value": {
                       "ref": {
-                        "type": "InSlot",
-                        "value": "creature"
-                      },
-                      "regenerability": "Regenerable"
-                    }
-                  },
-                  {
-                    "type": "Destroy",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "land"
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "InSlot",
+                            "value": "creature"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "land"
+                          }
+                        ]
                       },
                       "regenerability": "Regenerable"
                     }

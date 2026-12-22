@@ -144,6 +144,7 @@ import qualified Parun.Types.DrawRewrite as DrawRewrite
 import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect.Type
+import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.EnteringTogether as EnteringTogether
 import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.EntryCounter as EntryCounter
@@ -217,7 +218,6 @@ import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.Removal as Removal
-import qualified Parun.Types.ReplacedDestruction as ReplacedDestruction
 import qualified Parun.Types.ReplacementBucket as ReplacementBucket
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
@@ -1178,7 +1178,7 @@ apply settle batch applied batchPrevented candidate event =
         -- this shape could observe the call. It is here because rule 614.3 is
         -- what governs such a row, not because a test holds it in place.
         Replacement.consume (ReplacementCandidate.identity candidate)
-        Foldable.for_ picked (State.modify' . Replacement.applyEntryOption oid)
+        Foldable.for_ picked (State.modify' . Replacement.applyEntryOption (ReplacementCandidate.source candidate) oid)
         pure (Just event)
       -- CR 614.1c: Painter's Servant's, Convincing Mirage's and Pillar of
       -- Origins' as-enters choices, and Callous Oppressor's opponent's,
@@ -6393,10 +6393,11 @@ sacrificeAll settle = sacrificeIn settle SacrificeCause.Ordinary Nothing
 sacrificeIn :: Settle.Settle -> SacrificeCause.SacrificeCause -> Maybe GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)] -> Game.Type.Game ()
 sacrificeIn settle cause asOf victims = Record.simultaneously $ do
   began <- State.get
-  -- A sacrifice among what replaced a destruction is part of that event
-  -- (asPartOf): Crackling Emergence's.
-  replaced <- State.gets (Snapshots.replacedDestruction . GameState.snapshots)
-  let gs = Maybe.fromMaybe began (Foldable.asum [asOf, fmap ReplacedDestruction.board replaced])
+  -- A sacrifice among what replaced a destruction, or one member's of a loop's
+  -- action, is part of that event (asPartOf): Crackling Emergence's, Oath of
+  -- Lim-Dûl's.
+  replaced <- State.gets (Snapshots.enclosingEvent . GameState.snapshots)
+  let gs = Maybe.fromMaybe began (Foldable.asum [asOf, fmap EnclosingEvent.board replaced])
   Foldable.for_ victims $ \(pid, oid) -> do
     live <- State.get
     case Game.lookupObject oid live of

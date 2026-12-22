@@ -1090,7 +1090,7 @@ playerRefPositions =
         ("choose-permanents", Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents (ChosenPermanents.MkChosenPermanents (Filter.Type.And []) (plantedPlayer "cp") (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty) (SlotName.MkSlotName (Text.pack "cp")) (Just (plantedPlayer "cp-piles")) Nothing False Nothing), [plantedPlayer "cp", plantedPlayer "cp-piles"]),
         ("discard-counted", Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard (plantedPlayer "dc") one Nothing)), [plantedPlayer "dc"]),
         ("discard-any-number", Effect.Discard (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard (plantedPlayer "da") (AnyNumberMatching.MkAnyNumberMatching (Filter.Type.And []) Nothing) Nothing)), [plantedPlayer "da"]),
-        ("player-sacrifices", Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (plantedPlayer "ps") Nothing (Filter.Type.And []) one Nothing CardSelection.ByChoice), [plantedPlayer "ps"]),
+        ("player-sacrifices", Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (plantedPlayer "ps") Nothing (Filter.Type.And []) [] one Nothing CardSelection.ByChoice), [plantedPlayer "ps"]),
         ("flip-coin", Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCount.Coins one, FlipCoin.reading = CoinReading.Heads, FlipCoin.slot = SlotName.MkSlotName (Text.pack "fc"), FlipCoin.misses = Nothing, FlipCoin.flipper = plantedPlayer "fc", FlipCoin.each = Nothing}, [plantedPlayer "fc"]),
         ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten), [plantedPlayer "cn"]),
         ("choose-quality", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.Player (plantedPlayer "cq"))), [plantedPlayer "cq"]),
@@ -2825,6 +2825,7 @@ reservedSlots =
         Binding.turnedCopySource,
         Binding.upMergeSource,
         Binding.shownMergeSource,
+        Binding.beneathShape,
         Binding.placedSourceCopy,
         Binding.triggerSource,
         Binding.you,
@@ -2867,6 +2868,7 @@ reservedSlots =
         Binding.untappedPermanent,
         Binding.copiedObject,
         Binding.tappedForTotalPower,
+        Binding.convokers,
         Binding.revealedCard,
         Binding.revealedThisWay,
         Binding.definingCard,
@@ -3301,7 +3303,10 @@ namedTokens =
       CardName.MkCardName (Text.pack "Young Hero"),
       -- Great Unclean One's and Nurgle's Rot's "a 1/3 black Demon creature token
       -- named Plaguebearer of Nurgle".
-      CardName.MkCardName (Text.pack "Plaguebearer of Nurgle")
+      CardName.MkCardName (Text.pack "Plaguebearer of Nurgle"),
+      -- Ral and the Implicit Maze's "a Spellgorger Weird token", CR 111.11's
+      -- token by name.
+      CardName.MkCardName (Text.pack "Spellgorger Weird")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -6311,7 +6316,7 @@ effectFilters effect = case effect of
   Effect.Note NoteKind.ManaSpent -> []
   -- The edict's pool is Replacement.sacrificeCandidates', matched over the
   -- resolution's slots (Fatal Grudge).
-  Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ who f quantity _ _) -> unframed (Foldable.toList who) <> [(SlotPoolFramed, f)] <> frame Unframed (quantityFilters quantity)
+  Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ who f also quantity _ _) -> unframed (Foldable.toList who) <> fmap ((,) SlotPoolFramed) (f : also) <> frame Unframed (quantityFilters quantity)
   -- Unframed: rule 701.38b's listed choices are judged against each candidate
   -- on the battlefield, which is neither an attach destination nor a target
   -- slot.
@@ -7381,6 +7386,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         --     when the cost taps or untaps permanents the payer chooses, per
         --     `turnedAsCost`: Swallow Whole's "the creature tapped to pay this
         --     spell's additional cost".
+        --   * Binding.convokers, and only when the face has convoke:
+        --     Parun.Engine.Cast binds it, so Everything Comes to Dust's "a
+        --     creature that convoked this spell" is an ordinary slot read.
         --   * the slot a CR 118.12 cost paid at resolution binds, per
         --     `payGateBound`.
         --   * Binding.printedAlternativeCost, and only when the face prints an
@@ -7423,6 +7431,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                   then Set.singleton Binding.exiledPermanent
                   else Set.empty
               tapped = foldMap turnedAsCost (spellCostsOf card)
+              convoking =
+                if Map.member Keyword.Convoke (Face.keywords card)
+                  then Set.singleton Binding.convokers
+                  else Set.empty
               recorded = Set.unions (fmap Cost.announcedRecords (spellCostsOf card))
               chooser =
                 if Face.modeChooser card /= PlayerRelation.You
@@ -7434,7 +7446,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                   else Set.singleton Binding.printedAlternativeCost
               optional = Set.fromList (zipWith const (fmap Binding.optionalCostPaid [0 ..]) (Face.optionalCosts card))
               choices = Set.fromList (zipWith const (fmap Binding.additionalCostChosen [0 ..]) (Face.additionalCostChoices card))
-           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, exiledPermanents, tapped, recorded, chooser, alternative, optional, choices, payGateBound (Face.spell card)]) (Face.spell card)
+           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, exiledPermanents, tapped, convoking, recorded, chooser, alternative, optional, choices, payGateBound (Face.spell card)]) (Face.spell card)
         sweeps = anyFaceOrMinted cardOffends
         offenders = fmap fst (filter (anySurveyedOrMinted cardOffends . snd) pool)
         slot = SlotName.MkSlotName (Text.pack "creature")
@@ -7444,6 +7456,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     -- exercises: the pair differs in the conjured spell declaring its slot.
     Spec.assertBool s (sweeps (mintingSpell conjureCard (conjuredReading []))) "a conjured spell reading a slot it never declares is caught"
     Spec.assertBool s (not (sweeps (mintingSpell conjureCard (conjuredReading [slot])))) "and one declaring it is accepted"
+    -- CR 702.51c: a pair differing in the convoke the slot is bound by.
+    let convokedReading keywords = oneFaced ((vanillaFace "Convoked" instantLine) {Face.keywords = keywords, Face.spell = lintModal [Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.convokers))] []})
+    Spec.assertBool s (sweeps (convokedReading Map.empty)) "a spell without convoke reading its convokers is caught"
+    Spec.assertBool s (not (sweeps (convokedReading (Map.singleton Keyword.Convoke 1)))) "and one with it is accepted"
     -- CR 608.2c: shared clauses (Call Damage Control's) read the modes' slots,
     -- and only those. The first reading is a mode's slot only they read; the
     -- second is a name no mode declares, beside a mode reading its own.

@@ -277,7 +277,8 @@ data Keyword
     --
     -- CR 702.51c's record of which creatures convoked the spell is
     -- GameEvent.Convoked, written by Parun.Engine.Cast as the cost is paid and
-    -- read by Filter.ConvokedSourceThisTurn; Parun.CostSpec's "CR 702.51c the
+    -- read by Filter.ConvokedSourceThisTurn, beside the slot a spell reads its
+    -- own by (Parun.Engine.Binding.convokers); Parun.CostSpec's "CR 702.51c the
     -- entry trigger grows the creatures that convoked the Loxodon, and nothing
     -- else" is the proof.
     Convoke

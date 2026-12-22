@@ -25,6 +25,24 @@
                   {
                     "type": "PlayerSacrifices",
                     "value": {
+                      "also": [
+                        {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "HasCardType",
+                                "value": "Artifact"
+                              }
+                            }
+                          ]
+                        }
+                      ],
                       "filter": {
                         "type": "And",
                         "value": [
@@ -35,35 +53,6 @@
                           {
                             "type": "HasCardType",
                             "value": "Artifact"
-                          }
-                        ]
-                      },
-                      "players": {
-                        "type": "Relative",
-                        "value": "Opponent"
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 1
-                      }
-                    }
-                  },
-                  {
-                    "type": "PlayerSacrifices",
-                    "value": {
-                      "filter": {
-                        "type": "And",
-                        "value": [
-                          {
-                            "type": "HasCardType",
-                            "value": "Creature"
-                          },
-                          {
-                            "type": "Not",
-                            "value": {
-                              "type": "HasCardType",
-                              "value": "Artifact"
-                            }
                           }
                         ]
                       },

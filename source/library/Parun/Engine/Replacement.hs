@@ -129,6 +129,7 @@ import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.ExtraTurn as ExtraTurn
+import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
@@ -3855,16 +3856,21 @@ affectedChooserOf gs event = case event of
 --
 -- WHERE it is written follows layer 1a's reading: a stored copy row covering
 -- the object (Vesuvan Shapeshifter's copy, which can end) outranks the stamp, so
--- the choice goes into the newest such row, carved out for this object alone,
--- and ends with it (CR 611.2a). The stamp otherwise. data/scenarios/copy's
--- "CR 616.2 a Vesuvan Shapeshifter copying a 2/2-flying Plasma" proves the row
--- road.
+-- the choice goes into the newest such row, carved out for this object alone.
+-- The stamp otherwise. data/scenarios/copy's "CR 616.2 a Vesuvan Shapeshifter
+-- copying a 2/2-flying Plasma" proves the row road.
+--
+-- The object's own ability came with that copy, and its choice ends with it.
+-- Another permanent's (`source`, Displaced Dinosaurs) states no duration (CR
+-- 611.2a), so it is stamped beneath the row too: data/scenarios/displaced-dinosaurs'
+-- two cr-611-2a cases prove it.
 --
 -- A double-faced permanent under no copy effect takes the shape on both faces
--- (CR 701.27c), and a flip card on both halves (CR 710.2):
--- data/scenarios/displaced-dinosaurs proves both.
-applyEntryOption :: ObjectId.ObjectId -> EntryOption.EntryOption -> GameState.GameState -> GameState.GameState
-applyEntryOption oid option gs =
+-- (CR 701.27c), one entering face down included since it may turn up and then
+-- transform (CR 712.12a), and a flip card on both halves (CR 710.2):
+-- data/scenarios/displaced-dinosaurs proves each.
+applyEntryOption :: ObjectId.ObjectId -> ObjectId.ObjectId -> EntryOption.EntryOption -> GameState.GameState -> GameState.GameState
+applyEntryOption source oid option gs =
   let shaped base =
         -- Recorded as settled exceptions, so a Room's rebuild keeps them (CR
         -- 709.5). The keywords are not, being no copy exception's for CR
@@ -3887,18 +3893,12 @@ applyEntryOption oid option gs =
         (shaped (Projection.copiableCharacteristicsFaceUp oid (Game.withFlipped False oid board)))
           { PC.flipped = if Game.hasFlipHalf oid board then Just (shaped (Projection.copiableCharacteristicsFlipped oid board)) else Nothing
           }
-      stamped = readOn gs
-      turned = do
-        object <- Game.lookupObject oid gs
-        Monad.guard (Seq.null (Game.mergeComponentsOf (Object.source object)))
-        Monad.guard (Maybe.isNothing (Binding.copyEffectOf (Object.bindings object)))
-        readOn (Game.withFaceTurned oid gs) <$ Game.turnedObject object gs
-      write o =
-        o
-          { Object.bindings = case turned of
-              Just other -> Binding.setTurnedCopy (Just other) (Binding.setOwnCopy stamped (Object.bindings o))
-              Nothing -> Binding.setCopy stamped (Object.bindings o)
-          }
+      -- The object's stamp, read off a board no stored row covers it on.
+      write board o =
+        let ownValues = Seq.null (Game.mergeComponentsOf (Object.source o)) && Maybe.isNothing (Binding.copyEffectOf (Object.bindings o))
+            turned = readOn (Game.withFaceTurned oid board) <$ Game.turnedObject (Game.withFacing Facing.FaceUp o) board
+         in o {Object.bindings = (if ownValues then Binding.setEntryShape turned else Binding.setCopy) (readOn board) (Object.bindings o)}
+      stampOff board = gs {GameState.objects = Map.adjust (write board) oid (GameState.objects gs)}
       -- A row following its source's host is not among them: what an
       -- entering object is attached to is decided as it enters, so no such
       -- row covers it yet.
@@ -3912,8 +3912,9 @@ applyEntryOption oid option gs =
           let others = filter (/= newest) (StoredEffects.copyEffects (GameState.stored gs))
               remaining = Set.delete oid oids
               rest = newest {ActiveCopy.covers = CopyCoverage.These remaining}
-              alone = newest {ActiveCopy.covers = CopyCoverage.These (Set.singleton oid), ActiveCopy.snapshot = stamped, ActiveCopy.turned = Nothing, ActiveCopy.up = Nothing}
-           in gs
+              alone = newest {ActiveCopy.covers = CopyCoverage.These (Set.singleton oid), ActiveCopy.snapshot = readOn gs, ActiveCopy.turned = Nothing, ActiveCopy.up = Nothing}
+              based = if source == oid then gs else stampOff (Game.supersedeStoredCopies (Set.singleton oid) gs)
+           in based
                 { GameState.stored =
                     (GameState.stored gs)
                       { StoredEffects.copyEffects =
@@ -3925,7 +3926,7 @@ applyEntryOption oid option gs =
                               <> others
                       }
                 }
-        [] -> gs {GameState.objects = Map.adjust write oid (GameState.objects gs)}
+        [] -> stampOff gs
 
 -- CR 707.9: fold a copy effect's "except ..." clauses into the snapshot the copy
 -- is about to be stamped with. Left fold, so a later clause overrides an earlier
@@ -3979,12 +3980,15 @@ applyCopyExceptions this own exceptions snapshot =
 -- "any enchantment", and this function must not know which. The domain is the
 -- card's too (Parun.Types.AsCopy's `among`): the battlefield for Clone, for
 -- Superior Spider-Man's "any creature card in a graveyard" every player's
--- graveyard, for Dinosaur Headdress's "an exiled creature card used to craft
--- this Equipment" its craft materials (Game.linkedPile), and for Mystic
--- Reflection's "the chosen creature" what the installing resolution's slot
--- named, live or gone (CR 608.2h). Any other zone answers nothing. A gone
--- object's view is blank, so of the Filter only its slot atom (Filter.IsBound)
--- still matches it, which is all Mystic Reflection writes.
+-- graveyard, for The Master, Formed Anew's "a creature card in exile with a
+-- takeover counter on it" every player's exiled cards (no linked pile, CR
+-- 607.2a: the text names no exiler), for Dinosaur Headdress's "an exiled
+-- creature card used to craft this Equipment" its craft materials
+-- (Game.linkedPile), and for Mystic Reflection's "the chosen creature" what the
+-- installing resolution's slot named, live or gone (CR 608.2h). Any other zone
+-- answers nothing. A gone object's view is blank, so of the Filter only its
+-- slot atom (Filter.IsBound) still matches it, which is all Mystic Reflection
+-- writes.
 --
 -- Matched through each candidate's own CR 613 projection, revealableFromHand's
 -- reading, so a continuous effect that made a permanent an enchantment reaches
@@ -4018,9 +4022,11 @@ legalCopyTargets context batch filter_ among self gs =
           && not (Set.member oid batch)
           && Filter.matches context (viewOf oid) filter_
           && Foldable.all (\you -> inRangeOf you oid) judge
+      everyonesCards zone = Foldable.concatMap (\pid -> Game.cardsIn zone pid gs) (GameState.seating gs)
       domain = case among of
         CopyDomain.InZone Zone.Battlefield -> Set.toAscList (GameState.battlefield gs)
-        CopyDomain.InZone Zone.Graveyard -> Foldable.concatMap (\pid -> Game.cardsIn Zone.Graveyard pid gs) (GameState.seating gs)
+        CopyDomain.InZone Zone.Graveyard -> everyonesCards Zone.Graveyard
+        CopyDomain.InZone Zone.Exile -> everyonesCards Zone.Exile
         CopyDomain.InZone _ -> []
         CopyDomain.InPile pile ->
           let src = Maybe.fromMaybe self (Filter.source context)
