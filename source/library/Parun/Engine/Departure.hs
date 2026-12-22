@@ -733,11 +733,13 @@ exilePhasedOut asOf oid = case Game.lookupObject oid asOf of
 -- object the player controlled, phased-out ones included (controlledBy). So a hit
 -- here is always a loan that has just ended, on a phased-out permanent too.
 --
--- Not a state-based action, and Parun.Engine.Engine.performSettle is where it
--- runs anyway, beside CR 702.145c's day/night check and CR 701.54a's ring for
--- the same CR 704.3 reason: a player receiving priority is the coarsest moment
--- anything can observe the control that ended, and the cleanup step reaches this
--- through CR 514.3a's own settle rather than skipping it.
+-- Not a state-based action: it runs after every action of a resolution
+-- (Resolve.Common.observeAction), "as soon as the control-changing effect ends",
+-- and in Parun.Engine.Engine.performSettle for an effect that ends outside one,
+-- the cleanup step reaching it through CR 514.3a's own settle. Austere Command's
+-- scenario
+-- cr-800-4c-austere-command-exiles-a-departed-players-loan-as-control-magic-goes
+-- proves the first.
 --
 -- Gated by continuesAfterDeparture for that predicate's own reason, and here it
 -- is not vacuous: a two-player game whose loser was decked (CR 104.3c) is still

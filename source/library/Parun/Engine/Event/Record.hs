@@ -138,7 +138,7 @@ fileBoardOn field board gs =
 -- for that function's reason.
 --
 -- Taken at every priority settle (CR 704.3) and after every action a
--- resolution performs (Resolve.Common.observeControl), so a permanent that
+-- resolution performs (Resolve.Common.observeAction), so a permanent that
 -- changes hands twice in one resolution mints two events, each looking back to
 -- the board after the instruction before it. data/scenarios's Fiery Confluence
 -- and Khârn the Betrayer scenario proves it.

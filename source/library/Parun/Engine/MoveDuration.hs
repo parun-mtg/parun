@@ -173,12 +173,13 @@ dueIn ending gs = case ending of
 -- A leaves watch is read off the board; a crowning watch is marked by
 -- Parun.Engine.Monarch.crown with the crowning's event group.
 --
--- Runs in the settle loop: CR 704.3 makes "whenever a player would get
--- priority" the coarsest moment anything can observe the board, so deciding at
--- the event and moving at the next settle is indistinguishable from moving at
--- the event. What it is NOT is a triggered ability -- rule 610.3 gives nobody a
--- window to respond, and a return that used the stack could be countered or
--- removed -- see #2626.
+-- Runs after every action of a resolution (Resolve.Common.observeAction), since
+-- a later instruction reads the board it leaves (CR 608.2c), and in the settle
+-- loop for every other event. Austere Command's scenario
+-- cr-610-3-austere-command-destroys-the-creature-its-first-mode-returned-from-banishing-light
+-- proves the first. What it is NOT is a triggered ability -- rule 610.3 gives
+-- nobody a window to respond, and a return that used the stack could be
+-- countered or removed -- see #2626.
 --
 -- CR 610.3d: the returns created after one event are one event too, whichever
 -- ending they watched, so every due return is keyed by the event group of
