@@ -1877,6 +1877,17 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (not (Filter.matches self (attackingPlayer 1) atom)) "no enchanted player in the context"
       Spec.assertBool s (not (Filter.matches (enchanting 0) attackingPlaneswalker atom)) "attacking the enchanted player's planeswalker"
 
+    -- One player or none, HeldByBound's reading.
+    Spec.it s "InSlot reads the one player the slot binds" $ do
+      let slot = SlotName.MkSlotName (Text.pack "thatPlayer")
+          binding pids = self {Filter.slotPlayers = Map.singleton slot (Set.fromList (fmap PlayerId.MkPlayerId pids))}
+          atom = Filter.Type.IsAttackingPlayer (ControllerRelation.InSlot slot)
+      Spec.assertBool s (Filter.matches (binding [1]) (attackingPlayer 1) atom) "attacking the bound player"
+      Spec.assertBool s (not (Filter.matches (binding [2]) (attackingPlayer 1) atom)) "attacking another player"
+      Spec.assertBool s (not (Filter.matches (binding [1, 2]) (attackingPlayer 1) atom)) "a slot binding two players"
+      Spec.assertBool s (not (Filter.matches self (attackingPlayer 1) atom)) "nothing bound"
+      Spec.assertBool s (not (Filter.matches (binding [0]) attackingPlaneswalker atom)) "attacking the bound player's planeswalker"
+
   Spec.describe s "IsAttackingPlaneswalker" $ do
     -- CR 508.1b's second subject: attacking, attacking no PLAYER, and the
     -- planeswalker it is attacking is controlled by `pid`. Parun.Engine.Projection
