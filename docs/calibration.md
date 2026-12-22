@@ -50,7 +50,7 @@ ordered alike.
 
 Skew: Mono Red Madness is under-rated. Its gap against Rakdos Madness falls
 outside both intervals. Games are also far too long for these decks: 21 to
-32 turns on average. Both are filed as #9472. Only the first matchup has
+32 turns on average. Both are gone (Mono Red again, below). Only the first matchup has
 enough games to say anything; the rest needs a full run.
 
 ## Standard deck pool
@@ -105,7 +105,7 @@ Each pairing played both seats first. No game stopped or failed.
 | `dimir-control` | 3 of 15 |
 
 The seat on the play won 16 of 37. The proactive decks beat the reactive ones;
-the search bot still answering some control prompts at random (#11034) may
+the search bot then answering some control prompts at random may
 explain part of it. Red Deck Wins swept both control decks, so those two
 pairings measure little until the bot plays control better; a draw over the
 ten pairings should weigh against them, or leave them out, once a full run
@@ -121,7 +121,47 @@ won 7 both ways and lost 2 both ways; the rest went to one seat. The leaning is
 its way, but 46 games do not settle it.
 
 The final samples about double a turn's thinking (3.4 seconds against 1.8, two
-games each), so `parun play` and the web client play 2 of them, not 4.
+games each), so `parun play` and the web client played 2 of them, not 4, until
+the next section dropped them.
+
+## Play's budget, 2026-12-22
+
+`parun play` and the web client cut a playout off after 40 prompts. Five deals
+of Mono Red against Rakdos Madness at that cutoff, both seats searching:
+
+| Bot | CPU seconds a turn |
+| --- | --- |
+| before, `--finals 2` | 6.9 |
+| X, divisions, picks, trigger and cost orders by rule, `--finals 2` | 3.1 |
+| the same, `--finals 0` | 2.4 |
+
+Most of the gain is the cost order: a Blood token sacrificed before it is
+tapped reversed the activation (CR 734.1), and each reversal digested the game
+for loop detection.
+
+`--finals 2` against `--finals 0`, each deal played with the seats swapped, won
+66 of 125 games over three mirrors (31 of 60 Mono Red, 18 of 36 Mono-Green
+Landfall, 17 of 29 Rakdos). That could be chance, so play drops the finals for
+the shorter wait; `parun match` keeps 4.
+
+The web client runs about ten times slower than a native build (one random
+game took 60 to 70 seconds against 6), whatever `wasm-opt` level or nursery
+size it is given. A bot's turn took 8 to 16 seconds in Chromium before the
+finals were dropped, single decisions often reaching the 5-second think limit.
+
+## Mono Red again, 2026-12-22
+
+`parun match`'s default budget with those rules, an optimized build, three or
+four at once on a shared host, seeds `9472` to `9478` and 60 zeros:
+
+| Deck | Against | Real | Simulated | Turns |
+| --- | --- | --- | --- | --- |
+| mono-red-madness | rakdos-madness | 0.406 [0.360, 0.454] | 0.407 [0.311, 0.509] (91 games) | 14.6 |
+| mono-red-madness | jeskai-ephemerate | 0.525 [0.452, 0.596] | 0.640 [0.445, 0.798] (25 games) | 17.0 |
+
+The under-rating of the first smoke run is gone against Rakdos. 25 games say
+little of Jeskai, whose real rate is inside the interval. The turns count both players', so
+a game lasts about 7 or 8 of each.
 
 ## Fitting the evaluation weights
 
