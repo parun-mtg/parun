@@ -67,6 +67,10 @@ data SpellWasCast = MkSpellWasCast
     -- | CR 601.2c's object targets, as they stood when announced, for
     -- `characteristics`' reason -- Head of the Class's "the first spell you
     -- cast ... that targets a creature" (Parun.Types.CostModifier.onlyNth).
-    targets :: [ObjectSnapshot.ObjectSnapshot]
+    targets :: [ObjectSnapshot.ObjectSnapshot],
+    -- | CR 601.3: the object whose Parun.Types.CastFromZone permission the cast
+    -- was made under, for CR 607.2h's "when you do"
+    -- (Parun.Types.SpellCast.thisWay).
+    permission :: Maybe ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)

@@ -54,13 +54,14 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
                     ObjectSnapshot.home = Zone.Battlefield,
                     ObjectSnapshot.lapsedGrants = Set.empty
                   }
-              ]
+              ],
+            SpellWasCast.permission = Just (ObjectId.MkObjectId 5)
           }
       )
       ( "{\"player\":0,\"spell\":7,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"announcedColors\":[\"Red\",\"Green\"],\"zone\":\"Hand\",\"castUsing\":{\"type\":\"JumpStart\"},\"paidCosts\":[{\"key\":{\"type\":\"Offspring\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"value\":[{\"key\":{\"type\":\"Own\",\"value\":1},\"value\":1}]}],\"lapsedGrants\":[{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":5}}}],\"exiledWith\":{\"source\":3},\"targets\":[{\"object\":4,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
-          <> ",\"controller\":1,\"owner\":1,\"zone\":\"Battlefield\"}]}"
+          <> ",\"controller\":1,\"owner\":1,\"zone\":\"Battlefield\"}],\"permission\":5}"
       )
   Spec.it s "has a schema" $ Common.assertHasSchema s SpellWasCast.codec
