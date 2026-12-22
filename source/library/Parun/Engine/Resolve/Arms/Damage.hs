@@ -28,6 +28,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Coin as Coin
 import qualified Parun.Engine.Combat as Combat
+import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Decide as Decide
@@ -1910,6 +1911,13 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
               Foldable.for_ (RollDie.other rollDie) $ \other -> State.modify' (Common.bindAmountSlot resolving source other second)
               pure (Just first)
             _ -> pure Nothing
+          -- CR 706.4's text counting the results of a class, each read after
+          -- its modifiers (CR 706.2). Of no dice, none, as the total above.
+          (Nothing, DiceReading.Matching first second) -> do
+            let counted kind = List.genericLength (filter (Condition.isNumber kind . toInteger) results)
+            Foldable.for_ ((,) <$> RollDie.other rollDie <*> second) $ \(other, kind) ->
+              State.modify' (Common.bindAmountSlot resolving source other (counted kind))
+            pure (Just (counted first))
           (Nothing, DiceReading.ChooseOne) -> Traversable.for (NonEmpty.nonEmpty results) $ \offered -> do
             gs <- State.get
             -- CR 706.4: WHICH result the instruction uses, where it threw more
