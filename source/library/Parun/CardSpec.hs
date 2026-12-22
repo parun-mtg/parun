@@ -6611,7 +6611,7 @@ effectFilters effect = case effect of
     frame Unframed (durationFilters duration) <> restrictedFilters affected <> fmap ((,) StoredClassFramed) (Maybe.maybeToList (aimedAt >>= AimedAt.permanents))
   -- ForbidAttack's Matching arm, read at
   -- Parun.Engine.CombatRestriction.storedEvasions.
-  Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration f barred) -> frame Unframed (durationFilters duration) <> [(StoredClassFramed, f), (StoredBlockersFramed, barred)]
+  Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration f barred _) -> frame Unframed (durationFilters duration) <> [(StoredClassFramed, f), (StoredBlockersFramed, barred)]
   -- The class as ForbidBeingBlocked's, matched at Parun.Engine.RulePermission.granted.
   Effect.WaiveRule (WaiveRule.MkWaiveRule duration f _ while) -> frame Unframed (durationFilters duration <> foldMap conditionFilters while) <> [(StoredClassFramed, f)]
   -- A defender naming players carries no Filter; one naming permanents is an

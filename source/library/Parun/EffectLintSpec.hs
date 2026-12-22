@@ -28,6 +28,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import Data.List ((\\))
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -5558,7 +5559,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     relay <- S.printingOf s registry "Galvanic Relay"
     let planted effect = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton effect)}
         creatures = Filter.Type.HasCardType CardType.Creature
-        evasion = Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked Duration.DuringYourNextTurn creatures creatures)
+        evasion = Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked Duration.DuringYourNextTurn creatures creatures 0)
         pump = Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.DuringYourNextTurn (Modification.GainKeyword Keyword.Flying) (ObjectRef.EachMatching creatures) Nothing)
     Spec.assertBool s (not (CardSpec.anyFace (windowOffends . CardSpec.survey) (Printing.card taunt))) "the real Taunt is accepted"
     Spec.assertBool s (not (CardSpec.anyFace (windowOffends . CardSpec.survey) (Printing.card relay))) "the real Galvanic Relay is accepted"
@@ -5616,23 +5617,35 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (CardSpec.anyFace (thatCombatPhaseOffends . CardSpec.survey) (Printing.card war))) "the real World at War is accepted"
     Spec.assertBool s ((thatCombatPhaseOffends . CardSpec.survey) misanchored) "an onset naming a combat phase added after another anchor is rejected"
   -- Swept over the pool. See storedWaiverOffends.
-  Spec.it s "CR 611.2c no card writes a stored waiver of any rule but the attack tap" $ do
+  Spec.it s "CR 611.2c no card writes a stored waiver of a rule no resolution lifts" $ do
     let writes = (/= 0) . CardSpec.surveyedAtoms (Text.pack "WaiveRule")
         offenders = fmap fst (filter (Foldable.any storedWaiverOffends . snd) pool)
     Spec.assertBool s (Foldable.any (Foldable.any writes . snd) pool) "the pool has a card writing a stored waiver"
-    Spec.assertEqWith s "a stored waiver lifts only CR 508.1f's tap" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "a stored waiver lifts only the attack tap, defender or the block limit" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction: Johan's waiver, doctored to every other rule.
-  Spec.it s "the lint itself catches a stored waiver of any rule but the attack tap" $ do
+  Spec.it s "the lint itself catches a stored waiver of a rule no resolution lifts" $ do
     johan <- S.printingOf s registry "Johan"
     let face = S.combinedFace johan
         doctor waiver effect = case effect of
           Effect.WaiveRule waive -> Effect.WaiveRule waive {WaiveRule.waives = waiver}
           other -> other
         planted waiver = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList (fmap (doctor waiver) (CardSpec.cardAuthoredEffects face)))}
-        others = filter (/= RuleWaiver.AttackTap) RuleWaiver.Codec.values
+        (lifted, others) = List.partition resolutionLifts RuleWaiver.Codec.values
     Spec.assertBool s (not (storedWaiverOffends (CardSpec.survey face))) "the real Johan is accepted"
-    Spec.assertBool s (not (storedWaiverOffends (CardSpec.survey (planted RuleWaiver.AttackTap)))) "Johan's waiver planted as written is accepted"
+    Spec.assertEqWith s "the waivers a resolution grants are accepted" (fmap (storedWaiverOffends . CardSpec.survey . planted) lifted) (False <$ lifted)
     Spec.assertEqWith s "Johan's waiver doctored to any other rule is rejected" (fmap (storedWaiverOffends . CardSpec.survey . planted) others) (True <$ others)
+
+  -- Swept over the pool. See allowedBlockersOffends.
+  Spec.it s "CR 509.1b no card allows some of the blockers a filter describes" $ do
+    let offenders = fmap fst (filter (Foldable.any allowedBlockersOffends . snd) pool)
+    Spec.assertEqWith s "an evasion allowing blockers bars every other" (fmap (S.nameOf . Printing.card) offenders) []
+    glorfindel <- S.printingOf s registry "Glorfindel, Dauntless Rescuer"
+    let face = S.combinedFace glorfindel
+        doctor effect = case effect of
+          Effect.ForbidBeingBlocked evasion -> Effect.ForbidBeingBlocked evasion {ForbidBeingBlocked.blockers = Filter.Type.HasCardType CardType.Creature}
+          other -> other
+        planted = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList (fmap doctor (CardSpec.cardAuthoredEffects face)))}
+    Spec.assertBool s (allowedBlockersOffends (CardSpec.survey planted)) "Glorfindel's limit doctored to a filter is rejected"
 
   -- CR 400.7j / 608.2h, swept over the pool. See hiddenMoveCountOffends.
   Spec.it s "CR 400.7j no card counts a slot an unrevealed move put into a hidden zone as bound" $ do
@@ -5684,15 +5697,35 @@ windowOffends :: CardSpec.Surveyed -> Bool
 windowOffends card = Foldable.sum (fmap (\tag -> CardSpec.surveyedAtoms (Text.pack tag) card) ["DuringNextOf", "DuringYourNextTurn", "DuringThatExtraTurn", "DuringThatCombatPhase"]) /= begunWindows (CardSpec.surveyedFace card)
 
 -- Unprinted: a stored waiver (Parun.Types.WaiveRule) of any rule but CR
--- 508.1f's tap. Parun.Engine.RulePermission.granted reads a stored row with no
--- reach and no attackers filter, and only Johan's class reaches it. Scryfall
--- `o:"as though" (o:"this turn" or o:"until end of turn")`, 2026-12-20: every
--- other resolution-generated waiver lifts defender for one named object
--- (Mirror Wall, Assault Formation), a granted Parun.Types.RulePermission.
+-- 508.1f's tap (Johan), CR 702.3b's defender (Mirror Wall) and CR 509.1a's one
+-- block (Valor Made Real). Parun.Engine.RulePermission.granted reads a stored
+-- row with no reach and no attackers filter. Scryfall `o:"as though" (o:"this
+-- turn" or o:"until end of turn")`, 2026-12-20: every other
+-- resolution-generated waiver lifts defender.
 storedWaiverOffends :: CardSpec.Surveyed -> Bool
 storedWaiverOffends card =
   let offends effect = case effect of
-        Effect.WaiveRule waive -> WaiveRule.waives waive /= RuleWaiver.AttackTap
+        Effect.WaiveRule waive -> not (resolutionLifts (WaiveRule.waives waive))
+        _ -> False
+   in Foldable.any offends (CardSpec.surveyedAuthoredEffects card)
+
+-- The rules a printed one-shot effect lifts; storedWaiverOffends' list.
+resolutionLifts :: RuleWaiver.RuleWaiver -> Bool
+resolutionLifts waiver = case waiver of
+  RuleWaiver.AttackTap -> True
+  RuleWaiver.Defender -> True
+  RuleWaiver.BlockLimit _ -> True
+  _ -> False
+
+-- Unprinted: a stored evasion (Parun.Types.ForbidBeingBlocked) allowing some of
+-- the blockers a filter describes, which
+-- Parun.Engine.CombatRestriction.blockedLimits would count as every blocker.
+-- MTGJSON's AtomicCards of 2026-12-21, "can't be blocked by more than": 35
+-- cards, each followed by "one creature".
+allowedBlockersOffends :: CardSpec.Surveyed -> Bool
+allowedBlockersOffends card =
+  let offends effect = case effect of
+        Effect.ForbidBeingBlocked evasion -> ForbidBeingBlocked.allowed evasion /= 0 && ForbidBeingBlocked.blockers evasion /= Filter.Type.And []
         _ -> False
    in Foldable.any offends (CardSpec.surveyedAuthoredEffects card)
 

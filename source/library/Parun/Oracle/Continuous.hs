@@ -55,15 +55,13 @@ import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
-import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.Toughness as Toughness
 
--- | The abilities a card's effects grant (CR 113.3), which a change is read
--- into where it grants a rule ("can't be blocked").
+-- | The abilities a card's effects grant (CR 113.3).
 type Ability = GrantedAbility.GrantedAbility Card.Card
 
 -- | Who the effect comes from, which picks the verb a keyword takes: an
@@ -102,9 +100,6 @@ modifications origin number each context ms =
           | origin == Created,
             [c] <- Set.toList colors ->
               [(verb "becomes " "become " <> Filter.color c, MkTrailing Text.empty Text.empty)]
-        [Modification.GainAbility a] | Just blockers <- unblockable a -> do
-          by <- blockedBy context blockers
-          [(Text.pack "can't be blocked", MkTrailing by Text.empty)]
         -- A landwalk over more than a land type is printed as its meaning (CR
         -- 702.14c): "can't be blocked as long as defending player controls an
         -- artifact land" (Tanglewalker).
@@ -260,16 +255,6 @@ powerToughness context power toughness =
             [(x power <> Text.pack "/" <> x toughness, MkTrailing Text.empty (Text.pack ", where X is " <> e))]
        in if Foldable.null plain then perEach <> variable else plain
 
--- | The blockers a granted rule says the object can't be blocked by (CR
--- 509.1b), when that rule is all the ability is.
-unblockable :: Ability -> Maybe (Filter.Type.Filter Keyword.Keyword)
-unblockable a = case a of
-  GrantedAbility.Rules rules
-    | [CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy (Affected.Matching Filter.Type.IsSource) blockers PairwiseFrame.Counterpart Nothing Nothing Nothing)] <- RuleAbilities.combatRestrictions rules,
-      rules == mempty {RuleAbilities.combatRestrictions = RuleAbilities.combatRestrictions rules} ->
-        Just blockers
-  _ -> Nothing
-
 -- | The creatures something can't be blocked by, after "can't be blocked":
 -- none for any creature, " by Walls", " by creatures with horsemanship", and
 -- for all but those of a description " except by Walls".
@@ -294,11 +279,12 @@ blockedBy context f =
         Filter.Type.Or gs@(_ : _ : _) | Foldable.all isSubtype gs -> fmap (\parts -> Text.pack " by " <> Prose.listing "or" parts) (traverse creatures gs)
         _ -> fmap (Text.pack " by " <>) (creatures f)
 
--- | The ability the modification grants, when it is not the rule that makes
--- its object unblockable.
+-- | The ability the modification grants, quoted whatever it says: an effect
+-- stating a quality instead grants none (CR 113.12,
+-- Parun.Types.ForbidBeingBlocked).
 abilityOf :: Modification.Modification Ability -> Maybe Ability
 abilityOf m = case m of
-  Modification.GainAbility a | Maybe.isNothing (unblockable a) -> Just a
+  Modification.GainAbility a -> Just a
   _ -> Nothing
 
 -- | Whether two modifications grant what one list holds: a keyword and an

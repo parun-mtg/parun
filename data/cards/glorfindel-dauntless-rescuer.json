@@ -121,39 +121,18 @@
                         }
                       },
                       {
-                        "type": "ModifyTarget",
+                        "type": "ForbidBeingBlocked",
                         "value": {
+                          "affected": {
+                            "type": "IsSource"
+                          },
+                          "allowed": 1,
+                          "blockers": {
+                            "type": "And",
+                            "value": []
+                          },
                           "duration": {
                             "type": "UntilEndOfTurn"
-                          },
-                          "modification": {
-                            "type": "GainAbility",
-                            "value": {
-                              "type": "Rules",
-                              "value": {
-                                "combatRestrictions": [
-                                  {
-                                    "type": "CantBlockMoreThan",
-                                    "value": {
-                                      "attackers": {
-                                        "type": "Matching",
-                                        "value": {
-                                          "type": "IsSource"
-                                        }
-                                      },
-                                      "limit": {
-                                        "type": "Literal",
-                                        "value": 1
-                                      }
-                                    }
-                                  }
-                                ]
-                              }
-                            }
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "self"
                           }
                         }
                       }

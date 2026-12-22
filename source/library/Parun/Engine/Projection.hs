@@ -511,7 +511,8 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- only which list the ability joins -- nothing here reads what the
         -- ability does.
         --
-        -- An object-affecting STATIC ability a resolution granted joins none:
+        -- An object-affecting STATIC ability a resolution granted joins only
+        -- storedStaticAbilities, which says that the object has it (CR 113.12):
         -- its set is fixed (CR 611.2c), so its effect is gathered before this
         -- fold runs, which is permanentParts' reading of a stored grant through
         -- Parun.Engine.Projection.View.grantedStaticAbilitiesOf. One another
@@ -550,11 +551,11 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
                   TriggerLimit.OncePerGame -> forGranter
              in pc {PC.triggeredAbilities = PC.triggeredAbilities pc <> [named {TriggeredAbility.modal = bakeGranter src (TriggeredAbility.modal named)}]}
           GrantedAbility.Static sa -> case affected of
-            Affected.TheseObjects _ -> pc
+            Affected.TheseObjects _ -> pc {PC.storedStaticAbilities = PC.storedStaticAbilities pc <> [sa]}
             _ -> pc {PC.grantedStaticAbilities = PC.grantedStaticAbilities pc <> [(stamp, sa)]}
           -- Parun.ObjectRestrictionSpec's Zurgo group proves it.
           GrantedAbility.Rules rules -> case affected of
-            Affected.TheseObjects _ -> pc
+            Affected.TheseObjects _ -> pc {PC.storedRuleAbilities = PC.storedRuleAbilities pc <> rules}
             _ -> pc {PC.grantedRuleAbilities = PC.grantedRuleAbilities pc <> rules}
           -- CR 614.1 / 113.7: replacementsOf reads this list off the finished
           -- projection, so the row is the receiver's and its IsSource is the
@@ -792,9 +793,15 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
                   -- gone. Unproven: no card in data/cards/ grants a static ability
                   -- to a permanent an ability wipe reaches.
                   PC.grantedStaticAbilities = wiped (PC.grantedStaticAbilities pc),
-                  -- The same for a granted rule ability. Unproven: no card in
-                  -- data/cards/ grants one to a permanent an ability wipe reaches.
+                  -- The same for a granted rule ability;
+                  -- urban-burgeoning-s-land-stays-tapped-once-alpine-moon-names-it
+                  -- in data/scenarios proves it.
                   PC.grantedRuleAbilities = wiped (PC.grantedRuleAbilities pc),
+                  -- The same for what a stored grant or a sticker gave;
+                  -- whipgrass-entangler-s-target-loses-muraganda-petroglyphs-bonus
+                  -- in data/scenarios proves the rule abilities' half.
+                  PC.storedStaticAbilities = wiped (PC.storedStaticAbilities pc),
+                  PC.storedRuleAbilities = wiped (PC.storedRuleAbilities pc),
                   -- CR 305.6's intrinsic mana ability has no list here to empty, so
                   -- the removal is recorded instead and read back by
                   -- Parun.Engine.Subtype.intrinsicManaOf.

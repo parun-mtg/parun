@@ -4761,7 +4761,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- A stored evasion's blocker half is matched in the attacker's frame
     -- (Projection.pairwiseContext), so it is refused where its class is admitted.
     wings <- S.printingOf s registry "Wings of Hubris"
-    let evading = Mint.oneMode (Seq.singleton (Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked Duration.UntilEndOfTurn Filter.Type.IsHostOfSource buried)))
+    let evading = Mint.oneMode (Seq.singleton (Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked Duration.UntilEndOfTurn Filter.Type.IsHostOfSource buried 0)))
         doctored = (S.combinedFace wings) {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.modal = evading}) (Face.activatedAbilities (S.combinedFace wings))}
     Spec.assertEqWith s "an evasion's blockers asking it are an offence" (hostOfSourceCounts (CardSpec.survey doctored)) (1, 1)
   -- CR 613.4c's "it": the atoms aimed at a quantity's object are answerable only

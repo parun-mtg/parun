@@ -2258,6 +2258,8 @@ noCharacteristics =
       PC.grantedPlayerAbilities = [],
       PC.grantedStaticAbilities = [],
       PC.grantedRuleAbilities = mempty,
+      PC.storedStaticAbilities = [],
+      PC.storedRuleAbilities = mempty,
       -- CR 116.2: no characteristics, so no printed permission either.
       PC.specialActions = [],
       PC.activatedAbilities = [],
@@ -2463,6 +2465,8 @@ baseCharacteristics printed oid gs = case printed of
               PC.grantedPlayerAbilities = [],
               PC.grantedStaticAbilities = [],
               PC.grantedRuleAbilities = mempty,
+              PC.storedStaticAbilities = [],
+              PC.storedRuleAbilities = mempty,
               -- CR 116.2, in the seed for the same reason and read by
               -- copiableSpecialActionsOf below: CR 707.2a copies the abilities a
               -- face's rules text derives, and CR 116.2d's permission is one of
