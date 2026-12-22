@@ -1,0 +1,292 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Arcus Acolyte",
+            "label": "ac",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "plain",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ],
+            "label": "grown"
+          },
+          {
+            "card": "Forest",
+            "label": "f"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "theirs"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Arcus Acolyte's outlast reaches its controller's other creatures without a +1/+1 counter, and one that outlasts loses it",
+  "timeline": [
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Outlast",
+            "value": {
+              "mana": [
+                {
+                  "type": "Hybrid",
+                  "value": {
+                    "left": {
+                      "type": "Colored",
+                      "value": "Green"
+                    },
+                    "right": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "object": "$ac"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Outlast",
+            "value": {
+              "mana": [
+                {
+                  "type": "Hybrid",
+                  "value": {
+                    "left": {
+                      "type": "Colored",
+                      "value": "Green"
+                    },
+                    "right": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "object": "$plain"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Outlast",
+            "value": {
+              "mana": [
+                {
+                  "type": "Hybrid",
+                  "value": {
+                    "left": {
+                      "type": "Colored",
+                      "value": "Green"
+                    },
+                    "right": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "object": "$grown"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Outlast",
+            "value": {
+              "mana": [
+                {
+                  "type": "Hybrid",
+                  "value": {
+                    "left": {
+                      "type": "Colored",
+                      "value": "Green"
+                    },
+                    "right": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "object": "$theirs"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "mana": [
+            "$f"
+          ],
+          "object": "$plain"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 1,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "$plain"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Outlast",
+            "value": {
+              "mana": [
+                {
+                  "type": "Hybrid",
+                  "value": {
+                    "left": {
+                      "type": "Colored",
+                      "value": "Green"
+                    },
+                    "right": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "object": "$plain"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
