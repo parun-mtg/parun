@@ -2509,8 +2509,8 @@ combatants c = Set.unions [Map.keysSet (Combat.attackers c), Combat.blockingNoth
 -- CR 506.4's two clauses whose trigger is DERIVED state -- a combatant's
 -- controller changing, and an attacking or blocking creature stopping being a
 -- creature -- which is why this is a sampler and not a hook. settleForPriority
--- runs it at every priority grant (CR 117.5), and Resolve.applyEffectWith after
--- each instruction, before the board its events left is filed (CR 603.10).
+-- runs it at every priority grant (CR 117.5), and Resolve.Common.observeControl after
+-- each action, before the board its events left is filed (CR 603.10).
 --
 -- It only ever REMOVES, which is what makes the sampling sound: putting a creature
 -- BACK would invent a CR 506.4 the rules do not have.

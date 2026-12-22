@@ -178,7 +178,6 @@ import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.Settle as Settle
-import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.Snapshots as Snapshots
@@ -2548,11 +2547,6 @@ gainControl resolving source controller legal (GainControl.MkGainControl duratio
 -- `gs` (Common.exchangeSides), which is what makes the two halves simultaneous
 -- rather than a chain.
 --
--- CR 302.6 re-Sicks a permanent side, GainControl's arm above for the same
--- reason; control provably moves for each here, so the per-object question that
--- arm asks is already answered by Common.exchangeSides. A spell side has no
--- sickness to set: it becomes a new object as it enters (CR 400.7).
---
 -- CR 800.4b is not asked: a player who has left the game controls nothing, CR
 -- 800.4a's exile having already run, so neither new controller can be one.
 exchangeControl :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ControlSides.ControlSides -> Game.Type.Game ()
@@ -2577,11 +2571,8 @@ exchangeControl resolving source controller legal sides =
                 ContinuousEffect.modification = Modification.SetController pid,
                 ContinuousEffect.affected = Affected.TheseObjects (Set.fromList oids)
               }
-          sicken o = o {Object.sickness = Sickness.Sick}
-          permanents = filter (\oid -> Set.member oid (GameState.battlefield gs1)) (ones <> twos)
        in gs1
-            { GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = swap ones second : swap twos first : StoredEffects.continuousEffects (GameState.stored gs1)},
-              GameState.objects = Foldable.foldr (Map.adjust sicken) (GameState.objects gs1) permanents
+            { GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = swap ones second : swap twos first : StoredEffects.continuousEffects (GameState.stored gs1)}
             }
 
 -- CR 101.4 with Aeon Engine's rulings: flip the turn order the game began

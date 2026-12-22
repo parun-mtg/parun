@@ -197,7 +197,7 @@ data Object = MkObject
     damageBySource :: Map.Map ObjectId.ObjectId Natural.Natural,
     -- | CR 302.6, carrying WHICH player the permanent settled under -- the rule's
     -- subject is a player, not the object. Per-incarnation state: reset by
-    -- newIncarnation. Not purely stored: Engine.checkControlContinuity drops the
+    -- newIncarnation. Not purely stored: Summoning.checkControlContinuity drops the
     -- claim when the derived controller stops matching it.
     sickness :: Sickness.Sickness,
     -- | CR 702.30a's window, per player: for a seat that has come to control

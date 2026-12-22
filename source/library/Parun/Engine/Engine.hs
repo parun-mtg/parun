@@ -89,6 +89,7 @@ import qualified Parun.Engine.Soulbond as Soulbond
 import qualified Parun.Engine.SpaceSculptor as SpaceSculptor
 import qualified Parun.Engine.Speed as Speed
 import qualified Parun.Engine.Stack as Stack
+import qualified Parun.Engine.Summoning as Summoning
 import qualified Parun.Engine.Suspend as Suspend
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
@@ -499,27 +500,6 @@ openTurn = do
       -- "has played none" has one representation.
       gs {GameState.landsPlayed = Map.delete pid (GameState.landsPlayed gs)}
 
--- CR 302.6 asks for control held CONTINUOUSLY, so a settle must not outlive the
--- control it was made about. This drops any `Settled p` on the battlefield whose
--- object `p` no longer controls, and samples rather than hooks because control is
--- DERIVED, no resolution announcing a change for a re-sickening to hang on. It
--- only ever CLEARS, which is what makes the sampling sound: a discrepancy proves
--- control changed, while granting from a sample would invent continuity across
--- the gap between two samples. Derives the check the same way `settleAll` writes
--- it, so the two cannot disagree about who controls what. Reports whether it
--- dropped any.
-checkControlContinuity :: Game.Type.Game Bool
-checkControlContinuity = do
-  gs <- State.get
-  let grants = Projection.controlGrants gs
-      interrupted oid = case Object.sickness <$> Game.lookupObject oid gs of
-        Just (Sickness.Settled p) -> Projection.controllerOfGiven grants oid gs /= Just p
-        _ -> False
-      resickened = filter interrupted (Set.toList (GameState.battlefield gs))
-  Monad.unless (Foldable.null resickened) $
-    State.put gs {GameState.objects = Foldable.foldr (Map.adjust (\obj -> obj {Object.sickness = Sickness.Sick})) (GameState.objects gs) resickened}
-  pure (not (Foldable.null resickened))
-
 -- CR 702.30a's clock, one seat at a time: `pid`'s upkeep is beginning, so an
 -- open window of theirs moves on one place and one that has already run its
 -- upkeep is dropped. Only `pid`'s, rule 702.30a measuring the window in the
@@ -540,7 +520,7 @@ advanceControlClock pid = do
 
 -- CR 704.5k asks how long each permanent has "had the world supertype", and
 -- world-ness is DERIVED (layer 4, CR 613.1d) while the clock must be STORED -- so
--- this samples it into Object.worldSince, as checkControlContinuity samples
+-- this samples it into Object.worldSince, as Summoning.checkControlContinuity samples
 -- control. Unlike that one it both WRITES and CLEARS, the sample being taken
 -- BEFORE the rule reads it; a stamp-only version would latch, leaving a permanent
 -- that lost the supertype and regained it claiming the older clock. ONE fresh
@@ -1546,7 +1526,7 @@ settleHanding = snd <$> performSettleHanding
 -- does anything. Every pass also pays a sample of derived state for each rule
 -- that stores what a projection answers live -- sampleWorldSince for CR 704.5k,
 -- Event.sampleControl for CR 603.2, Exile.accrueLookers for CR 406.3,
--- checkControlContinuity for CR 302.6, Combat.removeChanged for CR 506.4,
+-- Summoning.checkControlContinuity for CR 302.6, Combat.removeChanged for CR 506.4,
 -- Ring.endOnControlChange for CR 701.54a, PlayerEffect.sampleTurnOrder for CR
 -- 101.4.
 --
@@ -1700,7 +1680,7 @@ settlePasses passes boards = do
   -- about the designation, and none reads what another writes.
   State.modify' Combat.removeChanged
   fought <- State.gets (TurnRegisters.combat . GameState.turn)
-  resickened <- checkControlContinuity
+  resickened <- Summoning.checkControlContinuity
   unmarked <- Ring.endOnControlChange
   -- CR 104.4b inside the recursion too: a pass that keeps acting with nobody
   -- asked anything is a loop of its own -- a borrowed Lich's Mirror replacing

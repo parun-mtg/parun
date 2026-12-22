@@ -565,7 +565,7 @@ data View = MkView
     -- their most recent turn began? Read from Object.sickness, the field CR
     -- 302.6's own gates on attacking and the tap symbol are read from, and
     -- compared against the PROJECTED controller so that layer 2 moving the seat
-    -- and Parun.Engine.Engine.checkControlContinuity clearing the settle agree.
+    -- and Parun.Engine.Summoning.checkControlContinuity clearing the settle agree.
     controlledSinceTurnBegan :: Bool,
     -- CR 303.4 / 110.1 / 701.3a: the HOST this candidate is attached to, viewed
     -- as a candidate in its own right, so that AttachedTo's nested Filter has

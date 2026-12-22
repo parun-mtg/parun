@@ -115,7 +115,7 @@ fileBoardOn field board gs =
 -- difference, stores the new snapshot, and reports whether it recorded anything.
 --
 -- MINTING AN EVENT is what makes this different from the three other samplers
--- (Engine.checkControlContinuity, Combat.removeChanged, Ring.endOnControlChange), which
+-- (Summoning.checkControlContinuity, Combat.removeChanged, Ring.endOnControlChange), which
 -- each clear one piece of stored state and tell nobody: a trigger condition cannot
 -- be written against stored state that quietly changes, so CR 603.2 needs an entry
 -- in the log. FIRST SIGHTING IS NOT A CHANGE, so a permanent entering mints no
@@ -133,11 +133,11 @@ fileBoardOn field board gs =
 -- whose window ran out gets a fresh one when control comes back to it
 -- (Parun.KeywordTriggerSpec's "control coming back re-opens the window it
 -- closed"). Two samples straddling a change and a change back see no difference
--- and open nothing, which is the gap Engine.checkControlContinuity documents,
+-- and open nothing, which is the gap Summoning.checkControlContinuity documents,
 -- for that function's reason.
 --
--- Taken at every priority settle (CR 704.3) and after every instruction a
--- resolution performs (Resolve.Effect.applyEffectWith), so a permanent that
+-- Taken at every priority settle (CR 704.3) and after every action a
+-- resolution performs (Resolve.Common.observeControl), so a permanent that
 -- changes hands twice in one resolution mints two events, each looking back to
 -- the board after the instruction before it. data/scenarios's Fiery Confluence
 -- and Khârn the Betrayer scenario proves it.

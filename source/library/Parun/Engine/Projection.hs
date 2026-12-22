@@ -5527,7 +5527,7 @@ filterReads f = case f of
   Filter.Type.ConvokedSourceThisTurn -> Set.empty
   Filter.Type.TappedToPaySourceThisTurn _ -> Set.empty
   -- Reads the CONTROLLER, which layer 2 moves: CR 302.6's continuity claim is
-  -- about a player, and Parun.Engine.Engine.checkControlContinuity drops the settle when
+  -- about a player, and Parun.Engine.Summoning.checkControlContinuity drops the settle when
   -- that player stops controlling the object.
   Filter.Type.ControlledSinceTurnBegan -> Set.singleton Controller
   -- The window is the CONTROLLER's.

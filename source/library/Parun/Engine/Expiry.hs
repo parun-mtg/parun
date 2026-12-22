@@ -742,8 +742,8 @@ dropAtCleanup gs =
 -- ended before the effect first applied (settleUnbegun). Reports whether it
 -- changed anything, so Engine.settleForPriority knows to run again.
 --
--- Run at every settle and after every instruction of a resolution
--- (Parun.Engine.Resolve.Effect.applyEffectWith), so a later instruction reads
+-- Run at every settle and after every action of a resolution
+-- (Parun.Engine.Resolve.Common.observeControl), so a later instruction reads
 -- the board the ended effect leaves.
 -- data/scenarios/aerial-assault-counts-a-flyer-willbreaker-s-death-hands-back.json
 -- proves it. `resolution` is that instruction's resolving object, Nothing at a

@@ -1464,7 +1464,8 @@ orElseLimbs cIdx orElse = NonEmpty.sort (cIdx :| Set.toList (Set.delete cIdx (Or
 -- No drain follows the bracket: a limb putting a land would leave Land
 -- Equilibrium's sacrifice (Resolve.Effect.runEntryEffects) for the next
 -- instruction's. Every plain group in data/cards/ (2026-12-20) creates tokens
--- or taps; none puts a land.
+-- or taps; none puts a land. The same pool leaves Common.observeControl nothing
+-- to see here; it runs because CR 608.2f makes the group one action.
 --
 -- Plain means mandatory and unconditional, with no cost paid on resolution and
 -- no "If you do" (CR 118.12): such a limb has no decline or payment to take
@@ -1482,7 +1483,7 @@ foldActions step =
                 (action, rest) = List.splitAt (Foldable.length limbs) clauses,
             fmap fst action == limbs,
             Foldable.all (plain . snd) action -> do
-              acc2 <- Event.simultaneously (Event.together (Foldable.foldlM step acc action))
+              acc2 <- Event.simultaneously (Event.together (Foldable.foldlM step acc action)) <* Common.observeControl Nothing
               go acc2 rest
         next : rest -> step acc next >>= (\x -> go x rest)
       plain limb =

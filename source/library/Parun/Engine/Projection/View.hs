@@ -514,7 +514,7 @@ printedToughness face = case Face.characteristicPT face of
 -- CR 302.6: has `controller` had this object under their control continuously
 -- since their most recent turn began? Object.sickness is the engine's record of
 -- rule 302.6's condition, and it names a PLAYER because the rule's subject is
--- one: Parun.Engine.Engine.checkControlContinuity drops a `Settled p` the moment p stops
+-- one: Parun.Engine.Summoning.checkControlContinuity drops a `Settled p` the moment p stops
 -- controlling the object, so the comparison is what makes a creature stolen this
 -- turn answer False under its NEW controller as well as its old one.
 settledUnder :: ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> GameState.GameState -> Bool
@@ -850,7 +850,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.dealtDamageEarlier = Count.dealtDamageEarlier oid gs,
       -- CR 302.6: Object.sickness, compared against the PROJECTED controller
       -- rather than read as a bare flag -- rule 302.6's subject is a player, so
-      -- `Settled` names one, and Parun.Engine.Engine.checkControlContinuity drops a
+      -- `Settled` names one, and Parun.Engine.Summoning.checkControlContinuity drops a
       -- settle whose player stopped controlling the object.
       Filter.controlledSinceTurnBegan = settledUnder oid controller gs,
       -- CR 701.3a: not a characteristic, so the attachment comes off
@@ -3044,16 +3044,15 @@ controllerOfGiven grants oid gs = case Game.lookupObject oid gs of
                     held
               _ -> folded
 
--- One layer-2 control effect as the fold applies it: a stored
--- Modification.SetController names its player, a control-granting static
--- ability (ControlGrant) hands over to its source's controller.
+-- One layer-2 control effect as the fold applies it: who it hands each object
+-- to, read against the running table's controllers.
 data ControlEffect = MkControlEffect
   { ceIndex :: Int,
     ceTimestamp :: Timestamp.Timestamp,
-    ceSource :: ObjectId.ObjectId,
-    ceAffected :: Affected.Affected,
-    cePlayer :: Maybe PlayerId.PlayerId,
-    ceCondition :: Maybe Condition.Type.Condition
+    -- Whether `ceMoves` ignores the table, so nothing can change what it does:
+    -- a stored effect's set is fixed at creation (CR 611.2c), its player named.
+    ceFixed :: Bool,
+    ceMoves :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Map.Map ObjectId.ObjectId PlayerId.PlayerId
   }
 
 -- CR 613.1b's layer 2 as one fold: every control effect, applied one at a time
@@ -3070,13 +3069,28 @@ data ControlEffect = MkControlEffect
 -- in timestamp order" proves the loop.
 layerTwo :: [ControlGrant] -> GameState.GameState -> Map.Map ObjectId.ObjectId PlayerId.PlayerId
 layerTwo grants gs =
-  let stored =
-        do
-          eff <- StoredEffects.continuousEffects (GameState.stored gs)
-          Modification.SetController pid <- [ContinuousEffect.modification eff]
-          pure (ContinuousEffect.timestamp eff, ContinuousEffect.source eff, ContinuousEffect.affected eff, Just pid, Nothing)
-      granted = fmap (\g -> (cgTimestamp g, cgSource g, cgAffected g, Nothing, cgCondition g)) grants
-      effects = zipWith (\i (ts, src, aff, who, cond) -> MkControlEffect i ts src aff who cond) [0 ..] (stored <> granted)
+  let stored = do
+        eff <- StoredEffects.continuousEffects (GameState.stored gs)
+        Modification.SetController pid <- [ContinuousEffect.modification eff]
+        pure (eff, pid)
+      -- CR 608.2f / 613.7b: the fixed rows at one timestamp are one effect
+      -- (Resolve.Common.asOneControlEffect, an exchange's two sides), so an
+      -- effect waiting on one of them waits for all. Rows are stored newest
+      -- first, and the newest wins, though no card's action moves one object twice.
+      -- data/scenarios's
+      -- the-fall-of-lord-konda-returns-control-magic-before-the-creature-it-enchants
+      -- proves it.
+      fixedRow (eff, pid) = case ContinuousEffect.affected eff of
+        Affected.TheseObjects oids -> Just (ContinuousEffect.timestamp eff, Map.fromSet (const pid) oids)
+        _ -> Nothing
+      fixedRows = Map.toAscList (Map.fromListWith (flip Map.union) (Maybe.mapMaybe fixedRow stored))
+      fixed (ts, moves) i = MkControlEffect i ts True (const moves)
+      loose (eff, pid) i = MkControlEffect i (ContinuousEffect.timestamp eff) False (\ctrl -> Map.fromSet (const pid) (controlNames ctrl gs (ContinuousEffect.source eff) (ContinuousEffect.affected eff)))
+      granted g i = MkControlEffect i (cgTimestamp g) False (grantMoves g)
+      effects = zipWith (\i build -> build i) [0 ..] (fmap fixed fixedRows <> fmap loose (filter (Maybe.isNothing . fixedRow) stored) <> fmap granted grants)
+      grantMoves g ctrl
+        | holdsIn ctrl g, Just pid <- ctrl (cgSource g) = Map.fromSet (const pid) (controlNames ctrl gs (cgSource g) (cgAffected g))
+        | otherwise = Map.empty
       controllerIn table o = case Map.lookup o table of
         Just pid -> Just pid
         Nothing -> fmap defaultControllerOf (Game.lookupObject o gs)
@@ -3088,25 +3102,14 @@ layerTwo grants gs =
       -- the clause is one this effect waits on (CR 613.8a). Parun.AuraSpec's
       -- "CR 604.2/613.8a a control grant applies only while its as-long-as
       -- clause holds" proves both.
-      holdsIn ctrl e = case ceCondition e of
+      holdsIn ctrl g = case cgCondition g of
         Nothing -> True
         Just cond ->
-          let src = ceSource e
+          let src = cgSource g
               lean = Just . leanViewOf ctrl gs
            in Condition.holds lean (SourceContext.staticContext lean gs (ctrl src) src) gs src cond
-      outcome table e =
-        let ctrl = controllerIn table
-            named = if holdsIn ctrl e then controlNames ctrl gs (ceSource e) (ceAffected e) else Set.empty
-         in (named, Foldable.asum [cePlayer e, ctrl (ceSource e)])
-      apply table e = case outcome table e of
-        (named, Just pid) -> Set.foldr (\y -> Map.insert y pid) table named
-        (_, Nothing) -> table
-      -- A stored effect's set is fixed at creation (CR 611.2c) and its player
-      -- named, so nothing can change what it does.
-      fixed e = Maybe.isJust (cePlayer e) && isTheseObjects (ceAffected e)
-      isTheseObjects a = case a of
-        Affected.TheseObjects _ -> True
-        _ -> False
+      outcome table e = ceMoves e (controllerIn table)
+      apply table e = Map.union (outcome table e) table
       go table pending = case pending of
         [] -> table
         _ ->
@@ -3115,7 +3118,7 @@ layerTwo grants gs =
               afterOf = Map.fromList (fmap (\f -> (ceIndex f, apply table f)) pending)
               dependsOn e f =
                 ceIndex f /= ceIndex e
-                  && not (fixed e)
+                  && not (ceFixed e)
                   && case Map.lookup (ceIndex f) afterOf of
                     Just after -> after /= table && Just (outcome after e) /= Map.lookup (ceIndex e) now
                     Nothing -> False
@@ -3140,7 +3143,7 @@ layerTwo grants gs =
            in go (apply table next) (filter ((/= ceIndex next) . ceIndex) pending)
       byTimestamp = List.sortOn (\e -> (ceTimestamp e, ceIndex e))
    in -- Nothing waits when every effect is fixed, so CR 613.7 alone orders them.
-      if Foldable.all fixed effects
+      if Foldable.all ceFixed effects
         then Foldable.foldl' apply Map.empty (byTimestamp effects)
         else go Map.empty effects
 

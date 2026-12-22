@@ -47,7 +47,6 @@ import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Exile as Exile
-import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
@@ -640,20 +639,7 @@ applyEffectWith runSubgame resolving source controller legal chosen effect = cau
   -- no test loses a player the game mid-resolution and reads the board after,
   -- so Engine.performSettle's drain answers every test the same without it.
   runReplacementEffects runSubgame
-  -- CR 611.2b: a "for as long as" duration this instruction ended, ended
-  -- before the next one reads the board, and before the sample below, so the
-  -- control it handed back is observed; one this resolution stored that has
-  -- yet to begin, begun or held off the board likewise.
-  Monad.void (Expiry.sweepConditional (Just resolving))
-  -- CR 603.2 / 603.10d: a control change this instruction made, observed before
-  -- the next one can make another.
-  Monad.void Event.sampleControl
-  -- CR 506.4: a combatant this instruction moved to another controller, or
-  -- stopped being a creature, leaves combat before the board is filed below.
-  -- data/scenarios's
-  -- glyph-of-life-gains-nothing-from-a-fighting-attacker-that-just-returned-to-its-owner
-  -- proves it.
-  State.modify' Combat.removeChanged
+  Common.observeControl (Just resolving)
   -- CR 101.4 / 611.3a: a Topsy Turvy this instruction put onto or took off the
   -- battlefield, observed before the next one reads the turn order.
   State.modify' PlayerEffect.sampleTurnOrder

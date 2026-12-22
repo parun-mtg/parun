@@ -258,7 +258,6 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.Selection as Selection
 import qualified Parun.Types.Settle as Settle
-import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
@@ -3945,9 +3944,9 @@ unattachCandidatesGiven board slots pid oid criterion gs =
   filter (\candidate -> Maybe.isJust (Game.lookupObject candidate gs >>= Object.attachedTo)) (criterionPoolGiven board slots pid oid criterion gs)
 
 -- CR 613.1b / 611.2c: one stored layer-2 effect from `source` giving
--- `recipient` the frozen `targets` until `expiry`. CR 302.6 re-Sicks each
--- whose projected controller moves now; an unbegun duration (CR 611.2b) moves
--- none yet. Resolve.Common.installControl's write and the GainControl cost's.
+-- `recipient` the frozen `targets` until `expiry`. CR 302.6 is the caller's, once
+-- the action is over (Summoning.checkControlContinuity).
+-- Resolve.Common.installControl's write and the GainControl cost's.
 storeControl :: ObjectId.ObjectId -> PlayerId.PlayerId -> Expiry.Type.Expiry -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
 storeControl source recipient expiry targets gs =
   let (ts, gs1) = Game.freshTimestamp gs
@@ -3959,11 +3958,8 @@ storeControl source recipient expiry targets gs =
             ContinuousEffect.modification = Modification.SetController recipient,
             ContinuousEffect.affected = Affected.TheseObjects (Set.fromList targets)
           }
-      sicken o = o {Object.sickness = Sickness.Sick}
-      moved = if Expiry.unbegun expiry then [] else filter (\oid -> Projection.controllerOf oid gs /= Just recipient) targets
    in gs1
-        { GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs1)},
-          GameState.objects = Foldable.foldr (Map.adjust sicken) (GameState.objects gs1) moved
+        { GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs1)}
         }
 
 -- The permanents this player may take `n` counters of the kinds `which` reaches
@@ -10045,6 +10041,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
       Nothing -> pure Payment.Unpaid
       Just subject -> do
         State.modify' (storeControl oid pid Expiry.Type.Never [subject])
+        -- A regression fence: the settle after the payment sickens it too.
+        Monad.void Summoning.checkControlContinuity
         pure bindsNothing
   -- CR 601.2h: the payer chooses the quality through Event.chooseQuality as a
   -- resolution's choice is made, written to `oid` under its acquisition.
