@@ -239,7 +239,7 @@ printed self keyword = case keyword of
   Keyword.Exalted -> [Text.pack "Exalted"]
   Keyword.Unearth c -> Cost.keyworded self (keywordWord self) (Text.pack "Unearth") c
   Keyword.Cascade -> [Text.pack "Cascade"]
-  Keyword.Annihilator n -> [numbered "Annihilator" n]
+  Keyword.Annihilator n -> counted "Annihilator" n
   Keyword.LevelUp c -> Cost.keyworded self (keywordWord self) (Text.pack "Level up") c
   Keyword.Infect -> [Text.pack "Infect"]
   Keyword.BattleCry -> [Text.pack "Battle cry"]
@@ -578,7 +578,7 @@ numberedKeywords =
     Keyword.Poisonous,
     Keyword.Hideaway,
     \n -> Keyword.Devour Devour.MkDevour {Devour.quality = Nothing, Devour.count = DevourCount.Fixed n},
-    Keyword.Annihilator,
+    Keyword.Annihilator . KeywordCount.Fixed,
     Keyword.Tribute,
     Keyword.Renown,
     \n -> Keyword.Crew Crew.MkCrew {Crew.power = n, Crew.timesEachTurn = Nothing},
