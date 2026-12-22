@@ -4962,15 +4962,19 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           -- proof.
           --
           -- "Choose X" reads the X these modes will announce (Modal.announcedX)
-          -- where this candidate has an {X}, and 0 where it has none (CR
+          -- where the cost paid has an {X}, and 0 where it has none (CR
           -- 107.3b), which
           -- data/scenarios/doomsday-confluence-cast-free-has-x-0-and-chooses-no-mode.json
+          -- proves. `cost` is that cost: the candidate's with a permission's
+          -- alternative laid over it (underAlternative), so each way is judged
+          -- apart, which
+          -- data/scenarios/doomsday-confluence-from-bolas-s-citadel-has-x-0-and-chooses-no-mode.json
           -- proves.
-          settledFor candidate =
+          settledFor candidate cost =
             let proposed = Cost.stampPaidCosts paid sid (proposedUnder held pid sid (CandidateCost.castAs candidate) gs)
                 sourced = Projection.sourceContext proposed (Just pid) sid
-                context = sourced {Filter.boundAmounts = Map.unions [foldMap (Map.singleton Binding.variableX) modesX, Filter.boundAmounts sourced, Map.fromSet (const 0) (Cost.announcedRecords (CandidateCost.cost candidate))]}
-                modesX = Monad.guard (Cost.hasVariable (folded (CandidateCost.cost candidate))) *> Modal.announcedX selection chosenModes
+                context = sourced {Filter.boundAmounts = Map.unions [foldMap (Map.singleton Binding.variableX) modesX, Filter.boundAmounts sourced, Map.fromSet (const 0) (Cost.announcedRecords cost)]}
+                modesX = Monad.guard (Cost.hasVariable (folded cost)) *> Modal.announcedX selection chosenModes
                 counting = Just . Integer.toNaturalSaturating . Maybe.fromMaybe 0 . Quantity.evaluate (Projection.fullView proposed) context proposed sid
              in Modal.selectionSatisfiedBy legal (Modal.settle (Condition.holds (Projection.fullView proposed) context proposed sid) counting selection) chosenModes
           -- CR 702.27a's cost is additional too, so it rides the same fold.
@@ -5007,9 +5011,9 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           payableUnder candidate (_, (extra, less, wayGives, alternative)) = case underAlternative allowed face alternative candidate of
             Nothing -> False
             Just cost ->
-              payableOn (pricedUnder (CandidateCost.castAs candidate)) (Just chosenModes) (CandidateCost.reductions candidate <> less) (manaCostSpending pid sid (Just face) candidate {CandidateCost.cost = cost} gs (widerSpending baseSpending wayGives)) (candidateNarrowing sid gs candidate) pid sid (withPermissionCosts extra (folded cost))
+              settledFor candidate cost && payableOn (pricedUnder (CandidateCost.castAs candidate)) (Just chosenModes) (CandidateCost.reductions candidate <> less) (manaCostSpending pid sid (Just face) candidate {CandidateCost.cost = cost} gs (widerSpending baseSpending wayGives)) (candidateNarrowing sid gs candidate) pid sid (withPermissionCosts extra (folded cost))
           payableCandidates =
-            fmap fst (filter (\(_, candidate) -> settledFor candidate && Foldable.any (payableUnder candidate) (wayCosts (permissions (CandidateCost.castAs candidate)))) withFolded)
+            fmap fst (filter (\(_, candidate) -> Foldable.any (payableUnder candidate) (wayCosts (permissions (CandidateCost.castAs candidate)))) withFolded)
       if withdrawn || Foldable.null payableCandidates || overKickerLimit || not spliceValid
         then reject
         else do
@@ -5047,8 +5051,9 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- CR 400.7: a permission the card carries for itself (ownPayingWays)
               -- is named by the spell the card has become.
               -- CR 118.9a: only the ways whose alternative cost, if any, this
-              -- candidate can take, and that admit the spell it makes (wayAdmits).
-              let usable way = maybe False (\cost -> admits unfolded {CandidateCost.cost = cost} way) (underAlternative allowed face (PlayerEffect.permissionAlternative way) unfolded)
+              -- candidate can take, that leave the chosen modes legal
+              -- (settledFor), and that admit the spell it makes (wayAdmits).
+              let usable way = maybe False (\cost -> settledFor unfolded cost && admits unfolded {CandidateCost.cost = cost} way) (underAlternative allowed face (PlayerEffect.permissionAlternative way) unfolded)
               permissionUsed <- choosePlayPermission pid sid (filter usable (fmap (fmap (\way@(src, grant) -> if src == oid then (sid, grant) else way)) (Maybe.fromMaybe [] ways)))
               let ridersUsed = riders permissionUsed
                   -- CR 118.9 / 601.2b: which printed alternative cost was
