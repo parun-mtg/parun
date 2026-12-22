@@ -1,0 +1,98 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "K'rrik, Son of Yawgmoth",
+            "label": "krrik",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant"
+          },
+          {
+            "card": "Blood Celebrant"
+          },
+          {
+            "card": "Blood Celebrant"
+          },
+          {
+            "card": "Agent of Stromgald"
+          },
+          {
+            "card": "Orochi Leafcaller"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Progenitus",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 19,
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 119.4: with four Swamps and three Blood Celebrants, Progenitus takes 20 life of a K'rrik player at 19",
+  "note": "Two symbols are {B}: each takes a Swamp or 2 life. The other eight take a Swamp and 1 life, or 3 life. The board also keeps the payment walk finite: every ability here repeats.",
+  "timeline": [
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$spell"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

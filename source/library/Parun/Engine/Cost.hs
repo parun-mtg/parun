@@ -4296,8 +4296,8 @@ claimOfGiven board slots pid oid component gs =
         -- hand is as gone from the battlefield as one sacrificed.
         --
         -- A FENCE and not proven behaviour: Grinning Ignus is the one card printing
-        -- this component, its cost states one component and a non-empty mana part, so
-        -- `repeatsOf` settles at 1 before any axis matters. Keying it ClaimAxis.Tapping
+        -- this component, its cost states one component, so `repeatsOf` answers 1 off a
+        -- pool of itself on any axis. Keying it ClaimAxis.Tapping
         -- instead leaves the suite green.
         CostComponent.ReturnThis -> claim (ClaimAxis.Removal Zone.Battlefield) itself 1
         -- One selection of `n` holding a value in common where the cards must share
@@ -4503,8 +4503,7 @@ claimOfGiven board slots pid oid component gs =
         CostComponent.RemoveLoyaltyFromThis _ -> Nothing
         -- Nothing: CR 122.1's counter is a marker rather than an object, so no object
         -- leaves any pool -- the two arms either side of this one, for their reason. A
-        -- FENCE, `repeatsOf` settling before any axis matters for a cost with one
-        -- component and a mana part.
+        -- FENCE: `repeatsOf` counts them through `countersOwedBy`.
         CostComponent.RemoveCountersFromThis _ -> Nothing
         -- Nothing, the arm above's rule 122.1 reason, though this one DOES pick
         -- an object out of a pool: what it spends is the counters on that
@@ -4837,10 +4836,9 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
         && ActivationRestriction.riderOk pid oid ability restrictions riderGrants gs
         then
           Activations.MkActivations
-            { -- The PRINTED mana part, which is what `repeatsOf` reads: a
-              -- reduction that emptied it would make the route repeatable where
-              -- every activation still has to find that mana again. Both readers
-              -- hand this function the same cost, so both get the same count.
+            { -- The PRINTED mana part, which is what `repeatsOf` reads and what
+              -- the supply walk charges each activation. Both readers hand this
+              -- function the same cost, so both get the same count.
               -- CR 602.5b: no more than a counted rider leaves (Ronin, Shadow
               -- Stalker's once each turn, whatever its life cost allows).
               Activations.times = maybe id min (ActivationRestriction.activationsLeft oid ability restrictions riderGrants gs) (repeatsOf pid oid cost gs),
@@ -4958,13 +4956,13 @@ manaPartPayable sources pcs adjustments pid oid named narrowing cost gs = case C
 -- of the rest cap the answer at 1. A cost imposing no ceiling at all -- a CR
 -- 701.68a blight alone, which a player controlling a creature can pay any
 -- number of times -- answers 1 too, an understatement and the safe direction
--- below. So does a MANA
--- part, repeating which would spend mana this function has not measured. The
--- offer paths (Mana.manaSourcesGiven, tapForMana) read only whether the count
--- exceeds 0, so that arm decides nothing for them; the SUPPLY walk reads the
--- count itself, and a mana-eating route counted twice would owe its own cost
--- twice over while Mana.payableResolutionsGiven charged it once -- which is where
--- the sentence is load-bearing.
+-- below. A cost of mana ALONE (Orochi Leafcaller's {G}) is limited by nothing
+-- here and answers Mana.unlimitedRepeats: a mana part is a demand the supply walk
+-- charges once per activation, and Mana.repeatsWithin holds the count to what
+-- that walk could use. An announced {X} in it answers 1, each activation
+-- announcing its own. The offer paths (Mana.manaSourcesGiven, tapForMana) read
+-- only whether the count exceeds 0.
+--
 -- Understating is the safe direction, and why the uncounted components cap
 -- rather than divide: a supply too large offers a cast that then cannot be paid,
 -- and an offer that changes nothing is offered again forever.
@@ -4986,10 +4984,12 @@ repeatsOf pid oid cost gs =
       counterCeiling = fmap (\(kind, owed) -> div (Replacement.countersOn kind oid gs) owed) (filter (\(_, owed) -> owed > 0) (Map.toList (countersOwedBy components)))
       ceilings = objectCeiling <> lifeCeiling <> energyCeiling <> counterCeiling <> Maybe.mapMaybe (uncountedCeiling pid oid claims gs) components
    in case Cost.mana cost of
-        Just (ManaCost.MkManaCost []) -> case ceilings of
-          [] -> 1
-          limits -> Foldable.minimum limits
-        _ -> 1
+        Nothing -> 1
+        Just (ManaCost.MkManaCost symbols)
+          | Foldable.elem ManaSymbol.Variable symbols -> 1
+          | otherwise -> case ceilings of
+              [] -> if Foldable.null components && not (Foldable.null symbols) then Mana.unlimitedRepeats else 1
+              limits -> Foldable.minimum limits
 
 -- The ceiling ONE component imposes that `repeatsOf`'s four totals do not
 -- already carry, or Nothing where one of them does or where it spends nothing
@@ -5152,9 +5152,8 @@ uncountedCeiling pid oid claims gs component =
         -- 1: `claimOf` states no claim, and each card printing it prints the cost once.
         CostComponent.ChooseQuality _ -> Just 1
         -- 1, and counted by none of the four totals: rule 701.67a's licence spends
-        -- nothing, so `objectCeiling` has no pool to divide. Unreachable -- a
-        -- waterbend cost carries the mana it licenses, so `repeatsOf` answers 1
-        -- before it reads this.
+        -- nothing, so `objectCeiling` has no pool to divide. An
+        -- UNDERSTATEMENT and the header's safe direction.
         CostComponent.Waterbend _ -> Just 1
         CostComponent.WaterbendInstead _ -> Just 1
         CostComponent.TapInsteadOfMana _ -> Just 1
