@@ -173,8 +173,8 @@ resolveTokens pid lots = do
   outcome <- Core.applyReplacements (ProposedEvent.WouldCreateTokens pid lots)
   pure (outcome >>= Replacement.asTokens)
 
--- CR 111.2: create `n` tokens with the given effect-defined characteristics under
--- `controller`'s control, summoning-sick (CR 302.6). A token is created from
+-- CR 111.2: create tokens with the given effect-defined characteristics, each
+-- shape at its own count, under `controller`'s control, summoning-sick (CR 302.6). A token is created from
 -- nothing, so changeZone cannot mint it. Uses from = Battlefield, where to == from
 -- can never read as a leave, and emits the enters event so CR 603.6a triggers fire
 -- on the path a resolved permanent uses.
@@ -242,13 +242,13 @@ resolveTokens pid lots = do
 --
 -- Not an event bracket of its own: the caller is the one CR 608.2f event, and
 -- under Event.together the entries are recorded after this returns anyway.
-createTokens :: Settle.Settle -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Card.Type.Card, Maybe TokenCopy.TokenCopy) -> Maybe (ShownDie.ShownDie Natural.Type.Natural) -> Natural.Type.Natural -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe [Recipient.Recipient] -> Set.Set Designation.Designation -> Game.Type.Game [ObjectId.ObjectId]
-createTokens settle controller shapes die n tapped entering attached marks = do
+createTokens :: Settle.Settle -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Card.Type.Card, Maybe TokenCopy.TokenCopy, Natural.Type.Natural) -> Maybe (ShownDie.ShownDie Natural.Type.Natural) -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe [Recipient.Recipient] -> Set.Set Designation.Designation -> Game.Type.Game [ObjectId.ObjectId]
+createTokens settle controller shapes die tapped entering attached marks = do
   gs <- State.get
   if Foldable.notElem controller (Game.stillPlaying gs)
     then pure []
     else do
-      let originals = fmap (\(card, copy) -> TokenLot.MkTokenLot {TokenLot.card = card, TokenLot.copy = copy, TokenLot.count = n, TokenLot.byEffect = not (Scratch.payingOnResolution (GameState.scratch gs)), TokenLot.die = die}) shapes
+      let originals = fmap (\(card, copy, n) -> TokenLot.MkTokenLot {TokenLot.card = card, TokenLot.copy = copy, TokenLot.count = n, TokenLot.byEffect = not (Scratch.payingOnResolution (GameState.scratch gs)), TokenLot.die = die}) shapes
           -- Every token of one lot, placed onto the battlefield. Interned ONCE
           -- per lot, not once per token: a lot's tokens are copies of one set of
           -- effect-defined characteristics (CR 111.3), so they name one entry.
@@ -410,7 +410,7 @@ createTokens settle controller shapes die n tapped entering attached marks = do
       -- After every rollback above, and after resolveTokens, whose rows ask
       -- about the creations BEFORE this one. CR 614.1a's "one or more": no
       -- caller passes zero, so the guard is a fence.
-      Monad.when (n > 0) (Record.noteWouldCreate controller)
+      Monad.when (Foldable.any ((> 0) . TokenLot.count) originals) (Record.noteWouldCreate controller)
       pure made
 
 -- CR 614.12: run the entry loops of token lots minted onto the battlefield
@@ -493,4 +493,7 @@ settleMinted start ids = do
   deferred <- State.gets (Scratch.enteringTogether . GameState.scratch)
   case deferred of
     Just batch -> State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringTogether = Just batch {EnteringTogether.minted = EnteringTogether.minted batch <> Seq.fromList ids}}})
-    Nothing -> Foldable.traverse_ (Record.recordMintedArrival Zone.Battlefield) ids
+    -- CR 603.2c / 701.7a: one creation is one event however many tokens it
+    -- makes, whether or not the caller opened a bracket (populate, amass, a
+    -- cost). The marneus-calgar-draws-once-for-the-two-* scenarios prove it.
+    Nothing -> Record.simultaneously (Foldable.traverse_ (Record.recordMintedArrival Zone.Battlefield) ids)

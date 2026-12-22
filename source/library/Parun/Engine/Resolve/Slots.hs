@@ -136,6 +136,7 @@ import qualified Parun.Types.CounteringR as CounteringR
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
+import qualified Parun.Types.CreatePart as CreatePart
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamagePattern as DamagePattern
@@ -493,6 +494,14 @@ tokenBoxQuantities card =
   foldMap
     (\face -> foldMap (pure . Power.unwrap) (Face.power face) <> foldMap (pure . Toughness.unwrap) (Face.toughness face))
     (Card.Type.faces card)
+
+-- Every Quantity an Effect.Create evaluates: each kind's count and its card's
+-- box (tokenBoxQuantities), the die's result and the riders'.
+createQuantities :: Create.Create Card.Type.Card ability -> [Quantity.Type.Quantity]
+createQuantities create =
+  foldMap (\part -> CreatePart.quantity part : tokenBoxQuantities (CreatePart.card part)) (Create.parts create)
+    <> fmap ShownDie.result (Maybe.maybeToList (Create.die create))
+    <> riderQuantities (Create.riders create)
 
 -- The slots an entry rider READS: CR 509.4's specified block
 -- (EntryBlock.Specified), CR 303.4i's
@@ -998,7 +1007,7 @@ effectPlayerRefs effect = case effect of
   Effect.RedistributeLifeTotals -> []
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease ref _ _) -> [ref]
-  Effect.Create (Create.MkCreate _ _ _ _ creator _ _ _ _) -> [creator]
+  Effect.Create (Create.MkCreate _ _ _ _ creator _ _ _ _ _ _) -> [creator]
   Effect.Conjure x -> [Conjure.conjurer x]
   Effect.CreateCopy x -> [CreateCopy.creator x]
   Effect.BecomeCopy x -> foldMap durationPlayerRefs (BecomeCopy.duration x)
@@ -1483,7 +1492,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- The token's own printed P/T is a read too, and for the same reason the
   -- riders' counts are: CR 111.3 has the CREATING effect define it, in this
   -- resolution's slots (tokenBoxQuantities).
-  Effect.Create (Create.MkCreate quantity card riders _ _ _ _ die _) -> joinSlots [quantitySlots quantity, joinSlots (fmap (quantitySlots . ShownDie.result) (Maybe.maybeToList die)), joinSlots (fmap quantitySlots (riderQuantities riders <> tokenBoxQuantities card)), riderSlots riders]
+  Effect.Create create -> joinSlots [joinSlots (fmap quantitySlots (createQuantities create)), riderSlots (Create.riders create)]
   -- The COUNT and a reference pick's bound: the conjure's other candidates are
   -- literal card data, its destination is a constructor, and the conjurer is
   -- the resolving controller.
@@ -2541,7 +2550,7 @@ ownSlotsAreExhaustive effect = case effect of
   -- but for the printed P/T box, which CR 111.3 has the creating effect define.
   -- Its entry riders are not either: CR 122.6's count per kind is the effect
   -- speaking, read in the resolution's own slots.
-  Effect.Create (Create.MkCreate quantity card riders _ _ _ _ die _) -> Foldable.all Quantity.slotsAreExhaustive (quantity : fmap ShownDie.result (Maybe.maybeToList die) <> riderQuantities riders <> tokenBoxQuantities card)
+  Effect.Create create -> Foldable.all Quantity.slotsAreExhaustive (createQuantities create)
   -- Every WRITTEN candidate is literal text THROUGHOUT, unlike Create's token
   -- above: nothing bakes a conjured card's printed box, so
   -- Parun.Engine.Resolve.Effect hands the one it picks to Event.conjure exactly
@@ -2873,7 +2882,7 @@ hasRead wanted =
         Effect.DecreaseSpeed d -> Quantity.hasRead wanted (SpeedDecrease.quantity d)
         -- The token's printed P/T box reaches CR 601.2b's X too: it is the
         -- creating effect's number (tokenBoxQuantities).
-        Effect.Create (Create.MkCreate quantity card riders _ _ _ _ die _) -> Foldable.any (Quantity.hasRead wanted) (quantity : fmap ShownDie.result (Maybe.maybeToList die) <> riderQuantities riders <> tokenBoxQuantities card)
+        Effect.Create create -> Foldable.any (Quantity.hasRead wanted) (createQuantities create)
         Effect.Conjure conjure -> Foldable.any (Quantity.hasRead wanted) (conjureQuantities conjure)
         Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ _ _ _) -> Quantity.hasRead wanted quantity
         Effect.SetX (SetX.MkSetX value _) -> Foldable.any (Quantity.hasRead wanted) (NewX.quantities value)
@@ -3030,7 +3039,7 @@ boundSlots effect = case effect of
   Effect.SetOwner {} -> Set.empty
   Effect.ExchangeOwnership {} -> Set.empty
   -- The tokens this Create minted, for CR 603.7c's delayed trigger to name.
-  Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _) -> foldMap Set.singleton mSlot
+  Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _ _ _) -> foldMap Set.singleton mSlot
   -- Create's reason: the conjured cards, for CR 603.7c.
   Effect.Conjure (Conjure.MkConjure _ _ _ _ _ mSlot _) -> foldMap Set.singleton mSlot
   -- Create's reason: the copy tokens minted, for CR 603.7c.

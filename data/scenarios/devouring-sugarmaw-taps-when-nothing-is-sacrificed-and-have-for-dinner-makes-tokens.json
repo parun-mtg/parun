@@ -132,6 +132,17 @@
     },
     {
       "do": {
+        "OrderTimestamps": [
+          "Human Token",
+          "Food Token"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
         "Cast": {
           "face": "Have for Dinner",
           "mana": [

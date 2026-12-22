@@ -8,6 +8,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -34,6 +35,7 @@ import qualified Parun.Types.CopyTargets as CopyTargets
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Create as Create
+import qualified Parun.Types.CreatePart as CreatePart
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
@@ -128,24 +130,32 @@ copied context c
   | otherwise = []
 
 -- | "Create [tokens]" (CR 111.1). A token that IS a die (Create.die), or one
--- lent triggered abilities (Create.triggeredAbilitiesOf), has no wording
--- yet, so it renders nothing.
+-- lent triggered abilities (Create.triggeredAbilitiesOf), or made one at a time
+-- (Create.individually) has no wording yet, so it renders nothing. Several
+-- kinds are one list: "create a Clue token, a Food token, and a Treasure token"
+-- (Fae Offering).
 created :: Target.Context -> Create.Create Card.Card Continuous.Ability -> [Predicate.Predicate]
 created context c
-  | Create.riders c == EntryRiders.defaultValue && Maybe.isNothing (Create.die c) && Maybe.isNothing (Create.triggeredAbilitiesOf c) = do
-      (one, many) <- Face.Oracle.token (Target.keyword context) (Create.card c)
-      a <- Target.amounts context (Create.quantity c)
-      let some q = case q of
-            Quantity.Literal 1 -> [Prose.article one <> Text.pack " " <> one]
-            Quantity.Literal n | n > 1 -> [Prose.cardinal n <> Text.pack " " <> many] <> (Monad.guard (Foldable.elem (Create.card c) (Target.made context)) *> [Prose.cardinal n <> Text.pack " of those tokens"])
-            _ -> []
-      (tokens, led) <- case Target.reading a of
-        Target.Stated q -> fmap (\t -> (t, [])) (some q)
-        -- Free for a count: "for each" (Endless Swarm), "a number of"
-        -- (Tyranid Invasion) or "X ..., where X is" (Krenko, Mob Boss).
-        -- "For each" leads the sentence too (Crescent Island Temple).
-        Target.ForEach n each' -> fmap (\t -> (t <> Text.pack " for each " <> each', [Text.pack "for each " <> each' <> Text.pack ", create " <> t])) (some (Quantity.Literal n))
-        Target.EqualTo equal -> fmap (\t -> (t, [])) [Text.pack "a number of " <> many <> Text.pack " equal to " <> equal, Text.pack "X " <> many <> Text.pack ", where X is " <> equal]
+  | Create.riders c == EntryRiders.defaultValue && Maybe.isNothing (Create.die c) && Maybe.isNothing (Create.triggeredAbilitiesOf c) && not (Create.individually c) = do
+      let kind (CreatePart.MkCreatePart quantity card) = do
+            (one, many) <- Face.Oracle.token (Target.keyword context) card
+            a <- Target.amounts context quantity
+            let some q = case q of
+                  Quantity.Literal 1 -> [Prose.article one <> Text.pack " " <> one]
+                  Quantity.Literal n | n > 1 -> [Prose.cardinal n <> Text.pack " " <> many] <> (Monad.guard (Foldable.elem card (Target.made context)) *> [Prose.cardinal n <> Text.pack " of those tokens"])
+                  _ -> []
+            (tokens, led) <- case Target.reading a of
+              Target.Stated q -> fmap (\t -> (t, [])) (some q)
+              -- Free for a count: "for each" (Endless Swarm), "a number of"
+              -- (Tyranid Invasion) or "X ..., where X is" (Krenko, Mob Boss).
+              -- "For each" leads the sentence too (Crescent Island Temple).
+              Target.ForEach n each' -> fmap (\t -> (t <> Text.pack " for each " <> each', [Text.pack "for each " <> each' <> Text.pack ", create " <> t])) (some (Quantity.Literal n))
+              Target.EqualTo equal -> fmap (\t -> (t, [])) [Text.pack "a number of " <> many <> Text.pack " equal to " <> equal, Text.pack "X " <> many <> Text.pack ", where X is " <> equal]
+            pure (tokens, led, Target.names a)
+      kinds <- traverse kind (Create.parts c)
+      (tokens, led, named) <- case kinds of
+        only :| [] -> [only]
+        _ -> [(Prose.listing "and" (fmap (\(t, _, _) -> t) (Foldable.toList kinds)), [], foldMap (\(_, _, n) -> n) kinds)]
       let create = Text.pack "create " <> tokens
           leading = do
             l <- led
@@ -161,7 +171,7 @@ created context c
               Target.Second -> Predicate.declarative context (Create.creator c) create creates
               Target.Third -> []
               Target.ThirdPlural -> []
-      Predicate.naming (Target.names a) (Predicate.imperative context (Create.creator c) create creates <> leading <> spoken)
+      Predicate.naming named (Predicate.imperative context (Create.creator c) create creates <> leading <> spoken)
   | otherwise = []
 
 -- | "Put [counters] on [object]" (CR 122.6). A limit on the total, a choice

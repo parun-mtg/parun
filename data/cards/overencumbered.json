@@ -42,6 +42,159 @@
                       {
                         "type": "Create",
                         "value": {
+                          "also": [
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "activatedAbilities": [
+                                      {
+                                        "cost": {
+                                          "components": [
+                                            {
+                                              "type": "TapThis"
+                                            },
+                                            {
+                                              "type": "SacrificeThis"
+                                            }
+                                          ],
+                                          "mana": [
+                                            {
+                                              "type": "Generic",
+                                              "value": 2
+                                            }
+                                          ]
+                                        },
+                                        "modal": {
+                                          "modes": [
+                                            {
+                                              "clauses": [
+                                                {
+                                                  "effects": [
+                                                    {
+                                                      "type": "GainLife",
+                                                      "value": {
+                                                        "player": {
+                                                          "type": "Relative",
+                                                          "value": "You"
+                                                        },
+                                                        "quantity": {
+                                                          "type": "Literal",
+                                                          "value": 3
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ],
+                                    "name": "Food Token",
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Food"
+                                      ],
+                                      "types": [
+                                        "Artifact"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            },
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "activatedAbilities": [
+                                      {
+                                        "cost": {
+                                          "components": [
+                                            {
+                                              "type": "TapThis"
+                                            },
+                                            {
+                                              "type": "SacrificeThis"
+                                            }
+                                          ],
+                                          "mana": []
+                                        },
+                                        "modal": {
+                                          "modes": [
+                                            {
+                                              "clauses": [
+                                                {
+                                                  "effects": [
+                                                    {
+                                                      "type": "MoveToZone",
+                                                      "value": {
+                                                        "ref": {
+                                                          "type": "TopOfLibrary",
+                                                          "value": {
+                                                            "count": {
+                                                              "type": "Literal",
+                                                              "value": 1
+                                                            },
+                                                            "player": {
+                                                              "type": "Relative",
+                                                              "value": "You"
+                                                            }
+                                                          }
+                                                        },
+                                                        "slot": "exiled",
+                                                        "zone": "Exile"
+                                                      }
+                                                    },
+                                                    {
+                                                      "type": "GrantPlayFromExile",
+                                                      "value": {
+                                                        "duration": {
+                                                          "type": "UntilEndOfTurn"
+                                                        },
+                                                        "ref": {
+                                                          "type": "InSlot",
+                                                          "value": "exiled"
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        "restrictions": [
+                                          {
+                                            "type": "SorcerySpeed"
+                                          }
+                                        ]
+                                      }
+                                    ],
+                                    "name": "Junk Token",
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Junk"
+                                      ],
+                                      "types": [
+                                        "Artifact"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          ],
                           "card": {
                             "faces": [
                               {
@@ -91,171 +244,6 @@
                                 "typeLine": {
                                   "subtypes": [
                                     "Clue"
-                                  ],
-                                  "types": [
-                                    "Artifact"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "creator": {
-                            "type": "PlayerHostOfBound",
-                            "value": "self"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "activatedAbilities": [
-                                  {
-                                    "cost": {
-                                      "components": [
-                                        {
-                                          "type": "TapThis"
-                                        },
-                                        {
-                                          "type": "SacrificeThis"
-                                        }
-                                      ],
-                                      "mana": [
-                                        {
-                                          "type": "Generic",
-                                          "value": 2
-                                        }
-                                      ]
-                                    },
-                                    "modal": {
-                                      "modes": [
-                                        {
-                                          "clauses": [
-                                            {
-                                              "effects": [
-                                                {
-                                                  "type": "GainLife",
-                                                  "value": {
-                                                    "player": {
-                                                      "type": "Relative",
-                                                      "value": "You"
-                                                    },
-                                                    "quantity": {
-                                                      "type": "Literal",
-                                                      "value": 3
-                                                    }
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ],
-                                "name": "Food Token",
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Food"
-                                  ],
-                                  "types": [
-                                    "Artifact"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "creator": {
-                            "type": "PlayerHostOfBound",
-                            "value": "self"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "activatedAbilities": [
-                                  {
-                                    "cost": {
-                                      "components": [
-                                        {
-                                          "type": "TapThis"
-                                        },
-                                        {
-                                          "type": "SacrificeThis"
-                                        }
-                                      ],
-                                      "mana": []
-                                    },
-                                    "modal": {
-                                      "modes": [
-                                        {
-                                          "clauses": [
-                                            {
-                                              "effects": [
-                                                {
-                                                  "type": "MoveToZone",
-                                                  "value": {
-                                                    "ref": {
-                                                      "type": "TopOfLibrary",
-                                                      "value": {
-                                                        "count": {
-                                                          "type": "Literal",
-                                                          "value": 1
-                                                        },
-                                                        "player": {
-                                                          "type": "Relative",
-                                                          "value": "You"
-                                                        }
-                                                      }
-                                                    },
-                                                    "slot": "exiled",
-                                                    "zone": "Exile"
-                                                  }
-                                                },
-                                                {
-                                                  "type": "GrantPlayFromExile",
-                                                  "value": {
-                                                    "duration": {
-                                                      "type": "UntilEndOfTurn"
-                                                    },
-                                                    "ref": {
-                                                      "type": "InSlot",
-                                                      "value": "exiled"
-                                                    }
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    },
-                                    "restrictions": [
-                                      {
-                                        "type": "SorcerySpeed"
-                                      }
-                                    ]
-                                  }
-                                ],
-                                "name": "Junk Token",
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Junk"
                                   ],
                                   "types": [
                                     "Artifact"

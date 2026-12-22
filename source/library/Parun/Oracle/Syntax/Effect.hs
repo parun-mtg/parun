@@ -49,6 +49,7 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.Create as Create
+import qualified Parun.Types.CreatePart as CreatePart
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamagePart as DamagePart
@@ -758,16 +759,17 @@ players mood =
 performed :: Person -> PlayerRef.PlayerRef -> Grammar [Effect]
 performed person who =
   let g = action person who
-      make (n, c) = Effect.Create Create.MkCreate {Create.quantity = n, Create.card = c, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = who, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing}
+      -- One "create" is one instruction, however many kinds it lists (CR 608.2f).
+      make ((n, c) :| more) = Effect.Create Create.MkCreate {Create.quantity = n, Create.card = c, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = who, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing, Create.individually = False, Create.also = fmap (uncurry CreatePart.MkCreatePart) more}
       created :: Grammar Effect
-      created = Grammar.embed make (\e -> case e of Effect.Create c -> Just (Create.quantity c, Create.card c); _ -> Nothing) Token.tokens
+      created = Grammar.embed make (\e -> case e of Effect.Create c -> Just (fmap (\part -> (CreatePart.quantity part, CreatePart.card part)) (Create.parts c)); _ -> Nothing) (Grammar.partial NonEmpty.nonEmpty (Just . NonEmpty.toList) (Grammar.listed "and" Token.tokens))
    in Grammar.choice
         [ only g,
-          Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.listed "and" created)),
+          Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (only created)),
           Grammar.partial several several (Grammar.listed "and" g),
           Grammar.partial several several (Grammar.listed ", then" g),
           Grammar.partial (Monad.mfilter ((> 2) . Foldable.length) . Just) (Monad.mfilter ((> 2) . Foldable.length) . Just) (Grammar.separated (Grammar.word ", then ") g),
-          Grammar.before "for each " (Grammar.partial (\(c, (q, card)) -> Monad.guard (q == Quantity.Literal 1) *> Just [make (Quantity.Count c, card)]) (const Nothing) (Grammar.both (Grammar.after (Count.objects Oracle.Filter.Singular) ", ") (Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting Token.tokens))))
+          Grammar.before "for each " (Grammar.partial (\(c, (q, card)) -> Monad.guard (q == Quantity.Literal 1) *> Just [make ((Quantity.Count c, card) :| [])]) (const Nothing) (Grammar.both (Grammar.after (Count.objects Oracle.Filter.Singular) ", ") (Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting Token.tokens))))
         ]
 
 -- | Whom one of 'action''s effects is about.

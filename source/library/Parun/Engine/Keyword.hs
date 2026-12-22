@@ -6242,7 +6242,9 @@ mobilize n =
               Create.linked = False,
               Create.investigate = False,
               Create.die = Nothing,
-              Create.triggeredAbilitiesOf = Nothing
+              Create.triggeredAbilitiesOf = Nothing,
+              Create.individually = False,
+              Create.also = []
             }
       arm =
         Effect.ArmDelayedTrigger
@@ -7380,7 +7382,9 @@ giftToken chosen tapped token =
         Create.linked = False,
         Create.investigate = False,
         Create.die = Nothing,
-        Create.triggeredAbilitiesOf = Nothing
+        Create.triggeredAbilitiesOf = Nothing,
+        Create.individually = False,
+        Create.also = []
       }
 
 -- | CR 702.174f's 1\/1 and CR 702.174i's 8\/8 blue creature token of this type,
@@ -7478,7 +7482,9 @@ afterlife n =
               Create.linked = False,
               Create.investigate = False,
               Create.die = Nothing,
-              Create.triggeredAbilitiesOf = Nothing
+              Create.triggeredAbilitiesOf = Nothing,
+              Create.individually = False,
+              Create.also = []
             }
    in Mint.trigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) (Seq.singleton spawn)
 
@@ -7646,7 +7652,9 @@ fabricate n =
               Create.linked = False,
               Create.investigate = False,
               Create.die = Nothing,
-              Create.triggeredAbilitiesOf = Nothing
+              Create.triggeredAbilitiesOf = Nothing,
+              Create.individually = False,
+              Create.also = []
             }
    in Mint.triggerOf
         (TriggerCondition.Enters EntersTrigger.defaultValue)
@@ -7864,7 +7872,9 @@ attachToOwnToken token =
               Create.linked = False,
               Create.investigate = False,
               Create.die = Nothing,
-              Create.triggeredAbilitiesOf = Nothing
+              Create.triggeredAbilitiesOf = Nothing,
+              Create.individually = False,
+              Create.also = []
             }
    in Mint.trigger (TriggerCondition.Enters EntersTrigger.defaultValue) (Seq.fromList [spawn, Effect.Attach attachedTokenSlot])
 

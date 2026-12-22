@@ -310,6 +310,17 @@
       "turn": 1
     },
     {
+      "do": {
+        "OrderTimestamps": [
+          "Treasure Token",
+          "Alien Token"
+        ]
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
       "check": {
         "Life": {
           "life": 17,

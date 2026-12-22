@@ -287,7 +287,7 @@ offerOutsideCopy runSubgame resolving context caster printingIds offer choice = 
             token = do
               decision <- Game.choose (Prompt.OfferedTokenCopy (Decide.deciderFor caster gs) caster copy name)
               Monad.when (decision == OptionalDecision.Exercises) (Foldable.for_ (Event.copiedTokenCard copy gs) mint)
-            mint card = Monad.void (Event.simultaneously (Event.together (Event.createTokens (settleWith runSubgame) caster (pure (card, Just (Event.copiedToken copy gs))) Nothing 1 TapState.Untapped Map.empty Nothing (Common.resolvingMarks resolving gs))))
+            mint card = Monad.void (Event.simultaneously (Event.together (Event.createTokens (settleWith runSubgame) caster (pure (card, Just (Event.copiedToken copy gs), 1)) Nothing TapState.Untapped Map.empty Nothing (Common.resolvingMarks resolving gs))))
          in if Foldable.any Card.isPermanentType types
               then token
               else Monad.when (Set.member CardType.Instant types || Set.member CardType.Sorcery types) (castAmong [copy])

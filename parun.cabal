@@ -781,6 +781,8 @@ library
     Parun.Codec.CreateCopySpec
     Parun.Codec.CreateEmblem
     Parun.Codec.CreateEmblemSpec
+    Parun.Codec.CreatePart
+    Parun.Codec.CreatePartSpec
     Parun.Codec.CreateSpec
     Parun.Codec.Crew
     Parun.Codec.Crewing
@@ -3228,6 +3230,7 @@ library
     Parun.Types.Create
     Parun.Types.CreateCopy
     Parun.Types.CreateEmblem
+    Parun.Types.CreatePart
     Parun.Types.Crew
     Parun.Types.Crewing
     Parun.Types.CrewRole
