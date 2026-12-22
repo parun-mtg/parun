@@ -787,7 +787,19 @@ cues naming request chosen focused =
                   pure (k, [(g, i)])
               )
           )
-      objects = once (\option -> Monad.mplus (Offer.objectOf option) (Offer.recipientObject option))
+      objectNamed option = Monad.mplus (Offer.objectOf option) (Offer.recipientObject option)
+      objects = once objectNamed
+      -- The cards in a hand the question offers, though a tap on the table
+      -- picks none of them: one its own tiles pick, or one several groups
+      -- offer.
+      inHand =
+        Set.fromList
+          ( do
+              option <- fmap (\(_, _, x) -> x) offered <> Maybe.fromMaybe [] (Protocol.field "options" offer >>= Protocol.arrayOf)
+              Just oid <- [objectNamed option]
+              Just (Zone.Hand, _) <- [Request.view request >>= \shown -> Wording.located shown oid]
+              pure oid
+          )
       players = once Offer.recipientPlayer
       toggled (g, i) = Card.MkCue [if Set.member (g, i) chosen then "chosen" else "choosable"] (MkToggle g i) Nothing []
       -- Blocks are made on the table: a blocker's tile, then the tile of the
@@ -834,7 +846,7 @@ cues naming request chosen focused =
                   []
               _ ->
                 reader
-                  (Monad.guard (Set.member oid acting) *> ["playable"])
+                  ((Monad.guard (Set.member oid acting) *> ["playable"]) <> (Monad.guard (Set.member oid inHand) *> ["offered"]))
                   oid
       -- Every tile previews its sheet under a resting pointer, and opens it
       -- on a long press, which leaves a pick it toggles unmade.
