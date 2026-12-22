@@ -322,7 +322,15 @@ copiedReading src gs =
       -- about a melded permanent, and CR 731.2a gives a merged permanent its
       -- topmost component's mana value like its every other characteristic, so
       -- a copy of one has that number rather than 0.
-      melded = maybe False (not . Seq.null . Game.meldComponentsOf . Object.source) (Game.lookupObject src gs)
+      --
+      -- Under a copy effect the melded permanent's copiable values are the
+      -- copied object's (CR 707.2), so copiedOver leaves the meld out of it.
+      -- data/scenarios/meld's
+      -- cr-202-3c-a-token-copy-of-a-melded-permanent-copying-a-hill-giant-has-mana-value-4
+      -- proves it.
+      melded = case Game.lookupObject src gs of
+        Just obj -> not (copiedOver obj) && not (Seq.null (Game.meldComponentsOf (Object.source obj)))
+        Nothing -> False
       -- CR 719.3d's last sentence, read whole: a copy of a permanent that was a
       -- prototyped spell answers as one whatever values it copied, so a Clone
       -- of one that is face down (CR 708.2) or a copy of something else (CR
