@@ -48,6 +48,7 @@ import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
@@ -610,7 +611,7 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
   gs0 <- State.get
   -- CR 106.3: how many units this ONE instruction adds, read off the board at
   -- RESOLUTION rather than off the card -- Cabal Coffers' "for each Swamp you
-  -- control". Parun.Engine.Mana.manaOptionsOfGiven evaluates the same quantity
+  -- control". Parun.Engine.Production.manaOptionsOfGiven evaluates the same quantity
   -- for CR 605.3b's inline road, so the offer and the addition measure one
   -- board. A negative count adds nothing, and an undeterminable one reads 0.
   let howMany = max 0 (Integer.toIntSaturating (Maybe.fromMaybe 0 (Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs0) (Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)) gs0 resolving source count)))
@@ -618,14 +619,14 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
       unitOf manaType =
         ManaUnit.MkManaUnit
           { ManaUnit.manaType = manaType,
-            ManaUnit.tags = Mana.productionTagsGiven sourceHere source gs0,
+            ManaUnit.tags = Production.productionTagsGiven sourceHere source gs0,
             ManaUnit.retention = retention,
             ManaUnit.restrictions = Set.fromList (Maybe.maybeToList restriction),
             ManaUnit.rider = rider,
-            ManaUnit.spendTrigger = Mana.spendTriggerOf (Slots.resolvingAbilityName resolving gs0) controller source gs0 =<< whenSpent,
-            ManaUnit.sourceChoices = Mana.sourceChoicesOf source gs0,
-            ManaUnit.sourceLastExiled = Mana.lastExiledWith (Slots.resolvingAbilityName resolving gs0) (Game.readingAcquisition resolving source gs0 source) source gs0,
-            ManaUnit.producer = Mana.producerOf sourceHere source gs0
+            ManaUnit.spendTrigger = Production.spendTriggerOf (Slots.resolvingAbilityName resolving gs0) controller source gs0 =<< whenSpent,
+            ManaUnit.sourceChoices = Production.sourceChoicesOf source gs0,
+            ManaUnit.sourceLastExiled = Production.lastExiledWith (Slots.resolvingAbilityName resolving gs0) (Game.readingAcquisition resolving source gs0 source) source gs0,
+            ManaUnit.producer = Production.producerOf sourceHere source gs0
           }
       -- CR 614.1a: False Dawn's "spells and abilities you control that would
       -- add colored mana instead add that much white mana", applied to the
@@ -660,7 +661,7 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
       choose manaTypes =
         Monad.when choosesColor $
           State.modify' (Game.recordChoice Chosen.Colors (Game.readingAcquisition resolving source gs0 source) (const (Just (Mana.colorsAmong manaTypes))) source)
-  case Mana.produced legal (Game.readingAcquisition resolving source gs0 source) source gs0 production of
+  case Production.produced legal (Game.readingAcquisition resolving source gs0 source) source gs0 production of
     -- A settled run needs no question; the COUNT is how many times this one
     -- instruction adds it, and a clause adding mana of two DIFFERENT types
     -- writes two effects, run in printed order (CR 608.2c) -- except CR
@@ -668,7 +669,7 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
     -- of mixed types (Ice Cauldron, Doubling Cube). An empty run is CR
     -- 607.2d's "the chosen color" with nothing chosen, nothing noted or an
     -- empty pool: adding nothing is the honest answer.
-    Mana.Settles printed ->
+    Production.Settles printed ->
       let run = fmap final printed
           units = Foldable.concat (replicate howMany (fmap unitOf run))
           recipients = Slots.playerRefPlayers legal resolving source controller gs0 ref
@@ -688,16 +689,16 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
     -- count replicates the unit the answer settled rather than asking again.
     -- "In any combination of colors" asks once per unit instead: Sarkhan,
     -- Fireblood's +1 (data/scenarios/sarkhan-fireblood-rummages-and-makes-mana-only-for-dragons.json).
-    -- "Of different colors" asks once per run (Mana.colorRuns) over the
+    -- "Of different colors" asks once per run (Production.colorRuns) over the
     -- colours not yet picked: Open the Omenpaths
     -- (data/scenarios/open-the-omenpaths-adds-two-mana-of-two-colors.json).
-    Mana.Offers spread offered ->
+    Production.Offers spread offered ->
       let named = Slots.playerRefPlayers legal resolving source controller gs0 ref
           ordered = filter (\pid -> Foldable.elem pid named) (Game.apnapOrder gs0)
           recipients = ordered <> filter (\pid -> Foldable.notElem pid ordered) named
        in Foldable.for_ recipients $ \pid -> do
             -- Through Game.chooseAmong, the instruction being mandatory.
-            -- Mana.produced answers Offers only for two or more types.
+            -- Production.produced answers Offers only for two or more types.
             let pickAmong = Game.chooseAmong (\decider who -> Prompt.ChooseManaType decider who resolving) pid
                 pick = fmap (Maybe.fromMaybe (NonEmpty.head offered)) (pickAmong (NonEmpty.toList offered))
                 -- "Of different colors": each pick drops out of the next
@@ -709,7 +710,7 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
               fmap final <$> case spread of
                 ColorSpread.OneColor -> fmap (replicate howMany) pick
                 ColorSpread.AnyCombination -> Monad.replicateM howMany pick
-                ColorSpread.DifferentColors perColor -> pickDistinct (Mana.colorRuns perColor howMany) (NonEmpty.toList offered)
+                ColorSpread.DifferentColors perColor -> pickDistinct (Production.colorRuns perColor howMany) (NonEmpty.toList offered)
             State.modify' (Mana.addMana pid (fmap unitOf manaTypes))
             recordAdded pid (Set.fromList manaTypes)
             choose manaTypes
@@ -717,7 +718,7 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
     -- per unit of the count, in printed order; Elemental Resonance's ruling
     -- (2006-05-01) lets {W/U}{W/U} add {W}{U}. The recipients are asked as
     -- Offers' are.
-    Mana.PerSymbol symbols ->
+    Production.PerSymbol symbols ->
       let named = Slots.playerRefPlayers legal resolving source controller gs0 ref
           ordered = filter (\pid -> Foldable.elem pid named) (Game.apnapOrder gs0)
           recipients = ordered <> filter (\pid -> Foldable.notElem pid ordered) named

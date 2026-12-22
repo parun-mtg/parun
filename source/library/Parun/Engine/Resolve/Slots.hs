@@ -32,6 +32,7 @@ import qualified Parun.Engine.Modal as Modal.Engine
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -4004,7 +4005,10 @@ effectContext gs resolving controller source legal bindings =
           -- CR 601.2h / 602.2b: what paid for the resolving object itself, an
           -- activation's record being on the ability and not its source
           -- (Object.manaSpent).
-          Filter.spentColors = spentColorsOf resolving gs
+          Filter.spentColors = spentColorsOf resolving gs,
+          -- CR 106.7, read as the instruction is followed (CR 608.2c): Mana
+          -- Web's scenarios prove it.
+          Filter.couldProduce = Production.couldProduce gs
         }
 
 -- CR 106.1a / 106.12a: a slot holding mana has that mana's colours, for Shares

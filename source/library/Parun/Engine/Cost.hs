@@ -82,6 +82,7 @@ import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Rewrite
 import qualified Parun.Engine.Projection.View as Projection
@@ -1851,7 +1852,8 @@ selfReductions spell announced aiming pid oid gs =
       -- The source is the spell itself, the reduction being printed on it.
       framed = Projection.framedBySlots gs aiming (Projection.sourceContext gs (Just pid) oid)
       -- Presence alone, all Quantity.WasBound asks, so the amount is a stand-in.
-      context = framed {Filter.boundAmounts = Map.union (Filter.boundAmounts framed) (Map.fromSet (const 0) announced)}
+      -- CR 106.7 as the total is determined (Obsidian Charmaw).
+      context = framed {Filter.boundAmounts = Map.union (Filter.boundAmounts framed) (Map.fromSet (const 0) announced), Filter.couldProduce = Production.couldProduce gs}
       targets = Set.fromList (Maybe.mapMaybe Recipient.objectOf (Set.toList (Set.unions (Map.elems aiming))))
       -- CR 601.2f: a conditional reduction is asked here, as the total is
       -- determined, against the same perspective as its count.
@@ -2002,13 +2004,13 @@ activationAdjustments = PlayerEffect.activationCostAdjustments
 
 -- Every way CR 118.7e's choice could resolve the reductions that apply --
 -- `announceReductions` below with the prompt replaced by the list of halves,
--- sharing `Mana.hybridHalvesOf` so the two cannot offer different ones. The GATE's
+-- sharing `Production.hybridHalvesOf` so the two cannot offer different ones. The GATE's
 -- shape: nobody has been asked yet, so the honest question is whether SOME
 -- resolution pays (CR 601.2f). One entry where no reduction holds a hybrid
 -- symbol, at most 2^(hybrid symbols) otherwise.
 adjustmentResolutions :: CostAdjustments.CostAdjustments -> [CostAdjustments.CostAdjustments]
 adjustmentResolutions adjustments =
-  let resolveOne symbol = case Mana.hybridHalvesOf symbol of
+  let resolveOne symbol = case Production.hybridHalvesOf symbol of
         Nothing -> [symbol]
         Just [] -> [symbol]
         Just halves -> halves
@@ -3095,10 +3097,10 @@ announceReductions pid oid gs cost adjustments = fst <$> announceTotal Nothing 0
 -- withheld, and CR 601.2h refuses one the payer cannot pay.
 announceTotal :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> CostAdjustments.CostAdjustments -> Game.Type.Game (CostAdjustments.CostAdjustments, Maybe ManaCost.ManaCost)
 announceTotal confinement x pid oid gs cost adjustments =
-  let chooseOne symbol = case Mana.hybridHalvesOf symbol of
+  let chooseOne symbol = case Production.hybridHalvesOf symbol of
         -- Not a hybrid symbol, so CR 118.7e has nothing to ask about it.
         Nothing -> pure symbol
-        -- Unreachable: Mana.hybridHalvesOf answers Just only where it has halves
+        -- Unreachable: Production.hybridHalvesOf answers Just only where it has halves
         -- to offer. Left rather than made partial, and the symbol survives.
         -- Through Game.chooseAmong. The degenerate `Hybrid t t` offers one
         -- half, so the answer cannot be observed and nothing is asked.
@@ -4961,7 +4963,7 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
 -- rule rather than by this caller's position.
 --
 -- The rule-702 stamp IS threaded, off the route's own ability
--- (Mana.manaRoutesOfGiven), because CR 702.177a's exhaust is printed on the
+-- (Production.manaRoutesOfGiven), because CR 702.177a's exhaust is printed on the
 -- ability rather than minting one and a mana ability can carry it -- Loot, the
 -- Pathfinder's "Exhaust -- {G}, {T}: Add three mana of any one color" is the
 -- pool's, and Boom Scholar's "exhaust abilities of other permanents you control"
@@ -5418,7 +5420,7 @@ castMoveQuiet effects grants pcs off pid gs =
                   || Foldable.any drawsOnCards (Cost.components (plusComponents adjustments cost))
                   || Maybe.isJust (Mana.pricedEffectSlot (Foldable.concatMap (Foldable.toList . Clause.effects . fst) steps))
               )
-   in Foldable.all (\oid -> Foldable.all (quiet oid) (Mana.manaRoutesOfGiven (Mana.sourceProjection routesBoard oid gs) oid gs)) (own <> others <> offBoard)
+   in Foldable.all (\oid -> Foldable.all (quiet oid) (Production.manaRoutesOfGiven (Production.sourceProjection routesBoard oid gs) oid gs)) (own <> others <> offBoard)
 
 -- CR 601.2a: does this component choose among, or name, cards off the
 -- battlefield -- in a hand, a graveyard, a library or exile -- or the card the
@@ -8863,10 +8865,10 @@ tapForManaWith :: ManaAbilityPerformer.ManaAbilityPerformer -> (Mana.Capacity ->
 tapForManaWith perform window inFlight refused activator oid = do
   gs <- State.get
   -- Every route of this permanent, off the offer's own list
-  -- (Mana.manaRoutesOfGiven), which is what a source with no route left to
+  -- (Production.manaRoutesOfGiven), which is what a source with no route left to
   -- choose answers as refused. A FENCE: the offer and the filter below agree,
   -- so this only keeps payManaWindow's loop finite should they ever not.
-  let everyRoute = Set.fromList (fmap (\(_, _, ability, _) -> (oid, ability)) (Mana.manaRoutesOfGiven (Projection.project oid gs) oid gs))
+  let everyRoute = Set.fromList (fmap (\(_, _, ability, _) -> (oid, ability)) (Production.manaRoutesOfGiven (Projection.project oid gs) oid gs))
   case Game.lookupObject oid gs of
     Nothing -> pure (False, noActivations, [], everyRoute)
     Just _ -> do
@@ -8890,7 +8892,7 @@ tapForManaWith perform window inFlight refused activator oid = do
           access option = Mana.routeAccess (Mana.mayTakeRoute (Projection.controllerOf oid gs == Just activator) activator oid gs) borrowed (ManaOption.cost option) (ManaOption.ability option)
           permitted = Maybe.isJust . access
           capacity = window (manaActivationsGiven effects)
-      case filter (\option -> permitted option && not (Mana.inFlightRoute (Set.union inFlight refused) oid (ManaOption.ability option)) && Activations.times (capacity Mana.ForOffer Map.empty controller oid (ManaOption.cost option) (ManaOption.restrictions option) (ManaOption.ability option) gs) > 0) (Mana.manaOptionsOf (Just activator) oid gs) of
+      case filter (\option -> permitted option && not (Mana.inFlightRoute (Set.union inFlight refused) oid (ManaOption.ability option)) && Activations.times (capacity Mana.ForOffer Map.empty controller oid (ManaOption.cost option) (ManaOption.restrictions option) (ManaOption.ability option) gs) > 0) (Production.manaOptionsOf (Just activator) oid gs) of
         [] -> pure (False, noActivations, [], everyRoute)
         first : rest -> do
           -- CR 106.3 / 608.2d: the activator picks the route and the mana for
@@ -8967,7 +8969,7 @@ tapForManaWith perform window inFlight refused activator oid = do
                   -- its cost paid" keeps that read out of card data.
                   gsPaid <- State.get
                   let paid = if printedX then Map.insert Binding.variableX (Binding.toAmount x) paidSlots else paidSlots
-                      pricedAlike = fmap snd (filter (\(offered, _) -> Foldable.elem offered alike) (Mana.manaRepricingsGiven (Just activator) paid gsPaid Map.empty oid gs))
+                      pricedAlike = fmap snd (filter (\(offered, _) -> Foldable.elem offered alike) (Production.manaRepricingsGiven (Just activator) paid gsPaid Map.empty oid gs))
                   pricedChosen <- case ListUtils.nubOrdOn ownPart pricedAlike of
                     route : routes -> chooseManaYield controller oid (route :| routes) gsPaid
                     [] -> pure chosen
@@ -9024,8 +9026,8 @@ tapForManaWith perform window inFlight refused activator oid = do
                         representative : more@(_ : _) | ref /= you -> do
                           gsNow <- State.get
                           picked <- chooseManaYield recipient oid (representative :| more) gsNow
-                          pure (maybe (Mana.unitsOf mana) Mana.unitsOf (shareAt i ref picked))
-                        _ -> pure (Mana.unitsOf mana)
+                          pure (maybe (Production.unitsOf mana) Production.unitsOf (shareAt i ref picked))
+                        _ -> pure (Production.unitsOf mana)
                       happens clause = do
                         gsNow <- State.get
                         let context = Projection.sourceContext gsNow (Just controller) oid
@@ -9051,7 +9053,7 @@ tapForManaWith perform window inFlight refused activator oid = do
                             let slotted = Map.union paid (fmap Binding.paidRecipients bound1)
                                 shareOf option = maybe Map.empty snd (Maybe.listToMaybe (drop i (ManaOption.steps option)))
                                 ownAt = Map.filterWithKey (\ref _ -> ref == you) . shareOf
-                                candidates = filter (\option -> ManaOption.ability option == ManaOption.ability pricedChosen) (fmap snd (Mana.manaRepricingsGiven (Just activator) slotted gsNow Map.empty oid gsNow))
+                                candidates = filter (\option -> ManaOption.ability option == ManaOption.ability pricedChosen) (fmap snd (Production.manaRepricingsGiven (Just activator) slotted gsNow Map.empty oid gsNow))
                                 settle picked = (shareOf picked, filter (\option -> ownAt option == ownAt picked) candidates)
                              in case ListUtils.nubOrdOn ownAt candidates of
                                   [] -> pure (offeredShare, pricedShares)
@@ -9073,9 +9075,9 @@ tapForManaWith perform window inFlight refused activator oid = do
                                 -- CR 106.12a's "produced", once per addition whoever's
                                 -- pool it reached: the first recipient's pick, or the
                                 -- offered share where it reached nobody.
-                                produced = Foldable.concat (zipWith (\(_, mana) part -> maybe (Mana.unitsOf mana) snd (Maybe.listToMaybe part)) (Map.toList share) parts)
+                                produced = Foldable.concat (zipWith (\(_, mana) part -> maybe (Production.unitsOf mana) snd (Maybe.listToMaybe part)) (Map.toList share) parts)
                             -- CR 603.7e: a spend trigger is the ACTIVATOR's, which
-                            -- Mana.manaOptionsOfGiven could only guess as the
+                            -- Production.manaOptionsOfGiven could only guess as the
                             -- permanent's controller. A fence: no "any player may
                             -- activate" route in data/cards/ prints one.
                             --
@@ -9092,7 +9094,7 @@ tapForManaWith perform window inFlight refused activator oid = do
                             -- The write ends with the clause, the source's choice put
                             -- back as it stood: "that color" is this ability's own, no
                             -- CR 607.2d choice another ability or a later unit of
-                            -- mana (Mana.sourceChoicesOf) may read. Proved by
+                            -- mana (Production.sourceChoicesOf) may read. Proved by
                             -- data/scenarios/mana-source's two Foraging Wickermaw
                             -- scenarios.
                             let choosing = Foldable.any ManaAddition.choosesColor (Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)))
@@ -9318,7 +9320,7 @@ payActivation perform inFlight pid oid named narrowing cost = do
 -- Urborg'd Mana Confluence adding {B} for {T} and {B} for {T} plus a life, so a
 -- yield-only answer names both.
 --
--- Elided exactly when the source offers ONE option -- Mana.manaOptionsOf has
+-- Elided exactly when the source offers ONE option -- Production.manaOptionsOf has
 -- already collapsed routes alike in cost, yield and ability.
 --
 -- FILTERED, NOT TRUSTED: honouring an option the source does not offer would
@@ -10248,7 +10250,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.AddMana printed -> do
     State.modify' $ \g ->
       let here = Projection.project oid g
-          stamped manaType = (Mana.lifeForManaUnit manaType) {ManaUnit.tags = Mana.productionTagsGiven here oid g, ManaUnit.producer = Mana.producerOf here oid g}
+          stamped manaType = (Mana.lifeForManaUnit manaType) {ManaUnit.tags = Production.productionTagsGiven here oid g, ManaUnit.producer = Production.producerOf here oid g}
           unit = Replacement.resolutionUnit g pid oid (stamped printed)
           added = ManaAdded.MkManaAdded {ManaAdded.player = pid, ManaAdded.source = oid, ManaAdded.mana = Set.singleton (ManaUnit.manaType unit), ManaAdded.cause = ManaAddedCause.Resolution}
        in Event.recordEvent (GameEvent.ManaAdded added) (Mana.addMana pid [unit] g)

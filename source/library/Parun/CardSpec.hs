@@ -5766,6 +5766,10 @@ blockPermissionFilters permission =
 --     by Parun.Engine.Replacement.matchesDamageSource in the row's
 --     candidateContext; both fill the source's CR 607.2d choices (Story
 --     Circle).
+--   * SelfReductionFramed -- CR 601.2f's reduction a spell applies to its own
+--     cost, read by Parun.Engine.Cost.selfReductions, which fills
+--     Filter.Context.couldProduce (Obsidian Charmaw). Unframed's answer for
+--     every other atom.
 --   * Unframed -- everything else.
 --
 -- CR 303.4a's enchant slot (Face.enchant) is Unframed rather than InTargetSlot,
@@ -5965,6 +5969,9 @@ data Framing
   | -- | CR 303.4f's host filter, matched in the resolution's own context. See
     -- the overview above.
     ChosenEntryHostFramed
+  | -- | CR 601.2f's reduction a spell applies to its own cost. See the overview
+    -- above.
+    SelfReductionFramed
   -- Bounded and Enum so the framing coverage case below enumerates
   -- [minBound .. maxBound] rather than a hand-kept list: a constructor added
   -- here joins that case with no edit, which is the tripwire a hand-kept list
@@ -6067,6 +6074,8 @@ sweptForSingularSlots framing = case framing of
   ChosenSourceFramed -> True
   -- SWEPT for ResolvedMatchFramed's reason: matchingFromAmong reads effectContext.
   ChosenEntryHostFramed -> True
+  -- SWEPT, as it was while Unframed: the split is about CR 106.7, not slots.
+  SelfReductionFramed -> True
 
 -- filterSlotsReadSingly against a TAGGED position, and the one funnel every
 -- reader of that walk goes through, so two routes to the same keyword filter
@@ -6795,6 +6804,16 @@ grantedPlayerAbilities card = do
   GrantedAbility.Player ability <- grantedAbilities card
   pure ability
 
+-- One reduction of a spell's own cost: its count, its clause and its target test.
+selfReductionFilters :: CostReduction.CostReduction -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
+selfReductionFilters reduction =
+  frame
+    SelfReductionFramed
+    ( quantityFilters (CostReduction.perEach reduction)
+        <> foldMap conditionFilters (CostReduction.condition reduction)
+        <> foldMap (unframed . pure) (CostReduction.whichTargets reduction)
+    )
+
 -- The COST-REDUCTION kind of the same grant (CR 601.2f), swept for the same
 -- reason.
 grantedCostReductions :: Face.Face Card.Type.Card -> [CostReduction.CostReduction]
@@ -7077,14 +7096,11 @@ cardFilters card =
         <> Foldable.concatMap (unframed . Foldable.concatMap costFilters . NonEmpty.toList . CostChoice.unwrap) (Face.additionalCostChoices card)
         <> Foldable.concatMap (unframed . costFilters . OptionalCost.cost) (Face.optionalCosts card)
         <> Foldable.concatMap (frame Unframed . alternativeCostFilters) (Face.alternativeCosts card)
-        <> Foldable.concatMap (quantityFilters . CostReduction.perEach) (Face.costReductions card)
-        <> Foldable.concatMap (Foldable.concatMap conditionFilters . Maybe.maybeToList . CostReduction.condition) (Face.costReductions card)
         -- CR 601.3's rider, Unframed for activatedAbilityFilters' CR 602.5 reason:
         -- the cast gate reads no announcement.
         <> Foldable.concatMap (Foldable.concatMap conditionFilters . castingRestrictionConditions) (Face.castingRestrictions card)
         <> Foldable.concatMap (Foldable.concatMap conditionFilters . castingPermissionConditions) (Face.castingPermissions card)
         <> Foldable.concatMap conditionFilters (counterabilityConditions (Face.counterability card))
-        <> unframed (Maybe.mapMaybe CostReduction.whichTargets (Face.costReductions card))
         <> Foldable.concatMap (slotlessCost . specialActionFilters) (Face.specialActions card)
         <> ruleAbilitiesFilters (Projection.ruleAbilitiesOfFace card)
         <> ( do
@@ -7125,10 +7141,8 @@ cardFilters card =
     -- permanent holding it, exactly as a printed one above is.
     <> Foldable.concatMap (frame StandingHostFramed . Foldable.concatMap conditionFilters . Maybe.maybeToList . PlayerStaticAbility.condition) (grantedPlayerAbilities card)
     <> Foldable.concatMap (fmap ((,) PlayerEffectFramed) . playerEffectFilters . PlayerStaticAbility.effect) (grantedPlayerAbilities card)
-    -- A granted reduction of its own cost, Unframed for the printed one's reason.
-    <> frame Unframed (Foldable.concatMap (quantityFilters . CostReduction.perEach) (grantedCostReductions card))
-    <> frame Unframed (Foldable.concatMap (Foldable.concatMap conditionFilters . Maybe.maybeToList . CostReduction.condition) (grantedCostReductions card))
-    <> unframed (Maybe.mapMaybe CostReduction.whichTargets (grantedCostReductions card))
+    -- A spell's reductions of its own cost, printed and granted alike.
+    <> Foldable.concatMap selfReductionFilters (Face.costReductions card <> grantedCostReductions card)
     -- A granted alternative cost, Unframed for the printed one's reason.
     <> Foldable.concatMap (frame Unframed . alternativeCostFilters) (grantedAlternativeCosts card)
     <> Foldable.concatMap triggeredAbilityFilters (Face.triggeredAbilities card)

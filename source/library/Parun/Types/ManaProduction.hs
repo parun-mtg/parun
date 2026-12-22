@@ -22,7 +22,7 @@ import qualified Parun.Types.ManaType as ManaType
 -- Data hanging off the one AddMana opcode rather than a second opcode: "add one
 -- mana" is a single instruction, and what varies is a payload saying how its type
 -- is determined. Nothing in the rules core cases on this -- it asks
--- Mana.produced for the options and prompts among them, which is the only
+-- Production.produced for the options and prompts among them, which is the only
 -- obligation a future constructor ("of any type") would carry.
 data ManaProduction
   = OfType ManaType.ManaType
@@ -40,7 +40,7 @@ data ManaProduction
     -- Servant, and the same link CR 607.2d describes -- and where a
     -- ChooseQuality earlier in the same resolution writes (CR 608.2d; Radiant
     -- Lotus's "Choose a color"), last known information included (CR 608.2h).
-    -- NOT A CHOICE: the colour is already settled, so Mana.produced offers one
+    -- NOT A CHOICE: the colour is already settled, so Production.produced offers one
     -- option and nothing prompts, which is what separates this from AnyColor.
     --
     -- No colour chosen yields NO option rather than a fallback colour. A
@@ -51,7 +51,7 @@ data ManaProduction
   | -- | CR 106.11: an effect that would add mana represented by a snow mana
     -- symbol adds that much COLORLESS mana instead. One symbol, one mana, so
     -- "add {S}{S}" is two of these exactly as "add {C}{C}" is two OfType
-    -- Colorless -- Parun.Engine.Mana.produced is where the rewrite happens.
+    -- Colorless -- Parun.Engine.Production.produced is where the rewrite happens.
     --
     -- NOT spelled `OfType Colorless` in card data, even though the mana that
     -- reaches the pool is identical. The two differ in what they transcribe: a

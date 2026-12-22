@@ -38,6 +38,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Snapshot as Snapshot
@@ -1014,7 +1015,7 @@ sphinxHubBoard s registry energy = do
 -- white.
 answerXMakingBlue :: Natural.Natural -> PlayerId.PlayerId -> Prompt.Prompt r -> r
 answerXMakingBlue x who p = case p of
-  Prompt.ChooseManaYield _ _ _ candidates -> Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (Foldable.any ((== ManaType.Colored Color.Blue) . ManaUnit.manaType) . Mana.yieldUnits) (NonEmpty.toList candidates))
+  Prompt.ChooseManaYield _ _ _ candidates -> Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (Foldable.any ((== ManaType.Colored Color.Blue) . ManaUnit.manaType) . Production.yieldUnits) (NonEmpty.toList candidates))
   _ -> answerXAt x who p
 
 -- Announces X and aims every target slot at `who`.

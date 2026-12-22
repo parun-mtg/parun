@@ -90,7 +90,7 @@ import qualified Parun.Types.ZonePair as ZonePair
 -- doesn't target AND moves no card to or from a library AND is not itself a
 -- loyalty ability (CR 606.2, which Parun.Engine.Loyalty.isLoyaltyCost answers:
 -- Sarkhan, Fireblood's mana +1 uses the stack). Read at three sites:
--- Mana.manaRoutesOfGiven includes a mana ability as a source,
+-- Production.manaRoutesOfGiven includes a mana ability as a source,
 -- Activatable.activatableGiven refuses to put one on the stack (CR 605.3b), and
 -- Projection's view builders answer Filter.HasActivatedAbility through
 -- abilityCosts above. What Action.legalActions offers instead is
@@ -418,7 +418,7 @@ intoLibrary destination = case destination of
 
 -- CR 605: does this effect add mana, and on what instruction? Read by
 -- Mana.isManaAbility to keep mana abilities off the stack, and by
--- Mana.manaRoutesOfGiven to enumerate what one activation would add.
+-- Production.manaRoutesOfGiven to enumerate what one activation would add.
 --
 -- Returns the WHOLE ManaAddition rather than a settled ManaType because CR 605.1a
 -- asks whether the ability COULD add mana, which an unresolved colour choice
@@ -427,7 +427,7 @@ intoLibrary destination = case destination of
 -- The whole payload and not its ManaProduction alone, because the two readers
 -- want different halves of it: the classification below asks only whether there
 -- is an addition at all, and CR 605.3b's inline payment
--- (Mana.manaOptionsOfGiven) has to stamp what the instruction says onto every
+-- (Production.manaOptionsOfGiven) has to stamp what the instruction says onto every
 -- unit it adds -- CR 106.6's spending restriction and CR 106.4's retention --
 -- and to send each share to the pool CR 106.4's recipient names
 -- (Mana.recipientsOf).

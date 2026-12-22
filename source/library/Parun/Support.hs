@@ -43,8 +43,8 @@ import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Event.Trigger as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
-import qualified Parun.Engine.Mana as Mana.Engine
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -657,7 +657,7 @@ isCreatureRecipient r = case r of
 -- Urborg'd Mana Confluence). A fixture that cares which cost it pays picks the
 -- candidate itself; ManaSpec's Urborg'd Mana Confluence is the one that does.
 --
--- RECIPIENT-BLIND (Mana.Engine.yieldUnits): a fixture says which mana it wants
+-- RECIPIENT-BLIND (Production.yieldUnits): a fixture says which mana it wants
 -- the source tapped for, not whose pool it lands in. A fixture that cares about
 -- the recipient asserts on the pools afterwards -- the scenario
 -- data/scenarios/mana/cr-106-4-a-mana-ability-s-named-recipient-may-spend-what-it-adds-mid-payment.json
@@ -666,7 +666,7 @@ optionYielding :: Mana.Mana -> NonEmpty.NonEmpty ManaOption.ManaOption -> ManaOp
 optionYielding wanted candidates =
   Maybe.fromMaybe
     (NonEmpty.head candidates)
-    (Foldable.find ((==) (Mana.unwrap wanted) . Mana.Engine.yieldUnits) (NonEmpty.toList candidates))
+    (Foldable.find ((==) (Mana.unwrap wanted) . Production.yieldUnits) (NonEmpty.toList candidates))
 
 -- CR 601.2c: answer a Prompt.ChooseTargets offer by taking each slot's announced
 -- number of recipients, the ones the predicate admits first and the smallest of

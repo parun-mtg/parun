@@ -517,7 +517,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "add mana of any color" (ManaAbility.manaProduced (Effect.AddMana anyColor)) (Just anyColor)
     -- The WHOLE instruction and not its ManaProduction alone, which is what CR
     -- 605.3b's inline payment needs to stamp CR 106.6's restriction onto the
-    -- units it adds (Mana.manaOptionsOfGiven). Mishra's Workshop is the
+    -- units it adds (Production.manaOptionsOfGiven). Mishra's Workshop is the
     -- printing, and Parun.ManaSpec's group of that name is where it is paid.
     let restricted = ManaAddition.MkManaAddition (PlayerRef.Relative PlayerRelation.You) (ManaProduction.AnyColor ColorSpread.OneColor) (Quantity.Literal 1) ManaRetention.Ordinary (Just (ManaRestriction.onlyCasts (Filter.Type.HasCardType CardType.Artifact))) Nothing Nothing False
     Spec.assertEqWith s "a spending restriction rides along" (ManaAbility.manaProduced (Effect.AddMana restricted)) (Just restricted)

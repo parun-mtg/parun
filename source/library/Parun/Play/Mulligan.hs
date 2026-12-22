@@ -18,6 +18,7 @@ import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -91,14 +92,14 @@ castable colours pc =
 
 -- | The colours the card `oid` on `gs` could add: its basic land types' (CR
 -- 305.6) and its mana abilities' (CR 605.1a), each production read as
--- Parun.Engine.Mana.produced reads it. A production that reads the board
+-- Parun.Engine.Production.produced reads it. A production that reads the board
 -- adds what the board gives it now, and nothing where that is unknown.
 producible :: GameState.GameState -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> Set.Set Color.Color
 producible gs oid pc =
   let intrinsic = Subtype.intrinsicManaOf pc
       additions = Foldable.concatMap (Maybe.mapMaybe ManaAbility.manaProduced . Modal.allEffects . ActivatedAbility.modal) (filter ManaAbility.isManaAbility (PC.activatedAbilities pc))
-      typesOf addition = case Mana.produced Map.empty (Game.acquisitionOf oid gs) oid gs (ManaAddition.production addition) of
-        Mana.Settles types -> types
-        Mana.Offers _ types -> NonEmpty.toList types
-        Mana.PerSymbol symbols -> Foldable.concatMap (Foldable.concatMap snd . NonEmpty.toList . snd) symbols
+      typesOf addition = case Production.produced Map.empty (Game.acquisitionOf oid gs) oid gs (ManaAddition.production addition) of
+        Production.Settles types -> types
+        Production.Offers _ types -> NonEmpty.toList types
+        Production.PerSymbol symbols -> Foldable.concatMap (Foldable.concatMap snd . NonEmpty.toList . snd) symbols
    in Mana.colorsAmong (intrinsic <> Foldable.concatMap typesOf additions)

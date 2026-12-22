@@ -148,7 +148,7 @@ applyAdjustments adjustments cost =
         ManaSymbol.MonocoloredHybrid _ -> 0
         -- CR 118.7f gives a Phyrexian reduction to the typed side whole.
         ManaSymbol.Phyrexian _ -> 0
-        -- Neither of its halves is generic mana (Mana.hybridHalvesOf).
+        -- Neither of its halves is generic mana (Production.hybridHalvesOf).
         ManaSymbol.HybridPhyrexian _ -> 0
         -- CR 118.7g: a snow-symbol reduction is that much GENERIC mana. THE arm
         -- this side exists for; CR 107.4h is about the other side.
@@ -213,7 +213,7 @@ applyAdjustments adjustments cost =
         -- the player nothing, the symbol naming exactly one colour.
         ManaSymbol.Phyrexian color -> Just (ManaType.Colored color)
         -- The hybrid arms' reason: its two colours are halves the payer chooses
-        -- between (Mana.hybridHalvesOf), so one still spelled {G/U/P} is unasked.
+        -- between (Production.hybridHalvesOf), so one still spelled {G/U/P} is unasked.
         ManaSymbol.HybridPhyrexian _ -> Nothing
         -- CR 118.7g makes an {S} reduction GENERIC mana, so reducingGenericOf's
         -- Snow arm is where it lands.
