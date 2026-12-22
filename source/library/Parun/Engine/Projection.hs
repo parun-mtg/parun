@@ -3401,6 +3401,20 @@ gather gs =
            in gatherGiven stripped waited functioning (Just ungated) gs
         else ungated
 
+-- | CR 601.2b / 613.1f: the filters by which layer-6 effects choose objects off
+-- the battlefield, a spell among them -- every gate open, a superset.
+offBattlefieldAbilityFilters :: GameState.GameState -> [Filter.Type.Filter Keyword.Type.Keyword]
+offBattlefieldAbilityFilters gs =
+  let filterOf affected = case affected of
+        Affected.MatchingAnywhere criterion -> [criterion]
+        Affected.MatchingOffBattlefield criterion _ _ -> [criterion]
+        Affected.TheseObjects _ -> []
+        Affected.Matching _ -> []
+        Affected.Attached -> []
+        Affected.AttachedPlayerControls _ -> []
+        Affected.PlayedThisWay _ -> []
+   in Foldable.concatMap (filterOf . gAffected) (filter ((== Layer.Ability) . gLayer) (gatherUngated gs))
+
 -- gather's seed pass: every effect gathered with every gate open, whatever its
 -- "as long as" clause (CR 611.3a) and whatever removes it (CR 613.1f, 305.7).
 gatherUngated :: GameState.GameState -> [Gathered]

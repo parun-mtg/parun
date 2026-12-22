@@ -938,7 +938,11 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
       -- both. Parun.CastSpec's "CR
       -- 113.6d a Hunting Velociraptor's granted prowl buys a Ridgetop Raptor
       -- for {2}{R}" proves it.
-      onStack = Map.keysSet (PC.keywords spell)
+      --
+      -- With the ones only some announced X gives it (keywordXs), CR 601.2e
+      -- judging the X named:
+      -- docs/decisions/whether-an-alternative-cost-only-the-announced-x-gives-a-spell-is-offered.md.
+      onStack = Set.unions (Map.keysSet (PC.keywords spell) : fmap (\x -> Map.keysSet (spellKeywords pid oid (withSpellX x oid gs))) (keywordXs pid oid gs))
       -- `keywords` as the spell will have them: a printed one takes the text
       -- changes that reach the spell (CR 612.1), so one ability is not read as
       -- two, its hand text beside its stack text; a granted one takes none (CR
@@ -1046,9 +1050,6 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- itself. All but evoke and sneak are read off `onStack`, each
               -- of their rules saying it functions while the spell is on the
               -- stack.
-              --
-              -- A blitz granted by mana value (Henzie "Toolbox" Torre) that
-              -- only the announced X reaches is not implemented (#14206).
               --
               -- Evoke is read off BOTH: rule 702.74a's ability functions in
               -- the zone the card is cast from, which the scenario
@@ -1886,6 +1887,45 @@ selfSentences spell pid oid gs = case (Game.lookupLayerOne oid gs, Game.cardOf o
 -- cost of the one its keyword's rule names.
 spellKeywords :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Map.Map Keyword.Type.Keyword Natural.Type.Natural
 spellKeywords pid oid gs = PC.keywords (asSpellProjected pid oid gs)
+
+-- | CR 601.2b: `gs` with X announced as `x` on the spell or proposed card `oid`.
+withSpellX :: Natural.Type.Natural -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+withSpellX x oid gs =
+  let bound o = o {Object.bindings = Map.union (Binding.fromChoices Map.empty (Just x) Seq.empty) (Object.bindings o)}
+   in gs {GameState.objects = Map.adjust bound oid (GameState.objects gs)}
+
+-- | CR 202.3e / 601.2b: the values of X to ask the spell's keywords at, enough to
+-- see every verdict of an effect granting one by mana value (Henzie "Toolbox"
+-- Torre), as PlayerEffect.proposedViews samples a permission's; empty where no
+-- X, or no such effect, can change them. CR 107.3c's defined X is asked at its
+-- own values alone.
+--
+-- Unprinted: a grant comparing the spell's mana value with anything but a
+-- literal, which these values do not sample to.
+keywordXs :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Natural.Type.Natural]
+keywordXs pid oid gs =
+  let variables = PlayerEffect.variablesIn oid gs
+      criterion = Filter.Type.And (Projection.offBattlefieldAbilityFilters (Game.asSpell pid oid gs))
+   in if variables <= 0 || Foldable.null (Filter.manaValueThresholds criterion)
+        then []
+        else case castChoice pid oid gs of
+          VariableChoice.Defined xs -> Set.toAscList xs
+          _ -> Maybe.mapMaybe Integer.toNatural (PlayerEffect.reachableXs criterion variables (Maybe.fromMaybe 0 (Filter.manaValue (Projection.viewOfObject oid gs))))
+
+-- | CR 601.2e / 702.152b: does the spell with X announced as `x` have the
+-- keyword ability offering `candidate`, the instance of it where one is named?
+-- True for a candidate no keyword offers, and for one the spell has at no X
+-- (keywordXs), its keyword being read where the card lies.
+offeredAt :: Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> Bool
+offeredAt x pid oid gs candidate = case CandidateCost.keyword candidate of
+  Nothing -> True
+  Just keyword ->
+    let hasAt n =
+          let board = withSpellX n oid gs
+           in Map.member keyword (spellKeywords pid oid board)
+                && Foldable.all (\instanced -> Foldable.elem instanced (Projection.keywordInstances keyword oid (Game.asSpell pid oid board))) (CandidateCost.instanced candidate)
+        xs = keywordXs pid oid gs
+     in Foldable.null xs || hasAt x || not (Foldable.any hasAt xs)
 
 -- The spell's projection off Game.asSpell's board.
 asSpellProjected :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics

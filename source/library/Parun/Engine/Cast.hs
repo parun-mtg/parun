@@ -658,7 +658,11 @@ pricedBoard pid oid board =
 
 -- `payableCost (const id)` on a board pricedBoard took.
 payableOn :: PricedBoard -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableOn (MkPricedBoard board boardReads snapshot sources _) modes extra spending narrowing pid oid = payableCostGiven (const id) modes snapshot sources extra spending narrowing boardReads pid oid board
+payableOn = payableAmong (const id)
+
+-- `payableCost` on a board pricedBoard took.
+payableAmong :: (Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]) -> PricedBoard -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+payableAmong among (MkPricedBoard board boardReads snapshot sources _) modes extra spending narrowing pid oid = payableCostGiven among modes snapshot sources extra spending narrowing boardReads pid oid board
 
 -- The values of X a gate asks a cost at, in ascending order: Activatable.gateXs',
 -- the least X and, where a component's criterion compares against X (Nahiri's
@@ -1733,17 +1737,46 @@ candidateFillable seed pid oid name proposed candidate =
 -- are asked only of an X the caster announces: CR 107.3b's fixed 0 and CR
 -- 107.3c's defined X are `costXs` already, and the scenarios
 -- stir-the-grave-is-*-free-under-omniscience-* prove the first.
+--
+-- And only at an X whose spell has the ability offering the candidate
+-- (offeredXs). A REGRESSION FENCE: Henzie "Toolbox" Torre's blitz is payable
+-- only where the printed cost it equals keeps the cast offered.
 fillableXs :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> CandidateCost.CandidateCost -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]
-fillableXs pid oid name proposed candidate cost costXs = case proposedFace oid name proposed of
-  Just face
-    | Activatable.boundReadsX (Face.spell face) ->
-        let board = proposedFor pid oid (CandidateCost.castAs candidate) proposed
-            fillsAt x = candidateFillable (Map.singleton Binding.variableX (Binding.toAmount x)) pid oid name proposed candidate
-            askedXs = case candidateChoice pid oid board candidate {CandidateCost.cost = cost} of
-              VariableChoice.Announced -> Activatable.boundXs (Cost.maximumX pid oid face board) (leastX (Just face) cost) (Face.spell face) board costXs
-              _ -> costXs
-         in filter fillsAt askedXs
-  _ -> costXs
+fillableXs pid oid name proposed candidate cost allXs =
+  let costXs = offeredXs pid oid (proposedFor pid oid (CandidateCost.castAs candidate) proposed) candidate cost allXs
+   in case proposedFace oid name proposed of
+        Just face
+          | Activatable.boundReadsX (Face.spell face) ->
+              let board = proposedFor pid oid (CandidateCost.castAs candidate) proposed
+                  fillsAt x = candidateFillable (Map.singleton Binding.variableX (Binding.toAmount x)) pid oid name proposed candidate
+                  askedXs = case candidateChoice pid oid board candidate {CandidateCost.cost = cost} of
+                    VariableChoice.Announced -> Activatable.boundXs (Cost.maximumX pid oid face board) (leastX (Just face) cost) (Face.spell face) board costXs
+                    _ -> costXs
+               in filter fillsAt askedXs
+        _ -> costXs
+
+-- CR 601.2b / 601.2e: `costXs` less each X at which the spell on `board` would
+-- not have the keyword ability offering `candidate` (Cost.offeredAt), an X its
+-- caster announces asked also where that verdict changes (Cost.keywordXs),
+-- within CR 101.1's bounds. The scenario
+-- henzie-does-not-offer-endless-one-a-blitz-three-mountains-cannot-bring-to-mana-value-4
+-- proves it.
+offeredXs :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]
+offeredXs pid oid board candidate cost costXs
+  | Maybe.isNothing (CandidateCost.keyword candidate) = costXs
+  | otherwise = case Cost.keywordXs pid oid board of
+      [] -> costXs
+      sampled ->
+        let asked = if candidateChoice pid oid board candidate {CandidateCost.cost = cost} == VariableChoice.Announced then announceableXs pid oid board cost sampled else []
+         in filter (\x -> Cost.offeredAt x pid oid board candidate) (Set.toAscList (Set.fromList (costXs <> asked)))
+
+-- CR 101.1: the values of `xs` a cast for `cost` may announce as X, between the
+-- floor (leastX) and the ceiling (Cost.maximumX) the face on `board` prints.
+announceableXs :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]
+announceableXs pid oid board cost =
+  let face = Game.faceOf oid board
+      ceiling_ = (\f -> Cost.maximumX pid oid f board) =<< face
+   in filter (\x -> x >= leastX face cost && Foldable.all (x <=) ceiling_)
 
 -- CR 601.3e / 719.3a: CR 601.3's zone permission asked of ONE candidate, on the
 -- board its own choice produces: Serra Paragon admits a graveyard Autonomous
@@ -2612,12 +2645,9 @@ castableUnderHeld shared given pid oid name facing gs =
       admittedXs candidate way cost costXs =
         let laid = candidate {CandidateCost.cost = cost}
             board = proposedFor pid oid (CandidateCost.castAs candidate) proposed
-            face = proposedFace oid name proposed
-            least = leastX face cost
-            ceiling_ = (\f -> Cost.maximumX pid oid f board) =<< face
             sampled = case (way, candidateChoice pid oid board laid, Filter.manaValue (Projection.viewOfObject oid board)) of
               (Just (_, grant), VariableChoice.Announced, Just base) ->
-                filter (\x -> x >= least && Foldable.all (x <=) ceiling_) (Maybe.mapMaybe Integer.toNatural (PlayerEffect.reachableXs (CastFromZone.matching grant) (PlayerEffect.variablesIn oid board) base))
+                announceableXs pid oid board cost (Maybe.mapMaybe Integer.toNatural (PlayerEffect.reachableXs (CastFromZone.matching grant) (PlayerEffect.variablesIn oid board) base))
               _ -> []
          in filter (\x -> wayAdmits (Just x) pid oid proposed laid way) (fillableXs pid oid name proposed candidate cost (Set.toAscList (Set.fromList (costXs <> sampled))))
       -- CR 601.2e / 601.3c: a candidate whose own window holds only under a
@@ -3536,7 +3566,8 @@ castSpellWith perform timed offered offerAdmits applied widened pid oid name fac
           State.modify' (stampCastPrepared sid (Maybe.isJust preparedFor))
           -- CR 601.2e's re-asking, at the announced mana value, of a prohibition,
           -- of the permission the cast is made under, of the effect applying
-          -- its alternative cost and of the quality a resolving offer states of
+          -- its alternative cost, of the keyword ability offering that cost and
+          -- of the quality a resolving offer states of
           -- the spell (`offerAdmits`, True for any other cast), judged on the same
           -- proposal board candidateAllowed judged them on, and of a flash
           -- window where a window times the cast at all, the chosen candidate's.
@@ -3545,6 +3576,7 @@ castSpellWith perform timed offered offerAdmits applied widened pid oid name fac
                  in PlayerEffect.prohibitsAtManaValue pid oid manaValue board
                       || not (wayAdmits (Just x) pid oid proposed candidate permission)
                       || not (grantAdmits x pid oid proposed candidate)
+                      || not (Cost.offeredAt x pid oid board candidate)
                       || not (offerAdmits candidate manaValue)
                       || (timed && flashRefusedAt pid oid name candidate lapsed manaValue board)
           -- CR 601.2: from here to CR 601.2i the spell is being cast
@@ -5011,12 +5043,25 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           -- kicker is still paid on top of "without paying its mana cost". Each
           -- folded candidate the prompt shows is kept beside the one it came from.
           folded cost = withSplice (withBuyback (withKicker (withModeCost (withEscalate (withEntwine cost)))))
-          instancedCosts = Foldable.concatMap (\candidate -> candidatePerInstance sid (proposedUnder held pid sid (CandidateCost.castAs candidate) gs) candidate) candidateCosts
+          -- CR 702.152b: a grant only some X brings (Cost.keywordXs) is an
+          -- instance too, in Projection.keywordInstances' order, and
+          -- `offeredHere` holds each to the X's it has. The scenario
+          -- cr-702-152b-an-endless-one-blitzed-at-x-4-for-henzie-s-instance-stays-once-henzie-dies
+          -- proves it.
+          instancedCosts = Foldable.concatMap eachInstance candidateCosts
+          eachInstance candidate =
+            let board = announcingBoard candidate
+                each = Set.toAscList . Set.fromList $ Foldable.concatMap (\at -> candidatePerInstance sid at candidate) (board : fmap (\x -> Cost.withSpellX x sid board) (Cost.keywordXs pid sid board))
+             in case filter (Maybe.isJust . CandidateCost.instanced) each of
+                  [] -> each
+                  named -> named
+          announcingBoard candidate = proposedUnder held pid sid (CandidateCost.castAs candidate) gs
+          offeredHere candidate = offeredXs pid sid (announcingBoard candidate) candidate
           withFolded = fmap (\candidate -> (candidate {CandidateCost.cost = folded (CandidateCost.cost candidate)}, candidate)) instancedCosts
           payableUnder candidate (_, (extra, less, wayGives, alternative)) = case underAlternative allowed face alternative candidate of
             Nothing -> False
             Just cost ->
-              settledFor candidate cost && payableOn (pricedUnder (CandidateCost.castAs candidate)) (Just chosenModes) (CandidateCost.reductions candidate <> less) (manaCostSpending pid sid (Just face) candidate {CandidateCost.cost = cost} gs (widerSpending baseSpending wayGives)) (candidateNarrowing sid gs candidate) pid sid (withPermissionCosts extra (folded cost))
+              settledFor candidate cost && payableAmong (offeredHere candidate) (pricedUnder (CandidateCost.castAs candidate)) (Just chosenModes) (CandidateCost.reductions candidate <> less) (manaCostSpending pid sid (Just face) candidate {CandidateCost.cost = cost} gs (widerSpending baseSpending wayGives)) (candidateNarrowing sid gs candidate) pid sid (withPermissionCosts extra (folded cost))
           payableCandidates =
             fmap fst (filter (\(_, candidate) -> Foldable.any (payableUnder candidate) (wayCosts (permissions (CandidateCost.castAs candidate)))) withFolded)
       if withdrawn || Foldable.null payableCandidates || overKickerLimit || not spliceValid
@@ -5140,10 +5185,6 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- CR 400.7h / 613.1f: and so do the keywords the card's own exile
               -- permission gives the spell, where the cast is made under it.
               State.modify' (stampCastGrants (castGrantsOf (if not ownPermission && Maybe.isNothing permissionUsed then held else []) castFor sid (spent castAs) gsChosen) sid)
-              -- CR 611.3d: and the ability it is cast for, where a static
-              -- ability grants it. Read here, since a cost of this cast may take
-              -- the granter away, and stored with the permission's rider below.
-              let castForGranted = Event.castForGrant castFor (CandidateCost.instanced chosenCandidate) sid gsChosen
               Monad.unless (not ownPermission && Maybe.isNothing permissionUsed) (State.modify' (stampCastCostChanges [] sid))
               -- CR 601.2b / 719.3b: the spell's colors once the announcement
               -- above has fixed its characteristics (the prototype stamp), ahead
@@ -5312,6 +5353,11 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- CR 601.2f total will.
                   withX o = o {Object.bindings = Map.union announcedX (Object.bindings o)}
                   announcedBoard = bestowedGs {GameState.objects = Map.adjust withX sid (GameState.objects bestowedGs)}
+                  -- CR 611.3d: the ability it is cast for, where a static
+                  -- ability grants it, by the announced X's mana value among
+                  -- the rest. Read here, since a cost of this cast may take the
+                  -- granter away, and stored with the permission's rider below.
+                  castForGranted = Event.castForGrant castFor (CandidateCost.instanced chosenCandidate) sid gsChosen {GameState.objects = Map.adjust withX sid (GameState.objects gsChosen)}
                   -- The board's reads, one gather each for every reader of
                   -- them below (#9713).
                   announcedReads@(MkProposalReads _ announcedSpell _) = proposalReads pid sid announcedBoard
