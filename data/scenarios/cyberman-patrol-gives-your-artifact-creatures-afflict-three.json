@@ -82,7 +82,7 @@
     ],
     "step": "DeclareAttackers"
   },
-  "description": "CR 702.130a / 604.3: Cyberman Patrol's grant costs the defending player 3 life for each blocked artifact creature its controller attacks with",
+  "description": "CR 702.130a / 611.3a: Cyberman Patrol's grant costs the defending player 3 life for each blocked artifact creature its controller attacks with",
   "note": "Two attackers are blocked and only the artifact one afflicts: 20 - 3 = 17.",
   "timeline": [
     {
