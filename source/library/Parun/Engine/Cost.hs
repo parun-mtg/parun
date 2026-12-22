@@ -145,10 +145,12 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAddition as CostAddition
 import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostDirection as CostDirection
+import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostScale as CostScale
 import qualified Parun.Types.CostStep as CostStep
@@ -4837,14 +4839,27 @@ manaActivationsFor grants rows effects pcs off pid gs =
 -- manaActivationsFor's for the pid and the board this is called with.
 manaActivationsOn :: [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)] -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Mana.Sources -> Mana.Capacity
 manaActivationsOn grants rows effects sources measure pcs pid oid printedCost restrictions ability gs =
-  let adjustments = manaActivationAdjustmentsGiven effects pid ability oid gs
+  let -- A supply is measured with no reduction reaching only the nth activation
+      -- of a turn (Tezzeret, Betrayer of Flesh): each route asked alone would
+      -- take it, and one activation can. Counting it for that one is not
+      -- implemented (#14382).
+      counted = case measure of
+        Mana.ForOffer -> effects
+        Mana.ForSupply -> filter (not . reducesNth . snd) effects
+      reducesNth effect = case effect of
+        PlayerEffect.Type.ModifyCost modifier -> Maybe.isJust (CostModifier.onlyNth modifier) && isReduction (CostModifier.change modifier)
+        _ -> False
+      isReduction change = case change of
+        CostChange.Reduce _ -> True
+        CostChange.Increase _ -> False
+        CostChange.Add _ -> False
+        CostChange.AtLeast _ -> False
+      adjustments = manaActivationAdjustmentsGiven counted pid ability oid gs
       riderGrants = PlayerEffect.keywordRiderGrantsGiven effects (ActivatedAbility.keyword =<< ability) oid gs
       -- The COMPONENT half of CR 601.2f, applied here so every conjunct below
       -- measures the components an effect added as well as the printed ones. The
-      -- MANA half is not folded in, because CR 118.7e and CR 601.2f leave two
-      -- choices inside it that nobody has made yet: `manaPartPayable` asks
-      -- whether SOME total is payable, `totalManas`' shape and
-      -- canPaySomeCompletionGiven's posture.
+      -- MANA half is `charged`, every total it could come to, because CR 118.7e
+      -- and CR 601.2f leave two choices inside it that nobody has made yet.
       --
       -- CR 107.3a: an X in a COMPONENT is announced only as the ability is
       -- activated (tapForManaWith's Prompt.ChooseX), so the gate asks whether
@@ -4865,8 +4880,9 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
       -- double-charge the route and recurse forever -- an Altar asking whether
       -- its own {B} is payable by a walk that asks the same of the Altar. CR
       -- 118.6's Nothing is still unpayable under both.
+      charged = foldMap (ListUtils.nubOrd . totalManas adjustments . Mana.substituteX 0) (Cost.mana cost)
       payable = case measure of
-        Mana.ForOffer -> manaPartPayable sources pcs adjustments pid oid (ActivatedAbility.name =<< ability) (manaAbilityNarrowing ability) cost gs
+        Mana.ForOffer -> manaPartPayable sources pcs charged pid oid (ActivatedAbility.name =<< ability) (manaAbilityNarrowing ability) cost gs
         Mana.ForSupply -> Maybe.isJust (Cost.mana cost)
    in if payable
         && Foldable.all (\component -> canPayComponent Map.empty pid oid component gs) (Cost.components cost)
@@ -4912,19 +4928,17 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
         && ActivationRestriction.riderOk pid oid ability restrictions riderGrants gs
         then
           Activations.MkActivations
-            { -- The PRINTED mana part, which is what `repeatsOf` reads and what
-              -- the supply walk charges each activation. Both readers hand this
-              -- function the same cost, so both get the same count.
-              -- CR 602.5b: no more than a counted rider leaves (Ronin, Shadow
+            { -- CR 602.5b: no more than a counted rider leaves (Ronin, Shadow
               -- Stalker's once each turn, whatever its life cost allows).
-              Activations.times = maybe id min (ActivationRestriction.activationsLeft oid ability restrictions riderGrants gs) (repeatsOf pid oid cost gs),
+              Activations.times = maybe id min (ActivationRestriction.activationsLeft oid ability restrictions riderGrants gs) (repeatsOf pid oid charged cost gs),
               Activations.claims = claimsOf Map.empty pid oid (Cost.components cost) gs,
               Activations.life = lifeOwedBy pid oid gs (Cost.components cost),
               Activations.energy = energyOwedBy (Cost.components cost),
+              Activations.charges = charged,
               Activations.counters = 0,
               Activations.carried = 0
             }
-        else Activations.MkActivations {Activations.times = 0, Activations.claims = [], Activations.life = 0, Activations.energy = 0, Activations.counters = 0, Activations.carried = 0}
+        else Activations.MkActivations {Activations.times = 0, Activations.claims = [], Activations.life = 0, Activations.energy = 0, Activations.charges = [], Activations.counters = 0, Activations.carried = 0}
 
 -- CR 601.2f's adjustments for a MANA ability's activation cost, gathered where
 -- CR 605.3b leaves no stack window for Parun.Engine.Activate to gather them in.
@@ -4973,7 +4987,7 @@ manaAbilityNarrowing = maybe ManaNarrowing.none (\ability -> announcing (Activat
 -- CR 118.3 asked of a mana ability's own MANA part, and the one read
 -- manaActivations makes that could ask itself. Nothing is CR 118.6's unpayable
 -- cost -- an object with no mana cost -- and is `canPay`'s own first arm; an
--- EMPTY mana part is payable with no walk at all, which is most of `data/cards/`
+-- EMPTY total is payable with no walk at all, which is most of `data/cards/`
 -- and is what keeps a whole-board walk off the tap-for-mana path.
 --
 -- The life and the claims are the components', because CR 118.3's "fully"
@@ -4981,18 +4995,16 @@ manaAbilityNarrowing = maybe ManaNarrowing.none (\ability -> announcing (Activat
 -- The narrowing keeps the ability's printed {X} (`manaAbilityNarrowing`), which
 -- the cost here no longer has.
 --
--- ANY total CR 601.2f could reach, canPaySomeCompletionGiven's posture: the
+-- ANY total CR 601.2f could reach (`charged`, manaActivationsOn's), canPaySomeCompletionGiven's posture: the
 -- reduction's hybrid halves (CR 118.7e) and the order of several reductions are
 -- the payer's, unmade at this moment, so a cost this refuses has to be one NO
 -- resolution could have paid.
-manaPartPayable :: Mana.Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> CostAdjustments.CostAdjustments -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
-manaPartPayable sources pcs adjustments pid oid named narrowing cost gs = case Cost.mana cost of
-  Nothing -> False
-  Just (ManaCost.MkManaCost []) -> True
-  Just manaCost ->
-    let subject = PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing narrowing
-        costClauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) pid subject gs
-     in Foldable.any
+manaPartPayable :: Mana.Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [ManaCost.ManaCost] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
+manaPartPayable sources pcs charged pid oid named narrowing cost gs =
+  let subject = PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing narrowing
+      costClauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) pid subject gs
+   in Foldable.any (Foldable.null . ManaCost.unwrap) charged
+        || Foldable.any
           ( \totalled ->
               Mana.canPayCommittingGiven
                 subject
@@ -5007,7 +5019,7 @@ manaPartPayable sources pcs adjustments pid oid named narrowing cost gs = case C
                 totalled
                 gs
           )
-          (totalManas adjustments manaCost)
+          charged
 
 -- How many times IN A ROW a cost already known to be payable once could be paid
 -- -- what makes Ashnod's Altar beside two creatures two mana activations, and
@@ -5037,8 +5049,10 @@ manaPartPayable sources pcs adjustments pid oid named narrowing cost gs = case C
 -- below. A cost of mana ALONE (Orochi Leafcaller's {G}) is limited by nothing
 -- here and answers Mana.unlimitedRepeats: a mana part is a demand the supply walk
 -- charges once per activation, and Mana.repeatsWithin holds the count to what
--- that walk could use, save where Mana.converts takes the route off the walk. An announced {X} in it answers 1, each activation
--- announcing its own. The offer paths (Mana.manaSourcesGiven, tapForMana) read
+-- that walk could use, save where Mana.converts takes the route off the walk.
+-- Where one of its totals, `charged`, is {0} (Skyshroud Elf a land beside
+-- Blossoming Tortoise) it answers Mana.freeRepeats. An announced {X} in it
+-- answers 1, each activation announcing its own. The offer paths (Mana.manaSourcesGiven, tapForMana) read
 -- only whether the count exceeds 0.
 --
 -- Understating is the safe direction, and why the uncounted components cap
@@ -5048,8 +5062,8 @@ manaPartPayable sources pcs adjustments pid oid named narrowing cost gs = case C
 -- Both ceilings are this source asked ALONE against the untouched board; where
 -- something else IS spending they are loose, and Parun.Engine.Mana's joint
 -- question across sources tightens them.
-repeatsOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Natural.Type.Natural
-repeatsOf pid oid cost gs =
+repeatsOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> [ManaCost.ManaCost] -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Natural.Type.Natural
+repeatsOf pid oid charged cost gs =
   let components = Cost.components cost
       claims = claimsOf Map.empty pid oid components gs
       objectCeiling = if Foldable.null claims then [] else [Claim.repeats claims]
@@ -5066,7 +5080,10 @@ repeatsOf pid oid cost gs =
         Just (ManaCost.MkManaCost symbols)
           | Foldable.elem ManaSymbol.Variable symbols -> 1
           | otherwise -> case ceilings of
-              [] -> if Foldable.null components && not (Foldable.null symbols) then Mana.unlimitedRepeats else 1
+              []
+                | not (Foldable.null components) -> 1
+                | Foldable.any (Foldable.null . ManaCost.unwrap) charged -> Mana.freeRepeats
+                | otherwise -> Mana.unlimitedRepeats
               limits -> Foldable.minimum limits
 
 -- The ceiling ONE component imposes that `repeatsOf`'s four totals do not

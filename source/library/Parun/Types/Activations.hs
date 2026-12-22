@@ -4,6 +4,7 @@ module Parun.Types.Activations where
 
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Claim as Claim
+import qualified Parun.Types.ManaCost as ManaCost
 
 -- | What a payment could get out of ONE mana ability: how many times over it
 -- could activate it right now, and what each of those activations spends.
@@ -30,6 +31,9 @@ data Activations = MkActivations
     life :: Natural.Natural,
     -- | CR 107.14: the energy one activation pays.
     energy :: Natural.Natural,
+    -- | CR 601.2f / 602.2b: every total one activation's mana part could come
+    -- to, the payer choosing among them (CR 118.7e).
+    charges :: [ManaCost.ManaCost],
     -- | CR 107.3a: the counters this activation, at the X it announces, takes
     -- off its source; 0 for a cost fixing its own number, which `times` counts.
     counters :: Natural.Natural,

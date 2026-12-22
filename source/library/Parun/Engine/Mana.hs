@@ -251,7 +251,7 @@ data Measure
 -- the difference: Parun.Engine.Cost.manaActivationsGiven then skips its CR 118.3
 -- read of the route's OWN mana part and answers about everything else -- the
 -- components, CR 302.6's settle, CR 701.35a's detain, CR 602.5's rider. The
--- demand itself is read off the route's printed cost, one level up.
+-- demand itself is Activations.charges, the route's CR 601.2f totals.
 --
 -- Skipping that read is also what makes the recursion terminate, and statically.
 -- The CR 118.3 read asks canPayCommitting whether its own route's mana part is
@@ -263,8 +263,9 @@ data Measure
 -- Nothing is CR 118.6's unpayable cost and gets 0, which is the answer the offer
 -- capacity would have given anyway.
 --
--- The cost it hands down is the PRINTED one, whose mana part limits no count
--- here: payableResolutionsGiven charges it once per activation taken.
+-- The cost it hands down is the PRINTED one, which the capacity totals into
+-- Activations.charges; that limits no count here, payableResolutionsGiven
+-- charging it once per activation taken.
 --
 -- APPLIED BY THE WALK, not by its callers: manaSuppliesGiven wraps whatever
 -- capacity it is handed, and canPayCommitting and payableResolutions wrap theirs
@@ -280,7 +281,7 @@ supplyCapacity capacity _measure pcs pid oid cost restrictions ability gs = case
 -- No activation at all: the answer a Capacity gives for a route this player
 -- cannot take.
 noActivations :: Activations.Activations
-noActivations = Activations.MkActivations {Activations.times = 0, Activations.claims = [], Activations.life = 0, Activations.energy = 0, Activations.counters = 0, Activations.carried = 0}
+noActivations = Activations.MkActivations {Activations.times = 0, Activations.claims = [], Activations.life = 0, Activations.energy = 0, Activations.charges = [], Activations.counters = 0, Activations.carried = 0}
 
 -- CR 105.4: a player asked to choose a color must choose one of the five;
 -- multicolored and colorless are not colors. So an any-colour producer offers
@@ -698,11 +699,11 @@ plainYield mana = MkYield {yieldMana = mana, yieldDoubling = Map.empty, yieldX =
 -- (Parun.Engine.Cost.tapForMana), and one answered 2 is two activations' worth of
 -- mana (#1128).
 --
--- The mana part is the route's PRINTED one, carried out whole rather than
--- measured here, because the board is what has to serve it: the {B} Transmogrant
--- Altar eats is a demand alongside the cost being paid, and only
--- payableResolutionsGiven sees both at once. Empty for every other route in the
--- pool, which is what makes it free supply.
+-- What an activation pays in mana is its Activations.charges, carried out whole
+-- rather than measured here, because the board is what has to serve it: the {B}
+-- Transmogrant Altar eats is a demand alongside the cost being paid, and only
+-- payableResolutionsGiven sees both at once. The mana part beside them is the
+-- route's PRINTED one, which tells an announced {X} (`announcing`).
 --
 -- The count rides on the YIELD rather than the route because that is what the
 -- supply model consumes (sourceOptions). Two routes with the same yield collapse
@@ -723,9 +724,9 @@ plainYield mana = MkYield {yieldMana = mana, yieldDoubling = Map.empty, yieldX =
 -- on answering the ungated question.
 --
 -- The FOURTH element is what this yield's own activation spends, and the
--- first what its ROUTE's does; they differ only for a yield priced per
--- sacrifice candidate (`perCandidate` below), whose own claim names just the
--- candidates that give it. sourceOptions groups by the route, so such yields
+-- first what its ROUTE's does; they differ for a yield priced per sacrifice
+-- candidate (`perCandidate` below), whose own claim names just the candidates
+-- that give it, and for one priced at an X, which it is charged. sourceOptions groups by the route, so such yields
 -- are one choice of at most one of them per activation.
 --
 -- `borrowed` is PlayerEffect.tapForManaGrants' answer for this permanent,
@@ -747,7 +748,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
       -- nothing.
       supply = supplyCapacity capacity
       measured option =
-        ( supply ForOffer pcs pid oid (ManaOption.cost option) (ManaOption.restrictions option) (ManaOption.ability option) gs,
+        ( measuredCost (ManaOption.cost option) option,
           payerShare option,
           -- CR 118.6's Nothing never survives the filter below, supplyCapacity
           -- answering 0 for it, so the empty stand-in is unreachable rather than
@@ -873,7 +874,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                           yield <-
                             ListUtils.nubOrd
                               (fmap (\(_, priced) -> plainYield (shareOf priced)) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (Just pid) (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs)))
-                          pure (activations, yield {yieldX = Just x}, manaCost, activations)
+                          pure (activations, yield {yieldX = Just x}, manaCost, activations {Activations.charges = Activations.charges (measuredCost (ManaOption.cost option) {Cost.mana = fmap (substituteX x) (Cost.mana (ManaOption.cost option))} option)})
                       )
                   | Just yields <- revealed option -> fmap (\yield -> (activations, plainYield yield, manaCost, activations)) yields
                   | otherwise -> [(activations, share, manaCost, activations)]
@@ -911,8 +912,8 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
       -- cost announces -- Wizard's Rockets' "{X}, {T}, Sacrifice this artifact:
       -- Add X mana in any combination of colors" -- is one supply per X up to
       -- `xCeiling`, each priced with that X bound. Offered, X reads 0. Each
-      -- keeps the PRINTED mana cost and says its X instead, so sourceOptions
-      -- groups them as one route's alternatives and charges each its own {X}.
+      -- keeps the route's activation at X = 0, so sourceOptions groups them as
+      -- one route's alternatives, and charges its own at its X.
       -- X = 0 is kept, so the route stays a supply where the ceiling is 0. The
       -- proof is data/scenarios/mana's
       -- cr-601-2b-wizard-s-rockets-colour-fixing-offers-the-cast, and its
@@ -963,7 +964,8 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
         [CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly (CostAmount.Announced _)) (WhichCounters.OfKind kind) Filter.Type.IsSource _ Nothing)] ->
           Map.findWithDefault 0 kind (foldMap Object.counters (Game.lookupObject oid gs))
         _ -> 0
-      measuredAt x option = supply ForOffer pcs pid oid (CostAmount.Engine.substituteAnnounced Binding.variableX x (ManaOption.cost option)) (ManaOption.restrictions option) (ManaOption.ability option) gs
+      measuredAt x option = measuredCost (CostAmount.Engine.substituteAnnounced Binding.variableX x (ManaOption.cost option)) option
+      measuredCost cost option = supply ForOffer pcs pid oid cost (ManaOption.restrictions option) (ManaOption.ability option) gs
       -- CR 601.2h / 118.1 on the supply side: a yield reading how many counters
       -- its cost removed -- Mana Battery's "an additional {R} for each charge
       -- counter removed this way" -- is one supply per number the cost could
@@ -1032,7 +1034,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
       yieldOf (_, yield, _, _) = yield
       -- Ordered so `maximumBy` prefers the larger count, and a mana-free route
       -- over a mana-eating one at equal counts.
-      rankOf (activations, _, manaCost, _) = (Activations.times activations, Foldable.null (ManaCost.unwrap manaCost))
+      rankOf (activations, _, _, _) = (Activations.times activations, not (eatsMana activations))
    in fmap
         (\yield -> Foldable.maximumBy (Ord.comparing rankOf) (filter ((==) yield . yieldOf) available))
         (ListUtils.nubOrd (fmap yieldOf available))
@@ -3553,9 +3555,9 @@ plainSupplies clauses oid routes =
       units = Foldable.concat yields
       typesIn = Set.fromList . fmap ManaUnit.manaType
       ownClaim claim = Claim.Type.pool claim == Set.singleton oid && Maybe.isNothing (Claim.Type.selection claim)
-      plainRoute (activations, yield, manaCost, own) =
+      plainRoute (activations, yield, _, own) =
         own == activations
-          && Foldable.null (ManaCost.unwrap manaCost)
+          && not (eatsMana activations)
           && Map.null (yieldDoubling yield)
           && Maybe.isNothing (yieldX yield)
    in case ListUtils.nubOrd (fmap (\(activations, _, _, _) -> activations) routes) of
@@ -3650,16 +3652,22 @@ ceilingSupply :: [SpendManaAsThough.SpendManaAsThough] -> ManaUnit.ManaUnit -> S
 ceilingSupply clauses unit = rewriteSupply clauses (supplyOf (const Set.empty) unit)
 
 -- The board's Ceiling, from every group of every source and CR 116.2c's life
--- for mana. `atOne` is each source announcing an X measured at X = 1
--- (manaSuppliesGiven 1). Nothing where a route there that can be activated
--- adds more than the one mana its {X} eats, the yield of X mana ceilingAdmits
--- assumes.
+-- for mana. `atTwo` is each source announcing an X measured up to X = 2
+-- (manaSuppliesGiven 2). Nothing where a route there that can be activated
+-- adds more mana than its {X} eats, against the yield of X mana ceilingAdmits
+-- assumes: more than one at X = 1, or charged less than two at X = 2 (Wizard's
+-- Rockets under Power Artifact).
+--
+-- Unprinted: a reduction whose own floor is past one mana, which X = 2 would
+-- miss.
 ceilingOf :: [SpendManaAsThough.SpendManaAsThough] -> [(ObjectId.ObjectId, Natural.Type.Natural, ManaType.ManaType)] -> [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]] -> [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]] -> Maybe Ceiling
-ceilingOf clauses lifeForMana supplies atOne = do
+ceilingOf clauses lifeForMana supplies atTwo = do
   let announces (_, _, _, announcing, _) = announcing
       profiles = fmap (ceilingProfile clauses) (Foldable.concatMap (filter (not . announces . fst) . groupsOf) supplies)
-      converting = fmap (\(_, yield, _, _) -> unitsOf (yieldMana yield)) (Foldable.concatMap (filter (\(activations, yield, _, _) -> (yieldX yield == Just 1) && (Activations.times activations > 0))) atOne)
+      converting = fmap (\(_, yield, _, _) -> unitsOf (yieldMana yield)) (Foldable.concatMap (filter (\(activations, yield, _, _) -> (yieldX yield == Just 1) && (Activations.times activations > 0))) atTwo)
+      discounted (activations, yield, _, own) = yieldX yield == Just 2 && Activations.times activations > 0 && Foldable.any ((< 2) . demandSize) (eatenWays (Activations.charges own))
   Monad.guard (Foldable.all ((<= 1) . Foldable.length) converting)
+  Monad.guard (not (Foldable.any (Foldable.any discounted) atTwo))
   pure
     MkCeiling
       { ceilingGroups = Map.fromListWith (+) (fmap (\(yields, times, _) -> (yields, times)) profiles),
@@ -3947,7 +3955,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
          in case ListUtils.nubOrd (filter (not . Foldable.null) (unions <> fmap spread (Map.toList spreads) <> apart)) of
               [] -> [[]]
               some -> some
-      optionsFor group@((activations, manaCost, doubling, announcing, _), xEntries) =
+      optionsFor group@((activations, _, doubling, announcing, _), xEntries) =
         let twin = Just (shapeOf group)
             rivals =
               Foldable.concatMap snd (filter (\(shape, _) -> shape /= twin) board)
@@ -3964,26 +3972,26 @@ sourceOptions clauses admitting contends board demanded needs supplies =
             -- One activation of the Priest is then none or exactly one of its
             -- yields, rather than one group per yield multiplying the boards.
             -- Parun.ManaSpec's Priest of Yawgmoth group is the proof.
-            exclusive = not sharing && Foldable.any ((/= activations) . snd) entries
+            exclusive = not sharing && not announcing && Foldable.any ((/= activations) . snd) entries
             -- Activations each at an X of its own, out of the counters the
             -- source carries (Activations.counters).
             sharing = Foldable.any ((> 0) . Activations.counters . snd) entries
-            -- Each alternative carries the mana cost ITS activation eats: the
-            -- group's, or for an announced X the printed cost at that X.
-            eatenAt = maybe manaCost (\z -> substituteX z manaCost)
-            byX = Map.toList (Map.fromListWith (flip (<>)) (fmap (\(units, _, x) -> (x, [units])) xEntries))
+            -- Each alternative carries the totals ITS activation could be
+            -- charged: the group's, or for an announced X the ones at that X.
+            charged = Activations.charges activations
+            byX = Map.toList (Map.fromListWith (flip (<>)) (fmap (\(units, own, x) -> ((x, Activations.charges own), [units])) xEntries))
             alternatives =
               if exclusive
-                then fmap (\((supplied, own), n) -> ((supplied, own, manaCost), n)) (exclusiveAlternatives entries)
+                then fmap (\((supplied, own), n) -> ((supplied, own, charged), n)) (exclusiveAlternatives entries)
                 else case ( do
-                              (x, yields) <- byX
+                              ((_, eaten), yields) <- byX
                               alternative <- alternativesOf yields
                               Monad.guard (not (Foldable.null alternative))
-                              pure ((alternative, claims, eatenAt x), times)
+                              pure ((alternative, claims, eaten), times)
                           ) of
-                  [] -> [(([], claims, eatenAt (if announcing then Just 0 else Nothing)), times)]
+                  [] -> [(([], claims, charged), times)]
                   some -> some
-            eats = not (Foldable.null (ManaCost.unwrap manaCost))
+            eats = Foldable.any (eatsMana . snd) entries
             -- A mana-EATING option is always worth taking fewer times, for the same
             -- reason a claiming or a life-paying one is: what it does not activate
             -- is mana the rest of the board no longer owes. The free-and-uncontended
@@ -4011,7 +4019,6 @@ sourceOptions clauses admitting contends board demanded needs supplies =
             -- is a mana ability's activation, which no printed CR 118.14 clause reaches.
             -- Each activation takes a resolution of its own: one Blood Celebrant
             -- {B} is a Swamp's and the next is K'rrik's life.
-            resolvedAt eaten = if Foldable.null (ManaCost.unwrap eaten) then [([], 0, 0)] else resolutions ManaSpending.AsProduced eaten
             single (supplied, own, _) (demands, generic, owed) =
               MkSourceOption
                 { optionSupplies = supplied,
@@ -4025,13 +4032,13 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                 }
             resolved k taken =
               if announcing
-                then traverse (\(_, _, eaten) -> resolvedAt eaten) taken
-                else boundedMultisets k (fmap (\way -> (way, k)) (ListUtils.nubOrd (resolvedAt manaCost)))
+                then traverse (\(_, _, eaten) -> eatenWays eaten) taken
+                else boundedMultisets k (fmap (\way -> (way, k)) (eatenWays charged))
          in case (exclusive && not eats && life == 0 && energy == 0, coverOptions (not (Foldable.null claims) && contended) rivals ceiling_ entries) of
               _ | sharing -> do
                 supplied <- drawing times entries
-                ways <- traverse (const (resolvedAt manaCost)) supplied
-                pure (together (zipWith (\units -> single (units, claims, manaCost)) supplied ways))
+                ways <- traverse (const (eatenWays charged)) supplied
+                pure (together (zipWith (\units -> single (units, claims, charged)) supplied ways))
               (True, Just covered) -> covered
               _ -> do
                 k <- counts
@@ -4349,13 +4356,20 @@ sourceOptions clauses admitting contends board demanded needs supplies =
 unlimitedRepeats :: Natural.Type.Natural
 unlimitedRepeats = 2 ^ (32 :: Natural.Type.Natural)
 
+-- The count of an ability whose whole cost comes to nothing. Finite, since the
+-- mana it makes is not: the search for the greatest payable X ends on a cost no
+-- supply reaches (Cost.greatestPayableX). More activations than this in one
+-- payment are not implemented (#14383).
+freeRepeats :: Natural.Type.Natural
+freeRepeats = 64
+
 -- Whether a route is a CONVERSION: limited by nothing but the one mana it eats,
 -- and adding one (Skyshroud Elf's "{1}: Add {R} or {W}"). Activated any number
 -- of times at any point of the payment its source is there for (CR 605.3a), it
 -- only widens what a mana could be, so payableResolutionsGiven gives it no
 -- option on a board but for one activation open as its source leaves (`lateOf`).
 converts :: (Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations) -> Bool
-converts (activations, yield, manaCost, own) =
+converts (activations, yield, _, own) =
   Activations.times activations == unlimitedRepeats
     && Foldable.null (Activations.claims activations)
     && Activations.life activations == 0
@@ -4364,7 +4378,16 @@ converts (activations, yield, manaCost, own) =
     && Map.null (yieldDoubling yield)
     && Maybe.isNothing (yieldX yield)
     && Natural.length (unitsOf (yieldMana yield)) == 1
-    && Foldable.all (\way@(_, _, life) -> life == 0 && demandSize way == 1) (resolutions ManaSpending.AsProduced manaCost)
+    && Foldable.all (\way@(_, _, life) -> life == 0 && demandSize way == 1) (eatenWays (Activations.charges activations))
+
+-- Could an activation be charged mana?
+eatsMana :: Activations.Activations -> Bool
+eatsMana = Foldable.any (not . Foldable.null . ManaCost.unwrap) . Activations.charges
+
+-- Every way to pay for one activation: each resolution of each total it could
+-- be charged (Activations.charges), the payer picking.
+eatenWays :: [ManaCost.ManaCost] -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
+eatenWays = ListUtils.nubOrd . Foldable.concatMap (resolutions ManaSpending.AsProduced)
 
 -- The mana one resolution of a cost asks for.
 demandSize :: ([Demand], Natural.Type.Natural, Natural.Type.Natural) -> Natural.Type.Natural
@@ -4393,13 +4416,13 @@ demandSize (demands, generic, _) = Natural.length demands + generic
 -- one adding a single mana feeds a demand that {1} is not.
 repeatsWithin :: Maybe Natural.Type.Natural -> Natural.Type.Natural -> [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]] -> [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]]
 repeatsWithin pool wanted per =
-  let repeatable (activations, manaCost) = Activations.times activations > 1 && not (Foldable.null (ManaCost.unwrap manaCost))
+  let repeatable activations = Activations.times activations > 1 && eatsMana activations
       groups = Foldable.concatMap groupsOf per
-      sizesOf x manaCost = fmap demandSize (resolutions ManaSpending.AsProduced (substituteX x manaCost))
+      sizesOf = fmap demandSize . eatenWays . Activations.charges
       most :: [Natural.Type.Natural] -> Natural.Type.Natural
       most = Foldable.foldl' max 0
-      eats ((_, manaCost, _, _, _), entries) = most (Foldable.concatMap (\(_, _, x) -> sizesOf (Maybe.fromMaybe 0 x) manaCost) entries)
-      (repeating, once) = List.partition (\((activations, manaCost, _, _, _), _) -> repeatable (activations, manaCost)) groups
+      eats (_, entries) = most (Foldable.concatMap (\(_, own, _) -> sizesOf own) entries)
+      (repeating, once) = List.partition (\((activations, _, _, _, _), _) -> repeatable activations) groups
       demanded = wanted + Foldable.sum (fmap eats once)
       -- Two groups of one shape are one ability to the exchange above. A FENCE:
       -- no printed repeatable route eating two mana is worth feeding from
@@ -4412,11 +4435,11 @@ repeatsWithin pool wanted per =
       made = do
         floating <- pool
         Monad.guard (Foldable.all (\((_, _, doubling, _, _), _) -> Map.null doubling) groups)
-        Monad.guard (Foldable.all (\((_, manaCost, _, _, _), _) -> Foldable.all (> 0) (sizesOf 0 manaCost)) repeating)
+        Monad.guard (Foldable.all (\((activations, _, _, _, _), _) -> Foldable.all (> 0) (sizesOf activations)) repeating)
         pure (floating + Foldable.sum (fmap adds (once <> filter ((> 1) . yields) repeating)))
       hold route@(activations, yield, manaCost, own)
-        | repeatable (activations, manaCost) =
-            let sizes = sizesOf 0 manaCost
+        | repeatable activations =
+            let sizes = sizesOf activations
                 useful = demanded * div branching (max 1 (most sizes))
                 limit = maybe useful (\total -> min useful (div total (max 1 (Foldable.minimum sizes)))) made
                 holding each = each {Activations.times = min limit (Activations.times each)}
@@ -4428,7 +4451,7 @@ repeatsWithin pool wanted per =
 -- costs, which is what lets k activations of the group take k alternatives
 -- independently, and by what it doubles, which no alternative within a group
 -- can differ in. A route announcing an X (manaSuppliesGiven's `announcing`) is
--- grouped apart, its printed cost charged at each alternative's own X.
+-- grouped apart, each alternative charged at its own X.
 groupsOf :: [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> [(GroupKey, [([ManaUnit.ManaUnit], Activations.Activations, Maybe Natural.Type.Natural)])]
 groupsOf supplies =
   Map.toList
@@ -4645,7 +4668,8 @@ data Sources = MkSources
 suppliesWithLife :: Set.Set Color.Color -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
 suppliesWithLife colors pid oid gs supplies =
   let allowed = PlayerEffect.lifeForSymbolsOf colors (PaymentSubject.Activating oid AbilityKind.ManaAbility Nothing Nothing ManaNarrowing.none) pid gs
-   in if Set.null colors then supplies else fmap (\(activations, yield, cost, own) -> (activations, yield, payableWithLife allowed cost, own)) supplies
+      withLife activations = activations {Activations.charges = fmap (payableWithLife allowed) (Activations.charges activations)}
+   in if Set.null colors then supplies else fmap (\(activations, yield, cost, own) -> (withLife activations, yield, cost, withLife own)) supplies
 
 -- The supply sweep of `pid`'s board under `capacity`, and what Sources measures
 -- of it. `grants`, `pcs` and `off` MUST be `gs`'s own, as for manaSourcesGiven.
@@ -4687,7 +4711,7 @@ supplySourcesGiven capacity grants pcs off pid gs =
               clauses
               lifeForMana
               supplies
-              (fmap (suppliesAt 1 . fst) (filter (\(_, routes) -> Foldable.any (\(_, yield, _, _) -> Maybe.isJust (yieldX yield)) routes) (zip ids supplies))),
+              (fmap (suppliesAt 2 . fst) (filter (\(_, routes) -> Foldable.any (\(_, yield, _, _) -> Maybe.isJust (yieldX yield)) routes) (zip ids supplies))),
           sourceLifeForMana = lifeForMana,
           sourceLifeForSymbols = colors,
           sourceLifePayable = Event.lifePayable pid gs
@@ -4920,14 +4944,14 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- can be. With the types its typed demands name, this is what bounds an
       -- exclusive group (sourceOptions).
       costResolutions = resolutions spending cost
-      -- A route announcing an X eats its printed cost at the largest X it is
-      -- priced at.
+      -- A route announcing an X eats what it is charged at any X it is priced
+      -- at.
       eatingOf per =
         do
           supplies <- per
-          ((activations, manaCost), x) <- Map.toList (Map.fromListWith max (fmap (\(activations, yield, manaCost, _) -> ((activations, manaCost), Maybe.fromMaybe 0 (yieldX yield))) supplies))
-          Monad.guard (not (Foldable.null (ManaCost.unwrap manaCost)))
-          pure (Activations.times activations, resolutions ManaSpending.AsProduced (substituteX x manaCost))
+          ((activations, _), eaten) <- Map.toList (Map.fromListWith Set.union (fmap (\(activations, _, manaCost, own) -> ((activations, manaCost), Set.fromList (Activations.charges own))) supplies))
+          Monad.guard (Foldable.any (not . Foldable.null . ManaCost.unwrap) eaten)
+          pure (Activations.times activations, eatenWays (Set.toList eaten))
       eatingResolutions = eatingOf suppliesPer
       -- Any mana demanded could be a conversion's, and so its cost demanded too.
       convertingResolutions = fmap (\(_, ways) -> (demandBound, ways)) (eatingOf convertingPer)
@@ -4973,8 +4997,8 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
               Set.unions
                 ( do
                     (oid, supplies) <- zip sources (sourceSupplies swept)
-                    (activations, yield, manaCost, _) <- supplies
-                    Monad.guard (Activations.times activations > 1 && not (Foldable.null (ManaCost.unwrap manaCost)))
+                    (activations, yield, _, _) <- supplies
+                    Monad.guard (Activations.times activations > 1 && eatsMana activations)
                     pure (ownersOf (oid, yieldLender yield))
                 )
             taking = Foldable.concatMap (\(_, _, _, own) -> filter removes (Activations.claims own)) (Foldable.concat suppliesPer)
@@ -5077,7 +5101,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
         Set.fromList
           ( do
               (oid, printed, supplies) <- List.zip3 sources walkedPer suppliesPer
-              let eating = filter (\(_, (_, _, manaCost, _)) -> not (Foldable.null (ManaCost.unwrap manaCost))) (zip printed supplies)
+              let eating = filter (\(_, (activations, _, _, _)) -> eatsMana activations) (zip printed supplies)
               Monad.guard (not (Foldable.null eating))
               -- Counters limit a source whatever its count was cut to.
               Monad.guard (Foldable.all (\(_, (_, _, _, own)) -> Activations.counters own == 0) eating)
