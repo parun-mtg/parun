@@ -94,7 +94,9 @@
                             "value": 2
                           },
                           "other": "second",
-                          "reading": "Both",
+                          "reading": {
+                            "type": "Both"
+                          },
                           "roller": {
                             "type": "InSlot",
                             "value": "thatPlayer"

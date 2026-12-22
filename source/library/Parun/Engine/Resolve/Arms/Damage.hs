@@ -28,6 +28,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Coin as Coin
 import qualified Parun.Engine.Combat as Combat
+import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Decide as Decide
@@ -66,6 +67,8 @@ import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
+import qualified Parun.Types.AttackChoice as AttackChoice
+import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
@@ -115,6 +118,7 @@ import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.HandActionPerformer as HandActionPerformer
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.JoinAttack as JoinAttack
+import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Mana as Mana.Type
@@ -802,7 +806,7 @@ moveMana settle resolving source controller legal (MoveMana.MkMoveMana fromRef t
   Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot lost)
 
 search :: Settle.Settle -> (Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Search.Search -> Game.Type.Game ()
-search settle performManaAbility runSubgame resolving source controller legal (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr printedPortion selection total) =
+search settle performManaAbility runSubgame resolving source controller legal (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr printedPortion selection total sharing) =
   -- CR 701.23a: match each candidate through its own CR 613 projection --
   -- rule 613.1 names no zone, so a card in any of the searched zones is folded
   -- exactly as a permanent is, and CR 208.2a's characteristic-defining power
@@ -1167,12 +1171,14 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                        in Event.mostDifferingOf required (fmap valuesOf (filter joins outsideCandidates))
                     -- CR 701.23a: a find is cards matching the description, so
                     -- an answer the filters below would cut down -- more than
-                    -- the count, two sharing a Search.differentIn value, one
-                    -- no description admits -- is asked again, not trimmed.
+                    -- the count, two sharing a Search.differentIn value, two
+                    -- sharing no Search.sharing value, one no description
+                    -- admits -- is asked again, not trimmed.
                     -- Under Search.exactly a zone answer the cards out there
                     -- can complete is whole.
                     admissible given =
                       keptTogether (fmap Left given) == fmap Left given
+                        && Common.sharingKept sharing gs given == given
                         && ( if exactly
                                then List.genericLength given <= required && List.genericLength given + outsideJoining given >= required
                                else List.genericLength given <= capHere
@@ -1255,12 +1261,13 @@ search settle performManaAbility runSubgame resolving source controller legal (S
                 let -- Search.differentIn: "with different names" (CR
                     -- 201.2b), "with different powers", "don't share a mana
                     -- value". Filtered, not trusted: a card sharing a value
-                    -- with one kept ahead of it is dropped. The completion
+                    -- with one kept ahead of it is dropped, as is one sharing no
+                    -- Search.sharing value with them. The completion
                     -- below is not held to it, which no card reaches: every
                     -- card in data/cards/ printing one says "up to" or
-                    -- "exactly". Nor to Search.total, which Parun.Codec.Search
-                    -- refuses without Search.upTo.
-                    picked = List.genericTake capHere . described searcher gs . Common.differing differentIn gs . ListUtils.nubOrd $ filter (\oid -> Foldable.elem oid matches) answer
+                    -- "exactly". Nor to Search.total or Search.sharing, which
+                    -- Parun.Codec.Search refuses without Search.upTo.
+                    picked = List.genericTake capHere . described searcher gs . Common.sharingKept sharing gs . Common.differing differentIn gs . ListUtils.nubOrd $ filter (\oid -> Foldable.elem oid matches) answer
                     forced = Foldable.concatMap snd (filter (not . mayDecline . fst) byZone)
                     filler = filter (\oid -> Foldable.notElem oid picked) forced
                     -- CR 701.23j: the searcher "MAY choose" a card out there,
@@ -1714,7 +1721,7 @@ chooseCastSpell resolving source controller legal (ChooseCastSpell.MkChooseCastS
 -- Zenos yae Galvus scenarios prove it.
 choosePermanents :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChoosePermanents.ChoosePermanents -> Game.Type.Game ()
 choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePermanents choice slot pileChooser rest linked act) = do
-  let offered = maybe Common.Present (\x -> Common.Possible (Common.mayBeActedOn x resolving source controller)) act
+  let offered = maybe Common.Present (\x -> Common.Possible State.get (Common.mayBeActedOn x resolving source controller)) act
   candidates <- State.gets (\gs -> Slots.chosenCandidates legal resolving controller source gs choice)
   picked <- case pileChooser of
     Nothing -> do
@@ -1910,6 +1917,13 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
               Foldable.for_ (RollDie.other rollDie) $ \other -> State.modify' (Common.bindAmountSlot resolving source other second)
               pure (Just first)
             _ -> pure Nothing
+          -- CR 706.4's text counting the results of a class, each read after
+          -- its modifiers (CR 706.2). Of no dice, none, as the total above.
+          (Nothing, DiceReading.Matching first second) -> do
+            let counted kind = List.genericLength (filter (Condition.isNumber kind . toInteger) results)
+            Foldable.for_ ((,) <$> RollDie.other rollDie <*> second) $ \(other, kind) ->
+              State.modify' (Common.bindAmountSlot resolving source other (counted kind))
+            pure (Just (counted first))
           (Nothing, DiceReading.ChooseOne) -> Traversable.for (NonEmpty.nonEmpty results) $ \offered -> do
             gs <- State.get
             -- CR 706.4: WHICH result the instruction uses, where it threw more
@@ -2437,10 +2451,11 @@ sacrifice settle resolving source controller legal chosen (SacrificeEffect.MkSac
   -- sacrificing Rest in Peace beside another coloured permanent exiles both.
   -- Parun.EventSpec's All Is Dust case is the proof.
   -- CR 608.2d: a pick is offered only what this resolution can cause to be
-  -- sacrificed.
-  victims <- Common.askingObjects (Common.Possible (Common.sacrificeable sacrificer resolving source controller)) Nothing resolving source controller legal chosen ref
+  -- sacrificed, judged where the funnel judges it (Common.actionBoard).
+  board <- Common.actionBoard resolving source
+  victims <- Common.askingObjects (Common.Possible (pure board) (Common.sacrificeable sacrificer resolving source controller)) Nothing resolving source controller legal chosen ref
   gs <- State.get
-  Event.sacrificeAll settle (Maybe.mapMaybe (Common.sacrificerFor sacrificer controller gs) victims)
+  Event.sacrificeAll settle (Maybe.mapMaybe (Common.sacrificerFor sacrificer controller board) victims)
   -- "That many" is what the funnel SACRIFICED, never what the sweep named
   -- (Common.sacrificedBetween). Bound even at zero, the Destroy arm's `slot` and
   -- for its reason.
@@ -2575,15 +2590,20 @@ blockAttacker resolving source controller legal ref = do
   gs <- State.get
   Foldable.traverse_ (Combat.blockAttacker controller) (Slots.objectRefObjects legal resolving controller source gs ref)
 
--- CR 508.4's "an effect states that a creature is attacking", through
--- Combat.joinAttack, which owns the choice and its candidates. The resolving
--- controller chooses (Tahngarth, First Mate's "choose"); `alongside` names one
--- player or nothing happens.
+-- CR 508.4's "an effect states that a creature is attacking". Alongside goes
+-- through Combat.joinAttack, which owns the choice and its candidates, the
+-- resolving controller choosing (Tahngarth, First Mate's "choose"). ThatPlayer
+-- is the effect specifying, so nobody chooses, and that player's planeswalkers
+-- are no candidates; data/scenarios/midnight-crusader-shuttle proves it. Either
+-- names one player or nothing happens.
 joinAttack :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> JoinAttack.JoinAttack -> Game.Type.Game ()
-joinAttack resolving source controller legal (JoinAttack.MkJoinAttack ref alongside) = do
+joinAttack resolving source controller legal (JoinAttack.MkJoinAttack ref attacked) = do
   gs <- State.get
-  case Slots.playerRefPlayers legal resolving source controller gs alongside of
-    [attacking] -> Foldable.traverse_ (Combat.joinAttack controller attacking) (Slots.objectRefObjects legal resolving controller source gs ref)
+  let (player, join) = case attacked of
+        JoinedAttack.Alongside attacking -> (attacking, Combat.joinAttack controller)
+        JoinedAttack.ThatPlayer defending -> (defending, Combat.putOntoBattlefieldAttacking . AttackChoice.Specified . AttackTarget.OfPlayer)
+  case Slots.playerRefPlayers legal resolving source controller gs player of
+    [pid] -> Foldable.traverse_ (join pid) (Slots.objectRefObjects legal resolving controller source gs ref)
     _ -> pure ()
 
 -- CR 508.7 for each named creature, through Combat.reselectAttack, which owns

@@ -1,0 +1,79 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest",
+            "ready": true
+          },
+          {
+            "card": "Transmogrant Altar",
+            "label": "altar",
+            "ready": true
+          },
+          {
+            "card": "Bog Initiate",
+            "label": "initiate"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Hypnotic Specter",
+            "label": "specter"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3c Bog Initiate filters one mana of the Transmogrant Altar that sacrifices it, not two",
+  "note": "The Forest's {G} is the {B} the Altar eats. The Initiate is gone once {C}{C}{C} arrives, and only one activation of its ability can have been open, so Hypnotic Specter's {B}{B} is out of reach. The control adds a creature to sacrifice.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $forest",
+            "ActivateManaAbility $altar",
+            "ActivateManaAbility $initiate"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

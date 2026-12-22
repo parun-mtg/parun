@@ -28,6 +28,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LifeTrigger as LifeTrigger
+import qualified Parun.Types.MillTrigger as MillTrigger
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PermanentBecomesDesignated as PermanentBecomesDesignated
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
@@ -101,6 +102,9 @@ data TriggerCondition
   | -- | CR 701.9a / 702.29c / 702.35a: a card was discarded (Bartered Cow,
     -- Megrim, Prickly Marmoset, madness's linked half).
     Discards DiscardTrigger.DiscardTrigger
+  | -- | CR 701.17a: a player milled cards the Filter admits (Glowing One, The
+    -- Wise Mothman), not every library-to-graveyard move, which PutIntoZone reads.
+    Mills MillTrigger.MillTrigger
   | -- | CR 121.1: "whenever [a player] draws their Nth card each turn" (Erudite
     -- Wizard), by equality on the ordinal the event carries; without an ordinal,
     -- "whenever [a player] draws a card" (Teferi, Hero of Dominaria's emblem).

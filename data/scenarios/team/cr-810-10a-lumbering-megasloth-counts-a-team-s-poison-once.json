@@ -1,0 +1,116 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "hand": [
+          {
+            "card": "Lumbering Megasloth",
+            "label": "sloth"
+          }
+        ],
+        "manaPool": "GGRRRR",
+        "name": "alice",
+        "team": 1
+      },
+      {
+        "name": "bob",
+        "team": 1
+      },
+      {
+        "counters": [
+          {
+            "key": "Poison",
+            "value": 3
+          },
+          {
+            "key": "Energy",
+            "value": 2
+          }
+        ],
+        "name": "carol",
+        "team": 2
+      },
+      {
+        "counters": [
+          {
+            "key": "Poison",
+            "value": 3
+          },
+          {
+            "key": "Energy",
+            "value": 1
+          }
+        ],
+        "name": "dave",
+        "team": 2
+      }
+    ],
+    "sharedTeamTurns": true,
+    "step": "PrecombatMain",
+    "twoHeadedGiant": true
+  },
+  "description": "CR 810.10a Lumbering Megasloth counts a team's shared poison once and each member's energy",
+  "note": "A Two-Headed Giant game. Carol and dave's team has three poison counters, which each member holds (CR 810.10), so they are three counters among players and not six; carol's two energy and dave's one are their own (CR 122.1). {10}{G}{G} less six is {4}{G}{G}, alice's whole pool.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$sloth"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Lumbering Megasloth",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

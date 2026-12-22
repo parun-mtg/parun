@@ -65,7 +65,9 @@
                         "type": "InSlot",
                         "value": "X"
                       },
-                      "reading": "Total",
+                      "reading": {
+                        "type": "Total"
+                      },
                       "sides": 6,
                       "slot": "total"
                     }

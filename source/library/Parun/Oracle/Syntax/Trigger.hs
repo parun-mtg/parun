@@ -47,6 +47,7 @@ import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTrigger as LifeTrigger
+import qualified Parun.Types.MillTrigger as MillTrigger
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
@@ -214,6 +215,9 @@ recurring =
               (\f -> TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Noun.conjunction (Noun.conjuncts f <> [Filter.IsInZone Zone.Battlefield]))) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 TriggerFrequency.FirstTimeEachTurn Batching.EachOccurrence))
               (\c -> case c of TriggerCondition.DealsDamage t | ActingPermanent.Matching f <- DamageTrigger.actor t -> Just (Noun.conjunction (List.delete (Filter.IsInZone Zone.Battlefield) (Noun.conjuncts f))); _ -> Nothing)
               (Grammar.after (Cost.articled Noun.Permanent) " deals damage to one or more players for the first time each turn"),
+          befalling (Grammar.before "a player mills " (milled (Just PlayerRelation.AnyPlayer))),
+          befalling (Grammar.before "an opponent mills " (milled (Just PlayerRelation.Opponent))),
+          Grammar.after (milled Nothing) " are milled",
           befalling (Grammar.before "a player casts " (castBy PlayerRelation.AnyPlayer)),
           befalling (Grammar.before "an opponent casts " (castBy PlayerRelation.Opponent)),
           own "blocks" (blocking BlockRole.Blocker),
@@ -268,6 +272,19 @@ aboutCreatures =
         Filter.And fs -> Foldable.any creature fs
         _ -> False
    in Foldable.any creature . Noun.conjuncts
+
+-- | The cards of a mill by such a player, or by nobody named: "a nonland card"
+-- (Glowing One), "one or more nonland cards" (The Wise Mothman).
+milled :: Maybe PlayerRelation.PlayerRelation -> Grammar TriggerCondition.TriggerCondition
+milled miller =
+  let cards batching =
+        Grammar.embed
+          (\f -> TriggerCondition.Mills (MillTrigger.MkMillTrigger miller f batching))
+          (\c -> case c of TriggerCondition.Mills (MillTrigger.MkMillTrigger who f how) | who == miller && how == batching -> Just f; _ -> Nothing)
+      several = cards Batching.OneOrMore (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)))
+   in case miller of
+        Nothing -> several
+        Just _ -> Grammar.choice [cards Batching.EachOccurrence (Cost.articled Noun.Card), several]
 
 -- | "A noncreature spell": what a player so related to you casts (CR 601.2i),
 -- who controls it (CR 112.2).

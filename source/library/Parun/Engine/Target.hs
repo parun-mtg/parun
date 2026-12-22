@@ -1320,9 +1320,9 @@ stillLegal kind reader requirements perspective bindings acquisition source reci
 -- CR 608.2b over one slot's targets: each judged alone (stillLegal), then the
 -- survivors together against the slot's `total`, which refuses them all
 -- (Reunion of the House's ruling, "the entire selection of targets is
--- illegal"), and its `together` in the same posture (togetherRefused), a
--- reading no test observes, since none renames a target in its graveyard. The
--- total is over the targets still legal alone
+-- illegal"), and its `together` in the same posture (togetherRefused), as
+-- V.A.T.S.'s ruling (2024-03-08) has it: the scenarios named for V.A.T.S. and
+-- Rivals' Duel prove it. The total is over the targets still legal alone
 -- (docs/decisions/a-capped-target-set-is-re-totalled-over-its-legal-targets.md).
 -- data/scenarios/target's Cytoshape cases prove both. Totalling every recipient
 -- instead reddens only the hexproof one: a departed target's object is gone (CR
@@ -1475,6 +1475,23 @@ poolSplits legalUnder ranges slots sets =
               _ -> legal
          in Map.union chosen (Map.mapWithKey narrow sets)
    in (split, fmap (narrowed . Map.fromList) (traverse (\name -> fmap ((,) name) (answers name)) (Set.toList split)))
+
+-- CR 601.2c: these legal sets once per value a Sharing slot's targets could
+-- have in common, the slot narrowed to that value's holders (or to one target
+-- holding none), so every aiming walked shares it. The scenario
+-- cr-601-2f-under-hinata-v-a-t-s-on-two-swamps-is-offered-with-a-toughness-shared--control
+-- proves it.
+sharingSplits :: GameState.GameState -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)]
+sharingSplits gs slots sets =
+  let groups name legal = case Map.lookup name slots >>= TargetSlot.together of
+        Just (Together.Sharing axis)
+          | Set.size legal > 1 ->
+              let keyed r = case foldMap Set.toList (differingValues axis gs r) of
+                    [] -> [(Left r, Set.singleton r)]
+                    values -> fmap (\v -> (Right v, Set.singleton r)) values
+               in Map.elems (Map.fromListWith Set.union (Foldable.concatMap keyed (Set.toList legal)))
+        _ -> [legal]
+   in Map.traverseWithKey groups sets
 
 -- The siblings a slot's filter excludes (a printed "other", CR 601.2c), where
 -- its top-level Not (IsBound _) conjuncts are its only reads of a sibling;
@@ -1675,7 +1692,9 @@ crowdedPairs among slots =
 --     another candidate: a value no other holds collides with nothing, so the
 --     distinctly named members of a "different names" slot are one class. A
 --     `matched` slot's (matchedSlots) are read not at all, apartAiming
---     choosing them after the walk.
+--     choosing them after the walk;
+--   * a Sharing `together` is read not at all, sharingSplits having narrowed
+--     the slot to members holding one value.
 --
 -- Parun.CostSpec's "Synthetic Wide Verdict", "Behold the Sinister Six!" and
 -- "Scout for Survivors" groups and the scenario
@@ -2280,7 +2299,8 @@ slotCapacities counting x slots sets gs =
         _ -> Natural.length legal
       -- TargetSlot's `together`: the most of the legal set one zone holds, plus
       -- whatever is in none, the most of it no two of which share a value, or
-      -- the most of it one subtype of the family holds (togetherRefused).
+      -- the most of it one value or one subtype of the family is held by
+      -- (togetherRefused); a Sharing slot's lone target shares with nothing.
       togetherCapacity slot legal = case TargetSlot.together slot of
         Nothing -> Natural.length legal
         Just Together.InOneZone ->
@@ -2294,18 +2314,8 @@ slotCapacities counting x slots sets gs =
               loose = Natural.length (Set.filter (Maybe.isNothing . zoneHolding gs) legal)
            in loose + Foldable.foldl' max 0 held
         Just (Together.Differing axis) -> mostApart (Maybe.mapMaybe (differingValues axis gs) (Set.toList legal))
-        Just (Together.OfChosenSubtype family) ->
-          Foldable.foldl'
-            max
-            0
-            ( Map.fromListWith
-                (+)
-                ( do
-                    r <- Set.toList legal
-                    subtype <- Set.toList (subtypesIn family gs r)
-                    pure (subtype, 1 :: Natural.Type.Natural)
-                )
-            )
+        Just (Together.Sharing axis) -> max (min 1 (Natural.length legal)) (mostSharing (Maybe.mapMaybe (differingValues axis gs) (Set.toList legal)))
+        Just (Together.OfChosenSubtype family) -> mostSharing (fmap (subtypesIn family gs) (Set.toList legal))
       scoped name slot =
         let legal = legalOf name
          in case scopeSlot (TargetSlot.pool slot) of
@@ -2948,7 +2958,9 @@ jointlyIllegalGiven kind reader requirements pools perspective unannounced seed 
 -- targets, and at CR 608.2b's (stillLegalAmong), where one zone has nothing
 -- left to re-check: a card leaving its graveyard is illegal on its own (CR
 -- 400.7), and a card's graveyard is its owner's (CR 400.3).
--- data/scenarios/target's Behold the Sinister Six! case proves `Differing`.
+-- data/scenarios/target's Behold the Sinister Six! case proves `Differing`, and
+-- its V.A.T.S. cases `Sharing`, which a lone target satisfies whatever it holds
+-- (V.A.T.S.'s ruling, 2024-03-08).
 --
 -- An OfChosenSubtype slot is judged against the subtype `source` recorded
 -- (announceChosenSubtype), each target on its own, once there is one: CR
@@ -2963,6 +2975,9 @@ togetherRefused acquisition source slot picked gs = case TargetSlot.together slo
     | otherwise -> Set.empty
   Just (Together.Differing axis)
     | maybe False keptApart (traverse (differingValues axis gs) (Set.toList picked)) -> Set.empty
+    | otherwise -> picked
+  Just (Together.Sharing axis)
+    | Set.size picked <= 1 || maybe False (not . Set.null . inCommon) (traverse (differingValues axis gs) (Set.toList picked)) -> Set.empty
     | otherwise -> picked
   Just (Together.OfChosenSubtype family) -> case NonEmpty.head <$> Game.choiceWithLastKnown Chosen.Subtype acquisition source gs of
     Just chosen -> Set.filter (Set.notMember chosen . subtypesIn family gs) picked
@@ -2980,7 +2995,17 @@ subtypesIn family gs recipient = maybe Set.empty (\oid -> Set.filter (Subtype.En
 sharedSubtypes :: SubtypeFamily.SubtypeFamily -> GameState.GameState -> Set.Set Recipient.Recipient -> Set.Set Subtype.Subtype
 sharedSubtypes family gs picked = case fmap (subtypesIn family gs) (Set.toList picked) of
   [] -> Set.fromList (filter (Subtype.Engine.inFamily family) Subtype.Engine.everyInRules)
+  held -> inCommon held
+
+-- The values every one of these sets holds; none for no set.
+inCommon :: (Ord v) => [Set.Set v] -> Set.Set v
+inCommon sets = case sets of
+  [] -> Set.empty
   first : rest -> Foldable.foldl' Set.intersection first rest
+
+-- The most of these value sets one value is in.
+mostSharing :: (Ord v) => [Set.Set v] -> Natural.Type.Natural
+mostSharing sets = Foldable.foldl' max 0 (Map.fromListWith (+) (fmap (\v -> (v, 1)) (Foldable.concatMap Set.toList sets)))
 
 -- CR 601.2c: the caster's choice of the subtype an OfChosenSubtype slot's
 -- targets have in common, among those the announced targets share, recorded
@@ -3007,8 +3032,8 @@ announceChosenSubtype pid oid slots chosen =
 keptApart :: (Ord v) => [Set.Set v] -> Bool
 keptApart sets = Foldable.sum (fmap Set.size sets) == Set.size (Set.unions sets)
 
--- One target's values on a `Differing` axis (Filter.differingOf), off its CR
--- 613 projection, so a split card's two names count (CR 201.2a). Nothing for a
+-- One target's values on a `Differing` or `Sharing` axis (Filter.differingOf),
+-- off its CR 613 projection, so a split card's two names count (CR 201.2a). Nothing for a
 -- target with no name where names are kept apart (CR 201.2b), or a player.
 differingValues :: DifferentIn.DifferentIn -> GameState.GameState -> Recipient.Recipient -> Maybe (Set.Set (DifferentIn.DifferentIn, DifferingValue.DifferingValue))
 differingValues axis gs recipient = Recipient.objectOf recipient >>= objectDiffering (Set.singleton axis) gs
@@ -3379,11 +3404,10 @@ bakeSlot players slot =
       TargetSlot.divided = fmap (Quantity.bakeBound players Map.empty) (TargetSlot.divided slot),
       TargetSlot.total = fmap (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap (Quantity.bakeBound players Map.empty weight) (Quantity.bakeBound players Map.empty most)) (TargetSlot.total slot),
       -- CR 601.2c's count reads a Quantity of its own, so it is baked beside the
-      -- bound for that field's reason. A REGRESSION FENCE rather than a proved
-      -- behaviour: no committed count holds a PlayerRef.InSlot -- Mogis's
-      -- Marauder's devotion names a PlayerRef.Relative, which baking leaves
-      -- alone, and Rumbling Crescendo's verse counters name no PlayerRef at all
-      -- -- so no board today tells the two readings apart.
+      -- bound for that field's reason: Mysterious Stranger's counts the instant
+      -- and sorcery cards in "that graveyard", its perPlayer copy's player's. The
+      -- scenario "cr-601-2c-mysterious-stranger-exiles-a-spell-card-from-each-
+      -- graveyard-with-one-and-copies-one" proves it.
       TargetSlot.count = SlotCount.mapQuantity (Quantity.bakeBound players Map.empty) (TargetSlot.count slot)
     }
 
@@ -3398,8 +3422,10 @@ bakeSlot players slot =
 -- An "up to one" copy with nothing to target is asked nothing (askChooser). A
 -- required one cannot be filled, so the mode is unfillable and the spell
 -- uncastable or the trigger removed (CR 601.2c, 603.3d; Vaevictis Asmadi's
--- 2018-07-13 ruling). Parun.TargetPerPlayerSpec proves the first, the
--- target-per-player scenarios the second.
+-- 2018-07-13 ruling). A copy whose computed count is zero for its player needs
+-- no target and takes none ("each graveyard with an instant or sorcery card in
+-- it", Mysterious Stranger). Parun.TargetPerPlayerSpec proves the first, the
+-- target-per-player scenarios the others.
 announcedSlots :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 announcedSlots controller source gs =
   splitPerPlayer (\_ each -> List.filter (PlayerRelation.holds (Game.teams gs) (PlayerSlot.players each) controller) (Players.table (Plane.rangePerspective source controller gs) gs))

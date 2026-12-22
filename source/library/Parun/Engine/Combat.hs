@@ -3638,8 +3638,9 @@ partChooser parts pid payer = case Foldable.find (Foldable.elem payer . snd) par
 
 -- CR 508.4: a creature put onto the battlefield attacking has its controller
 -- choose what it is attacking as it enters. Resolve calls this for each permanent
--- an effect's EntryRiders say is attacking, and joinAttack for a creature an
--- effect states is attacking.
+-- an effect's EntryRiders say is attacking, and for each creature an effect
+-- states is attacking a specified player; joinAttack, for one it states is
+-- attacking what a player chooses.
 --
 -- The creature was never DECLARED, and this function's whole difference from
 -- declareAttackers follows: neither GameEvent.AttackerDeclared nor

@@ -2079,9 +2079,11 @@ effectObjectRefs effect =
         -- Truth or Tale's "an opponent chooses one of those piles" asks here,
         -- Spellweaver Volute's "another instant card in a graveyard" (the scenario
         -- spellweaver-volute-casts-a-copy-exiles-the-card-and-moves-to-another-instant),
-        -- and Animal Magnetism's "an opponent chooses a creature card from among them"
-        -- (animal-magnetism-leaves-a-chosen-creature-grafdiggers-cage-bars-on-top).
-        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong], BindObjects.objects payload)]
+        -- Animal Magnetism's "an opponent chooses a creature card from among them"
+        -- (animal-magnetism-leaves-a-chosen-creature-grafdiggers-cage-bars-on-top),
+        -- and River Song's Diary's "choose one of them at random"
+        -- (river-songs-diary-casts-one-of-four-exiled-spells-drawn-at-random).
+        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, RandomAmong], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
         Effect.Tap tap -> read_ [Tap.ref tap]
         -- The scenario
@@ -2171,8 +2173,8 @@ effectObjectRefs effect =
         Effect.GrantCopyCast {} -> []
         -- Word of Command's "choose a card from it", out of the hand it looked at.
         -- And Arcane Savant's "a card you exiled with cards named Arcane Savant",
-        -- chosen in exile.
-        Effect.OfferCast offer -> fmap (\ref -> ([CardFromAmong, OffBattlefield], ref)) (Maybe.maybeToList (OfferCast.ref offer))
+        -- chosen in exile, and Mysterious Stranger's "choose one of them at random".
+        Effect.OfferCast offer -> fmap (\ref -> ([CardFromAmong, OffBattlefield, RandomAmong], ref)) (Maybe.maybeToList (OfferCast.ref offer))
         Effect.GrantPlayFromExile grant -> read_ [GrantPlayFromExile.ref grant]
         -- Shimian Specter's "You choose a nonland card from it" and Sylvan Library's
         -- "choose two cards in your hand", asked by
@@ -3213,7 +3215,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let chooserOf effect = case effect of
           Effect.ChooseQuality choice -> case ChooseQuality.chooser choice of
             QualityChooser.Player ref -> Just ref
-            QualityChooser.EachPlayer _ -> Nothing
+            QualityChooser.EachPlayer _ _ -> Nothing
           _ -> Nothing
         offends = Foldable.any (maybe False (not . namesOneSeat) . chooserOf) . CardSpec.cardResolutionEffects
         offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted offends . snd) pool)

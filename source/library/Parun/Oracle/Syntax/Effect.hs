@@ -682,7 +682,8 @@ searched who =
               Search.andOr = False,
               Search.portion = Nothing,
               Search.selection = CardSelection.ByChoice,
-              Search.total = Nothing
+              Search.total = Nothing,
+              Search.sharing = Nothing
             }
       match e = case e of
         Effect.Search x -> Just (Search.filter x, Search.destination x)

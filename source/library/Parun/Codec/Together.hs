@@ -14,6 +14,7 @@ codec =
     tagOf
     [ Arm.nullary "InOneZone" Together.InOneZone,
       Arm.payload "Differing" DifferentIn.codec Together.Differing (\x -> case x of Together.Differing y -> Just y; _ -> Nothing),
+      Arm.payload "Sharing" DifferentIn.codec Together.Sharing (\x -> case x of Together.Sharing y -> Just y; _ -> Nothing),
       Arm.payload "OfChosenSubtype" SubtypeFamily.codec Together.OfChosenSubtype (\x -> case x of Together.OfChosenSubtype y -> Just y; _ -> Nothing)
     ]
 
@@ -23,4 +24,5 @@ tagOf :: Together.Together -> String
 tagOf x = case x of
   Together.InOneZone -> "InOneZone"
   Together.Differing _ -> "Differing"
+  Together.Sharing _ -> "Sharing"
   Together.OfChosenSubtype _ -> "OfChosenSubtype"

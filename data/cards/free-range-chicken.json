@@ -32,7 +32,9 @@
                             "value": 2
                           },
                           "other": "second",
-                          "reading": "Both",
+                          "reading": {
+                            "type": "Both"
+                          },
                           "sides": 6,
                           "slot": "first"
                         }

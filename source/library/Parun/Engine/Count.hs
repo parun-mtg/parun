@@ -80,6 +80,7 @@ import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DistinctOf as DistinctOf
+import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
@@ -162,11 +163,11 @@ type QuantityOf quantity = Maybe ObjectId.ObjectId -> Filter.View -> quantity ->
 -- for its reason; Parun.Engine.Quantity.talliesWhatHappened is the classifier.
 type TalliesWhatHappened quantity = quantity -> Bool
 
--- CR 810.10a: the kind of player counter a per-member quantity reads off the
--- fold's candidate and nothing else, so that a sum over players can count a
--- team's shared counters once. Injected beside QuantityOf, for its reason;
--- Parun.Engine.Quantity.candidateCounters is the classifier.
-type CandidateCounters quantity = quantity -> Maybe PlayerCounterKind.PlayerCounterKind
+-- CR 810.10a: the kinds of player counter a per-member quantity reads off the
+-- fold's candidate and nothing else, each beside the quantity reading that kind
+-- alone, so that a sum over players can count a team's shared counters once.
+-- Injected beside QuantityOf, for its reason; Parun.Engine.Quantity.candidateCounters is the classifier.
+type CandidateCounters quantity = quantity -> [(PlayerCounterKind.PlayerCounterKind, quantity)]
 
 -- Nothing when the count cannot be determined -- an unresolvable PlayerRef, a
 -- maximum over a set that is empty or holds a member with no value
@@ -259,22 +260,26 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
           let matching = Maybe.mapMaybe (\pid -> fmap ((,) pid) (keep (bakePerspective viewOf context gs pid predicate) context (Just (playerView gs pid)))) pids
               -- CR 810.10a: a sum of the counters "your opponents have" counts what
               -- opposing TEAMS have, and every member holds the team's count
-              -- (Game.counterSharers), so one member per sharing team is summed.
+              -- (Game.counterSharers), so one member per sharing team is summed,
+              -- kind by kind: teammates share only some.
               -- After the predicate, since a filter may keep one teammate only.
               -- A maximum is the same either way.
               -- data/scenarios/team/cr-810-10a-mycosynth-fiend-counts-the-opposing-team-s-poison-once.json
               -- proves it.
               shared = case aggregation of
                 Aggregation.Total quantity -> candidateCounters quantity
-                Aggregation.Greatest _ -> Nothing
-                Aggregation.Members -> Nothing
-                Aggregation.Distinct _ -> Nothing
-                Aggregation.MostSharing _ -> Nothing
-                Aggregation.DistinctNames -> Nothing
-              summed = case shared of
-                Nothing -> matching
-                Just kind -> Foldable.foldl' (\chosen member -> if Foldable.any (\earlier -> Foldable.elem (fst member) (Game.counterSharers kind (fst earlier) gs)) chosen then chosen else chosen <> [member]) [] matching
-          pure (aggregate quantityOf (Filter.evaluatedView context) aggregation (fmap ((,) Nothing . snd) summed))
+                Aggregation.Greatest _ -> []
+                Aggregation.Members -> []
+                Aggregation.Distinct _ -> []
+                Aggregation.MostSharing _ -> []
+                Aggregation.DistinctNames -> []
+              onePerSharers kind = Foldable.foldl' (\chosen member -> if Foldable.any (\earlier -> Foldable.elem (fst member) (Game.counterSharers kind (fst earlier) gs)) chosen then chosen else chosen <> [member]) [] matching
+              folded how members = aggregate quantityOf (Filter.evaluatedView context) how (fmap ((,) Nothing . snd) members)
+          pure
+            ( case shared of
+                [] -> folded aggregation matching
+                _ -> Foldable.sum (fmap (\(kind, quantity) -> folded (Aggregation.Total quantity) (onePerSharers kind)) shared)
+            )
         -- CR 400.7j: the objects one of the surrounding announcement's slots names,
         -- wherever they wound up. The one scope whose candidates come from the
         -- resolution's bindings rather than from the board, which is what lets it
@@ -520,10 +525,11 @@ playerView gs pid =
       -- attacked this turn"), each creature's controller as it was declared
       -- (CR 805.10c).
       --
-      -- Unprinted: a player who BLOCKED this turn, so a player's block
-      -- declarations are left out (Scryfall `o:/(player|opponent)s? who
-      -- (blocked|attacked)/`, 2026-12-20, no "blocked" hit; a card printing
-      -- "player who blocked this turn" would refute it).
+      -- Unprinted: a player who BLOCKED or enlisted this turn, so a player's
+      -- block declarations and enlists are left out (Scryfall
+      -- `o:/(player|opponent)s? who (blocked|attacked)/`, 2026-12-20, no
+      -- "blocked" hit; `o:enlisted`, 2026-12-22, only Aradesh, the Founder's
+      -- creature; a card printing "player who blocked this turn" would refute it).
       Filter.declaredThisTurn = declaredWhere ((== pid) . AttackerDeclared.attackingPlayer) (const False) gs
     }
 
@@ -1716,8 +1722,8 @@ lastKnownView peers oid gs lastKnown =
           Filter.attachedTo = LastKnown.host lastKnown
         }
 
--- CR 608.2i: did this object attack or block this turn? From the turn's event
--- log, which CR 511.3 does not clear. Only Combat.declareAttackers appends
+-- CR 608.2i: did this object attack, enlist or block this turn? From the
+-- turn's event log, which CR 511.3 does not clear. Only Combat.declareAttackers appends
 -- AttackerDeclared (CR 508.3a), and GameEvent.BlocksDeclared leaves out a
 -- creature put onto the battlefield blocking (CR 509.3a), so neither CR 508.4's
 -- arrival attacking nor its blocking twin counts. An attack answers its CR
@@ -1729,13 +1735,15 @@ declaredThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (AttackW
 declaredThisTurn oid = declaredWhere ((== oid) . AttackerDeclared.attacker) (== oid)
 
 -- `declaredThisTurn`'s roles for the declarations the two predicates admit:
--- an attack by its record, a block by its blocker.
+-- an attack by its record, a block by its blocker, an enlist by its enlister
+-- (CR 702.154c).
 declaredWhere :: (AttackerDeclared.AttackerDeclared -> Bool) -> (ObjectId.ObjectId -> Bool) -> GameState.GameState -> Set.Set (AttackWindow.AttackWindow, DeclaredRole.DeclaredRole PlayerId.PlayerId Void.Void)
-declaredWhere attack block gs =
+declaredWhere attack creature gs =
   let rolesOf event = case event of
         GameEvent.AttackerDeclared declared
           | attack declared -> DeclaredRole.Attacked <$> [Nothing, Just (Game.attackTargetKind (AttackerDeclared.target declared))] <*> [Nothing, Just (AttackerDeclared.defender declared)]
-        GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker _) | block blocker -> [DeclaredRole.Blocked Nothing]
+        GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker _) | creature blocker -> [DeclaredRole.Blocked Nothing]
+        GameEvent.Enlisted enlist | creature (Enlisted.enlister enlist) -> [DeclaredRole.Enlisted]
         _ -> []
    in Set.fromList (foldMap (\(window, event) -> fmap ((,) window) (rolesOf event)) (windowedEventsThisTurn gs))
 

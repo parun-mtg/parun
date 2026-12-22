@@ -198,6 +198,7 @@ controllerTurnScoped cond = case cond of
   TriggerCondition.SelfRevealedForMiracle -> False
   TriggerCondition.RevealedThisWay _ -> False
   TriggerCondition.Discards _ -> False
+  TriggerCondition.Mills _ -> False
   -- A draw counted within "your <step>" is scoped as StepBegins is.
   TriggerCondition.PlayerDrawsNthCard p -> Foldable.any (Turn.isControllersTurn . StepBegins.scope) (PlayerDrawsNthCard.within p)
   -- CR 508.1 lets only an active player declare attackers (CR 805.10a), so a

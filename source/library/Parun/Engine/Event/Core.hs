@@ -2505,14 +2505,30 @@ apply settle batch applied batchPrevented candidate event =
       -- members after it. A member ending the entry ends the sequence.
       -- multiversal-passage-is-the-chosen-basic-land-type-and-enters-untapped-only-for-2-life
       -- proves it.
-      EntryRewrite.InOrder rewrites ->
-        Foldable.foldlM
-          ( \proposed member -> case proposed of
-              Nothing -> pure Nothing
-              Just current -> apply settle batch applied batchPrevented candidate {ReplacementCandidate.effect = ReplacementEffect.EntryR (EntryR.MkEntryR entryMatching member)} current
-          )
-          (Just event)
-          rewrites
+      --
+      -- An optional sequence ("You may have this land enter tapped. If you do,
+      -- ...", Mariposa Military Base) asks the entering permanent's controller
+      -- first, and declining applies none of it. NEVER ELIDED, not even for a
+      -- permanent already entering tapped:
+      -- docs/decisions/if-you-do-after-entering-tapped-asks-what-was-chosen.md.
+      EntryRewrite.InOrder optional rewrites -> do
+        Replacement.consume (ReplacementCandidate.identity candidate)
+        gs <- State.get
+        answer <- case (optional, Projection.controllerOf oid gs) of
+          (False, _) -> pure OptionalDecision.Exercises
+          -- Unreachable, and defensive for the reason riot's arm gives above.
+          (True, Nothing) -> pure OptionalDecision.Declines
+          (True, Just controller) -> Game.choose (Prompt.ChooseSubstitute (Decide.deciderFor controller gs) controller (ReplacementCandidate.source candidate))
+        case answer of
+          OptionalDecision.Declines -> pure (Just event)
+          OptionalDecision.Exercises ->
+            Foldable.foldlM
+              ( \proposed member -> case proposed of
+                  Nothing -> pure Nothing
+                  Just current -> apply settle batch applied batchPrevented candidate {ReplacementCandidate.effect = ReplacementEffect.EntryR (EntryR.MkEntryR entryMatching member)} current
+              )
+              (Just event)
+              rewrites
     -- Unreachable: `applies` admits EntryR only against WouldEnter.
     (ReplacementEffect.EntryR {}, _) -> pure (Just event)
     (ReplacementEffect.DamageR damageR@(DamageR.MkDamageR _ rewrite _ optional), ProposedEvent.WouldDealDamage de) -> do

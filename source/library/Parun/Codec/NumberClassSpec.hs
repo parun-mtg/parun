@@ -23,4 +23,10 @@ spec s = Spec.describe s "Parun.Codec.NumberClass" $ do
       NumberClass.codec
       (NumberClass.OfParity Parity.Odd)
       " {\"type\":\"OfParity\",\"value\":\"Odd\"} "
+  Spec.it s "Exactly (Luck Bobblehead)" $
+    Common.assertCodec
+      s
+      NumberClass.codec
+      (NumberClass.Exactly 6)
+      " {\"type\":\"Exactly\",\"value\":6} "
   Spec.it s "has a schema" $ Common.assertHasSchema s NumberClass.codec

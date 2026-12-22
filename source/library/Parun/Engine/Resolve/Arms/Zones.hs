@@ -477,8 +477,8 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
               -- Not implemented: the same filter on a pick from a hand or a graveyard
               -- (#14207).
               offered
-                | zone == Zone.Battlefield = Common.Possible enterable
-                | zone == Zone.Exile = Common.Possible (Common.mayBeActedOn CausedAct.Exile resolving source controller)
+                | zone == Zone.Battlefield = Common.Possible State.get enterable
+                | zone == Zone.Exile = Common.Possible State.get (Common.mayBeActedOn CausedAct.Exile resolving source controller)
                 | otherwise = Common.Present
               enterable target g =
                 let barred = maybe False (\from -> EntryRestriction.prohibited target from g) (Game.zoneOf target g)
@@ -1772,13 +1772,19 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
   -- The funnel records ONE Milled per miller, holding that player's whole
   -- batch, since they are milled at once (Contaminated Drink's ruling) -- even
   -- a card a replacement diverted elsewhere, since it was milled wherever it
-  -- ended up.
-  milledBy <- Traversable.for wanted $ \(pid, n) -> do
-    (taken, arrived) <- Event.millFromReturningTaken settle pid n
-    -- CR 701.17b / 603.12: a library too short for the count named, the Draw
-    -- arm's shortfall (Wick's Patrol's 2024-07-26 ruling).
-    Monad.when (List.genericLength taken < n) Common.fallShort
-    pure (taken, arrived)
+  -- ended up. One event group across the millers (CR 608.2f), so The Wise
+  -- Mothman triggers once (its ruling, proved by data/scenarios/mill-trigger);
+  -- what a replaced move queued waits for the bracket (runEntryEffects).
+  milledBy <-
+    Event.simultaneously
+      ( Traversable.for wanted $ \(pid, n) -> do
+          (taken, arrived) <- Event.millFromReturningTaken settle pid n
+          -- CR 701.17b / 603.12: a library too short for the count named, the Draw
+          -- arm's shortfall (Wick's Patrol's 2024-07-26 ruling).
+          Monad.when (List.genericLength taken < n) Common.fallShort
+          pure (taken, arrived)
+      )
+      <* Settle.entryEffects settle (const True)
   let milled = Foldable.concatMap fst milledBy
       arrivals = Foldable.concatMap snd milledBy
   -- CR 701.17c: a later clause naming the milled cards -- Midnight Tilling's
@@ -2699,10 +2705,13 @@ decreaseSpeed resolving source controller legal d = do
 -- of the nonactive players, in turn order, chooses ... Then all creatures
 -- chosen this way are sacrificed simultaneously" -- so every pick is taken
 -- first, in APNAP order, and only then does anything leave the battlefield.
--- The candidate lists are read off ONE `gs` for the same reason.
+-- The candidate lists are read off ONE `gs` for the same reason, the action's
+-- where this is one member's part of a loop's (Common.actionBoard), less what
+-- the loop has already sacrificed.
 playerSacrifices :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerSacrifices.PlayerSacrifices -> Game.Type.Game ()
 playerSacrifices settle resolving source controller legal (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity mPermanents selection) = do
-  gs <- State.get
+  gs <- Common.actionBoard resolving source
+  live <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       -- Every player the reference names and the `who` filter admits, read
@@ -2734,7 +2743,7 @@ playerSacrifices settle resolving source controller legal (PlayerSacrifices.MkPl
                 -- where none is left nothing is asked and the instruction
                 -- falls short below.
                 let slots = Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)
-                    candidatesOf kind = Common.causable CausedAct.Sacrifice victim resolving source controller gs (Replacement.sacrificeCandidates (Filter.perspective context) slots victim (Just source) kind gs)
+                    candidatesOf kind = Common.stillPresent live . Common.causable CausedAct.Sacrifice victim resolving source controller gs $ Replacement.sacrificeCandidates (Filter.perspective context) slots victim (Just source) kind gs
                     decider = Decide.deciderFor victim gs
                     -- `n > 0` above, so the clamp never decides anything here.
                     total = Integer.toNaturalSaturating n
@@ -2767,8 +2776,10 @@ playerSacrifices settle resolving source controller legal (PlayerSacrifices.MkPl
                         -- tyrant-of-discord-draws-a-permanent-that-cant-be-sacrificed-and-stops
                         -- proves it. Narrowed to the candidates for CR 603.12's
                         -- shortfall below; the funnel refuses such a pick anyway.
+                        -- What a loop already took is not drawn again, a fence: no
+                        -- card in data/cards/ draws inside one.
                         CardSelection.AtRandom -> do
-                          drawn <- Game.drawDistinct Prompt.RandomObject count (untaken taken (Replacement.sacrificePool (Filter.perspective context) slots victim (Just source) kind gs))
+                          drawn <- Game.drawDistinct Prompt.RandomObject count (untaken taken (Common.stillPresent live (Replacement.sacrificePool (Filter.perspective context) slots victim (Just source) kind gs)))
                           pure (filter (\oid -> Foldable.elem oid candidates) drawn)
                         CardSelection.ByChoice -> do
                           picked <-

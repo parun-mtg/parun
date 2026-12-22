@@ -100,6 +100,7 @@ isNumber kind n = case kind of
   NumberClass.Prime -> n >= 2 && Foldable.all (\d -> mod n d /= 0) (takeWhile (\d -> d * d <= n) [2 ..])
   NumberClass.OfParity Parity.Even -> even n
   NumberClass.OfParity Parity.Odd -> odd n
+  NumberClass.Exactly m -> n == toInteger m
 
 -- CR 107.3m: the amounts a triggered ability's condition may read off the spell
 -- that became its source. Seeded into Filter.Context's boundAmounts by CR 603.4's

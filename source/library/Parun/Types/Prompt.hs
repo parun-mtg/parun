@@ -864,9 +864,10 @@ data Prompt r where
   -- | CR 614.1a: whether an optional substitution whose source the ObjectId
   -- names replaces the player's coin flip or die roll ("you may instead roll a
   -- d20", Pokey, the Scallywagg), draw ("instead you may skip that draw",
-  -- Island Sanctuary), step or turn (CR 614.10b, Fasting, Time Vault) or token
-  -- creation ("you may instead create", Mirrormind Crown). Never elided,
-  -- ChooseDredge's reason.
+  -- Island Sanctuary), step or turn (CR 614.10b, Fasting, Time Vault), token
+  -- creation ("you may instead create", Mirrormind Crown) or permanent's entry
+  -- (CR 614.1c, "you may have this land enter tapped", Mariposa Military Base).
+  -- Never elided, ChooseDredge's reason.
   ChooseSubstitute :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision
   -- | CR 614.1a: which of the token kinds a token replacement whose source the
   -- ObjectId names offers ("that many ... Cat ... or that many ... Dog", Jinnie

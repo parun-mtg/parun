@@ -462,6 +462,17 @@ destroyed context d
             _ -> []
       objects <- Prose.listing "and" (fmap Target.wording refs) : both
       [Predicate.MkPredicate Nothing (Text.pack "destroy " <> objects) regenerate (Foldable.concatMap Target.mentions refs) Nothing False]
+        -- Free: a slot of any number of targets is chosen in a sentence of its
+        -- own, then destroyed: "Choose any number of target creatures with
+        -- equal toughness. Destroy the chosen creatures." (V.A.T.S.).
+        <> ( do
+               [ref] <- [refs]
+               Monad.guard (Foldable.notElem (Destroy.ref d) (Target.earlier context))
+               kinds <- foldMap pure (Text.stripPrefix (Text.pack "any number of target ") (Target.wording ref))
+               let noun = Text.takeWhile (/= ' ') kinds
+               Monad.guard (Target.number ref == Filter.Plural && noun == Text.pack "creatures")
+               [Predicate.MkPredicate Nothing (Text.pack "choose " <> Target.wording ref <> Text.pack ". Destroy the chosen " <> noun) regenerate (Target.mentions ref) Nothing False]
+           )
 
 -- | "[A player] puts a card from their hand on top of their library" (CR
 -- 400.3; Chittering Rats), or "you may put a creature card with mana value
@@ -731,6 +742,7 @@ searched context s =
           && Maybe.isNothing (Search.portion s)
           && Search.selection s == CardSelection.ByChoice
           && Maybe.isNothing (Search.total s)
+          && Maybe.isNothing (Search.sharing s)
       card f =
         described f <> case f of
           -- Free: "card" after each description, with an article on the later

@@ -25,9 +25,9 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- apart -- library to graveyard is all it records.
 --
 -- ONE entry per mill instruction per player, holding every card that player
--- milled: they go all at once (Contaminated Drink's ruling), which is what an
--- ability
--- triggering on "one or more cards are milled" reads as a single event.
+-- milled: they go all at once (Contaminated Drink's ruling). Several players
+-- milling by one instruction share a Parun.Types.EventGroup, which is what "one
+-- or more cards are milled" reads as a single event (TriggerCondition.Mills).
 data Milled = MkMilled
   { player :: PlayerId.PlayerId,
     cards :: Seq.Seq ObjectId.ObjectId

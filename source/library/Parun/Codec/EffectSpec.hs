@@ -161,6 +161,7 @@ import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InitiativeTarget as InitiativeTarget
 import qualified Parun.Types.JoinAttack as JoinAttack
+import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.LaterPayment as LaterPayment
@@ -444,7 +445,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               Search.andOr = False,
               Search.portion = Nothing,
               Search.selection = CardSelection.ByChoice,
-              Search.total = Nothing
+              Search.total = Nothing,
+              Search.sharing = Nothing
             }
       )
       " {\"type\":\"Search\",\"value\":{\"searcher\":{\"type\":\"Relative\",\"value\":\"You\"},\"owner\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":2},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"destination\":\"BattlefieldTapped\"}} "
@@ -2097,8 +2099,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.JoinAttack (JoinAttack.MkJoinAttack (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatAttackingPlayer")))))
-      " {\"type\":\"JoinAttack\",\"value\":{\"alongside\":{\"type\":\"InSlot\",\"value\":\"thatAttackingPlayer\"},\"creature\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
+      (Effect.JoinAttack (JoinAttack.MkJoinAttack (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (JoinedAttack.Alongside (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatAttackingPlayer"))))))
+      " {\"type\":\"JoinAttack\",\"value\":{\"attacked\":{\"type\":\"Alongside\",\"value\":{\"type\":\"InSlot\",\"value\":\"thatAttackingPlayer\"}},\"creature\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
   Spec.it s "BecomesBlocked" $
     Common.assertJsonCodec
       s
@@ -2798,20 +2800,20 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Word (Text.pack "a" :| [Text.pack "b"])) True False (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat)))
-      " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"linked\":true,\"quality\":{\"type\":\"Word\",\"value\":[\"a\",\"b\"]}}} "
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Word (Text.pack "a" :| [Text.pack "b"])) True False (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat)))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"linked\":true,\"quality\":{\"type\":\"Word\",\"value\":[\"a\",\"b\"]}}} "
   -- Harsh Mercy: each player chooses a creature type.
   Spec.it s "ChooseQuality of a subtype by each player" $
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [] Nothing) False False (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat)))
-      " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}}}} "
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [] Nothing) False False (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat)))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}}}} "
   Spec.it s "ChooseQuality refuses each player choosing a second subtype" $
     Spec.assertBool
       s
-      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\",\"ordinal\":\"Second\"}}}} ")))
+      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\",\"ordinal\":\"Second\"}}}} ")))
       "expected a decode failure"
   Spec.it s "ChooseQuality refuses a card name, ChooseCardName's" $
     Spec.assertBool
@@ -2824,17 +2826,17 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 Nothing CardSelection.ByChoice ChoiceDistinct.MayRepeat) False True (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat)))
-      " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0}},\"secret\":true}} "
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Number 0 Nothing CardSelection.ByChoice ChoiceDistinct.MayRepeat) False True (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat)))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0}},\"secret\":true}} "
   Spec.it s "ChooseQuality refuses each player choosing a number in the open" $
     Spec.assertBool
       s
-      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0}}}} ")))
+      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0}}}} ")))
       "expected a decode failure"
   Spec.it s "ChooseQuality refuses each player choosing a word in secret" $
     Spec.assertBool
       s
-      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"quality\":{\"type\":\"Word\",\"value\":[\"a\"]},\"secret\":true}} ")))
+      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"quality\":{\"type\":\"Word\",\"value\":[\"a\"]},\"secret\":true}} ")))
       "expected a decode failure"
   -- CR 400.11c: the filter and CR 701.20a's reveal, Burning Wish's "reveal a
   -- sorcery card". Everything else about the sentence is the rule's -- the pool is

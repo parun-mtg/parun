@@ -22,4 +22,8 @@ data DeclaredRole defender partner
   | -- | CR 509.1h / 509.3d: an attacking creature blocked by a creature the
     -- filter matched, one put onto the battlefield blocking it included.
     BlockedBy partner
+  | -- | CR 702.154c: declared as an attacker whose enlist cost was paid (CR
+    -- 508.1g) by tapping a creature, "it enlisted a creature" (Aradesh, the
+    -- Founder).
+    Enlisted
   deriving (Eq, Ord, Show)

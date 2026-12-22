@@ -25,6 +25,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Count as Count
+import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.Exponentiation as Exponentiation
 import qualified Parun.Types.Filter as Filter.Type
@@ -914,12 +915,16 @@ graveyard scope together = case scope of
   _ -> []
 
 -- | What keeps a slot's targets apart (Filter.apart), or what they have in
--- common: "of the creature type of your choice" (Selective Snare).
+-- common: "with equal toughness" (V.A.T.S.), "of the creature type of your
+-- choice" (Selective Snare).
 differing :: Maybe Together.Together -> [[Filter.Qualifier]]
 differing together =
   let chosenType = Text.pack "of the creature type of your choice"
+      equalToughness = Text.pack "with equal toughness"
    in case together of
         Just (Together.Differing axis) -> [[Filter.apart axis]]
+        Just (Together.Sharing DifferentIn.Toughnesses) -> [[Filter.MkQualifier equalToughness equalToughness]]
+        Just (Together.Sharing _) -> []
         Just (Together.OfChosenSubtype SubtypeFamily.CreatureType) -> [[Filter.MkQualifier chosenType chosenType]]
         Just (Together.OfChosenSubtype _) -> []
         _ -> [[]]

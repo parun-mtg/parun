@@ -210,6 +210,7 @@ import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.InitiativeTarget as InitiativeTarget
 import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.JoinAttack as JoinAttack
+import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.LastKnown as LastKnown
@@ -937,7 +938,7 @@ effectPlayerRefs effect = case effect of
   Effect.Firebend (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities ref _) -> [ref]
   Effect.MoveMana (MoveMana.MkMoveMana from to _) -> from : Maybe.maybeToList to
-  Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
+  Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
   Effect.ExileAllGraveyards -> []
   Effect.RestartGame {} -> []
   Effect.ControlPlayerNext {} -> []
@@ -1040,7 +1041,9 @@ effectPlayerRefs effect = case effect of
   Effect.RemoveFromCombat {} -> []
   Effect.BlockAttacker {} -> []
   Effect.ReselectAttack {} -> []
-  Effect.JoinAttack payload -> [JoinAttack.alongside payload]
+  Effect.JoinAttack payload -> case JoinAttack.attacked payload of
+    JoinedAttack.Alongside player -> [player]
+    JoinedAttack.ThatPlayer player -> [player]
   Effect.BecomesBlocked {} -> []
   Effect.SwitchBlockers {} -> []
   Effect.ExchangeBlocks {} -> []
@@ -1111,10 +1114,11 @@ effectPlayerRefs effect = case effect of
   Effect.Rethrow -> []
   Effect.RerollStoredResults _ -> []
   Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _ _) -> [ref]
-  -- The seat that picks -- Pale Wayfarer's "its controller".
+  -- The seat that picks -- Pale Wayfarer's "its controller" -- or the seats
+  -- that each do, Expert-Level Safe's "you and target opponent".
   Effect.ChooseQuality choice -> case ChooseQuality.chooser choice of
     QualityChooser.Player ref -> [ref]
-    QualityChooser.EachPlayer _ -> []
+    QualityChooser.EachPlayer ref _ -> [ref]
   Effect.Bolster {} -> []
   Effect.Adapt {} -> []
   Effect.Amass (Amass.Type.MkAmass ref _ _ _) -> [ref]
@@ -1327,7 +1331,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- matches it in the resolution's own context -- Bifurcate's "with the same
   -- name as target nontoken creature" is the whole of what its target slot is
   -- for, so without this the D4 dataflow lint would call that slot unread.
-  Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ subject _ _ _ _ _ _ portion _ total) ->
+  Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ subject _ _ _ _ _ _ portion _ total _) ->
     joinTwo
       (joinTwo (joinSlots (fmap quantitySlots (Maybe.maybeToList quantity <> searchPortionQuantities portion <> Map.elems counters <> totalCapQuantities total))) (joinSlots (fmap filterSlotsOf (filter_ : Foldable.toList descriptions))))
       -- CR 701.3a's fixed host, read at arity ONE: a slot naming several objects
@@ -1989,7 +1993,7 @@ entryRewriteReads rewrite = case rewrite of
   -- The nested effects' reads are replacementRowEffects' answer rather than this
   -- one's, for the reason replacementRowReads' header gives.
   EntryRewrite.RunEffects _ _ -> ([], [])
-  EntryRewrite.InOrder rewrites -> foldMap entryRewriteReads rewrites
+  EntryRewrite.InOrder _ rewrites -> foldMap entryRewriteReads rewrites
 
 -- What a TURN-UP rewrite reads. entryRewriteReads' two shapes and its discipline:
 -- CR 702.37b's count is evaluated against the row's Context, and CR 303.4k's host
@@ -2266,7 +2270,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.OrTapped _ -> []
   EntryRewrite.PayAnyLife _ -> []
   EntryRewrite.EntersTransformed -> []
-  EntryRewrite.InOrder rewrites -> foldMap entryRewriteEffects rewrites
+  EntryRewrite.InOrder _ rewrites -> foldMap entryRewriteEffects rewrites
 
 -- The program a DAMAGE rewrite runs. entryRewriteEffects' twin, and its
 -- discipline: no wildcard.
@@ -2396,7 +2400,7 @@ ownSlotsAreExhaustive effect = case effect of
   -- slotsOf reports them through BoundSlots.boundSlots, the one walk that enumerates
   -- what a Filter reads, and no Filter atom carries a Quantity for
   -- Quantity.slotsAreExhaustive to be about.
-  Effect.Search (Search.MkSearch _ _ _ _ quantity _ _ _ _ counters _ _ _ _ _ _ _ _ portion _ total) -> Foldable.all Quantity.slotsAreExhaustive (Maybe.maybeToList quantity <> searchPortionQuantities portion <> Map.elems counters <> totalCapQuantities total)
+  Effect.Search (Search.MkSearch _ _ _ _ quantity _ _ _ _ counters _ _ _ _ _ _ _ _ portion _ total _) -> Foldable.all Quantity.slotsAreExhaustive (Maybe.maybeToList quantity <> searchPortionQuantities portion <> Map.elems counters <> totalCapQuantities total)
   Effect.ExileAllGraveyards -> True
   Effect.Proliferate _ -> True
   Effect.Rethrow -> True
@@ -2729,7 +2733,7 @@ hasRead wanted =
         Effect.MoveMana _ -> False
         -- The filter too: Citanul Flute's "mana value X or less" compares against
         -- X itself (Operand.AmountInSlot), which no Quantity holds.
-        Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ _ _ _ _ _ _ _ portion _ total) -> Foldable.any (Quantity.hasRead wanted) (Maybe.maybeToList quantity <> searchPortionQuantities portion <> Map.elems counters <> totalCapQuantities total) || (isX && Foldable.any (Set.member Binding.variableX . BoundSlots.boundSlots) (filter_ : Foldable.toList descriptions))
+        Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ _ _ _ _ _ _ _ portion _ total _) -> Foldable.any (Quantity.hasRead wanted) (Maybe.maybeToList quantity <> searchPortionQuantities portion <> Map.elems counters <> totalCapQuantities total) || (isX && Foldable.any (Set.member Binding.variableX . BoundSlots.boundSlots) (filter_ : Foldable.toList descriptions))
         Effect.ExileAllGraveyards -> False
         Effect.Proliferate _ -> False
         Effect.Rethrow -> False

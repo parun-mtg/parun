@@ -1213,6 +1213,8 @@ library
     Parun.Codec.InZoneSpec
     Parun.Codec.JoinAttack
     Parun.Codec.JoinAttackSpec
+    Parun.Codec.JoinedAttack
+    Parun.Codec.JoinedAttackSpec
     Parun.Codec.KeepOneOfTop
     Parun.Codec.KeepOneOfTopSpec
     Parun.Codec.KeptDrawUnrevealed
@@ -1415,6 +1417,8 @@ library
     Parun.Codec.MillSpec
     Parun.Codec.MillTally
     Parun.Codec.MillTallySpec
+    Parun.Codec.MillTrigger
+    Parun.Codec.MillTriggerSpec
     Parun.Codec.Modal
     Parun.Codec.ModalSpec
     Parun.Codec.Mode
@@ -3444,6 +3448,7 @@ library
     Parun.Types.InterveningCheck
     Parun.Types.InZone
     Parun.Types.JoinAttack
+    Parun.Types.JoinedAttack
     Parun.Types.KeepOneOfTop
     Parun.Types.KeptDrawUnrevealed
     Parun.Types.Key
@@ -3565,6 +3570,7 @@ library
     Parun.Types.Mill
     Parun.Types.Milled
     Parun.Types.MillTally
+    Parun.Types.MillTrigger
     Parun.Types.Modal
     Parun.Types.Mode
     Parun.Types.ModeIndex

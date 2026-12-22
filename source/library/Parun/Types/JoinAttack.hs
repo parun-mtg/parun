@@ -2,16 +2,15 @@
 
 module Parun.Types.JoinAttack where
 
+import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.ObjectRef as ObjectRef
-import qualified Parun.Types.PlayerRef as PlayerRef
 
--- | What Effect.JoinAttack states is attacking, and whose attack it joins
+-- | What Effect.JoinAttack states is attacking, and what it is attacking
 -- (CR 508.4).
 data JoinAttack = MkJoinAttack
   { -- | The creatures stated to be attacking.
     creature :: ObjectRef.ObjectRef,
-    -- | The attacking player whose attacked players and planeswalkers are the
-    -- resolving controller's choices: Tahngarth, First Mate's "that opponent".
-    alongside :: PlayerRef.PlayerRef
+    -- | What each of them is attacking.
+    attacked :: JoinedAttack.JoinedAttack
   }
   deriving (Eq, Ord, Show)

@@ -180,6 +180,8 @@ import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestedDread as ManifestedDread
 import qualified Parun.Types.Mentored as Mentored
+import qualified Parun.Types.MillTrigger as MillTrigger
+import qualified Parun.Types.Milled as Milled
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -1538,6 +1540,8 @@ representativeEvents cond =
                 DiscardWay.ExiledForMadness ->
                   noTable (discarded DiscardCause.Ordinary (Just MadnessCost.OwnManaCost) Nothing)
                     :| [noTable (discarded DiscardCause.Ordinary (Just MadnessCost.OwnManaCost) (Just 2))]
+        -- CR 701.17a's own event, one card milled.
+        TriggerCondition.Mills _ -> one (GameEvent.Milled (Milled.MkMilled S.bob (Seq.singleton arrived)))
         -- The ordinal matches the condition's own, so the event is one this
         -- condition genuinely admits -- an event it rejected would pin nothing,
         -- eventBindings being consulted only for a match.
@@ -2032,6 +2036,9 @@ everyTriggerCondition =
     TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.And []))) DiscardWay.Cycled Batching.EachOccurrence TriggerFrequency.EveryTime),
     TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.Opponent (Filter.Type.And []))) DiscardWay.Cycled Batching.EachOccurrence TriggerFrequency.EveryTime),
     TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.And []))) DiscardWay.AnyDiscard Batching.OneOrMore TriggerFrequency.FirstTimeEachTurn),
+    TriggerCondition.Mills (MillTrigger.MkMillTrigger (Just PlayerRelation.AnyPlayer) (Filter.Type.And []) Batching.EachOccurrence),
+    TriggerCondition.Mills (MillTrigger.MkMillTrigger (Just PlayerRelation.AnyPlayer) (Filter.Type.And []) Batching.OneOrMore),
+    TriggerCondition.Mills (MillTrigger.MkMillTrigger Nothing (Filter.Type.And []) Batching.OneOrMore),
     TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) (Just 2) Nothing False Nothing),
     TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing False Nothing),
     TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing True Nothing),

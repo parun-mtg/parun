@@ -330,6 +330,7 @@ import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.JoinAttack as JoinAttack
+import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
 import qualified Parun.Types.KeywordCount as KeywordCount
@@ -378,6 +379,7 @@ import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Meld as Meld
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.MillTally as MillTally
+import qualified Parun.Types.MillTrigger as MillTrigger
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeSelection as ModeSelection
@@ -757,6 +759,7 @@ filterChildren children predicate = case predicate of
     DeclaredRole.Attacked kind defender -> pure (DeclaredRole.Attacked kind defender)
     DeclaredRole.Blocked partner -> fmap DeclaredRole.Blocked (traverse (nest children) partner)
     DeclaredRole.BlockedBy partner -> fmap DeclaredRole.BlockedBy (nest children partner)
+    DeclaredRole.Enlisted -> pure DeclaredRole.Enlisted
   Filter.CouldAttackThisTurn -> pure predicate
   Filter.LeftLibraryThisTurn _ -> pure predicate
   Filter.CantPayKeywordCost _ -> pure predicate
@@ -1227,7 +1230,7 @@ effectChildren c effect = case effect of
   Effect.AddMana addition -> fmap Effect.AddMana (onManaAddition c addition)
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities who filter_) -> fmap Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities <$> onPlayer c who <*> onFilter c filter_)
   Effect.MoveMana (MoveMana.MkMoveMana from to tally) -> fmap Effect.MoveMana (MoveMana.MkMoveMana <$> onPlayer c from <*> traverse (onPlayer c) to <*> traverse (onSlot c) tally)
-  Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters under subject named handSlot librarySlot differentIn exactly andOr portion selection total) ->
+  Effect.Search (Search.MkSearch searcher owner zones outside quantity filter_ descriptions upTo destination counters under subject named handSlot librarySlot differentIn exactly andOr portion selection total sharing) ->
     fmap
       Effect.Search
       ( Search.MkSearch
@@ -1252,6 +1255,7 @@ effectChildren c effect = case effect of
           <*> traverse (searchPortionChildren c) portion
           <*> pure selection
           <*> traverse (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap <$> onQuantity c weight <*> onQuantity c most) total
+          <*> pure sharing
       )
   Effect.ExileAllGraveyards -> pure effect
   Effect.RestartGame exempt -> fmap Effect.RestartGame (traverse (onObjectRef c) exempt)
@@ -1426,7 +1430,11 @@ effectChildren c effect = case effect of
   Effect.BecomesBlocked named -> fmap Effect.BecomesBlocked (onSlot c named)
   Effect.BlockAttacker ref -> fmap Effect.BlockAttacker (onObjectRef c ref)
   Effect.ReselectAttack (ReselectAttack.MkReselectAttack ref kinds) -> fmap (\r -> Effect.ReselectAttack (ReselectAttack.MkReselectAttack r kinds)) (onObjectRef c ref)
-  Effect.JoinAttack (JoinAttack.MkJoinAttack creature alongside) -> fmap Effect.JoinAttack (JoinAttack.MkJoinAttack <$> onObjectRef c creature <*> onPlayer c alongside)
+  Effect.JoinAttack (JoinAttack.MkJoinAttack creature attacked) ->
+    let onJoined joined = case joined of
+          JoinedAttack.Alongside who -> JoinedAttack.Alongside <$> onPlayer c who
+          JoinedAttack.ThatPlayer who -> JoinedAttack.ThatPlayer <$> onPlayer c who
+     in fmap Effect.JoinAttack (JoinAttack.MkJoinAttack <$> onObjectRef c creature <*> onJoined attacked)
   Effect.SwitchBlockers named -> fmap Effect.SwitchBlockers (onSlot c named)
   Effect.ExchangeBlocks (ExchangeBlocks.MkExchangeBlocks first second) -> fmap Effect.ExchangeBlocks (ExchangeBlocks.MkExchangeBlocks <$> onSlot c first <*> onSlot c second)
   Effect.AddPhases _ -> pure effect
@@ -1859,6 +1867,7 @@ triggerConditionChildren c condition = case condition of
               DiscardSubject.Discarder acts -> fmap DiscardSubject.Discarder (playerActsOnChildren c acts)
           )
       <*> triggerFrequency c HistoryRead.Discards frequency
+  TriggerCondition.Mills (MillTrigger.MkMillTrigger miller filter_ batching) -> fmap (\renamed -> TriggerCondition.Mills (MillTrigger.MkMillTrigger miller renamed batching)) (triggerFilter c filter_)
   TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth within exceptTurnBased playerWho) -> (\step who -> TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth step exceptTurnBased who)) <$> traverse (stepBeginsChildren c) within <*> traverse (triggerState c) playerWho
   TriggerCondition.Attacks trigger -> fmap TriggerCondition.Attacks (attackTriggerChildren c trigger)
   TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature count frame batching while_) ->
@@ -2869,13 +2878,13 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.PayAnyLife cap -> EntryRewrite.PayAnyLife <$> traverse (replacementQuantity c) cap
   EntryRewrite.EntersTransformed -> pure rewrite
   EntryRewrite.RunEffects run effects -> EntryRewrite.RunEffects run <$> traverse (replacementEffect c) effects
-  EntryRewrite.InOrder rewrites -> EntryRewrite.InOrder <$> traverse (entryRewriteChildren c) rewrites
+  EntryRewrite.InOrder optional rewrites -> EntryRewrite.InOrder optional <$> traverse (entryRewriteChildren c) rewrites
 
--- | The seat a Parun.Types.QualityChooser names.
+-- | The seat or seats a Parun.Types.QualityChooser names.
 qualityChooserChildren :: (Applicative f) => (PlayerRef.PlayerRef -> f PlayerRef.PlayerRef) -> QualityChooser.QualityChooser -> f QualityChooser.QualityChooser
 qualityChooserChildren onSeat chooser = case chooser of
   QualityChooser.Player ref -> QualityChooser.Player <$> onSeat ref
-  QualityChooser.EachPlayer distinct -> pure (QualityChooser.EachPlayer distinct)
+  QualityChooser.EachPlayer ref distinct -> (\seats -> QualityChooser.EachPlayer seats distinct) <$> onSeat ref
 
 -- | The subtypes a choice of a quality lists or excludes (CR 205.3), the colours
 -- it lists (CR 105.1) and the Filter a choice of an exiled card or a card name states: its

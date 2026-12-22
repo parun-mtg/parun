@@ -1866,7 +1866,8 @@ cycling cost searchFor =
                 Search.andOr = False,
                 Search.portion = Nothing,
                 Search.selection = CardSelection.ByChoice,
-                Search.total = Nothing
+                Search.total = Nothing,
+                Search.sharing = Nothing
               }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
@@ -2069,7 +2070,8 @@ searchForSameManaValue cost filter_ destination =
               Search.andOr = False,
               Search.portion = Nothing,
               Search.selection = CardSelection.ByChoice,
-              Search.total = Nothing
+              Search.total = Nothing,
+              Search.sharing = Nothing
             }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
@@ -8231,7 +8233,8 @@ partnerWith name =
               Search.andOr = False,
               Search.portion = Nothing,
               Search.selection = CardSelection.ByChoice,
-              Search.total = Nothing
+              Search.total = Nothing,
+              Search.sharing = Nothing
             }
    in Mint.triggerOf
         (TriggerCondition.Enters EntersTrigger.defaultValue)

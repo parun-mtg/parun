@@ -166,6 +166,7 @@ import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.EntryAttack as EntryAttack
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryLink as EntryLink
@@ -302,6 +303,7 @@ import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
@@ -632,6 +634,36 @@ onOneBoard effect act
       Event.asPartOf board DestructionCause.ByEffect act
   | otherwise = act
 
+-- CR 608.2f: the board the action now processed is judged on, for a sacrifice's
+-- choices to agree with the funnel's (Event.sacrificeIn): the enclosing event's
+-- where one is open (onOneBoard), else the live one. What the resolution has
+-- bound since is read live, a departed source's off the resolving object as
+-- bindAmountSlot writes it. A permanent the action already took is still
+-- on it, so a caller offering a choice drops those (stillPresent). The scenarios
+-- oath-of-lim-dul-s-second-sacrifice-is-not-the-creature-the-first-let-go and
+-- fade-away-asks-the-player-who-controlled-the-creature-as-it-began prove it,
+-- and goblin-assassin-sacrificed-to-its-own-ability-still-counts-bob-s-flip the
+-- departed source. An ability's own bindings are a regression fence: no loop
+-- in data/cards/ sacrifices what an ability's earlier instruction bound.
+actionBoard :: ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game GameState.GameState
+actionBoard resolving source = State.gets $ \live ->
+  case Snapshots.enclosingEvent (GameState.snapshots live) of
+    Nothing -> live
+    Just enclosing ->
+      let board = EnclosingEvent.board enclosing
+          under now was = was {Object.bindings = Object.bindings now}
+          -- The object as the board has it, under its live bindings; one the
+          -- board lacks, as it is live.
+          carried oid = maybe id (\now -> Map.insertWith (\_ was -> under now was) oid now) (Game.lookupObject oid live)
+          departed = Maybe.isNothing (Game.lookupObject source live)
+          ofSource = if departed then maybe id (\now -> Map.adjust (under now) source) (Game.lookupObject resolving live) else carried source
+       in board
+            { GameState.objects = ofSource (carried resolving (GameState.objects board)),
+              GameState.detachedBindings = GameState.detachedBindings live,
+              GameState.scratch = GameState.scratch live,
+              GameState.snapshots = (GameState.snapshots board) {Snapshots.stackArchive = Snapshots.stackArchive (GameState.snapshots live)}
+            }
+
 -- CR 608.2e: a loop body cut into its actions, each the choices written ahead
 -- of it and the instruction that acts on them. A body ending on a choice has
 -- a last action that only chooses.
@@ -852,8 +884,9 @@ oneSeat legal resolving source controller gs ref = case Slots.playerRefPlayers l
 -- on. A random pick is not narrowed (Tyrant of Discord's ruling).
 chosenPermanents :: Members -> AnyNumberOf.AnyNumberOf -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ChosenPermanents.ChosenPermanents -> Game.Type.Game (Maybe PlayerId.PlayerId, [ObjectId.ObjectId])
 chosenPermanents offered purpose legal resolving controller source choice = do
-  gs <- State.get
-  let candidates = Slots.chosenCandidates legal resolving controller source gs choice
+  gs <- boardOf offered
+  live <- State.get
+  let candidates = stillPresent live (Slots.chosenCandidates legal resolving controller source gs choice)
       chooser = ChosenPermanents.chooser choice
       count = ChosenPermanents.count choice
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -892,7 +925,7 @@ chosenPermanents offered purpose legal resolving controller source choice = do
         amount
         count
         admits
-        (case offered of Possible can -> filter (\oid -> can oid gs) candidates; Present -> candidates; LastKnown -> candidates)
+        (case offered of Possible _ can -> filter (\oid -> can oid gs) candidates; Present -> candidates; LastKnown -> candidates)
 
 -- CR 608.2d: may a candidate join the picks so far under a TotalCap? Each is
 -- weighed against its own projection, a negative weight counting as it is (CR
@@ -998,8 +1031,16 @@ data Members
     Present
   | -- | CR 608.2h: every one, a departed member by last known information, for an instruction only reading its pick.
     LastKnown
-  | -- | CR 608.2d: those still in the game, a pick offered only those the predicate says the instruction can act on.
-    Possible (ObjectId.ObjectId -> GameState.GameState -> Bool)
+  | -- | CR 608.2d: those still in the game, a pick offered only those the predicate says the instruction can act on, both read off the board given.
+    Possible (Game.Type.Game GameState.GameState) (ObjectId.ObjectId -> GameState.GameState -> Bool)
+
+-- The board an ask reads its candidates off: the live one but for a sacrifice's
+-- (actionBoard).
+boardOf :: Members -> Game.Type.Game GameState.GameState
+boardOf offered = case offered of
+  Present -> State.get
+  LastKnown -> State.get
+  Possible board _ -> board
 
 -- The objects an ObjectRef names, for every opcode whose ref may be a CR 608.2d
 -- question: the asking arms are answered here in the Game monad, and every other
@@ -1026,7 +1067,7 @@ askingObjects ::
   Game.Type.Game [ObjectId.ObjectId]
 askingObjects offered forKind resolving source controller legal chosen ref =
   let swept :: Game.Type.Game [ObjectId.ObjectId]
-      swept = State.gets (\gs -> Slots.objectRefObjects legal resolving controller source gs ref)
+      swept = fmap (\gs -> Slots.objectRefObjects legal resolving controller source gs ref) (boardOf offered)
    in case ref of
         -- Fall of the Thran's "two land cards from their graveyard": the count per
         -- chooser, DISTINCT cards (CR 608.2c's rules of English), asked in APNAP order
@@ -2632,7 +2673,7 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
       candidates = case offered of
         Present -> stillPresent gs members
         LastKnown -> members
-        Possible _ -> stillPresent gs members
+        Possible _ _ -> stillPresent gs members
       matching = Slots.matchingFromAmong legal resolving controller source gs filter_ candidates
       weighs = Quantity.evaluateFor viewOf context gs resolving
       oneEach = onePerAdmits legal resolving source controller gs
@@ -2668,7 +2709,7 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
       -- Cage leaves among the milled cards". A choice made before the put
       -- (Thieves' Auction's) is a BindObjects pick, not filtered here.
       offerable = case (selection, offered) of
-        (CardSelection.ByChoice, Possible can) -> filter (\oid -> can oid gs)
+        (CardSelection.ByChoice, Possible _ can) -> filter (\oid -> can oid gs)
         _ -> id
   fmap named $ case pileChooser of
     Nothing -> pick AnyNumberOf.CardsFromAmong (offerable matching)
@@ -5163,6 +5204,20 @@ shufflesAfter destination = case destination of
 -- that keep the group apart -- Event.differingKept over the projection.
 differing :: Set.Set DifferentIn.DifferentIn -> GameState.GameState -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 differing axes gs = Event.differingKept (Target.objectDiffering axes gs)
+
+-- Search.sharing: the cards, in order, that hold one value of the trait in
+-- common with every card kept ahead of them (CR 205.3i), the first always kept.
+-- No trait is no constraint.
+sharingKept :: Maybe Trait.Trait -> GameState.GameState -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
+sharingKept sharing gs oids = case (sharing, oids) of
+  (Just trait, first : rest) ->
+    let go held remaining = case remaining of
+          [] -> []
+          oid : more ->
+            let common = Set.intersection held (Cost.sharedValuesOf trait oid gs)
+             in if Set.null common then go held more else oid : go common more
+     in first : go (Cost.sharedValuesOf trait first gs) rest
+  _ -> oids
 
 -- Search.descriptions (CR 701.23h): the cards, in order, that can each answer
 -- for a distinct description together with every card kept ahead of them. No
