@@ -142,8 +142,10 @@
             "value": {
               "type": "Unblocked",
               "value": {
-                "type": "IsBound",
-                "value": "target"
+                "creature": {
+                  "type": "IsBound",
+                  "value": "target"
+                }
               }
             }
           },

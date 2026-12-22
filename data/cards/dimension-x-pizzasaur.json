@@ -48,8 +48,7 @@
                           "quantity": {
                             "type": "Literal",
                             "value": 3
-                          },
-                          "tally": "lost"
+                          }
                         }
                       }
                     ]

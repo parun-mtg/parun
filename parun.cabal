@@ -2193,6 +2193,8 @@ library
     Parun.Codec.TypeLineSpec
     Parun.Codec.TypesAre
     Parun.Codec.TypesAreSpec
+    Parun.Codec.UnblockedTrigger
+    Parun.Codec.UnblockedTriggerSpec
     Parun.Codec.Unblocking
     Parun.Codec.UnblockingSpec
     Parun.Codec.Undesignate
@@ -2568,8 +2570,6 @@ library
     Parun.Extra.EitherSpec
     Parun.Extra.Exception
     Parun.Extra.ExceptionSpec
-    Parun.Extra.Generics
-    Parun.Extra.GenericsSpec
     Parun.Extra.Int
     Parun.Extra.Integer
     Parun.Extra.IntegerSpec
@@ -2679,8 +2679,19 @@ library
     Parun.Oracle.Predicate
     Parun.Oracle.Prose
     Parun.Oracle.Replacement
+    Parun.Oracle.Syntax.Ability
+    Parun.Oracle.Syntax.Cost
+    Parun.Oracle.Syntax.Effect
+    Parun.Oracle.Syntax.Grammar
+    Parun.Oracle.Syntax.Keyword
+    Parun.Oracle.Syntax.Noun
+    Parun.Oracle.Syntax.Number
+    Parun.Oracle.Syntax.Reference
+    Parun.Oracle.Syntax.Scope
+    Parun.Oracle.Syntax.Trigger
     Parun.Oracle.Target
     Parun.Oracle.Trigger
+    Parun.OracleReadingSpec
     Parun.OracleSpec
     Parun.OutsideTheGameSpec
     Parun.PhasingSpec
@@ -3998,6 +4009,7 @@ library
     Parun.Types.TurnWindow
     Parun.Types.TypeLine
     Parun.Types.TypesAre
+    Parun.Types.UnblockedTrigger
     Parun.Types.Unblocking
     Parun.Types.Undesignate
     Parun.Types.Undoing

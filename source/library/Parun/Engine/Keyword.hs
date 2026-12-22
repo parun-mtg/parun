@@ -297,6 +297,7 @@ import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.VanillaCreatureToken as VanillaCreatureToken
 import qualified Parun.Types.Ward as Ward
@@ -6815,7 +6816,7 @@ frenzy n =
               (ObjectRef.EachMatching Filter.IsSource)
               Nothing
           )
-   in Mint.trigger (TriggerCondition.Attacks (AttackTrigger.Unblocked Filter.IsSource)) (Seq.singleton effect)
+   in Mint.trigger (TriggerCondition.Attacks (AttackTrigger.Unblocked UnblockedTrigger.defaultValue)) (Seq.singleton effect)
 
 -- CR 702.130a: bushido's CR 509.3c condition and annihilator's CR 508.5 player,
 -- read off GameEvent.AttackerBlocked through Binding.triggerPlayer. NOT the

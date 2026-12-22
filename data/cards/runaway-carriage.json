@@ -42,6 +42,11 @@
           }
         }
       },
+      "keywords": [
+        {
+          "type": "Trample"
+        }
+      ],
       "manaCost": [
         {
           "type": "Generic",

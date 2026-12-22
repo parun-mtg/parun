@@ -1,9 +1,7 @@
-{-# LANGUAGE DeriveGeneric #-}
 {-# LANGUAGE Safe #-}
 
 module Parun.Types.Measure where
 
-import qualified GHC.Generics as Generics
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 
 -- | A numeric characteristic read off an object's projected view
@@ -42,4 +40,25 @@ data Measure
     TotalKeywordValue KeywordFamily.KeywordFamily
   | -- | CR 601.2i: a spell's place among every spell cast this turn, itself included.
     CastOrdinal
-  deriving (Eq, Generics.Generic, Ord, Show)
+  deriving (Eq, Ord, Show)
+
+-- | Every value. Parun.Codec.MeasureSpec's "lists every constructor" case
+-- proves none the codec reads is left out.
+every :: [Measure]
+every =
+  [ Power,
+    Toughness,
+    TotalPowerAndToughness,
+    BasePower,
+    BaseToughness,
+    ManaValue,
+    ColorCount,
+    CreatureTypeCount,
+    Loyalty,
+    UnlockedDoors,
+    LockedDoors,
+    ModesChosen,
+    ActivatedAbilityCount,
+    CastOrdinal
+  ]
+    <> fmap TotalKeywordValue [minBound .. maxBound]

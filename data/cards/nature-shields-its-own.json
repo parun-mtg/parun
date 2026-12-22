@@ -45,32 +45,34 @@
             "value": {
               "type": "Unblocked",
               "value": {
-                "type": "And",
-                "value": [
-                  {
-                    "type": "HasCardType",
-                    "value": "Creature"
-                  },
-                  {
-                    "type": "Or",
-                    "value": [
-                      {
-                        "type": "IsAttackingPlayer",
-                        "value": {
-                          "type": "You"
+                "creature": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "IsAttackingPlayer",
+                          "value": {
+                            "type": "You"
+                          }
+                        },
+                        {
+                          "type": "IsAttackingPlaneswalker",
+                          "value": "You"
+                        },
+                        {
+                          "type": "IsAttackingBattle",
+                          "value": "You"
                         }
-                      },
-                      {
-                        "type": "IsAttackingPlaneswalker",
-                        "value": "You"
-                      },
-                      {
-                        "type": "IsAttackingBattle",
-                        "value": "You"
-                      }
-                    ]
-                  }
-                ]
+                      ]
+                    }
+                  ]
+                }
               }
             }
           },

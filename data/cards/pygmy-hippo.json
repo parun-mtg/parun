@@ -99,9 +99,7 @@
             "type": "Attacks",
             "value": {
               "type": "Unblocked",
-              "value": {
-                "type": "IsSource"
-              }
+              "value": {}
             }
           },
           "modal": {

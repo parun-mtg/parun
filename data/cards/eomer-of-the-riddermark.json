@@ -1,6 +1,11 @@
 {
   "faces": [
     {
+      "keywords": [
+        {
+          "type": "Haste"
+        }
+      ],
       "manaCost": [
         {
           "type": "Generic",

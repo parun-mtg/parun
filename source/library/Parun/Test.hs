@@ -89,7 +89,6 @@ import qualified Parun.ExpirySpec
 import qualified Parun.Extra.BuilderSpec
 import qualified Parun.Extra.EitherSpec
 import qualified Parun.Extra.ExceptionSpec
-import qualified Parun.Extra.GenericsSpec
 import qualified Parun.Extra.IntSpec
 import qualified Parun.Extra.IntegerSpec
 import qualified Parun.Extra.MonoidSpec
@@ -151,6 +150,7 @@ import qualified Parun.MtgishSpec
 import qualified Parun.MulliganSpec
 import qualified Parun.MutateSpec
 import qualified Parun.ObjectRestrictionSpec
+import qualified Parun.OracleReadingSpec
 import qualified Parun.OracleSpec
 import qualified Parun.OutsideTheGameSpec
 import qualified Parun.PhasingSpec
@@ -379,7 +379,6 @@ spec s dataRoot reference corpus = do
   Parun.Play.Match.FlagSpec.spec s
   Parun.Play.FitSpec.spec s
   Parun.Play.OpponentSpec.spec s
-  Parun.Extra.GenericsSpec.spec s
   Parun.Extra.OrdSpec.spec s
   Parun.Extra.SemigroupSpec.spec s
   Parun.Extra.TextSpec.spec s
@@ -430,6 +429,7 @@ spec s dataRoot reference corpus = do
   Parun.MulliganSpec.spec s registry
   Parun.MutateSpec.spec s registry
   Parun.MtgishSpec.spec s
+  Parun.OracleReadingSpec.spec s dataRoot corpus
   Parun.OracleSpec.spec s
   Parun.OutsideTheGameSpec.spec s registry
   Parun.PhasingSpec.spec s registry

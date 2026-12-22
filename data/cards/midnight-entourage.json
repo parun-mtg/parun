@@ -101,10 +101,6 @@
                           "value": "Aetherborn"
                         },
                         {
-                          "type": "HasCardType",
-                          "value": "Creature"
-                        },
-                        {
                           "type": "HeldBy",
                           "value": {
                             "holder": "Controller",

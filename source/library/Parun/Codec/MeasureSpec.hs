@@ -2,9 +2,10 @@
 
 module Parun.Codec.MeasureSpec where
 
+import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Measure as Measure
-import qualified Parun.Extra.Generics as Generics
+import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -24,5 +25,12 @@ spec s = Spec.describe s "Parun.Codec.Measure" $ do
       Measure.codec
       (Measure.TotalKeywordValue KeywordFamily.Bushido)
       " {\"TotalKeywordValue\":\"Bushido\"} "
-  Spec.it s "round trips every constructor" $ Common.assertValuesCodec s Measure.codec Generics.every
+  -- Against the codec's arms, a list kept apart from Measure.every: a
+  -- constructor in neither is one no card can write.
+  Spec.it s "lists every constructor" $
+    Spec.assertEq
+      s
+      (Set.fromList (fmap Measure.tagOf Measure.every))
+      (Set.fromList (fmap Arm.tag Measure.arms))
+  Spec.it s "round trips every constructor" $ Common.assertValuesCodec s Measure.codec Measure.every
   Spec.it s "has a schema" $ Common.assertHasSchema s Measure.codec
