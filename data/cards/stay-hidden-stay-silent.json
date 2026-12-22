@@ -34,6 +34,14 @@
                       {
                         "type": "ShuffleIntoLibrary",
                         "value": {
+                          "library": {
+                            "type": "HolderOfBound",
+                            "value": {
+                              "holder": "Owner",
+                              "hop": "Host",
+                              "slot": "self"
+                            }
+                          },
                           "ref": {
                             "type": "EachMatching",
                             "value": {
