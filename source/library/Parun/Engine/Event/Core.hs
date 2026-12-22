@@ -4761,7 +4761,7 @@ changeZonesPutTogether settle putters batch = (<* Settle.entryEffects settle (co
         new <- puttingBy (Map.lookup oid putters) (changeZoneAttaching settle (Just before) sofar oid dest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty)
         Settle.entryEffects settle (== EntryRun.AsEnters)
         pure (Foldable.foldr Set.insert sofar new, (oid, new) : acc)
-  ordered <- Record.orderEntries Nothing entering
+  ordered <- Record.orderEntries Nothing (Set.fromList entering) entering
   -- The battlefield-bound members take the order orderEntries answered, in
   -- the slots they held; every other member keeps its place.
   let reorder rest move@(_, dest) = case (dest, rest) of

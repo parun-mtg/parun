@@ -519,7 +519,7 @@ defineOnToken face modification =
 -- Encore cast from an otherwise empty hand discards nothing, still draws, and
 -- creates no reflexive" proves the draw is not what it reads. The one widening
 -- is a CR 608.2d choice written as its own opcode ahead of the act on it
--- (`choiceAhead`): "tap any number of untapped artifacts you control" is one
+-- (Children.choiceAhead): "tap any number of untapped artifacts you control" is one
 -- printed instruction, so the choice's classification rides with the tap.
 --
 -- Two rulings settle what happenedBetween's board difference cannot
@@ -560,11 +560,11 @@ applyClauseStep resolving source applyOne previous effect = do
   Monad.unless skipped (applyOne effect)
   after <- State.get
   let ahead = maybe False (\asked -> aheadOfNext asked && admitsNone asked) previous
-  pure (MkAsked before after (ahead || choosesAnyNumber effect) (choiceAhead effect))
+  pure (MkAsked before after (ahead || choosesAnyNumber effect) (Children.choiceAhead effect))
 
 -- One instruction of applyClauseEffects' fold, as the next one asks about it:
 -- the states it ran between, whether its choice -- or one written ahead of it
--- (`choiceAhead`) -- admitted choosing none, and whether it is itself such a
+-- (Children.choiceAhead) -- admitted choosing none, and whether it is itself such a
 -- choice.
 data Asked = MkAsked
   { askedBefore :: GameState.GameState,
@@ -611,14 +611,6 @@ choosesAnyNumber effect =
           RemovalCount.AnyNumber -> True
           RemovalCount.All -> False
         _ -> False
-
--- CR 608.2d: a choice bound for the NEXT instruction to act on, which is how
--- parun writes the choosing half of one printed instruction.
-choiceAhead :: Effect.Effect card ability -> Bool
-choiceAhead effect = case effect of
-  Effect.ChoosePermanents {} -> True
-  Effect.Divide {} -> True
-  _ -> False
 
 -- CR 701.8a / 701.21a: does this instruction's action take permanents off the
 -- battlefield through the destroy or the sacrifice funnel?
@@ -676,18 +668,10 @@ actionBoard resolving source = State.gets $ \live ->
 -- of it and the instruction that acts on them. A body ending on a choice has
 -- a last action that only chooses.
 loopActions :: [Effect.Effect card ability] -> [([Effect.Effect card ability], Maybe (Effect.Effect card ability))]
-loopActions effects = case span choosesOnly effects of
+loopActions effects = case span Children.choosesOnly effects of
   ([], []) -> []
   (choices, []) -> [(choices, Nothing)]
   (choices, action : rest) -> (choices, Just action) : loopActions rest
-
--- CR 608.2d: an instruction that makes a choice and takes no action: a choice
--- bound for a later instruction (`choiceAhead`), or a loop of them. Tariff's
--- inner loop is the second, its offer and its pick of what goes unpaid.
-choosesOnly :: Effect.Effect card ability -> Bool
-choosesOnly effect = case effect of
-  Effect.ForEach loop -> Foldable.all choosesOnly (Children.loopBodies loop)
-  _ -> choiceAhead effect
 
 -- CR 603.12: record that an instruction did fewer than the number it named.
 fallShort :: Game.Type.Game ()

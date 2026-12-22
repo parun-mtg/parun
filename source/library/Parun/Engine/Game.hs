@@ -1493,6 +1493,17 @@ deleteObject oid gs = case lookupObject oid gs of
     let g1 = removeFromZones oid gs
      in g1 {GameState.objects = Map.delete oid (GameState.objects g1)}
 
+-- CR 614.12 / 614.17d: the board with `oid` on the battlefield as it now is,
+-- under `under`, or where it is already there, unmoved.
+arrivingUnder :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+arrivingUnder under oid gs = case lookupObject oid gs of
+  Just obj
+    | Object.zone obj /= Zone.Battlefield ->
+        let left = removeFromZones oid gs
+            arrived = obj {Object.zone = Zone.Battlefield, Object.enteredUnder = under}
+         in insertIntoZone Zone.Battlefield LibraryPosition.defaultValue (Object.owner obj) oid left {GameState.objects = Map.insert oid arrived (GameState.objects left)}
+  _ -> gs
+
 removeFromZones :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 removeFromZones oid gs =
   let found = lookupObject oid gs
