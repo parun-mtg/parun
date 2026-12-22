@@ -340,10 +340,11 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
           pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
 
 -- CR 400.1: the objects a count over one player's copy of a zone folds over.
--- CR 108.2b: a token awaiting CR 704.5d in a hand, graveyard or exile is no card
--- there (go-ninja-go-exiles-a-token-cosmogoyf-does-not-count). A library's
--- members stay whole: Warp World's "that many" counts a token shuffled in
--- (warp-world-counts-a-token-but-reveals-only-cards).
+-- CR 108.2b: a token awaiting CR 704.5d in a hand, library, graveyard or exile
+-- is no card there (go-ninja-go-exiles-a-token-cosmogoyf-does-not-count,
+-- cr-108-2b-out-of-the-tombs-replaces-draws-from-a-library-holding-only-a-token).
+-- Warp World's "that many" counts the permanents shuffled in, tokens included,
+-- as they left (warp-world-counts-a-token-but-reveals-only-cards).
 --
 -- CR 801.2: a permanent or a spell is in range when its CONTROLLER is, so the
 -- battlefield and the stack are narrowed by the projected controller rather
@@ -352,7 +353,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
 residents :: ViewOf -> Zone.Zone -> [PlayerId.PlayerId] -> GameState.GameState -> [ObjectId.ObjectId]
 residents viewOf zone pids gs
   | heldByController zone = filter (\oid -> Foldable.any (\pid -> Foldable.elem pid pids) (viewOf oid >>= Filter.controller)) (Game.ownedMembers zone Nothing gs)
-  | Foldable.elem zone [Zone.Graveyard, Zone.Hand, Zone.Exile] = Foldable.concatMap (\pid -> Game.cardsIn zone pid gs) pids
+  | Foldable.elem zone [Zone.Library, Zone.Graveyard, Zone.Hand, Zone.Exile] = Foldable.concatMap (\pid -> Game.cardsIn zone pid gs) pids
   | otherwise = Foldable.concatMap (\pid -> Game.zoneMembers zone pid gs) pids
 
 -- CR 108.4 / 110.2: the zones whose objects have controllers, so whose copy of

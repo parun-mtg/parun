@@ -4410,7 +4410,7 @@ claimOfGiven board slots pid oid component gs =
         -- Hall's condition then asks; a FENCE, no card in `data/cards/` moving the
         -- top of its library twice in one cost.
         CostComponent.MoveTopOfLibrary move ->
-          claim (ClaimAxis.Removal Zone.Library) (Set.fromList (Game.zoneMembers Zone.Library pid gs)) (MoveTopOfLibrary.count move)
+          claim (ClaimAxis.Removal Zone.Library) (Set.fromList (Game.cardsIn Zone.Library pid gs)) (MoveTopOfLibrary.count move)
         -- CR 701.20b removes nothing: the cards stay where they were.
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.DrawCard -> Nothing
@@ -6462,9 +6462,9 @@ canPayComponentGiven board slots pid oid component gs = case component of
   --
   -- This component ALONE, Sacrifice's caveat: two moves in one cost can each
   -- see the same cards here, and `jointlyPayable` asks them together.
-  CostComponent.MoveTopOfLibrary move -> Natural.length (Game.zoneMembers Zone.Library pid gs) >= MoveTopOfLibrary.count move
+  CostComponent.MoveTopOfLibrary move -> Natural.length (Game.cardsIn Zone.Library pid gs) >= MoveTopOfLibrary.count move
   -- CR 118.3: there must be that many cards to show.
-  CostComponent.RevealTopOfLibrary n -> Natural.length (Game.zoneMembers Zone.Library pid gs) >= n
+  CostComponent.RevealTopOfLibrary n -> Natural.length (Game.cardsIn Zone.Library pid gs) >= n
   -- CR 121.3: a draw from an empty library is still a draw the payer may choose,
   -- unless an effect says they can't draw (CR 121.2b's limit, counted across the
   -- whole cost by `jointlyPayableGiven`).
@@ -9391,7 +9391,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- prints this reads back what it showed.
   CostComponent.RevealTopOfLibrary n -> do
     gs <- State.get
-    Foldable.traverse_ (revealPaying paidFor pid) (List.genericTake n (Game.zoneMembers Zone.Library pid gs))
+    Foldable.traverse_ (revealPaying paidFor pid) (List.genericTake n (Game.cardsIn Zone.Library pid gs))
     pure bindsNothing
   -- A Killer Among Us's ruling: the secret choice, shown to every player.
   -- Binds no slot: the reading ability asks Object.chosenSubtype itself.
