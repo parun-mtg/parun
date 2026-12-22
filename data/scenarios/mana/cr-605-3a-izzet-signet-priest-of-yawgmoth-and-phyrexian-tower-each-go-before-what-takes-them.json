@@ -1,0 +1,81 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest",
+            "ready": true
+          },
+          {
+            "card": "Priest of Yawgmoth",
+            "label": "priest",
+            "ready": true
+          },
+          {
+            "card": "Phyrexian Tower",
+            "label": "tower",
+            "ready": true
+          },
+          {
+            "card": "Izzet Signet",
+            "label": "signet",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Wurmcoil Engine",
+            "label": "wurmcoil"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a Izzet Signet, Priest of Yawgmoth and Phyrexian Tower each go before what takes them",
+  "note": "Forest feeds the Signet, the Priest sacrifices it, and the Tower sacrifices the Priest: {U}{R}{B}{B}{B}{B}.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $wurmcoil",
+            "ActivateManaAbility $forest",
+            "ActivateManaAbility $priest",
+            "ActivateManaAbility $tower",
+            "ActivateManaAbility $signet"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

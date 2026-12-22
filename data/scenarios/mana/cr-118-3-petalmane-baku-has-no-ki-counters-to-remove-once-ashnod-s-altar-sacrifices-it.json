@@ -51,8 +51,7 @@
         "View": {
           "is": [
             "Pass",
-            "ActivateManaAbility $altar",
-            "ActivateManaAbility $baku"
+            "ActivateManaAbility $altar"
           ],
           "of": "Offered",
           "player": "alice"
