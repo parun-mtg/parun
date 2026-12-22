@@ -892,8 +892,9 @@ reacts = Maybe.isJust . (Event.abilityTriggeredOf . LoggedEvent.event <=< Pendin
 --
 -- `samples` are the CR 603.10 samples the first round was gathered over, kept
 -- for `triggeredEvent` past their clearing, and `boards` the games those events
--- left (Snapshots.boardAfterEvent), kept likewise; a later round's events are records
--- of abilities triggering, which `triggeredEvent` reads no sample for.
+-- left (Snapshots.boardAfterEvent), kept likewise for it and the round's own
+-- gather; a later round's events are records of abilities triggering, which
+-- `triggeredEvent` reads no sample for.
 reactions :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> Map.Map EventGroup.EventGroup GameState.GameState -> [PendingTrigger.PendingTrigger] -> Game.Type.Game [PendingTrigger.PendingTrigger]
 reactions samples boards incoming = do
   before <- State.get
@@ -912,7 +913,9 @@ reactions samples boards incoming = do
       -- is cleared at the turn handoff. Only that rider's bearers are stored, so
       -- the record stays the size of the rider's use rather than the game's.
       State.modify' (\g -> g {GameState.history = (GameState.history g) {History.triggeredThisGame = History.triggeredThisGame (GameState.history g) <> Seq.fromList (Maybe.mapMaybe perGameRecord batch)}})
-      gs <- State.get
+      -- The boards the batch's events left are put back for the gather, which
+      -- reads an entrant as it entered (CR 603.6a, Event.Match.atEntry).
+      gs <- State.gets (\g -> g {GameState.snapshots = (GameState.snapshots g) {Snapshots.boardAfterEvent = Map.union (Snapshots.boardAfterEvent (GameState.snapshots g)) boards}})
       let recorded = Event.unscannedGrouped gs
           fresh = Event.reactionTriggers recorded gs
       -- A CR 603.7 entry watching an ability trigger. Can ASK (CR 603.7b), so

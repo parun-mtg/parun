@@ -946,8 +946,9 @@ triggeredNames oid entry = case entry of
 
 -- Whether a causer recorded under this move names it: an attacker does, read
 -- by id by WatchedAbility.CausedByOwnAttack (CR 508.3), while CR 603.6a's
--- entrant does not, WatchedAbility.CausedByEntry reading only that the key is
--- there; proved by
+-- entrant does not: WatchedAbility.CausedByEntry reads it only in the gather
+-- Engine.reactions runs as it writes the record, or for the record's own
+-- source, which triggeredNames names already; proved by
 -- data/scenarios/mana/cr-601-2g-two-plains-whose-entry-triggered-landfall-are-one-mana-source.json.
 causerNames :: TriggeringMove.TriggeringMove -> Bool
 causerNames move = case move of

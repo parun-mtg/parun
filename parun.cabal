@@ -462,6 +462,8 @@ library
     Parun.Codec.CausedAct
     Parun.Codec.CausedActSpec
     Parun.Codec.CausedBy
+    Parun.Codec.CausingEntry
+    Parun.Codec.CausingEntrySpec
     Parun.Codec.CeilingSpan
     Parun.Codec.CeilingSpanSpec
     Parun.Codec.ChangeCount
@@ -977,6 +979,8 @@ library
     Parun.Codec.EntryActSpec
     Parun.Codec.EntryAttack
     Parun.Codec.EntryAttackSpec
+    Parun.Codec.EntryBearer
+    Parun.Codec.EntryBearerSpec
     Parun.Codec.EntryBlock
     Parun.Codec.EntryBlockSpec
     Parun.Codec.EntryController
@@ -3031,6 +3035,7 @@ library
     Parun.Types.Cause
     Parun.Types.CausedAct
     Parun.Types.CausedBy
+    Parun.Types.CausingEntry
     Parun.Types.CeilingSpan
     Parun.Types.ChangeCount
     Parun.Types.ChangeMode
@@ -3318,6 +3323,7 @@ library
     Parun.Types.Entry
     Parun.Types.EntryAct
     Parun.Types.EntryAttack
+    Parun.Types.EntryBearer
     Parun.Types.EntryBlock
     Parun.Types.EntryController
     Parun.Types.EntryCounter

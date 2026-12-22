@@ -35,7 +35,8 @@
             "type": "AbilityWatch",
             "value": {
               "ability": {
-                "type": "CausedByEntry"
+                "type": "CausedByEntry",
+                "value": {}
               },
               "controller": "AnyPlayer"
             }

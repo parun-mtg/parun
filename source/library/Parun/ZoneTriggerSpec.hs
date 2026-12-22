@@ -90,6 +90,7 @@ import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.CastUnderWay as CastUnderWay
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
+import qualified Parun.Types.CausingEntry as CausingEntry
 import qualified Parun.Types.ChapterMoment as ChapterMoment
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
@@ -143,6 +144,7 @@ import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.EntersTrigger as EntersTrigger
+import qualified Parun.Types.EntryBearer as EntryBearer
 import qualified Parun.Types.Expended as Expended
 import qualified Parun.Types.ExploitTrigger as ExploitTrigger
 import qualified Parun.Types.Exploited as Exploited
@@ -1873,7 +1875,7 @@ representativeEvents cond =
                 WatchedAbility.SagaFinalChapter ChapterMoment.Triggers -> triggering
                 WatchedAbility.SagaFinalChapter ChapterMoment.Resolves -> GameEvent.TriggeredAbilityFinished record
                 WatchedAbility.CausedByOwnAttack -> triggering
-                WatchedAbility.CausedByEntry -> triggering
+                WatchedAbility.CausedByEntry _ -> triggering
         -- CR 726.1's own event, and the only one this condition admits. CR 726.3
         -- makes it name exactly one player, so there is no second shape of the
         -- event for the floor to differ on. bob rather than the perspective
@@ -2311,7 +2313,8 @@ everyTriggerCondition =
     TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch (WatchedAbility.SagaFinalChapter ChapterMoment.Triggers) PlayerRelation.You),
     TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch (WatchedAbility.SagaFinalChapter ChapterMoment.Resolves) PlayerRelation.You),
     TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch WatchedAbility.CausedByOwnAttack PlayerRelation.You),
-    TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch WatchedAbility.CausedByEntry PlayerRelation.AnyPlayer),
+    TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch (WatchedAbility.CausedByEntry (CausingEntry.MkCausingEntry (Filter.Type.And []) EntryBearer.AnyObject)) PlayerRelation.AnyPlayer),
+    TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch (WatchedAbility.CausedByEntry (CausingEntry.MkCausingEntry (Filter.Type.And []) EntryBearer.TheEntrant)) PlayerRelation.Opponent),
     -- BOTH relations, on the SpellCast pair's reasoning above: an eventBindings
     -- arm that had cased on the relation and stamped nothing under one of them
     -- would go unseen if only one were listed. Custodi Lich prints the You form

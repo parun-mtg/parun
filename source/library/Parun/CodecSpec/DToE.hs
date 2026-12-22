@@ -95,6 +95,7 @@ import qualified Parun.Codec.EntrantSpec
 import qualified Parun.Codec.EntriesTriggerSpec
 import qualified Parun.Codec.EntryActSpec
 import qualified Parun.Codec.EntryAttackSpec
+import qualified Parun.Codec.EntryBearerSpec
 import qualified Parun.Codec.EntryBlockSpec
 import qualified Parun.Codec.EntryControllerSpec
 import qualified Parun.Codec.EntryExtentSpec
@@ -153,6 +154,7 @@ spec s = do
   Parun.Codec.EntersTriggerSpec.spec s
   Parun.Codec.EntriesTriggerSpec.spec s
   Parun.Codec.EntryTriggeringSpec.spec s
+  Parun.Codec.EntryBearerSpec.spec s
   Parun.Codec.DraftNoteSpec.spec s
   Parun.Codec.DraftNoteTallySpec.spec s
   Parun.Codec.ExploitTriggerSpec.spec s
