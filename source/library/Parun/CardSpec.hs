@@ -3226,6 +3226,8 @@ namedTokens =
       -- Kwia Vigorbloom's "a colorless artifact token named Lotus".
       CardName.MkCardName (Text.pack "Lotus"),
       -- Roxanne, Starfall Savant's "a tapped colorless artifact token named
+      -- The Rani's "a red Aura enchantment token named Mark of the Rani".
+      CardName.MkCardName (Text.pack "Mark of the Rani"),
       -- Meteorite".
       CardName.MkCardName (Text.pack "Meteorite"),
       -- Mole Man, Moloid Master's "a 1/1 green Minion creature token named
