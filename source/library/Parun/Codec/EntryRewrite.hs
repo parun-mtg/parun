@@ -80,7 +80,8 @@ codec abilityCodec effectCodec =
       Arm.payload "EntersAttachedTo" (Filter.codec Keyword.codec) EntryRewrite.EntersAttachedTo (\x -> case x of EntryRewrite.EntersAttachedTo y -> Just y; _ -> Nothing),
       Arm.payload "RunEffects" (Common.seq effectCodec) (EntryRewrite.RunEffects EntryRun.AsEnters) (\x -> case x of EntryRewrite.RunEffects EntryRun.AsEnters y -> Just y; _ -> Nothing),
       Arm.payload "ThenPutterRuns" (Common.seq effectCodec) (EntryRewrite.RunEffects EntryRun.ThenByPutter) (\x -> case x of EntryRewrite.RunEffects EntryRun.ThenByPutter y -> Just y; _ -> Nothing),
-      Arm.payload "InOrder" (Common.nonEmpty (codec abilityCodec effectCodec)) EntryRewrite.InOrder (\x -> case x of EntryRewrite.InOrder y -> Just y; _ -> Nothing)
+      Arm.payload "InOrder" (Common.nonEmpty (codec abilityCodec effectCodec)) (EntryRewrite.InOrder False) (\x -> case x of EntryRewrite.InOrder False y -> Just y; _ -> Nothing),
+      Arm.payload "MayInOrder" (Common.nonEmpty (codec abilityCodec effectCodec)) (EntryRewrite.InOrder True) (\x -> case x of EntryRewrite.InOrder True y -> Just y; _ -> Nothing)
     ]
 
 -- | ChooseQuality's payload, @chooser@ defaulting to the controller.
@@ -125,4 +126,5 @@ tagOf x = case x of
   EntryRewrite.EntersAttachedTo {} -> "EntersAttachedTo"
   EntryRewrite.RunEffects EntryRun.AsEnters _ -> "RunEffects"
   EntryRewrite.RunEffects EntryRun.ThenByPutter _ -> "ThenPutterRuns"
-  EntryRewrite.InOrder {} -> "InOrder"
+  EntryRewrite.InOrder False _ -> "InOrder"
+  EntryRewrite.InOrder True _ -> "MayInOrder"

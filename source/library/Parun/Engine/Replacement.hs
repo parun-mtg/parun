@@ -1719,7 +1719,7 @@ admitsEntry gs oid rewrite = case rewrite of
       && Maybe.isJust (Game.cardOf oid gs >>= Card.backFace)
   -- One ability, so one applicability: every member's rule condition. The
   -- conditional arms above are keyword-minted, and no printed sequence holds one.
-  EntryRewrite.InOrder rewrites -> Foldable.all (admitsEntry gs oid) rewrites
+  EntryRewrite.InOrder _ rewrites -> Foldable.all (admitsEntry gs oid) rewrites
 
 -- CR 614.16 versus CR 614.1: does this placement's PROVENANCE satisfy the
 -- pattern's subject?
@@ -1778,7 +1778,7 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.PayAnyLife _ -> Nothing
   EntryRewrite.EntersTransformed -> Nothing
   EntryRewrite.RunEffects _ _ -> Nothing
-  EntryRewrite.InOrder rewrites -> Foldable.asum (fmap entryCostOf rewrites)
+  EntryRewrite.InOrder _ rewrites -> Foldable.asum (fmap entryCostOf rewrites)
 
 -- Every way to take exactly `n` of the candidates, in their order.
 subsetsOf :: Natural.Type.Natural -> [a] -> [[a]]
@@ -2561,7 +2561,7 @@ bucketOfEffect re = case re of
   -- with every other entry rewrite that merely does something.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ _)) -> ReplacementBucket.Other
   -- CR 616.1: one effect, so it ranks where its most-favoured member would.
-  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> Foldable.minimum (fmap (bucketOfEffect . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites)
+  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder _ rewrites)) -> Foldable.minimum (fmap (bucketOfEffect . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites)
   ReplacementEffect.DamageR {} -> ReplacementBucket.Other
   ReplacementEffect.DestructionR _ -> ReplacementBucket.Other
   ReplacementEffect.CounterR {} -> ReplacementBucket.Other
@@ -2777,7 +2777,7 @@ readsApplier re = case re of
   -- run the same effects for the same player whoever holds the row.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ _)) -> False
   -- Reads the applier when any member does.
-  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> Foldable.any (readsApplier . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
+  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder _ rewrites)) -> Foldable.any (readsApplier . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   -- The rewritten amount is the effect's (Galvanic Blast, Furnace of Rath), and
   -- a prevention prevents the same event whoever's row it is (Fog). CR 615.7's
   -- shield is no exception: what makes two shields differ is how much each has
@@ -3152,7 +3152,7 @@ readsSource effect = case effect of
   -- two such rows on different sources make different copies and the entering
   -- creature's controller is asked which applies last.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy _)) -> True
-  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> Foldable.any (readsSource . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
+  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder _ rewrites)) -> Foldable.any (readsSource . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   ReplacementEffect.EntryR {} -> False
   -- A computed scaling reads the source (computedScaling); nothing else here does.
   ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.Scale scaling) _ _) -> computedScaling scaling
@@ -3383,7 +3383,7 @@ oneSentenceOfChoices candidates = case candidates of
 placesCounters :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 placesCounters effect = case effect of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounters {})) -> True
-  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> Foldable.all (placesCounters . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
+  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder _ rewrites)) -> Foldable.all (placesCounters . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   _ -> False
 
 -- CR 616.1 / 101.4c: what an entry row reads and changes outside its own
@@ -3471,7 +3471,7 @@ entryAccess gs seat oid =
         CopyDomain.InZone Zone.Battlefield -> GameState.battlefield gs
         _ -> Set.empty
       go onCopy rewrite = case rewrite of
-        EntryRewrite.InOrder rewrites -> foldMap (go onCopy) rewrites
+        EntryRewrite.InOrder _ rewrites -> foldMap (go onCopy) rewrites
         EntryRewrite.AsCopy copy -> onCopy copy
         EntryRewrite.ChoiceOf _ -> mempty
         EntryRewrite.ChoiceByCoinFlip _ -> mempty
@@ -3704,7 +3704,7 @@ recordsAChoice effect = case effect of
     EntryRewrite.PayAnyLife _ -> False
     EntryRewrite.EntersTransformed -> False
     EntryRewrite.RunEffects _ _ -> False
-    EntryRewrite.InOrder rewrites -> Foldable.all (recordsAChoice . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
+    EntryRewrite.InOrder _ rewrites -> Foldable.all (recordsAChoice . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   ReplacementEffect.ZoneChangeR {} -> False
   ReplacementEffect.DamageR {} -> False
   ReplacementEffect.DestructionR {} -> False
