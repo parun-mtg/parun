@@ -316,14 +316,14 @@ fixedXUnlessPaid face cost
   | Maybe.isNothing (Face.definedX face) && manaHasVariable (Cost.MkCost (Face.manaCost face) []) && not (manaHasVariable cost) = CostAmount.Engine.substituteAnnounced Binding.variableX 0 cost
   | otherwise = cost
 
--- CR 118.9: the alternative cost a CR 601.3 permission states, settled against
--- the face being cast.
+-- CR 118.9: the alternative cost a CR 601.3 permission or a CR 608.2g offer
+-- states, settled against the face being cast.
 --
 -- A mana value paid as mana is that much generic mana (CR 107.4b); a waterbend
 -- {X} is that mana plus CR 701.67b's licence scoped to it, the shape a printed
 -- waterbend cost takes (CostComponent.WaterbendInstead); a life payment is CR
--- 119.4's, beside an empty mana cost. Each amount is
--- read off the FACE and not the card, so a split card's half is priced at its
+-- 119.4's and an energy one CR 107.14's, each beside an empty mana cost. Each
+-- amount is read off the FACE and not the card, so a split card's half is priced at its
 -- own mana value (CR 202.3d, 709.3b), and X in that face's own cost counts 0
 -- (CR 202.3e) and is fixed at 0 (CR 107.3b, fixedXUnlessPaid's), as the rulings
 -- of Hama, the Bloodbender (2025-10-02) and Nashi, Moon Sage's Scion
@@ -344,6 +344,16 @@ paidInstead alternative face cost =
       defined :: Int
       defined = if Maybe.isJust (Face.definedX face) then maybe 0 (Integer.toIntSaturating . Quantity.variablesOf) (Face.manaCost face) else 0
       generic = ManaCost.MkManaCost ((Monad.guard (manaValue > 0) *> [ManaSymbol.Generic manaValue]) <> replicate defined ManaSymbol.Variable)
+      -- The mana value as a payment outside the mana part, ahead of the kept
+      -- components.
+      paidAs component =
+        Cost.MkCost
+          { Cost.mana = Just (ManaCost.MkManaCost []),
+            Cost.components =
+              (Monad.guard (manaValue > 0) *> [component (CostAmount.Fixed manaValue)])
+                <> replicate defined (component (CostAmount.Announced Binding.variableX))
+                <> Cost.components cost
+          }
    in fixedXUnlessPaid face $ case alternative of
         PermissionCost.InsteadOfManaCost mana -> cost {Cost.mana = Just mana}
         PermissionCost.PayManaValue ManaValuePayment.GenericMana -> cost {Cost.mana = Just generic}
@@ -352,14 +362,8 @@ paidInstead alternative face cost =
             { Cost.mana = Just generic,
               Cost.components = CostComponent.WaterbendInstead (CostAmount.Fixed manaValue : replicate defined (CostAmount.Announced Binding.variableX)) : Cost.components cost
             }
-        PermissionCost.PayManaValue ManaValuePayment.Life ->
-          Cost.MkCost
-            { Cost.mana = Just (ManaCost.MkManaCost []),
-              Cost.components =
-                (Monad.guard (manaValue > 0) *> [CostComponent.PayLife (CostAmount.Fixed manaValue)])
-                  <> replicate defined (CostComponent.PayLife (CostAmount.Announced Binding.variableX))
-                  <> Cost.components cost
-            }
+        PermissionCost.PayManaValue ManaValuePayment.Life -> paidAs CostComponent.PayLife
+        PermissionCost.PayManaValue ManaValuePayment.Energy -> paidAs CostComponent.PayEnergy
 
 -- CR 118.9's "without paying its mana cost", which is insteadOfManaCost of an
 -- EMPTY ManaCost -- {0} (CR 118.5a).

@@ -229,6 +229,7 @@ offeredCopy o
     CastOffer.withoutPayingManaCost (OfferCast.offer o),
     not (CastOffer.transformed (OfferCast.offer o)),
     Maybe.isNothing (CastOffer.payingInstead (OfferCast.offer o)),
+    Maybe.isNothing (CastOffer.payingManaValue (OfferCast.offer o)),
     Maybe.isNothing (CastOffer.restriction (OfferCast.offer o)),
     Maybe.isNothing (CastOffer.offeredBy (OfferCast.offer o)),
     Maybe.isNothing (CastOffer.faceDown (OfferCast.offer o)),
