@@ -165,7 +165,7 @@ addedMana context a
           | otherwise -> []
       -- Three or more symbols of mana restricted, whose wordings multiply
       -- past what the checks can read, are not spelled out here.
-      Monad.guard (null spent || not (Text.isPrefixOf (Text.pack "{") phrase && Text.length phrase > 6))
+      Monad.guard (Foldable.null spent || not (Text.isPrefixOf (Text.pack "{") phrase && Text.length phrase > 6))
       [Predicate.MkPredicate Nothing (Text.pack "add " <> phrase) spent (Target.names amount') (Just symbols) False]
   | otherwise = []
 
@@ -181,7 +181,7 @@ restricted context r
   | otherwise = do
       let plain g = case g of
             Filter.Type.Or _ -> False
-            Filter.Type.And gs -> all plain gs
+            Filter.Type.And gs -> Foldable.all plain gs
             _ -> True
           spell = Filter.noun (Text.pack "spell") (Just (Text.pack "spells"))
           battlefield = Filter.Type.IsInZone Zone.Battlefield
@@ -257,7 +257,7 @@ preventedAll context shields = case shields of
       Maybe.isNothing (PreventNextDamage.whoRecipient p),
       Maybe.isNothing (PreventNextDamage.chosenSource p),
       PreventNextDamage.whatSource p == Filter.Type.And [],
-      null (PreventNextDamage.riders p),
+      Foldable.null (PreventNextDamage.riders p),
       Just refs <- traverse PreventNextDamage.ref shields -> do
         whos <- traverse (Target.object context Target.Each) refs
         n <- Target.amount (PreventNextDamage.quantity p)
@@ -265,7 +265,7 @@ preventedAll context shields = case shields of
               Nothing -> Text.empty
               Just DamageKind.Combat -> Text.pack "combat "
               Just DamageKind.Noncombat -> Text.pack "noncombat "
-        [Predicate.MkPredicate Nothing (Text.pack "prevent the next " <> n <> Text.pack " " <> kind <> Text.pack "damage that would be dealt to " <> Prose.listing "and" (fmap Target.wording whos) <> Text.pack " this turn") [] (concatMap Target.mentions whos) Nothing False]
+        [Predicate.MkPredicate Nothing (Text.pack "prevent the next " <> n <> Text.pack " " <> kind <> Text.pack "damage that would be dealt to " <> Prose.listing "and" (fmap Target.wording whos) <> Text.pack " this turn") [] (Foldable.concatMap Target.mentions whos) Nothing False]
   _ -> []
 
 -- | Whether a reference names the players a slot holds.
@@ -358,25 +358,25 @@ dealDamage context d
           let text = Text.pack "If that Equipment was attached to a creature, " <> Target.wording source <> Text.pack " deals " <> n <> Text.pack " damage to that creature"
           [Predicate.MkPredicate Nothing text [] (Target.names a) Nothing False]
         parts -> do
-          let shared = all (groupable . DamagePart.ref) parts
+          let shared = Foldable.all (groupable . DamagePart.ref) parts
               groups
                 | shared = List.groupBy (\a b -> DamagePart.quantity a == DamagePart.quantity b) parts
                 | otherwise = fmap pure parts
           -- Free when the card deals damage to itself: its own name or "itself"
           -- (Reckless Embermage).
-          let itself = Maybe.isNothing (DealDamage.dealer d) && any ((== ObjectRef.InSlot Target.selfSlot) . DamagePart.ref) parts
+          let itself = Maybe.isNothing (DealDamage.dealer d) && Foldable.any ((== ObjectRef.InSlot Target.selfSlot) . DamagePart.ref) parts
           recipients <-
             context : (Monad.guard itself *> [context {Target.self = Text.pack "itself"}])
           rendered <- traverse (damagePart recipients measured) groups
           -- Free: several amounts all one count read "X damage to ... and X
           -- damage to itself, where X is the number of ..." (Sunflare Shaman).
-          let plain = [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (fmap fst rendered)) [] (concatMap snd rendered) Nothing False]
+          let plain = [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (fmap fst rendered)) [] (Foldable.concatMap snd rendered) Nothing False]
               named = do
                 variable <- traverse (damagePartX recipients measured) groups
                 case variable of
                   (_, e, _) : _ : _
-                    | all (\(_, e', _) -> e' == e) variable ->
-                        [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (fmap (\(t, _, _) -> t) variable) <> Text.pack ", where X is " <> e) [] (concatMap (\(_, _, ms) -> ms) variable) Nothing False]
+                    | Foldable.all (\(_, e', _) -> e' == e) variable ->
+                        [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (fmap (\(t, _, _) -> t) variable) <> Text.pack ", where X is " <> e) [] (Foldable.concatMap (\(_, _, ms) -> ms) variable) Nothing False]
                   _ -> []
               -- Free: equal amounts to two groups of objects, the second said as extra
               -- damage ("1 damage to each nonblack creature and an additional 1
@@ -391,9 +391,9 @@ dealDamage context d
               -- Free: a later part reads "1 additional damage" (Tropical Storm).
               later = case fmap fst rendered of
                 first : rest@(_ : _)
-                  | all (each . DamagePart.ref) parts ->
+                  | Foldable.all (each . DamagePart.ref) parts ->
                       let extra = fmap (Text.Extra.replace (' ' :| "damage to") (Text.pack " additional damage to")) rest
-                       in [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (first : extra)) [] (concatMap snd rendered) Nothing False]
+                       in [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (first : extra)) [] (Foldable.concatMap snd rendered) Nothing False]
                 _ -> []
           plain <> named <> additional <> later
 
@@ -457,7 +457,7 @@ damagePart context measured group = case group of
         let later = to <> Text.pack " equal to " <> e
             before = Text.pack "damage equal to " <> e <> Text.pack " to " <> recipients
          in if counted (DamagePart.quantity first) then [later, before] else [before, later]
-    [(text, concatMap Target.mentions refs <> Target.names a)]
+    [(text, Foldable.concatMap Target.mentions refs <> Target.names a)]
   [] -> []
 
 -- | Whether an amount is a count of objects.
@@ -475,7 +475,7 @@ damagePartX context measured group = case group of
     a <- Target.amounts measured (DamagePart.quantity first)
     refs <- traverse (Target.object context Target.Each . DamagePart.ref) group
     case Target.reading a of
-      Target.EqualTo e -> [(Text.pack "X damage to " <> Prose.listing "and" (fmap Target.wording refs), e, concatMap Target.mentions refs <> Target.names a)]
+      Target.EqualTo e -> [(Text.pack "X damage to " <> Prose.listing "and" (fmap Target.wording refs), e, Foldable.concatMap Target.mentions refs <> Target.names a)]
       _ -> []
   _ -> []
 

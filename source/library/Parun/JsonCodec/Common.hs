@@ -152,7 +152,7 @@ membersByKey = Map.fromListWith (\_ earlier -> earlier) . fmap (\p -> (String.un
 -- Fields ---------------------------------------------------------------------
 
 lookupPair :: String -> [Pair.Pair a] -> Maybe a
-lookupPair k = fmap Pair.value . List.find ((== Text.pack k) . String.unwrap . Pair.name)
+lookupPair k = fmap Pair.value . Foldable.find ((== Text.pack k) . String.unwrap . Pair.name)
 
 field :: String -> [Pair.Pair Value.Value] -> Either Text.Text Value.Value
 field k ps = case lookupPair k ps of
@@ -358,7 +358,7 @@ distinctList c =
     { Codec.encode = Codec.encode (list c),
       Codec.decode = \value -> do
         xs <- Codec.decode (list c) value
-        if Set.size (Set.fromList xs) == length xs
+        if Set.size (Set.fromList xs) == Foldable.length xs
           then Right xs
           else Left $ Text.pack "expected an array with no repeated elements",
       Codec.schema = Schema.uniqueArray <$> Codec.schema c
@@ -426,7 +426,7 @@ repeats c =
   Codec.MkCodec
     { Codec.encode =
         Codec.encode (list c)
-          . concatMap (\(x, n) -> List.genericReplicate n x)
+          . Foldable.concatMap (\(x, n) -> List.genericReplicate n x)
           . Map.toAscList,
       Codec.decode = fmap (Map.fromListWith (+) . fmap (\x -> (x, 1))) . Codec.decode (list c),
       Codec.schema = Schema.array <$> Codec.schema c
@@ -497,7 +497,7 @@ keyedList c =
       Codec.decode = \value -> do
         xs <- Codec.decode (list c) value
         let m = Map.fromList xs
-        if Map.size m == length xs
+        if Map.size m == Foldable.length xs
           then Right m
           else Left $ Text.pack "expected an array with no repeated keys",
       Codec.schema = Schema.array <$> Codec.schema c
@@ -552,7 +552,7 @@ textMap unwrapKey wrapKey c =
         ps <- asObject value
         entries <- traverse (\p -> (,) <$> wrapKey (String.unwrap (Pair.name p)) <*> Codec.decode c (Pair.value p)) ps
         let m = Map.fromList entries
-        if Map.size m == length entries
+        if Map.size m == Foldable.length entries
           then Right m
           else Left $ Text.pack "expected an object with no repeated keys",
       Codec.schema = Schema.mapOf <$> Codec.schema c
@@ -682,13 +682,13 @@ assertEnumCodec ::
   m ()
 assertEnumCodec s c = Stack.withFrozenCallStack $ assertValuesCodec s c ([minBound .. maxBound] :: [a])
 
--- | 'assertEnumCodec' over the given values: every one of a type with a
--- payload ('Parun.Extra.Generics.every').
+-- | 'assertEnumCodec' over the given values: for a type with a payload, a
+-- hand-written list of them.
 assertValuesCodec :: (Stack.HasCallStack, Monad m, Eq a, Show a) => Spec.Spec m n -> Codec.Codec a -> [a] -> m ()
 assertValuesCodec s c values = Stack.withFrozenCallStack $ do
   let encoded = fmap (render . Codec.encode c) values
   Spec.assertEq s (traverse (Codec.decode c . Codec.encode c) values) (Right values)
-  Spec.assertEq s (length (Set.fromList encoded)) (length encoded)
+  Spec.assertEq s (Foldable.length (Set.fromList encoded)) (Foldable.length encoded)
 
 -- | Forces a codec's schema and checks only that it is an object. It asserts
 -- nothing about the content, so editing a schema never edits a test -- but a

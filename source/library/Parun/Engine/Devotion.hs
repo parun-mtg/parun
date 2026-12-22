@@ -2,6 +2,7 @@
 
 module Parun.Engine.Devotion where
 
+import qualified Data.Foldable as Foldable
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -23,4 +24,4 @@ bonusOf =
   let bonus ability = case (PlayerStaticAbility.scope ability, PlayerStaticAbility.condition ability, PlayerStaticAbility.effect ability) of
         (PlayerScope.Related PlayerRelation.You, Nothing, PlayerEffect.IncreaseDevotion n) -> n
         _ -> 0
-   in sum . fmap bonus
+   in Foldable.sum . fmap bonus

@@ -163,7 +163,7 @@ permanentLeavesTheBattlefieldSpec s registry =
             [departure] -> do
               Spec.assertBool s (Event.matchesTrigger gone shredderId S.bob (TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Matching (Filter.Type.And [])}) departure) "a Filter without the exclusion admits the Shredder's own departure"
               Spec.assertBool s (not (Event.matchesTrigger gone shredderId S.bob (TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Matching (Filter.Type.Not Filter.Type.IsSource)}) departure)) "so the printed \"another\" is the only thing declining it"
-            other -> Spec.assertFailure s ("expected exactly one zone change, got " <> show (length other))
+            other -> Spec.assertFailure s ("expected exactly one zone change, got " <> show (Foldable.length other))
 
 -- CR 603.6c's leaves-the-battlefield family with the DESTINATION named --
 -- Justice, Vance Astrovik {2}{U} Legendary Creature -- Mutant Hero 2/2,
@@ -215,7 +215,7 @@ permanentReturnedToHandSpec s registry =
             [pikerId] -> do
               Spec.assertEqWith s "the graveyard leaves Justice a 2/2" (sizeOf justiceId (moveTo pikerId Zone.Graveyard board)) (Just 2, Just 2)
               Spec.assertEqWith s "the hand, on the same board, makes it a 3/3" (sizeOf justiceId (moveTo pikerId Zone.Hand board)) (Just 3, Just 3)
-            other -> Spec.assertFailure s ("expected one Piker, got " <> show (length other))
+            other -> Spec.assertFailure s ("expected one Piker, got " <> show (Foldable.length other))
         -- The printed "you control" against no clause at all. Same board shape as
         -- the case above, the owner of the Piker the only difference; each Piker
         -- is its owner's, so which reading answers "you control" is the next
@@ -244,7 +244,7 @@ permanentReturnedToHandSpec s registry =
                   stolen = S.attach aura pikerId withAura
               Spec.assertEqWith s "alice controlled the Piker as it left" (Projection.controllerOf pikerId stolen) (Just S.alice)
               Spec.assertEqWith s "so her Justice grew" (sizeOf justiceId (moveTo pikerId Zone.Hand stolen)) (Just 3, Just 3)
-            other -> Spec.assertFailure s ("expected one Piker, got " <> show (length other))
+            other -> Spec.assertFailure s ("expected one Piker, got " <> show (Foldable.length other))
 
 -- CR 603.2c's FIRST sentence on the event the group above proves the second
 -- for: "whenever ONE OR MORE noncreature permanents are returned to hand" fires
@@ -304,11 +304,11 @@ permanentsReturnedToHandSpec s registry =
             (solRingId, g3) = S.addPermanent solRing S.alice g2
             (bonesplitterId, g4) = S.addPermanent bonesplitter S.alice g3
             (pikerId, g5) = S.addPermanent piker S.alice g4
-            stocked = List.foldl' (\gs _ -> snd (S.addLibraryCard island S.alice gs)) g5 [1 .. 3 :: Int]
+            stocked = Foldable.foldl' (\gs _ -> snd (S.addLibraryCard island S.alice gs)) g5 [1 .. 3 :: Int]
             (withRetract, retractId) = S.handOne retract stocked
         pure (tameshiId, justiceId, solRingId, bonesplitterId, pikerId, retractId, withRetract)
       resolveWholeStack gs =
-        if null (TurnRegisters.stack (GameState.turn gs))
+        if Foldable.null (TurnRegisters.stack (GameState.turn gs))
           then gs
           else resolveWholeStack (S.runPure S.identityAnswer gs Stack.resolveTop)
       -- Move one permanent to hand by hand, let CR 117.5's scan place what
@@ -352,7 +352,7 @@ permanentsReturnedToHandSpec s registry =
 spiritMascotSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spiritMascotSpec s registry =
   let resolveWholeStack gs =
-        if null (TurnRegisters.stack (GameState.turn gs))
+        if Foldable.null (TurnRegisters.stack (GameState.turn gs))
           then gs
           else resolveWholeStack (S.runPure S.identityAnswer gs Stack.resolveTop)
       -- alice's Mascot watching, and two cards in `owner`'s graveyard. Two
@@ -386,8 +386,8 @@ spiritMascotSpec s registry =
           -- The proxies, AFTER the assertion above so neither can absorb a
           -- mutation aimed at the scoping.
           Spec.assertEqWith s "one +1/+1 counter" (S.counterOf CounterKind.PlusOnePlusOne mascotId after) 1
-          Spec.assertEqWith s "exactly one trigger reached the stack" (length (TurnRegisters.stack (GameState.turn (S.runPure S.identityAnswer gone Engine.settleForPriority)))) 1
-          Spec.assertEqWith s "and both cards really did leave: alice's graveyard is empty" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
+          Spec.assertEqWith s "exactly one trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn (S.runPure S.identityAnswer gone Engine.settleForPriority)))) 1
+          Spec.assertEqWith s "and both cards really did leave: alice's graveyard is empty" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
 
 -- CR 603.2c's batch read BACK: Rakshasa Vizier {2}{B}{G}{U} Creature -- Demon
 -- 4/4, "Whenever one or more cards are put into exile from your graveyard, put
@@ -403,7 +403,7 @@ spiritMascotSpec s registry =
 rakshasaVizierSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 rakshasaVizierSpec s registry =
   let resolveWholeStack gs =
-        if null (TurnRegisters.stack (GameState.turn gs))
+        if Foldable.null (TurnRegisters.stack (GameState.turn gs))
           then gs
           else resolveWholeStack (S.runPure S.identityAnswer gs Stack.resolveTop)
       -- alice's Vizier, and two different nontoken cards in her graveyard, as
@@ -430,17 +430,17 @@ rakshasaVizierSpec s registry =
           Spec.assertEqWith s "CR 603.2c the printed 4/4 is a 6/6, not the 5/5 the first event alone would leave" (Projection.powerOf vizierId after, Projection.toughnessOf vizierId after) (Just 6, Just 6)
           -- The proxies, AFTER the assertion above so neither can absorb a
           -- mutation aimed at the join.
-          Spec.assertEqWith s "exactly one trigger reached the stack" (length (TurnRegisters.stack (GameState.turn (S.runPure S.identityAnswer gone Engine.settleForPriority)))) 1
+          Spec.assertEqWith s "exactly one trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn (S.runPure S.identityAnswer gone Engine.settleForPriority)))) 1
           Spec.assertEqWith s "two +1/+1 counters" (S.counterOf CounterKind.PlusOnePlusOne vizierId after) 2
-          Spec.assertEqWith s "and both cards really did leave: alice's graveyard is empty" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
+          Spec.assertEqWith s "and both cards really did leave: alice's graveyard is empty" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
         -- "Put into exile", one difference from the proving case: the same two
         -- cards go to alice's hand instead.
         Spec.it s "CR 400.7 the same two cards returned to alice's hand put no counter on the Vizier" $ do
           (vizierId, firstId, secondId, gs) <- board
           let (gone, after) = moveBoth Zone.Hand firstId secondId gs
           Spec.assertEqWith s "the Vizier watches exile alone, so it is still the printed 4/4" (Projection.powerOf vizierId after, Projection.toughnessOf vizierId after) (Just 4, Just 4)
-          Spec.assertEqWith s "nothing reached the stack" (length (TurnRegisters.stack (GameState.turn (S.runPure S.identityAnswer gone Engine.settleForPriority)))) 0
-          Spec.assertEqWith s "off the same departures: alice's graveyard is empty" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
+          Spec.assertEqWith s "nothing reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn (S.runPure S.identityAnswer gone Engine.settleForPriority)))) 0
+          Spec.assertEqWith s "off the same departures: alice's graveyard is empty" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
 
 -- CR 603.10 against CR 603.6c, for a bearer exiled with the cards it watches
 -- exiled. Stonebinder's Familiar {W} Creature -- Spirit Dog 1/1, "Whenever one
@@ -472,12 +472,12 @@ exiledWatcherSpec s registry =
    in Spec.describe s "PutIntoZone" $ do
         Spec.it s "CR 603.10 a Stonebinder's Familiar exiled during alice's turn does not see its own exile" $ do
           settled <- exiledOnAlicesTurn "Stonebinder's Familiar"
-          Spec.assertEqWith s "setup: the Familiar is in exile" (length (Game.zoneMembers Zone.Exile S.alice settled)) 1
-          Spec.assertEqWith s "CR 603.10 nothing reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 0
+          Spec.assertEqWith s "setup: the Familiar is in exile" (Foldable.length (Game.zoneMembers Zone.Exile S.alice settled)) 1
+          Spec.assertEqWith s "CR 603.10 nothing reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 0
         Spec.it s "CR 603.6c a Ketramose exiled from the battlefield during alice's turn looks back at its own exile" $ do
           settled <- exiledOnAlicesTurn "Ketramose, the New Dawn"
-          Spec.assertEqWith s "setup: Ketramose is in exile" (length (Game.zoneMembers Zone.Exile S.alice settled)) 1
-          Spec.assertEqWith s "CR 603.10a its trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+          Spec.assertEqWith s "setup: Ketramose is in exile" (Foldable.length (Game.zoneMembers Zone.Exile S.alice settled)) 1
+          Spec.assertEqWith s "CR 603.10a its trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
 
 -- CR 607.2d: Zenos yae Galvus's record of the creature it chose
 -- (Object.chosenObjects) is what its leave trigger reads, so the chosen
@@ -517,7 +517,7 @@ chosenTwinSpec s registry =
 dutifulKnowledgeSeekerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 dutifulKnowledgeSeekerSpec s registry =
   let resolveWholeStack gs =
-        if null (TurnRegisters.stack (GameState.turn gs))
+        if Foldable.null (TurnRegisters.stack (GameState.turn gs))
           then gs
           else resolveWholeStack (S.runPure S.identityAnswer gs Stack.resolveTop)
       -- One move, then CR 117.5's scan: the board with whatever triggered on the
@@ -567,7 +567,7 @@ dutifulKnowledgeSeekerSpec s registry =
                   announcing :: Prompt.Prompt r -> r
                   announcing p = case p of
                     Prompt.ChooseCost _ _ _ candidates _ _
-                      | Just cost <- List.find (\c -> not (null (Cost.Type.components (CandidateCost.cost c))) == beholding) candidates -> cost
+                      | Just cost <- Foldable.find (\c -> not (Foldable.null (Cost.Type.components (CandidateCost.cost c))) == beholding) candidates -> cost
                     Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, legal) -> Set.filter ((== Just victimId) . Recipient.objectOf) legal) asked
                     _ -> S.identityAnswer p
                   cast = S.runPure announcing ready (S.cast S.alice spellId)
@@ -575,14 +575,14 @@ dutifulKnowledgeSeekerSpec s registry =
               pure (dragonId, cast, settled)
         Spec.it s "CR 603.10a an exiled Seeker looks back at a beheld Dragon card put into a library from a hand" $ do
           (dragonId, cast, settled) <- exhaleBoard True
-          Spec.assertEqWith s "CR 603.10a the Seeker's trigger joined the Exhale on the stack" (length (TurnRegisters.stack (GameState.turn settled))) 2
+          Spec.assertEqWith s "CR 603.10a the Seeker's trigger joined the Exhale on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 2
           Spec.assertEqWith s "CR 701.20a the Exhale was waiting with the Dragon card revealed to bob" (Visibility.sees S.bob dragonId cast) Visibility.Type.Visible
-          Spec.assertEqWith s "and the Dragon card is in alice's library" (length (Game.zoneMembers Zone.Library S.alice settled)) 1
+          Spec.assertEqWith s "and the Dragon card is in alice's library" (Foldable.length (Game.zoneMembers Zone.Library S.alice settled)) 1
         Spec.it s "CR 603.10a an exiled Seeker does not see the same Dragon card put there unrevealed" $ do
           (dragonId, cast, settled) <- exhaleBoard False
-          Spec.assertEqWith s "CR 603.10a the Exhale is alone on the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+          Spec.assertEqWith s "CR 603.10a the Exhale is alone on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
           Spec.assertEqWith s "CR 400.2 paying the {1} left the Dragon card hidden from bob" (Visibility.sees S.bob dragonId cast) Visibility.Type.Obscured
-          Spec.assertEqWith s "off the same move: the Dragon card is in alice's library" (length (Game.zoneMembers Zone.Library S.alice settled)) 1
+          Spec.assertEqWith s "off the same move: the Dragon card is in alice's library" (Foldable.length (Game.zoneMembers Zone.Library S.alice settled)) 1
         -- The momentary reveal (CR 701.20a) of a replacement rather than a
         -- lasting one: Nexus of Fate {5}{U}{U} Instant, "Take an extra turn after
         -- this one. / If Nexus of Fate would be put into a graveyard from
@@ -600,9 +600,9 @@ dutifulKnowledgeSeekerSpec s registry =
           let (seekerId, withSeeker) = S.addPermanent seeker S.alice lands
               (nexusId, gs) = S.addHandCard nexus S.bob withSeeker
               (settled, _) = settleAfter (Event.simultaneously (Event.changeZone Settle.none seekerId Zone.Exile >> Event.changeZone Settle.none nexusId Zone.Graveyard)) gs
-          Spec.assertEqWith s "CR 603.10a the look-back put the Seeker's trigger on the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+          Spec.assertEqWith s "CR 603.10a the look-back put the Seeker's trigger on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
           Spec.assertEqWith s "CR 701.20a bob revealed the Nexus" (S.revealsOf settled) [(S.bob, Set.singleton (S.printingName nexus))]
-          Spec.assertEqWith s "CR 614.1a and it went to his library instead" (length (Game.zoneMembers Zone.Library S.bob settled)) 1
+          Spec.assertEqWith s "CR 614.1a and it went to his library instead" (Foldable.length (Game.zoneMembers Zone.Library S.bob settled)) 1
         -- An EFFECT's reveal (CR 701.20a), which lasts while the parts of the
         -- effect the card is relevant to are completed. Synthetic Undertow of
         -- Secrets {1}{U} Instant, "Reveal a card at random from your hand.
@@ -638,7 +638,7 @@ dutifulKnowledgeSeekerSpec s registry =
                 _ -> S.identityAnswer p
               resolved = S.runPure aiming (S.runPure aiming ready (S.cast S.alice spellId)) Stack.resolveTop
               (_, after) = settleAfter (pure ()) resolved
-          Spec.assertEqWith s "CR 603.10a the look-back made two Spirit tokens" (length (S.tokensOf after)) 2
+          Spec.assertEqWith s "CR 603.10a the look-back made two Spirit tokens" (Foldable.length (S.tokensOf after)) 2
           Spec.assertEqWith s "and the Goblin Piker is in alice's library" (fmap S.nameOf (Maybe.mapMaybe (\x -> Game.cardOf x after) (Game.zoneMembers Zone.Library S.alice after))) [S.printingName piker]
         -- CR 400.2's exception to a public zone: a card some rule lets be face
         -- down. Synthetic Recall the Banished {1}{U} Instant, "Shuffle target
@@ -685,12 +685,12 @@ dutifulKnowledgeSeekerSpec s registry =
               pure (fmap (\ravenId -> Visibility.sees S.bob ravenId staged) (Set.toList (GameState.exile staged)), after, libraryNames, S.printingName raven)
         Spec.it s "CR 603.10a a Wan Shi Tong token shuffled away looks back at a face-up exiled card shuffled beside it" $ do
           (seen, after, libraryNames, raven) <- recallBoard False
-          Spec.assertEqWith s "CR 603.10a the look-back made two Spirit tokens" (length (S.tokensOf after)) 2
+          Spec.assertEqWith s "CR 603.10a the look-back made two Spirit tokens" (Foldable.length (S.tokensOf after)) 2
           Spec.assertEqWith s "CR 400.2 bob could see the exiled Raven" seen [Visibility.Type.Visible]
           Spec.assertEqWith s "and the Raven is in alice's library" libraryNames [raven]
         Spec.it s "CR 603.10a the same token does not see a foretold card shuffled beside it face down" $ do
           (seen, after, libraryNames, raven) <- recallBoard True
-          Spec.assertEqWith s "CR 400.2 the look-back missed the face-down Raven: no Spirit tokens" (length (S.tokensOf after)) 0
+          Spec.assertEqWith s "CR 400.2 the look-back missed the face-down Raven: no Spirit tokens" (Foldable.length (S.tokensOf after)) 0
           Spec.assertEqWith s "CR 702.143a bob could not see the foretold Raven" seen [Visibility.Type.Obscured]
           Spec.assertEqWith s "off the same spell: the Raven is in alice's library" libraryNames [raven]
         -- CR 708.9: a face-down PERMANENT is public too, revealed as it leaves.
@@ -710,9 +710,9 @@ dutifulKnowledgeSeekerSpec s registry =
           case Foldable.toList entered of
             [faceDownId] -> do
               let (settled, _) = settleAfter (Event.simultaneously (Event.changeZone Settle.none seekerId Zone.Exile >> Event.changeZone Settle.none faceDownId Zone.Library)) gs
-              Spec.assertEqWith s "CR 603.10a the look-back put the Seeker's trigger on the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+              Spec.assertEqWith s "CR 603.10a the look-back put the Seeker's trigger on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
               Spec.assertEqWith s "CR 708.5 alice could not see the face-down permanent before it left" (Visibility.sees S.alice faceDownId gs) Visibility.Type.Obscured
-              Spec.assertEqWith s "off the same move: the Island card is in bob's library" (length (Game.zoneMembers Zone.Library S.bob settled)) 1
+              Spec.assertEqWith s "off the same move: the Island card is in bob's library" (Foldable.length (Game.zoneMembers Zone.Library S.bob settled)) 1
             _ -> Spec.assertFailure s "setup: the Island card did not enter face down"
 
 -- Binding.handArrival, the card a hand received, which CR 400.7e withholds from
@@ -730,7 +730,7 @@ dutifulKnowledgeSeekerSpec s registry =
 handArrivalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 handArrivalSpec s registry =
   let resolveWholeStack gs =
-        if null (TurnRegisters.stack (GameState.turn gs))
+        if Foldable.null (TurnRegisters.stack (GameState.turn gs))
           then gs
           else resolveWholeStack (S.runPure S.identityAnswer gs Stack.resolveTop)
       settleAfter move gs =
@@ -757,7 +757,7 @@ handArrivalSpec s registry =
         Spec.it s "Kithkin Brinefarer conjures a duplicate of the Kithkin card alice draws" $ do
           (name, (settled, after)) <- brinefarerDraws "Burrenton Forge-Tender"
           Spec.assertEqWith s "alice holds the drawn Forge-Tender and its duplicate" (handNames S.alice after) [name, name]
-          Spec.assertEqWith s "one trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+          Spec.assertEqWith s "one trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
         -- "A Kithkin card", one difference from the case above.
         Spec.it s "Kithkin Brinefarer conjures nothing for a Goblin" $ do
           (name, (settled, after)) <- brinefarerDraws "Goblin Piker"
@@ -795,7 +795,7 @@ handArrivalSpec s registry =
           (name, seen, settled, after) <- exiledBeside True
           Spec.assertEqWith s "CR 603.10a alice holds the Forge-Tender and its duplicate" (handNames S.alice after) [name, name]
           Spec.assertEqWith s "Future Sight showed bob the Forge-Tender" seen Visibility.Type.Visible
-          Spec.assertEqWith s "one trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+          Spec.assertEqWith s "one trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
         Spec.it s "CR 603.10a an exiled Kithkin Brinefarer does not see the same Kithkin card put there unrevealed" $ do
           (name, seen, settled, after) <- exiledBeside False
           Spec.assertEqWith s "CR 603.10a alice holds the Forge-Tender alone" (handNames S.alice after) [name]
@@ -845,7 +845,7 @@ handArrivalSpec s registry =
           Spec.assertEqWith s "CR 603.10a alice holds the Brinefarer, the Knight, the Forge-Tender and the Forge-Tender's duplicate alone" (handNames S.alice after) (List.sort [S.printingName brinefarer, S.printingName knight, S.printingName tender, S.printingName tender])
           Spec.assertEqWith s "CR 401.5 Future Sight showed bob the Forge-Tender" (Visibility.sees S.bob tenderId gs) Visibility.Type.Visible
           Spec.assertEqWith s "CR 401.5 and not the Knight beneath it" (Visibility.sees S.bob knightId gs) Visibility.Type.Obscured
-          Spec.assertEqWith s "one trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+          Spec.assertEqWith s "one trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
 
 -- What a bystander return to hand's bindings are FOR -- Warped Devotion {2}{B}
 -- Enchantment, "Whenever a permanent is returned to a player's hand, that
@@ -878,17 +878,17 @@ warpedDevotionSpec s registry =
         let (_, g1) = S.addPermanent devotion S.alice (S.landsInPlay island 1)
             (pikerId, g2) = (if asToken then S.addToken pikerCard else S.addPermanent piker) owner g1
             g3 = if stolen then S.giveControl pikerId S.alice g2 else g2
-            g4 = List.foldl' (\gs _ -> snd (S.addHandCard island S.alice gs)) g3 [1 .. 3 :: Int]
+            g4 = Foldable.foldl' (\gs _ -> snd (S.addHandCard island S.alice gs)) g3 [1 .. 3 :: Int]
             -- Two for bob on the token leg, one on the card leg: CR 701.9b's
             -- choice is a real prompt either way, since the returned CARD joins
             -- bob's hand before he discards and the token does not.
-            g5 = List.foldl' (\gs _ -> snd (S.addHandCard island S.bob gs)) g4 [1 .. if asToken then 2 else 1 :: Int]
+            g5 = Foldable.foldl' (\gs _ -> snd (S.addHandCard island S.bob gs)) g4 [1 .. if asToken then 2 else 1 :: Int]
         pure (pikerId, g5)
       returnByHand oid gs =
         let gone = S.runPure S.identityAnswer gs (Event.changeZone Settle.none oid Zone.Hand)
             settled = S.runPure S.identityAnswer gone Engine.settleForPriority
          in S.runPure S.identityAnswer settled Stack.resolveTop
-      graveyardSize pid gs = length (Game.zoneMembers Zone.Graveyard pid gs)
+      graveyardSize pid gs = Foldable.length (Game.zoneMembers Zone.Graveyard pid gs)
    in Spec.describe s "Warped Devotion" $ do
         Spec.it s "CR 400.3 bob's Piker under alice's control returned to hand makes BOB discard" $ do
           (pikerId, gs) <- board S.bob True False
@@ -941,7 +941,7 @@ warpedDevotionSpec s registry =
                 "the owner and the departed permanent, nothing else"
                 (Event.eventBindings gone Nothing Map.empty (ObjectId.MkObjectId 0) S.bob (TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Matching (Filter.Type.And []), LeavesTrigger.destinations = Set.singleton (OwnedZone.MkOwnedZone Zone.Hand PlayerRelation.AnyPlayer)}) ev)
                 (Map.fromList [(Binding.triggerPlayer, Binding.toPlayer S.bob), (Binding.departedPermanent, Binding.toObject pikerId)])
-            other -> Spec.assertFailure s ("expected one move of the Piker, got " <> show (length other))
+            other -> Spec.assertFailure s ("expected one move of the Piker, got " <> show (Foldable.length other))
 
 -- CR 603.6c's penultimate sentence -- "An ability that attempts to do something
 -- to the card that left the battlefield checks for it only in the first zone
@@ -996,7 +996,7 @@ becameSlotSpec s registry =
           (roachId, board) <- roachBoard
           let (settled, _) = boltIt board
               bindingsOn oid = maybe Map.empty Object.bindings (Game.lookupObject oid settled)
-              slots = concatMap (Map.toList . Binding.oneBySlot . Binding.targetsOf . bindingsOn) (TurnRegisters.stack (GameState.turn settled))
+              slots = Foldable.concatMap (Map.toList . Binding.oneBySlot . Binding.targetsOf . bindingsOn) (TurnRegisters.stack (GameState.turn settled))
               slotFor name = lookup name slots
           Spec.assertEqWith s "self is the permanent that died" (slotFor Binding.triggerSource) (Just (Recipient.ToObject roachId))
           Spec.assertBool s (Maybe.isNothing (Game.lookupObject roachId settled)) "and that id is gone (CR 400.7)"
@@ -1006,7 +1006,7 @@ becameSlotSpec s registry =
               Spec.assertEqWith s "and it is the graveyard card" (fmap Face.name (Game.faceOf graveyardId settled)) (Just roachName)
               -- The spent Bolt is in that graveyard too, so membership is the
               -- assertion rather than the whole zone.
-              Spec.assertBool s (elem graveyardId (Game.zoneMembers Zone.Graveyard S.alice settled)) "in alice's graveyard"
+              Spec.assertBool s (Foldable.elem graveyardId (Game.zoneMembers Zone.Graveyard S.alice settled)) "in alice's graveyard"
             other -> Spec.assertFailure s ("expected became to name an object, got " <> show other)
         -- eventBindings in isolation, so the binding is pinned to the rule
         -- rather than to one card's payload. CR 400.7e's "the new object that
@@ -1109,7 +1109,7 @@ becameSlotSpec s registry =
                 Just lk -> empty {GameState.snapshots = (GameState.snapshots empty) {Snapshots.lastKnown = Map.singleton ZoneTriggerSpec.representativeDeparted lk}}
                 Nothing -> empty
           Spec.assertBool s (not (Map.null (Snapshots.lastKnown (GameState.snapshots pinState)))) "the funnel filed a last-known record for the bounced Piker"
-          mapM_
+          Foldable.traverse_
             ( \cond ->
                 let bearerArrivals = case cond of
                       TriggerCondition.Leaves t
@@ -1119,7 +1119,7 @@ becameSlotSpec s registry =
                       arrival <- bearerArrivals
                       (arrivals, event) <- ZoneTriggerSpec.representativeEvents cond
                       pure (Map.keysSet (Event.eventBindings pinState arrival arrivals (ObjectId.MkObjectId 0) S.alice cond event))
-                 in Spec.assertEqWith s ("the slots bound for " <> show cond) (Event.eventBindingSlots cond) (foldr Set.intersection (NonEmpty.head stamped) (NonEmpty.tail stamped))
+                 in Spec.assertEqWith s ("the slots bound for " <> show cond) (Event.eventBindingSlots cond) (Foldable.foldr Set.intersection (NonEmpty.head stamped) (NonEmpty.tail stamped))
             )
             ZoneTriggerSpec.everyTriggerCondition
         -- The CEILING, pinned the same way: Event.eventBindingSlotsSometimes is
@@ -1140,22 +1140,22 @@ becameSlotSpec s registry =
               pinState = withRepresentativeEntrant placed pikerId $ case Map.lookup pikerId (Snapshots.lastKnown (GameState.snapshots bounced)) of
                 Just lk -> empty {GameState.snapshots = (GameState.snapshots empty) {Snapshots.lastKnown = Map.singleton ZoneTriggerSpec.representativeDeparted lk}}
                 Nothing -> empty
-          mapM_
+          Foldable.traverse_
             ( \cond ->
                 let stamped = fmap (\(arrivals, event) -> Map.keysSet (Event.eventBindings pinState bearerBecame arrivals (ObjectId.MkObjectId 0) S.alice cond event)) (ZoneTriggerSpec.representativeEvents cond)
                  in Spec.assertEqWith
                       s
                       ("the slots ever bound for " <> show cond)
                       (Set.union (Event.eventBindingSlots cond) (Event.eventBindingSlotsSometimes cond))
-                      (foldr Set.union (NonEmpty.head stamped) (NonEmpty.tail stamped))
+                      (Foldable.foldr Set.union (NonEmpty.head stamped) (NonEmpty.tail stamped))
             )
             ZoneTriggerSpec.everyTriggerCondition
         -- Event.anyTriggerReads answers False ahead of every arm, so a wrong False
         -- turns a condition off with nothing else to notice it.
         Spec.it s "CR 603.2 anyTriggerReads admits every event a condition's representatives use" $ do
-          mapM_
+          Foldable.traverse_
             ( \cond ->
-                mapM_
+                Foldable.traverse_
                   (\(_, event) -> Spec.assertBool s (Event.anyTriggerReads event) ("anyTriggerReads refuses " <> show event <> ", which " <> show cond <> " reads"))
                   (ZoneTriggerSpec.representativeEvents cond)
             )
@@ -1315,7 +1315,7 @@ promiseOfTomorrowReturnSpec s registry =
           Spec.assertEqWith s "and alice controls no creatures" (controlledNames S.alice exiled) [named "Promise of Tomorrow"]
           Spec.assertEqWith s "while bob still has one on the battlefield" (controlledNames S.bob exiled) [named "Hill Giant"]
           let (placed, after) = endStepOf exiled
-          Spec.assertEqWith s "CR 603.4: the ability triggered" (length (TurnRegisters.stack (GameState.turn placed))) 1
+          Spec.assertEqWith s "CR 603.4: the ability triggered" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
           Spec.assertBool s (not (S.onBattlefield promiseId after)) "CR 701.21a: the enchantment sacrificed itself"
           Spec.assertEqWith s "and it is in alice's graveyard" (fmap Face.name (Maybe.mapMaybe (\x -> Game.faceOf x after) (Game.zoneMembers Zone.Graveyard S.alice after))) [named "Promise of Tomorrow"]
           -- The three separations, as one tuple so a failure says which.
@@ -1340,7 +1340,7 @@ promiseOfTomorrowReturnSpec s registry =
           Spec.assertEqWith s "exile holds the same three cards" (exiledNames exiled) (fmap named ["Goblin Piker", "Ogre Sentry", "Wall of Stone"])
           Spec.assertEqWith s "but alice still controls the Giant" (controlledNames S.alice exiled) (fmap named ["Hill Giant", "Promise of Tomorrow"])
           let (placed, after) = endStepOf exiled
-          Spec.assertEqWith s "CR 603.4: nothing was placed on the stack" (length (TurnRegisters.stack (GameState.turn placed))) 0
+          Spec.assertEqWith s "CR 603.4: nothing was placed on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 0
           Spec.assertBool s (S.onBattlefield promiseId after) "the enchantment is still there"
           Spec.assertEqWith s "and exile is unchanged" (exiledNames after) (fmap named ["Goblin Piker", "Ogre Sentry", "Wall of Stone"])
 
@@ -1382,9 +1382,9 @@ counterLookBackSpec s registry =
             -- CR 104.3c: five cards is more library than any leg can draw
             -- through, so nothing here loses the game before the assertion runs.
             -- No leg advances a turn either, so no draw step spends one.
-            stocked = List.foldl' (\g _ -> snd (S.addLibraryCard swamp S.alice g)) countered [1 .. 5 :: Int]
+            stocked = Foldable.foldl' (\g _ -> snd (S.addLibraryCard swamp S.alice g)) countered [1 .. 5 :: Int]
         pure (duskmageId, S.handOne murder stocked)
-      librarySize pid gs = length (Game.zoneMembers Zone.Library pid gs)
+      librarySize pid gs = Foldable.length (Game.zoneMembers Zone.Library pid gs)
    in Spec.describe s "CR 603.4 an intervening if over last known COUNTERS" $ do
         -- CR 608.2a on its own. The record the resolution re-check reads is
         -- emptied while the trigger sits on the stack -- something no rule can
@@ -1407,7 +1407,7 @@ counterLookBackSpec s registry =
                         }
                   }
               after = S.runPure S.identityAnswer forgotten Stack.resolveTop
-          Spec.assertEqWith s "the trigger reached the stack on the gather read" (length (TurnRegisters.stack (GameState.turn settled))) 1
+          Spec.assertEqWith s "the trigger reached the stack on the gather read" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
           Spec.assertEqWith s "and was removed on the resolution read, drawing nothing" (S.handSize S.alice after, librarySize S.alice after) (0, 5)
           Spec.assertEqWith s "the stack is empty either way" (TurnRegisters.stack (GameState.turn after)) []
 
@@ -1448,7 +1448,7 @@ undyingSpec s registry =
             settled = S.runPure S.identityAnswer destroyed Engine.settleForPriority
          in (settled, S.runPure S.identityAnswer settled Stack.resolveTop)
       named name gs = filter (\oid -> fmap Face.name (Game.faceOf oid gs) == Just (CardName.MkCardName (Text.pack name))) (Set.toList (GameState.battlefield gs))
-      inGraveyard name pid gs = elem (CardName.MkCardName (Text.pack name)) (Maybe.mapMaybe (\oid -> fmap Face.name (Game.faceOf oid gs)) (Game.zoneMembers Zone.Graveyard pid gs))
+      inGraveyard name pid gs = Foldable.elem (CardName.MkCardName (Text.pack name)) (Maybe.mapMaybe (\oid -> fmap Face.name (Game.faceOf oid gs)) (Game.zoneMembers Zone.Graveyard pid gs))
       countersOn oid gs = maybe Map.empty Object.counters (Game.lookupObject oid gs)
       -- One leg per keyword: die, come back with the counter at the stated size,
       -- die again, stay dead.
@@ -1457,7 +1457,7 @@ undyingSpec s registry =
         Spec.it s ("CR 702 " <> name <> " returns once, with its counter, and not a second time") $ do
           (firstId, gs, m1, m2) <- board name
           let (settled, after) = murderWith m1 gs
-          Spec.assertEqWith s "the dies trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+          Spec.assertEqWith s "the dies trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
           Spec.assertBool s (Maybe.isNothing (Game.lookupObject firstId after)) "CR 400.7: the permanent that died is a spent id"
           case named name after of
             [backId] -> do
@@ -1537,7 +1537,7 @@ fabricateSpec s registry =
       -- CR 603.6a enters trigger settled onto the stack but NOT resolved.
       -- `others` go onto alice's battlefield first.
       entersOnStack land bearer others =
-        let base = List.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (S.landsInPlay land 3) others
+        let base = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (S.landsInPlay land 3) others
             (gs, spellId) = S.handOne bearer base
             cast = S.runPure S.identityAnswer gs (S.cast S.alice spellId)
          in S.runPure S.identityAnswer cast (Stack.resolveTop >> Engine.settleForPriority)
@@ -1556,12 +1556,12 @@ fabricateSpec s registry =
               -- The controls: the Artisan really entered, and its trigger really
               -- reached the stack, before anything below is read.
               Spec.assertEqWith s "it entered as a 2/2 with no counters" (S.powerToughnessOf artisanId onStack, S.counterOf CounterKind.PlusOnePlusOne artisanId onStack) (Just (2, 2), 0)
-              Spec.assertEqWith s "CR 603.6a: its enters trigger is on the stack" (length (TurnRegisters.stack (GameState.turn onStack))) 1
+              Spec.assertEqWith s "CR 603.6a: its enters trigger is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn onStack))) 1
               Spec.assertEqWith s "alice was asked exactly once, and paid" (payResponses transcript) [Response.ChoseToPay PaymentDecision.Pays]
               Spec.assertEqWith s "CR 122.6: one +1/+1 counter went on" (S.counterOf CounterKind.PlusOnePlusOne artisanId after) 1
               Spec.assertEqWith s "CR 613.4c: so it reads 3/3" (S.powerToughnessOf artisanId after) (Just (3, 3))
               Spec.assertEqWith s "CR 118.12a: the paid branch made no Servo" (S.tokensOf after) []
-            other -> Spec.assertFailure s ("expected one Glint-Sleeve Artisan, got " <> show (length other))
+            other -> Spec.assertFailure s ("expected one Glint-Sleeve Artisan, got " <> show (Foldable.length other))
         -- Every characteristic rule 702.123a states is asserted, because the mint
         -- writes each of them out by hand and a wrong one compiles. Colorless
         -- matters most: the pool's other minted token, afterlife's Spirit, is
@@ -1596,8 +1596,8 @@ fabricateSpec s registry =
                       Set.singleton Subtype.Servo,
                       Just S.alice
                     )
-                other -> Spec.assertFailure s ("expected exactly one token, got " <> show (length other))
-            other -> Spec.assertFailure s ("expected one Glint-Sleeve Artisan, got " <> show (length other))
+                other -> Spec.assertFailure s ("expected exactly one token, got " <> show (Foldable.length other))
+            other -> Spec.assertFailure s ("expected one Glint-Sleeve Artisan, got " <> show (Foldable.length other))
         -- CR 702.123b: "if a permanent has multiple instances of fabricate, each
         -- triggers separately". Asserted of the MINT, as afterlife's multiplicity
         -- is, no card in the pool printing fabricate twice.
@@ -1665,12 +1665,12 @@ wardSpec s registry =
           -- The controls: the spell really was cast -- rule 702.21a is not a CR
           -- 115 targeting restriction -- and the ability really reached the
           -- stack over it.
-          Spec.assertEqWith s "the Growth and the ward trigger are both on the stack" (length (TurnRegisters.stack (GameState.turn onStack))) 2
+          Spec.assertEqWith s "the Growth and the ward trigger are both on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn onStack))) 2
           Spec.assertEqWith s "the Guard is still a 3/1 with the Growth unresolved" (S.powerToughnessOf guardId onStack) (Just (3, 1))
           -- alice is the one paid for, and she is never asked: the offer went to
           -- bob, who declined through the identity fallback.
           Spec.assertEqWith s "bob was asked exactly once, and declined" (payResponses transcript) [Response.ChoseToPay PaymentDecision.Declines]
-          Spec.assertEqWith s "CR 701.6a: the Growth was countered, so the stack is empty" (length (TurnRegisters.stack (GameState.turn after))) 0
+          Spec.assertEqWith s "CR 701.6a: the Growth was countered, so the stack is empty" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
           Spec.assertEqWith s "and it is in bob's graveyard" (Seq.length (Map.findWithDefault Seq.empty S.bob (GameState.graveyard after))) 1
           Spec.assertEqWith s "so the Guard is still a 3/1" (S.powerToughnessOf guardId after) (Just (3, 1))
         -- The same board and the same cast as the case above, differing in
@@ -1713,10 +1713,10 @@ wardSpec s registry =
 -- two readings of the rule produce the same triple.
 cutpurseSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 cutpurseSpec s registry =
-  let controls pid gs = length (Projection.controls pid gs)
+  let controls pid gs = Foldable.length (Projection.controls pid gs)
       board island forest swamp piker cutpurse =
         let withLands = S.landsFor swamp S.carol 3 (S.landsFor forest S.bob 2 (S.landsFor island S.alice 3 S.threePlayerGame))
-            withPikers = List.foldl' (\acc pid -> snd (S.addPermanent piker pid acc)) withLands [S.bob, S.carol, S.carol]
+            withPikers = Foldable.foldl' (\acc pid -> snd (S.addPermanent piker pid acc)) withLands [S.bob, S.carol, S.carol]
             (gs, cutpurseId) = S.handOne cutpurse withPikers
          in (cutpurseId, gs)
       -- The Cutpurse cast off alice's three Islands and resolved, with its CR
@@ -1738,7 +1738,7 @@ cutpurseSpec s registry =
           let ((_, after), transcript) = Replay.record (ZoneTriggerSpec.paysFor S.bob) onStack Stack.resolveTop
           -- The controls: the Cutpurse really entered and its trigger really
           -- reached the stack, and the three seats really start apart.
-          Spec.assertEqWith s "CR 603.6a: its enters trigger is on the stack" (length (TurnRegisters.stack (GameState.turn onStack))) 1
+          Spec.assertEqWith s "CR 603.6a: its enters trigger is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn onStack))) 1
           Spec.assertEqWith s "alice, bob and carol start with 4, 3 and 5 permanents" (controls S.alice onStack, controls S.bob onStack, controls S.carol onStack) (4, 3, 5)
           -- THE BEHAVIOUR: carol alone lost a permanent. bob's answer bought him
           -- out of an edict carol's answer did not buy her out of, and alice --
@@ -1810,7 +1810,7 @@ gomazoaSpec s registry =
             (_, g6) = S.addHandCard island S.alice g5
             -- CR 104.3c: nothing here draws, but an empty library is a loss
             -- waiting for any leg that advances.
-            stocked = List.foldl' (\g pid -> snd (S.addLibraryCard island pid g)) g6 [S.alice, S.bob, S.carol, S.alice, S.bob, S.carol]
+            stocked = Foldable.foldl' (\g pid -> snd (S.addLibraryCard island pid g)) g6 [S.alice, S.bob, S.carol, S.alice, S.bob, S.carol]
             tapped = S.tapObject pikerId (S.tapObject gomazoaId stocked)
         pure
           ( gomazoaId,
@@ -1845,7 +1845,7 @@ gomazoaSpec s registry =
           Spec.assertEqWith s "the Gomazoa starts tapped" (tapStateOf gomazoaId gs) (Just TapState.Tapped)
           Spec.assertEqWith s "CR 701.26b the trigger untapped it" (tapStateOf gomazoaId after) (Just TapState.Untapped)
           Spec.assertEqWith s "CR 603.5 its controller was asked the may exactly once" (optionalResponses transcript) [Response.ChoseOptional OptionalDecision.Exercises]
-          Spec.assertEqWith s "the Fatigue and the trigger were both on the stack" (length (TurnRegisters.stack (GameState.turn onStack))) 2
+          Spec.assertEqWith s "the Fatigue and the trigger were both on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn onStack))) 2
         -- CR 112.1 against CR 113.3, which is the whole of BecameTarget.kind:
         -- Ravenous Rats' SPELL targets nothing and its enters-trigger targets an
         -- opponent, so the only BecameTarget on this board is an ability's.
@@ -1859,7 +1859,7 @@ gomazoaSpec s registry =
           Spec.assertEqWith s "and nobody was offered the may" (optionalResponses transcript) []
           -- The controls, which are what stop this leg passing because nothing
           -- happened at all: the ability reached the stack and really named her.
-          Spec.assertEqWith s "CR 603.3d the Rats' enters trigger reached the stack" (length (TurnRegisters.stack (GameState.turn triggerOnStack))) 1
+          Spec.assertEqWith s "CR 603.3d the Rats' enters trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn triggerOnStack))) 1
           Spec.assertEqWith s "and alice discarded the card it targeted her for" (S.handSize S.alice after) 0
 
 -- CR 601.2c read from the targeted PLAYER's side again, with the two narrowings
@@ -1919,7 +1919,7 @@ amuletSpec s registry =
             (alicesBolt, g6) = S.addHandCard bolt S.alice g5
             -- CR 104.3c: nothing here draws, but an empty library is a loss
             -- waiting for any leg that advances.
-            stocked = List.foldl' (\g pid -> snd (S.addLibraryCard island pid g)) g6 [S.alice, S.bob, S.carol, S.alice, S.bob, S.carol]
+            stocked = Foldable.foldl' (\g pid -> snd (S.addLibraryCard island pid g)) g6 [S.alice, S.bob, S.carol, S.alice, S.bob, S.carol]
         pure
           ( amuletId,
             pikerId,
@@ -1960,7 +1960,7 @@ amuletSpec s registry =
           Spec.assertEqWith s "CR 405.4 bob, the Bolt's controller, was asked exactly once and declined" (payResponses transcript) [Response.ChoseToPay PaymentDecision.Declines]
           -- The controls: the spell really was cast, and the trigger really
           -- reached the stack over it.
-          Spec.assertEqWith s "the Bolt and the trigger were both on the stack" (length (TurnRegisters.stack (GameState.turn onStack))) 2
+          Spec.assertEqWith s "the Bolt and the trigger were both on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn onStack))) 2
           Spec.assertEqWith s "CR 701.6a and the countered Bolt is in bob's graveyard" (Seq.length (Map.findWithDefault Seq.empty S.bob (GameState.graveyard after))) 1
         -- The same board and the same cast as the case above, differing in
         -- NOTHING but bob's answer.
@@ -1985,7 +1985,7 @@ amuletSpec s registry =
           -- all: the Rats' SPELL resolved, and its ability really reached the
           -- stack under the Amulet's trigger.
           Spec.assertEqWith s "the Rats are on the battlefield" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Ravenous Rats")) S.bob after) 1
-          Spec.assertEqWith s "CR 603.3d the Rats' trigger and the Amulet's were both on the stack" (length (TurnRegisters.stack (GameState.turn triggerOnStack))) 2
+          Spec.assertEqWith s "CR 603.3d the Rats' trigger and the Amulet's were both on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn triggerOnStack))) 2
 
 -- The CR 603.5 "may" answers in a transcript, in order -- paysFor's
 -- payResponses one Response constructor over. A transcript with no
@@ -2042,7 +2042,7 @@ hauntSpec s registry =
             (secondBolt, g5) = S.addHandCard bolt S.alice g4
             -- CR 104.3c: nothing here draws, but an empty library is a loss
             -- waiting for any leg that advances a turn.
-            stocked = List.foldl' (\g _ -> snd (S.addLibraryCard mountain S.alice g)) g5 [1 .. 5 :: Int]
+            stocked = Foldable.foldl' (\g _ -> snd (S.addLibraryCard mountain S.alice g)) g5 [1 .. 5 :: Int]
         pure (hunterId, victimId, bystanderId, firstBolt, secondBolt, stocked)
       -- Cast a Lightning Bolt at one creature and resolve it. The bolt's own
       -- target is pinned here; whatever the death triggers ask is pinned by the
@@ -2090,7 +2090,7 @@ hauntSpec s registry =
               (placed, after) = settleAndResolve (aimAt (Recipient.ToPlayer S.carol)) killed
           Spec.assertEqWith s "the card is out of exile" (Set.size (GameState.exile moved)) 0
           Spec.assertEqWith s "and still haunts the Piker" (Map.size (GameState.haunting moved)) 1
-          Spec.assertEqWith s "nothing reached the stack" (length (TurnRegisters.stack (GameState.turn placed))) 0
+          Spec.assertEqWith s "nothing reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 0
           Spec.assertEqWith s "and no life total moved" (lives after) (Just 20, Just 20, Just 20)
 
 soulshiftSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
@@ -2243,10 +2243,10 @@ bystanderZoneSpec s registry =
         -- ability at all, so the assertion cannot pass on the strength of the
         -- graveyard filtering that already landed with CR 113.6m's trigger half.
         Spec.it s "CR 113.6m a bystander's graveyard-functioning trigger does not fire from the battlefield it just left" $ do
-          (squeeId, blossomId, after, sources) <- board (mapM_ (\oid -> Event.changeZone Settle.none oid Zone.Exile))
+          (squeeId, blossomId, after, sources) <- board (Foldable.traverse_ (\oid -> Event.changeZone Settle.none oid Zone.Exile))
           Spec.assertEqWith s "Squee really left the battlefield" (Game.lookupObject squeeId after) Nothing
           Spec.assertEqWith s "and so did the Bitterblossom" (Game.lookupObject blossomId after) Nothing
-          Spec.assertBool s (null (Game.zoneMembers Zone.Graveyard S.alice after)) "neither card is in a graveyard, so no graveyard reading can be doing this"
+          Spec.assertBool s (Foldable.null (Game.zoneMembers Zone.Graveyard S.alice after)) "neither card is in a graveyard, so no graveyard reading can be doing this"
           Spec.assertEqWith
             s
             "only the Bitterblossom, whose effect names no zone, is recovered as a bystander"
@@ -2262,8 +2262,8 @@ bystanderZoneSpec s registry =
         Spec.it s "CR 113.6m the same holds when the bystander dies to a graveyard" $ do
           (squeeId, blossomId, after, sources) <- board (Event.destroy Settle.none Regenerability.Regenerable)
           Spec.assertEqWith s "Squee really left the battlefield" (Game.lookupObject squeeId after) Nothing
-          Spec.assertBool s (notElem (TriggerSource.OfObject squeeId) sources) "the battlefield incarnation triggered nothing"
-          Spec.assertBool s (elem (TriggerSource.OfObject blossomId) sources) "and the control still did"
+          Spec.assertBool s (Foldable.notElem (TriggerSource.OfObject squeeId) sources) "the battlefield incarnation triggered nothing"
+          Spec.assertBool s (Foldable.elem (TriggerSource.OfObject blossomId) sources) "and the control still did"
 
 -- CR 400.7e's slot read from the OTHER direction of a zone change: an entry.
 -- "Abilities that trigger when an object moves from one zone to another ... can
@@ -2439,7 +2439,7 @@ screamsFromWithinSpec s registry =
         fmap
           (\(name, pid) -> S.countOnBattlefieldByName (CardName.MkCardName (Text.pack name)) pid gs)
           [("Screams from Within", S.alice), ("Hill Giant", S.alice), ("Goblin Piker", S.bob)]
-      inGraveyard gs = length (filter (\oid -> fmap Face.name (Game.faceOf oid gs) == Just screamsName) (Game.zoneMembers Zone.Graveyard S.alice gs))
+      inGraveyard gs = Foldable.length (filter (\oid -> fmap Face.name (Game.faceOf oid gs) == Just screamsName) (Game.zoneMembers Zone.Graveyard S.alice gs))
    in Spec.describe s "ScreamsFromWithin" $ do
         -- The proving leg. The discriminating quantity is what the stack holds:
         -- the Aura's trigger with the clause, nothing without it.
@@ -2495,7 +2495,7 @@ screamsFromWithinSpec s registry =
           -- graveyard. The preconditions follow it.
           Spec.assertEqWith s "under a new id, the battlefield one being gone" (Game.lookupObject aura after) Nothing
           Spec.assertEqWith s "and alice's graveyard no longer holds it" (inGraveyard after) 0
-          Spec.assertEqWith s "the trigger really resolved" (length (TurnRegisters.stack (GameState.turn after))) 0
+          Spec.assertEqWith s "the trigger really resolved" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
           Spec.assertEqWith s "and the board before it resolved held no Aura, one in the graveyard" (census placed, inGraveyard placed) ([0, 1, 1], 1)
         -- The same rule's FIRST sentence, on the wrath board above: host and Aura
         -- reach their graveyards in one EventGroup, "at the same time the
@@ -2602,18 +2602,18 @@ heirloomBladeSpec s registry =
     blade <- S.printingOf s registry "Heirloom Blade"
     clone <- S.printingOf s registry "Clone"
     piker <- S.printingOf s registry "Goblin Piker"
-    deck <- mapM (S.printingOf s registry) ["Hill Giant", "Mardu Skullhunter", "Primal Plasma"]
+    deck <- traverse (S.printingOf s registry) ["Hill Giant", "Mardu Skullhunter", "Primal Plasma"]
     let (original, g1) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
         (equipment, g2) = S.addPermanent blade S.alice g1
         (_, g3) = S.spellOnStack clone S.alice g2
         answer :: Prompt.Prompt r -> r
         answer p = case p of
-          Prompt.ChooseCopyTarget _ _ _ legal -> if elem original legal then Just original else Nothing
+          Prompt.ChooseCopyTarget _ _ _ legal -> if Foldable.elem original legal then Just original else Nothing
           Prompt.ChooseOptional {} -> OptionalDecision.Exercises
           _ -> S.identityAnswer p
         g4 = S.runPure answer g3 (Stack.resolveTop >> Engine.settleForPriority)
         -- addLibraryCard puts its card ON TOP, so the deepest is stocked first.
-        g5 = List.foldl' (\g printing -> snd (S.addLibraryCard printing S.alice g)) g4 deck
+        g5 = Foldable.foldl' (\g printing -> snd (S.addLibraryCard printing S.alice g)) g4 deck
         named zone gs = fmap (\oid -> maybe "?" (Text.unpack . CardName.unwrap . Face.name) (Game.faceOf oid gs)) (Game.zoneMembers zone S.alice gs)
     case filter (/= equipment) (Game.zoneMembers Zone.Battlefield S.alice g5) of
       [host] -> do
@@ -2622,7 +2622,7 @@ heirloomBladeSpec s registry =
         Spec.assertEqWith s "CR 205.3m the Human Warrior went to alice's hand" (named Zone.Hand after) ["Mardu Skullhunter"]
         Spec.assertEqWith s "and the Shapeshifter above it to the bottom" (named Zone.Library after) ["Hill Giant", "Primal Plasma"]
         Spec.assertEqWith s "the host was a 2/1 copy of the Piker" (Projection.powerOf host g5) (Just 2)
-        Spec.assertEqWith s "and the trigger was on the stack" (length (TurnRegisters.stack (GameState.turn placed))) 1
+        Spec.assertEqWith s "and the trigger was on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
       _ -> Spec.assertFailure s "the Clone did not resolve onto the battlefield"
 
 -- CR 603.10a's look-back at an attachment, on the EQUIPMENT side. Skullclamp
@@ -2660,7 +2660,7 @@ skullclampSpec s registry =
         pure (host, bystander, equipment, S.attach equipment host (stock hillGiant g3))
       -- Three cards, one more than the trigger draws, so an empty library is
       -- never what the hand size is reporting.
-      stock printing gs = List.foldl' (\g _ -> snd (S.addLibraryCard printing S.alice g)) gs [1 :: Int, 2, 3]
+      stock printing gs = Foldable.foldl' (\g _ -> snd (S.addLibraryCard printing S.alice g)) gs [1 :: Int, 2, 3]
       -- CR 117.5's own settle: the SBA pass buries the victim and detaches the
       -- Equipment, and the trigger is put on the stack after it.
       kill victim gs = S.runPure S.identityAnswer gs (Event.destroy Settle.none Regenerability.Regenerable [victim] >> Engine.settleForPriority)
@@ -2681,13 +2681,13 @@ skullclampSpec s registry =
           Spec.assertEqWith s "so the Equipment filed no record of its own" (Map.lookup equipment (Snapshots.lastKnown (GameState.snapshots after))) Nothing
           Spec.assertEqWith s "the host's record is the one that names it" (fmap LastKnown.attached (Map.lookup host (Snapshots.lastKnown (GameState.snapshots after)))) (Just (Set.singleton equipment))
           Spec.assertEqWith s "alice held nothing before the trigger resolved" (S.handSize S.alice placed) 0
-          Spec.assertEqWith s "and the trigger really was on the stack" (length (TurnRegisters.stack (GameState.turn placed))) 1
+          Spec.assertEqWith s "and the trigger really was on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
         -- The negative, one creature over: the same board, the same removal, the
         -- same library -- and a permanent the Equipment was never attached to.
         Spec.it s "CR 303.4m another creature of the same controller dying is not the equipped creature dying" $ do
           (_, bystander, _, gs) <- board
           let placed = kill bystander gs
-          Spec.assertEqWith s "no trigger is placed" (length (TurnRegisters.stack (GameState.turn placed))) 0
+          Spec.assertEqWith s "no trigger is placed" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 0
           Spec.assertEqWith s "so alice draws nothing" (S.handSize S.alice placed) 0
           Spec.assertEqWith s "and the Goblin Piker really died" (Game.lookupObject bystander placed) Nothing
         -- CR 603.10a's own case: the Equipment leaves in the SAME batch as its
@@ -2799,7 +2799,7 @@ banewaspAfflictionSpec s registry =
           -- The preconditions the assertion rests on, AFTER it so neither can
           -- absorb a mutation aimed at the binding.
           Spec.assertEqWith s "the enchanted Giant Spider really died" (Game.lookupObject enchanted after) Nothing
-          Spec.assertEqWith s "and the trigger really resolved" (length (TurnRegisters.stack (GameState.turn after))) 0
+          Spec.assertEqWith s "and the trigger really resolved" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
         -- The same board with the host moved one seat, which is the only
         -- difference: CR 109.5's "you" is alice in both legs, so a reading that
         -- had substituted her would answer the same pair twice.
@@ -2919,21 +2919,21 @@ biolumeEggSpec s registry =
           (eggId, _, g) <- board
           let placed = settle (S.runPure S.identityAnswer g (Event.sacrifice Settle.none S.alice eggId))
               after = throughEndStep (resolveTop placed)
-          Spec.assertEqWith s "CR 712.11a the Serpent is on the battlefield" (length (named serpentName Zone.Battlefield after)) 1
+          Spec.assertEqWith s "CR 712.11a the Serpent is on the battlefield" (Foldable.length (named serpentName Zone.Battlefield after)) 1
           -- The preconditions, AFTER the assertion so none absorbs a mutation.
-          Spec.assertEqWith s "the sacrifice trigger reached the stack" (length (TurnRegisters.stack (GameState.turn placed))) 1
+          Spec.assertEqWith s "the sacrifice trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
           Spec.assertEqWith s "the Egg really left first" (Game.lookupObject eggId placed) Nothing
-          Spec.assertEqWith s "and no Egg card is left in the graveyard" (length (named eggName Zone.Graveyard after)) 0
+          Spec.assertEqWith s "and no Egg card is left in the graveyard" (Foldable.length (named eggName Zone.Graveyard after)) 0
           Spec.assertEqWith s "the delayed entry fired and was spent" (Seq.length (StoredEffects.delayedTriggers (GameState.stored after))) 0
         Spec.it s "CR 700.4 the Egg dying without a sacrifice does not trigger it" $ do
           (eggId, _, g) <- board
           let placed = settle (S.runPure S.identityAnswer g (Event.destroy Settle.none Regenerability.Regenerable [eggId]))
-          Spec.assertEqWith s "nothing reached the stack" (length (TurnRegisters.stack (GameState.turn placed))) 0
-          Spec.assertEqWith s "the Egg really died into the graveyard" (length (named eggName Zone.Graveyard placed)) 1
+          Spec.assertEqWith s "nothing reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 0
+          Spec.assertEqWith s "the Egg really died into the graveyard" (Foldable.length (named eggName Zone.Graveyard placed)) 1
         Spec.it s "CR 603.10a sacrificing another permanent does not trigger it" $ do
           (eggId, pikerId, g) <- board
           let placed = settle (S.runPure S.identityAnswer g (Event.sacrifice Settle.none S.alice pikerId))
-          Spec.assertEqWith s "nothing reached the stack" (length (TurnRegisters.stack (GameState.turn placed))) 0
+          Spec.assertEqWith s "nothing reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 0
           Spec.assertEqWith s "the Piker really was sacrificed and the Egg stayed" (Game.lookupObject pikerId placed, fmap Object.zone (Game.lookupObject eggId placed)) (Nothing, Just Zone.Battlefield)
         Spec.it s "CR 113.6m both triggered abilities function on the battlefield" $ do
           egg <- S.printingOf s registry "Biolume Egg"

@@ -25,6 +25,7 @@ module Parun.Engine.Plot where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cast as Cast
@@ -80,9 +81,9 @@ plotCostsOf snapshot pid oid gs = case Game.cardOfHandMember oid gs of
     let face = Card.combined card
         own = Keyword.plotCosts (Map.keysSet (PC.keywords (Projection.projectEachGiven (Snapshot.offBoard snapshot) oid gs)))
         granted = Cost.Type.MkCost (Face.manaCost face) []
-        inHand = elem oid (Game.zoneMembers Zone.Hand pid gs)
+        inHand = Foldable.elem oid (Game.zoneMembers Zone.Hand pid gs)
         fromPile =
-          any (\(zone, _) -> PlayerEffect.mayPlotFrom pid zone oid gs) (filter (\(zone, owner) -> elem oid (Cast.pileCandidates zone owner gs)) (PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid gs) pid gs))
+          Foldable.any (\(zone, _) -> PlayerEffect.mayPlotFrom pid zone oid gs) (filter (\(zone, owner) -> Foldable.elem oid (Cast.pileCandidates zone owner gs)) (PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid gs) pid gs))
      in ListUtils.nubOrd ((if inHand then own else []) <> (if fromPile then own <> [granted] else []))
 
 -- CR 702.170a / 116.2k: may this player plot this card for this cost right now?
@@ -111,13 +112,13 @@ plotCostsOf snapshot pid oid gs = case Game.cardOfHandMember oid gs of
 -- none: legalActions is asked only of the priority holder.
 canPlot :: Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
 canPlot snapshot pid oid printed gs =
-  elem printed (plotCostsOf snapshot pid oid gs)
+  Foldable.elem printed (plotCostsOf snapshot pid oid gs)
     && Turn.sorcerySpeedWindow pid gs
     && let (adjustments, cost) = plotCost pid oid printed gs
            payableWith manaCost = Cost.actionPayableAt (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid oid cost {Cost.Type.mana = manaCost} gs
         in case Cost.Type.mana cost of
              Nothing -> payableWith Nothing
-             Just manaCost -> any (payableWith . Just) (Cost.totalManas adjustments manaCost)
+             Just manaCost -> Foldable.any (payableWith . Just) (Cost.totalManas adjustments manaCost)
 
 -- CR 118.7 / 702.170e: what an effect changes about plotting this card (Doc
 -- Aurlock, Grizzled Genius's "Plotting cards from your hand costs {2} less"),
@@ -142,7 +143,7 @@ plottable snapshot pid gs =
   let candidates =
         ListUtils.nubOrd
           ( Game.zoneMembers Zone.Hand pid gs
-              <> concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid gs) pid gs)
+              <> Foldable.concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid gs) pid gs)
           )
    in do
         oid <- candidates
@@ -198,7 +199,7 @@ plot perform pid oid printed = do
       -- One stamp per arrival: the funnel answers with more than one only for a
       -- melded permanent leaving the battlefield (CR 713.8), and this special
       -- action exiles a card from a hand or a library.
-      Just _ -> Monad.forM_ exiled (State.modify' . becomePlotted)
+      Just _ -> Foldable.for_ exiled (State.modify' . becomePlotted)
 
 -- "It becomes a plotted card" -- the stamp and the event together, which is the
 -- WHOLE of what becoming plotted is.

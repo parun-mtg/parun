@@ -60,9 +60,9 @@
               {
                 "effects": [
                   {
-                    "type": "MoveToZone",
+                    "type": "BindObjects",
                     "value": {
-                      "ref": {
+                      "objects": {
                         "type": "ChosenCardFromAmong",
                         "value": {
                           "filter": {
@@ -72,26 +72,68 @@
                           "slot": "looked"
                         }
                       },
+                      "slot": "chosen"
+                    }
+                  },
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "chosen"
+                      },
                       "riders": {
                         "counters": [
                           {
                             "count": {
-                              "type": "Literal",
-                              "value": 3
+                              "type": "Times",
+                              "value": {
+                                "factor": {
+                                  "type": "Literal",
+                                  "value": 3
+                                },
+                                "quantity": {
+                                  "type": "Count",
+                                  "value": {
+                                    "aggregation": {
+                                      "type": "Members"
+                                    },
+                                    "filter": {
+                                      "type": "And",
+                                      "value": [
+                                        {
+                                          "type": "IsBound",
+                                          "value": "chosen"
+                                        },
+                                        {
+                                          "type": "Measures",
+                                          "value": {
+                                            "comparison": "AtMost",
+                                            "measure": "ManaValue",
+                                            "operand": {
+                                              "type": "Literal",
+                                              "value": 3
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "scope": {
+                                      "type": "InZone",
+                                      "value": {
+                                        "player": {
+                                          "type": "Relative",
+                                          "value": "You"
+                                        },
+                                        "zone": "Library"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
                             },
                             "kind": {
                               "type": "PlusOnePlusOne"
-                            },
-                            "onlyIf": {
-                              "type": "Measures",
-                              "value": {
-                                "comparison": "AtMost",
-                                "measure": "ManaValue",
-                                "operand": {
-                                  "type": "Literal",
-                                  "value": 3
-                                }
-                              }
                             }
                           }
                         ]

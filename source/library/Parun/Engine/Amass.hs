@@ -14,6 +14,7 @@ module Parun.Engine.Amass where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -292,7 +293,7 @@ amass :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.Obj
 amass settle pid source resolving kind n = do
   gs0 <- State.get
   -- First: the token, and only if they control no candidate.
-  Monad.when (null (candidatesOf kind pid gs0))
+  Monad.when (Foldable.null (candidatesOf kind pid gs0))
     . Monad.void
     -- Entered before the choice below, which may pick it.
     . Event.enteringNow

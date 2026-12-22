@@ -6,7 +6,6 @@ module Parun.Engine.Event.Limit where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import Data.Sequence ((|>))
@@ -138,7 +137,7 @@ withinTriggerLimit gs =
   let spentKey record = limitKey (AbilityTriggered.source record) (AbilityTriggered.controller record) (AbilityTriggered.ability record)
       perTurn record = TriggeredAbility.limit (AbilityTriggered.ability record) == TriggerLimit.OncePerTurn SpentOn.Triggering
       tally :: [LimitKey] -> Map.Map LimitKey Natural.Type.Natural
-      tally = List.foldl' (\m key -> Map.insertWith (+) key 1 m) Map.empty
+      tally = Foldable.foldl' (\m key -> Map.insertWith (+) key 1 m) Map.empty
       go spent pendings = case pendings of
         [] -> []
         pending : rest -> case limitedKey pending of
@@ -229,7 +228,7 @@ instructionRecord controller src =
 instructionSpent :: GameState.GameState -> AbilityTriggered.AbilityTriggered -> Bool
 instructionSpent gs record =
   let key r = limitKey (AbilityTriggered.source r) (AbilityTriggered.controller r) (AbilityTriggered.ability r)
-   in any ((== key record) . key) (Turn.tallyThisTurn TurnRegisters.instructionsTakenThisTurn gs)
+   in Foldable.any ((== key record) . key) (Turn.tallyThisTurn TurnRegisters.instructionsTakenThisTurn gs)
 
 -- CR 603.2h: spend the instruction's turn.
 instructionTaken :: AbilityTriggered.AbilityTriggered -> GameState.GameState -> GameState.GameState

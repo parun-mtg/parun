@@ -36,6 +36,10 @@ neither tool can state, or cannot state in full. Code compiles under
 
 - Avoid language extensions beyond the allowlist in `.hlint.yaml`; adding one
   means adding it there with the reason. No `LambdaCase` or `TupleSections`.
+  An extension HLint rejects is a sign to write the code without it, not a
+  prompt to extend the list.
+- No `GHC.Generics`, nor `DeriveGeneric`: write the instance or the list of
+  values out by hand, with a test that catches one left out.
 - Prefer ASCII in source, comments included.
 
 ## Names
@@ -83,7 +87,8 @@ neither tool can state, or cannot state in full. Code compiles under
 - Bind in reading order, and one `let` block per group rather than a `let`
   per line.
 - Avoid unnecessary eta reduction; write the lambda unless the point-free form
-  shows the shape better (`foldr (+) 0` is fine, `((. f) . compare .)` is not).
+  shows the shape better (`Foldable.foldr (+) 0` is fine, `((. f) .
+  compare .)` is not).
 - Prefer functions to operators, a `Fields` record's `<$>`/`<*>` aside.
 - Avoid multi-layered nesting of `case`: pull one value out at a time.
 - Avoid duplicate guards: `y | p y -> a | q y -> b`, not two `y | ...` arms.

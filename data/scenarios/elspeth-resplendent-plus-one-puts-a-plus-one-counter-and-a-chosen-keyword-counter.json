@@ -95,8 +95,13 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseClause",
-          "with": 2
+          "prompt": "ChoosePlacedCounter",
+          "with": {
+            "type": "Keyword",
+            "value": {
+              "type": "FirstStrike"
+            }
+          }
         }
       },
       "player": "alice",

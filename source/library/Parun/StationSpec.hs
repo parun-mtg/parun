@@ -31,7 +31,7 @@
 -- toughness is greater.
 module Parun.StationSpec where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Keyword as Keyword
@@ -64,7 +64,7 @@ board :: Printing.Printing -> [Printing.Printing] -> (ObjectId.ObjectId, [Object
 board frigate crew =
   let (frigateId, gs0) = S.addPermanent frigate S.alice S.threePlayerGame
       add (ids, g) p = let (oid, g1) = S.addPermanent p S.alice g in (ids <> [oid], g1)
-      (crewIds, gs1) = List.foldl' add ([], gs0) crew
+      (crewIds, gs1) = Foldable.foldl' add ([], gs0) crew
    in ( frigateId,
         crewIds,
         gs1

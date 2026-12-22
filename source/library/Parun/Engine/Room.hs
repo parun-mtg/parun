@@ -22,8 +22,8 @@
 -- name and a mana cost, and that is all of it that is read.
 module Parun.Engine.Room where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -142,7 +142,7 @@ canUnlock pid oid half gs =
       Projection.controllerOf oid gs == Just pid
         && Turn.sorcerySpeedWindow pid gs
         && let (adjustments, cost) = unlockCost pid oid face gs
-            in any (\manaCost -> Cost.canPay (PaymentSubject.Unlocking oid) pid oid cost {Cost.Type.mana = Just manaCost} gs) (foldMap (Cost.totalManas adjustments) (Cost.Type.mana cost))
+            in Foldable.any (\manaCost -> Cost.canPay (PaymentSubject.Unlocking oid) pid oid cost {Cost.Type.mana = Just manaCost} gs) (foldMap (Cost.totalManas adjustments) (Cost.Type.mana cost))
 
 -- CR 118.7: what an effect changes about one half's unlock cost (Inquisitive
 -- Glimmer's "Unlock costs you pay cost {1} less"), gathered over the rows whose
@@ -168,7 +168,7 @@ unlockCost pid oid face gs =
 unlockable :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName)]
 unlockable pid gs =
   let forOne oid = fmap ((,) oid . Face.name) (filter (\face -> canUnlock pid oid (Face.name face) gs) (lockedHalves oid gs))
-   in concatMap forOne (Set.toAscList (GameState.battlefield gs))
+   in Foldable.concatMap forOne (Set.toAscList (GameState.battlefield gs))
 
 -- CR 709.5e, in the rule's own order: pay the unlock cost, then give the
 -- permanent the appropriate unlocked designation.
@@ -196,4 +196,4 @@ unlock perform pid oid half = do
         paid <- Cost.payAction perform before (PaymentSubject.Unlocking oid) 0 pid oid (Cost.totalWith announced cost)
         -- CR 709.5e names the actor itself: the player who paid the unlock cost
         -- is the one who unlocked the door.
-        Monad.forM_ paid $ \_ -> Event.unlockHalves pid oid (Set.singleton half)
+        Foldable.for_ paid $ \_ -> Event.unlockHalves pid oid (Set.singleton half)

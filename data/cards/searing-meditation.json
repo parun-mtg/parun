@@ -29,7 +29,7 @@
             "type": "LifeChanges",
             "value": {
               "direction": "Gained",
-              "player": "AnyPlayer"
+              "player": "You"
             }
           },
           "modal": {

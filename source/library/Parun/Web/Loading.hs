@@ -4,7 +4,7 @@
 -- what its screens wait on, and the screen shown while they wait.
 module Parun.Web.Loading where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -55,17 +55,17 @@ arrive chunk loading = case chunk of
 
 -- | Whether every chunk of the need has arrived.
 ready :: Need -> Loading -> Bool
-ready need loading = all (\x -> Set.member x (arrived loading)) (chunksOf need)
+ready need loading = Foldable.all (\x -> Set.member x (arrived loading)) (chunksOf need)
 
 -- | The first chunk of the need that failed, if any.
 blocked :: Need -> Loading -> Maybe Text.Text
-blocked need loading = List.find (\x -> Set.member x (failed loading)) (chunksOf need)
+blocked need loading = Foldable.find (\x -> Set.member x (failed loading)) (chunksOf need)
 
 -- | The need recorded as wanted, and its chunks yet to arrive, to ask the
 -- worker for.
 demand :: Need -> Loading -> (Loading, [Text.Text])
 demand need loading =
-  ( loading {wanted = if elem need (wanted loading) then wanted loading else wanted loading <> [need]},
+  ( loading {wanted = if Foldable.elem need (wanted loading) then wanted loading else wanted loading <> [need]},
     filter (\x -> Set.notMember x (arrived loading)) (chunksOf need)
   )
 
@@ -99,8 +99,8 @@ data Step
 steps :: Loading -> [(String, Step)]
 steps loading =
   let cards = chunksOf MkCards
-      fetched = length (filter (\x -> Set.member x (arrived loading)) cards)
-   in [ ("Fetching the engine and the cards", if ready MkCards loading then MkDone else MkDoing (Just (Int.toNaturalSaturating (div (100 * fetched) (length cards))))),
+      fetched = Foldable.length (filter (\x -> Set.member x (arrived loading)) cards)
+   in [ ("Fetching the engine and the cards", if ready MkCards loading then MkDone else MkDoing (Just (Int.toNaturalSaturating (div (100 * fetched) (Foldable.length cards))))),
         ("Setting the table", if ready MkCards loading then MkDoing Nothing else MkWaiting)
       ]
 

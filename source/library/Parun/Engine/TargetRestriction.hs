@@ -15,6 +15,7 @@
 -- either.
 module Parun.Engine.TargetRestriction where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Strict
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -60,11 +61,11 @@ rows gs =
       row src changes restriction =
         let printed = TargetRestriction.affected restriction
             printedAimers = TargetRestriction.aimers restriction
-            rewritten = if null changes then id else WordSwap.rewrite changes
+            rewritten = if Foldable.null changes then id else WordSwap.rewrite changes
          in MkRow
               { source = src,
                 kind = TargetRestriction.kind restriction,
-                affected = if null changes then printed else Projection.rewriteAffected changes printed,
+                affected = if Foldable.null changes then printed else Projection.rewriteAffected changes printed,
                 aimers = rewritten printedAimers,
                 canTargetOnly = fmap rewritten (TargetRestriction.canTargetOnly restriction),
                 stance = TargetRestriction.stance restriction
@@ -74,11 +75,11 @@ rows gs =
         -- Every permanent in almost every game.
         [] -> []
         restrictions ->
-          if (null setEffs || Projection.liveAfterLayers setEffs src gs)
+          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs src gs)
             && not (removed src)
             then fmap (row src (Projection.readerTextChanges src gs)) restrictions
             else []
-   in concatMap (\src -> fromPermanent src <> fromGrant src) (GameState.battlefield gs)
+   in Foldable.concatMap (\src -> fromPermanent src <> fromGrant src) (GameState.battlefield gs)
 
 -- CR 115 with CR 101.2: may a spell or ability of this kind, whose projection
 -- is `aimerView` and whose every target requirement is `requirements`, NOT
@@ -87,7 +88,7 @@ rows gs =
 -- affected set is read after every layer.
 stops :: Strict.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [Row] -> StackObjectKind.StackObjectKind -> [TargetSlot.TargetSlot] -> Filter.View -> ObjectId.ObjectId -> GameState.GameState -> Bool
 stops pcs grants rowsInForce aimer requirements aimerView candidate gs =
-  any
+  Foldable.any
     (\r -> Projection.affectsOn pcs grants (source r) candidate (affected r) gs)
     (binding TargetStance.CantBeChosen rowsInForce aimer requirements aimerView gs)
 
@@ -102,7 +103,7 @@ stops pcs grants rowsInForce aimer requirements aimerView candidate gs =
 -- standard-bearer-does-not-bind-a-player-outside-its-controller-s-range proves it.
 demands :: Strict.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [Row] -> StackObjectKind.StackObjectKind -> [TargetSlot.TargetSlot] -> Filter.View -> GameState.GameState -> [ObjectId.ObjectId -> Bool]
 demands pcs grants rowsInForce aimer requirements aimerView gs =
-  let reaches r = and ((\you chooser -> Game.inRangeOf you chooser gs) <$> Projection.controllerOf (source r) gs <*> Filter.controller aimerView)
+  let reaches r = Foldable.and ((\you chooser -> Game.inRangeOf you chooser gs) <$> Projection.controllerOf (source r) gs <*> Filter.controller aimerView)
    in fmap
         (\r candidate -> Projection.affectsOn pcs grants (source r) candidate (affected r) gs)
         (filter reaches (binding TargetStance.OneMustBeChosen rowsInForce aimer requirements aimerView gs))
@@ -116,7 +117,7 @@ binding wanted rowsInForce aimer requirements aimerView gs =
         stance r == wanted
           && kind r == aimer
           && Filter.matches (Projection.sourceContext gs (Projection.controllerOf (source r) gs) (source r)) aimerView (aimers r)
-          && all (\only -> canTargetOnlyMatching only requirements) (canTargetOnly r)
+          && Foldable.all (\only -> canTargetOnlyMatching only requirements) (canTargetOnly r)
     )
     rowsInForce
 
@@ -130,6 +131,6 @@ canTargetOnlyMatching :: Filter.Type.Filter Keyword.Keyword -> [TargetSlot.Targe
 canTargetOnlyMatching only requirements =
   let names f =
         f == only || case f of
-          Filter.Type.And fs -> any names fs
+          Filter.Type.And fs -> Foldable.any names fs
           _ -> False
-   in not (null requirements) && all (maybe False names . TargetSlot.filter) requirements
+   in not (Foldable.null requirements) && Foldable.all (maybe False names . TargetSlot.filter) requirements

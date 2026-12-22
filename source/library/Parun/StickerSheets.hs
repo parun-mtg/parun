@@ -33,4 +33,4 @@ loadRoot :: FilePath -> IO [(FilePath, Either Text.Text StickerSheet.Type.Sticke
 loadRoot root = do
   entries <- fmap List.sort (Directory.listDirectory root)
   let paths = fmap (\entry -> root <> "/" <> entry) (filter (List.isSuffixOf ".json") entries)
-  mapM (\path -> fmap (\bytes -> (path, parse bytes)) (ByteString.readFile path)) paths
+  traverse (\path -> fmap (\bytes -> (path, parse bytes)) (ByteString.readFile path)) paths

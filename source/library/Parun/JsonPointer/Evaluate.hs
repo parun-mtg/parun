@@ -2,9 +2,9 @@
 
 module Parun.JsonPointer.Evaluate where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Function as Function
 import Data.List ((!?))
-import qualified Data.List as List
 import qualified Data.Text as Text
 import qualified Parun.Json.Array as Array
 import qualified Parun.Json.Object as Object
@@ -52,5 +52,5 @@ stepArray token array = do
 stepObject :: Token.Token -> Object.Object a -> Maybe a
 stepObject token =
   fmap Pair.value
-    . List.find ((== Token.unwrap token) . String.unwrap . Pair.name)
+    . Foldable.find ((== Token.unwrap token) . String.unwrap . Pair.name)
     . Object.unwrap

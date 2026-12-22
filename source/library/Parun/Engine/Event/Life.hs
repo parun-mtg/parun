@@ -6,6 +6,7 @@ module Parun.Engine.Event.Life where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Numeric.Natural as Natural.Type
@@ -72,7 +73,7 @@ lifeChangeEvent direction = case direction of
 firstLifeChange :: LifeDirection.LifeDirection -> PlayerId.PlayerId -> Seq.Seq LoggedEvent.LoggedEvent -> Bool
 firstLifeChange direction pid earlier =
   let spent logged = fmap fst (Game.lifeChangeOf direction (LoggedEvent.event logged)) == Just pid
-   in not (any spent earlier)
+   in not (Foldable.any spent earlier)
 
 -- CR 734.1: `lifeChanged`'s stamps over a log with an undone stretch cut out of it,
 -- which can leave a later change the first (Parun.Engine.Reversal.withoutAnnouncement).

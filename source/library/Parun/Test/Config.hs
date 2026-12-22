@@ -4,9 +4,9 @@
 -- | What `parun test`'s command line asks for, each flag's argument checked.
 module Parun.Test.Config where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
 import qualified Data.Char as Char
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
@@ -45,7 +45,7 @@ initial = MkConfig {patterns = [], timeout = Nothing, seed = Nothing, json = Not
 -- | The config the flags ask for, each in turn over 'initial'; throws at the
 -- first whose argument is no good.
 fromFlags :: (Stack.HasCallStack, Catch.MonadThrow m) => [Flag.Flag] -> m Config
-fromFlags = Monad.foldM applyFlag initial
+fromFlags = Foldable.foldlM applyFlag initial
 
 applyFlag :: (Stack.HasCallStack, Catch.MonadThrow m) => Config -> Flag.Flag -> m Config
 applyFlag config flag =

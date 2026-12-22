@@ -164,15 +164,15 @@ spec s registry = Spec.describe s "Bot" $ do
     matchup <- sevens s registry
     let ((result, gs), answers) = played 1 matchup
     Spec.assertBool s (GameState.result gs == Just result) "finished"
-    Spec.assertBool s (all within answers) "within offer"
+    Spec.assertBool s (Foldable.all within answers) "within offer"
     Spec.assertEq s (fst (played 1 matchup)) (result, gs)
 
   Spec.it s "two bots answer only what each prompt offers, attacks among the answers" $ do
     matchup <- bears s registry
     -- Seed 3's game attacks on turn 5.
     let answers = snd (playedTo 6 3 matchup)
-    Spec.assertBool s (all within answers) "within offer"
-    Spec.assertBool s (any attacked answers) "attacked"
+    Spec.assertBool s (Foldable.all within answers) "within offer"
+    Spec.assertBool s (Foldable.any attacked answers) "attacked"
 
   Spec.it s "picks among every mana a source's ability can produce" $ do
     let options = ReplaySpec.oneMana Color.Red :| [ReplaySpec.oneMana Color.Green, ReplaySpec.oneMana Color.Blue]
@@ -275,7 +275,7 @@ spec s registry = Spec.describe s "Bot" $ do
   -- every group of at most two of the three matches is an answer.
   Spec.it s "finds any group of at most so many matching cards" $ do
     let cards = fmap ObjectId.MkObjectId [8, 9, 10]
-    Spec.assertEqWith s "groups" (Set.map List.sort (drawn (Prompt.Search decider S.alice cards 2))) (Set.fromList (filter ((<= 2) . length) (List.subsequences cards)))
+    Spec.assertEqWith s "groups" (Set.map List.sort (drawn (Prompt.Search decider S.alice cards 2))) (Set.fromList (filter ((<= 2) . Foldable.length) (List.subsequences cards)))
 
   -- CR 608.2d: Imperial Edict's "a creature they control" is any of them.
   Spec.it s "chooses any matching permanent" $ do
@@ -290,14 +290,14 @@ spec s registry = Spec.describe s "Bot" $ do
   -- CR 701.21a: Wildfire's "sacrifices four lands" from five is any four.
   Spec.it s "sacrifices any group of the count" $ do
     let candidates = fmap ObjectId.MkObjectId [8 .. 12]
-    Spec.assertEqWith s "groups" (drawn (Prompt.ChooseSacrifices decider S.alice oid candidates 4 Seq.empty)) (Set.fromList (fmap Set.fromList (filter ((== 4) . length) (List.subsequences candidates))))
+    Spec.assertEqWith s "groups" (drawn (Prompt.ChooseSacrifices decider S.alice oid candidates 4 Seq.empty)) (Set.fromList (fmap Set.fromList (filter ((== 4) . Foldable.length) (List.subsequences candidates))))
 
   -- CR 508.1e / 702.22c: Mesa Pegasus's attack declares any disjoint bands
   -- of the attackers, none included.
   Spec.it s "declares any disjoint bands of the attackers" $ do
     let attackers = fmap ObjectId.MkObjectId [8 .. 11]
-        bands = filter ((> 1) . length) (List.subsequences attackers)
-        disjoint a b = null (List.intersect a b)
+        bands = filter ((> 1) . Foldable.length) (List.subsequences attackers)
+        disjoint a b = Foldable.null (List.intersect a b)
         declarations =
           [[]] <> fmap pure bands <> do
             a <- bands
@@ -334,12 +334,12 @@ spec s registry = Spec.describe s "Bot" $ do
   -- types.
   Spec.it s "chooses any subtype of the family" $ do
     let creatureTypes = drawn (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.CreatureType Nothing)
-    Spec.assertBool s (all Engine.Subtype.isCreatureType creatureTypes) "every creature type drawn is one"
+    Spec.assertBool s (Foldable.all Engine.Subtype.isCreatureType creatureTypes) "every creature type drawn is one"
     Spec.assertGtWith s "creature types" (Set.size creatureTypes) 100
     Spec.assertEqWith s "basic land types" (drawn (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.BasicLandType Nothing)) (Set.fromList [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest])
     -- CR 205.3i: March from Velis Vel names a land type that is not basic.
     let nonbasicLandTypes = drawn (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.NonbasicLandType Nothing)
-    Spec.assertBool s (all (\t -> Engine.Subtype.isLandType t && not (Engine.Subtype.isBasicLandType t)) nonbasicLandTypes) "every nonbasic land type drawn is one"
+    Spec.assertBool s (Foldable.all (\t -> Engine.Subtype.isLandType t && not (Engine.Subtype.isBasicLandType t)) nonbasicLandTypes) "every nonbasic land type drawn is one"
     Spec.assertGtWith s "nonbasic land types" (Set.size nonbasicLandTypes) 1
     -- CR 614.12a: Eclipsed Realms lists its types, and only those are drawn.
     Spec.assertEqWith s "listed creature types" (drawn (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.CreatureType (Just (Subtype.Kithkin :| [Subtype.Treefolk])))) (Set.fromList [Subtype.Kithkin, Subtype.Treefolk])
@@ -356,7 +356,7 @@ spec s registry = Spec.describe s "Bot" $ do
           a <- [0 .. 2]
           b <- [0 .. 1 :: Natural.Natural]
           pure (Map.filter (> 0) (Map.fromList [(one, a), (two, b)]))
-        totalling p = Set.fromList (filter (p . sum) every)
+        totalling p = Set.fromList (filter (p . Foldable.sum) every)
     Spec.assertEqWith s "bearer" (drawn (Prompt.ChooseCounterRemoval decider S.alice oid (one :| [two]))) (Set.fromList [one, two])
     Spec.assertEqWith s "among" (drawn (Prompt.ChooseCounterRemovalAmong decider S.alice oid 2 bearers)) (totalling (== 2))
     Spec.assertEqWith s "at least" (drawn (Prompt.ChooseCounterRemovalAtLeast decider S.alice oid 1 bearers)) (totalling (>= 1))
@@ -427,7 +427,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "any number" (spread MoveSpread.AnyNumber) (moving (const True))
     Spec.assertEqWith s "one or more" (spread MoveSpread.AtLeastOne) (moving (/= (0, 0)))
     Spec.assertEqWith s "exactly" (spread MoveSpread.Exactly) (moving (== (2, 1)))
-    Spec.assertEqWith s "one kind" (spread (MoveSpread.OneKind 2)) (moving (\x -> elem x [(2, 0), (0, 1)]))
+    Spec.assertEqWith s "one kind" (spread (MoveSpread.OneKind 2)) (moving (\x -> Foldable.elem x [(2, 0), (0, 1)]))
     Spec.assertEqWith s "up to one" (spread MoveSpread.UpToOne) (moving (\(plus, shield) -> plus + shield <= 1))
 
   Spec.it s "guesses either way" $ do
@@ -535,13 +535,13 @@ spec s registry = Spec.describe s "Bot" $ do
   -- group of the three.
   Spec.it s "searches any nonempty group of the places" $ do
     let places = Set.fromList (fmap SearchPlace.InZone [Zone.Graveyard, Zone.Hand, Zone.Library])
-    Spec.assertEqWith s "places" (drawn (Prompt.ChooseSearchZones decider S.alice places)) (Set.fromList (fmap Set.fromList (filter (not . null) (List.subsequences (Set.toList places)))))
+    Spec.assertEqWith s "places" (drawn (Prompt.ChooseSearchZones decider S.alice places)) (Set.fromList (fmap Set.fromList (filter (not . Foldable.null) (List.subsequences (Set.toList places)))))
 
   -- CR 601.2f: tapping two of three is any two; "any number" of three, at
   -- most two, is any group of up to two.
   Spec.it s "taps any group of the count and takes any number up to the bound" $ do
     let candidates = fmap ObjectId.MkObjectId [8, 9, 10]
-        groups p = Set.fromList (fmap Set.fromList (filter (p . length) (List.subsequences candidates)))
+        groups p = Set.fromList (fmap Set.fromList (filter (p . Foldable.length) (List.subsequences candidates)))
     Spec.assertEqWith s "taps" (drawn (Prompt.ChooseTaps decider S.alice oid TapState.Tapped candidates 2)) (groups (== 2))
     Spec.assertEqWith s "bounded" (drawn (Prompt.ChooseAnyNumber decider S.alice oid AnyNumberOf.CardsFromAmong candidates (Just 2) Seq.empty)) (groups (<= 2))
     Spec.assertEqWith s "unbounded" (drawn (Prompt.ChooseAnyNumber decider S.alice oid AnyNumberOf.Permanents candidates Nothing Seq.empty)) (groups (const True))
@@ -555,7 +555,7 @@ spec s registry = Spec.describe s "Bot" $ do
         reaching :: [Integer] -> Integer -> Set.Set (Set.Set ObjectId.ObjectId)
         reaching values threshold =
           Set.fromList
-            (fmap (Set.fromList . fmap fst) (filter (\group -> sum (fmap snd group) >= threshold) (List.subsequences (valued values))))
+            (fmap (Set.fromList . fmap fst) (filter (\group -> Foldable.sum (fmap snd group) >= threshold) (List.subsequences (valued values))))
     Spec.assertEqWith s "crews" (drawn (Prompt.ChooseForTotalPower decider S.alice oid TotalPowerAct.Tap (valued [2, 1, -1, 3]) 3)) (reaching [2, 1, -1, 3] 3)
     Spec.assertEqWith s "collects" (drawn (Prompt.ChooseExilesTotalling decider S.alice oid CardTally.ManaValue (valued [0, 2, 3, 1]) Comparison.AtLeast 4 0)) (reaching [0, 2, 3, 1] 4)
     Spec.assertEqWith s "out of reach" (drawn (Prompt.ChooseForTotalPower decider S.alice oid TotalPowerAct.Tap (valued [1, 1, -1, 0]) 3)) (Set.singleton (Set.fromList candidates))
@@ -639,7 +639,7 @@ spec s registry = Spec.describe s "Bot" $ do
   -- two, or any number; proliferate over objects and players.
   Spec.it s "chooses any group the count allows" $ do
     let cards = fmap ObjectId.MkObjectId [8, 9, 10]
-        groups p = Set.fromList (fmap Set.fromList (filter (p . length) (List.subsequences cards)))
+        groups p = Set.fromList (fmap Set.fromList (filter (p . Foldable.length) (List.subsequences cards)))
         recipients = [Recipient.ToCreature (ObjectId.MkObjectId 8), Recipient.ToPlayer S.bob]
         objects = take 2 cards
     Spec.assertEqWith s "exiles" (drawn (Prompt.ChooseExilesFromGraveyard decider S.alice oid cards 2)) (groups (== 2))
@@ -817,7 +817,7 @@ watching =
 
 declares :: Prompt.Prompt r -> r -> Bool
 declares prompt answer = case prompt of
-  Prompt.DeclareAttackers {} -> not (null (answer :: [ObjectId.ObjectId]))
+  Prompt.DeclareAttackers {} -> not (Foldable.null (answer :: [ObjectId.ObjectId]))
   _ -> False
 
 setUp :: Answerer.Answerer (Asked.Asked GameState.GameState) (State.State Generator.Generator) -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> State.State Generator.Generator GameState.GameState

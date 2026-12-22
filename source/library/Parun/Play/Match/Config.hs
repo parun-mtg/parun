@@ -6,7 +6,7 @@ module Parun.Play.Match.Config where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -47,7 +47,7 @@ initial = MkConfig {options = MatchOptions.none, files = [], dataRoot = CommandL
 -- first flag whose argument is no good, a missing file or an extra argument.
 fromFlags :: (Stack.HasCallStack, Catch.MonadThrow m) => [String] -> Maybe Natural.Natural -> [Flag.Flag] -> [String] -> m Config
 fromFlags required most fs positional = do
-  config <- Monad.foldM applyFlag initial fs
+  config <- Foldable.foldlM applyFlag initial fs
   Monad.unless (help config) $ CommandLine.positionals required most positional
   pure config {files = positional}
 
@@ -77,7 +77,7 @@ applyFlag config flag =
         Flag.Positions s -> set o {MatchOptions.positions = Just s}
         Flag.Samples s -> perSeat "a number of samples" (Monad.mfilter (> 0) . Read.readMaybe) (\n b -> b {SearchBudget.samples = n}) s
         Flag.Save s -> set o {MatchOptions.save = Just s}
-        Flag.Search s -> CommandLine.orInvalid ("not a seat: " <> s) (Monad.mfilter (\y -> elem y seats) (Read.readMaybe s)) >>= \n -> set o {MatchOptions.searching = Set.insert n (MatchOptions.searching o)}
+        Flag.Search s -> CommandLine.orInvalid ("not a seat: " <> s) (Monad.mfilter (\y -> Foldable.elem y seats) (Read.readMaybe s)) >>= \n -> set o {MatchOptions.searching = Set.insert n (MatchOptions.searching o)}
         Flag.Seed s -> CommandLine.orInvalid ("not a seed: " <> s) (Key.fromHex (Text.pack s)) >>= \k -> set o {MatchOptions.seed = Just k}
         Flag.Turns s -> perSeat "a number of turns" Read.readMaybe (\n b -> b {SearchBudget.turns = n}) s
         Flag.Weights s -> weighed (Just . Right) s
@@ -98,7 +98,7 @@ weighedOf parse s weighing = case seated s of
 
 -- | The playout policy a `--playout` value names.
 playoutNamed :: String -> Maybe Playout.Playout
-playoutNamed s = List.find ((== s) . playoutName) [minBound .. maxBound]
+playoutNamed s = Foldable.find ((== s) . playoutName) [minBound .. maxBound]
 
 -- | The `--playout` value naming a playout policy.
 playoutName :: Playout.Playout -> String
@@ -110,7 +110,7 @@ playoutName playout = case playout of
 
 -- | The search method a `--method` value names.
 methodNamed :: String -> Maybe SearchMethod.SearchMethod
-methodNamed s = List.find ((== s) . methodName) [minBound .. maxBound]
+methodNamed s = Foldable.find ((== s) . methodName) [minBound .. maxBound]
 
 -- | The `--method` value naming a search method.
 methodName :: SearchMethod.SearchMethod -> String
@@ -125,7 +125,7 @@ seats = [1, 2]
 -- | A seat, 1 or 2, and the value it prefixes with `=`.
 seated :: String -> Maybe (Natural.Natural, String)
 seated s = case break (== '=') s of
-  (seat, '=' : value) | Just n <- Monad.mfilter (\x -> elem x seats) (Read.readMaybe seat) -> Just (n, value)
+  (seat, '=' : value) | Just n <- Monad.mfilter (\x -> Foldable.elem x seats) (Read.readMaybe seat) -> Just (n, value)
   _ -> Nothing
 
 -- | `parun match` as tab completion sees it.

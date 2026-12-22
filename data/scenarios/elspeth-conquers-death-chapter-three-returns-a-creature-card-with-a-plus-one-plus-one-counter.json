@@ -15,6 +15,9 @@
               }
             ],
             "label": "saga"
+          },
+          {
+            "card": "Elemental Bond"
           }
         ],
         "graveyard": [
@@ -78,8 +81,8 @@
     "step": "Upkeep",
     "turn": 3
   },
-  "description": "CR 715.2b / 122.6 / 400.7: Elspeth Conquers Death's chapter III returns target creature or planeswalker card from your graveyard to the battlefield with a +1/+1 counter if it is a creature or a loyalty counter if it is a planeswalker",
-  "note": "alice's graveyard holds Grizzly Bears, Ajani Goldmane (loyalty 4 printed) and a Plains; bob's holds a Hill Giant, not a legal choice. Returning the creature leaves the other card behind; the Bears come back 3/3 with one +1/+1 counter, Ajani with 5 loyalty, never both counter kinds.",
+  "description": "CR 608.2c / 608.2d / 122.1: Elspeth Conquers Death's chapter III returns target creature or planeswalker card from your graveyard to the battlefield, then its controller chooses a +1/+1 counter or a loyalty counter to put on it",
+  "note": "alice's graveyard holds Grizzly Bears, Ajani Goldmane and a Plains; bob's holds a Hill Giant, not a legal choice. The Bears enter a 2/2 and become a 3/3 only once they are on the battlefield, so Elemental Bond (power 3 or greater) draws nothing.",
   "timeline": [
     {
       "do": {
@@ -100,11 +103,51 @@
       "turn": 3
     },
     {
+      "do": {
+        "Answer": {
+          "prompt": "ChoosePlacedCounter",
+          "with": {
+            "type": "PlusOnePlusOne"
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
       "check": {
         "PowerToughness": {
           "object": "Grizzly Bears",
           "power": 3,
           "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 0,
+          "kind": {
+            "type": "Loyalty"
+          },
+          "object": "Grizzly Bears"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Island",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
         }
       },
       "player": "alice",

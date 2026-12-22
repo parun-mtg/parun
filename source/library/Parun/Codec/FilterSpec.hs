@@ -3,6 +3,7 @@
 
 module Parun.Codec.FilterSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -1244,7 +1245,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
         oreskosExplorer = Filter.Controls (ControlMargin.MoreThanYou 1) (Filter.HasCardType CardType.Land)
         roundTrip :: (Stack.HasCallStack) => Filter.Filter Keyword.Keyword -> Filter.Filter Keyword.Keyword -> m ()
         roundTrip f v = Spec.assertEqWith s "preserved" (Codec.decode codec (Codec.encode codec f)) (Right v)
-     in mapM_
+     in Foldable.traverse_
           (\f -> roundTrip f f)
           [ doomBlade,
             terror,

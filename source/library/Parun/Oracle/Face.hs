@@ -5,6 +5,7 @@
 module Parun.Oracle.Face where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
@@ -44,7 +45,7 @@ token named card = case Card.faces card of
       Just (Quantity.Literal t) <- fmap Toughness.unwrap (Face.toughness face),
       p >= 0,
       t >= 0,
-      all (== 1) (Face.keywords face),
+      Foldable.all (== 1) (Face.keywords face),
       Set.null (TypeLine.supertypes (Face.typeLine face)),
       face == bare (Face.name face) Nothing Nothing (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) (Face.keywords face) -> do
         let line = Face.typeLine face
@@ -54,12 +55,12 @@ token named card = case Card.faces card of
         (subtypes, called) <- case Text.stripSuffix (Text.pack " Token") (CardName.unwrap (Face.name face)) of
           Just prefix | List.sort (Text.words prefix) == List.sort names -> [(Text.words prefix, Text.empty)]
           Just _ -> []
-          Nothing -> fmap (\ordered -> (ordered, Text.pack " named " <> CardName.unwrap (Face.name face))) (if length names <= 2 then List.permutations names else [names])
+          Nothing -> fmap (\ordered -> (ordered, Text.pack " named " <> CardName.unwrap (Face.name face))) (if Foldable.length names <= 2 then List.permutations names else [names])
         -- In any order: the face keeps none, and Oracle lists Hornet Queen's
         -- tokens' "flying and deathtouch" where the key order is the reverse.
         keywords <- traverse named (Map.keys (Face.keywords face)) >>= List.permutations
         -- A keyword naming its own cards would be read as the token's name.
-        Monad.guard (Text.null called || not (any (Text.isInfixOf (Text.pack " named ")) keywords))
+        Monad.guard (Text.null called || not (Foldable.any (Text.isInfixOf (Text.pack " named ")) keywords))
         colors <- case Set.toList (Face.colorIndicator face) of
           [] -> [[Text.pack "colorless"]]
           cs -> fmap (\ordered -> [Prose.listing "and" (fmap Filter.color ordered)]) (Maybe.maybeToList (Filter.colorOrder cs))
@@ -67,13 +68,13 @@ token named card = case Card.faces card of
         -- token" where the set's order is the reverse.
         types <- List.permutations (fmap (Filter.cardType Filter.Singular) (Set.toList (TypeLine.types line)))
         let front = Text.unwords ([Text.pack (show p <> "/" <> show t)] <> colors <> subtypes <> types)
-            with = if null keywords then Text.empty else Text.pack " with " <> Prose.listing "and" keywords
+            with = if Foldable.null keywords then Text.empty else Text.pack " with " <> Prose.listing "and" keywords
             -- Oracle's other order for a token of three or more colours (Godsire's "8/8 Beast
             -- creature token that's red, green, and white"), the colours after the
             -- noun: written for a token with no keyword only.
             back = Text.unwords ([Text.pack (show p <> "/" <> show t)] <> subtypes <> types)
             thatIs =
-              if null keywords && Set.size (Face.colorIndicator face) >= 3
+              if Foldable.null keywords && Set.size (Face.colorIndicator face) >= 3
                 then fmap (\hue -> (back <> Text.pack " token that's " <> hue, back <> Text.pack " tokens that are " <> hue)) (filter (/= Text.pack "colorless") colors)
                 else []
         [(front <> Text.pack " token" <> with <> called, front <> Text.pack " tokens" <> with <> called)] <> thatIs

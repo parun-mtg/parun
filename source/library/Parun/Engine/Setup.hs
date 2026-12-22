@@ -119,7 +119,7 @@ startingLife settings seats commander modifier =
   let base :: Integer
       base
         | GameSettings.brawl settings = if seats > 2 then 30 else 25
-        | not (null commander) = 40
+        | not (Foldable.null commander) = 40
         | otherwise = 20
    in modifier + base
 
@@ -135,7 +135,7 @@ startingLifeOf :: (Foldable f) => GameSettings.GameSettings -> Int -> PlayerId.P
 startingLifeOf settings seats pid commander modifier =
   let teams = Teams.unwrap (GameSettings.teams settings)
    in case Map.lookup pid teams of
-        Just team | GameSettings.sharedTeamLife settings -> teamStartingLife commander (length (filter (== team) (Map.elems teams)))
+        Just team | GameSettings.sharedTeamLife settings -> teamStartingLife commander (Foldable.length (filter (== team) (Map.elems teams)))
         _ -> startingLife settings seats commander modifier
 
 -- CR 902.4 / 904.5: what this player's vanguard and scheme deck add to
@@ -151,7 +151,7 @@ lifeModifierOf pid gs = Vanguard.lifeModifierOf pid gs + (if Archenemy.isArchene
 -- shares a team life total.
 teamStartingLife :: (Foldable f) => f a -> Int -> Integer
 teamStartingLife commander members
-  | not (null commander) = 60
+  | not (Foldable.null commander) = 60
   | otherwise = 30 + 15 * toInteger (max 0 (members - 2))
 
 -- How many cards this deck holds, CR 903.5a's commander included: rule 903.5a
@@ -163,7 +163,7 @@ teamStartingLife commander members
 -- Counts what the deck NAMED and not what Parun.Engine.Commander.designations
 -- allows: rule 903.5a is about the cards the player brought.
 deckSize :: Deck.Deck -> Natural.Type.Natural
-deckSize deck = sum (Map.elems (Deck.cards deck)) + sum (Deck.commander deck)
+deckSize deck = Foldable.sum (Map.elems (Deck.cards deck)) + Foldable.sum (Deck.commander deck)
 
 -- Pair every player with one deck, for a symmetric (mirror) matchup.
 mirror :: Deck.Deck -> NonEmpty.NonEmpty PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck)
@@ -179,7 +179,7 @@ emptyGame = gameWith GameSettings.plain
 gameWith :: GameSettings.GameSettings -> NonEmpty.NonEmpty PlayerId.PlayerId -> GameState.GameState
 gameWith settings order =
   let order_ = NonEmpty.toList order
-      total = startingLife settings (length order_) Nothing 0
+      total = startingLife settings (Foldable.length order_) Nothing 0
       newPlayer pid =
         ( pid,
           Player.MkPlayer
@@ -438,10 +438,10 @@ placeCard zone pid printingId gs =
 -- zones constantly; an id or an object field could not survive that.
 createDeck :: PlayerId.PlayerId -> Deck.Deck -> Game.Type.Game ()
 createDeck pid deck = do
-  dungeonIds <- Monad.mapM (State.state . Game.intern) (Set.toAscList (Deck.dungeons deck))
+  dungeonIds <- traverse (State.state . Game.intern) (Set.toAscList (Deck.dungeons deck))
   -- CR 103.2a: the sideboard is set aside before the game, so these are interned
   -- alongside the deck's own printings but no card is created for them.
-  sideboardIds <- Monad.mapM (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList (Deck.sideboard deck))
+  sideboardIds <- traverse (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList (Deck.sideboard deck))
   -- CR 902.3: "each vanguard card is placed face up next to its owner's library
   -- before the game begins", which is the command zone (CR 313.2). Placed BEFORE
   -- the life total below, and that ordering is load-bearing: rule 902.4's modifier
@@ -450,7 +450,7 @@ createDeck pid deck = do
   -- No designation on the player beside Commander.designate's: the card type says
   -- which object this is (Parun.Engine.Vanguard.isVanguard) and rule 313.2 keeps it
   -- from ever changing zones, so nothing has to survive CR 400.7's fresh id.
-  Monad.forM_ (Deck.vanguard deck) $ \printing -> do
+  Foldable.for_ (Deck.vanguard deck) $ \printing -> do
     printingId <- State.state (Game.intern printing)
     Monad.void (createInCommandZone pid printingId)
   -- CR 315.2: "before decks are shuffled", the conspiracies this player chose
@@ -458,16 +458,16 @@ createDeck pid deck = do
   -- 702.106a's hidden agenda turns one face down and asks its secret name --
   -- here, before the shuffle and so before any opening hand. CR 315.6 makes them
   -- this player's to own and control. `data/scenarios/conspiracy/`'s cr-315-2 and cr-702-106a scenarios prove it.
-  conspiracyIds <- Monad.mapM (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList (Deck.conspiracies deck))
-  Monad.forM_ conspiracyIds $ \(printingId, n) ->
+  conspiracyIds <- traverse (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList (Deck.conspiracies deck))
+  Foldable.for_ conspiracyIds $ \(printingId, n) ->
     Monad.replicateM_ (Natural.toIntSaturating n) (createInCommandZone pid printingId >>= Conspiracy.hideAgenda pid)
   -- CR 607.2n: "before you shuffle your deck to start the game", the cards
   -- this player exiles with the cards of each name, face up (CR 406.3) and
   -- linked by that name. Parun.SetupSpec's "CR 607.2n createDeck exiles" case
   -- proves it.
-  Monad.forM_ (Map.toAscList (Deck.exiledBeforeGame deck)) $ \(name, printings) -> do
-    exiledIds <- Monad.mapM (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList printings)
-    Monad.forM_ exiledIds $ \(printingId, n) ->
+  Foldable.for_ (Map.toAscList (Deck.exiledBeforeGame deck)) $ \(name, printings) -> do
+    exiledIds <- traverse (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList printings)
+    Foldable.for_ exiledIds $ \(printingId, n) ->
       Monad.replicateM_ (Natural.toIntSaturating n) $ do
         oid <- State.state (placeCard Zone.Exile pid printingId)
         State.modify' (\gs -> gs {GameState.exiledBeforeGame = Map.insert oid name (GameState.exiledBeforeGame gs)})
@@ -484,35 +484,35 @@ createDeck pid deck = do
           -- CR 400.11a: the sideboard is recorded on the player for the same
           -- reason and no object is minted for it either. CR 400.11c is what
           -- keeps anything else from reaching these until a card brings one in.
-          let total = startingLifeOf (MatchScope.settings (GameState.match gs)) (length (GameState.seating gs)) pid (Deck.commander deck) (Vanguard.lifeModifierOf pid gs + (if Map.null (Map.findWithDefault Map.empty SideDeck.Scheme (Deck.sideDecks deck)) then 0 else Archenemy.lifeBonus))
+          let total = startingLifeOf (MatchScope.settings (GameState.match gs)) (Foldable.length (GameState.seating gs)) pid (Deck.commander deck) (Vanguard.lifeModifierOf pid gs + (if Map.null (Map.findWithDefault Map.empty SideDeck.Scheme (Deck.sideDecks deck)) then 0 else Archenemy.lifeBonus))
            in Map.adjust (\p -> p {Player.life = total, Player.startingLife = total, Player.dungeons = Set.fromList dungeonIds, Player.outsideTheGame = Map.fromList sideboardIds, Player.stickerSheets = Deck.stickerSheets deck, Player.draftNotes = Deck.draftNotes deck}) pid (GameState.players gs)
       }
   -- CR 718.2 / 901.4 / 904.4 and the Unstable FAQ: each supplementary deck
   -- begins in the command zone, and is neither in the library nor, below, in
   -- the starting deck.
-  Monad.forM_ (Map.toAscList (Deck.sideDecks deck)) $ \(kind, printings) -> do
-    sideIds <- Monad.mapM (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList printings)
-    Monad.forM_ sideIds $ \(printingId, n) ->
+  Foldable.for_ (Map.toAscList (Deck.sideDecks deck)) $ \(kind, printings) -> do
+    sideIds <- traverse (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList printings)
+    Foldable.for_ sideIds $ \(printingId, n) ->
       Monad.replicateM_ (Natural.toIntSaturating n) (createInSideDeck kind pid printingId)
-  cardIds <- Monad.mapM (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList (Deck.cards deck))
-  Monad.forM_ cardIds $ \(printingId, n) ->
+  cardIds <- traverse (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList (Deck.cards deck))
+  Foldable.for_ cardIds $ \(printingId, n) ->
     Monad.replicateM_ (Natural.toIntSaturating n) (createCard pid printingId)
   -- Interned for every card the deck NAMED, because CR 702.139b counts each of
   -- them in `starting` below even when CR 702.124h refuses the designation.
-  commanderIds <- Monad.mapM (State.state . Game.intern) (Commander.occurrences (Deck.commander deck))
+  commanderIds <- traverse (State.state . Game.intern) (Commander.occurrences (Deck.commander deck))
   -- CR 903.6 / CR 702.124b: "both commanders begin the game in the command
   -- zone". Which cards those are is Commander.designations' judgement, not this
   -- deck's claim -- rule 702.124 admits a second commander only for a pair one
   -- of its partner abilities allows, and an inadmissible pair designates
   -- neither.
   settings <- State.gets (MatchScope.settings . GameState.match)
-  designatedIds <- Monad.mapM (State.state . Game.intern) (Commander.occurrences (Commander.designations settings deck))
+  designatedIds <- traverse (State.state . Game.intern) (Commander.occurrences (Commander.designations settings deck))
   -- CR 903.3: the card put there is the one designated, by its identity, so
   -- another copy of the printing in the library is no commander.
-  Monad.forM_ designatedIds $ \printingId -> do
+  Foldable.for_ designatedIds $ \printingId -> do
     oid <- createInCommandZone pid printingId
     identity <- State.gets (Game.lookupObject oid >=> Object.identity)
-    Monad.forM_ identity (State.modify' . Commander.designate pid)
+    Foldable.for_ identity (State.modify' . Commander.designate pid)
   -- CR 103.2a / CR 702.139b: the starting deck, recorded once for this game --
   -- rule 103.2a names a moment before the game begins, and by the time a
   -- companion's condition could be asked again the opening hands have been drawn.
@@ -523,7 +523,7 @@ createDeck pid deck = do
   -- sentence; nor is the vanguard, a conspiracy, a dungeon or an Attraction, none
   -- of which CR 902.3, CR 315.3, CR 309.2 or CR 718.2 puts in the deck to begin
   -- with.
-  let starting = foldr (\printingId -> Map.insertWith (+) printingId 1) (Map.fromListWith (+) cardIds) commanderIds
+  let starting = Foldable.foldr (\printingId -> Map.insertWith (+) printingId 1) (Map.fromListWith (+) cardIds) commanderIds
   State.modify' $ \gs ->
     gs
       { GameState.players =
@@ -579,7 +579,7 @@ newGame perform matchup = do
   -- takes the first turn -- a rotation, claimStartingPlayer's, so CR 103.1c
   -- still supersedes it below. Ahead of createDeck, whose CR 904.13b shared
   -- total reads the teams.
-  Monad.forM_ (Archenemy.sole (NonEmpty.toList matchup)) $ \archenemy ->
+  Foldable.for_ (Archenemy.sole (NonEmpty.toList matchup)) $ \archenemy ->
     State.modify'
       ( \g ->
           (Archenemy.setUp archenemy g)
@@ -598,11 +598,11 @@ newGame perform matchup = do
   -- replay starts, shows every library.
   communal <- State.gets (GameSettings.singlePlanarDeck . MatchScope.settings . GameState.match)
   let ownDecks = filter (\kind -> not (communal && kind == SideDeck.Planar)) [minBound .. maxBound]
-  Monad.forM_ (NonEmpty.toList matchup) (uncurry createDeck)
-  Monad.forM_ (NonEmpty.toList matchup) $ \(pid, _) -> do
+  Foldable.for_ (NonEmpty.toList matchup) (uncurry createDeck)
+  Foldable.for_ (NonEmpty.toList matchup) $ \(pid, _) -> do
     Event.shuffleLibrary pid
     -- CR 718.2 / 901.3 / 904.3 / 103.3a.
-    Monad.forM_ ownDecks (\x -> Game.shuffleSideDeck x pid)
+    Foldable.for_ ownDecks (\x -> Game.shuffleSideDeck x pid)
   -- CR 901.15a / 103.3a: the communal planar deck, once every seat's cards are
   -- in it.
   Monad.when communal $ do
@@ -618,7 +618,7 @@ newGame perform matchup = do
   countFirstTurn
   seated <- State.gets GameState.seating
   -- CR 103.1: the starting player, now that nothing above supersedes it.
-  Monad.forM_ (Maybe.listToMaybe seated) (State.modify' . Event.recordEvent . GameEvent.StartingPlayerDetermined)
+  Foldable.for_ (Maybe.listToMaybe seated) (State.modify' . Event.recordEvent . GameEvent.StartingPlayerDetermined)
   -- CR 103.2b: the companion reveal round, after every starting deck is recorded
   -- (CR 103.2a, createDeck above) and before CR 103.5's opening hands -- rule
   -- 103.2's steps come first, and rule 702.139b's condition reads the deck rather
@@ -627,7 +627,7 @@ newGame perform matchup = do
   -- In TURN ORDER, CR 101.4's order for players acting at the same time; nothing in
   -- rule 103.2b makes one player's reveal depend on another's, so the order is not
   -- observable today.
-  Monad.forM_ seated Companion.reveal
+  Foldable.for_ seated Companion.reveal
   -- CR 103.2d, after CR 103.2b's reveal.
   drawStickerSheets seated
   -- CR 407.2: after CR 103.1 and before CR 103.5's draws.
@@ -650,9 +650,9 @@ newGame perform matchup = do
 -- and a subgame (CR 730.2b brings the vanguard along).
 takeGameStartActions :: HandActionPerformer.HandActionPerformer -> [PlayerId.PlayerId] -> Game.Type.Game ()
 takeGameStartActions perform seated =
-  Monad.forM_ seated $ \pid -> do
+  Foldable.for_ seated $ \pid -> do
     actions <- State.gets (Vanguard.gameStartActionsOf pid)
-    Monad.forM_ actions (\(oid, action) -> perform oid pid (HandAction.effects action))
+    Foldable.for_ actions (\(oid, action) -> perform oid pid (HandAction.effects action))
 
 -- The event a vanguard's "at the beginning of the game" triggers on
 -- (TriggerCondition.GameBegins), recorded once every CR 103 step before CR
@@ -701,7 +701,7 @@ splitComponents next objects =
          in if Seq.null components
               then (Map.insert key obj acc, oid)
               else Foldable.foldl' (mint obj) (acc, oid) components
-   in List.foldl' step (Map.empty, next) (Map.toAscList objects)
+   in Foldable.foldl' step (Map.empty, next) (Map.toAscList objects)
 
 -- CR 728.2 / 730.2: build every player's library from the EXISTING object pool
 -- -- each player's owned cards, wherever they currently sit -- then shuffle and
@@ -789,7 +789,7 @@ startGameFromCards perform exemptions = do
       -- Every commander a still-playing player owns: the designation names
       -- one card each (Commander.isCommander), and CR 702.124b's partner pair
       -- puts both into the command zone.
-      commanderIds = Map.keysSet (Map.filterWithKey (\oid obj -> elem (Object.owner obj) owners && Commander.isCommander oid gs) rebuilt)
+      commanderIds = Map.keysSet (Map.filterWithKey (\oid obj -> Foldable.elem (Object.owner obj) owners && Commander.isCommander oid gs) rebuilt)
       -- CR 313.2: "if a vanguard card would leave the command zone, it remains in
       -- the command zone", which is the exception CR 728.2's "all cards" would
       -- otherwise sweep into a library, and a subgame's pool holds a vanguard too,
@@ -824,7 +824,7 @@ startGameFromCards perform exemptions = do
       -- CR 800.4n / 728.2: a departed player's ante card stayed in the game,
       -- and its owner has no library in the new one, so it begins the new game
       -- in the ante.
-      strandedAnte = fmap (\obj -> (Object.newIncarnation obj) {Object.zone = Zone.Ante}) (Map.filter (\obj -> Object.zone obj == Zone.Ante && notElem (Object.owner obj) owners) rebuilt)
+      strandedAnte = fmap (\obj -> (Object.newIncarnation obj) {Object.zone = Zone.Ante}) (Map.filter (\obj -> Object.zone obj == Zone.Ante && Foldable.notElem (Object.owner obj) owners) rebuilt)
       cards = fmap toLibraryCard (Map.withoutKeys rebuilt (Set.unions [inCommandIds, supplementary, Map.keysSet strandedAnte]))
       ownedIn pool pid = Seq.fromList (Map.keys (Map.filter (\obj -> Object.owner obj == pid) pool))
       libraryOf = ownedIn cards
@@ -855,7 +855,7 @@ startGameFromCards perform exemptions = do
               pure (printingId, 1)
           )
       withStartingDeck pid player =
-        if List.elem pid owners then player {Player.startingDeck = startingDeckOf pid} else player
+        if Foldable.elem pid owners then player {Player.startingDeck = startingDeckOf pid} else player
   State.put
     gs
       { GameState.players = Map.mapWithKey withStartingDeck (GameState.players gs),
@@ -893,15 +893,15 @@ startGameFromCards perform exemptions = do
   -- `data/scenarios/conspiracy/`'s cr-728-1-702-106a scenario proves it. Then each player may add
   -- more from their sideboard (chooseConspiracies), and exile again before
   -- shuffling (exileBeforeShuffling).
-  Monad.forM_ owners $ \pid -> do
-    Monad.forM_ (filter (\oid -> fmap Object.owner (Map.lookup oid rebuilt) == Just pid) (Set.toAscList conspiracyIds)) (Conspiracy.hideAgenda pid)
+  Foldable.for_ owners $ \pid -> do
+    Foldable.for_ (filter (\oid -> fmap Object.owner (Map.lookup oid rebuilt) == Just pid) (Set.toAscList conspiracyIds)) (Conspiracy.hideAgenda pid)
     chooseConspiracies pid
     exileBeforeShuffling pid
-  Monad.forM_ owners Event.shuffleLibrary
+  Foldable.for_ owners Event.shuffleLibrary
   -- CR 901.15c: the rebuild regrouped the planar cards by owner.
   State.modify' Planechase.gather
   -- CR 103.3a / 730.2a.
-  Monad.forM_ owners (\pid -> Monad.forM_ [minBound .. maxBound] (\x -> Game.shuffleSideDeck x pid))
+  Foldable.for_ owners (\pid -> Foldable.for_ [minBound .. maxBound] (\x -> Game.shuffleSideDeck x pid))
   -- CR 103.1c after CR 728.1a's determination: a conspiracy stays in the
   -- command zone through a restart (CR 315.3), so it claims again.
   claimStartingPlayer
@@ -911,7 +911,7 @@ startGameFromCards perform exemptions = do
   seated <- State.gets Game.stillPlayingInOrder
   -- CR 103.2b, newGame's reveal round: CR 728.1 and CR 730.2 each start a new
   -- game following rule 103, so the reveal is put to every player again.
-  Monad.forM_ seated Companion.reveal
+  Foldable.for_ seated Companion.reveal
   -- CR 103.2d again: CR 728.1 and CR 730.2 each start a new game following
   -- rule 103.
   drawStickerSheets seated
@@ -936,10 +936,10 @@ chooseConspiracies :: PlayerId.PlayerId -> Game.Type.Game ()
 chooseConspiracies pid = do
   gs <- State.get
   let available = Map.mapKeys OutsideCard.InPool (Conspiracy.inSideboard pid gs)
-      atMost = sum (Map.elems available)
-  Monad.forM_ (NonEmpty.nonEmpty (Map.toList available)) $ \candidates -> do
+      atMost = Foldable.sum (Map.elems available)
+  Foldable.for_ (NonEmpty.nonEmpty (Map.toList available)) $ \candidates -> do
     answer <- Game.choose (Prompt.ChooseFromOutsideTheGame (Decide.deciderFor pid gs) pid candidates 0 atMost)
-    Monad.forM_ (Event.settleOutside id available 0 atMost answer) $ \card -> case card of
+    Foldable.for_ (Event.settleOutside id available 0 atMost answer) $ \card -> case card of
       OutsideCard.InPool printingId -> do
         State.modify' (Event.spendFromPool pid printingId)
         createInCommandZone pid printingId >>= Conspiracy.hideAgenda pid
@@ -977,13 +977,13 @@ exileBeforeShuffling pid = do
               Just exile <- [Face.pregameExile face]
               pure (Face.name face, (exile, oid, 1))
           )
-  Monad.when drafted . Monad.forM_ (Map.toAscList revealable) $ \(name, (exile, source, copies)) -> do
+  Monad.when drafted . Foldable.for_ (Map.toAscList revealable) $ \(name, (exile, source, copies)) -> do
     gs <- State.get
     let available = Event.outsideOffer (PregameExile.filter exile) source pid gs
-        offered = sum (Map.elems available)
+        offered = Foldable.sum (Map.elems available)
         atMost = maybe offered (min offered . (* copies)) (PregameExile.atMost exile)
-    Monad.forM_ (NonEmpty.nonEmpty (Map.toList available)) $ \candidates ->
-      Monad.when (any (PregameExile.Engine.admits exile copies) [1 .. atMost]) $ do
+    Foldable.for_ (NonEmpty.nonEmpty (Map.toList available)) $ \candidates ->
+      Monad.when (Foldable.any (PregameExile.Engine.admits exile copies) [1 .. atMost]) $ do
         answer <- Game.choose (Prompt.ChooseFromOutsideTheGame (Decide.deciderFor pid gs) pid candidates 0 atMost)
         let chosen = Event.settleOutside id available 0 atMost answer
         Monad.when (PregameExile.Engine.admits exile copies (List.genericLength chosen)) $ do
@@ -1002,8 +1002,8 @@ anteFromLibraries seated = do
   let anteOne pid = do
         gs <- State.get
         drawn <- Game.drawAmong Prompt.RandomObject (Game.zoneMembers Zone.Library pid gs)
-        Monad.forM_ drawn (\oid -> Event.changeZone Settle.none oid Zone.Ante)
-  Monad.when playing (Monad.forM_ seated anteOne)
+        Foldable.for_ drawn (\oid -> Event.changeZone Settle.none oid Zone.Ante)
+  Monad.when playing (Foldable.for_ seated anteOne)
 
 -- CR 103.2d / 123.2: each player who brought more than three sticker sheets
 -- has three drawn at random; three or fewer are all chosen. A limited player's
@@ -1020,11 +1020,11 @@ anteFromLibraries seated = do
 -- drawn one. Whether it stays is
 -- docs/decisions/whether-a-card-a-restart-leaves-in-exile-keeps-its-stickers.md.
 drawStickerSheets :: [PlayerId.PlayerId] -> Game.Type.Game ()
-drawStickerSheets seated = Monad.forM_ seated $ \pid -> do
+drawStickerSheets seated = Foldable.for_ seated $ \pid -> do
   gs <- State.get
   let brought = foldMap Player.stickerSheets (Map.lookup pid (GameState.players gs))
       slots = zipWith const [0 :: Natural.Type.Natural ..] (Foldable.toList brought)
-  chosen <- if length slots <= 3 then pure (Set.fromList slots) else Set.fromList <$> Game.drawDistinct Prompt.RandomStickerSheet 3 slots
+  chosen <- if Foldable.length slots <= 3 then pure (Set.fromList slots) else Set.fromList <$> Game.drawDistinct Prompt.RandomStickerSheet 3 slots
   State.modify' (\g -> g {GameState.players = Map.adjust (\p -> p {Player.chosenStickerSheets = chosen}) pid (GameState.players g)})
 
 -- CR 103.8: the first turn is its takers' first turn of the game, counted
@@ -1047,9 +1047,9 @@ claimStartingPlayer = do
   -- CR 315.6: a conspiracy's controller is its owner, so the owner-indexed
   -- command zone is the controller's. The face the card shows (Game.faceOf),
   -- so a face-down conspiracy claims nothing (CR 315.5, 315.5b).
-  let claims pid = any (maybe False Face.claimsStartingPlayer . (\x -> Game.faceOf x gs)) (Game.zoneMembers Zone.Command pid gs)
+  let claims pid = Foldable.any (maybe False Face.claimsStartingPlayer . (\x -> Game.faceOf x gs)) (Game.zoneMembers Zone.Command pid gs)
   starter <- Game.drawAmong Prompt.RandomFirstPlayer (filter claims (Game.stillPlayingInOrder gs))
-  Monad.forM_ starter $ \pid ->
+  Foldable.for_ starter $ \pid ->
     State.modify'
       ( \g ->
           g
@@ -1088,7 +1088,7 @@ randomEmperorFirst = do
   gs <- State.get
   let emperors = GameSettings.emperors (MatchScope.settings (GameState.match gs))
   drawn <- Game.drawAmong Prompt.RandomFirstPlayer (filter (Emperors.isEmperor emperors) (GameState.seating gs))
-  Monad.forM_ drawn $ \starter ->
+  Foldable.for_ drawn $ \starter ->
     State.modify'
       ( \g ->
           g
@@ -1117,10 +1117,10 @@ randomTeamFirst = do
           && not (GameSettings.twoHeadedGiant settings)
           && not (GameSettings.alternatingTeams settings)
           && Map.null (Emperors.unwrap (GameSettings.emperors settings))
-          && not (any (\x -> Archenemy.isArchenemy x gs) order)
+          && not (Foldable.any (\x -> Archenemy.isArchenemy x gs) order)
   Monad.when teamVsTeam $ do
     drawn <- Game.drawAmong Prompt.RandomFirstPlayer (teamStarters (GameSettings.teams settings) order)
-    Monad.forM_ drawn $ \starter ->
+    Foldable.for_ drawn $ \starter ->
       State.modify'
         ( \g ->
             g
@@ -1143,9 +1143,9 @@ teamStarters teams order =
   let opening = Map.fromListWith (\_ earlier -> earlier) (fmap (\(seat, team) -> (team, seat)) (Seating.openings teams order))
       starterOf team open =
         let run = Game.rotateTo open (filter ((== Just team) . Teams.teamOf teams) order)
-         in Maybe.listToMaybe (drop (div (length run) 2) run)
+         in Maybe.listToMaybe (drop (div (Foldable.length run) 2) run)
       starters = Map.elems (Map.mapMaybeWithKey starterOf opening)
-   in filter (\x -> elem x starters) order
+   in filter (\x -> Foldable.elem x starters) order
 
 -- CR 103.4 / CR 728.1 / CR 730.2: put every player back to a new game's
 -- starting state for the two paths that rebuild a game in place (restart and
@@ -1317,7 +1317,7 @@ restartGame perform exempt starter = do
             -- CR 902.4: the modifier is read off `gs`, the board the restart
             -- starts from, where CR 313.2 has kept every vanguard card since the
             -- game began -- and startGameFromCards leaves it there.
-            GameState.players = resetPlayers (MatchScope.settings (GameState.match gs)) (length order) (\x -> lifeModifierOf x gs) (GameState.players gs),
+            GameState.players = resetPlayers (MatchScope.settings (GameState.match gs)) (Foldable.length order) (\x -> lifeModifierOf x gs) (GameState.players gs),
             -- CR 728.4: the game the caller was running has been replaced.
             -- Engine.priorityLoop and Engine.runStep read this and unwind to
             -- the rebuilt turn 1 rather than granting priority.
@@ -1362,7 +1362,7 @@ subgameStateFrom :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameSt
 subgameStateFrom starter parent =
   let libIds =
         Set.fromList
-          (concatMap (\pid -> Foldable.toList (Map.findWithDefault Seq.empty pid (GameState.library parent))) (GameState.seating parent))
+          (Foldable.concatMap (\pid -> Foldable.toList (Map.findWithDefault Seq.empty pid (GameState.library parent))) (GameState.seating parent))
       -- CR 730.2c: "as a subgame of a Commander game starts, each player moves
       -- their commander from the main-game command zone (if it's there) to the
       -- subgame command zone", and CR 730.2b says the same of a vanguard card.
@@ -1503,7 +1503,7 @@ subgameStateFrom starter parent =
           -- holds every vanguard card at this point -- `cmdIds` below is what
           -- moves them into the subgame, and it is computed from the same board.
           -- CR 103.4e likewise: the archenemy's scheme deck is the one moving in.
-          GameState.players = resetPlayers (MatchScope.settings (GameState.match parent)) (length order) (\x -> lifeModifierOf x parent) (GameState.players parent),
+          GameState.players = resetPlayers (MatchScope.settings (GameState.match parent)) (Foldable.length order) (\x -> lifeModifierOf x parent) (GameState.players parent),
           GameState.outsideObjects = outside,
           -- CR 730.2c, above. startGameFromCards keeps them here rather than
           -- funnelling them into a library, which is CR 903.6 for the subgame.
@@ -1594,7 +1594,7 @@ applyCrossings finalSub parent =
             left zone = GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid zone GameExit.IntoSubgame (Event.leavingSeen g oid))
             recordLeft zone = case Event.leavingReveals g oid of
               [] -> Event.recordEvent (left zone)
-              revealed -> Event.simultaneouslyPure (Event.recordEvent (left zone) . (\g1 -> List.foldl' (flip Event.recordEvent) g1 revealed))
+              revealed -> Event.simultaneouslyPure (Event.recordEvent (left zone) . (\g1 -> Foldable.foldl' (flip Event.recordEvent) g1 revealed))
          in if Set.member oid (GameState.battlefield g)
               then recordLeft Zone.Battlefield (Event.fileBoardBefore g gone)
               else case fmap Object.zone (Map.lookup oid (GameState.objects g)) of
@@ -1603,7 +1603,7 @@ applyCrossings finalSub parent =
                 -- for, and no id crosses twice -- Event.bringInFrom drops the
                 -- entry it spent, so a second wish cannot reach the same card.
                 Nothing -> gone
-      applied = List.foldl' cross parent mine
+      applied = Foldable.foldl' cross parent mine
    in applied
         { GameState.outsideObjects = Map.withoutKeys (GameState.outsideObjects applied) (Set.fromList further),
           GameState.broughtIn = GameState.broughtIn applied <> Seq.fromList further
@@ -1707,7 +1707,7 @@ funnelBack finalSub parent =
           (Map.filterWithKey (\oid obj -> isCard obj && (Commander.isCommander oid finalSub || Vanguard.isVanguard oid finalSub)) (Map.restrictKeys subObjects subCmdIds))
       oldLibIds =
         Set.fromList
-          (concatMap (\pid -> Foldable.toList (Map.findWithDefault Seq.empty pid (GameState.library parent))) (GameState.seating parent))
+          (Foldable.concatMap (\pid -> Foldable.toList (Map.findWithDefault Seq.empty pid (GameState.library parent))) (GameState.seating parent))
       -- The same expression as subgameStateFrom's `cmdIds`; see the invariant note
       -- there. These are the ids CR 730.2b and CR 730.2c moved out of the parent's
       -- command zone, so they are dropped from the parent and refunded from the

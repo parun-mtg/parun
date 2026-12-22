@@ -12,7 +12,7 @@
 -- depends on both halves, and neither half depends on it.
 module Parun.Interpreter where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -101,7 +101,7 @@ chosenFace :: (Monad m) => Registry.Registry m -> CardName.CardName -> m (Either
 chosenFace registry name = do
   found <- chosenCard registry name
   case fmap (>>= Card.faceNamed name) found of
-    Right Nothing -> fmap (fmap (Maybe.listToMaybe . concatMap (Maybe.mapMaybe (Card.faceNamed name) . melded))) (Registry.cards registry)
+    Right Nothing -> fmap (fmap (Maybe.listToMaybe . Foldable.concatMap (Maybe.mapMaybe (Card.faceNamed name) . melded))) (Registry.cards registry)
     answer -> pure answer
 
 -- CR 201.4e: a meld card's combined back faces, none for any other card.
@@ -113,14 +113,14 @@ melded card = case Card.Type.layout card of
 -- CR 201.4: every name chosenFace answers to, once each, sorted: each face of
 -- each card in the reference and of each combined back face.
 cardNames :: (Monad m) => Registry.Registry m -> m (Either InvalidCorpus.InvalidCorpus [CardName.CardName])
-cardNames registry = fmap (fmap (Set.toList . Set.fromList . fmap Face.name . concatMap choosableFaces)) (Registry.cards registry)
+cardNames registry = fmap (fmap (Set.toList . Set.fromList . fmap Face.name . Foldable.concatMap choosableFaces)) (Registry.cards registry)
 
 -- CR 201.4b-f: the faces a card offers a name by, each the characteristics
 -- that name is judged by: every face, a split half, back face, flip card's or
 -- adventurer, omen or preparation card's alternative alike, and a meld card's
 -- combined back faces.
 choosableFaces :: Card.Type.Card -> [Face.Face Card.Type.Card]
-choosableFaces card = concatMap (NonEmpty.toList . Card.Type.faces) (card : melded card)
+choosableFaces card = Foldable.concatMap (NonEmpty.toList . Card.Type.faces) (card : melded card)
 
 -- CR 201.4 / 723.5: the card a chosen name answers to. The card the registry
 -- answers with, else, for a name several cards hold only as an alternative and
@@ -130,7 +130,7 @@ chosenCard :: (Monad m) => Registry.Registry m -> CardName.CardName -> m (Either
 chosenCard registry name = do
   found <- Registry.fetchCard registry name
   case found of
-    Right Nothing -> fmap (fmap (List.find (Maybe.isJust . Card.faceNamed name))) (Registry.cards registry)
+    Right Nothing -> fmap (fmap (Foldable.find (Maybe.isJust . Card.faceNamed name))) (Registry.cards registry)
     answer -> pure answer
 
 -- CR 201.4's "the player must choose the name of a card", enforced over an
@@ -230,7 +230,7 @@ referenceNames gs reading predicate =
       views card = case reading of
         NameReading.OffStack -> Card.referenceViews card
         NameReading.Choosable -> fmap (\face -> (Face.name face, face)) (choosableFaces card)
-   in concatMap (fmap fst . filter (admitted . snd) . views)
+   in Foldable.concatMap (fmap fst . filter (admitted . snd) . views)
 
 -- | CR 108.1: Prompt.ReferenceCards' answer over the reference's cards: the
 -- first-face name of each the filter admits. Parun.Scenario answers it so too.

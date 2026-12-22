@@ -95,6 +95,11 @@ arrivalCounters candidate = case ReplacementCandidate.effect candidate of
 -- of `apply`. Going back through the door would offer every counter-scaling row a
 -- second opportunity CR 614.5 has already spent.
 --
+-- One event however many kinds (CR 122.6, 603.2c): a kicked Voidpouncer's +1/+1
+-- and trample counters trigger a kind-free "one or more counters" once. The
+-- scenario cr-122-6a-the-kinds-a-creature-enters-with-are-put-in-one-event
+-- proves it.
+--
 -- Each share by its own putter (Replacement.enteringPutter). Ascending by putter,
 -- then kind, so the CountersPut events are ordered deterministically; no rule
 -- fixes the order, and nothing between them can observe it, since a trigger scan
@@ -106,9 +111,9 @@ flushEnteringCounters :: ObjectId.ObjectId -> Game.Type.Game ()
 flushEnteringCounters oid = do
   pending <- takeEnteringCounters oid
   gs <- State.get
-  Monad.forM_ (Map.toAscList pending) $ \(named, counters) ->
-    Monad.forM_ (Replacement.enteringPutter gs oid named) $ \putter ->
-      Monad.mapM_ (\(kind, n) -> Monad.void (settleCounters putter oid kind n)) (Map.toAscList counters)
+  Monad.unless (Map.null pending) . Record.simultaneously . Foldable.for_ (Map.toAscList pending) $ \(named, counters) ->
+    Foldable.for_ (Replacement.enteringPutter gs oid named) $ \putter ->
+      Foldable.traverse_ (\(kind, n) -> Monad.void (settleCounters putter oid kind n)) (Map.toAscList counters)
 
 -- The counters pending for an entering object, cleared; a diverted one drops
 -- them, since it never entered (CR 614.6).
@@ -234,10 +239,10 @@ placeEntryCounters candidate oid counters = do
 placeRiderCounters :: ObjectId.ObjectId -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Game.Type.Game [(Filter.Type.Filter Keyword.Type.Keyword, CounterKind.CounterKind Keyword.Type.Keyword, Natural.Type.Natural)]
 placeRiderCounters oid entering = do
   gs <- State.get
-  let admits = all (Filter.matches (Projection.sourceContext gs Nothing oid) (Projection.viewOfObject oid gs)) . EntryCounter.onlyIf
+  let admits = Foldable.all (Filter.matches (Projection.sourceContext gs Nothing oid) (Projection.viewOfObject oid gs)) . EntryCounter.onlyIf
       (admitted, withheld) = List.partition (admits . fst) (Map.toAscList entering)
       placed = Map.fromListWith (+) (fmap (Bifunctor.first EntryCounter.kind) admitted)
-  Monad.mapM_ (uncurry (addEnteringCounters Nothing oid)) (Map.toAscList placed)
+  Foldable.traverse_ (uncurry (addEnteringCounters Nothing oid)) (Map.toAscList placed)
   pure (Maybe.mapMaybe (\(key, n) -> fmap (\gate -> (gate, EntryCounter.kind key, n)) (EntryCounter.onlyIf key)) withheld)
 
 -- CR 614.1c: this permanent is going to enter with n more counters of a kind than

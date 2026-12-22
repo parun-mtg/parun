@@ -10,6 +10,7 @@ module Parun.Oracle.Normalise where
 
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Set as Set
@@ -28,8 +29,8 @@ normalise name =
   List.sort
     . filter (not . Text.null)
     . fmap Text.strip
-    . concatMap (Text.Extra.splitOn (',' :| " "))
-    . concatMap (Text.Extra.splitOn (';' :| " "))
+    . Foldable.concatMap (Text.Extra.splitOn (',' :| " "))
+    . Foldable.concatMap (Text.Extra.splitOn (';' :| " "))
     . Text.lines
     . selfReferences name
     . Text.toLower
@@ -59,17 +60,17 @@ selfReferences name text =
       -- A name of two or more words before " of ": "Jedit Ojanen" for Jedit Ojanen of Efrava.
       beforeOf =
         let (before, after) = Text.Extra.breakOn (Text.pack " of ") full
-         in if Text.null after || length (Text.words before) < 2 then Text.empty else before
+         in if Text.null after || Foldable.length (Text.words before) < 2 then Text.empty else before
       titled = case Text.words short of
         title : _ : rest | Just (_, final) <- List.unsnoc rest -> Text.unwords [title, final]
         _ -> Text.empty
       regnal = case List.unsnoc (Text.words short) of
-        Just (rest@(_ : _ : _), numeral) | Text.all (\x -> elem x "ivxlc") numeral -> Text.unwords rest
+        Just (rest@(_ : _ : _), numeral) | Text.all (\x -> Foldable.elem x ("ivxlc" :: String)) numeral -> Text.unwords rest
         _ -> Text.empty
-      nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme"]
-      named = List.foldl' (\t needle -> replaceWord needle (Text.pack "~") t) text ([full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "] <> nouns)
+      nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft"]
+      named = Foldable.foldl' (\t needle -> replaceWord needle (Text.pack "~") t) text (nouns <> [full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "])
       pronouns = fmap (\pronoun -> (pronoun, "it")) ["he", "she", "him"] <> [("his owner", "its owner"), ("her owner", "its owner")]
-   in List.foldl' (\t (pronoun, replacement) -> replaceWord (Text.pack pronoun) (Text.pack replacement) t) named pronouns
+   in Foldable.foldl' (\t (pronoun, replacement) -> replaceWord (Text.pack pronoun) (Text.pack replacement) t) named pronouns
 
 -- | Every occurrence of the needle standing as whole words replaced, so a card
 -- named Shock leaves "shockwave" alone.
@@ -108,7 +109,27 @@ withoutReminders =
 -- renderer prints that is not an ability word fails the check until it is
 -- exempted here.
 withoutFlavorWords :: Text.Text -> Text.Text
-withoutFlavorWords =
+withoutFlavorWords = withoutHeadingsBut abilityWordKeys
+
+abilityWordKeys :: Set.Set Text.Text
+abilityWordKeys = Set.fromList (fmap (headingKey . Text.pack . show) [minBound .. maxBound :: AbilityWord.AbilityWord])
+
+-- | The ability words heading a text's lines (CR 207.2c), each with its dash.
+abilityWords :: Text.Text -> [Text.Text]
+abilityWords text = do
+  line <- Text.lines text
+  let dash = Text.pack " \8212 "
+      (heading, rest) = Text.Extra.breakOn dash line
+  Monad.guard (not (Text.null rest) && Set.member (headingKey heading) abilityWordKeys)
+  pure (heading <> dash)
+
+-- | A heading's letters and digits, as 'withoutHeadingsBut' looks it up.
+headingKey :: Text.Text -> Text.Text
+headingKey = Text.toLower . Text.filter Char.isAlphaNum
+
+-- | Oracle text with each heading dropped but those whose 'headingKey' is given.
+withoutHeadingsBut :: Set.Set Text.Text -> Text.Text -> Text.Text
+withoutHeadingsBut kept =
   let unheaded line = case Text.stripPrefix bullet line of
         Just mode -> bullet <> unbulleted ".:;(\"{" mode
         Nothing -> unbulleted ".,:;(\"{" line
@@ -119,13 +140,11 @@ withoutFlavorWords =
       dash = Text.pack " \8212 "
       flavorWord punctuation heading =
         maybe False (Char.isAlphaNum . fst) (Text.uncons heading)
-          && not (Text.any (\x -> elem x punctuation) (withoutThousandsSeparators heading))
-          && not (Text.all (\x -> elem x "IVX") heading)
-          && Set.notMember (key heading) abilityWords
+          && not (Text.any (\x -> Foldable.elem x punctuation) (withoutThousandsSeparators heading))
+          && not (Text.all (\x -> Foldable.elem x ("IVX" :: String)) heading)
+          && Set.notMember (headingKey heading) kept
       withoutThousandsSeparators heading =
         let cs = Text.unpack heading
          in Text.pack
               (fmap (\(_, c, _) -> c) (filter (\(before, c, after) -> not (c == ',' && Char.isDigit before && Char.isDigit after)) (List.zip3 (' ' : cs) cs (drop 1 cs <> " "))))
-      key = Text.toLower . Text.filter Char.isAlphaNum
-      abilityWords = Set.fromList (fmap (key . Text.pack . show) [minBound .. maxBound :: AbilityWord.AbilityWord])
    in Text.intercalate (Text.pack "\n") . fmap unheaded . Text.Extra.splitOn (pure '\n')

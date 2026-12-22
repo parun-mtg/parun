@@ -28,6 +28,7 @@
 -- its chapters' CR 611.2b durations do.
 module Parun.SagaSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -140,7 +141,7 @@ sacrificeSpec s registry = Spec.describe s "The final chapter" $ do
         -- and rule 704.5s's third conjunct is satisfied for both.
         gs = S.addCounter CounterKind.Lore 3 benaliaId (S.addCounter CounterKind.Lore 3 reliquaryId g1)
         after = S.settleSba gs
-    Spec.assertEqWith s "alice's graveyard holds the Reliquary alone, Benalia having been exiled" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+    Spec.assertEqWith s "alice's graveyard holds the Reliquary alone, Benalia having been exiled" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
     Spec.assertEqWith s "and one card is in exile" (Set.size (GameState.exile after)) 1
     Spec.assertBool s (not (S.onBattlefield reliquaryId after)) "the Reliquary was sacrificed"
     Spec.assertBool s (not (S.onBattlefield benaliaId after)) "and so was History of Benalia"

@@ -6,6 +6,7 @@ module Parun.Oracle.Target where
 
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -255,7 +256,7 @@ amounts context q = case q of
         -- Free: "other" may close the head instead, "for each attacking creature
         -- other than ~" (Marton Stromgald).
         otherThan = case Count.filter c of
-          Filter.Type.And fs | elem (Filter.Type.Not Filter.Type.IsSource) fs -> do
+          Filter.Type.And fs | Foldable.elem (Filter.Type.Not Filter.Type.IsSource) fs -> do
             (one', _, ms') <- counting context c {Count.filter = Filter.Type.And (filter (/= Filter.Type.Not Filter.Type.IsSource) fs)}
             [MkAmount (ForEach 1 (one' <> otherThanSelf)) ms']
           _ -> []
@@ -273,7 +274,7 @@ amounts context q = case q of
   Quantity.BlockersBeyond 0 -> [MkAmount (ForEach 1 (Text.pack "creature blocking " <> self context)) []]
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot s (Quantity.BlockersBeyond 0)) -> do
     blocked <- object context All (ObjectRef.InSlot s)
-    Monad.guard (null (mentions blocked) && number blocked == Filter.Singular)
+    Monad.guard (Foldable.null (mentions blocked) && number blocked == Filter.Singular)
     -- Free: "it" once the sentence has named the creature (Spined Sliver's
     -- "that Sliver gets +1/+1 ... for each creature blocking it").
     named <- ListUtils.nubOrd [wording blocked, Text.pack "it"]
@@ -309,7 +310,7 @@ amounts context q = case q of
           Just Pool.Permanents -> MkAmount (EqualTo (Text.pack "that permanent's " <> word)) [] : foldMap (\noun -> [MkAmount (EqualTo (Text.pack "that " <> noun <> Text.pack "'s " <> word)) []]) (Text.stripPrefix (Text.pack "target ") (wording whose))
           _ -> []
     [MkAmount (EqualTo (Text.pack "its " <> word)) [], MkAmount (EqualTo (Text.pack "the " <> word <> Text.pack " of " <> wording whose)) (mentions whose)] <> carded
-  _ -> Monad.guard (not (null (amount q))) *> [MkAmount (Stated q) []]
+  _ -> Monad.guard (not (Foldable.null (amount q))) *> [MkAmount (Stated q) []]
 
 -- | A characteristic's name (CR 208.1, CR 202.3).
 measure :: Measure.Measure -> [Text.Text]
@@ -359,11 +360,11 @@ counting context c =
       kinds zone whose = case (zone, whose, controllers, rest) of
         (Zone.Battlefield, PlayerRef.Relative PlayerRelation.AnyPlayer, [], Filter.Type.Or fs : others@(_ : _)) -> do
           ps <- traverse (\g -> Filter.phrase g (keyword context)) fs
-          Monad.guard (all (\k -> null (Filter.adjectives k) && null (Filter.qualifiers k)) ps)
+          Monad.guard (Foldable.all (\k -> Foldable.null (Filter.adjectives k) && Foldable.null (Filter.qualifiers k)) ps)
           ones <- traverse (Filter.describe Filter.Singular permanent) ps
           manys <- traverse (Filter.describe Filter.Plural permanent) ps
           q <- Filter.phrase (Filter.Type.And others) (keyword context)
-          Monad.guard (null (Filter.nouns q))
+          Monad.guard (Foldable.null (Filter.nouns q))
           let that = Filter.MkQualifier (Text.pack "that's " <> Prose.article (Prose.listing "or" ones) <> Text.pack " " <> Prose.listing "or" ones) (Text.pack "that are " <> Prose.listing "and/or" manys)
               placed = Filter.merge (Filter.merge (Filter.MkPhrase [] [permanent] []) q) (Filter.MkPhrase [] [] [that])
           one <- Filter.describe Filter.Singular permanent placed
@@ -384,7 +385,7 @@ counting context c =
           p <- Filter.counted <$> Filter.phrase (Filter.Type.And rest) (keyword context)
           (placed, fallback, ms) <- case (zone, whose, controllers) of
             (Zone.Battlefield, PlayerRef.Relative PlayerRelation.AnyPlayer, []) ->
-              let nowhere = null (Filter.qualifiers p) && not (any (\x -> elem x [Filter.Type.IsAttacking Nothing, Filter.Type.IsBlocking Nothing]) rest)
+              let nowhere = Foldable.null (Filter.qualifiers p) && not (Foldable.any (\x -> Foldable.elem x [Filter.Type.IsAttacking Nothing, Filter.Type.IsBlocking Nothing]) rest)
                in [ ( Filter.merge
                         p
                         ( Filter.MkPhrase
@@ -397,7 +398,7 @@ counting context c =
                     )
                   ]
                     -- Oracle also places it before a keyword qualifier (Radiant, Archangel's "creature on the battlefield with flying").
-                    <> ( Monad.guard (not nowhere && all (Text.isPrefixOf (Text.pack "with ") . Filter.one) (Filter.qualifiers p) && not (any (\x -> elem x [Filter.Type.IsAttacking Nothing, Filter.Type.IsBlocking Nothing]) rest))
+                    <> ( Monad.guard (not nowhere && Foldable.all (Text.isPrefixOf (Text.pack "with ") . Filter.one) (Filter.qualifiers p) && not (Foldable.any (\x -> Foldable.elem x [Filter.Type.IsAttacking Nothing, Filter.Type.IsBlocking Nothing]) rest))
                            *> [(Filter.merge (Filter.MkPhrase [] [] [Filter.MkQualifier (Text.pack "on the battlefield") (Text.pack "on the battlefield")]) p, permanent, [])]
                        )
             (Zone.Battlefield, PlayerRef.Relative PlayerRelation.AnyPlayer, [controller]) -> do
@@ -446,7 +447,7 @@ zoneOf zone whose = do
 object :: Context -> Determiner -> ObjectRef.ObjectRef -> [Reference]
 object context determiner ref = case ref of
   _
-    | elem ref (earlier context) -> case ref of
+    | Foldable.elem ref (earlier context) -> case ref of
         ObjectRef.InSlot s
           | s == selfSlot -> [MkReference (Text.pack "it") [] Filter.Singular []]
           -- The slot's "other than ~" wording is not a second announcement.
@@ -514,7 +515,7 @@ object context determiner ref = case ref of
             let eachOpponent q = if q == Filter.opponentControls then Filter.MkQualifier (Text.pack "each opponent controls") (Text.pack "each opponent controls") else q
             let eachOpponentToo :: [Filter.Phrase]
                 eachOpponentToo = do
-                  Monad.guard (elem Filter.opponentControls (Filter.qualifiers p))
+                  Monad.guard (Foldable.elem Filter.opponentControls (Filter.qualifiers p))
                   pure p {Filter.qualifiers = fmap eachOpponent (Filter.qualifiers p)}
             p' <- p : eachOpponentToo
             text <- Filter.describe Filter.Singular permanent p'
@@ -530,13 +531,13 @@ object context determiner ref = case ref of
             after <- traverse (Filter.agreeing Filter.Plural) (Filter.qualifiers p)
             let wording' = Text.unwords (Text.pack "each " <> text : after)
             ( do
-                Monad.guard (notElem wording' (fmap wording whole))
+                Monad.guard (Foldable.notElem wording' (fmap wording whole))
                 [MkReference wording' [] Filter.Plural []]
               )
           -- "each creature you control other than this creature" (Dawnstrike
           -- Vanguard) for "each other creature you control".
           otherThan = case f of
-            Filter.Type.And fs | elem (Filter.Type.Not Filter.Type.IsSource) fs -> do
+            Filter.Type.And fs | Foldable.elem (Filter.Type.Not Filter.Type.IsSource) fs -> do
               p <- Filter.phrase (Filter.Type.And (filter (/= Filter.Type.Not Filter.Type.IsSource) fs)) (keyword context)
               text <- Filter.describe Filter.Singular permanent p
               [MkReference (Text.pack "each " <> text <> Text.pack " other than ~") [] Filter.Plural []]
@@ -551,10 +552,10 @@ object context determiner ref = case ref of
                       pure g
                   ) -> do
                   ps <- traverse (\g -> Filter.phrase g (keyword context)) ds
-                  Monad.guard (all (\k -> null (Filter.adjectives k) && null (Filter.qualifiers k)) ps)
+                  Monad.guard (Foldable.all (\k -> Foldable.null (Filter.adjectives k) && Foldable.null (Filter.qualifiers k)) ps)
                   ones <- traverse (Filter.describe Filter.Singular permanent) ps
                   q <- Filter.phrase (Filter.Type.And (filter (/= kinds) fs)) (keyword context)
-                  Monad.guard (not (null (Filter.nouns q)))
+                  Monad.guard (not (Foldable.null (Filter.nouns q)))
                   -- One article for the whole list (Sporecrown Thallid) or one
                   -- per member (Spirit of the Hunt's "a Wolf or a Werewolf").
                   let listed = [Prose.article (Prose.listing "or" ones) <> Text.pack " " <> Prose.listing "or" ones, Prose.listing "or" (fmap (\one -> Prose.article one <> Text.pack " " <> one) ones)]
@@ -571,8 +572,8 @@ object context determiner ref = case ref of
       -- two negations "nonland, nontoken" conjoins.
       let exceptions = [Filter.Type.Not (Filter.Type.HasCardType CardType.Land), Filter.Type.Not Filter.Type.IsToken]
           excepting = case f of
-            Filter.Type.And fs | all (\e -> elem e fs) exceptions -> do
-              q <- Filter.phrase (Filter.Type.And (filter (\e -> notElem e exceptions) fs)) (keyword context)
+            Filter.Type.And fs | Foldable.all (\e -> Foldable.elem e fs) exceptions -> do
+              q <- Filter.phrase (Filter.Type.And (filter (\e -> Foldable.notElem e exceptions) fs)) (keyword context)
               rest <- Filter.describe Filter.Plural permanent q
               [MkReference (Text.pack "all " <> rest <> Text.pack " except for lands and tokens") [] Filter.Plural []]
             _ -> []
@@ -580,7 +581,7 @@ object context determiner ref = case ref of
           -- other permanents"; "all creatures except for Mageta" (Mageta the
           -- Lion) is the same filter.
           otherThan = case f of
-            Filter.Type.And fs | elem (Filter.Type.Not Filter.Type.IsSource) fs -> do
+            Filter.Type.And fs | Foldable.elem (Filter.Type.Not Filter.Type.IsSource) fs -> do
               q <- Filter.phrase (Filter.Type.And (filter (/= Filter.Type.Not Filter.Type.IsSource) fs)) (keyword context)
               rest <- Filter.describe Filter.Plural permanent q
               [MkReference (Text.pack "all " <> rest <> Text.pack " other than ~") [] Filter.Plural [], MkReference (Text.pack "all " <> rest <> Text.pack " except for ~") [] Filter.Plural []]
@@ -591,9 +592,9 @@ object context determiner ref = case ref of
       p <- Filter.phrase f (keyword context)
       text <- Filter.describe Filter.Plural permanent p
       -- Free: "all other ... you control" (Tori D'Avenant, Fury Rider).
-      let bare = null (Filter.adjectives p) && null (Filter.qualifiers p)
-          other = any ((== Text.pack "other") . Filter.many) (Filter.adjectives p)
-          adjectival = not bare && (null (Filter.qualifiers p) || other)
+      let bare = Foldable.null (Filter.adjectives p) && Foldable.null (Filter.qualifiers p)
+          other = Foldable.any ((== Text.pack "other") . Filter.many) (Filter.adjectives p)
+          adjectival = not bare && (Foldable.null (Filter.qualifiers p) || other)
       ( do
           w <-
             if bare
@@ -623,7 +624,7 @@ object context determiner ref = case ref of
               Monad.guard (replaced /= t)
               [replaced]
             wordings = text : jointly
-        fmap (\t -> MkReference (Text.pack "all " <> t) [] Filter.Plural []) (wordings <> concatMap everywhere wordings)
+        fmap (\t -> MkReference (Text.pack "all " <> t) [] Filter.Plural []) (wordings <> Foldable.concatMap everywhere wordings)
   ObjectRef.ChosenPermanents c
     | ChosenPermanents.chooser c == PlayerRef.Relative PlayerRelation.You && ChosenPermanents.zone c == Zone.Battlefield && Set.null (ChosenPermanents.ownZones c) && Maybe.isNothing (ChosenPermanents.total c) && ChosenPermanents.selection c == CardSelection.ByChoice && Set.null (ChosenPermanents.differentIn c) -> do
         p <- Filter.phrase (ChosenPermanents.filter c) (keyword context)
@@ -640,7 +641,7 @@ object context determiner ref = case ref of
   -- creature the source blocks or is blocked by (Inferno Elemental).
   ObjectRef.AllOf refs -> do
     r NonEmpty.:| rs <- traverse (object context determiner) refs
-    Monad.guard (all (== r) rs && null (mentions r) && number r == Filter.Singular)
+    Monad.guard (Foldable.all (== r) rs && Foldable.null (mentions r) && number r == Filter.Singular)
     [r]
   ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.You) Nothing Nothing) -> [MkReference (Text.pack "you") [] Filter.Singular []]
   ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing) -> [MkReference (Text.pack "each player") [] Filter.Plural []]
@@ -849,10 +850,10 @@ described context slot =
 creature :: Filter.Phrase -> [Filter.Phrase]
 creature p =
   let withCreature = Filter.merge p (Filter.MkPhrase [] [Filter.MkNoun (Text.pack "creature") (Just (Text.pack "creatures"))] [])
-   in if any ((== Text.pack "creature") . Filter.singular) (Filter.nouns p)
+   in if Foldable.any ((== Text.pack "creature") . Filter.singular) (Filter.nouns p)
         then [p]
         else
-          if not (all Filter.kind (Filter.nouns p))
+          if not (Foldable.all Filter.kind (Filter.nouns p))
             then [p, withCreature]
             else [withCreature]
 
@@ -860,7 +861,7 @@ creature p =
 -- or a range plural ("up to three target creatures", "one or two target
 -- creatures"), any plural head passing through 'andOr'.
 counted :: SlotCount.SlotCount -> Text.Text -> Text.Text -> [(Text.Text, Filter.Number)]
-counted c one many = concatMap andOr $ case c of
+counted c one many = Foldable.concatMap andOr $ case c of
   SlotCount.Printed (TargetCount.MkTargetCount 1 (Just 1)) -> [(one, Filter.Singular)]
   -- "up to one other target creature" (Sunpearl Kirin), as "other" reads
   -- after a number.

@@ -3,6 +3,7 @@
 module Parun.Slug where
 
 import qualified Data.Char as Char
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 
 -- | A kebab-case version of some text that's easy to read and write.
@@ -24,7 +25,7 @@ fromText text
 isSlug :: Text.Text -> Bool
 isSlug text =
   Text.null text
-    || ( all (\word -> not (Text.null word) && Text.all isValidChar word) (Text.splitOn (Text.singleton '-') text)
+    || ( Foldable.all (\word -> not (Text.null word) && Text.all isValidChar word) (Text.splitOn (Text.singleton '-') text)
            && not (Text.isInfixOf (Text.pack "__") text)
        )
 

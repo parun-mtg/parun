@@ -8,6 +8,7 @@
 -- written, so there is no keyword for it to ignore.
 module Parun.JsonSchema.Validate where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -75,20 +76,20 @@ check c schema value = case schema of
       else [failure c $ Text.pack "expected the constant " <> render (Value.text t) <> Text.pack " but got " <> render value]
   Schema.Array items count unique -> case value of
     Value.Array a ->
-      concat (zipWith (\i -> check (index c i) items) [0 ..] $ Array.unwrap a)
+      Foldable.concat (zipWith (\i -> check (index c i) items) [0 ..] $ Array.unwrap a)
         <> checkItemCount c "at least" (>=) (toInteger count) a value
         <> (if unique then checkUniqueItems c a value else [])
     _ -> expectedType c "array" value
   Schema.Tuple schemas -> case value of
     Value.Array a ->
-      concat (zipWith3 (check . index c) [0 ..] schemas $ Array.unwrap a)
+      Foldable.concat (zipWith3 (check . index c) [0 ..] schemas $ Array.unwrap a)
         <> checkItemCount c "exactly" (==) (List.genericLength schemas) a value
     _ -> expectedType c "array" value
   Schema.Object properties required -> case value of
     Value.Object o -> checkProperties c properties o <> checkRequired c required o
     _ -> expectedType c "object" value
   Schema.Map keys values -> case value of
-    Value.Object o -> concatMap (checkEntry c keys values) $ Object.unwrap o
+    Value.Object o -> Foldable.concatMap (checkEntry c keys values) $ Object.unwrap o
     _ -> expectedType c "object" value
   Schema.OneOf branches -> checkOneOf c branches value
   -- An annotation rather than a constraint: a value differing from the default
@@ -168,7 +169,7 @@ checkItemCount c wording op bound a value =
 checkUniqueItems :: Context -> Array.Array Value.Value -> Value.Value -> [Failure]
 checkUniqueItems c a value =
   let items = Array.unwrap a
-   in if Set.size (Set.fromList items) == length items
+   in if Set.size (Set.fromList items) == Foldable.length items
         then []
         else [failure c $ Text.pack "expected unique items but got " <> render value]
 
@@ -178,7 +179,7 @@ checkUniqueItems c a value =
 -- cannot hide one.
 checkProperties :: Context -> [Pair.Pair Schema.Schema] -> Object.Object Value.Value -> [Failure]
 checkProperties c properties o =
-  concatMap
+  Foldable.concatMap
     ( \p ->
         let name = String.unwrap $ Pair.name p
          in case member name properties of
@@ -189,9 +190,9 @@ checkProperties c properties o =
 
 checkRequired :: Context -> [Text.Text] -> Object.Object Value.Value -> [Failure]
 checkRequired c required o =
-  concatMap
+  Foldable.concatMap
     ( \name ->
-        if List.any ((== name) . String.unwrap . Pair.name) $ Object.unwrap o
+        if Foldable.any ((== name) . String.unwrap . Pair.name) $ Object.unwrap o
           then []
           else [failure c $ Text.pack "expected the required property " <> name]
     )
@@ -214,7 +215,7 @@ checkOneOf :: Context -> [Schema.Schema] -> Value.Value -> [Failure]
 checkOneOf c branches value =
   -- Counted through take 2, so a union with many arms stops at the second
   -- match instead of checking the value against every remaining arm.
-  let matched = length . take 2 $ filter (\schema -> null $ check c schema value) branches
+  let matched = Foldable.length . take 2 $ filter (\schema -> Foldable.null $ check c schema value) branches
    in case matched of
         1 -> []
         0 -> [failure c $ Text.pack "no oneOf branch matched " <> render value]
@@ -240,7 +241,7 @@ index c = into c . Text.pack . show
 member :: Text.Text -> [Pair.Pair a] -> Maybe a
 member name =
   fmap Pair.value
-    . List.find ((== name) . String.unwrap . Pair.name)
+    . Foldable.find ((== name) . String.unwrap . Pair.name)
 
 failure :: Context -> Text.Text -> Failure
 failure c m =

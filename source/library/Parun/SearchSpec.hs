@@ -109,12 +109,12 @@ spec s registry =
           Foldable.for_ worlds $ \world -> do
             Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor viewer world) (PlayerView.viewFor viewer gs)
             Spec.assertEqWith s "the opponent's unseen cards, as a whole" (List.sort (sources world (Search.unseen Search.blank viewer gs S.bob))) (List.sort (sources gs (Search.unseen Search.blank viewer gs S.bob)))
-          Spec.assertBool s (any (\world -> handOf world S.bob /= handOf gs S.bob) worlds) "some world deals the opponent another hand"
+          Spec.assertBool s (Foldable.any (\world -> handOf world S.bob /= handOf gs S.bob) worlds) "some world deals the opponent another hand"
 
         Spec.it s "a meta's posterior moves to the deck playing a card the opponent showed, once they show it" $ do
           (bear, meta) <- bearsOrCoursers s registry
           after <- showing s registry (Map.member bear)
-          Spec.assertEqWith s "the opponent's cards shown and unseen, their 20 once each" (sum (Search.seen Search.blank viewer after S.bob) + Natural.length (Search.unseen Search.blank viewer after S.bob)) 20
+          Spec.assertEqWith s "the opponent's cards shown and unseen, their 20 once each" (Foldable.sum (Search.seen Search.blank viewer after S.bob) + Natural.length (Search.unseen Search.blank viewer after S.bob)) 20
           before <- showing s registry (\shown -> not (Map.null shown) && Map.notMember bear shown)
           let weights gs = fmap fst (Search.posterior meta (Search.seen Search.blank viewer gs S.bob))
           Spec.assertEqWith s "the weights, only Forests shown" (weights before) (1 / 2 :| [1 / 2])
@@ -144,14 +144,14 @@ spec s registry =
           Foldable.for_ coursersOnly $ \world ->
             Spec.assertEqWith s "the viewer's own unseen cards, as a whole, from a meta without their deck" (List.sort (sources world (Search.unseen Search.blank viewer before viewer))) (List.sort (sources before (Search.unseen Search.blank viewer before viewer)))
           courser <- S.printingOf s registry "Centaur Courser"
-          Spec.assertBool s (any (\world -> elem courser (printingsOf world (Search.unseen Search.blank viewer before S.bob))) early) "some world, only Forests shown, deals the opponent a Centaur Courser"
+          Spec.assertBool s (Foldable.any (\world -> Foldable.elem courser (printingsOf world (Search.unseen Search.blank viewer before S.bob))) early) "some world, only Forests shown, deals the opponent a Centaur Courser"
 
         Spec.it s "a card the viewer saw bounced to its owner's hand keeps being dealt there" $ do
           (gs, _) <- decision s registry
-          let theirs oid = fmap Object.owner (Engine.Game.lookupObject oid gs) == Just S.bob && not (null (printingsOf gs [oid]))
-          oid <- maybe (Spec.assertFailure s "the opponent has a card on the battlefield") pure (List.find theirs (Set.toList (GameState.battlefield gs)))
+          let theirs oid = fmap Object.owner (Engine.Game.lookupObject oid gs) == Just S.bob && not (Foldable.null (printingsOf gs [oid]))
+          oid <- maybe (Spec.assertFailure s "the opponent has a card on the battlefield") pure (Foldable.find theirs (Set.toList (GameState.battlefield gs)))
           let bounced = S.runPure S.identityAnswer gs (Event.changeZone Settle.none oid Zone.Hand)
-              returned = filter (\x -> notElem x (handIds gs S.bob)) (handIds bounced S.bob)
+              returned = filter (\x -> Foldable.notElem x (handIds gs S.bob)) (handIds bounced S.bob)
               memory = Search.remember viewer bounced (Search.remember viewer gs Search.blank)
               from remembered n = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.sample Search.known remembered viewer bounced) (S.seeded n))
           remembering <- traverse (from memory) [1 .. 8 :: Word.Word32]
@@ -159,7 +159,7 @@ spec s registry =
             Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor viewer world) (PlayerView.viewFor viewer bounced)
             Spec.assertEqWith s "the card returned" (sources world returned) (sources bounced returned)
           forgetting <- traverse (from Search.blank) [1 .. 8 :: Word.Word32]
-          Spec.assertBool s (any (\world -> sources world returned /= sources bounced returned) forgetting) "forgetting it, some world deals another card there"
+          Spec.assertBool s (Foldable.any (\world -> sources world returned /= sources bounced returned) forgetting) "forgetting it, some world deals another card there"
           Spec.assertEqWith s "the opponent's cards seen, the bounced one still among them" (Search.seen memory viewer bounced S.bob) (Search.seen Search.blank viewer gs S.bob)
           let shuffledIn = S.runPure S.identityAnswer bounced (Foldable.traverse_ (\o -> Event.changeZone Settle.none o Zone.Library) returned >> Event.shuffleLibrary S.bob)
               mixed = Search.remember viewer shuffledIn memory
@@ -170,7 +170,7 @@ spec s registry =
           (bear, meta) <- bearsOrCoursers s registry
           before <- showing s registry (\shown -> not (Map.null shown) && Map.notMember bear shown)
           let library = Foldable.toList (Map.findWithDefault mempty S.bob (GameState.library before))
-          oid <- maybe (Spec.assertFailure s "a Grizzly Bears in the opponent's library") pure (List.find (\o -> printingsOf before [o] == [bear]) library)
+          oid <- maybe (Spec.assertFailure s "a Grizzly Bears in the opponent's library") pure (Foldable.find (\o -> printingsOf before [o] == [bear]) library)
           let revealed = S.runPure S.identityAnswer before (Event.reveal RevealCause.Ordinary S.bob oid)
               shuffled = S.runPure S.identityAnswer revealed (Event.shuffleLibrary S.bob)
               memory = Search.remember viewer shuffled (Search.remember viewer revealed (Search.remember viewer before Search.blank))
@@ -185,7 +185,7 @@ spec s registry =
           Foldable.for_ worlds $ \world ->
             Spec.assertEqWith s "the opponent's unseen cards, the bears deck less what they showed, the Grizzly Bears dealt among them" (List.sort (printingsOf world (Search.unseen memory viewer shuffled S.bob))) (List.sort (bear : Search.spread rest))
           let library' = Foldable.toList (Map.findWithDefault mempty S.bob (GameState.library shuffled))
-          again <- maybe (Spec.assertFailure s "a Grizzly Bears in the shuffled library") pure (List.find (\o -> printingsOf shuffled [o] == [bear]) library')
+          again <- maybe (Spec.assertFailure s "a Grizzly Bears in the shuffled library") pure (Foldable.find (\o -> printingsOf shuffled [o] == [bear]) library')
           let shownAgain = S.runPure S.identityAnswer shuffled (Event.reveal RevealCause.Ordinary S.bob again)
               recalled = Search.remember viewer shownAgain memory
           Spec.assertEqWith s "a Grizzly Bears shown again, counted once" (Search.seen recalled viewer shownAgain S.bob) (Search.seen memory viewer shuffled S.bob)
@@ -196,7 +196,7 @@ spec s registry =
               shownMemory = Search.remember viewer ownShown (Search.remember viewer before Search.blank)
               shuffledMemory = Search.remember viewer ownShuffled shownMemory
               looseOf remembered =
-                sum
+                Foldable.sum
                   ( do
                       printing <- printingsOf before [top]
                       Foldable.toList (Map.lookup printing (Map.findWithDefault Map.empty viewer (Search.loose remembered)))
@@ -211,7 +211,7 @@ spec s registry =
           Spec.assertEqWith s "a memory of a log this game's does not extend, brought up to it, read from nothing" (Search.remember viewer gs stale) (Search.remember viewer gs Search.blank)
 
         Spec.it s "an opponent's pass in their main phase, a land played and two untapped, weighs worlds dealing them a Grizzly Bears to cast less" $
-          fewerBears s registry 10 (\past action -> action == Action.Pass && landPlayed past && length (untappedLands past) >= 2) False
+          fewerBears s registry 10 (\past action -> action == Action.Pass && landPlayed past && Foldable.length (untappedLands past) >= 2) False
 
         Spec.it s "an opponent's cast in their main phase, a land played, weighs worlds dealing them another Grizzly Bears to cast less, the card cast theirs in every one" $
           fewerBears s registry 11 (\past action -> case action of Action.Cast {} -> landPlayed past; _ -> False) True
@@ -236,7 +236,7 @@ spec s registry =
           (gs, menu) <- decision s registry
           let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 0, SearchBudget.prompts = 100000, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = SearchMethod.Flat}
           scores <- traverse (\(option, n) -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.rollout (S.fixtureRegistry []) budget Weights.neutral (pure ()) Engine.resumePriority viewer [Search.acting viewer option] gs) (S.seeded n))) (zip (Search.options menu) [1 ..])
-          Spec.assertBool s (all (\score -> abs score < Search.won) scores) ("every playout scored short of a result: " <> show scores)
+          Spec.assertBool s (Foldable.all (\score -> abs score < Search.won) scores) ("every playout scored short of a result: " <> show scores)
 
         Spec.it s "a cut-off playout scores its position by the weights, each side's features weighted" $ do
           (gs, attacker) <- capturing s registry 3 "a declaration of attackers" $ \asked -> case Asked.prompt asked of
@@ -249,13 +249,13 @@ spec s registry =
               creatures pid = filter (\oid -> Set.member CardType.Creature (ProjectedCharacteristics.cardTypes (Projection.project oid gs))) (controlled pid)
               counts pid =
                 [ ("life", zero {Features.life = 1}, maybe 0 Player.life (Map.lookup pid (GameState.players gs))),
-                  ("hand", zero {Features.hand = 1}, toInteger (length (handOf gs pid))),
-                  ("power", zero {Features.power = 1}, sum (fmap (\oid -> max 0 (Maybe.fromMaybe 0 (Projection.powerOf oid gs))) (creatures pid))),
-                  ("toughness", zero {Features.toughness = 1}, sum (fmap (\oid -> max 0 (Maybe.fromMaybe 0 (Projection.toughnessOf oid gs))) (creatures pid))),
-                  ("lands", zero {Features.lands = 1}, toInteger (length (filter (\oid -> Set.member CardType.Land (ProjectedCharacteristics.cardTypes (Projection.project oid gs))) (controlled pid)))),
-                  ("permanents", zero {Features.permanents = 1}, toInteger (length (controlled pid)))
+                  ("hand", zero {Features.hand = 1}, toInteger (Foldable.length (handOf gs pid))),
+                  ("power", zero {Features.power = 1}, Foldable.sum (fmap (\oid -> max 0 (Maybe.fromMaybe 0 (Projection.powerOf oid gs))) (creatures pid))),
+                  ("toughness", zero {Features.toughness = 1}, Foldable.sum (fmap (\oid -> max 0 (Maybe.fromMaybe 0 (Projection.toughnessOf oid gs))) (creatures pid))),
+                  ("lands", zero {Features.lands = 1}, toInteger (Foldable.length (filter (\oid -> Set.member CardType.Land (ProjectedCharacteristics.cardTypes (Projection.project oid gs))) (controlled pid)))),
+                  ("permanents", zero {Features.permanents = 1}, toInteger (Foldable.length (controlled pid)))
                 ]
-          Spec.assertBool s (not (null (creatures attacker))) "the attacker controls a creature"
+          Spec.assertBool s (not (Foldable.null (creatures attacker))) "the attacker controls a creature"
           Foldable.for_ (counts attacker) $ \(name, feature, count) -> do
             got <- scored (only True feature)
             Spec.assertEqWith s ("our " <> name) got count
@@ -307,7 +307,7 @@ spec s registry =
         Spec.it s "the search bot attacks an opponent at 1 life who has nothing untapped" $ do
           (_, asked) <- openAttack s registry
           declared <- traverse (searched s asked) [1 .. 4]
-          Spec.assertBool s (not (any null declared)) "attacked in every seed"
+          Spec.assertBool s (not (Foldable.any Foldable.null declared)) "attacked in every seed"
 
         Spec.it s "the search bot waits on its breathe at the prompts its playouts answer, flat or by an information-set tree" $ do
           (_, asked) <- openAttack s registry
@@ -324,12 +324,12 @@ spec s registry =
               -- A clock counting the times it is asked, out from the `after`th.
               counting after = pure (Game.underneath (State.state (\asks -> (asks >= after, asks + 1))))
               timed method after seed = State.runStateT (Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.search (Registry.hoist Trans.lift (S.fixtureRegistry [])) (budget method) Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) (counting after)) asked) (S.seeded seed))) (0 :: Natural.Type.Natural)
-          Monad.forM_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+          Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
             unlimited <- timed method 1000 1
             Spec.assertBool s (snd unlimited > 4) ("asked before each playout but the first, unlimited: " <> show (snd unlimited))
             runs <- traverse (timed method 1) [1 .. 4]
             Spec.assertEqWith s "asked twice, out the second time: two playouts" (fmap snd runs) (2 <$ runs)
-            Spec.assertBool s (all (either (const False) (not . null) . fst) runs) ("attacked in every seed: " <> show (fmap fst runs))
+            Spec.assertBool s (Foldable.all (either (const False) (not . Foldable.null) . fst) runs) ("attacked in every seed: " <> show (fmap fst runs))
             cut <- traverse (timed method 0) [1 .. 4]
             Spec.assertEqWith s "asked once, out the first time: one playout, of declaring no attack" cut ((Right [], 1) <$ cut)
 
@@ -337,7 +337,7 @@ spec s registry =
           (_, asked) <- openAttack s registry
           let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 4, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 100, SearchBudget.method = method}
               timed method seed = Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.search (S.fixtureRegistry []) (budget method) Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) (pure (pure True))) asked) (S.seeded seed))
-          Monad.forM_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+          Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
             declared <- traverse (timed method) [1 .. 4]
             Spec.assertEqWith s "no attack in every seed" declared (Right [] <$ declared)
 
@@ -349,7 +349,7 @@ spec s registry =
           -- all split this way at this budget, as 32 samples or 30 prompts
           -- do not.
           flatly <- searchedAt s (budget SearchMethod.Flat) weights asked 1
-          Spec.assertBool s (not (null flatly)) "the flat bot attacked"
+          Spec.assertBool s (not (Foldable.null flatly)) "the flat bot attacked"
           treed <- searchedAt s (budget SearchMethod.InformationSet) weights asked 1
           Spec.assertEqWith s "the information-set bot's attackers" treed []
 
@@ -399,7 +399,7 @@ spec s registry =
               expected = Just (True, Set.singleton (Recipient.ToPlayer S.bob))
               costed line =
                 ( not
-                    ( null
+                    ( Foldable.null
                         ( do
                             Search.Costed _ <- line
                             pure ()
@@ -436,7 +436,7 @@ spec s registry =
               spliced line =
                 ( do
                     Search.Spliced cards <- line
-                    pure (length cards),
+                    pure (Foldable.length cards),
                   recipientsOf line
                 )
           flatly <- traverse (fmap (fmap spliced) . linedIn s 1 (budget SearchMethod.Flat) gs) [1 .. 4]
@@ -504,7 +504,7 @@ spec s registry =
           -- other to win: one sample tells them apart.
           let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 16, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
           steps <- castLines s gs
-          Spec.assertBool s (null steps) "no line searched at the priority decision"
+          Spec.assertBool s (Foldable.null steps) "no line searched at the priority decision"
           flatly <- traverse (fmap (fmap recipientsOf) . linedIn s 1 (budget SearchMethod.Flat) gs) [1 .. 4]
           Spec.assertEqWith s "Shock at Bob in every seed, flat" flatly (Just (Set.singleton (Recipient.ToPlayer S.bob)) <$ flatly)
           treed <- traverse (fmap (fmap recipientsOf) . linedIn s 1 (budget SearchMethod.InformationSet) gs) [1 .. 4]
@@ -521,20 +521,20 @@ spec s registry =
         Spec.it s "CR 117.3d the search bot passes in its end step rather than activate Drudge Skeletons' regeneration for nothing, flat or by an information-set tree" $ do
           asked <- atEndWith s registry ["Swamp", "Drudge Skeletons"]
           let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
-          Monad.forM_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+          Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
             taken <- traverse (searchedAt s (budget method) Weights.neutral asked) [1 .. 8]
             Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
 
         Spec.it s "CR 514.2 the search bot passes in its end step rather than tap its creatures to pump Llanowar Behemoth until end of turn, a playout cut off within the turn, flat or by an information-set tree" $ do
           asked <- atEndWith s registry ["Llanowar Behemoth", "Grizzly Bears"]
           let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 10, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
-          Monad.forM_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+          Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
             taken <- traverse (searchedAt s (budget method) Weights.neutral asked) [1 .. 8]
             Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
 
         Spec.it s "CR 117.3d the search bot holding Counterspell passes rather than counter its own Boomerang aimed at Bob's Grizzly Bears, making a mistake at no decision or at every one, flat or by an information-set tree" $ do
           asked <- ownSpellOnStack s registry
-          Monad.forM_
+          Foldable.for_
             ( do
                 m <- [0, 100]
                 method <- [SearchMethod.Flat, SearchMethod.InformationSet]
@@ -548,7 +548,7 @@ spec s registry =
         Spec.it s "the search bot making a mistake at every decision takes the option scored next below the best: no attack on an opponent at 1 life who has nothing untapped" $ do
           (_, asked) <- openAttack s registry
           declared <- traverse (searchedMaking s 100 asked) [1 .. 4]
-          Spec.assertBool s (all null declared) ("held back in every seed: " <> show declared)
+          Spec.assertBool s (Foldable.all Foldable.null declared) ("held back in every seed: " <> show declared)
 
         Spec.it s "parun play's bot seat is the search bot, attacking an opponent at 1 life who has nothing untapped" $ do
           (pid, asked) <- openAttack s registry
@@ -556,7 +556,7 @@ spec s registry =
               options = PlayOptions.none {PlayOptions.bots = Map.singleton seat PlayOptions.bot}
               answered seed = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Command.answerer (S.fixtureRegistry []) (const (pure Nothing)) (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried options Search.known seat) asked) (S.seeded seed))
           declared <- traverse answered [1 .. 8]
-          Spec.assertBool s (not (any null declared)) "attacked in every seed"
+          Spec.assertBool s (not (Foldable.any Foldable.null declared)) "attacked in every seed"
 
         Spec.it s "parun play's bot seats each search at their own budget: the seat making a mistake at every decision holds back, the other attacking" $ do
           (pid, asked) <- openAttack s registry
@@ -566,34 +566,34 @@ spec s registry =
               answered bots seed = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Command.answerer (S.fixtureRegistry []) (const (pure Nothing)) (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried PlayOptions.none {PlayOptions.bots = Map.fromList bots} Search.known seat) asked) (S.seeded seed))
           careful <- traverse (answered [(seat, PlayOptions.bot), (other, mistaken)]) [1 .. 4]
           careless <- traverse (answered [(seat, mistaken), (other, PlayOptions.bot)]) [1 .. 4]
-          Spec.assertBool s (not (any null careful)) ("attacked in every seed at its own budget: " <> show careful)
-          Spec.assertBool s (all null careless) ("held back in every seed at its own budget: " <> show careless)
+          Spec.assertBool s (not (Foldable.any Foldable.null careful)) ("attacked in every seed at its own budget: " <> show careful)
+          Spec.assertBool s (Foldable.all Foldable.null careless) ("held back in every seed at its own budget: " <> show careless)
 
         Spec.it s "the search bot blocks a lone attacker at 1 life" $ do
           (gs, (decider, pid, blockers, attackers)) <- capturing s registry 3 "a declaration of blockers against one attacker" $ \asked -> case Asked.prompt asked of
-            Prompt.DeclareBlockers decider pid blockers attackers | length attackers == 1 && Search.firstBlocks pid (Asked.game asked) && Search.searchable asked decider pid (Search.blocks blockers) -> Just (Asked.game asked, (decider, pid, blockers, attackers))
+            Prompt.DeclareBlockers decider pid blockers attackers | Foldable.length attackers == 1 && Search.firstBlocks pid (Asked.game asked) && Search.searchable asked decider pid (Search.blocks blockers) -> Just (Asked.game asked, (decider, pid, blockers, attackers))
             _ -> Nothing
           declared <- traverse (searched s (Asked.MkAsked [] (atOneLife pid gs) (Prompt.DeclareBlockers decider pid blockers attackers))) [1 .. 4]
-          Spec.assertBool s (all (\declaration -> all (\attacker -> any (Set.member attacker) (Map.elems declaration)) attackers) declared) "blocked in every seed"
+          Spec.assertBool s (Foldable.all (\declaration -> Foldable.all (\attacker -> Foldable.any (Set.member attacker) (Map.elems declaration)) attackers) declared) "blocked in every seed"
 
         Spec.it s "the search bot blocks both of two attackers with three creatures at 2 life, past the declarations it searches exhaustively" $ do
           (gs, decider, pid, blockers, attackers) <- maybe (Spec.assertFailure s "no declaration of blockers") pure . untilBlocks . State.runStateT Engine.resumeTurnBasedAction =<< twoIntoThree s registry
-          Spec.assertBool s ((length attackers + 1) ^ length blockers > Search.widest) "past the exhaustive declarations"
+          Spec.assertBool s ((Foldable.length attackers + 1) ^ Foldable.length blockers > Search.widest) "past the exhaustive declarations"
           declared <- traverse (searched s (Asked.MkAsked [] gs (Prompt.DeclareBlockers decider pid blockers attackers))) [1 .. 4]
-          Spec.assertBool s (all (\declaration -> all (\attacker -> any (Set.member attacker) (Map.elems declaration)) attackers) declared) ("both blocked in every seed: " <> show declared)
+          Spec.assertBool s (Foldable.all (\declaration -> Foldable.all (\attacker -> Foldable.any (Set.member attacker) (Map.elems declaration)) attackers) declared) ("both blocked in every seed: " <> show declared)
 
         Spec.it s "the greedy policy plays a land where it may, else casts a permanent spell" $ do
           let greedily asked seed = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.greedy (S.fixtureRegistry [])) asked) (S.seeded seed))
           (_, landed) <- capturing s registry 3 "a menu offering a land play" $ \asked -> case Asked.prompt asked of
-            Prompt.ChooseAction _ _ menu | any isPlay menu && any isCast menu -> Just (Asked.game asked, Asked.MkAsked [] (Asked.game asked) (Asked.prompt asked))
+            Prompt.ChooseAction _ _ menu | Foldable.any isPlay menu && Foldable.any isCast menu -> Just (Asked.game asked, Asked.MkAsked [] (Asked.game asked) (Asked.prompt asked))
             _ -> Nothing
           played <- traverse (greedily landed) [1 .. 4]
-          Spec.assertBool s (all isPlay played) ("a land played in every seed: " <> show played)
+          Spec.assertBool s (Foldable.all isPlay played) ("a land played in every seed: " <> show played)
           (_, casting) <- capturing s registry 3 "a menu offering a cast and no land play" $ \asked -> case Asked.prompt asked of
-            Prompt.ChooseAction _ _ menu | any isCast menu && not (any isPlay menu) -> Just (Asked.game asked, Asked.MkAsked [] (Asked.game asked) (Asked.prompt asked))
+            Prompt.ChooseAction _ _ menu | Foldable.any isCast menu && not (Foldable.any isPlay menu) -> Just (Asked.game asked, Asked.MkAsked [] (Asked.game asked) (Asked.prompt asked))
             _ -> Nothing
           cast <- traverse (greedily casting) [1 .. 4]
-          Spec.assertBool s (all isCast cast) ("a spell cast in every seed: " <> show cast)
+          Spec.assertBool s (Foldable.all isCast cast) ("a spell cast in every seed: " <> show cast)
 
         Spec.it s "the greedy policy leaves a spell with no permanent type to the random pick" $ do
           bear <- S.printingOf s registry "Grizzly Bears"
@@ -602,11 +602,11 @@ spec s registry =
           let deck = Deck.fromCards (Map.fromList [(bear, 6), (growth, 6), (forest, 8)])
           (_, instant) <- capturingIn s (deck :| [deck]) 3 "a menu offering only a cast with no permanent type" $ \asked -> case Asked.prompt asked of
             Prompt.ChooseAction _ _ menu
-              | any isCast menu && not (any isPlay menu) && all (\action -> not (isCast action) || notPermanent (Asked.game asked) action) menu ->
+              | Foldable.any isCast menu && not (Foldable.any isPlay menu) && Foldable.all (\action -> not (isCast action) || notPermanent (Asked.game asked) action) menu ->
                   Just (Asked.game asked, Asked.MkAsked [] (Asked.game asked) (Asked.prompt asked))
             _ -> Nothing
           chosen <- traverse (\seed -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.greedy (S.fixtureRegistry [])) instant) (S.seeded seed))) [1 .. 8]
-          Spec.assertBool s (elem Action.Pass chosen) ("passed in some seed: " <> show chosen)
+          Spec.assertBool s (Foldable.elem Action.Pass chosen) ("passed in some seed: " <> show chosen)
 
         Spec.it s "an effect's polarity toward its target slot, by the card behind each arm" $ do
           let table =
@@ -663,13 +663,13 @@ spec s registry =
 
         Spec.it s "a greedy playout plays a land at the decision it restarts" $ do
           (gs, pid) <- capturing s registry 3 "a menu offering a land play" $ \asked -> case Asked.prompt asked of
-            Prompt.ChooseAction decider pid menu | any isPlay menu && Search.searchable asked decider pid (Search.options menu) -> Just (Asked.game asked, pid)
+            Prompt.ChooseAction decider pid menu | Foldable.any isPlay menu && Search.searchable asked decider pid (Search.options menu) -> Just (Asked.game asked, pid)
             _ -> Nothing
           let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 3, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Greedy, SearchBudget.mistakes = 0, SearchBudget.method = SearchMethod.Flat}
               lands = Weights.MkWeights {Weights.ours = zero {Features.lands = 1}, Weights.theirs = zero}
               before =
                 toInteger
-                  ( length
+                  ( Foldable.length
                       (filter (\oid -> (Projection.View.controllerOf oid gs == Just pid) && Set.member CardType.Land (ProjectedCharacteristics.cardTypes (Projection.project oid gs))) (Set.toList (GameState.battlefield gs)))
                   )
           scores <- traverse (\n -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.rollout (S.fixtureRegistry []) budget lands (pure ()) Engine.resumePriority pid [] gs) (S.seeded n))) [1 .. 8]
@@ -687,11 +687,11 @@ aiming s registry spell related = do
   forest <- S.printingOf s registry "Forest"
   let deck = Deck.fromCards (Map.fromList [(bear, 16), (cast, 4), (mountain, 4), (forest, 8)])
       side gs recipient = Foldable.asum [Recipient.playerOf recipient, (\x -> Projection.View.controllerOf x gs) =<< Recipient.objectOf recipient]
-      both gs chooser legal = any (\r -> side gs r == Just chooser) legal && any (maybe False (/= chooser) . side gs) legal
+      both gs chooser legal = Foldable.any (\r -> side gs r == Just chooser) legal && Foldable.any (maybe False (/= chooser) . side gs) legal
       named gs oid = Set.member (CardName.MkCardName (Text.pack spell)) (ProjectedCharacteristics.names (Projection.project oid gs))
   (gs, (chooser, asked :: Asked.Asked GameState.GameState (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)))) <- capturingIn s (deck :| [deck]) 3 ("targets for " <> spell <> " on both sides") $ \asked -> case Asked.prompt asked of
     Prompt.ChooseTargets decider chooser oid slots
-      | named (Asked.game asked) oid && all (both (Asked.game asked) chooser . snd) slots ->
+      | named (Asked.game asked) oid && Foldable.all (both (Asked.game asked) chooser . snd) slots ->
           Just (Asked.game asked, (chooser, Asked.MkAsked [] (Asked.game asked) (Prompt.ChooseTargets decider chooser oid slots)))
     _ -> Nothing
   chosen <- traverse (\seed -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.polar (S.fixtureRegistry [])) asked) (S.seeded seed))) [1 .. 8]
@@ -699,7 +699,7 @@ aiming s registry spell related = do
         answer <- chosen
         recipient <- foldMap Set.toList (Map.elems answer)
         pure (side gs recipient)
-  Spec.assertBool s (not (null sides) && all (maybe False (related chooser)) sides) ("every target on the side wanted: " <> show sides)
+  Spec.assertBool s (not (Foldable.null sides) && Foldable.all (maybe False (related chooser)) sides) ("every target on the side wanted: " <> show sides)
 
 -- Seat 1's first priority decision with a choice from turn 3 on, in a seeded
 -- game of the bears decks, the random bot in both seats: the game as asked
@@ -745,14 +745,14 @@ fewerBears s registry seed taken kept =
         bear <- S.printingOf s registry "Grizzly Bears"
         let played :: (Stack.HasCallStack) => Game.Play m a -> Word.Word32 -> m a
             played act n = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT act (S.seeded n))
-            heldBears world = toRational (length (filter (== bear) (printingsOf world (filter (\x -> elem x (handIds gs S.bob)) (Search.unseen Search.blank viewer gs S.bob)))))
-            mean weighed = sum (fmap (\(w, world) -> w * heldBears world) weighed) / sum (fmap fst weighed)
+            heldBears world = toRational (Foldable.length (filter (== bear) (printingsOf world (filter (\x -> Foldable.elem x (handIds gs S.bob)) (Search.unseen Search.blank viewer gs S.bob)))))
+            mean weighed = Foldable.sum (fmap (\(w, world) -> w * heldBears world) weighed) / Foldable.sum (fmap fst weighed)
         candidates <- traverse (played (Search.sample Search.known Search.blank viewer gs)) [1 .. 32]
         unweighed <- traverse (\(world, n) -> fmap (\w -> (w, world)) (played (Search.plausibility Search.known Search.blank viewer [] gs world) n)) (zip candidates [1 ..])
         weighed <- traverse (\(world, n) -> fmap (\w -> (w, world)) (played (Search.plausibility Search.known Search.blank viewer plays gs world) n)) (zip candidates [1 ..])
         Spec.assertEqWith s "every weight, no play watched" (fmap fst unweighed) (1 <$ candidates)
         Monad.when kept $ do
-          Spec.assertBool s (all ((> 0) . fst) weighed) ("every world weighed above 0: " <> show (fmap (fromRational . fst) weighed :: [Double]))
+          Spec.assertBool s (Foldable.all ((> 0) . fst) weighed) ("every world weighed above 0: " <> show (fmap (fromRational . fst) weighed :: [Double]))
           let unoffered = fmap (\(pid, past, action) -> (pid, past, Identity.runIdentity (Search.objectsIn (const (pure Search.unseenSlot)) action))) plays
           never <- traverse (\(world, n) -> played (Search.plausibility Search.known Search.blank viewer unoffered gs world) n) (zip candidates [1 ..])
           Spec.assertEqWith s "every weight, each play's action naming an object its menu does not offer" never (0 <$ candidates)
@@ -778,8 +778,8 @@ afterPlay s registry seed taken =
          in pid == S.bob
               && taken past action
               && TurnRegisters.activePlayer turn == pid
-              && elem (TurnRegisters.phase turn) [Phase.PrecombatMain, Phase.PostcombatMain]
-              && null (TurnRegisters.stack turn)
+              && Foldable.elem (TurnRegisters.phase turn) [Phase.PrecombatMain, Phase.PostcombatMain]
+              && Foldable.null (TurnRegisters.stack turn)
               && not (Search.stale gs play)
       capture :: Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play (State.StateT ([Search.Watched], Maybe (GameState.GameState, [Search.Watched])) m))
       capture = Answerer.MkAnswerer $ \asked -> do
@@ -789,7 +789,7 @@ afterPlay s registry seed taken =
             | pid == S.alice,
               Search.searchable asked decider pid (Search.options menu),
               TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) >= 3,
-              any (informative (Asked.game asked)) plays -> do
+              Foldable.any (informative (Asked.game asked)) plays -> do
                 Game.underneath (State.put (plays, Just (Asked.game asked, filter (informative (Asked.game asked)) plays)))
                 Game.stop (Text.pack "found")
           _ -> Answerer.unwrap (Game.bot lifted) asked
@@ -961,7 +961,7 @@ atEndWith s registry permanents = do
           | Prompt.Concede _ <- Asked.prompt asked -> first (k Concession.Continues)
           | Prompt.ChooseAction decider pid menu <- Asked.prompt asked,
             pid == S.alice,
-            any (\action -> case action of Action.Activate {} -> True; _ -> False) menu ->
+            Foldable.any (\action -> case action of Action.Activate {} -> True; _ -> False) menu ->
               pure (Asked.MkAsked [] (Asked.game asked) (Prompt.ChooseAction decider pid menu))
         _ -> Spec.assertFailure s "Alice is asked to act, an activation offered"
   first (State.runStateT Engine.resumePriority gs)
@@ -981,8 +981,8 @@ ownSpellOnStack s registry = do
               Prompt.Concede _ -> go (left - 1) (k Concession.Continues)
               Prompt.ChooseAction decider pid menu
                 | pid == S.alice,
-                  any (named "Boomerang" (Asked.game asked)) (TurnRegisters.stack (GameState.turn (Asked.game asked))),
-                  any isCast menu ->
+                  Foldable.any (named "Boomerang" (Asked.game asked)) (TurnRegisters.stack (GameState.turn (Asked.game asked))),
+                  Foldable.any isCast menu ->
                     pure (Asked.MkAsked [] (Asked.game asked) (Prompt.ChooseAction decider pid menu))
                 | pid == S.alice,
                   cast : _ <-
@@ -1038,9 +1038,9 @@ alicesTurn s budget gs seed =
       registry = S.fixtureRegistry []
       seats = Game.consulting registry (Map.fromList [(S.alice, Search.search registry budget Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) Search.unhurried), (S.bob, Game.bot registry)])
       tapped g =
-        length
+        Foldable.length
           (filter (\oid -> (Projection.View.controllerOf oid g == Just S.alice) && Set.member CardType.Land (ProjectedCharacteristics.cardTypes (Projection.project oid g)) && (fmap Object.tapped (Engine.Game.lookupObject oid g) == Just TapState.Tapped)) (Set.toList (GameState.battlefield g)))
-      militia g = any (Set.member (CardName.MkCardName (Text.pack "Volunteer Militia")) . ProjectedCharacteristics.names . (\x -> Projection.project x g)) (Set.toList (GameState.battlefield g))
+      militia g = Foldable.any (Set.member (CardName.MkCardName (Text.pack "Volunteer Militia")) . ProjectedCharacteristics.names . (\x -> Projection.project x g)) (Set.toList (GameState.battlefield g))
       go :: Int -> Int -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play m (Maybe (Bool, Int))
       go left most program = case program of
         Program.Then asked k
@@ -1146,7 +1146,7 @@ isPlay action = case action of
 -- Whether an action casts a card with no permanent type (CR 110.4).
 notPermanent :: GameState.GameState -> Action.Action -> Bool
 notPermanent gs action = case action of
-  Action.Cast oid _ _ -> not (any Card.isPermanentType (ProjectedCharacteristics.cardTypes (Projection.project oid gs)))
+  Action.Cast oid _ _ -> not (Foldable.any Card.isPermanentType (ProjectedCharacteristics.cardTypes (Projection.project oid gs)))
   _ -> False
 
 -- Whether an action casts a spell.

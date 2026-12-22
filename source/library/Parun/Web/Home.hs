@@ -8,6 +8,7 @@
 module Parun.Web.Home where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
@@ -155,11 +156,11 @@ view home =
                  ]
              ]
           <> ( do
-                 Monad.guard (not (null (finished home)))
+                 Monad.guard (not (Foldable.null (finished home)))
                  [recentView (take recentCount (finished home))]
              )
           <> ( do
-                 Monad.guard (not (null (saved home)))
+                 Monad.guard (not (Foldable.null (saved home)))
                  [decksView (saved home)]
              )
           <> [legal]

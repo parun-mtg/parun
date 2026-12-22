@@ -18,6 +18,7 @@
 module Parun.CombatSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
@@ -179,11 +180,11 @@ attackMultiplePlayersSpec s registry = Spec.describe s "AttackMultiplePlayers" $
         let -- CR 508.1b / CR 802.3: each creature announces whom it attacks, by
             -- id rather than by prompt order, so the declaration is pinned even
             -- if the engine asks in a different sequence.
-            aimed oid = if List.elem oid [atBob1, atBob2] then S.bob else S.carol
+            aimed oid = if Foldable.elem oid [atBob1, atBob2] then S.bob else S.carol
             declaring :: Prompt.Prompt r -> r
             declaring p = case p of
               Prompt.ChooseAttackTarget _ _ oid options ->
-                Maybe.fromMaybe (NonEmpty.head options) (List.find (== AttackTarget.OfPlayer (aimed oid)) (NonEmpty.toList options))
+                Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== AttackTarget.OfPlayer (aimed oid)) (NonEmpty.toList options))
               _ -> S.aggressiveAnswer p
             settled = S.runPure S.identityAnswer staged (Engine.runTurnBasedActions (Phase.Combat CombatStep.BeginningOfCombat))
             declared = S.runPure declaring settled (Combat.declareAttackers S.manaPerformer S.alice)
@@ -392,7 +393,7 @@ attacking mine theirs =
 -- Any printings at all onto `who`'s battlefield, on a board that already exists.
 -- S.addPermanent is any-printing rather than creature-only.
 withPermanents :: PlayerId.PlayerId -> [Printing.Printing] -> GameState.GameState -> GameState.GameState
-withPermanents who ps gs = List.foldl' (\g p -> snd (S.addPermanent p who g)) gs ps
+withPermanents who ps gs = Foldable.foldl' (\g p -> snd (S.addPermanent p who g)) gs ps
 
 -- CR 612.1's word swap, cast for real: alice pays {U} out of her own Island and
 -- resolves a Magical Hack aimed at `target`, replacing `from` with `to`.
@@ -938,7 +939,7 @@ netterResolved s registry pick = do
       board = mainPhaseFor placed
       abilities = Activatable.abilitiesFor netterId board
       resolved = activatingNetter netterId (pick victim twin elsewhere) board
-  Spec.assertEqWith s "Netter en-Dal states exactly one activated ability" (length abilities) 1
+  Spec.assertEqWith s "Netter en-Dal states exactly one activated ability" (Foldable.length abilities) 1
   pure (victim, twin, elsewhere, resolved)
 
 mainPhaseFor :: GameState.GameState -> GameState.GameState
@@ -1060,10 +1061,10 @@ camouflageDivisionOrderSpec s registry =
         -- Two attackers on bob, so his piles' assignment draws at random; one
         -- on carol.
         target :: ObjectId.ObjectId -> PlayerId.PlayerId
-        target oid = if List.elem oid (take 2 mine) then S.bob else S.carol
+        target oid = if Foldable.elem oid (take 2 mine) then S.bob else S.carol
         plan :: Prompt.Prompt r -> r
         plan p = case p of
-          Prompt.ChooseAttackTarget _ _ attacker options -> Maybe.fromMaybe (NonEmpty.head options) (List.find (== AttackTarget.OfPlayer (target attacker)) (NonEmpty.toList options))
+          Prompt.ChooseAttackTarget _ _ attacker options -> Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== AttackTarget.OfPlayer (target attacker)) (NonEmpty.toList options))
           Prompt.DividePiles _ _ creatures _ -> [Set.fromList creatures]
           _ -> S.aggressiveAnswer p
         atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) plan gs0
@@ -1080,5 +1081,5 @@ camouflageDivisionOrderSpec s registry =
     Spec.assertEqWith
       s
       "bob and carol divide, in APNAP order, before bob's piles are drawn"
-      (filter (\kind -> List.any (\x -> Text.isPrefixOf x kind) [Text.pack "DividePiles", Text.pack "RandomObject", Text.pack "DeclareBlockers"]) asked)
+      (filter (\kind -> Foldable.any (\x -> Text.isPrefixOf x kind) [Text.pack "DividePiles", Text.pack "RandomObject", Text.pack "DeclareBlockers"]) asked)
       [Text.pack ("DividePiles " <> show S.bob), Text.pack ("DividePiles " <> show S.carol), Text.pack "RandomObject"]

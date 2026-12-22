@@ -119,7 +119,7 @@ copied context c
   | CopyStackObject.targets c == CopyTargets.ChosenByController,
     CopyStackObject.quantity c == CopyStackObject.defaultQuantity,
     CopyStackObject.copier c == CopyStackObject.defaultCopier,
-    null (CopyStackObject.exceptions c),
+    Foldable.null (CopyStackObject.exceptions c),
     Maybe.isNothing (CopyStackObject.slot c),
     Maybe.isNothing (CopyStackObject.carrier c) = do
       ref <- Target.object context Target.All (CopyStackObject.ref c)
@@ -137,7 +137,7 @@ created context c
       a <- Target.amounts context (Create.quantity c)
       let some q = case q of
             Quantity.Literal 1 -> [Prose.article one <> Text.pack " " <> one]
-            Quantity.Literal n | n > 1 -> [Prose.cardinal n <> Text.pack " " <> many] <> (Monad.guard (elem (Create.card c) (Target.made context)) *> [Prose.cardinal n <> Text.pack " of those tokens"])
+            Quantity.Literal n | n > 1 -> [Prose.cardinal n <> Text.pack " " <> many] <> (Monad.guard (Foldable.elem (Create.card c) (Target.made context)) *> [Prose.cardinal n <> Text.pack " of those tokens"])
             _ -> []
       (tokens, led) <- case Target.reading a of
         Target.Stated q -> fmap (\t -> (t, [])) (some q)
@@ -165,12 +165,14 @@ created context c
   | otherwise = []
 
 -- | "Put [counters] on [object]" (CR 122.6). A limit on the total, a choice
--- of kinds and a named putter have no wording yet, so each renders nothing.
+-- of kinds, a named putter and further placements have no wording here, so
+-- each renders nothing; Parun.Oracle.Effect words the last.
 placed :: Target.Context -> PutCounters.PutCounters -> [Predicate.Predicate]
 placed context p
   | Maybe.isNothing (PutCounters.totalAtMost p),
     Maybe.isNothing (PutCounters.putter p),
-    null (PutCounters.alternatives p) =
+    Foldable.null (PutCounters.alternatives p),
+    Foldable.null (PutCounters.also p) =
       ( do
           ref <- Target.object context Target.Each (PutCounters.ref p)
           a <- Target.amounts context (PutCounters.quantity p)
@@ -202,7 +204,7 @@ placed context p
                a <- Target.amounts context (PutCounters.quantity p)
                Target.Stated q <- [Target.reading a]
                let r = PutCounters.ref p
-               Monad.guard (notElem r (Target.earlier context))
+               Monad.guard (Foldable.notElem r (Target.earlier context))
                chosen <- Target.object context Target.All r
                Monad.guard (Target.number chosen == Filter.Plural && not (Text.isInfixOf (Text.pack "other") (Target.wording chosen)))
                put <- counters (Target.keyword context) (PutCounters.kind p) q
@@ -426,7 +428,7 @@ destroyed context d
       refs <- case Target.object context Target.All (Destroy.ref d) of
         [] | ObjectRef.AllOf members <- Destroy.ref d -> traverse (Target.object context Target.All) (NonEmpty.toList members)
         whole -> fmap pure whole
-      let many = length refs > 1 || any ((== Filter.Plural) . Target.number) refs
+      let many = Foldable.length refs > 1 || Foldable.any ((== Filter.Plural) . Target.number) refs
           -- Free for one object named again: "It" (Terror) or "That creature"
           -- (Nekrataal).
           again = case Target.object context {Target.earlier = [Destroy.ref d]} Target.All (Destroy.ref d) of
@@ -447,13 +449,13 @@ destroyed context d
           | otherwise -> fmap (\it -> [Prose.sentence (it <> Text.pack " can't be regenerated")]) again
       let both = case fmap Target.wording refs of
             [a, b]
-              | all ((== Filter.Singular) . Target.number) refs,
+              | Foldable.all ((== Filter.Singular) . Target.number) refs,
                 Just noun <- Text.stripPrefix (Text.pack "that ") a,
                 b == Target.self context ->
                   [Text.pack "both " <> Filter.pluralOf noun]
             _ -> []
       objects <- Prose.listing "and" (fmap Target.wording refs) : both
-      [Predicate.MkPredicate Nothing (Text.pack "destroy " <> objects) regenerate (concatMap Target.mentions refs) Nothing False]
+      [Predicate.MkPredicate Nothing (Text.pack "destroy " <> objects) regenerate (Foldable.concatMap Target.mentions refs) Nothing False]
 
 -- | "[A player] puts a card from their hand on top of their library" (CR
 -- 400.3; Chittering Rats), or "you may put a creature card with mana value
@@ -477,7 +479,7 @@ putFromHand context bound m = case MoveToZone.ref m of
               Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly (Operand.AmountInSlot slot)) -> Just slot
               _ -> Nothing
             owned = Text.pack (if person == Target.Second then "your" else "their")
-        Monad.guard (all (\f -> fmap (\(slot, _) -> Just slot == measuredBy f) bound == Just True) measured)
+        Monad.guard (Foldable.all (\f -> fmap (\(slot, _) -> Just slot == measuredBy f) bound == Just True) measured)
         phrase <- Filter.phrase (Filter.Type.And kept) (Target.keyword context)
         card <- Filter.describe Filter.Singular Target.permanent (Filter.merge phrase (Filter.noun (Text.pack "card") (Just (Text.pack "cards"))))
         counted <- case (measured, bound) of
@@ -523,7 +525,7 @@ revealedSplit context first second = do
   ObjectRef.EachCardFromAmong e <- [MoveToZone.ref first]
   ObjectRef.InSlot rest <- [MoveToZone.ref second]
   Monad.guard (rest == EachCardFromAmong.slot e)
-  Monad.guard (all (\m -> MoveToZone.riders m == EntryRiders.defaultValue && Maybe.isNothing (MoveToZone.origin m) && Maybe.isNothing (MoveToZone.duration m) && not (MoveToZone.shuffled m)) [first, second])
+  Monad.guard (Foldable.all (\m -> MoveToZone.riders m == EntryRiders.defaultValue && Maybe.isNothing (MoveToZone.origin m) && Maybe.isNothing (MoveToZone.duration m) && not (MoveToZone.shuffled m)) [first, second])
   let zoneOf zone = case zone of
         Zone.Hand -> [Text.pack "your hand"]
         Zone.Graveyard -> [Text.pack "your graveyard"]
@@ -539,7 +541,7 @@ revealedSplit context first second = do
 returned :: Target.Context -> [ObjectRef.ObjectRef] -> [Predicate.Predicate]
 returned context objects = do
   refs <- traverse (Target.object context Target.All) objects
-  [Predicate.MkPredicate Nothing (Text.pack "return " <> Prose.listing "and" (fmap Target.wording refs) <> Text.pack " to their owners' hands") [] (concatMap Target.mentions refs) Nothing False]
+  [Predicate.MkPredicate Nothing (Text.pack "return " <> Prose.listing "and" (fmap Target.wording refs) <> Text.pack " to their owners' hands") [] (Foldable.concatMap Target.mentions refs) Nothing False]
 
 -- | "[Return/Exile/Put] [objects] [to/into/on] [zone]": a zone change (CR
 -- 400.7) as Oracle text words it by where the objects go. A card returns to a
@@ -558,7 +560,7 @@ moved context m
             _ -> False
           graveyard
             | itself && MoveToZone.origin m == Just Zone.Graveyard = Just PlayerRelation.You
-            | ObjectRef.InSlot s <- ref, elem s (Target.owned context) = Just PlayerRelation.You
+            | ObjectRef.InSlot s <- ref, Foldable.elem s (Target.owned context) = Just PlayerRelation.You
             | otherwise = graveyardOf context ref
           yours = graveyard == Just PlayerRelation.You
           riders = MoveToZone.riders m
@@ -622,7 +624,7 @@ graveyardOf :: Target.Context -> ObjectRef.ObjectRef -> Maybe PlayerRelation.Pla
 graveyardOf context ref =
   let whose scope = case scope of
         ZoneScope.Scoped (PlayerScope.Related relation)
-          | elem relation [PlayerRelation.You, PlayerRelation.Opponent] -> Just relation
+          | Foldable.elem relation [PlayerRelation.You, PlayerRelation.Opponent] -> Just relation
         _ -> Nothing
    in case ref of
         ObjectRef.InSlot s -> case fmap TargetSlot.pool (Map.lookup s (Target.slots context)) of
@@ -669,7 +671,7 @@ supported context p = case PutCounters.ref p of
       Just slot <- Map.lookup s (Target.slots context),
       TargetSlot.pool slot == Pool.Creatures,
       SlotCount.Printed (TargetCount.MkTargetCount 0 (Just n)) <- TargetSlot.count slot,
-      TargetSlot.filter slot == (if elem (Text.pack "\n") (Target.breaks context) then Nothing else Just (Filter.Type.Not Filter.Type.IsSource)),
+      TargetSlot.filter slot == (if Foldable.elem (Text.pack "\n") (Target.breaks context) then Nothing else Just (Filter.Type.Not Filter.Type.IsSource)),
       Maybe.isNothing (TargetSlot.chooser slot),
       Maybe.isNothing (TargetSlot.perPlayer slot),
       Maybe.isNothing (TargetSlot.together slot),

@@ -26,18 +26,17 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "InSlot",
-                        "value": "instant"
-                      },
-                      "zone": "Hand"
-                    }
-                  },
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "sorcery"
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "InSlot",
+                            "value": "instant"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "sorcery"
+                          }
+                        ]
                       },
                       "zone": "Hand"
                     }

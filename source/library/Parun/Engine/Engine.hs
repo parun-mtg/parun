@@ -17,6 +17,7 @@ import qualified Data.Maybe as Maybe
 import Data.Sequence (ViewL ((:<)), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activate as Activate
@@ -237,7 +238,7 @@ nextStillPlaying gs pid =
       playing = Game.stillPlaying gs
       -- Everyone after `pid`, then the whole order again so the wrap is covered.
       scan = drop 1 (dropWhile (/= pid) order) <> order
-   in case filter (\p -> List.elem p playing) scan of
+   in case filter (\p -> Foldable.elem p playing) scan of
         h : _ -> h
         [] -> pid
 
@@ -254,7 +255,7 @@ nextStillPlaying gs pid =
 -- stack (GrandMelee.eligible), as passPriorityFrom does.
 priorityHolder :: GameState.GameState -> PlayerId.PlayerId
 priorityHolder gs =
-  case filter (\pid -> List.elem pid (Game.stillPlaying gs)) (Turn.activePlayers gs) of
+  case filter (\pid -> Foldable.elem pid (Game.stillPlaying gs)) (Turn.activePlayers gs) of
     holder : _ -> holder
     -- No active player is still playing, so this is nextStillPlaying, eligible.
     [] ->
@@ -279,7 +280,7 @@ passPriorityFrom :: GameState.GameState -> PlayerId.PlayerId -> PlayerId.PlayerI
 passPriorityFrom gs pid =
   let playing = Game.stillPlaying gs
       order = Turn.turnOrder gs
-      scan = filter (\p -> List.elem p playing && GrandMelee.eligible gs p) (drop 1 (dropWhile (/= pid) order) <> order)
+      scan = filter (\p -> Foldable.elem p playing && GrandMelee.eligible gs p) (drop 1 (dropWhile (/= pid) order) <> order)
       teammate = Turn.sharesTurn gs pid
    in case filter (\p -> teammate p && not (Set.member p (TurnRegisters.passed (GameState.turn gs)))) scan of
         p : _ -> p
@@ -341,7 +342,7 @@ passPriorityFrom gs pid =
 -- its ruling of 2004-10-04 returns it even if it is held back).
 untapAll :: Settle.Settle -> [PlayerId.PlayerId] -> Game.Type.Game ()
 untapAll settle actives = do
-  determined <- Monad.mapM determineUntap actives
+  determined <- traverse determineUntap actives
   gs <- State.get
   let others = do
         pid <- GameState.seating gs
@@ -353,15 +354,15 @@ untapAll settle actives = do
               (UntapHold.DuringOthersSteps _, named) <- UntapRestriction.gathered (Projection.projectAll gs) others gs
               pure named
           )
-      untapping = concatMap fst determined <> filter (\x -> Set.member x extended) others
-      held = concatMap snd determined
+      untapping = Foldable.concatMap fst determined <> filter (\x -> Set.member x extended) others
+      held = Foldable.concatMap snd determined
       countDown obj = obj {Object.doesNotUntapFor = Object.doesNotUntapFor obj - 1}
       returning = do
-        oid <- concatMap (\pid -> Projection.controls pid gs) (GameState.seating gs)
+        oid <- Foldable.concatMap (\pid -> Projection.controls pid gs) (GameState.seating gs)
         Just obj <- [Game.lookupObject oid gs]
-        Monad.guard (any (\pid -> Set.member pid (Object.returnsDuringUntap obj)) actives)
+        Monad.guard (Foldable.any (\pid -> Set.member pid (Object.returnsDuringUntap obj)) actives)
         pure oid
-      unexert obj = obj {Object.exertedBy = foldr Set.delete (Object.exertedBy obj) actives}
+      unexert obj = obj {Object.exertedBy = Foldable.foldr Set.delete (Object.exertedBy obj) actives}
   -- CR 502.3's two sentences, in its own order: DETERMINE which permanents will
   -- untap, then untap them all SIMULTANEOUSLY. Event.proposeUntap is the
   -- determining half -- rule 701.26b's guard plus the CR 614 loop, which is where
@@ -382,17 +383,17 @@ untapAll settle actives = do
   survivors <- Monad.filterM Event.proposeUntap untapping
   Event.simultaneously $ do
     State.modify' $ \live ->
-      let untapped = foldr (Map.adjust countDown) (foldr Event.writeUntappedIn (GameState.objects live) survivors) held
+      let untapped = Foldable.foldr (Map.adjust countDown) (Foldable.foldr Event.writeUntappedIn (GameState.objects live) survivors) held
        in live
             { GameState.objects =
-                if any (\obj -> any (\x -> Set.member x (Object.exertedBy obj)) actives) untapped
+                if Foldable.any (\obj -> Foldable.any (\x -> Set.member x (Object.exertedBy obj)) actives) untapped
                   then Map.map unexert untapped
                   else untapped
             }
-    Monad.forM_ survivors (State.modify' . Event.recordEvent . GameEvent.BecameUntapped)
+    Foldable.for_ survivors (State.modify' . Event.recordEvent . GameEvent.BecameUntapped)
     -- Spent before the move, so a move a replacement leaves on the battlefield
     -- does not return it again a step later.
-    State.modify' (\live -> live {GameState.objects = foldr (Map.adjust (\obj -> obj {Object.returnsDuringUntap = foldr Set.delete (Object.returnsDuringUntap obj) actives})) (GameState.objects live) returning})
+    State.modify' (\live -> live {GameState.objects = Foldable.foldr (Map.adjust (\obj -> obj {Object.returnsDuringUntap = Foldable.foldr Set.delete (Object.returnsDuringUntap obj) actives})) (GameState.objects live) returning})
     Monad.void (Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Hand)) returning))
   -- CR 603.10's board just after the untap, filed while the game still stands
   -- in the untap step: no priority comes until the upkeep (CR 502.4), whose
@@ -435,11 +436,11 @@ determineUntap pid = do
         chosen <- case (reached, NonEmpty.nonEmpty (ListUtils.nubOrd (fmap untappedBy (NonEmpty.toList types)))) of
           (first : _, Just (_ :| _ : _)) -> do
             answer <- Game.choose (Prompt.ChooseCardType (Decide.deciderFor pid gs) pid first types)
-            pure (if elem answer types then answer else NonEmpty.head types)
+            pure (if Foldable.elem answer types then answer else NonEmpty.head types)
           _ -> pure (NonEmpty.head types)
         pure (filter (\oid -> not (Set.member oid governed) || hasType chosen oid) kept)
   allowed <-
-    Monad.foldM
+    Foldable.foldlM
       typeChoice
       unheld
       ( do
@@ -448,23 +449,23 @@ determineUntap pid = do
       )
   -- The prompt's object is the first permanent offered: a turn-based action has
   -- no source of its own to name (Contraption.crank's reading).
-  let capped oid = any (Set.member oid . snd) caps
+  let capped oid = Foldable.any (Set.member oid . snd) caps
       offered = filter (\oid -> tapped oid && (Set.member oid elective || capped oid)) allowed
-      overflows = any (\(n, counted) -> Natural.length (filter (\x -> Set.member x counted) offered) > n) caps
+      overflows = Foldable.any (\(n, counted) -> Natural.length (filter (\x -> Set.member x counted) offered) > n) caps
       -- The tightest cap counting every offered permanent bounds any answer.
       ceiling_ = case ( do
                           (n, counted) <- caps
-                          Monad.guard (all (\x -> Set.member x counted) offered)
+                          Monad.guard (Foldable.all (\x -> Set.member x counted) offered)
                           pure n
                       ) of
         [] -> Nothing
-        ns -> Just (minimum ns)
+        ns -> Just (Foldable.minimum ns)
   untapping <- case offered of
     first : _
-      | overflows || any (\x -> Set.member x elective) offered -> do
+      | overflows || Foldable.any (\x -> Set.member x elective) offered -> do
           chosen <- Game.choose (Prompt.ChooseAnyNumber (Decide.deciderFor pid gs) pid first AnyNumberOf.ToUntap offered ceiling_ Seq.empty)
           let settled = UntapRestriction.settle caps elective offered chosen
-          pure (filter (\oid -> List.notElem oid offered || Set.member oid settled) allowed)
+          pure (filter (\oid -> Foldable.notElem oid offered || Set.member oid settled) allowed)
     _ -> pure allowed
   pure (untapping, held)
 
@@ -481,7 +482,7 @@ settleAll pid = do
   let settle obj = obj {Object.sickness = Sickness.Settled pid}
       phasedOut = Map.keys (Map.filter ((== pid) . Phasing.storedPlayer) (GameState.phasedOut gs))
       ids = Projection.controls pid gs <> phasedOut
-  State.put gs {GameState.objects = foldr (Map.adjust settle) (GameState.objects gs) ids}
+  State.put gs {GameState.objects = Foldable.foldr (Map.adjust settle) (GameState.objects gs) ids}
 
 -- CR 302.6 / 305.2: what the turn's beginning owes each active player still
 -- playing (CR 800.4j), run as its first step is reached and before CR 500.11
@@ -490,8 +491,8 @@ settleAll pid = do
 -- reversed (Topsy Turvy) owes it at its end step rather than its last.
 openTurn :: Game.Type.Game ()
 openTurn = do
-  live <- State.gets (\gs -> filter (\pid -> List.elem pid (Game.stillPlaying gs)) (Turn.activePlayers gs))
-  Monad.forM_ live $ \pid -> do
+  live <- State.gets (\gs -> filter (\pid -> Foldable.elem pid (Game.stillPlaying gs)) (Turn.activePlayers gs))
+  Foldable.for_ live $ \pid -> do
     settleAll pid
     State.modify' $ \gs ->
       -- CR 305.2: the allowance is per TURN. DELETED rather than set to 0, so
@@ -515,9 +516,9 @@ checkControlContinuity = do
         Just (Sickness.Settled p) -> Projection.controllerOfGiven grants oid gs /= Just p
         _ -> False
       resickened = filter interrupted (Set.toList (GameState.battlefield gs))
-  Monad.unless (null resickened) $
-    State.put gs {GameState.objects = foldr (Map.adjust (\obj -> obj {Object.sickness = Sickness.Sick})) (GameState.objects gs) resickened}
-  pure (not (null resickened))
+  Monad.unless (Foldable.null resickened) $
+    State.put gs {GameState.objects = Foldable.foldr (Map.adjust (\obj -> obj {Object.sickness = Sickness.Sick})) (GameState.objects gs) resickened}
+  pure (not (Foldable.null resickened))
 
 -- CR 702.30a's clock, one seat at a time: `pid`'s upkeep is beginning, so an
 -- open window of theirs moves on one place and one that has already run its
@@ -535,7 +536,7 @@ advanceControlClock pid = do
         ControlClock.Gained -> Just ControlClock.SinceLastUpkeep
         ControlClock.SinceLastUpkeep -> Nothing
       tick obj = obj {Object.controlClock = Map.update step pid (Object.controlClock obj)}
-  State.put gs {GameState.objects = foldr (Map.adjust tick) (GameState.objects gs) (Set.toList (GameState.battlefield gs))}
+  State.put gs {GameState.objects = Foldable.foldr (Map.adjust tick) (GameState.objects gs) (Set.toList (GameState.battlefield gs))}
 
 -- CR 704.5k asks how long each permanent has "had the world supertype", and
 -- world-ness is DERIVED (layer 4, CR 613.1d) while the clock must be STORED -- so
@@ -561,13 +562,13 @@ sampleWorldSince pcs = do
       toStamp = filter (\oid -> isWorld oid && not (isStamped oid)) ids
       toClear = filter (\oid -> isStamped oid && not (isWorld oid)) ids
       unstamp obj = obj {Object.worldSince = Nothing}
-      cleared = foldr (Map.adjust unstamp) (GameState.objects gs) toClear
+      cleared = Foldable.foldr (Map.adjust unstamp) (GameState.objects gs) toClear
   case toStamp of
     [] -> State.put gs {GameState.objects = cleared}
     _ -> do
       let (ts, gs1) = Game.freshTimestamp gs
           stamp obj = obj {Object.worldSince = Just ts}
-      State.put gs1 {GameState.objects = foldr (Map.adjust stamp) cleared toStamp}
+      State.put gs1 {GameState.objects = Foldable.foldr (Map.adjust stamp) cleared toStamp}
 
 -- CR 514.1's cleanup discard -- NOT CR 514.2, the sweep beside it. The choice is
 -- the player's: trimming front-of-hand would be the engine choosing what to
@@ -583,20 +584,20 @@ discardToHandSize pid = do
     Nothing -> pure ()
     Just limit -> do
       let held = Game.zoneMembers Zone.Hand pid gs
-          excess = length held - Natural.toIntSaturating limit
+          excess = Foldable.length held - Natural.toIntSaturating limit
       Monad.when (excess > 0) $ do
         let decider = Decide.deciderFor pid gs
         chosen <- Game.choose (Prompt.ChooseDiscard decider pid held (Int.toNaturalSaturating excess) Seq.empty)
         -- Filtered, deduplicated and completed from the hand, the CR 701.9b
         -- discard's posture: a short answer still discards down (CR 514.1).
-        let valid = ListUtils.nubOrd (filter (\x -> List.elem x held) chosen)
-            filler = filter (\x -> List.notElem x valid) held
+        let valid = ListUtils.nubOrd (filter (\x -> Foldable.elem x held) chosen)
+            filler = filter (\x -> Foldable.notElem x valid) held
             toDiscard = take excess (valid <> filler)
         -- CR 701.9a, through the shared discard funnel, so it records a discard
         -- for a rule 701.9a trigger -- then a trigger waiting during the cleanup
         -- step, CR 514.3a's condition (`cleanupException`).
         -- One event group: rule 514.1's discard is one action.
-        Event.simultaneously (Monad.mapM_ (Event.discard (Resolve.settleWith playSubgame) DiscardCause.Ordinary pid) toDiscard)
+        Event.simultaneously (Foldable.traverse_ (Event.discard (Resolve.settleWith playSubgame) DiscardCause.Ordinary pid) toDiscard)
 
 -- CR 103.8a: in a two-player game the player who plays first skips the draw
 -- step of their first turn; CR 103.8b / 810.6, in Two-Headed Giant the team who
@@ -611,7 +612,7 @@ discardToHandSize pid = do
 skipsDraw :: GameState.GameState -> Bool
 skipsDraw gs =
   Turn.isFirstTurnOfGame gs
-    && (length (GameState.seating gs) <= 2 || GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)))
+    && (Foldable.length (GameState.seating gs) <= 2 || GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)))
     && case GameState.seating gs of
       starter : _ -> starter == TurnRegisters.activePlayer (GameState.turn gs)
       [] -> False
@@ -646,14 +647,14 @@ runTurnBasedActions phase = do
   -- order stands in, since each chooses only among their own objects and the
   -- actions happen together.
   primary <- State.gets (\x -> Game.primaryOf x active)
-  live <- State.gets (\gs -> filter (\pid -> List.elem pid (Game.stillPlaying gs)) (Turn.activePlayers gs))
+  live <- State.gets (\gs -> filter (\pid -> Foldable.elem pid (Game.stillPlaying gs)) (Turn.activePlayers gs))
   case phase of
     Phase.Beginning BeginningStep.Untap -> do
       -- CR 502.1 / 703.4a: phasing, immediately after the step begins. Inside the
       -- CR 800.4j guard, rule 502.1 ranging over what THE ACTIVE PLAYER controls;
       -- a row keyed to a player who left EARLIER never reaches it, CR 800.4k
       -- giving that seat no turn, so CR 702.26n's reschedule is at the walk.
-      Monad.forM_ live (State.modify' . Phasing.phasingEvent)
+      Foldable.for_ live (State.modify' . Phasing.phasingEvent)
       -- CR 502.2 / 703.4b: the day/night check, second in the step and BEFORE the
       -- untap itself (CR 502.3 / 703.4c). Outside the CR 800.4j guard, rule 703.4b
       -- making it the GAME's action.
@@ -672,7 +673,7 @@ runTurnBasedActions phase = do
     -- crank (CR 701.45a leaving it out of the rules), the active player's, so
     -- it takes the CR 800.4j guard. The Gatherer rulings gate it on
     -- controlling a Contraption; Clock of DOOOOOOOOOOOOM!'s crank has no gate.
-    Phase.Beginning BeginningStep.Upkeep -> Monad.forM_ live $ \pid -> do
+    Phase.Beginning BeginningStep.Upkeep -> Foldable.for_ live $ \pid -> do
       gs <- State.get
       Monad.when (Attraction.controlsSubtype Subtype.Contraption pid gs) (Contraption.crank pid)
     -- CR 504.1 / 121.2c: the active players' turn-based draws, then the draws a
@@ -699,7 +700,7 @@ runTurnBasedActions phase = do
     Phase.Combat CombatStep.BeginningOfCombat -> Combat.designateDefenders
     -- CR 805.10b: the active team declares one combined attack, which its
     -- primary player makes (CR 805.2).
-    Phase.Combat CombatStep.DeclareAttackers -> Monad.unless (null live) (Combat.declareAttackers performManaAbility primary)
+    Phase.Combat CombatStep.DeclareAttackers -> Monad.unless (Foldable.null live) (Combat.declareAttackers performManaAbility primary)
     Phase.Combat CombatStep.DeclareBlockers -> Combat.declareBlockers performManaAbility
     Phase.Combat CombatStep.CombatDamage -> do
       -- CR 510.4: deal this step's damage; if it was the first-strike step,
@@ -730,20 +731,20 @@ runTurnBasedActions phase = do
     -- players who controls an Attraction.
     Phase.PrecombatMain -> do
       -- CR 703.4e / 904.9: first, each archenemy sets a scheme in motion.
-      Monad.forM_ live $ \pid -> do
+      Foldable.for_ live $ \pid -> do
         archenemy <- State.gets (Archenemy.isArchenemy pid)
         Monad.when archenemy (Archenemy.setInMotion Nothing pid)
-      Monad.mapM_ (advanceSagas phase) live
-      Monad.forM_ live $ \pid -> do
+      Foldable.traverse_ (advanceSagas phase) live
+      Foldable.for_ live $ \pid -> do
         visits <- State.gets (Attraction.controlsSubtype Subtype.Attraction pid)
         Monad.when visits (Resolve.rollToVisit playSubgame pid)
     -- CR 513.1 gives the end step no turn-based action; bedtime story moves CR
     -- 715.3c's here for its Sagas (Saga.loreStepOf).
-    Phase.Ending EndingStep.EndStep -> Monad.mapM_ (advanceSagas phase) live
+    Phase.Ending EndingStep.EndStep -> Foldable.traverse_ (advanceSagas phase) live
     -- CR 511.1: the end of combat step has no turn-based actions, so no arm here.
     -- CR 511.3's removal from combat is an end-of-STEP action; runStep does it.
     Phase.Ending EndingStep.Cleanup -> do
-      Monad.mapM_ discardToHandSize live
+      Foldable.traverse_ discardToHandSize live
       -- CR 514.2's second action, the same one CR 500.11's skipped ending phase
       -- takes the other road to. NOT guarded: CR 703.4p is the game's action, so
       -- it runs with no active player. Mana.endManaRetention only ENDS the
@@ -775,7 +776,7 @@ advanceSagas :: Phase.Phase -> PlayerId.PlayerId -> Game.Type.Game ()
 advanceSagas phase pid = do
   gs <- State.get
   let pcs = Projection.projectAll gs
-  Monad.mapM_ (\oid -> Event.putCounters (CounterCause.ByRule pid) oid CounterKind.Lore 1) (Saga.advancing phase (\oid -> Projection.controllerOf oid gs) pid pcs gs)
+  Foldable.traverse_ (\oid -> Event.putCounters (CounterCause.ByRule pid) oid CounterKind.Lore 1) (Saga.advancing phase (\oid -> Projection.controllerOf oid gs) pid pcs gs)
 
 -- CR 603.3: put each triggered ability that fired since the last placement on the
 -- stack, in APNAP order (CR 603.3b), with each controller choosing the order
@@ -863,16 +864,16 @@ placePendingTriggersGiven given boards = do
   -- CR 605.5a: the EVENT that fired it decides too, so a trigger watching mana
   -- added by an ability that resolved (Caged Sun off Crumbling Vestige) is no
   -- mana ability and is placed here like any other.
-  gathered <- reactions (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs)) (filter (\p -> not (ManaAbility.isTriggeredManaAbility (fmap LoggedEvent.event (PendingTrigger.firedBy p)) (PendingTrigger.ability p))) pending <> inherent)
+  gathered <- reactions (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs)) (Snapshots.boardAfterEvent (GameState.snapshots gs)) (filter (\p -> not (ManaAbility.isTriggeredManaAbility (fmap LoggedEvent.event (PendingTrigger.firedBy p)) (PendingTrigger.ability p))) pending <> inherent)
   -- CR 603.3b's two sentences, run one after the other rather than ordered
   -- together and placed at the end: the rule's first sentence PUTS its abilities
   -- on the stack before its second is reached, which is observable both in the
   -- ordering prompt and in CR 603.3d's target choices.
   first <- orderPending (filter (not . reacts) gathered)
-  Monad.mapM_ placeChosen first
+  Foldable.traverse_ placeChosen first
   second <- orderPending (filter reacts gathered)
-  Monad.mapM_ placeChosen second
-  pure (not (null first) || not (null second))
+  Foldable.traverse_ placeChosen second
+  pure (not (Foldable.null first) || not (Foldable.null second))
 
 -- CR 603.3b's classification, asked of one pending trigger: is the condition that
 -- fired it another ability triggering? Read off the EVENT that fired it rather
@@ -910,22 +911,23 @@ reacts = Maybe.isJust . (Event.abilityTriggeredOf . LoggedEvent.event <=< Pendin
 -- reflexive entries fired at the batch's first gather, which spent them.
 --
 -- `samples` are the CR 603.10 samples the first round was gathered over, kept
--- for `triggeredEvent` past their clearing; a later round's events are records
+-- for `triggeredEvent` past their clearing, and `boards` the games those events
+-- left (Snapshots.boardAfterEvent), kept likewise; a later round's events are records
 -- of abilities triggering, which `triggeredEvent` reads no sample for.
-reactions :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> [PendingTrigger.PendingTrigger] -> Game.Type.Game [PendingTrigger.PendingTrigger]
-reactions samples incoming = do
+reactions :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> Map.Map EventGroup.EventGroup GameState.GameState -> [PendingTrigger.PendingTrigger] -> Game.Type.Game [PendingTrigger.PendingTrigger]
+reactions samples boards incoming = do
   before <- State.get
   case Event.withinTriggerLimit before incoming of
     [] -> pure []
     limited -> do
       -- CR 603.3: each ability's id as a stack object, reserved here so the
       -- record below can name it; placeOne spends it.
-      batch <- Monad.mapM reserve limited
+      batch <- traverse reserve limited
       -- One CR 704.3 event group EACH, not one `Event.simultaneously` bracket
       -- around the lot: a batch is "the abilities that have triggered since the
       -- last time a player received priority" (CR 603.3b), which can have
       -- triggered off different events at different moments.
-      State.modify' (\g -> List.foldl' (flip Event.recordEvent) g (fmap (triggeredEvent samples before) batch))
+      State.modify' (\g -> Foldable.foldl' (flip Event.recordEvent) g (fmap (triggeredEvent samples boards before) batch))
       -- The per-GAME rider's own record, written beside the log because the log
       -- is cleared at the turn handoff. Only that rider's bearers are stored, so
       -- the record stays the size of the rider's use rather than the game's.
@@ -953,7 +955,7 @@ reactions samples incoming = do
                 GameState.stored = (GameState.stored g) {StoredEffects.delayedTriggers = surviving}
               }
         )
-      rest <- reactions Map.empty (fresh <> fromDelayed)
+      rest <- reactions Map.empty Map.empty (fresh <> fromDelayed)
       pure (batch <> rest)
 
 -- CR 603.3b's record of one ability triggering: what it hangs on (CR 113.7), its
@@ -962,8 +964,8 @@ reactions samples incoming = do
 -- Parun.Types.TriggerSource, so there is no id it lacks. Its attackers are read
 -- off the firing event's CR 603.10 sample, as the trigger matched them, and its
 -- entrant off the firing event.
-triggeredEvent :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> GameState.GameState -> PendingTrigger.PendingTrigger -> GameEvent.GameEvent
-triggeredEvent samples gs pending =
+triggeredEvent :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> Map.Map EventGroup.EventGroup GameState.GameState -> GameState.GameState -> PendingTrigger.PendingTrigger -> GameEvent.GameEvent
+triggeredEvent samples boards gs pending =
   let -- CR 603.6a: the permanent whose entering the firing event was, by
       -- Parun.Engine.Event.Trigger's reading for Yarok, the Desecrated
       -- (docs/decisions/a-silenced-entry-silences-its-departure.md and
@@ -978,7 +980,7 @@ triggeredEvent samples gs pending =
             AbilityTriggered.causers = Map.filter (not . Set.null) $ case (PendingTrigger.source pending, PendingTrigger.firedBy pending) of
               (TriggerSource.OfObject bearer, Just logged) ->
                 Map.fromList
-                  [ (TriggeringMove.Attacking, EventBinding.attackCausers (Map.findWithDefault Map.empty (LoggedEvent.group logged) samples) gs bearer (PendingTrigger.controller pending) (TriggeredAbility.condition (PendingTrigger.ability pending)) (LoggedEvent.event logged)),
+                  [ (TriggeringMove.Attacking, EventBinding.attackCausers (Map.findWithDefault Map.empty (LoggedEvent.group logged) samples) (Map.findWithDefault gs (LoggedEvent.group logged) boards) gs bearer (PendingTrigger.controller pending) (TriggeredAbility.condition (PendingTrigger.ability pending)) (LoggedEvent.event logged)),
                     (TriggeringMove.Entering, entrantOf logged)
                   ]
               (TriggerSource.Sourceless, Just logged) -> Map.singleton TriggeringMove.Entering (entrantOf logged)
@@ -1029,18 +1031,18 @@ placeChosen pending = do
   let controller = PendingTrigger.controller pending
       holding r = TurnRegisters.turnResume r == TurnResume.InWindow && TurnRegisters.priority r == Just controller
       held = Map.keys (Map.filter holding (GameState.parkedTurns gs))
-      caused = any ((\x -> Set.member x (TurnRegisters.stackCaused (GameState.turn gs))) . LoggedEvent.group) (PendingTrigger.firedBy pending)
+      caused = Foldable.any ((\x -> Set.member x (TurnRegisters.stackCaused (GameState.turn gs))) . LoggedEvent.group) (PendingTrigger.firedBy pending)
   case Turn.workedMarker gs of
     Just n
-      | not (null held) && not caused && List.elem controller (Game.stillPlaying gs) -> do
+      | not (Foldable.null held) && not caused && Foldable.elem controller (Game.stillPlaying gs) -> do
           let offered = n :| (filter (> n) held <> filter (< n) held)
           answered <- Game.choose (Prompt.ChooseTurnMarker (Decide.deciderFor controller gs) controller offered)
-          if answered /= n && List.elem answered held
+          if answered /= n && Foldable.elem answered held
             then do
               State.modify' (workOn answered)
-              before <- State.gets (length . TurnRegisters.stack . GameState.turn)
+              before <- State.gets (Foldable.length . TurnRegisters.stack . GameState.turn)
               placeOne pending
-              after <- State.gets (length . TurnRegisters.stack . GameState.turn)
+              after <- State.gets (Foldable.length . TurnRegisters.stack . GameState.turn)
               State.modify' (workOn n)
               Monad.when (after > before) $
                 State.modify' (\g -> g {GameState.parkedTurns = Map.adjust (\r -> r {TurnRegisters.passed = Set.empty}) answered (GameState.parkedTurns g)})
@@ -1059,7 +1061,7 @@ placeOne pending = Game.byStackObject $ do
   -- the stamp, so only one looks the effects up.
   gs <- State.get
   let shapers = if GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs)) == RangeOfInfluence.unlimited then [] else Trigger.loopShapers pending gs
-  State.put (foldr Game.involve gs (PendingTrigger.controller pending : shapers))
+  State.put (Foldable.foldr Game.involve gs (PendingTrigger.controller pending : shapers))
   case PendingTrigger.source pending of
     TriggerSource.Sourceless -> placeSourceless pending
     TriggerSource.OfObject srcId -> placeBorne srcId pending
@@ -1241,7 +1243,7 @@ placeBorne srcId pending = do
   -- until the ability leaves the stack. Proven by the scenario
   -- cr-702-94b-lasting-reveal-the-miracle-card-stays-revealed-while-its-trigger-is-on-the-stack.
   case fmap LoggedEvent.event (PendingTrigger.firedBy pending) of
-    Just (GameEvent.Revealed revealed) -> Monad.mapM_ (Event.stampReveal (RevealWindow.WhileOnStack abilId)) (Event.revealedObjects revealed gs2)
+    Just (GameEvent.Revealed revealed) -> Foldable.traverse_ (Event.stampReveal (RevealWindow.WhileOnStack abilId)) (Event.revealedObjects revealed gs2)
     _ -> pure ()
   -- CR 700.2b: forced when there is nothing to choose, prompted otherwise.
   -- Sorted on the way in, for Cast.castProposed's reason (CR 608.2c, 700.2d).
@@ -1259,7 +1261,7 @@ placeBorne srcId pending = do
   let announceable = Target.announceableSelections StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) controller seed srcId modal legal selection gs
       askModes rejected = do
         answer <- fmap Seq.sort (Game.choose (Prompt.ChooseModes decider controller abilId legal selection))
-        if Modal.selectionSatisfiedBy legal selection answer && all (elem answer) announceable
+        if Modal.selectionSatisfiedBy legal selection answer && Foldable.all (Foldable.elem answer) announceable
           then pure (Just answer)
           else
             let key = Seq.take (Natural.toIntSaturating (Maybe.fromMaybe (Natural.length legal) (Modal.mostOf selection) + 1)) (Seq.filter (\y -> Set.member y legal) answer)
@@ -1274,7 +1276,7 @@ placeBorne srcId pending = do
       drawModes offered =
         fmap
           (>>= \n -> Seq.lookup (Natural.toIntSaturating n - 1) (Seq.fromList offered))
-          (Game.drawAmong (Prompt.RandomNumber 1 . maximum) [1 .. Natural.length offered])
+          (Game.drawAmong (Prompt.RandomNumber 1 . Foldable.maximum) [1 .. Natural.length offered])
   answeredModes <- case announceable of
     _ | not (Modal.selectionPossible legal selection) -> pure Nothing
     Just [] -> pure Nothing
@@ -1435,7 +1437,7 @@ apnapPlayers :: GameState.GameState -> [PendingTrigger.PendingTrigger] -> [Playe
 apnapPlayers gs pending =
   let rotated = Game.apnapOrder gs
       playing = Game.stillPlaying gs
-      controls pid = List.elem pid playing && any (\pt -> PendingTrigger.controller pt == pid) pending
+      controls pid = Foldable.elem pid playing && Foldable.any (\pt -> PendingTrigger.controller pt == pid) pending
    in filter controls rotated
 
 -- CR 603.3b: APNAP across controllers, and within one controller's set, that
@@ -1447,15 +1449,15 @@ apnapPlayers gs pending =
 orderPending :: [PendingTrigger.PendingTrigger] -> Game.Type.Game [PendingTrigger.PendingTrigger]
 orderPending pending = do
   gs <- State.get
-  groups <- Monad.mapM (orderFor gs pending) (List.groupBy (Turn.sharesTurn gs) (apnapPlayers gs pending))
-  pure (concat groups)
+  groups <- traverse (orderFor gs pending) (List.groupBy (Turn.sharesTurn gs) (apnapPlayers gs pending))
+  pure (Foldable.concat groups)
 
 orderFor :: GameState.GameState -> [PendingTrigger.PendingTrigger] -> [PlayerId.PlayerId] -> Game.Type.Game [PendingTrigger.PendingTrigger]
 orderFor gs pending team = do
-  let mine = filter (\pt -> List.elem (PendingTrigger.controller pt) team) pending
+  let mine = filter (\pt -> Foldable.elem (PendingTrigger.controller pt) team) pending
       entries = fmap entryOf mine
   case team of
-    member : _ | length mine >= 2 && not (interchangeable entries) -> do
+    member : _ | Foldable.length mine >= 2 && not (interchangeable entries) -> do
       let orderer = Game.primaryOf gs member
           decider = Decide.deciderFor orderer gs
       answer <- Game.choose (Prompt.OrderTriggers decider orderer entries)
@@ -1474,7 +1476,7 @@ orderFor gs pending team = do
 interchangeable :: [TriggerEntry.TriggerEntry] -> Bool
 interchangeable entries = case entries of
   [] -> True
-  entry : rest -> all (== entry) rest && orderInert (TriggerEntry.ability entry)
+  entry : rest -> Foldable.all (== entry) rest && orderInert (TriggerEntry.ability entry)
 
 -- CR 603.3b: may a batch of EQUAL entries of this ability be put on the stack in
 -- the engine's canonical order without asking? Five conditions -- no intervening
@@ -1496,7 +1498,7 @@ orderInert ability =
           [mode] ->
             Map.null (Mode.targetSlots mode)
               && Map.null (Resolve.modeSlots mode)
-              && all Resolve.slotsAreExhaustive (Mode.allEffects mode)
+              && Foldable.all Resolve.slotsAreExhaustive (Mode.allEffects mode)
           _ -> False
 
 -- What one pending trigger looks like to the player asked for CR 603.3b's order:
@@ -1524,7 +1526,7 @@ learnReferenceNames :: Game.Type.Game ()
 learnReferenceNames = do
   gs <- State.get
   let unasked = Set.filter (\x -> Map.notMember x (Bookkeeping.referenceNames (GameState.bookkeeping gs))) (Projection.referenceQueries gs)
-  Monad.forM_ unasked $ \predicate -> do
+  Foldable.for_ unasked $ \predicate -> do
     names <- Game.ask (Prompt.ReferenceNames NameReading.OffStack predicate)
     State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.referenceNames = Map.insert predicate (Set.fromList names) (Bookkeeping.referenceNames (GameState.bookkeeping g))}})
 
@@ -1858,7 +1860,7 @@ priorityDecision handed trail = do
           case TurnRegisters.priority (GameState.turn gs) of
             Nothing -> pure (PriorityWindow.Closed, Nothing)
             Just p ->
-              if List.elem p (Game.stillPlaying gs)
+              if Foldable.elem p (Game.stillPlaying gs)
                 then do
                   -- CR 104.3a: asked before anything else, and keyed to `p` --
                   -- the TRUE player, never `Decide.deciderFor p`.
@@ -1954,7 +1956,7 @@ priorityDecision handed trail = do
                       -- is enforced here, acting on an unoffered answer
                       -- making all of it advisory. Rejecting to Pass keeps
                       -- the loop total and cannot wedge the game.
-                      let chosen = if List.elem answered menu then answered else Action.Type.Pass
+                      let chosen = if Foldable.elem answered menu then answered else Action.Type.Pass
                           refusing completion = not (Set.null refusedCompletions) && Set.member (Fragmented.choiceKey here chosen, Fragmented.completionKey here completion) refusedCompletions
                           trail' = if offersAChoice then Fragmented.record here p chosen settled else trail
                       State.modify' (Event.keepOutsideFind (Action.playedObject chosen))
@@ -1962,7 +1964,7 @@ priorityDecision handed trail = do
                       -- succession once every still-playing player has, a
                       -- team passing only when all its players do.
                       let passed = Set.insert p (TurnRegisters.passed (GameState.turn gs))
-                          everyone = all (\x -> Set.member x passed) (filter (GrandMelee.eligible gs) (Game.stillPlaying gs))
+                          everyone = Foldable.all (\x -> Set.member x passed) (filter (GrandMelee.eligible gs) (Game.stillPlaying gs))
                       case chosen of
                         Action.Type.Pass -> do
                           -- modify' over `State.put gs {...}`: `gs` predates
@@ -2085,15 +2087,15 @@ priorityDecision handed trail = do
                           post <- State.get
                           let completion = Completion.MkCompletion {Completion.announcement = Nothing, Completion.paid = Fragmented.paid Nothing post}
                               completed = if Cost.touchedLibrary pre post then Nothing else Just completion
-                          Monad.when (any refusing completed) (Cost.restoreKeepingLibraryActions pre >> Game.noteUndoing p Undoing.RepeatedLoop)
+                          Monad.when (Foldable.any refusing completed) (Cost.restoreKeepingLibraryActions pre >> Game.noteUndoing p Undoing.RepeatedLoop)
                           -- CR 707.10 / 601.2i: a copy a StoredEffects.copyCasts
                           -- row allowed has become cast where the cast spent the
                           -- row (Event.castFromOutside), and the row's recopy
                           -- runs as it does.
                           cast <- State.get
                           let row = Game.copyCastOf oid pre
-                              spentRow r = List.notElem r (StoredEffects.copyCasts (GameState.stored cast))
-                          Monad.forM_ (List.filter spentRow (Maybe.maybeToList row)) (Resolve.recopyAbility playSubgame)
+                              spentRow r = Foldable.notElem r (StoredEffects.copyCasts (GameState.stored cast))
+                          Foldable.for_ (List.filter spentRow (Maybe.maybeToList row)) (Resolve.recopyAbility playSubgame)
                           (,) (PriorityWindow.Open (Fragmented.complete completed trail')) <$> grantAfterAction gs p
                         -- CR 116.2b / 702.37e / 701.40b: a special action, so
                         -- nothing goes on the stack and no player gets a
@@ -2219,8 +2221,8 @@ priorityDecision handed trail = do
                           (_, (nested, _), _, _) <- Cost.tapForManaWith performManaAbility id Set.empty Set.empty p oid
                           post <- State.get
                           let completion = Completion.MkCompletion {Completion.announcement = Nothing, Completion.paid = Fragmented.paid Nothing post}
-                              completed = if null nested && not (Cost.touchedLibrary pre post) then Just completion else Nothing
-                          Monad.when (any refusing completed) (Cost.restoreKeepingLibraryActions pre >> Game.noteUndoing p Undoing.RepeatedLoop)
+                              completed = if Foldable.null nested && not (Cost.touchedLibrary pre post) then Just completion else Nothing
+                          Monad.when (Foldable.any refusing completed) (Cost.restoreKeepingLibraryActions pre >> Game.noteUndoing p Undoing.RepeatedLoop)
                           (,) (PriorityWindow.Open (Fragmented.complete completed trail')) <$> grantAfterAction gs p
                         Action.Type.Activate oid ability -> do
                           completed <- Game.byStackObject (Activate.activateAbilityWith refusing playSubgame p oid ability)
@@ -2255,8 +2257,8 @@ priorityDecision handed trail = do
 -- (Cast.learnPlayAsCopyCards, which only inserts).
 sharesSnapshot :: GameState.GameState -> GameState.GameState -> Bool
 sharesSnapshot taken offering =
-  null (Event.standIns taken)
-    && null (Event.standIns offering)
+  Foldable.null (Event.standIns taken)
+    && Foldable.null (Event.standIns offering)
     && Game.stillPlaying taken == Game.stillPlaying offering
     && Map.size (Bookkeeping.referenceCards (GameState.bookkeeping taken)) == Map.size (Bookkeeping.referenceCards (GameState.bookkeeping offering))
 
@@ -2269,10 +2271,10 @@ sharesSnapshot taken offering =
 offerConcessions :: PlayerId.PlayerId -> Game.Type.Game Bool
 offerConcessions p = do
   gs <- State.get
-  fmap or . Monad.forM (filter (/= p) (Game.stillPlayingInOrder gs)) $ \other -> do
+  fmap Foldable.or . Traversable.for (filter (/= p) (Game.stillPlayingInOrder gs)) $ \other -> do
     -- One conceding can take others out with it (CR 810.8b) or end the game.
     now <- State.get
-    if Maybe.isJust (GameState.result now) || List.notElem other (Game.stillPlaying now)
+    if Maybe.isJust (GameState.result now) || Foldable.notElem other (Game.stillPlaying now)
       then pure False
       else do
         concession <- Game.ask (Prompt.Concede other)
@@ -2336,14 +2338,14 @@ takeNextTurn :: Game.Type.Game ()
 takeNextTurn = do
   State.modify' (Expiry.sweep Expiry.TurnEnded)
   markers <- State.gets GameState.turnMarkers
-  if null markers then takeOrdinaryTurn else takeMarkedTurn
+  if Foldable.null markers then takeOrdinaryTurn else takeMarkedTurn
 
 -- takeNextTurn without turn markers.
 takeOrdinaryTurn :: Game.Type.Game ()
 takeOrdinaryTurn = do
   gs <- State.get
   case GameState.extraTurns gs of
-    [] -> walkToNextTurn (length (GameState.seating gs)) (turnAnchorOf gs) (turnAnchorOf gs)
+    [] -> walkToNextTurn (Foldable.length (GameState.seating gs)) (turnAnchorOf gs) (turnAnchorOf gs)
     entry : rest -> do
       let pid = ExtraTurn.taker entry
           -- The entry is spent whether it begins, is skipped, or is CR
@@ -2361,7 +2363,7 @@ takeOrdinaryTurn = do
       -- the taker's team's, so a departed taker's teammate still playing begins
       -- it, and CR 800.4k spends it only once the whole team has left.
       let playing = Game.stillPlayingInOrder popped
-          takerOf = if List.elem pid playing then Just pid else List.find (Turn.sharesTurn popped pid) playing
+          takerOf = if Foldable.elem pid playing then Just pid else Foldable.find (Turn.sharesTurn popped pid) playing
       case takerOf of
         Just taker -> do
           -- CR 614.10a: Magosi, the Waterveil's ruling makes a pending extra
@@ -2393,8 +2395,8 @@ takeMarkedTurn :: Game.Type.Game ()
 takeMarkedTurn = do
   gs <- State.get
   let playing = Game.stillPlaying gs
-      (gone, staying) = List.partition (\entry -> List.notElem (ExtraTurn.taker entry) playing) (GameState.extraTurns gs)
-      spent = List.foldl' (flip wouldHaveBegun) gs {GameState.extraTurns = staying} (fmap ExtraTurn.taker gone)
+      (gone, staying) = List.partition (\entry -> Foldable.notElem (ExtraTurn.taker entry) playing) (GameState.extraTurns gs)
+      spent = Foldable.foldl' (flip wouldHaveBegun) gs {GameState.extraTurns = staying} (fmap ExtraTurn.taker gone)
   State.put (closeTurn (maybe id GrandMelee.passTurn (Turn.workedMarker spent) spent))
   -- CR 807.4g: a removed marker's planes.
   Planechase.markerlessToBottom
@@ -2407,7 +2409,7 @@ takeMarkedTurn = do
 beginReady :: Game.Type.Game ()
 beginReady = do
   gs <- State.get
-  let running = any TurnMarker.underWay (GameState.turnMarkers gs)
+  let running = Foldable.any TurnMarker.underWay (GameState.turnMarkers gs)
   case GrandMelee.nextMarker gs of
     Just marker | not running || not (GrandMelee.blocked marker gs) -> beginMarked marker >> beginReady
     _ -> pure ()
@@ -2428,7 +2430,7 @@ beginMarked marker = do
       (entry, begun) = GrandMelee.begin marker gs
       -- docs/decisions/when-a-departed-grand-melee-players-turn-would-have-begun.md.
       departedSeats = GrandMelee.departedRightOf pid begun
-  State.put (List.foldl' (flip wouldHaveBegun) begun departedSeats)
+  State.put (Foldable.foldl' (flip wouldHaveBegun) begun departedSeats)
   begins <- Event.beginsPhase (SkipWindow.WholeTurn (maybe TurnKind.AnyTurn (const TurnKind.ExtraTurn) entry)) pid
   if not begins
     then State.modify' (GrandMelee.passTurn (TurnMarker.number marker))
@@ -2492,7 +2494,7 @@ runMarkedUnit = do
     State.modify' (workOn n)
     chosen <- chooseStack n (ListUtils.nubOrd order)
     State.modify' (workOn chosen)
-    runUnit (length running == 1)
+    runUnit (Foldable.length running == 1)
 
 -- CR 807.5b: the marker whose stack the worked turn's priority holder acts on,
 -- asked of them only when another running turn's window has them holding
@@ -2502,7 +2504,7 @@ chooseStack :: Natural.Type.Natural -> [Natural.Type.Natural] -> Game.Type.Game 
 chooseStack n order = do
   gs <- State.get
   case (TurnRegisters.turnResume (GameState.turn gs), TurnRegisters.priority (GameState.turn gs)) of
-    (TurnResume.InWindow, Just p) | List.elem p (Game.stillPlaying gs) -> do
+    (TurnResume.InWindow, Just p) | Foldable.elem p (Game.stillPlaying gs) -> do
       let holding m = case Map.lookup m (GameState.parkedTurns gs) of
             Just r -> TurnRegisters.turnResume r == TurnResume.InWindow && TurnRegisters.priority r == Just p
             Nothing -> False
@@ -2511,7 +2513,7 @@ chooseStack n order = do
         _ :| [] -> pure n
         _ -> do
           answered <- Game.choose (Prompt.ChooseTurnMarker (Decide.deciderFor p gs) p offered)
-          pure (if List.elem answered offered then answered else n)
+          pure (if Foldable.elem answered offered then answered else n)
     _ -> pure n
 
 -- The worked turn's next unit, or with `alone` the rest of its step. A
@@ -2601,11 +2603,11 @@ walkToNextTurn seatsLeft anchor seat = do
   Monad.when (seatsLeft > 0) $ do
     let next = nextInOrder (Turn.turnOrder gs) seat
         playing = Game.stillPlaying gs
-        teamPlays = any (Turn.sharesTurn gs next) playing
-    if (next /= anchor && Turn.sharesTurn gs anchor next) || (List.notElem next playing && teamPlays)
+        teamPlays = Foldable.any (Turn.sharesTurn gs next) playing
+    if (next /= anchor && Turn.sharesTurn gs anchor next) || (Foldable.notElem next playing && teamPlays)
       then walkToNextTurn (seatsLeft - 1) anchor next
       else
-        if List.elem next playing
+        if Foldable.elem next playing
           then do
             begins <- Event.beginsPhase (SkipWindow.WholeTurn TurnKind.AnyTurn) next
             if begins
@@ -2622,7 +2624,7 @@ walkToNextTurn seatsLeft anchor seat = do
                                 }
                           }
                   )
-              else walkToNextTurn (length (GameState.seating gs)) next next
+              else walkToNextTurn (Foldable.length (GameState.seating gs)) next next
           else do
             -- CR 702.26n beside CR 800.4m: a row keyed to a seat this
             -- walk passes is rescheduled and phases in at the untap step of
@@ -2642,8 +2644,8 @@ expireLastTurn pid gs = gs {GameState.history = (GameState.history gs) {History.
 dropAtTurnOfTeam :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 dropAtTurnOfTeam pid gs =
   let playing = Game.stillPlaying gs
-      sweepSeat g seat = if List.elem seat playing then Expiry.dropAtTurnOf seat g else wouldHaveBegun seat g
-   in List.foldl' sweepSeat gs (filter (Turn.sharesTurn gs pid) (GameState.seating gs))
+      sweepSeat g seat = if Foldable.elem seat playing then Expiry.dropAtTurnOf seat g else wouldHaveBegun seat g
+   in Foldable.foldl' sweepSeat gs (filter (Turn.sharesTurn gs pid) (GameState.seating gs))
 
 -- The turn actually begins for `pid`, split out so the CR 800.4k seat walk has
 -- exactly one place to land.
@@ -2746,7 +2748,7 @@ closeTurn gs =
                 -- (Game.ownLastTurn, CR 805.4). Forced here, so
                 -- no record holds the state it was read from.
                 History.pastTurns =
-                  seq (length outgoing) . (History.pastTurns (GameState.history gs) |>) $!
+                  seq (Foldable.length outgoing) . (History.pastTurns (GameState.history gs) |>) $!
                     PastTurn.MkPastTurn
                       { PastTurn.activePlayers = outgoing,
                         PastTurn.events = TurnRegisters.events (GameState.turn gs),
@@ -2768,8 +2770,8 @@ newTurn extra pid gs =
       -- CR 807.4b: the players taking a parked Grand Melee turn, whose
       -- control (CR 724.1b) runs on through this one's beginning.
       parked = Map.elems (GameState.parkedTurns gs)
-      elsewhere taker = any (\r -> Turn.sharesTurn gs (TurnRegisters.activePlayer r) taker) parked
-      begunSoFar = Monad.guard (not (null (GameState.turnMarkers gs))) *> [sum (Map.findWithDefault Map.empty TurnKind.AnyTurn (GameState.turnsBegun gs))]
+      elsewhere taker = Foldable.any (\r -> Turn.sharesTurn gs (TurnRegisters.activePlayer r) taker) parked
+      begunSoFar = Monad.guard (not (Foldable.null (GameState.turnMarkers gs))) *> [Foldable.sum (Map.findWithDefault Map.empty TurnKind.AnyTurn (GameState.turnsBegun gs))]
    in -- CR 603.7a: the one moment a delayed ability armed for "your next turn"
       -- can learn which turn that is, and an entry whose turn has passed be
       -- retired. Applied to the UPDATED state, both answers being read off this
@@ -2781,7 +2783,7 @@ newTurn extra pid gs =
                 { TurnRegisters.activePlayer = pid,
                   -- CR 807.4b: in Grand Melee, numbered past every running turn and
                   -- past the count of turns begun, so no two turns share a number.
-                  TurnRegisters.turnNumber = 1 + List.foldl' max (TurnRegisters.turnNumber (GameState.turn gs)) (begunSoFar <> fmap TurnRegisters.turnNumber parked),
+                  TurnRegisters.turnNumber = 1 + Foldable.foldl' max (TurnRegisters.turnNumber (GameState.turn gs)) (begunSoFar <> fmap TurnRegisters.turnNumber parked),
                   -- CR 500.7: which extra turn this is, for a duration naming it
                   -- (Expiry.DuringExtraTurn); Nothing on an ordinary turn.
                   TurnRegisters.extraTurnUnderWay = extra,
@@ -2818,14 +2820,14 @@ promoteControl :: ControlDuration.ControlDuration -> [PlayerId.PlayerId] -> Game
 promoteControl duration takers gs =
   let due = (== duration) . PlayerControl.duration
       playing row = case PlayerControl.decider row of
-        Decider.MkDecider d -> List.elem d (Game.stillPlaying gs)
+        Decider.MkDecider d -> Foldable.elem d (Game.stillPlaying gs)
       promoted g taker =
-        List.foldl'
+        Foldable.foldl'
           (flip (Common.pushControl taker))
           g
           (filter (\row -> due row && playing row) (foldMap NonEmpty.toList (Map.lookup taker (GameState.pendingControl gs))))
-      waiting = Map.mapMaybeWithKey (\p rows -> if elem p takers then NonEmpty.nonEmpty (NonEmpty.filter (not . due) rows) else Just rows) (GameState.pendingControl gs)
-   in (List.foldl' promoted gs takers) {GameState.pendingControl = waiting}
+      waiting = Map.mapMaybeWithKey (\p rows -> if Foldable.elem p takers then NonEmpty.nonEmpty (NonEmpty.filter (not . due) rows) else Just rows) (GameState.pendingControl gs)
+   in (Foldable.foldl' promoted gs takers) {GameState.pendingControl = waiting}
 
 -- Consume the schedule: the next step becomes current. An empty schedule means
 -- the turn is over, so hand off. The turn is data, and this is the only thing
@@ -2862,7 +2864,7 @@ advance = do
 runStep :: Game.Type.Game ()
 runStep = do
   markers <- State.gets GameState.turnMarkers
-  if null markers
+  if Foldable.null markers
     then enterStep >>= Foldable.traverse_ runStepThatBegan
     else runMarkedUnit
 
@@ -3171,13 +3173,13 @@ startStep phase = do
   -- so a permanent that arrived there has no Gained entry yet.
   Monad.when (phase == Phase.Beginning BeginningStep.Upkeep) $ do
     _ <- Event.sampleControl
-    State.gets Turn.activePlayers >>= Monad.mapM_ advanceControlClock
+    State.gets Turn.activePlayers >>= Foldable.traverse_ advanceControlClock
   -- CR 611.2a: "until the beginning of your next upkeep" and "until
   -- your next end step" end here, before this step's first priority boundary
   -- puts its triggers on the stack (CR 117.3a), for every active player (CR
   -- 805.4). After the upkeep's control sample above. A skipped step (CR
   -- 500.11) never begins, so the duration runs on to the next one that does.
-  State.gets Turn.activePlayers >>= Monad.mapM_ (State.modify' . Expiry.sweep . Expiry.StepOf . StepBegan.MkStepBegan phase)
+  State.gets Turn.activePlayers >>= Foldable.traverse_ (State.modify' . Expiry.sweep . Expiry.StepOf . StepBegan.MkStepBegan phase)
   runTurnBasedActions phase
   afterTurnBasedActions phase
 
@@ -3382,9 +3384,9 @@ playSubgame = do
   -- CR 730.5: each player who was IN the subgame takes the traditional cards they
   -- own back to their main-game library and shuffles.
   seated <- State.gets Game.stillPlayingInOrder
-  Monad.forM_ seated Event.shuffleLibrary
+  Foldable.for_ seated Event.shuffleLibrary
   -- CR 730.5a: and their supplementary decks.
-  Monad.forM_ seated (\pid -> Monad.forM_ [minBound .. maxBound] (\x -> Game.shuffleSideDeck x pid))
+  Foldable.for_ seated (\pid -> Foldable.for_ [minBound .. maxBound] (\x -> Game.shuffleSideDeck x pid))
   pure result
 
 -- CR 405.6c / 605.4a: the mana-ability performer every payment the live loop

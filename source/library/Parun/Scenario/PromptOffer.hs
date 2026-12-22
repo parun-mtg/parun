@@ -174,7 +174,7 @@ offerOf namer gs prompt = case prompt of
           -- The slots whose "may" is asked as the object resolves.
           <> do
             let optional = optionalSlots gs source (Map.keys slots)
-            Monad.guard (not (null optional))
+            Monad.guard (not (Foldable.null optional))
             [("optional", Reply.encode (Reply.list (Reply.viaCodec Codec.SlotName.codec)) namer optional)]
       )
   Prompt.ChooseManaSource _ payer cost sources _ ->
@@ -182,7 +182,7 @@ offerOf namer gs prompt = case prompt of
       ( [("payer", Reply.encode Reply.player namer payer), ("cost", Reply.encode (Reply.viaCodec Codec.ManaCost.codec) namer cost), ("sources", manaSources namer gs sources)]
           <> do
             let keywords = substitutingKeywords gs payer cost
-            Monad.guard (not (null keywords))
+            Monad.guard (not (Foldable.null keywords))
             [("substitutes", Reply.encode (Reply.list (Reply.viaCodec Codec.Keyword.codec)) namer keywords)]
       )
   Prompt.ChooseExtraManaSource _ _ sources -> fields [("sources", manaSources namer gs sources)]
@@ -201,10 +201,10 @@ offerOf namer gs prompt = case prompt of
           ("earlier", payerAnswers namer earlier)
         ]
           <> ( do
-                 Monad.guard (any (Maybe.isJust . CandidateCost.arms) candidates)
+                 Monad.guard (Foldable.any (Maybe.isJust . CandidateCost.arms) candidates)
                  [("arming", Reply.encode (Reply.list (Reply.maybeOf (Reply.viaCodec Codec.AbilityName.codec))) namer (fmap CandidateCost.arms candidates))]
              )
-          <> (Monad.guard (any (Maybe.isJust . CandidateCost.spends) candidates) *> [("spending", Reply.encode (Reply.list (Reply.maybeOf Reply.object)) namer (fmap (fmap fst . CandidateCost.spends) candidates))])
+          <> (Monad.guard (Foldable.any (Maybe.isJust . CandidateCost.spends) candidates) *> [("spending", Reply.encode (Reply.list (Reply.maybeOf Reply.object)) namer (fmap (fmap fst . CandidateCost.spends) candidates))])
       )
   Prompt.PayLifeForMana _ _ life mana -> fields [("life", natural life), ("mana", Reply.encode (Reply.viaCodec Codec.ManaType.codec) namer mana)]
   Prompt.ChooseManaYield _ _ source options -> fields [("source", object namer source), ("yields", Reply.encode (Reply.list (Reply.list (Reply.viaCodec Codec.ManaType.codec))) namer (fmap (fmap ManaUnit.manaType . Mana.yieldUnits) (Foldable.toList options)))]
@@ -317,7 +317,7 @@ offerOf namer gs prompt = case prompt of
   -- @"counters"@ the tallies, which each kind's amounts in all stay within.
   Prompt.ChooseDistributedMovedCounters _ _ off spread kinds destinations ->
     let told = [("off", object namer off), ("counters", Reply.encode (Reply.mapOf Reply.counterKind Reply.natural) namer kinds)]
-        whole = sum kinds
+        whole = Foldable.sum kinds
         caps = Map.fromList (fmap (\destination -> (destination, kinds)) (NonEmpty.toList destinations))
      in case spread of
           MoveSpread.AnyNumber -> amounts namer prompt Nothing told (Nothing, Nothing) caps
@@ -523,11 +523,11 @@ offerOf namer gs prompt = case prompt of
       prompt
       source
       ( do
-          Monad.guard (any (\(_, thrower, events, _) -> not (null events) || thrower /= roller) results)
+          Monad.guard (Foldable.any (\(_, thrower, events, _) -> not (Foldable.null events) || thrower /= roller) results)
           List.singleton
             ( "carries",
               R.Array
-                (fmap (\(_, thrower, events, rerolls) -> fields ([("thrower", Reply.encode Reply.player namer thrower), ("events", R.Array (fmap (delayedEvent namer (Driver.deciderOf prompt)) events))] <> (Monad.guard (not (null rerolls)) *> [("rerolls", R.Array (fmap natural rerolls))]))) (NonEmpty.toList results))
+                (fmap (\(_, thrower, events, rerolls) -> fields ([("thrower", Reply.encode Reply.player namer thrower), ("events", R.Array (fmap (delayedEvent namer (Driver.deciderOf prompt)) events))] <> (Monad.guard (not (Foldable.null rerolls)) *> [("rerolls", R.Array (fmap natural rerolls))]))) (NonEmpty.toList results))
             )
       )
       (fmap (\(n, _, _, _) -> natural n) (NonEmpty.toList results))
@@ -623,7 +623,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseProliferate _ _ permanents players -> subset namer Nothing [] (Just 0, Nothing) (fmap (object namer) permanents <> fmap (Reply.encode Reply.recipient namer . Recipient.ToPlayer) players)
   -- CR 400.11c: each card once per copy, named.
   Prompt.ChooseFromOutsideTheGame _ _ candidates least most ->
-    let copies = concatMap (\(card, n) -> List.genericReplicate n card) (NonEmpty.toList candidates)
+    let copies = Foldable.concatMap (\(card, n) -> List.genericReplicate n card) (NonEmpty.toList candidates)
      in subset namer Nothing [("names", R.Array (fmap (R.Text . outsideName gs) copies))] (Just least, Just most) (fmap (Reply.encode (Reply.viaCodec Codec.OutsideCard.codec) namer) copies)
   -- CR 702.22c: the attackers, each in at most one band.
   Prompt.DeclareBands _ _ attackers -> listing namer "among" Nothing [] (fmap (object namer) attackers)
@@ -800,7 +800,7 @@ modeName gs source idx =
       face = Projection.View.spellFaceOf source gs
       printed = face >>= Modal.modeAtIndex idx . Face.spell
       texts = foldMap (Oracle.Effect.mode (Oracle.contextOf self [])) (Foldable.asum [Resolve.resolvingMode source idx gs, printed]) <> Foldable.toList (printedBullet gs idx =<< Projection.View.stackModal gs source)
-   in maybe R.Null R.Text (List.find (not . Text.null) texts)
+   in maybe R.Null R.Text (Foldable.find (not . Text.null) texts)
 
 -- | CR 603.5 / 608.2d: the offered target slots whose every reading clause is
 -- optional, so whether to act on the target is decided as the object
@@ -817,9 +817,9 @@ optionalSlots gs source =
                   mode <- foldMap (Foldable.toList . Modal.Type.modes) modal
                   Monad.guard (Map.member printed (Mode.targetSlots mode))
                   clause <- Foldable.toList (Mode.clauses mode) <> foldMap (Foldable.toList . Modal.Type.shared) modal
-                  Monad.guard (any (Map.member printed . Resolve.Slots.slotsOf) (Clause.effects clause))
+                  Monad.guard (Foldable.any (Map.member printed . Resolve.Slots.slotsOf) (Clause.effects clause))
                   pure clause
-           in not (null readers) && all (isOptional . Clause.optionality) readers
+           in not (Foldable.null readers) && Foldable.all (isOptional . Clause.optionality) readers
         _ -> False
       isOptional optionality = case optionality of
         Optionality.Optional {} -> True
@@ -841,7 +841,7 @@ bulletOf :: [Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card
 bulletOf modals written idx modal =
   let bullets = Maybe.mapMaybe (Text.stripPrefix (Text.pack "\8226 ")) written
    in do
-        Monad.guard (filter ((> 1) . Seq.length . Modal.Type.modes) modals == [modal] && length bullets == Seq.length (Modal.Type.modes modal))
+        Monad.guard (filter ((> 1) . Seq.length . Modal.Type.modes) modals == [modal] && Foldable.length bullets == Seq.length (Modal.Type.modes modal))
         Maybe.listToMaybe (drop (Natural.toIntSaturating (ModeIndex.unwrap idx)) bullets)
 
 -- | CR 608.2d: a branch as the Oracle text of its clause, its riders aside,
@@ -871,7 +871,7 @@ delayedEvent namer seat event
 handActions :: Reply.Namer -> [(ObjectId.ObjectId, HandActionIndex.HandActionIndex)] -> R.Reply
 handActions namer actions =
   R.Array
-    (fmap (\(oid, i) -> fields (("source", object namer oid) : (Monad.guard (length (filter ((== oid) . fst) actions) > 1) *> [("ability", natural (HandActionIndex.unwrap i))]))) actions)
+    (fmap (\(oid, i) -> fields (("source", object namer oid) : (Monad.guard (Foldable.length (filter ((== oid) . fst) actions) > 1) *> [("ability", natural (HandActionIndex.unwrap i))]))) actions)
 
 -- | Each of a "may" prompt's options, then declining, spelled null.
 orNone :: NonEmpty.NonEmpty a -> [Maybe a]
@@ -906,12 +906,12 @@ substitutingKeywords gs payer cost =
         top : _
           | Game.isSpell top gs,
             Projection.View.controllerOf top gs == Just payer,
-            not (any (castAs top . LoggedEvent.event) (TurnRegisters.events (GameState.turn gs))) ->
+            not (Foldable.any (castAs top . LoggedEvent.event) (TurnRegisters.events (GameState.turn gs))) ->
               ListUtils.nubOrd
                 ( do
                     k <- Map.keys (Cost.spellKeywords payer top gs)
                     symbol <- ManaCost.unwrap cost
-                    Monad.guard (not (null (Keyword.manaSubstitutesFor symbol (Set.singleton k))))
+                    Monad.guard (not (Foldable.null (Keyword.manaSubstitutesFor symbol (Set.singleton k))))
                     pure k
                 )
         _ -> []
@@ -936,9 +936,9 @@ departed namer gs oids =
             oid <- oids
             Monad.guard (Map.notMember oid (GameState.objects gs))
             Just known <- [Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs))]
-            Monad.guard (notElem (LastKnown.zone known) [Zone.Hand, Zone.Library])
+            Monad.guard (Foldable.notElem (LastKnown.zone known) [Zone.Hand, Zone.Library])
             pure (Codec.Reference.toText (Reply.nameObject namer oid), R.Text (snapshotName (LastKnown.characteristics known)))
-    Monad.guard (not (null names))
+    Monad.guard (not (Foldable.null names))
     [("departed", R.Object names)]
 
 fields :: [(String, R.Reply)] -> R.Reply

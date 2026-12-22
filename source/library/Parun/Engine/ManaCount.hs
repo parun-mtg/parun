@@ -12,6 +12,7 @@
 -- Parun.Engine.Quantity calls this directly.
 module Parun.Engine.ManaCount where
 
+import qualified Data.Foldable as Foldable
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -34,7 +35,7 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 -- CR 106.4's pool is a multiset of UNITS (Parun.Types.Mana), so counting the
 -- survivors is counting mana: one unit is one mana, whatever its type.
 evaluate :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ManaCount.ManaCount -> Maybe Integer
-evaluate viewOf context gs count = fmap (toInteger . length) (units viewOf context gs count)
+evaluate viewOf context gs count = fmap (toInteger . Foldable.length) (units viewOf context gs count)
 
 -- | The surviving units themselves, in pool order: what evaluate counts, and
 -- what Parun.Types.ManaProduction.Pooled copies the types of (CR 701.10f).
@@ -44,4 +45,4 @@ units viewOf context gs count = do
   -- Scope.InZone uses answers WHOSE pool -- one resolution of the reference for
   -- both, which is what keeps the two from disagreeing.
   pids <- Count.playersFor viewOf context gs (ManaCount.player count)
-  pure (concatMap (filter (ManaFilter.matches (ManaCount.filter count)) . Mana.unwrap . (\x -> Game.poolOf x gs)) pids)
+  pure (Foldable.concatMap (filter (ManaFilter.matches (ManaCount.filter count)) . Mana.unwrap . (\x -> Game.poolOf x gs)) pids)

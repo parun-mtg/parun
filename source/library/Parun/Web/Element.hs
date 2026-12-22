@@ -5,6 +5,7 @@
 -- names are literals of the view's own, so they are given as strings.
 module Parun.Web.Element where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Parun.Web.Attribute as Attribute
 import qualified Parun.Web.Html as Html
@@ -18,7 +19,7 @@ keyed :: String -> [String] -> [Attribute.Attribute msg] -> [(Text.Text, Html.Ht
 keyed tag classes attrs = Html.keyed (Text.pack tag) (classed classes <> attrs)
 
 classed :: [String] -> [Attribute.Attribute msg]
-classed classes = case filter (not . null) classes of
+classed classes = case filter (not . Foldable.null) classes of
   [] -> []
   names -> [attr "class" . Text.pack $ unwords names]
 

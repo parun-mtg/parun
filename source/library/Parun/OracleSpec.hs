@@ -5,6 +5,7 @@
 module Parun.OracleSpec where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -180,6 +181,7 @@ import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounters as PutCounters
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Regenerability as Regenerability
@@ -358,18 +360,18 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- keeps "you" before "and" (Bad Deal), or follows ", then" (Burning Prophet).
   Spec.it s "render leaves out a lone you and keeps one before and" $ do
     let divination = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 2]] []
-    Spec.assertEq s [[Text.pack "Draw two cards."]] (Oracle.abilities divination)
+    Spec.assertEq s [[Text.pack "Draw two cards.", Text.pack "You draw two cards."]] (Oracle.abilities divination)
     let craving = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 3, loseLife (PlayerRef.Relative PlayerRelation.You) 3]] []
     Spec.assertEq s (Just (Text.pack "You draw three cards and you lose 3 life.")) (Oracle.render craving)
-    Spec.assertEq s [[Text.pack "You draw three cards and you lose 3 life.", Text.pack "You draw three cards and lose 3 life.", Text.pack "Draw three cards, then lose 3 life.", Text.pack "Draw three cards, then you lose 3 life.", Text.pack "Draw three cards. You lose 3 life.", Text.pack "Draw three cards.\nYou lose 3 life.", Text.pack "Draw three cards. Then you lose 3 life.", Text.pack "Draw three cards and you lose 3 life."]] (Oracle.abilities craving)
+    Spec.assertEq s [[Text.pack "You draw three cards and you lose 3 life.", Text.pack "You draw three cards and lose 3 life.", Text.pack "Draw three cards, then lose 3 life.", Text.pack "Draw three cards, then you lose 3 life.", Text.pack "Draw three cards. You lose 3 life.", Text.pack "Draw three cards.\nYou lose 3 life.", Text.pack "Draw three cards. Then you lose 3 life.", Text.pack "Draw three cards and you lose 3 life.", Text.pack "You draw three cards, then lose 3 life.", Text.pack "Draw three cards.\nThen you lose 3 life.", Text.pack "You draw three cards. You lose 3 life.", Text.pack "You draw three cards.\nYou lose 3 life.", Text.pack "You draw three cards, then you lose 3 life.", Text.pack "You draw three cards. Then you lose 3 life.", Text.pack "You draw three cards.\nThen you lose 3 life."]] (Oracle.abilities craving)
     let insurance = spell [clause [loseLife (PlayerRef.InSlot target) 2, draw (PlayerRef.Relative PlayerRelation.You) 1]] [(target, TargetSlot.required Pool.Players Nothing)]
-    Spec.assertEq s [[Text.pack "Target player loses 2 life. Draw a card.", Text.pack "Target player loses 2 life.\nDraw a card.", Text.pack "Target player loses 2 life. Then draw a card.", Text.pack "Target player loses 2 life. You draw a card.", Text.pack "Target player loses 2 life.\nYou draw a card.", Text.pack "Target player loses 2 life. Then you draw a card.", Text.pack "Target player loses 2 life and you draw a card.", Text.pack "Target player loses 2 life, then draw a card."]] (Oracle.abilities insurance)
+    Spec.assertEq s [[Text.pack "Target player loses 2 life. Draw a card.", Text.pack "Target player loses 2 life.\nDraw a card.", Text.pack "Target player loses 2 life. Then draw a card.", Text.pack "Target player loses 2 life. You draw a card.", Text.pack "Target player loses 2 life.\nYou draw a card.", Text.pack "Target player loses 2 life. Then you draw a card.", Text.pack "Target player loses 2 life and you draw a card.", Text.pack "Target player loses 2 life, then draw a card.", Text.pack "Target player loses 2 life, then you draw a card.", Text.pack "Target player loses 2 life and draw a card.", Text.pack "Target player loses 2 life.\nThen draw a card.", Text.pack "Target player loses 2 life.\nThen you draw a card."]] (Oracle.abilities insurance)
     -- One instruction for "you" and another player reads "each" (Commander
     -- William Riker); another instruction does not.
     let riker = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 2, draw (PlayerRef.InSlot target) 2]] [(target, TargetSlot.required Pool.Players Nothing)]
-    Spec.assertBool s (any (elem (Text.pack "You and target player each draw two cards.")) (Oracle.abilities riker)) "you and another player each draw"
+    Spec.assertBool s (Foldable.any (Foldable.elem (Text.pack "You and target player each draw two cards.")) (Oracle.abilities riker)) "you and another player each draw"
     let uneven = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 2, draw (PlayerRef.InSlot target) 1]] [(target, TargetSlot.required Pool.Players Nothing)]
-    Spec.assertBool s (not (any (any (Text.isInfixOf (Text.pack " each "))) (Oracle.abilities uneven))) "different instructions read each"
+    Spec.assertBool s (not (Foldable.any (Foldable.any (Text.isInfixOf (Text.pack " each "))) (Oracle.abilities uneven))) "different instructions read each"
 
   -- CR 113.2c: text pairs with a card's abilities as a multiset, each ability in
   -- one of its own wordings. This tool pairs a spell's instructions as one unit,
@@ -380,7 +382,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         insurance = payload [clause [loseLife (PlayerRef.InSlot target) 2, draw (PlayerRef.Relative PlayerRelation.You) 1]] [(target, TargetSlot.required Pool.Players Nothing)]
         both = withFace (\f -> f {Face.keywords = Map.fromList [(Keyword.Flying, 1), (Keyword.Vigilance, 1)], Face.activatedAbilities = [tomb], Face.spell = insurance})
         rest = "Target player loses 2 life.\nDraw a card.\n{T}: Add {G}. Then Spark deals 2 damage to you.\n"
-    Spec.assertEq s [1, 1, 8, 2] (fmap length (Oracle.abilities both))
+    Spec.assertEq s [1, 1, 12, 8] (fmap Foldable.length (Oracle.abilities both))
     Spec.assertEq s (Just (Text.pack "Flying\nVigilance\nTarget player loses 2 life. Draw a card.\n{T}: Add {G}. Spark deals 2 damage to you.")) (Oracle.render both)
     Spec.assertBool s (Oracle.says both spark (Text.pack (rest <> "Flying, vigilance"))) "every ability unsaid"
     Spec.assertBool s (not (Oracle.says both spark (Text.pack (rest <> "Flying")))) "an ability left out said"
@@ -391,7 +393,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
 
   Spec.it s "described says which part of a face each ability is read from" $ do
     let ring = activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.TapThis]) (addMana 1)
-        kinds change = foldMap (fmap (\a -> (Oracle.kind a, null (Oracle.wordings a))) . Oracle.described) (Card.faces (withFace change))
+        kinds change = foldMap (fmap (\a -> (Oracle.kind a, Foldable.null (Oracle.wordings a))) . Oracle.described) (Card.faces (withFace change))
     Spec.assertEq s [(Oracle.Keyword, False), (Oracle.Keyword, False), (Oracle.Activated, False)] (kinds (\f -> f {Face.keywords = Map.fromList [(Keyword.Flying, 1), (Keyword.Vigilance, 1)], Face.activatedAbilities = [ring]}))
     Spec.assertEq s [(Oracle.Unread, True)] (kinds (\f -> f {Face.anteOnly = True}))
   Spec.it s "constructors skips string literals" $ do
@@ -410,10 +412,10 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- paragraph (Bargain), as printings differ, "and" first.
   Spec.it s "render strings a clause's instructions together" $ do
     let sign = spell [clause [draw (PlayerRef.InSlot target) 2, loseLife (PlayerRef.InSlot target) 2]] [(target, TargetSlot.required Pool.Players Nothing)]
-    Spec.assertEq s [[Text.pack "Target player draws two cards and loses 2 life.", Text.pack "Target player draws two cards, then loses 2 life."]] (Oracle.abilities sign)
+    Spec.assertEq s [[Text.pack "Target player draws two cards and loses 2 life.", Text.pack "Target player draws two cards, then loses 2 life.", Text.pack "Target player draws two cards. That player loses 2 life.", Text.pack "Target player draws two cards.\nThat player loses 2 life.", Text.pack "Target player draws two cards, then that player loses 2 life.", Text.pack "Target player draws two cards and that player loses 2 life.", Text.pack "Target player draws two cards. Then that player loses 2 life.", Text.pack "Target player draws two cards.\nThen that player loses 2 life."]] (Oracle.abilities sign)
     let feast = spell [clause [damage [(target, 4)], gainLife 4]] [(target, TargetSlot.required Pool.AnyTarget Nothing)]
     Spec.assertEq s (Just (Text.pack "Spark deals 4 damage to any target and you gain 4 life.")) (Oracle.render feast)
-    Spec.assertEq s [[Text.pack "Spark deals 4 damage to any target and you gain 4 life.", Text.pack "Spark deals 4 damage to any target. You gain 4 life.", Text.pack "Spark deals 4 damage to any target.\nYou gain 4 life.", Text.pack "Spark deals 4 damage to any target. Then you gain 4 life."]] (Oracle.abilities feast)
+    Spec.assertEq s [[Text.pack "Spark deals 4 damage to any target and you gain 4 life.", Text.pack "Spark deals 4 damage to any target. You gain 4 life.", Text.pack "Spark deals 4 damage to any target.\nYou gain 4 life.", Text.pack "Spark deals 4 damage to any target. Then you gain 4 life.", Text.pack "Spark deals 4 damage to any target, then you gain 4 life.", Text.pack "Spark deals 4 damage to any target.\nThen you gain 4 life."]] (Oracle.abilities feast)
 
   -- CR 601.2c: each target slot is announced once, so text naming a slot
   -- twice, or never, is not the mode's; a later instruction names it again
@@ -464,11 +466,11 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         sol = ring {ActivatedAbility.modal = payload [clause [addMana 1, addMana 1]] []}
     Spec.assertEq s (Just (Text.pack "{T}: Add {G}{G}.")) (Oracle.render (withFace (\f -> f {Face.activatedAbilities = [sol]})))
     let brothers = spell [clause [damage [(target, 1), (you, 1)]]] [(target, TargetSlot.required Pool.AnyTarget Nothing)]
-    Spec.assertEq s [[Text.pack "Spark deals 1 damage to any target and 1 damage to you."]] (Oracle.abilities brothers)
+    Spec.assertEq s [[Text.pack "Spark deals 1 damage to any target and 1 damage to you.", Text.pack "Spark deals 1 damage to any target and you."]] (Oracle.abilities brothers)
     let tomb = ring {ActivatedAbility.modal = payload [clause [addMana 1, damage [(you, 2)]]] []}
-    Spec.assertEq s [[Text.pack "{T}: Add {G}. Spark deals 2 damage to you.", Text.pack "{T}: Add {G}. Then Spark deals 2 damage to you."]] (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [tomb]})))
+    Spec.assertEq s [[Text.pack "{T}: Add {G}. Spark deals 2 damage to you.", Text.pack "{T}: Add {G}. Then Spark deals 2 damage to you.", Text.pack "{T}: Add {G}. It deals 2 damage to you.", Text.pack "{T}: Add {G}, then Spark deals 2 damage to you.", Text.pack "{T}: Add {G}, then it deals 2 damage to you.", Text.pack "{T}: Add {G} and Spark deals 2 damage to you.", Text.pack "{T}: Add {G} and it deals 2 damage to you.", Text.pack "{T}: Add {G}. Then it deals 2 damage to you."]] (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [tomb]})))
     let earthquake = spell [clause [Effect.DealDamage (DealDamage.MkDealDamage (Seq.fromList [DamagePart.MkDamagePart (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) (Quantity.Literal 2), DamagePart.MkDamagePart (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) (Quantity.Literal 2)]) Nothing Nothing Nothing Nothing Nothing Nothing False)]] []
-    Spec.assertEq s [[Text.pack "Spark deals 2 damage to each creature and each player."]] (Oracle.abilities earthquake)
+    Spec.assertEq s [[Text.pack "Spark deals 2 damage to each creature and each player.", Text.pack "Spark deals 2 damage to each creature and 2 damage to each player."]] (Oracle.abilities earthquake)
     let jagged = spell [clause [damage [(target, 3)]]] [(target, (TargetSlot.required Pool.Creatures Nothing) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 2 (Just 2))})]
     Spec.assertEq s (Just (Text.pack "Spark deals 3 damage to each of two target creatures.")) (Oracle.render jagged)
 
@@ -485,10 +487,10 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- (Chromatic Star).
   Spec.it s "render prints a trigger on entering or dying" $ do
     let imp = triggered (TriggerCondition.Enters EntersTrigger.defaultValue) [clause [damage [(target, 2)]]] [(target, TargetSlot.required Pool.Creatures Nothing)]
-    Spec.assertEq s [[Text.pack "When Spark enters, it deals 2 damage to target creature.", Text.pack "When Spark enters, Spark deals 2 damage to target creature."]] (Oracle.abilities (withFace (\f -> f {Face.triggeredAbilities = [imp]})))
+    Spec.assertEq s [[Text.pack "When Spark enters, it deals 2 damage to target creature.", Text.pack "When Spark enters, Spark deals 2 damage to target creature.", Text.pack "Whenever Spark enters, Spark deals 2 damage to target creature.", Text.pack "Whenever Spark enters, it deals 2 damage to target creature."]] (Oracle.abilities (withFace (\f -> f {Face.triggeredAbilities = [imp]})))
     let star = triggered (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) [clause [draw (PlayerRef.Relative PlayerRelation.You) 1]] []
-    Spec.assertEq s [[Text.pack "When Spark dies, draw a card.", Text.pack "When Spark dies, you draw a card.", Text.pack "When Spark die, draw a card.", Text.pack "When Spark die, you draw a card."]] (Oracle.abilities (withFace (\f -> (typed [CardType.Creature] [] f) {Face.triggeredAbilities = [star]})))
-    Spec.assertEq s [[Text.pack "When Spark is put into a graveyard from the battlefield, draw a card.", Text.pack "When Spark is put into a graveyard from the battlefield, you draw a card."]] (Oracle.abilities (withFace (\f -> (typed [CardType.Artifact] [] f) {Face.triggeredAbilities = [star]})))
+    Spec.assertEq s [[Text.pack "When Spark dies, draw a card.", Text.pack "When Spark dies, you draw a card.", Text.pack "When Spark die, draw a card.", Text.pack "When Spark die, you draw a card.", Text.pack "Whenever Spark dies, draw a card.", Text.pack "Whenever Spark dies, you draw a card."]] (Oracle.abilities (withFace (\f -> (typed [CardType.Creature] [] f) {Face.triggeredAbilities = [star]})))
+    Spec.assertEq s [[Text.pack "When Spark is put into a graveyard from the battlefield, draw a card.", Text.pack "When Spark is put into a graveyard from the battlefield, you draw a card.", Text.pack "Whenever Spark is put into a graveyard from the battlefield, draw a card.", Text.pack "Whenever Spark is put into a graveyard from the battlefield, you draw a card."]] (Oracle.abilities (withFace (\f -> (typed [CardType.Artifact] [] f) {Face.triggeredAbilities = [star]})))
 
   -- CR 603.2b: "At the beginning of [step]", in whose turns the scope says;
   -- the active player the event binds is "that player". Every turn's upkeep
@@ -517,7 +519,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let raiders = on (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) 0 TriggerFrequency.EveryTime Batching.EachOccurrence)) [discard (PlayerRef.InSlot thatPlayer) 1]
     Spec.assertEq s (Just (Text.pack "Whenever Spark deals combat damage to an opponent, that player discards a card.")) (Oracle.render raiders)
     -- Free: the player the event names is "they" too (Mai, Scornful Striker).
-    Spec.assertBool s (elem (Text.pack "Whenever Spark deals combat damage to an opponent, they discard a card.") (concat (Oracle.abilities raiders))) "no \"they\" for the player an event names"
+    Spec.assertBool s (Foldable.elem (Text.pack "Whenever Spark deals combat damage to an opponent, they discard a card.") (Foldable.concat (Oracle.abilities raiders))) "no \"they\" for the player an event names"
     Spec.assertBool s (Oracle.says raiders spark (Text.pack "Whenever this creature deals combat damage to an opponent, that opponent discards a card.")) "that opponent unsaid"
     -- Spinneret and Spiderling's floor.
     Spec.assertEq s (Just (Text.pack "Whenever Spark deals 4 or more damage, you gain 1 life.")) (Oracle.render (on (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing Set.empty 4 TriggerFrequency.EveryTime Batching.EachOccurrence)) [gainLife 1]))
@@ -562,7 +564,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s [[Text.pack "Whenever a creature enters, Spark deals 2 damage to it.", Text.pack "When a creature enters, Spark deals 2 damage to it.", Text.pack "Whenever a creature enters, Spark deals 2 damage to that creature.", Text.pack "When a creature enters, Spark deals 2 damage to that creature."]] (Oracle.abilities (on [CardType.Enchantment] (TriggerCondition.Enters (EntersTrigger.matching (Filter.HasCardType CardType.Creature))) [damageBy [(ObjectRef.InSlot became, Quantity.Literal 2)]]))
     Spec.assertEq s (Just (Text.pack "Landfall \8212 Whenever a land you control enters, you gain 1 life.")) (Oracle.render (on [CardType.Creature] (TriggerCondition.Enters (EntersTrigger.matching (Filter.And [Filter.HasCardType CardType.Land, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]))) [gainLife 1]))
     Spec.assertEq s [[Text.pack "Whenever another creature you control enters, you gain 1 life.", Text.pack "Alliance \8212 Whenever another creature you control enters, you gain 1 life.", Text.pack "When another creature you control enters, you gain 1 life."]] (Oracle.abilities (on [CardType.Creature] (TriggerCondition.Enters (EntersTrigger.matching (Filter.And [Filter.Not Filter.IsSource, Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]))) [gainLife 1]))
-    Spec.assertBool s (elem (Text.pack "Constellation \8212 Whenever an enchantment you control enters, you gain 1 life.") (concat (Oracle.abilities (on [CardType.Creature] (TriggerCondition.Enters (EntersTrigger.matching (Filter.And [Filter.HasCardType CardType.Enchantment, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]))) [gainLife 1])))) "constellation is an ability word of Oracle text"
+    Spec.assertBool s (Foldable.elem (Text.pack "Constellation \8212 Whenever an enchantment you control enters, you gain 1 life.") (Foldable.concat (Oracle.abilities (on [CardType.Creature] (TriggerCondition.Enters (EntersTrigger.matching (Filter.And [Filter.HasCardType CardType.Enchantment, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]))) [gainLife 1])))) "constellation is an ability word of Oracle text"
     Spec.assertEq s [[Text.pack "Whenever a creature you control dies, you gain 1 life.", Text.pack "When a creature you control dies, you gain 1 life.", Text.pack "Whenever a creature you control is put into a graveyard from the battlefield, you gain 1 life.", Text.pack "When a creature you control is put into a graveyard from the battlefield, you gain 1 life.", Text.pack "Whenever Spark or another creature you control dies, you gain 1 life.", Text.pack "When Spark or another creature you control dies, you gain 1 life.", Text.pack "Whenever Spark or another creature you control is put into a graveyard from the battlefield, you gain 1 life.", Text.pack "When Spark or another creature you control is put into a graveyard from the battlefield, you gain 1 life."]] (Oracle.abilities (on [CardType.Creature] (TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching mine))) [gainLife 1]))
     Spec.assertEq s [[Text.pack "Whenever a creature you control dies, you gain 1 life.", Text.pack "When a creature you control dies, you gain 1 life.", Text.pack "Whenever a creature you control is put into a graveyard from the battlefield, you gain 1 life.", Text.pack "When a creature you control is put into a graveyard from the battlefield, you gain 1 life."]] (Oracle.abilities (on [CardType.Artifact] (TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching mine))) [gainLife 1]))
     -- CR 700.4 spelled out, Oracle text having no land "die", for a
@@ -648,9 +650,9 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         one = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []
         choosing = (activated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) [CostComponent.TapThis]) (damage [(you, 3)])) {ActivatedAbility.costChoices = [CostChoice.MkCostChoice (life :| [one])]}
         alone = (activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) (damage [(you, 3)])) {ActivatedAbility.costChoices = [CostChoice.MkCostChoice (life :| [one])]}
-    Spec.assertBool s (elem (Text.pack "{3}, {T}, Pay 2 life or {1}: Spark deals 3 damage to you.") (concat (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [choosing]}))))) "after {3}, {T}"
-    Spec.assertBool s (elem (Text.pack "Pay 2 life or {1}: Spark deals 3 damage to you.") (concat (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [alone]}))))) "with no {0} before it"
-    Spec.assertBool s (elem (Text.pack "Ward\8212Pay 2 life or {1}.") (concat (Oracle.abilities (card Layout.Normal [[Keyword.Ward (Ward.MkWard (life :| [one]) Nothing)]])))) "a ward choosing"
+    Spec.assertBool s (Foldable.elem (Text.pack "{3}, {T}, Pay 2 life or {1}: Spark deals 3 damage to you.") (Foldable.concat (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [choosing]}))))) "after {3}, {T}"
+    Spec.assertBool s (Foldable.elem (Text.pack "Pay 2 life or {1}: Spark deals 3 damage to you.") (Foldable.concat (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [alone]}))))) "with no {0} before it"
+    Spec.assertBool s (Foldable.elem (Text.pack "Ward\8212Pay 2 life or {1}.") (Foldable.concat (Oracle.abilities (card Layout.Normal [[Keyword.Ward (Ward.MkWard (life :| [one]) Nothing)]])))) "a ward choosing"
 
   -- CR 113.2c: a paragraph break starts another ability, so the renderer breaks
   -- only a spell's instructions, whose sentences it pairs as one unit.
@@ -658,9 +660,9 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let slots = [(target, TargetSlot.required Pool.Creatures Nothing)]
         apart = triggered (TriggerCondition.Enters EntersTrigger.defaultValue) [clause [damage [(target, 2)]], clause [gainLife 2]] slots
         together = triggered (TriggerCondition.Enters EntersTrigger.defaultValue) [clause [damage [(target, 2)], gainLife 2]] slots
-    Monad.forM_ [apart, together] $ \t -> do
-      let rendered = concat (Oracle.abilities (withFace (\f -> f {Face.triggeredAbilities = [t]})))
-      Spec.assertBool s (not (null rendered)) "no rendering"
+    Foldable.for_ [apart, together] $ \t -> do
+      let rendered = Foldable.concat (Oracle.abilities (withFace (\f -> f {Face.triggeredAbilities = [t]})))
+      Spec.assertBool s (not (Foldable.null rendered)) "no rendering"
       Spec.assertEq s [] (filter (Text.isInfixOf (Text.pack "\n")) rendered)
 
   -- Protections share a line (Paladin en-Vec), colours in mana-cost order
@@ -745,7 +747,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   Spec.it s "render prints a zone change by where it goes" $ do
     let creature = [(target, TargetSlot.required Pool.Creatures Nothing)]
         mine = [(target, graveyard PlayerRelation.You (Just (Filter.HasCardType CardType.Creature)))]
-        to zone slots = concat (Oracle.abilities (spell [clause [Effect.MoveToZone (move (ObjectRef.InSlot target) zone)]] slots))
+        to zone slots = Foldable.concat (Oracle.abilities (spell [clause [Effect.MoveToZone (move (ObjectRef.InSlot target) zone)]] slots))
     Spec.assertEq s [Text.pack "Return target creature to its owner's hand."] (to Zone.Hand creature)
     Spec.assertEq s [Text.pack "Return target creature card from your graveyard to your hand."] (to Zone.Hand mine)
     Spec.assertEq s [Text.pack "Exile target creature."] (to Zone.Exile creature)
@@ -754,7 +756,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s [] (to Zone.Battlefield creature)
     let tapped = (move (ObjectRef.InSlot target) Zone.Battlefield) {MoveToZone.riders = EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped}}
     Spec.assertEq s [[Text.pack "Return target creature card from your graveyard to the battlefield tapped."]] (Oracle.abilities (spell [clause [Effect.MoveToZone tapped]] mine))
-    let placed placement = concat (Oracle.abilities (spell [clause [Effect.MoveToZone (move (ObjectRef.InSlot target) Zone.Library) {MoveToZone.placement = placement}]] creature))
+    let placed placement = Foldable.concat (Oracle.abilities (spell [clause [Effect.MoveToZone (move (ObjectRef.InSlot target) Zone.Library) {MoveToZone.placement = placement}]] creature))
     Spec.assertEq s [Text.pack "Put target creature on top of its owner's library."] (placed (LibraryPlacement.Stated LibraryPosition.Top))
     Spec.assertEq s [Text.pack "Put target creature into its owner's library second from the top."] (placed (LibraryPlacement.Beneath (Quantity.Literal 1)))
     let theirs = [(target, (graveyard PlayerRelation.Opponent Nothing) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 2 (Just 2)), TargetSlot.together = Just Together.InOneZone})]
@@ -833,8 +835,13 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         slot n = SlotName.MkSlotName (Text.pack ("target" <> show n))
         unbound n = Filter.Not (Filter.IsBound (slot n))
         three = [(slot 1, TargetSlot.required Pool.Creatures Nothing), (slot 2, TargetSlot.required Pool.Creatures (Just (unbound 1))), (slot 3, TargetSlot.required Pool.Creatures (Just (Filter.And [unbound 1, unbound 2])))]
-        placed = fmap (\n -> counters CounterKind.MinusOneMinusOne n (ObjectRef.InSlot (slot n))) [1 .. 3]
-    Spec.assertEq s (Just (Text.pack "Put a -1/-1 counter on target creature, two -1/-1 counters on another target creature, and three -1/-1 counters on a third target creature.")) (Oracle.render (spell [clause placed] three))
+        part kind n s_ = PutCountersPart.MkPutCountersPart kind [] (Quantity.Literal n) (ObjectRef.InSlot s_)
+        placed = countersAnd CounterKind.MinusOneMinusOne 1 (ObjectRef.InSlot (slot 1)) (fmap (\n -> part CounterKind.MinusOneMinusOne n (slot n)) [2, 3])
+    Spec.assertEq s (Just (Text.pack "Put a -1/-1 counter on target creature, two -1/-1 counters on another target creature, and three -1/-1 counters on a third target creature.")) (Oracle.render (spell [clause [placed]] three))
+    -- Champion of Dusan: two kinds on one object, in one instruction. Two
+    -- instructions are not that sentence.
+    Spec.assertEq s (Just (Text.pack "Put a +1/+1 counter and a trample counter on target creature.")) (Oracle.render (spell [clause [countersAnd CounterKind.PlusOnePlusOne 1 (ObjectRef.InSlot target) [part (CounterKind.Keyword Keyword.Trample) 1 target]]] creature))
+    Spec.assertBool s (not (Oracle.says (spell [clause [counters CounterKind.PlusOnePlusOne 1 (ObjectRef.InSlot target), counters (CounterKind.Keyword Keyword.Trample) 1 (ObjectRef.InSlot target)]] creature) (CardName.MkCardName (Text.pack "Spark")) (Text.pack "Put a +1/+1 counter and a trample counter on target creature."))) "two instructions read as one"
 
   -- CR 701.41a: support names the instruction it means, on a spell for up to
   -- N target creatures (Lead by Example) and on a permanent for up to N other
@@ -844,7 +851,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let instruction = counters CounterKind.PlusOnePlusOne 1 (ObjectRef.InSlot target)
     Spec.assertEq s [[Text.pack "Put a +1/+1 counter on each of up to two target creatures.", Text.pack "Support 2.", Text.pack "Choose up to two target creatures. Put a +1/+1 counter on each of them."]] (Oracle.abilities (spell [clause [instruction]] [(target, upTo 2 Nothing)]))
     let ability slot = withFace (\f -> f {Face.activatedAbilities = [(activated (Cost.MkCost (Just (ManaCost.MkManaCost [green])) []) instruction) {ActivatedAbility.modal = payload [clause [instruction]] [(target, slot)]}]})
-    Spec.assertEq s [[Text.pack "{G}: Put a +1/+1 counter on each of up to two other target creatures.", Text.pack "{G}: Support 2.", Text.pack "{G}: Put a +1/+1 counter on each of up to two target creatures other than ~.", Text.pack "{G}: Support 2."]] (Oracle.abilities (ability (upTo 2 (Just (Filter.Not Filter.IsSource)))))
+    Spec.assertEq s [[Text.pack "{G}: Put a +1/+1 counter on each of up to two other target creatures.", Text.pack "{G}: Support 2.", Text.pack "{G}: Put a +1/+1 counter on each of up to two target creatures other than ~."]] (Oracle.abilities (ability (upTo 2 (Just (Filter.Not Filter.IsSource)))))
     Spec.assertEq s [[Text.pack "{G}: Put a +1/+1 counter on each of up to two target creatures.", Text.pack "{G}: Choose up to two target creatures. Put a +1/+1 counter on each of them."]] (Oracle.abilities (ability (upTo 2 Nothing)))
 
   -- CR 701.26a: tapping and untapping; "another target" for one other object.
@@ -867,7 +874,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let random = Effect.Discard (Discard.These (TheseDiscard.MkTheseDiscard (ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Hand (PlayerRef.InSlot target) (Filter.And []) (Quantity.Literal 2))) Nothing))
     Spec.assertEq s (Just (Text.pack "Target player discards two cards at random.")) (Oracle.render (spell [clause [random]] player))
     let loot = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 1, discard (PlayerRef.Relative PlayerRelation.You) 1]] []
-    Spec.assertBool s (elem (Text.pack "Draw a card, then discard a card.") (concat (Oracle.abilities loot))) "no \", then\""
+    Spec.assertBool s (Foldable.elem (Text.pack "Draw a card, then discard a card.") (Foldable.concat (Oracle.abilities loot))) "no \", then\""
 
   -- CR 615.7: a shield preventing the next damage this turn.
   Spec.it s "render prints a prevention shield" $ do
@@ -893,7 +900,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s [[Text.pack "Draw a card for each instant or sorcery card in your graveyard.", Text.pack "Draw a card for each instant and/or sorcery card in your graveyard.", Text.pack "Draw a card for each instant and sorcery card in your graveyard.", Text.pack "Draw cards equal to the number of instant or sorcery cards in your graveyard.", Text.pack "Draw cards equal to the number of instant and sorcery cards in your graveyard."]] (Oracle.abilities (spell [clause [Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) spells Nothing Nothing)]] []))
     -- A three-type count reads "and" with a serial comma (Toil to Renown).
     let tappedKinds = countOf (Filter.And [Filter.IsTapped, Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Creature, Filter.HasCardType CardType.Land]]) (onBattlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))
-    Spec.assertBool s (elem (Text.pack "You gain 1 life for each tapped artifact, creature, and land on the battlefield.") (concat (Oracle.abilities (spell [clause [gainLifeBy tappedKinds]] [])))) "no serial-comma 'and' reading"
+    Spec.assertBool s (Foldable.elem (Text.pack "You gain 1 life for each tapped artifact, creature, and land on the battlefield.") (Foldable.concat (Oracle.abilities (spell [clause [gainLifeBy tappedKinds]] [])))) "no serial-comma 'and' reading"
     let swamps = countOf (Filter.And [Filter.HasSubtype Subtype.Swamp, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]) (onBattlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))
         coffers = activated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [CostComponent.TapThis]) (Effect.AddMana (ManaAddition.MkManaAddition (PlayerRef.Relative PlayerRelation.You) (ManaProduction.OfType (ManaType.Colored Color.Black)) swamps ManaRetention.Ordinary Nothing Nothing Nothing False))
     Spec.assertEq s [[Text.pack "{2}, {T}: Add {B} for each Swamp you control."]] (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [coffers]})))
@@ -928,10 +935,10 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         majesty = spell [clause [Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (powerOf target) Nothing Nothing)]] mine
     Spec.assertEq s [[Text.pack "Draw cards equal to the power of target creature you control."]] (Oracle.abilities majesty)
     let plowshares = spell [clause [Effect.MoveToZone (move (ObjectRef.InSlot target) Zone.Exile), Effect.GainLife (PlayerQuantity.MkPlayerQuantity (PlayerRef.HolderOfBound Holder.Controller Hop.Itself target) (powerOf target))]] [(target, TargetSlot.required Pool.Creatures Nothing)]
-    Spec.assertBool s (elem (Text.pack "Exile target creature. Its controller gains life equal to its power.") (concat (Oracle.abilities plowshares))) "no \"its power\""
+    Spec.assertBool s (Foldable.elem (Text.pack "Exile target creature. Its controller gains life equal to its power.") (Foldable.concat (Oracle.abilities plowshares))) "no \"its power\""
     -- An owner is "that player" too (Recoil).
     let recoil = spell [clause [Effect.MoveToZone (move (ObjectRef.InSlot target) Zone.Hand), discard (PlayerRef.HolderOfBound Holder.Owner Hop.Itself target) 1]] [(target, TargetSlot.required Pool.Permanents Nothing)]
-    Spec.assertBool s (elem (Text.pack "Return target permanent to its owner's hand. Then that player discards a card.") (concat (Oracle.abilities recoil))) "no \"that player\" for an owner"
+    Spec.assertBool s (Foldable.elem (Text.pack "Return target permanent to its owner's hand. Then that player discards a card.") (Foldable.concat (Oracle.abilities recoil))) "no \"that player\" for an owner"
 
   -- CR 107.3: a change that counts reads "for each" (Empyrial Armor) or "+X"
   -- with what X is (Inner Calm, Outer Strength), "for each" first; a change by
@@ -972,12 +979,12 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let opponents = Quantity.Count (Count.MkCount (Scope.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent)) (Filter.And []) Aggregation.Members)
         invasion = Effect.Create (Create.MkCreate opponents snake EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing)
     Spec.assertBool s (Oracle.says (spell [clause [invasion]] []) (CardName.MkCardName (Text.pack "Spark")) (Text.pack "Create a number of 1/1 green Snake creature tokens equal to the number of opponents you have.")) "no \"opponents you have\""
-    let ghoul = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] hand (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) Nothing Nothing Nothing)
+    let ghoul = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] hand (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) Nothing Nothing Nothing [])
     Spec.assertEq s [[Text.pack "Put a +1/+1 counter on Spark for each card in your hand.", Text.pack "Put a number of +1/+1 counters on Spark equal to the number of cards in your hand.", Text.pack "Put X +1/+1 counters on Spark, where X is the number of cards in your hand."]] (Oracle.abilities (spell [clause [ghoul]] []))
 
   -- A limit on the total has no wording, so a limited placement can't pass as a plain one.
   Spec.it s "render prints no placement limited by a total" $ do
-    let limited = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (Just 7) Nothing Nothing)
+    let limited = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (Just 7) Nothing Nothing [])
     Spec.assertEq s Nothing (Oracle.render (spell [clause [limited]] []))
 
   -- CR 118.12: a cost paid on resolution. "Unless" makes the instructions
@@ -1000,7 +1007,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     -- A third option has no rendering yet, so the card stays unrendered.
     Spec.assertEq s Nothing (Oracle.render (choosing (mana [ManaSymbol.Generic 1] :| [life, discards])))
     let seer = triggered (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) [(clause [draw (PlayerRef.Relative PlayerRelation.You) 1]) {Clause.payGate = Just (gate (PayBranch.IfPaid Nothing) (PlayerRef.InSlot you) (mana [ManaSymbol.Generic 1, ManaSymbol.OfType (ManaType.Colored Color.Blue)]))}] []
-    Spec.assertEq s [[Text.pack "When Spark dies, you may pay {1}{U}. If you do, draw a card.", Text.pack "When Spark dies, you may pay {1}{U}. If you do, you draw a card.", Text.pack "When Spark die, you may pay {1}{U}. If you do, draw a card.", Text.pack "When Spark die, you may pay {1}{U}. If you do, you draw a card."]] (Oracle.abilities (withFace (\f -> (typed [CardType.Creature] [] f) {Face.triggeredAbilities = [seer]})))
+    Spec.assertEq s [[Text.pack "When Spark dies, you may pay {1}{U}. If you do, draw a card.", Text.pack "When Spark dies, you may pay {1}{U}. If you do, you draw a card.", Text.pack "When Spark die, you may pay {1}{U}. If you do, draw a card.", Text.pack "When Spark die, you may pay {1}{U}. If you do, you draw a card.", Text.pack "Whenever Spark dies, you may pay {1}{U}. If you do, draw a card.", Text.pack "Whenever Spark dies, you may pay {1}{U}. If you do, you draw a card."]] (Oracle.abilities (withFace (\f -> (typed [CardType.Creature] [] f) {Face.triggeredAbilities = [seer]})))
     let mountain = Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.HasSubtype Subtype.Mountain) Set.empty)]
         upkeep = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Beginning BeginningStep.Upkeep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)))
         lithophage = triggered upkeep [(clause [sacrifice]) {Clause.payGate = Just (gate PayBranch.IfNotPaid (PlayerRef.InSlot you) mountain)}] []
@@ -1240,7 +1247,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         pain = (activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.TapThis]) (addMana 1)) {ActivatedAbility.modal = Modal.MkModal (Seq.fromList [mode' Color.White, mode' Color.Blue]) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty}
     Spec.assertEq s [[Text.pack "{T}: Add {W} or {U}. Spark deals 1 damage to you.", Text.pack "{T}: Add {W} or {U}. Then Spark deals 1 damage to you."]] (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [pain]})))
     let uneven = pain {ActivatedAbility.modal = Modal.MkModal (Seq.fromList [mode' Color.White, Mode.MkMode (Seq.singleton (clause [added Color.Blue, damage [(you, 2)]])) Map.empty]) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty}
-    Spec.assertEq s False (any (any (Text.isInfixOf (Text.pack "{W} or {U}"))) (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [uneven]}))))
+    Spec.assertEq s False (Foldable.any (Foldable.any (Text.isInfixOf (Text.pack "{W} or {U}"))) (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [uneven]}))))
 
   -- CR 602.5: the clauses restricting an activation, joined by "and only".
   Spec.it s "render prints the restrictions on activating an ability" $ do
@@ -1425,7 +1432,11 @@ create n t = Effect.Create (Create.MkCreate (Quantity.Literal n) t EntryRiders.d
 
 -- An instruction putting this many counters of the kind on these objects.
 counters :: CounterKind.CounterKind Keyword.Keyword -> Integer -> ObjectRef.ObjectRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-counters kind n ref = Effect.PutCounters (PutCounters.MkPutCounters kind [] (Quantity.Literal n) ref Nothing Nothing Nothing)
+counters kind n ref = countersAnd kind n ref []
+
+-- `counters` with further placements in the same instruction.
+countersAnd :: CounterKind.CounterKind Keyword.Keyword -> Integer -> ObjectRef.ObjectRef -> [PutCountersPart.PutCountersPart] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+countersAnd kind n ref also = Effect.PutCounters (PutCounters.MkPutCounters kind [] (Quantity.Literal n) ref Nothing Nothing Nothing also)
 
 -- An instruction to the player to discard this many cards of their choice.
 discard :: PlayerRef.PlayerRef -> Integer -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)

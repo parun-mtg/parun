@@ -12,6 +12,7 @@
 -- reads a board and so sits above Game.
 module Parun.Engine.Star where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Types.Quantity as Quantity
@@ -43,8 +44,8 @@ substituteStar star quantity = case quantity of
 containsStar :: Quantity.Quantity -> Bool
 containsStar quantity = case quantity of
   Quantity.Star -> True
-  Quantity.Arithmetic arithmetic -> any containsStar arithmetic
-  Quantity.AtMost atMost -> any containsStar atMost
+  Quantity.Arithmetic arithmetic -> Foldable.any containsStar arithmetic
+  Quantity.AtMost atMost -> Foldable.any containsStar atMost
   -- No descent into a Count, nor into AgainstSlot or AgainstExiledPile:
   -- CR 208.2a's star is a printed box's own symbol, and each of those three
   -- reads its payload against ANOTHER object, where a star would be that

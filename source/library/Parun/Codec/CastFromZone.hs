@@ -2,6 +2,7 @@
 
 module Parun.Codec.CastFromZone where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -78,6 +79,6 @@ verbIsPrinted grant
   | CastFromZone.verb grant == PermissionVerb.PlayLand = Left (Text.pack "CastFromZone: a permission to play lands alone from a zone is PlayerEffect.PlayLandsFrom")
   | Maybe.isNothing (CastFromZone.from grant) && not (CastFromZone.outsideTheGame grant) = Left (Text.pack "CastFromZone: a permission opening no zone must open outside the game")
   | CastFromZone.asThoughYours grant && fmap InZone.Type.zone (CastFromZone.from grant) /= Just Zone.Graveyard = Left (Text.pack "CastFromZone: \"as though those cards were in your graveyard\" is unprinted outside a graveyard")
-  | not (all (\relation -> elem relation [PlayerRelation.Type.You, PlayerRelation.Type.AnyPlayer]) (CastFromZone.exiledInstead grant)) = Left (Text.pack "CastFromZone: an exile rider watching a graveyard other than \"your\" or \"a\" graveyard is unprinted and not supported")
+  | not (Foldable.all (\relation -> Foldable.elem relation [PlayerRelation.Type.You, PlayerRelation.Type.AnyPlayer]) (CastFromZone.exiledInstead grant)) = Left (Text.pack "CastFromZone: an exile rider watching a graveyard other than \"your\" or \"a\" graveyard is unprinted and not supported")
   | CastFromZone.pool grant == PermissionPool.TopCard && fmap InZone.Type.zone (CastFromZone.from grant) /= Just Zone.Graveyard = Left (Text.pack "CastFromZone: a top-card pool is a graveyard's; a library permission is narrowed to its top card already")
   | otherwise = Right grant

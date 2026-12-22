@@ -3,6 +3,7 @@
 module Parun.Codec.ConditionSpec where
 
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Condition as Condition
@@ -104,7 +105,7 @@ spec s = Spec.describe s "Parun.Codec.Condition" $ do
   -- registry-backed fixtures stay in Parun.CodecIntegrationSpec, shared with
   -- test-suite specs Parun.Codec cannot import.
   Spec.it s "round-trips at every comparison" $
-    mapM_
+    Foldable.traverse_
       (\v -> Spec.assertEqWith s "preserved" (Codec.decode Condition.codec (Codec.encode Condition.codec v)) (Right v))
       [ Condition.Compares (Compares.MkCompares (Quantity.Count zeroSwamps) Comparison.Exactly (Quantity.Literal 0)),
         Condition.Compares (Compares.MkCompares (Quantity.Count zeroSwamps) Comparison.AtLeast (Quantity.Literal 3)),

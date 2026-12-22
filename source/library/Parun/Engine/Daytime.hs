@@ -32,7 +32,7 @@ module Parun.Engine.Daytime where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -169,7 +169,7 @@ turnDue pcs = do
       -- stamp to go to the permanent CR 613.7m put first.
       gs1 <- State.get
       let (now, g1) = Game.freshTimestamp gs1
-          g2 = List.foldl' (flip (Game.turnFaceOver now)) g1 ordered
+          g2 = Foldable.foldl' (flip (Game.turnFaceOver now)) g1 ordered
       State.put g2
       Event.transformed (Game.facesTurned (GameState.objects g1) (GameState.objects g2) ordered)
       pure True
@@ -256,10 +256,10 @@ settle pcs = do
     Just _ -> turnDue pcs
     Nothing ->
       let onBattlefield = Set.toList (GameState.battlefield gs)
-       in if any (hasKeyword Keyword.Daybound pcs) onBattlefield
+       in if Foldable.any (hasKeyword Keyword.Daybound pcs) onBattlefield
             then becomes Daytime.Day
             else
-              if any (hasKeyword Keyword.Nightbound pcs) onBattlefield
+              if Foldable.any (hasKeyword Keyword.Nightbound pcs) onBattlefield
                 then becomes Daytime.Night
                 else pure False
 

@@ -3,6 +3,7 @@
 module Parun.Codec.EnteredZone where
 
 import Control.Monad ((<=<))
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Codec.EntryWindow as EntryWindow
@@ -36,7 +37,7 @@ codec =
 
 underIsPrinted :: EnteredZone.EnteredZone -> Either Text.Text EnteredZone.EnteredZone
 underIsPrinted entered
-  | null (EnteredZone.under entered) || (EnteredZone.to entered == Zone.Type.Battlefield && EnteredZone.window entered == EntryWindow.Type.ThisTurn) = Right entered
+  | Foldable.null (EnteredZone.under entered) || (EnteredZone.to entered == Zone.Type.Battlefield && EnteredZone.window entered == EntryWindow.Type.ThisTurn) = Right entered
   | otherwise = Left (Text.pack "EnteredZone: under beside a zone other than Battlefield or a window other than ThisTurn is unprinted and not supported")
 
 discardIsPrinted :: EnteredZone.EnteredZone -> Either Text.Text EnteredZone.EnteredZone

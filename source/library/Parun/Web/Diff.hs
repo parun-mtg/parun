@@ -70,7 +70,7 @@ keyed path old new =
         _ -> (pool, sources |> Right html)
       placed = snd $ Foldable.foldl' claim (unclaimed, Seq.empty) new
       arrangement = fmap (either (\(i, _, _) -> Patch.MkKept i) Patch.MkCreated) placed
-      untouched = Seq.length old == Seq.length new && and (Seq.mapWithIndex (\j source -> case source of Patch.MkKept i -> Natural.toInt i == Just j; Patch.MkCreated _ -> False) arrangement)
+      untouched = Seq.length old == Seq.length new && Foldable.and (Seq.mapWithIndex (\j source -> case source of Patch.MkKept i -> Natural.toInt i == Just j; Patch.MkCreated _ -> False) arrangement)
       arrange = if untouched then Seq.empty else Seq.singleton $ Patch.MkArrange path arrangement
       kept = Foldable.fold $ Seq.mapWithIndex (\j source -> either (\(_, before, after) -> diffAt (path |> Int.toNaturalSaturating j) before after) (const Seq.empty) source) placed
    in arrange <> kept

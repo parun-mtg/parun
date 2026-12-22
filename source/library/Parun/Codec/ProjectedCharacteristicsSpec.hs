@@ -133,6 +133,7 @@ testCharacteristics =
       -- A different keyword from `keywords` above, so a codec arm reading the
       -- wrong field would not round trip to the same JSON.
       PC.textChangedKeywords = Map.singleton Keyword.Trample 1,
+      PC.rewordedKeywords = Map.singleton Keyword.Trample (Map.singleton Keyword.Flash 2),
       PC.combatDamageAmount = Just CombatDamageAmount.EqualToToughness,
       PC.combatDamageOptions = Map.singleton CombatDamageOption.ToDefendingCreature CombatDamageObligation.Optional,
       PC.controllerGrants = Set.singleton ControllerGrant.SpeedBeyondFour,
@@ -211,6 +212,7 @@ testCharacteristicsJson =
     <> "\"hasFullText\":true,"
     <> "\"wordChanges\":[{\"from\":{\"type\":\"Spirit\"},\"to\":{\"type\":\"Elf\"}}],"
     <> "\"textChangedKeywords\":[{\"key\":{\"type\":\"Trample\"},\"value\":1}],"
+    <> "\"rewordedKeywords\":[{\"key\":{\"type\":\"Trample\"},\"value\":[{\"key\":{\"type\":\"Flash\"},\"value\":2}]}],"
     <> "\"combatDamageAmount\":\"EqualToToughness\","
     <> "\"combatDamageOptions\":[{\"key\":\"ToDefendingCreature\",\"value\":\"Optional\"}],"
     <> "\"controllerGrants\":[\"SpeedBeyondFour\"],"
@@ -283,6 +285,7 @@ minimalCharacteristics =
       PC.hasFullText = False,
       PC.wordChanges = [],
       PC.textChangedKeywords = Map.empty,
+      PC.rewordedKeywords = Map.empty,
       PC.combatDamageAmount = Nothing,
       PC.combatDamageOptions = Map.empty,
       PC.controllerGrants = Set.empty,

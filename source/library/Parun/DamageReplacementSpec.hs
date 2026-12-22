@@ -10,6 +10,7 @@
 -- Parun.ReplacementSpec, which keeps the machinery.
 module Parun.DamageReplacementSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -485,9 +486,9 @@ moonmistSpec s registry = Spec.describe s "Moonmist (CR 615.1, CR 609.7b)" $ do
       -- mutation to the card's filter and report itself instead.
       Spec.assertEqWith s "the Wolf's and the Werewolf's events happened, the Piker's did not" (sources after) [wolf, werewolf]
       Spec.assertEqWith s "so alice loses 3 and 3 and no more" (S.lifeOf S.alice after) (Just 14)
-      Spec.assertEqWith s "supporting: the shield is a floating replacement" (length (StoredEffects.replacements (GameState.stored shielded))) 1
+      Spec.assertEqWith s "supporting: the shield is a floating replacement" (Foldable.length (StoredEffects.replacements (GameState.stored shielded))) 1
       Spec.assertEqWith s "supporting: alice started on 20" (S.lifeOf S.alice shielded) (Just 20)
-      Spec.assertEqWith s "and it lasts the turn rather than being used up (CR 615.3)" (length (StoredEffects.replacements (GameState.stored after))) 1
+      Spec.assertEqWith s "and it lasts the turn rather than being used up (CR 615.3)" (Foldable.length (StoredEffects.replacements (GameState.stored after))) 1
   -- The KIND half, which luminesceSpec's card cannot reach: the very same Piker
   -- dealing the very same 2 as NONCOMBAT damage is not prevented. A card file that
   -- dropped whichKind passes the case above and fails this one.
@@ -558,7 +559,7 @@ selflessSquireSpec s registry = Spec.describe s "Selfless Squire (CR 615.13)" $ 
       "one prevention was recorded, holding each player's share"
       (fmap DamagePrevented.amounts (PreventionSpec.preventionsRecorded after))
       [Map.singleton attacker (Map.fromList [(Recipient.ToPlayer S.alice, 2), (Recipient.ToPlayer S.bob, 4)])]
-    Spec.assertEqWith s "exactly one trigger was gathered" (length (TurnRegisters.stack (GameState.turn dealt))) 1
+    Spec.assertEqWith s "exactly one trigger was gathered" (Foldable.length (TurnRegisters.stack (GameState.turn dealt))) 1
     -- The discriminating assertion: alice's OWN 2, never the application's 6.
     -- An eventBindings that does not re-ask the relation sums the whole record
     -- and puts 6 counters on instead.
@@ -591,7 +592,7 @@ aimAtBobChoosing :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 aimAtBobChoosing src p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (== Recipient.ToPlayer S.bob) . snd) sets
   Prompt.ChooseDamageSource _ _ _ candidates ->
-    Maybe.fromMaybe (NonEmpty.head candidates) (List.find (== src) (NonEmpty.toList candidates))
+    Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (== src) (NonEmpty.toList candidates))
   _ -> S.identityAnswer p
 
 -- Spend a contested countdown on the batch's hits in `wanted` order, by
@@ -599,7 +600,7 @@ aimAtBobChoosing src p = case p of
 orderedBy :: [Recipient.Recipient] -> Prompt.Prompt r -> r
 orderedBy wanted p = case p of
   Prompt.AllocateDamage _ _ events share ->
-    S.allocateInOrder (\e -> Maybe.fromMaybe (length wanted) (List.elemIndex (DamageEvent.target e) wanted)) events share
+    S.allocateInOrder (\e -> Maybe.fromMaybe (Foldable.length wanted) (List.elemIndex (DamageEvent.target e) wanted)) events share
   _ -> S.identityAnswer p
 
 -- CR 614.9's redirection between two TARGETED players with a counted X, whose

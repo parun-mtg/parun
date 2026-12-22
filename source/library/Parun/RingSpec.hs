@@ -12,7 +12,7 @@
 -- directly, so what is asserted is the whole path from card JSON to designation.
 module Parun.RingSpec where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
@@ -80,7 +80,7 @@ spec s registry = Spec.describe s "Parun.Engine.Ring" $ do
     mountain <- S.printingOf s registry "Mountain"
     let (_, withLibrary) = S.addLibraryCard piker S.alice (S.landsInPlay island 1)
         (bearer, g1) = S.addPermanent piker S.alice withLibrary
-        withBobsLands = List.foldl' (\g _ -> snd (S.addPermanent mountain S.bob g)) g1 [1 .. (3 :: Int)]
+        withBobsLands = Foldable.foldl' (\g _ -> snd (S.addPermanent mountain S.bob g)) g1 [1 .. (3 :: Int)]
         (g2, escapeId) = S.handOne escape withBobsLands
         (treasonId, g3) = S.addHandCard treason S.bob g2
         designated = castAndResolve S.identityAnswer S.alice escapeId g3

@@ -13,6 +13,7 @@ module Parun.ActivateSpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
@@ -153,7 +154,7 @@ spec s registry = Spec.describe s "Parun.Engine.Activate" $ do
                   { TurnRegisters.priority = Just S.alice
                   }
             }
-    Spec.assertBool s (not (any isActivate (Action.legalActions S.alice sick))) "no Activate offered"
+    Spec.assertBool s (not (Foldable.any isActivate (Action.legalActions S.alice sick))) "no Activate offered"
 
   -- CR 702.6a: "Activate only as a sorcery." CR 307.5 says what that means,
   -- and says it narrowly: "the player must have priority, it must be during
@@ -174,7 +175,7 @@ spec s registry = Spec.describe s "Parun.Engine.Activate" $ do
                     TurnRegisters.phase = Phase.PrecombatMain
                   }
             }
-    Spec.assertBool s (any isActivate (Action.legalActions S.alice gs)) "equip offered"
+    Spec.assertBool s (Foldable.any isActivate (Action.legalActions S.alice gs)) "equip offered"
 
   Spec.it s "CR 307.5 equip is NOT offered outside a main phase" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -192,7 +193,7 @@ spec s registry = Spec.describe s "Parun.Engine.Activate" $ do
                     TurnRegisters.phase = Phase.Combat CombatStep.DeclareBlockers
                   }
             }
-    Spec.assertBool s (not (any isActivate (Action.legalActions S.alice gs))) "no equip during combat"
+    Spec.assertBool s (not (Foldable.any isActivate (Action.legalActions S.alice gs))) "no equip during combat"
 
   Spec.it s "CR 307.5 equip is NOT offered on an opponent's turn" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -211,7 +212,7 @@ spec s registry = Spec.describe s "Parun.Engine.Activate" $ do
                     TurnRegisters.activePlayer = S.bob
                   }
             }
-    Spec.assertBool s (not (any isActivate (Action.legalActions S.alice gs))) "not on bob's turn"
+    Spec.assertBool s (not (Foldable.any isActivate (Action.legalActions S.alice gs))) "not on bob's turn"
 
   Spec.it s "CR 307.5 equip is NOT offered while the stack is not empty" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -230,8 +231,8 @@ spec s registry = Spec.describe s "Parun.Engine.Activate" $ do
                     TurnRegisters.phase = Phase.PrecombatMain
                   }
             }
-    Spec.assertBool s (elem spellId (TurnRegisters.stack (GameState.turn gs))) "the stack really is occupied"
-    Spec.assertBool s (not (any isActivate (Action.legalActions S.alice gs))) "no equip with a spell on the stack"
+    Spec.assertBool s (Foldable.elem spellId (TurnRegisters.stack (GameState.turn gs))) "the stack really is occupied"
+    Spec.assertBool s (not (Foldable.any isActivate (Action.legalActions S.alice gs))) "no equip with a spell on the stack"
 
   Spec.it s "CR 602 activating then resolving deals 1 damage and the ability ceases" $ do
     prodigalSorcerer <- S.printingOf s registry "Prodigal Sorcerer"
@@ -259,7 +260,7 @@ spec s registry = Spec.describe s "Parun.Engine.Activate" $ do
                   { TurnRegisters.priority = Just S.alice
                   }
             }
-    Spec.assertBool s (not (any isActivate (Action.legalActions S.alice g1))) "no Activate for the mana ability"
+    Spec.assertBool s (not (Foldable.any isActivate (Action.legalActions S.alice g1))) "no Activate for the mana ability"
 
   Spec.it s "CR 602.1b: an activation with a mana cost needs the mana" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -408,7 +409,7 @@ ninjutsuJaceBoard s registry = do
 -- offered; aggressiveAnswer otherwise.
 sendAt :: AttackTarget.AttackTarget -> Prompt.Prompt r -> r
 sendAt target p = case p of
-  Prompt.ChooseAttackTarget _ _ _ options -> if List.elem target (NonEmpty.toList options) then target else NonEmpty.head options
+  Prompt.ChooseAttackTarget _ _ _ options -> if Foldable.elem target (NonEmpty.toList options) then target else NonEmpty.head options
   _ -> S.aggressiveAnswer p
 
 -- The battlefield ids the second state has and the first does not. The ninjutsu
@@ -462,7 +463,7 @@ ninjutsuSpec s registry = Spec.describe s "Ninjutsu" $ do
   -- declared an attack, so nothing to return is the whole reason.
   Spec.it s "CR 702.49a ninjutsu is not offered with no unblocked attacker to return" $ do
     (ninjaId, _, gs) <- ninjutsuBeforeAttack s registry
-    Spec.assertBool s (null (activationsOf ninjaId (Action.legalActions S.alice gs))) "no Activate offered before attackers are declared"
+    Spec.assertBool s (Foldable.null (activationsOf ninjaId (Action.legalActions S.alice gs))) "no Activate offered before attackers are declared"
 
 cyclingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cyclingSpec s registry = Spec.describe s "Cycling" $ do
@@ -470,7 +471,7 @@ cyclingSpec s registry = Spec.describe s "Cycling" $ do
   -- the card with cycling is in a player's hand."
   Spec.it s "CR 702.29a cycling is offered from the hand" $ do
     (_, gs) <- cyclingBoard s registry
-    Spec.assertBool s (any isActivate (Action.legalActions S.alice gs)) "an Activate is offered"
+    Spec.assertBool s (Foldable.any isActivate (Action.legalActions S.alice gs)) "an Activate is offered"
 
   -- "In a PLAYER's hand" is that player's, and CR 108.4 is why this needs
   -- saying: a card in a hand has no controller at all, so an activation gate
@@ -481,7 +482,7 @@ cyclingSpec s registry = Spec.describe s "Cycling" $ do
     Spec.assertBool
       s
       ( not
-          ( any
+          ( Foldable.any
               isActivate
               ( Action.legalActions
                   S.bob
@@ -538,11 +539,11 @@ cyclingSpec s registry = Spec.describe s "Cycling" $ do
         let activated = S.runPure S.identityAnswer gs (Activate.activateAbility S.alice oid ability)
             events = S.eventsOf activated
         Spec.assertEqWith s "Alice revealed Barkhide Mauler" (S.revealsOf activated) [(S.alice, Set.singleton . CardName.MkCardName $ Text.pack "Barkhide Mauler")]
-        Spec.assertEqWith s "and the draw has not resolved, so this is the announcement" (length (TurnRegisters.stack (GameState.turn activated))) 1
+        Spec.assertEqWith s "and the draw has not resolved, so this is the announcement" (Foldable.length (TurnRegisters.stack (GameState.turn activated))) 1
         case (List.findIndex (Maybe.isJust . Event.revealOf) events, List.findIndex ((== Just Zone.Graveyard) . fmap ZoneChange.to . Event.movedOf) events) of
           (Just revealed, Just discarded) -> Spec.assertBool s (revealed < discarded) "revealed before the cost discarded it"
           indices -> Spec.assertFailure s ("expected both a reveal and a discard, got " <> show indices)
-      abilities -> Spec.assertFailure s ("expected one cycling ability, got " <> show (length abilities))
+      abilities -> Spec.assertFailure s ("expected one cycling ability, got " <> show (Foldable.length abilities))
 
   -- The control, and the reason CR 602.2a needs a zone test rather than
   -- revealing unconditionally: CR 400.2 makes the battlefield a PUBLIC zone,
@@ -559,7 +560,7 @@ cyclingSpec s registry = Spec.describe s "Cycling" $ do
                   }
             }
         activated = S.runPure S.identityAnswer gs (Activate.activateAbility S.alice srcId (theAbility prodigalSorcerer))
-    Spec.assertEqWith s "the ability is on the stack" (length (TurnRegisters.stack (GameState.turn activated))) 1
+    Spec.assertEqWith s "the ability is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn activated))) 1
     Spec.assertEqWith s "and the battlefield is public, so nothing was revealed" (S.revealsOf activated) []
 
   -- CR 602.2a's reveal belongs to an activation that HAPPENED. parun's
@@ -607,7 +608,7 @@ cyclingSpec s registry = Spec.describe s "Cycling" $ do
         after = S.runPure chooseNoModes gs (Activate.activateAbility S.alice oid twoModes)
     Spec.assertEqWith s "the activation was rejected: nothing on the stack" (TurnRegisters.stack (GameState.turn after)) []
     Spec.assertEqWith s "so no reveal survives it either" (S.revealsOf after) []
-    Spec.assertEqWith s "and the Mauler is still in her hand" (length (Game.zoneMembers Zone.Hand S.alice after)) 1
+    Spec.assertEqWith s "and the Mauler is still in her hand" (Foldable.length (Game.zoneMembers Zone.Hand S.alice after)) 1
 
 -- Answers a target slot with exactly the offered recipient for `oid`, rather
 -- than building one: a Pool.Creatures slot tags its candidates ToCreature, and a
@@ -696,7 +697,7 @@ equipSpec s registry = Spec.describe s "Equip" $ do
           (ActivatedAbility.cost ability)
           (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) [])
         Spec.assertEqWith s "and CR 702.6a's 'activate only as a sorcery'" (ActivatedAbility.restrictions ability) [ActivationRestriction.SorcerySpeed]
-      abilities -> Spec.assertFailure s ("expected exactly one equip ability, got " <> show (length abilities))
+      abilities -> Spec.assertFailure s ("expected exactly one equip ability, got " <> show (Foldable.length abilities))
 
   -- CR 702.6a's "target creature YOU CONTROL", which is the RULE's phrase and
   -- not the card's (CR 115.1e names equip by name for exactly this), and which
@@ -721,7 +722,7 @@ equipSpec s registry = Spec.describe s "Equip" $ do
         Spec.assertEqWith s "bob's Mammoth is still a plain 3/3" (S.powerToughnessOf mammothId ontoMammoth) (Just (3, 3))
         Spec.assertEqWith s "and the Bonesplitter never moved" (fmap Object.attachedTo (Game.lookupObject splitterId ontoMammoth)) (Just Nothing)
         Spec.assertEqWith s "while alice's own Piker, aimed at from the same board, is a 4/1" (S.powerToughnessOf pikerId ontoPiker) (Just (4, 1))
-      abilities -> Spec.assertFailure s ("expected exactly one equip ability, got " <> show (length abilities))
+      abilities -> Spec.assertFailure s ("expected exactly one equip ability, got " <> show (Foldable.length abilities))
 
   -- The criterion, from the other side, and the case that fails if `grantedBy`
   -- is ignored: Withered Wretch's "{1}: Exile target card from a graveyard" is a
@@ -730,9 +731,9 @@ equipSpec s registry = Spec.describe s "Equip" $ do
   -- empty mana -- a reducer that reduced every activated ability offers both.
   Spec.it s "CR 118.7 the reduction does not reach an ability rule 702.6a did not mint" $ do
     (splitterId, wretchId, _, gs) <- equipBoard s registry True
-    Spec.assertEqWith s "the Wretch's printed {1} is not reduced away" (length (activationsOf wretchId (Action.legalActions S.alice gs))) 0
-    Spec.assertEqWith s "while the equip on the same board is offered" (length (activationsOf splitterId (Action.legalActions S.alice gs))) 1
-    Spec.assertBool s (not (null (Projection.abilitiesOf wretchId gs))) "and the Wretch has an ability to withhold"
+    Spec.assertEqWith s "the Wretch's printed {1} is not reduced away" (Foldable.length (activationsOf wretchId (Action.legalActions S.alice gs))) 0
+    Spec.assertEqWith s "while the equip on the same board is offered" (Foldable.length (activationsOf splitterId (Action.legalActions S.alice gs))) 1
+    Spec.assertBool s (not (Foldable.null (Projection.abilitiesOf wretchId gs))) "and the Wretch has an ability to withhold"
 
   -- CR 702.6a's ability against a card that PRINTS the same words, which is the
   -- one pair value equality cannot tell apart. Synthetic Duplicitous Warblade
@@ -760,13 +761,13 @@ equipSpec s registry = Spec.describe s "Equip" $ do
     let (twinId, board) = S.addPermanent warblade S.alice gs
         abilities = Projection.abilitiesOf twinId board
         unstamp ability = ability {ActivatedAbility.keyword = Nothing}
-    Spec.assertEqWith s "only rule 702.6a's own ability is reduced to {0} and offered" (length (activationsOf twinId (Action.legalActions S.alice board))) 1
+    Spec.assertEqWith s "only rule 702.6a's own ability is reduced to {0} and offered" (Foldable.length (activationsOf twinId (Action.legalActions S.alice board))) 1
     Spec.assertEqWith
       s
       "and the printed twin is equal to it but for the stamp, so shape cannot tell them apart"
       (fmap unstamp (filter (Maybe.isJust . ActivatedAbility.keyword) abilities))
       (filter (Maybe.isNothing . ActivatedAbility.keyword) abilities)
-    Spec.assertEqWith s "both abilities are there to be offered" (length abilities) 2
+    Spec.assertEqWith s "both abilities are there to be offered" (Foldable.length abilities) 2
 
   -- The control for the case above, one Swamp apart: everything the Wretch's
   -- refusal could otherwise be about -- its target slot, its timing, its being
@@ -775,7 +776,7 @@ equipSpec s registry = Spec.describe s "Equip" $ do
   Spec.it s "CR 118.3 one land pays the Wretch's printed {1}" $ do
     (_, wretchId, _, gs) <- equipBoard s registry True
     swamp <- S.printingOf s registry "Swamp"
-    Spec.assertEqWith s "the Wretch is offered once the mana exists" (length (activationsOf wretchId (Action.legalActions S.alice (S.landsFor swamp S.alice 1 gs)))) 1
+    Spec.assertEqWith s "the Wretch is offered once the mana exists" (Foldable.length (activationsOf wretchId (Action.legalActions S.alice (S.landsFor swamp S.alice 1 gs)))) 1
 
 isActivate :: A.Action -> Bool
 isActivate a = case a of
@@ -848,7 +849,7 @@ printedActivationRestrictionSpec s registry = Spec.describe s "PrintedActivation
     Spec.assertEqWith
       s
       "still offered in the step it names"
-      ( length
+      ( Foldable.length
           ( activationsOf
               desertId
               ( Action.legalActions
@@ -923,7 +924,7 @@ printedActivationTurnScopeSpec s registry = Spec.describe s "PrintedActivationTu
                   { TurnRegisters.phase = Phase.Beginning BeginningStep.DrawStep
                   }
             }
-    Spec.assertEqWith s "still offered in the step it names" (length (activationsOf augurId (Action.legalActions S.alice mine))) 1
+    Spec.assertEqWith s "still offered in the step it names" (Foldable.length (activationsOf augurId (Action.legalActions S.alice mine))) 1
     Spec.assertEqWith s "and not one step later" (activationsOf augurId (Action.legalActions S.alice later)) []
 
 -- Alice with `n` untapped Mountains and a settled Cinder Elemental, holding
@@ -966,7 +967,7 @@ sphinxBoard s registry energy = do
   island <- S.printingOf s registry "Island"
   mountain <- S.printingOf s registry "Mountain"
   let (srcId, g0) = S.addPermanent sphinx S.alice (S.landsFor island S.alice 2 (S.landsInPlay plains 1))
-      g1 = List.foldl' (\gs _ -> snd (S.addLibraryCard mountain S.alice gs)) g0 [1 .. 6 :: Int]
+      g1 = Foldable.foldl' (\gs _ -> snd (S.addLibraryCard mountain S.alice gs)) g0 [1 .. 6 :: Int]
       g2 = S.addPlayerCounter PlayerCounterKind.Energy energy S.alice g1
   pure
     ( sphinx,
@@ -995,7 +996,7 @@ sphinxHubBoard s registry energy = do
   mountain <- S.printingOf s registry "Mountain"
   let (srcId, g0) = S.addPermanent sphinx S.alice (S.landsFor island S.alice 1 (S.landsInPlay plains 1))
       (_, g1) = S.addPermanent hub S.alice g0
-      g2 = List.foldl' (\gs _ -> snd (S.addLibraryCard mountain S.alice gs)) g1 [1 .. 6 :: Int]
+      g2 = Foldable.foldl' (\gs _ -> snd (S.addLibraryCard mountain S.alice gs)) g1 [1 .. 6 :: Int]
       g3 = S.addPlayerCounter PlayerCounterKind.Energy energy S.alice g2
   pure
     ( sphinx,
@@ -1013,7 +1014,7 @@ sphinxHubBoard s registry energy = do
 -- white.
 answerXMakingBlue :: Natural.Natural -> PlayerId.PlayerId -> Prompt.Prompt r -> r
 answerXMakingBlue x who p = case p of
-  Prompt.ChooseManaYield _ _ _ candidates -> Maybe.fromMaybe (NonEmpty.head candidates) (List.find (any ((== ManaType.Colored Color.Blue) . ManaUnit.manaType) . Mana.yieldUnits) (NonEmpty.toList candidates))
+  Prompt.ChooseManaYield _ _ _ candidates -> Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (Foldable.any ((== ManaType.Colored Color.Blue) . ManaUnit.manaType) . Mana.yieldUnits) (NonEmpty.toList candidates))
   _ -> answerXAt x who p
 
 -- Announces X and aims every target slot at `who`.
@@ -1086,7 +1087,7 @@ variableActivationCostSpec s registry =
         capacitor <- S.printingOf s registry "Synthetic Twin Capacitor"
         mountain <- S.printingOf s registry "Mountain"
         let (srcId, g0) = S.addPermanent capacitor S.alice (S.landsInPlay mountain 0)
-            g1 = List.foldl' (\gs _ -> snd (S.addLibraryCard mountain S.alice gs)) g0 [1 .. 6 :: Int]
+            g1 = Foldable.foldl' (\gs _ -> snd (S.addLibraryCard mountain S.alice gs)) g0 [1 .. 6 :: Int]
             g2 = S.addPlayerCounter PlayerCounterKind.Energy energy S.alice g1
         pure
           ( capacitor,
@@ -1109,7 +1110,7 @@ variableActivationCostSpec s registry =
             naming p = case p of
               Prompt.ChooseManaSource _ _ _ candidates _ ->
                 let wanted c = (c == hubId) == viaHub
-                 in Just (Maybe.fromMaybe (NonEmpty.head candidates) (List.find wanted (NonEmpty.toList candidates)))
+                 in Just (Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find wanted (NonEmpty.toList candidates)))
               _ -> answerXMakingBlue 2 S.bob p
             after = snd (Engine.runGamePure naming g2 (Activate.activateAbility S.alice srcId (theAbility sphinx) >> Stack.resolveTop))
         pure after
@@ -1428,7 +1429,7 @@ graveyardEffectZoneSpec s registry = Spec.describe s "GraveyardEffectZone" $ do
           )
   Spec.it s "CR 113.6m Sandman's ability is offered from the graveyard" $ do
     (sandmanId, landId, gs) <- sandmanBoard True
-    Spec.assertBool s (any (isActivationOf sandmanId) (Action.legalActions S.alice gs)) "CR 113.6m the activation is a legal action"
+    Spec.assertBool s (Foldable.any (isActivationOf sandmanId) (Action.legalActions S.alice gs)) "CR 113.6m the activation is a legal action"
     case Activatable.abilitiesFor sandmanId gs of
       [ability] -> do
         let aiming :: Prompt.Prompt r -> r
@@ -1437,8 +1438,8 @@ graveyardEffectZoneSpec s registry = Spec.describe s "GraveyardEffectZone" $ do
               _ -> S.identityAnswer p
             after = S.runPure aiming gs (Activate.activateAbility S.alice sandmanId ability >> Stack.resolveTop)
         Spec.assertEqWith s "CR 608.2f the graveyard is empty" (Game.zoneMembers Zone.Graveyard S.alice after) []
-        Spec.assertEqWith s "and Sandman and the land card are on the battlefield" (length (Game.zoneMembers Zone.Battlefield S.alice after)) 7
-      abilities -> Spec.assertEqWith s "exactly one ability from the graveyard" (length abilities) 1
+        Spec.assertEqWith s "and Sandman and the land card are on the battlefield" (Foldable.length (Game.zoneMembers Zone.Battlefield S.alice after)) 7
+      abilities -> Spec.assertEqWith s "exactly one ability from the graveyard" (Foldable.length abilities) 1
 
 -- CR 602.1b: an activation instruction "may state which players can activate
 -- that ability", which is what CR 602.2's "unless the object specifically says
@@ -1466,7 +1467,7 @@ graveyardEffectZoneSpec s registry = Spec.describe s "GraveyardEffectZone" $ do
 anyPlayerActivationSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 anyPlayerActivationSpec s registry = Spec.describe s "Any player may activate" $ do
   let offeredTo pid oid gs =
-        any
+        Foldable.any
           (\a -> case a of A.Activate o _ -> o == oid; _ -> False)
           ( Action.legalActions
               pid
@@ -1516,7 +1517,7 @@ anyPlayerActivationSpec s registry = Spec.describe s "Any player may activate" $
 hoistBoardOf :: Printing.Printing -> Int -> GameState.GameState
 hoistBoardOf printing n =
   let addOne gs _ = snd (S.addPermanent printing S.alice gs)
-      board = List.foldl' addOne (Setup.emptyGame S.bothPlayers) [1 .. n]
+      board = Foldable.foldl' addOne (Setup.emptyGame S.bothPlayers) [1 .. n]
    in board
         { GameState.turn =
             (GameState.turn board)
@@ -1530,7 +1531,7 @@ hoistBoardOf printing n =
 hoistMixedBoard :: [Printing.Printing] -> Int -> GameState.GameState
 hoistMixedBoard printings n =
   let addOne gs printing = snd (S.addPermanent printing S.alice gs)
-      board = List.foldl' addOne (Setup.emptyGame S.bothPlayers) (concat (replicate n printings))
+      board = Foldable.foldl' addOne (Setup.emptyGame S.bothPlayers) (Foldable.concat (replicate n printings))
    in board
         { GameState.turn =
             (GameState.turn board)
@@ -1561,7 +1562,7 @@ referenceActivations :: PlayerId.PlayerId -> GameState.GameState -> [A.Action]
 referenceActivations pid gs =
   let forObject oid = fmap (A.Activate oid) (filter (\ab -> Activatable.activatable pid oid ab gs) (Activatable.abilitiesFor oid gs))
       zones = Activatable.activationSources pid gs
-   in concatMap forObject zones <> fmap A.ActivateManaAbility (Mana.manaSources Cost.manaActivations pid gs)
+   in Foldable.concatMap forObject zones <> fmap A.ActivateManaAbility (Mana.manaSources Cost.manaActivations pid gs)
 
 -- The enumeration's activation slice. EXHAUSTIVE over Action, so a new kind of
 -- action has to be classified here rather than silently dropping out of the
@@ -1615,7 +1616,7 @@ hoistDifferentialSpec s registry = do
         oids = Set.toList (GameState.battlefield board)
         viaPlain oid = filter (\ab -> Activatable.activatable S.alice oid ab board) (Activatable.abilitiesFor oid board)
         viaThreaded oid = filter (\ab -> threadedGate S.alice oid ab board) (Activatable.abilitiesFor oid board)
-    Spec.assertEqWith s "the plain gate offers something to differ about" (fmap (length . viaPlain) oids) (replicate 8 1)
+    Spec.assertEqWith s "the plain gate offers something to differ about" (fmap (Foldable.length . viaPlain) oids) (replicate 8 1)
     Spec.assertEqWith s "and the threaded gate agrees with it object for object" (fmap viaThreaded oids) (fmap viaPlain oids)
 
   -- THE WHOLE MENU, not one gate.
@@ -1633,7 +1634,7 @@ hoistDifferentialSpec s registry = do
     -- 6 Sorcerer activations + 6 Elf and 6 Mountain mana activations, and
     -- nothing from the Bears: three different answers on one board, so a hoist
     -- that reused one permanent's answer cannot pass this.
-    Spec.assertEqWith s "the reference offers three different per-permanent answers to differ about" (length reference) 18
+    Spec.assertEqWith s "the reference offers three different per-permanent answers to differ about" (Foldable.length reference) 18
     Spec.assertEqWith s "and the hoisted enumeration answers it action for action" (activationsIn (Action.legalActions S.alice board)) reference
 
   -- The cost walks Snapshot hoists: Bloodthrone Vampire's sacrifice
@@ -1646,7 +1647,7 @@ hoistDifferentialSpec s registry = do
     let board = hoistMixedBoard printings 1
         offered gs = activationsIn (Action.legalActions S.alice gs)
         crews gs =
-          length
+          Foldable.length
             ( filter
                 (== dreadnoughtId)
                 ( do
@@ -1663,7 +1664,7 @@ hoistDifferentialSpec s registry = do
     Spec.assertEqWith
       s
       "the Vampire's sacrifice is offered"
-      ( length
+      ( Foldable.length
           ( do
               A.Activate oid _ <- offered enchanted
               Monad.guard (oid == vampireId)
@@ -1744,7 +1745,7 @@ silencedSentinelSpec s registry = Spec.describe s "Synthetic Silenced Sentinel (
     (_, after) <- S.runScriptOrFail s (S.turn 1 [silencing, attacking]) built S.combatGame
     Spec.assertEqWith s "CR 613.1f the trigger is gone, so alice gains no life" (S.lifeOf S.alice after) (Just 20)
     Spec.assertEqWith s "and the Plains paid for the removal, the attack tapping the Sentinel" (S.tappedCount S.alice after) 2
-    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (length . (\x -> Projection.abilitiesOf x after)) (sentinelsOf after)) [1]
+    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (Foldable.length . (\x -> Projection.abilitiesOf x after)) (sentinelsOf after)) [1]
 
 -- CR 613.1f / 604.2: Synthetic Muted Captain's "{W}: Until end of turn, this
 -- creature loses "Other creatures you control get +1/+0."" names its own STATIC
@@ -1774,7 +1775,7 @@ mutedCaptainSpec s registry = Spec.describe s "Synthetic Muted Captain (CR 613.1
     (_, after) <- S.runScriptOrFail s (S.turn 1 [muting, noAttack]) built S.combatGame
     Spec.assertEqWith s "CR 613.1f the named static ability is gone, so the Piker loses +1/+0" (powers "Goblin Piker" after) [Just 2]
     Spec.assertEqWith s "and the Plains paid for the removal" (S.tappedCount S.alice after) 1
-    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (length . (\x -> Projection.abilitiesOf x after)) (named "Synthetic Muted Captain" after)) [1]
+    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (Foldable.length . (\x -> Projection.abilitiesOf x after)) (named "Synthetic Muted Captain" after)) [1]
 
 -- CR 613.1f / 509.1b: Synthetic Grounded Sentry's "{W}: Until end of turn, this
 -- creature loses 'This creature can't block.'" names its own RULE ability, so
@@ -1802,7 +1803,7 @@ groundedSentrySpec s registry = Spec.describe s "Synthetic Grounded Sentry (CR 6
     built <- S.buildBoardOrFail s registry board
     (_, after) <- S.runScriptOrFail s (S.turn 1 [freeing, attacking, blocking]) built S.combatGame
     Spec.assertEqWith s "CR 613.1f the Sentry blocked, so bob took no damage" (S.lifeOf S.bob after) (Just 20)
-    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (length . (\x -> Projection.abilitiesOf x after)) (sentriesOf after)) [1]
+    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (Foldable.length . (\x -> Projection.abilitiesOf x after)) (sentriesOf after)) [1]
 
 -- CR 613.1f / 604.2: Synthetic Hushed Warden's "{W}: Until end of turn, this
 -- creature loses 'Your opponents can't gain life.'" names its own PLAYER ability.
@@ -1830,7 +1831,7 @@ hushedWardenSpec s registry = Spec.describe s "Synthetic Hushed Warden (CR 613.1
     built <- S.buildBoardOrFail s registry board
     (_, after) <- S.runScriptOrFail s (S.turn 1 [unhushing, attacking, noBlock]) built S.combatGame
     Spec.assertEqWith s "CR 613.1f the named player ability is gone, so bob gains 1 life" (S.lifeOf S.bob after) (Just 21)
-    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (length . (\x -> Projection.abilitiesOf x after)) (wardensOf after)) [1]
+    Spec.assertEqWith s "CR 613.1f the activated ability, named by nothing, stays" (fmap (Foldable.length . (\x -> Projection.abilitiesOf x after)) (wardensOf after)) [1]
 
 -- CR 613.1f / 613.7: Synthetic Tethering Charm GRANTS "This creature can't
 -- block." and its "{W}: Until end of turn, enchanted creature loses 'This
@@ -1865,7 +1866,7 @@ tetheringCharmSpec s registry = Spec.describe s "Synthetic Tethering Charm (CR 6
     built <- S.buildBoardOrFail s registry board
     (_, after) <- S.runScriptOrFail s (S.turn 1 [untethering, attacking, blocking]) built S.combatGame
     Spec.assertEqWith s "CR 613.1f the granted restriction is gone, so the Giant blocked and bob took no damage" (S.lifeOf S.bob after) (Just 20)
-    Spec.assertEqWith s "the Charm is still on the battlefield" (length (charmsOf after)) 1
+    Spec.assertEqWith s "the Charm is still on the battlefield" (Foldable.length (charmsOf after)) 1
 
 -- CR 700.2a: Three Bowls of Porridge's modes once remembered can't be chosen,
 -- so the gate refuses the ability with none left. No board reaches that: its
@@ -1908,8 +1909,8 @@ locusLicidSpec s registry =
     island <- S.printingOf s registry "Island"
     licid <- S.printingOf s registry "Gliding Licid"
     giant <- S.printingOf s registry "Hill Giant"
-    twins <- mapM (S.printingOf s registry) ["Gliding Licid", "Gliding Licid", "Withered Wretch", "Brothers of Fire"]
-    single <- mapM (S.printingOf s registry) ["Gliding Licid", "Brothers of Fire", "Withered Wretch", "Brothers of Fire"]
+    twins <- traverse (S.printingOf s registry) ["Gliding Licid", "Gliding Licid", "Withered Wretch", "Brothers of Fire"]
+    single <- traverse (S.printingOf s registry) ["Gliding Licid", "Brothers of Fire", "Withered Wretch", "Brothers of Fire"]
     let (giantId, g0) = S.addPermanent giant S.bob (S.landsInPlay island 9)
         (jewelId, g1) = S.addPermanent jewel S.alice g0
         licidModals = let (o, g) = S.addPermanent licid S.bob g1 in fmap ActivatedAbility.modal (Activatable.abilitiesFor o g)
@@ -1923,34 +1924,34 @@ locusLicidSpec s registry =
                           TurnRegisters.phase = Phase.PostcombatMain
                         }
                   )
-                  (List.foldl' (\g p -> snd (S.addGraveyardCard p S.alice g)) g1 materials)
+                  (Foldable.foldl' (\g p -> snd (S.addGraveyardCard p S.alice g)) g1 materials)
 
               crafted = case filter isCraftAbility (Activatable.abilitiesFor jewelId board) of
                 [ability] -> S.runPure S.identityAnswer board (Activate.activateAbility S.alice jewelId ability >> Stack.resolveTop)
                 _ -> board
-           in List.foldl' (\g _ -> snd (S.addPermanent island S.alice g)) crafted [1 .. 3 :: Int]
+           in Foldable.foldl' (\g _ -> snd (S.addPermanent island S.alice g)) crafted [1 .. 3 :: Int]
         locusIn g = filter (\o -> Set.member (CardName.MkCardName (Text.pack "Locus of Enlightenment")) (Projection.namesOf o g)) (Game.zoneMembers Zone.Battlefield S.alice g)
         offered g = do
           A.Activate o a <- Action.legalActions S.alice g
-          Monad.guard (elem o (locusIn g))
-          Monad.guard (elem (ActivatedAbility.modal a) licidModals)
+          Monad.guard (Foldable.elem o (locusIn g))
+          Monad.guard (Foldable.elem (ActivatedAbility.modal a) licidModals)
           pure (o, a)
-        untapLocus g = g {GameState.objects = List.foldl' (flip (Map.adjust (\o -> o {Object.tapped = TapState.Untapped}))) (GameState.objects g) (locusIn g)}
+        untapLocus g = g {GameState.objects = Foldable.foldl' (flip (Map.adjust (\o -> o {Object.tapped = TapState.Untapped}))) (GameState.objects g) (locusIn g)}
         animate g = case offered g of
           (o, a) : _ -> untapLocus (S.runPure (aimAtOffered giantId) g (Activate.activateAbility S.alice o a))
           [] -> g
         once = animate (craftWith twins)
-    Spec.assertEqWith s "CR 602.5c / 113.2c with one Licid ability spent, the Locus's other Licid ability is still offered" (null (offered once)) False
+    Spec.assertEqWith s "CR 602.5c / 113.2c with one Licid ability spent, the Locus's other Licid ability is still offered" (Foldable.null (offered once)) False
     Spec.assertEqWith s "CR 602.5b but neither is offered a third time this turn" (fmap fst (offered (animate once))) []
-    Spec.assertEqWith s "CR 602.5b a Locus with one Licid ability is offered it, then not again" (fmap (null . offered) [craftWith single, animate (craftWith single)]) [False, True]
+    Spec.assertEqWith s "CR 602.5b a Locus with one Licid ability is offered it, then not again" (fmap (Foldable.null . offered) [craftWith single, animate (craftWith single)]) [False, True]
     let licidsOn g = do
           o <- locusIn g
           a <- Projection.abilitiesOf o g
-          Monad.guard (elem (ActivatedAbility.modal a) licidModals)
+          Monad.guard (Foldable.elem (ActivatedAbility.modal a) licidModals)
           pure a
         resolved = S.runPure (aimAtOffered giantId) once Stack.resolveTop
-    Spec.assertEqWith s "CR 613.7e / 613.9 the attached Locus's later grant gives back the ability the Licid's resolution removed" (length (licidsOn resolved)) 2
-    Spec.assertEqWith s "the resolution attached the Locus" (length (filter (\o -> ((Object.attachedTo =<< Game.lookupObject o resolved) >>= Recipient.objectOf) == Just giantId) (locusIn resolved))) 1
+    Spec.assertEqWith s "CR 613.7e / 613.9 the attached Locus's later grant gives back the ability the Licid's resolution removed" (Foldable.length (licidsOn resolved)) 2
+    Spec.assertEqWith s "the resolution attached the Locus" (Foldable.length (filter (\o -> ((Object.attachedTo =<< Game.lookupObject o resolved) >>= Recipient.objectOf) == Just giantId) (locusIn resolved))) 1
 
 -- CR 113.6 / 604.2: Villainous Ogre's "As long as you control a Demon, this
 -- creature has '{B}: Regenerate this creature.'" is a static ability, so it
@@ -1981,8 +1982,8 @@ craftGrantZoneSpec s registry = Spec.describe s "CR 113.6 an as-long-as grant of
                 }
           }
       withGraveyard names g = do
-        printings <- mapM (S.printingOf s registry) names
-        pure (List.foldl' (\acc p -> snd (S.addGraveyardCard p S.alice acc)) g printings)
+        printings <- traverse (S.printingOf s registry) names
+        pure (Foldable.foldl' (\acc p -> snd (S.addGraveyardCard p S.alice acc)) g printings)
       craftOffers jewelId g = do
         A.Activate o a <- Action.legalActions S.alice g
         Monad.guard (o == jewelId)
@@ -1993,7 +1994,7 @@ craftGrantZoneSpec s registry = Spec.describe s "CR 113.6 an as-long-as grant of
     withOgre <- withGraveyard ["Brothers of Fire", "Withered Wretch", "Omen Hawker", "Villainous Ogre"] g1
     withFourth <- withGraveyard ["Brothers of Fire", "Withered Wretch", "Omen Hawker", "Brothers of Fire"] g1
     Spec.assertEqWith s "CR 113.6 / 118.3 the Ogre card has no regenerate in the graveyard, so craft is not offered" (craftOffers jewelId (ready withOgre)) []
-    Spec.assertEqWith s "and a fourth real material in its place makes craft payable" (length (craftOffers jewelId (ready withFourth))) 1
+    Spec.assertEqWith s "and a fourth real material in its place makes craft payable" (Foldable.length (craftOffers jewelId (ready withFourth))) 1
 
 -- Saheeli's Lattice on alice's battlefield with five Mountains, which is exactly
 -- {4}{R}, and the named printings on her battlefield, in her graveyard and in
@@ -2002,12 +2003,12 @@ latticeBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Regis
 latticeBoard s registry there graveyard exiled = do
   lattice <- S.printingOf s registry "Saheeli's Lattice"
   mountain <- S.printingOf s registry "Mountain"
-  thereP <- mapM (S.printingOf s registry) there
-  graveyardP <- mapM (S.printingOf s registry) graveyard
-  exiledP <- mapM (S.printingOf s registry) exiled
+  thereP <- traverse (S.printingOf s registry) there
+  graveyardP <- traverse (S.printingOf s registry) graveyard
+  exiledP <- traverse (S.printingOf s registry) exiled
   let (latticeId, g0) = S.addPermanent lattice S.alice (S.landsInPlay mountain 5)
       place add (sofar, g) p = let (i, g') = add p S.alice g in (sofar <> [i], g')
-      (ids, g1) = List.foldl' (place S.addExiledCard) (List.foldl' (place S.addGraveyardCard) (List.foldl' (place S.addPermanent) ([], g0) thereP) graveyardP) exiledP
+      (ids, g1) = Foldable.foldl' (place S.addExiledCard) (Foldable.foldl' (place S.addGraveyardCard) (Foldable.foldl' (place S.addPermanent) ([], g0) thereP) graveyardP) exiledP
   pure
     ( latticeId,
       g1

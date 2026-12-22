@@ -5,6 +5,7 @@ module Parun.Engine.Activate where
 import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -232,7 +233,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- a pool's "that player's graveyard" reads it at CR 601.2c and CR 608.2b
       -- alike. Nobody to choose rejects the activation below.
       announcedPlayer <- traverse (\each -> (,) (PlayerSlot.slot each) <$> Players.chooseOne pid abilId Nothing (Players.offer pid gs (PlayerSlot.players each))) (ActivatedAbility.chosenPlayer ability)
-      let unchosen = any (Maybe.isNothing . snd) announcedPlayer
+      let unchosen = Foldable.any (Maybe.isNothing . snd) announcedPlayer
           chosenSeed =
             Map.fromList
               ( do
@@ -321,7 +322,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- fence: no card pairs a criterion reading X with a second cost, and one
       -- cost is paid whether offered or not.
       let admitsModes cost = Modal.selectionSatisfiedBy legal (settledGiven Map.empty (const (Natural.length legal)) cost) chosenModes
-          offeredCosts = filter (\cost -> admitsModes cost && any (\x -> Activatable.payableCostAt aimableUnannounced x facts spendable pid srcId gs cost) (Activatable.gateXs mCeiling floorX pid srcId gs cost)) (Activatable.costsFor (PlayerEffect.applying pid gs) pid srcId ability gs)
+          offeredCosts = filter (\cost -> admitsModes cost && Foldable.any (\x -> Activatable.payableCostAt aimableUnannounced x facts spendable pid srcId gs cost) (Activatable.gateXs mCeiling floorX pid srcId gs cost)) (Activatable.costsFor (PlayerEffect.applying pid gs) pid srcId ability gs)
       printedCost <- case offeredCosts of
         _ : _ : _ -> CandidateCost.cost <$> Game.choose (Prompt.ChooseCost decider pid abilId (fmap Cost.untagged offeredCosts) Seq.empty CostStep.Announcement)
         [only] -> pure only
@@ -350,11 +351,11 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           else Just <$> Target.chooseTargets (ActivatedAbility.name ability) pid abilId srcId chosenSeed 0 slots unannouncedSets
       let -- CR 107.3c: the X the ability's own text defines, which its activator
           -- does not get to choose -- read here and once, the ceiling's timing.
-          defined = Cost.definedX (sequence =<< announcedPlayer) mDefining (maybe Map.empty (\(aimed, _, _) -> aimed) earlyTargets) pid srcId ability gs
+          defined = Cost.definedX (sequenceA =<< announcedPlayer) mDefining (maybe Map.empty (\(aimed, _, _) -> aimed) earlyTargets) pid srcId ability gs
           -- CR 107.3c: no card to define X leaves it undefined, and an answer
           -- outside the offer is rejected. A fence: Activatable's gate and the
           -- offer keep both out of reach, so no test observes it.
-          undefinedX = Cost.undefinedX pid srcId ability gs || maybe False (\offered -> maybe True (\y -> notElem y offered) mDefining) definingCandidates
+          undefinedX = Cost.undefinedX pid srcId ability gs || maybe False (\offered -> maybe True (\y -> Foldable.notElem y offered) mDefining) definingCandidates
       -- A withdrawal (CR 734.1) rewinds the activation at the gate below.
       xAnswer <-
         if Cost.hasVariable printedCost
@@ -429,7 +430,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- one predicate over one cost instead of two spellings of when the gate
       -- applies.
       -- An answer outside the offered costs is rejected, ChooseCost's contract.
-      if xWithdrawn || unchosen || undefinedX || overCeiling || underFloor || not (Modal.selectionSatisfiedBy legal settledSelection chosenModes) || (length offeredCosts > 1 && notElem printedCost offeredCosts) || not (Activatable.payableCost aimable facts paying pid srcId gs announcedAtX)
+      if xWithdrawn || unchosen || undefinedX || overCeiling || underFloor || not (Modal.selectionSatisfiedBy legal settledSelection chosenModes) || (Foldable.length offeredCosts > 1 && Foldable.notElem printedCost offeredCosts) || not (Activatable.payableCost aimable facts paying pid srcId gs announcedAtX)
         then reject -- the whole activation is a no-op
         else do
           -- CR 118.13a's announcement, which names an activated ability's
@@ -632,7 +633,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                       -- own {T} is not recorded: no reader can observe it.
                       let costTapped = Set.union tappers (Set.fromList (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Binding.tappedPermanent (Binding.targetsOf bound)))))
                           paidTaps = fmap (\tapped -> GameEvent.TappedToPay TappedToPay.MkTappedToPay {TappedToPay.permanent = tapped, TappedToPay.source = srcId, TappedToPay.keyword = Keyword.familyOf =<< stamp}) (Set.toAscList costTapped)
-                      Monad.unless (null paidTaps) (Event.simultaneously (Monad.mapM_ (State.modify' . Event.recordEvent) paidTaps))
+                      Monad.unless (Foldable.null paidTaps) (Event.simultaneously (Foldable.traverse_ (State.modify' . Event.recordEvent) paidTaps))
                       -- CR 601.2c through CR 602.2b: each chosen object became a
                       -- target of this ability, which is what CR 702.21a's ward
                       -- watches -- and an activated ability is the half
@@ -650,7 +651,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                       Event.committedCrime announced abilId pid chosen
                       -- CR 406.4 through CR 602.2b: Cast.castProposed's reveal of a
                       -- target drawn out of a face-down pile, as briefly.
-                      Monad.mapM_ (Event.reveal RevealCause.Ordinary pid) drawn
+                      Foldable.traverse_ (Event.reveal RevealCause.Ordinary pid) drawn
                       -- CR 121.8: the ability has become activated (CR 602.2b), so
                       -- a card drawn while paying for it turns face up and its
                       -- reveal is offered.

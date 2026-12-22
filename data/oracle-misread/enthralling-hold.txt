@@ -1,0 +1,1 @@
+"You can't choose an untapped ... as your target as you cast this spell" is a line of its own; the data puts it on the enchant slot.

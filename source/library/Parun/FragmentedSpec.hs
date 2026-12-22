@@ -39,7 +39,6 @@ module Parun.FragmentedSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -392,8 +391,8 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
 islands :: Printing.Printing -> Word.Word64 -> Int -> GameState.GameState
 islands island by tapped =
   let add (oids, gs) _ = Bifunctor.first (: oids) (S.addPermanent island S.alice gs)
-      (added, placed) = List.foldl' add ([], Setup.emptyGame S.bothPlayers) [1 :: Int .. 4]
-      board = inMain (List.foldl' (flip S.tapObject) placed (take tapped (reverse added)))
+      (added, placed) = Foldable.foldl' add ([], Setup.emptyGame S.bothPlayers) [1 :: Int .. 4]
+      board = inMain (Foldable.foldl' (flip S.tapObject) placed (take tapped (reverse added)))
       moved oid = ObjectId.MkObjectId (ObjectId.unwrap oid + by)
       restamped obj = obj {Object.timestamp = Timestamp.MkTimestamp (Timestamp.unwrap (Object.timestamp obj) + Word64.toNatural by)}
    in board {GameState.objects = fmap restamped (Map.mapKeys moved (GameState.objects board)), GameState.battlefield = Set.map moved (GameState.battlefield board)}
@@ -453,7 +452,7 @@ looping tapping rousing tapperId rouserId target p = case p of
     let activationsOf oid = filter (activates oid) actions
     case (stage :: Int, activationsOf tapperId, activationsOf rouserId) of
       (0, own, _) | pid == tapping -> do
-        let seen = offered <> [not (null own)]
+        let seen = offered <> [not (Foldable.null own)]
         case own of
           action : _ | activations < budget -> do
             State.put (1, activations + 1, seen)
@@ -485,7 +484,7 @@ activates oid action = case action of
 -- The way of tapping a source that yields `wanted`, or the head of the offer.
 yielding :: ManaType.ManaType -> NonEmpty.NonEmpty ManaOption.ManaOption -> ManaOption.ManaOption
 yielding wanted candidates =
-  Maybe.fromMaybe (NonEmpty.head candidates) (List.find (any ((== wanted) . ManaUnit.manaType) . Mana.yieldUnits) (NonEmpty.toList candidates))
+  Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (Foldable.any ((== wanted) . ManaUnit.manaType) . Mana.yieldUnits) (NonEmpty.toList candidates))
 
 -- alice, active in her precombat main phase with an empty pool, controls
 -- Shadowspear and Birds of Paradise; bob controls a Synthetic Rouser. alice
@@ -508,8 +507,8 @@ spearing :: ObjectId.ObjectId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Asked
 spearing spearId birdsId rouserId asked = case Asked.prompt asked of
   Prompt.ChooseAction _ pid actions -> do
     (left, attempted, alicesLap, made) <- State.get
-    let stacked = not (null (TurnRegisters.stack (GameState.turn (Asked.game asked))))
-        open recorded = case List.find (losesFrom spearId) actions of
+    let stacked = not (Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked))))
+        open recorded = case Foldable.find (losesFrom spearId) actions of
           Just action | left > 0 -> do
             State.put (left - 1, True, alicesLap, recorded)
             pure action
@@ -532,14 +531,14 @@ spearing spearId birdsId rouserId asked = case Asked.prompt asked of
             if not stacked && alicesLap
               then open made
               else pure Action.Pass
-      else case List.find (activates rouserId) actions of
+      else case Foldable.find (activates rouserId) actions of
         Just action | not stacked && not alicesLap -> do
           State.put (left, False, True, made)
           pure action
         _ -> pure Action.Pass
   -- FILTERED out of the offer, never built (CR 608.2b re-reads it).
   Prompt.ChooseTargets _ _ _ sets -> pure (fmap (Set.filter (== Recipient.ToCreature birdsId) . snd) sets)
-  Prompt.ChooseManaSource _ _ _ candidates _ -> pure (List.find (== birdsId) (NonEmpty.toList candidates))
+  Prompt.ChooseManaSource _ _ _ candidates _ -> pure (Foldable.find (== birdsId) (NonEmpty.toList candidates))
   Prompt.ChooseExtraManaSource {} -> pure Nothing
   Prompt.ChooseManaYield _ _ _ candidates -> pure (yielding (ManaType.Colored Color.Green) candidates)
   Prompt.ReverseManaAbilities {} -> pure OptionalDecision.Exercises
@@ -580,8 +579,8 @@ lapping :: ObjectId.ObjectId -> ObjectId.ObjectId -> Recipient.Recipient -> Aske
 lapping tapperId rouserId aim asked = case Asked.prompt asked of
   Prompt.ChooseAction _ pid actions -> do
     (left, attempted, alicesLap, made) <- State.get
-    let stacked = not (null (TurnRegisters.stack (GameState.turn (Asked.game asked))))
-        open recorded = case List.find (activates tapperId) actions of
+    let stacked = not (Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked))))
+        open recorded = case Foldable.find (activates tapperId) actions of
           Just action | left > 0 -> do
             State.put (left - 1, True, alicesLap, recorded)
             pure action
@@ -604,7 +603,7 @@ lapping tapperId rouserId aim asked = case Asked.prompt asked of
             if not stacked && alicesLap
               then open made
               else pure Action.Pass
-      else case List.find (activates rouserId) actions of
+      else case Foldable.find (activates rouserId) actions of
         Just action | not stacked && not alicesLap -> do
           State.put (left, False, True, made)
           pure action
@@ -624,7 +623,7 @@ losesFrom spearId action = case action of
   Action.Activate source ability ->
     source == spearId
       && not
-        ( null
+        ( Foldable.null
             ( do
                 mode <- Foldable.toList (Modal.modes (ActivatedAbility.modal ability))
                 Effect.ModifyTarget _ <- Foldable.toList (Mode.allEffects mode)

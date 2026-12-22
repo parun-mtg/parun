@@ -38,6 +38,7 @@ import qualified Data.Maybe as Maybe
 import Data.Sequence (ViewL ((:<)), (<|), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
@@ -267,7 +268,7 @@ import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 -- about -- and then recordTransformed writes CR 701.27b's event.
 transformed :: [ObjectId.ObjectId] -> Game.Type.Game ()
 transformed oids = do
-  Monad.mapM_ (applyReplacements . ProposedEvent.WouldTransform) oids
+  Foldable.traverse_ (applyReplacements . ProposedEvent.WouldTransform) oids
   State.modify' (Status.recordTransformed oids)
 
 -- CR 701.27a: turn one permanent over as a replacement's instruction, answering
@@ -284,7 +285,7 @@ transformSource oid = do
           turned = Game.facesTurned (GameState.objects g1) (GameState.objects g2) [oid]
       State.put g2
       transformed turned
-      pure (not (null turned))
+      pure (not (Foldable.null turned))
 
 -- CR 119.4: the payment is subtracted from the player's life total. The CR 704.5a
 -- state-based action that may follow is the existing one in Parun.Engine.Sba --
@@ -366,7 +367,7 @@ performTurnFaceUp pid road announcedX oid = do
       -- 614.1e's loop is skipped with it, since a permanent that did not turn
       -- over was never being turned over. data/scenarios/visibility's CR
       -- 701.40g case proves the reveal.
-      Monad.forM_ (Projection.controllerOf oid gs) $ \controller ->
+      Foldable.for_ (Projection.controllerOf oid gs) $ \controller ->
         Reveal.reveal RevealCause.Ordinary controller oid
     else do
       -- CR 708.8: the copiable values revert, which for parun is the status
@@ -457,7 +458,7 @@ turnFaceUpByEffect pid oid = do
 turnFaceUpByStatus :: ObjectId.ObjectId -> Game.Type.Game ()
 turnFaceUpByStatus oid = do
   gs <- State.get
-  Monad.forM_ (Projection.controllerOf oid gs) (\x -> turnFaceUpByEffect x oid)
+  Foldable.for_ (Projection.controllerOf oid gs) (\x -> turnFaceUpByEffect x oid)
 
 -- CR 701.26a: turn one permanent sideways from an upright position, and record
 -- that it did. The single funnel every route that taps goes through --
@@ -754,14 +755,14 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
     bucket
       | Just from <- diverting,
         ProposedEvent.WouldEnter oid <- event,
-        all ((== ReplacementBucket.Other) . Replacement.bucketOf) bucket -> do
+        Foldable.all ((== ReplacementBucket.Other) . Replacement.bucketOf) bucket -> do
           let redirects = snd (Step.freshCandidates here Nothing gs (Set.insert oid batch) Map.empty Set.empty mempty Map.empty (Mint.enteringFrom from oid))
-              isRedirect candidate = any ((== ReplacementCandidate.identity candidate) . ReplacementCandidate.identity) redirects
+              isRedirect candidate = Foldable.any ((== ReplacementCandidate.identity candidate) . ReplacementCandidate.identity) redirects
               continue redirected = case redirected of
                 Just (ProposedEvent.WouldChangeZone zc _ _ _)
                   | ZoneChange.to zc == Zone.Battlefield -> loop settle asOf batch Nothing allowances applied prevented exiledBy shuffling arriving split event
                 _ -> pure (redirected, [], prevented, exiledBy, shuffling, arriving, split, applied)
-          if null bucket || null redirects || not (all ((== ReplacementBucket.Other) . Replacement.bucketOf) redirects)
+          if Foldable.null bucket || Foldable.null redirects || not (Foldable.all ((== ReplacementBucket.Other) . Replacement.bucketOf) redirects)
             then continue =<< divertEntry batch from oid
             else do
               picked <- Replacement.choose gs event (bucket <> redirects)
@@ -1018,7 +1019,7 @@ apply settle batch applied batchPrevented candidate event =
           -- permanent.
           Monad.when revealing $ do
             gs <- State.get
-            Monad.forM_ (Game.lookupObject (ZoneChange.departed zc) gs) $ \obj ->
+            Foldable.for_ (Game.lookupObject (ZoneChange.departed zc) gs) $ \obj ->
               Reveal.reveal RevealCause.Ordinary (Object.owner obj) (ZoneChange.departed zc)
           -- CR 614.1a / 614.6: "instead exile it and ...", the riders part of
           -- the modified event. QUEUED for DamageRewrite.RunEffects' reason
@@ -1225,7 +1226,7 @@ apply settle batch applied batchPrevented candidate event =
                 ask made pid = do
                   name <- Game.choose (Prompt.ChooseCardName (Decide.deciderFor pid gs) pid oid restriction made) >>= Game.lookUpChosenName
                   pure (made |> (pid, name))
-            fmap (Map.fromList . fmap (fmap Set.singleton) . Foldable.toList) (Monad.foldM ask Seq.empty choosers)
+            fmap (Map.fromList . fmap (fmap Set.singleton) . Foldable.toList) (Foldable.foldlM ask Seq.empty choosers)
         Replacement.consume (ReplacementCandidate.identity candidate)
         State.modify' $ \g -> Game.recordChoice Chosen.Names (Game.acquisitionOf oid g) (const (Just picked)) oid g
         pure (Just event)
@@ -1397,7 +1398,7 @@ apply settle batch applied batchPrevented candidate event =
             recipient <- Players.chooseOne you oid Nothing (Players.offer you gs relation)
             -- Nobody in the relation is a board CR 104.2a has already ended,
             -- and leaves the entry alone, as the arm above does.
-            Monad.forM_ recipient $ \player ->
+            Foldable.for_ recipient $ \player ->
               State.modify' $ \g ->
                 let claim obj = obj {Object.enteredUnder = Just player}
                  in g {GameState.objects = Map.adjust claim oid (GameState.objects g)}
@@ -1437,7 +1438,7 @@ apply settle batch applied batchPrevented candidate event =
       -- CR 614.12b's COMBINED BUDGET across permanents entering simultaneously
       -- needs no check of its own, and this is where that falls out. The choice
       -- is paid for here, inside the entry loop, before the next member of the
-      -- batch runs its own (createTokens' mapM_ over runEntry); the offer above
+      -- batch runs its own (createTokens' traverse_ over runEntry); the offer above
       -- is re-derived from the live board; so what an earlier choice spent is
       -- not there for a later one to choose again, which is CR 614.13a's object
       -- "leaving any zone at the same time". No joint
@@ -1510,7 +1511,7 @@ apply settle batch applied batchPrevented candidate event =
               -- still asked, unlike Prompt.ChooseSacrifices' elision -- "any
               -- number" leaves two distinguishable answers there.
               SacrificeExtent.AnyNumber ->
-                if null offered
+                if Foldable.null offered
                   then pure Set.empty
                   else ask Set.empty
               -- CR 614.1a: "each other permanent named ..." chooses nothing, so
@@ -1577,7 +1578,7 @@ apply settle batch applied batchPrevented candidate event =
             let viewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere gs3
                 context = (Replacement.candidateContext gs3 candidate) {Filter.boundAmounts = Map.insert Binding.devouredThisWay many (Filter.boundAmounts (Replacement.candidateContext gs3 candidate))}
                 scale = maybe 0 Integer.toNaturalSaturating (Quantity.evaluate viewOf context (Projection.boardAsEntering gs3) oid each)
-            Monad.mapM_ (\k -> Counters.addEnteringCounters Nothing oid k (scale * many)) kind
+            Foldable.traverse_ (\k -> Counters.addEnteringCounters Nothing oid k (scale * many)) kind
             pure (Just event)
       -- CR 614.1a / 614.12: "if this land would enter, sacrifice a Forest
       -- instead. If you do, put this land onto the battlefield. If you don't, put
@@ -1619,21 +1620,21 @@ apply settle batch applied batchPrevented candidate event =
                   owed = fmap (fmap (filter (not . entering))) (Entry.pendingSacrifices controller gs)
                   sets = Replacement.subsetsOf n own
                   joint = filter (\chosen -> Replacement.jointlyPayable (Set.fromList chosen) owed) sets
-                  allowed = if null joint then sets else joint
+                  allowed = if Foldable.null joint then sets else joint
               case allowed of
                 [] -> pure Nothing
                 forced : _ -> do
-                  let offered = Set.toAscList (Set.fromList (concat allowed))
+                  let offered = Set.toAscList (Set.fromList (Foldable.concat allowed))
                   chosen <-
                     -- Where the rules leave nothing to ask, don't prompt: one
                     -- allowed set is the whole offer.
-                    if length allowed == 1
+                    if Foldable.length allowed == 1
                       then pure forced
                       else do
                         answer <- Game.choose (Prompt.ChooseSacrifices (Decide.deciderFor controller gs) controller oid offered n Seq.empty)
                         -- FILTERED, NOT TRUSTED (#222): an answer outside the
                         -- allowed sets would starve a later member or overpay.
-                        pure (Maybe.fromMaybe forced (List.find (\set -> Set.fromList set == answer) allowed))
+                        pure (Maybe.fromMaybe forced (Foldable.find (\set -> Set.fromList set == answer) allowed))
                   -- CR 614.1a / 609.1: the row's own effect (candidateCause), the
                   -- SacrificeAnyNumber arm's reading.
                   Caused.causedBy (Caused.candidateCause candidate) (sacrificeAll settle (fmap ((,) controller) chosen))
@@ -1662,8 +1663,8 @@ apply settle batch applied batchPrevented candidate event =
               if Natural.length chosen /= n
                 then pure Nothing
                 else do
-                  moved <- Caused.causedBy (Caused.candidateCause candidate) (Monad.mapM (discardReturning settle DiscardCause.ByEffect Nothing controller) chosen)
-                  pure (if any Seq.null moved then Nothing else Just event)
+                  moved <- Caused.causedBy (Caused.candidateCause candidate) (traverse (discardReturning settle DiscardCause.ByEffect Nothing controller) chosen)
+                  pure (if Foldable.any Seq.null moved then Nothing else Just event)
       -- CR 614.1c / 702.38a: amplify N (Feral Throwback), and Arsenal Thresher's
       -- "you may reveal any number of other artifact cards from your hand. This
       -- creature enters with a +1/+1 counter on it for each card revealed this
@@ -1710,7 +1711,7 @@ apply settle batch applied batchPrevented candidate event =
               -- candidate the empty set is the only answer. ONE candidate is
               -- still asked, the sacrifice's posture -- "any number"
               -- leaves two distinguishable answers there.
-              if null offered
+              if Foldable.null offered
                 then pure Set.empty
                 else do
                   answer <- Game.choose (Prompt.ChooseAnyNumber (Decide.deciderFor controller gs) controller oid AnyNumberOf.ToReveal offered Nothing Seq.empty)
@@ -1718,7 +1719,7 @@ apply settle batch applied batchPrevented candidate event =
                   -- was never offered would otherwise buy counters with a card
                   -- the criterion refuses, or with a card in another hand.
                   pure (Set.intersection answer (Set.fromList offered))
-            Monad.mapM_ (Reveal.reveal RevealCause.Ordinary controller) (Set.toAscList chosen)
+            Foldable.traverse_ (Reveal.reveal RevealCause.Ordinary controller) (Set.toAscList chosen)
             -- "N +1/+1 counters for each card revealed this way": the multiplier
             -- scales the counters, devour's arithmetic above.
             Counters.addEnteringCounters Nothing oid CounterKind.PlusOnePlusOne (n * Natural.length chosen)
@@ -1809,20 +1810,20 @@ apply settle batch applied batchPrevented candidate event =
                 -- data/scenarios/entry-replacement proves it: Spirit Mascot fires once.
                 arrivals <- changeZonesTogether settle (fmap (\card -> (card, Zone.Exile)) chosen)
                 State.modify' $ \gs2 ->
-                  gs2 {GameState.exiledWith = foldr (\arrival -> Map.insert arrival ExileLink.MkExileLink {ExileLink.source = oid, ExileLink.ability = Just Binding.entryExileLink, ExileLink.acquisition = Game.acquisitionOf oid gs2, ExileLink.chosen = False, ExileLink.controller = Just controller, ExileLink.tokens = Set.empty}) (GameState.exiledWith gs2) (foldMap Foldable.toList arrivals)}
+                  gs2 {GameState.exiledWith = Foldable.foldr (\arrival -> Map.insert arrival ExileLink.MkExileLink {ExileLink.source = oid, ExileLink.ability = Just Binding.entryExileLink, ExileLink.acquisition = Game.acquisitionOf oid gs2, ExileLink.chosen = False, ExileLink.controller = Just controller, ExileLink.tokens = Set.empty}) (GameState.exiledWith gs2) (foldMap Foldable.toList arrivals)}
                 -- "For each creature card exiled this way": the cards that reached
                 -- exile, one choice of kind each.
                 exiled <- State.gets (\gs2 -> filter (\x -> Set.member x (GameState.exile gs2)) (foldMap Foldable.toList arrivals))
-                Monad.forM_ (NonEmpty.nonEmpty kinds) $ \offeredKinds ->
-                  Monad.forM_ exiled $ \_ -> do
+                Foldable.for_ (NonEmpty.nonEmpty kinds) $ \offeredKinds ->
+                  Foldable.for_ exiled $ \_ -> do
                     gs2 <- State.get
                     kind <-
-                      if length offeredKinds == 1
+                      if Foldable.length offeredKinds == 1
                         then pure (NonEmpty.head offeredKinds)
                         else do
                           answer <- Game.choose (Prompt.ChooseCounterKind (Decide.deciderFor controller gs2) controller (CounterKindFor.EnteringWith oid) offeredKinds)
                           -- FILTERED, NOT TRUSTED (#222).
-                          pure (if elem answer offeredKinds then answer else NonEmpty.head offeredKinds)
+                          pure (if Foldable.elem answer offeredKinds then answer else NonEmpty.head offeredKinds)
                     Counters.addEnteringCounters Nothing oid kind (amount each)
                 pure (Just event)
       -- CR 614.1c with CR 301.5e: "as this Equipment enters, choose a creature
@@ -1886,7 +1887,7 @@ apply settle batch applied batchPrevented candidate event =
             -- the card's own Filter.CanHostSubject conjunct is that same
             -- function -- but a card omitting the atom would reach it, and this
             -- is the direction rule 301.5e names.
-            Monad.forM_ (chosen >>= \h -> Attach.attachmentFor oid (Recipient.ToObject h) gs) $ \recipient ->
+            Foldable.for_ (chosen >>= \h -> Attach.attachmentFor oid (Recipient.ToObject h) gs) $ \recipient ->
               State.modify' $ \gs2 ->
                 let seat obj = obj {Object.attachedTo = Just recipient}
                  in gs2 {GameState.objects = Map.adjust seat oid (GameState.objects gs2)}
@@ -2248,7 +2249,7 @@ apply settle batch applied batchPrevented candidate event =
       EntryRewrite.EntersAttacking -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
-        Monad.forM_ (Projection.controllerOf oid gs) $ \controller ->
+        Foldable.for_ (Projection.controllerOf oid gs) $ \controller ->
           State.modify' (Entry.queueEntryEffect PendingEntryEffect.MkPendingEntryEffect {PendingEntryEffect.object = oid, PendingEntryEffect.controller = controller, PendingEntryEffect.effects = Seq.empty, PendingEntryEffect.run = EntryRun.AsEnters, PendingEntryEffect.attacking = True})
         pure (Just event)
       -- CR 614.1c: "As this land enters, you may [price]. If you don't, it enters
@@ -2285,7 +2286,7 @@ apply settle batch applied batchPrevented candidate event =
         let bought = Foldable.for_ counters (Counters.placeEntryCounters candidate oid . WithCounters.counters)
             declined = do
               now <- State.get
-              let waived = any (Condition.holds (Projection.viewAsEntering Projection.fullView now) (Replacement.candidateContext now candidate) (Projection.boardAsEntering now) oid) unless_
+              let waived = Foldable.any (Condition.holds (Projection.viewAsEntering Projection.fullView now) (Replacement.candidateContext now candidate) (Projection.boardAsEntering now) oid) unless_
               case counters of
                 Nothing -> Monad.unless waived (Status.enterTapState TapState.Tapped oid)
                 Just _ -> Monad.when waived bought
@@ -2345,7 +2346,7 @@ apply settle batch applied batchPrevented candidate event =
               -- takes a transcript naming a card that was never offered to reach
               -- the refusal.
               case answer of
-                Just shown | List.elem shown candidates -> Reveal.reveal RevealCause.Ordinary controller shown >> bought
+                Just shown | Foldable.elem shown candidates -> Reveal.reveal RevealCause.Ordinary controller shown >> bought
                 _ -> declined
             -- CR 701.4a: the reveal above, with the permanents the controller
             -- controls offered beside the hand, on the same prompt and posture.
@@ -2359,8 +2360,8 @@ apply settle batch applied batchPrevented candidate event =
                 Just offered -> Game.choose (Prompt.ChooseRevealOnEntry (Decide.deciderFor controller gs) controller oid offered)
               case answer of
                 Just shown
-                  | List.elem shown candidates ->
-                      Monad.when (List.elem shown fromHand) (Reveal.reveal RevealCause.Ordinary controller shown) >> bought
+                  | Foldable.elem shown candidates ->
+                      Monad.when (Foldable.elem shown fromHand) (Reveal.reveal RevealCause.Ordinary controller shown) >> bought
                 _ -> declined
             -- CR 614.13a: the behold's board and posture, the chosen permanent
             -- returned HERE, inside the entry, so the counter it buys is on the
@@ -2375,7 +2376,7 @@ apply settle batch applied batchPrevented candidate event =
                 Nothing -> pure Nothing
                 Just offered -> Game.choose (Prompt.ChooseRevealOnEntry (Decide.deciderFor controller gs) controller oid offered)
               case answer of
-                Just returned | List.elem returned candidates -> changeZone settle returned Zone.Hand >> bought
+                Just returned | Foldable.elem returned candidates -> changeZone settle returned Zone.Hand >> bought
                 _ -> declined
             -- CR 406.4 with CR 614.1c: offered only where enough cards are in
             -- exile -- CR 614.12b makes the price a cost, which CR 118.3 forbids
@@ -2519,7 +2520,7 @@ apply settle batch applied batchPrevented candidate event =
       -- multiversal-passage-is-the-chosen-basic-land-type-and-enters-untapped-only-for-2-life
       -- proves it.
       EntryRewrite.InOrder rewrites ->
-        Monad.foldM
+        Foldable.foldlM
           ( \proposed member -> case proposed of
               Nothing -> pure Nothing
               Just current -> apply settle batch applied batchPrevented candidate {ReplacementCandidate.effect = ReplacementEffect.EntryR (EntryR.MkEntryR entryMatching member)} current
@@ -2872,7 +2873,7 @@ apply settle batch applied batchPrevented candidate event =
         -- Rule 701.19a's "its controller taps it" names the tapper.
         State.modify' (\gs -> gs {GameState.objects = Map.adjust Object.removeDamage oid (GameState.objects gs)})
         tapper <- State.gets (Projection.controllerOf oid)
-        Monad.forM_ tapper (\who -> tap TapCause.OtherTap who oid)
+        Foldable.for_ tapper (\who -> tap TapCause.OtherTap who oid)
         State.modify' (Game.removeFromCombat oid)
         -- CR 603.7: what "when it regenerates this way" watches, naming the
         -- resolution that created the shield.
@@ -2945,7 +2946,7 @@ apply settle batch applied batchPrevented candidate event =
       -- order; with none of the kind on it, nothing is removed.
       DestructionRewrite.Heal kind -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        Monad.forM_ kind $ \k -> do
+        Foldable.for_ kind $ \k -> do
           held <- State.gets (maybe 0 (Map.findWithDefault 0 k . Object.counters) . Game.lookupObject oid)
           Counters.removeCounters oid k held
         State.modify' (\gs -> gs {GameState.objects = Map.adjust Object.removeDamage oid (GameState.objects gs)})
@@ -3064,7 +3065,7 @@ apply settle batch applied batchPrevented candidate event =
           -- nobody, there being no library its clause could measure.
           Nothing -> pure (Just event)
           Just you -> do
-            Monad.mapM_ (\oid -> changeZone settle oid Zone.Exile) (take (Natural.toIntSaturating n) (Game.cardsIn Zone.Library you gs))
+            Foldable.traverse_ (\oid -> changeZone settle oid Zone.Exile) (take (Natural.toIntSaturating n) (Game.cardsIn Zone.Library you gs))
             pure Nothing
       -- CR 614.6 with CR 729.1a: Strong, the Brutish Thespian's "you gain life
       -- rather than lose life from radiation". THE SECOND ARM THAT CANCELS, the
@@ -3299,20 +3300,20 @@ apply settle batch applied batchPrevented candidate event =
                   then Game.choose (Prompt.ChooseToPay (Decide.deciderFor payer now) payer source PayOffer.InsteadOfDraw cost earlier)
                   else pure PaymentDecision.Declines
               pure (earlier |> (payer, if decision == PaymentDecision.Pays then PayerAnswer.Paid cost Set.empty else PayerAnswer.Declined))
-        Monad.mapM_ (Reveal.reveal RevealCause.Ordinary pid) revealed
-        answers <- Monad.foldM ask Seq.empty (filter (/= pid) (Game.apnapOrder gs))
+        Foldable.traverse_ (Reveal.reveal RevealCause.Ordinary pid) revealed
+        answers <- Foldable.foldlM ask Seq.empty (filter (/= pid) (Game.apnapOrder gs))
         let payers = do
               (payer, PayerAnswer.Paid {}) <- Foldable.toList answers
               pure payer
-        Monad.mapM_ (\payer -> payLife settle payer n) payers
-        if null payers
+        Foldable.traverse_ (\payer -> payLife settle payer n) payers
+        if Foldable.null payers
           then pure (Just event)
           else do
             -- CR 400.7: "that card" is the revealed object, so a card a
             -- replacement on the payment moved away is not chased.
             after <- State.get
-            Monad.forM_ revealed $ \oid ->
-              Monad.when (elem oid (Game.zoneMembers Zone.Library pid after)) (changeZone settle oid Zone.Graveyard)
+            Foldable.for_ revealed $ \oid ->
+              Monad.when (Foldable.elem oid (Game.zoneMembers Zone.Library pid after)) (changeZone settle oid Zone.Graveyard)
             pure Nothing
       -- CR 614.6 / 104.3e: Forbidden Crypt's "return a card from your graveyard
       -- to your hand instead. If you can't, you lose the game." The draw never
@@ -3349,7 +3350,7 @@ apply settle batch applied batchPrevented candidate event =
                   PendingReplacementEffect.spent = Step.spentWith candidate applied
                 }
             queue g = g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) |> loss}}
-        Monad.unless (any (\x -> elem x (Game.zoneMembers Zone.Hand pid after)) arrived) (State.modify' queue)
+        Monad.unless (Foldable.any (\x -> Foldable.elem x (Game.zoneMembers Zone.Hand pid after)) arrived) (State.modify' queue)
         pure Nothing
       -- CR 614.1a / 701.20a: Abundance's "you may instead choose land or
       -- nonland and reveal cards from the top of your library until you reveal
@@ -3386,8 +3387,8 @@ apply settle batch applied batchPrevented candidate event =
                   LandOrNonland.Nonland -> not (isLand oid)
                 (passed, rest) = List.break wanted (Game.cardsIn Zone.Library pid gs)
                 found = Maybe.listToMaybe rest
-            Monad.mapM_ (Reveal.reveal RevealCause.Ordinary pid) (passed <> Maybe.maybeToList found)
-            Monad.forM_ found (\oid -> changeZone settle oid Zone.Hand)
+            Foldable.traverse_ (Reveal.reveal RevealCause.Ordinary pid) (passed <> Maybe.maybeToList found)
+            Foldable.for_ found (\oid -> changeZone settle oid Zone.Hand)
             ordered <- case (passed, selection) of
               (_ : _ : _, CardSelection.ByChoice) -> do
                 asked <- State.get
@@ -3395,7 +3396,7 @@ apply settle batch applied batchPrevented candidate event =
                 pure (Game.permute passed order)
               (_ : _ : _, CardSelection.AtRandom) -> Game.honourShuffle passed <$> Game.ask (Prompt.Shuffle passed)
               _ -> pure passed
-            Monad.forM_ (reverse ordered) $ \oid ->
+            Foldable.for_ (reverse ordered) $ \oid ->
               changeZoneAttaching settle Nothing Set.empty oid Zone.Library LibraryPosition.Bottom Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
             pure Nothing
       -- CR 614.1a: Alhammarret's Archive's "draw two cards instead". The draw is
@@ -3430,9 +3431,9 @@ apply settle batch applied batchPrevented candidate event =
           [only] -> pure (Just only)
           _ -> do
             answer <- Game.choose (Prompt.ChooseDiscard (Decide.deciderFor pid gs) pid held 1 Seq.empty)
-            pure (Maybe.listToMaybe (filter (\x -> elem x held) answer <> held))
+            pure (Maybe.listToMaybe (filter (\x -> Foldable.elem x held) answer <> held))
         discarded <- asEffect (maybe (pure Seq.empty) (discardReturning settle DiscardCause.ByEffect Nothing pid) picked)
-        if null discarded
+        if Foldable.null discarded
           then asEffect (Monad.void (millFrom settle pid 1))
           else Caused.causedBy (Caused.substitutedCause candidate replaced) (drawInstruction settle DrawKind.Other (Step.spentWith candidate applied) pid 1)
         pure Nothing
@@ -3454,13 +3455,13 @@ apply settle batch applied batchPrevented candidate event =
         let source = ReplacementCandidate.source candidate
             count = maybe 0 Integer.toNaturalSaturating (Quantity.evaluate (Projection.fullView gs) (Replacement.candidateContext gs candidate) gs source quantity)
             looked = List.genericTake count (Game.cardsIn Zone.Library pid gs)
-        Monad.mapM_ (Reveal.look pid) looked
+        Foldable.traverse_ (Reveal.look pid) looked
         kept <- Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who source) pid looked
         let rest = filter ((/= kept) . Just) looked
         ordered <- case rest of
           _ : _ : _ -> Game.honourShuffle rest <$> Game.ask (Prompt.Shuffle rest)
           _ -> pure rest
-        Monad.forM_ (reverse ordered) $ \oid ->
+        Foldable.for_ (reverse ordered) $ \oid ->
           changeZoneAttaching settle Nothing Set.empty oid Zone.Library LibraryPosition.Bottom Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
         Caused.causedBy (Caused.substitutedCause candidate replaced) (drawInstruction settle DrawKind.Other (Step.spentWith candidate applied) pid 1)
         pure Nothing
@@ -3499,7 +3500,7 @@ apply settle batch applied batchPrevented candidate event =
           OptionalDecision.Declines -> pure (Just event)
           OptionalDecision.Exercises -> do
             Replacement.consume (ReplacementCandidate.identity candidate)
-            Monad.forM_ (ReplacementCandidate.controller candidate) $ \controller ->
+            Foldable.for_ (ReplacementCandidate.controller candidate) $ \controller ->
               State.modify' $ \g ->
                 g
                   { GameState.stored =
@@ -3552,7 +3553,7 @@ apply settle batch applied batchPrevented candidate event =
         gs <- State.get
         let drawers = filter (\p -> p == pid || Just p == ReplacementCandidate.controller candidate) (Game.apnapOrder gs)
             drawCause = Caused.substitutedCause candidate (Scratch.causing (GameState.scratch gs))
-        Monad.forM_ drawers $ \drawer -> Caused.causedBy drawCause (drawInstruction settle DrawKind.Other (Step.spentWith candidate applied) drawer 1)
+        Foldable.for_ drawers $ \drawer -> Caused.causedBy drawCause (drawInstruction settle DrawKind.Other (Step.spentWith candidate applied) drawer 1)
         pure Nothing
     -- Unreachable: `applies` admits DrawCountR only against a draw instruction.
     (ReplacementEffect.DrawCountR {}, _) -> pure (Just event)
@@ -3666,7 +3667,7 @@ apply settle batch applied batchPrevented candidate event =
       Replacement.consume (ReplacementCandidate.identity candidate)
       -- A row whose source has left names no "you" to perform the effects; the
       -- loss is replaced all the same, RunEffects' answer.
-      Monad.forM_ (ReplacementCandidate.controller candidate) $ \controller ->
+      Foldable.for_ (ReplacementCandidate.controller candidate) $ \controller ->
         State.modify' $ \g ->
           g
             { GameState.stored =
@@ -3715,7 +3716,7 @@ apply settle batch applied batchPrevented candidate event =
         -- Fixed Point in Time's "chaos ensues instead": the planeswalk does not
         -- happen, and the effects are queued, the GameLossR arm's reason.
         PlaneswalkRewrite.RunEffects effects -> do
-          Monad.forM_ (ReplacementCandidate.controller candidate) $ \controller ->
+          Foldable.for_ (ReplacementCandidate.controller candidate) $ \controller ->
             State.modify' $ \g ->
               g
                 { GameState.stored =
@@ -3869,7 +3870,7 @@ apply settle batch applied batchPrevented candidate event =
             -- kinds or more.
             kind <- case (decision, plus) of
               (OptionalDecision.Exercises, Just (TokenPlus.Instead kinds))
-                | length kinds > 1 -> Game.choose (Prompt.ChooseTokenKind (Decide.deciderFor who asked) who (ReplacementCandidate.source candidate) (fmap (Face.name . NonEmpty.head . Card.Type.faces) kinds))
+                | Foldable.length kinds > 1 -> Game.choose (Prompt.ChooseTokenKind (Decide.deciderFor who asked) who (ReplacementCandidate.source candidate) (fmap (Face.name . NonEmpty.head . Card.Type.faces) kinds))
               _ -> pure 0
             let remember open = open {EnteringTogether.substitutions = Map.insert identity_ (decision, picked, kind) (EnteringTogether.substitutions open)}
             State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringTogether = fmap remember (Scratch.enteringTogether (GameState.scratch g))}})
@@ -3898,7 +3899,7 @@ apply settle batch applied batchPrevented candidate event =
                 Just (TokenPlus.One card) -> scaled |> lotOf card 1
                 -- Chatterfang's "that many": every token the event would create as
                 -- this row applies, its own scaling included.
-                Just (TokenPlus.ThatMany card) -> scaled |> lotOf card (sum (fmap TokenLot.count scaled))
+                Just (TokenPlus.ThatMany card) -> scaled |> lotOf card (Foldable.sum (fmap TokenLot.count scaled))
                 -- An index past the end reads as the first, the prompt's own
                 -- reading.
                 Just (TokenPlus.Instead kinds) -> fmap (swapFor (Maybe.fromMaybe (NonEmpty.head kinds) (Maybe.listToMaybe (List.genericDrop kind (NonEmpty.toList kinds)))) Nothing) scaled
@@ -3957,10 +3958,10 @@ apply settle batch applied batchPrevented candidate event =
           queued = StoredEffects.pendingSkipEffects (GameState.stored gs)
           involved = foldMap (Set.singleton . PendingReplacementEffect.controller . PendingSkipEffect.pending) queued
           fromActive = let (before, after) = List.break (== TurnRegisters.activePlayer (GameState.turn gs)) (Turn.turnOrder gs) in after <> before
-          breaker = List.find (\x -> Set.member x involved) fromActive
+          breaker = Foldable.find (\x -> Set.member x involved) fromActive
           floating = Set.fromList (fmap ActiveReplacement.timestamp (StoredEffects.replacements (GameState.stored gs)))
           position = (GameState.extraTurns gs, GameState.turnMarkers gs, floating)
-          repeats = any (\q -> PendingReplacementEffect.source (PendingSkipEffect.pending q) == ReplacementCandidate.source candidate && (PendingSkipEffect.extraTurns q, PendingSkipEffect.turnMarkers q, PendingSkipEffect.replacements q) == position) queued
+          repeats = Foldable.any (\q -> PendingReplacementEffect.source (PendingSkipEffect.pending q) == ReplacementCandidate.source candidate && (PendingSkipEffect.extraTurns q, PendingSkipEffect.turnMarkers q, PendingSkipEffect.replacements q) == position) queued
       answer <-
         if repeats && breaker == Just decider
           then pure OptionalDecision.Declines
@@ -4063,11 +4064,11 @@ apply settle batch applied batchPrevented candidate event =
             let hosts = Attach.turnUpHosts controller oid filter_ gs
             -- Where the rules leave nothing to ask, don't prompt: with no legal
             -- host the "may" has no exercisable side.
-            Monad.unless (null hosts) $ do
+            Monad.unless (Foldable.null hosts) $ do
               decision <- Game.choose (Prompt.ChooseTurnUpAttachment (Decide.deciderFor controller gs) controller oid)
               Monad.when (decision == OptionalDecision.Exercises) $ do
                 chosen <- Attach.chooseHost controller oid hosts
-                Monad.mapM_ (attach oid . Recipient.ToObject) chosen
+                Foldable.traverse_ (attach oid . Recipient.ToObject) chosen
             pure (Just event)
       -- CR 707.4 / 708.11: Vesuvan Shapeshifter's "as this creature is turned
       -- face up, you may choose another creature ... it becomes a copy of that
@@ -4128,7 +4129,7 @@ apply settle batch applied batchPrevented candidate event =
       gs <- State.get
       -- Nothing is unreachable: the permanent is on the battlefield, so
       -- controllerOf falls back to its owner. Runs nothing rather than guessing.
-      Monad.forM_ (Projection.controllerOf oid gs) $ \controller ->
+      Foldable.for_ (Projection.controllerOf oid gs) $ \controller ->
         State.modify' $ \g ->
           g
             { GameState.stored =
@@ -4496,7 +4497,7 @@ flipOneCoin :: Settle.Settle -> Maybe PlayerId.PlayerId -> Maybe CoinFace.CoinFa
 flipOneCoin settle mFlipper called stated = case mFlipper of
   Nothing -> do
     face <- Game.ask Prompt.FlipCoin
-    pure (Just (Maybe.fromMaybe face (Coin.statedFace stated)), any StatedFlip.wins stated)
+    pure (Just (Maybe.fromMaybe face (Coin.statedFace stated)), Foldable.any StatedFlip.wins stated)
   Just pid -> do
     gs <- State.get
     let proposed = Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.Coins, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.instead = False}
@@ -4695,17 +4696,17 @@ changeZonesPutTogether settle putters batch = (<* Settle.entryEffects settle (co
         State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringPending = Map.delete oid (Scratch.enteringPending (GameState.scratch g))}})
         new <- puttingBy (Map.lookup oid putters) (changeZoneAttaching settle (Just before) sofar oid dest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty)
         Settle.entryEffects settle (== EntryRun.AsEnters)
-        pure (foldr Set.insert sofar new, (oid, new) : acc)
+        pure (Foldable.foldr Set.insert sofar new, (oid, new) : acc)
   ordered <- Record.orderEntries Nothing entering
   -- The battlefield-bound members take the order orderEntries answered, in
   -- the slots they held; every other member keeps its place.
   let reorder rest move@(_, dest) = case (dest, rest) of
         (Zone.Battlefield, oid : later) -> (later, (oid, dest))
         _ -> (rest, move)
-      fold = snd (List.mapAccumL reorder ordered moves)
-  arrived <- fmap (reverse . snd) (Record.amongPending Nothing entering (Monad.foldM step (Set.empty, []) fold))
+      fold = snd (Traversable.mapAccumL reorder ordered moves)
+  arrived <- fmap (reverse . snd) (Record.amongPending Nothing entering (Foldable.foldlM step (Set.empty, []) fold))
   -- CR 613.7m: noted here, ordered as `together` ends.
-  Restamp.settle (Bookkeeping.nextTimestamp (GameState.bookkeeping before)) (concatMap (Foldable.toList . snd) arrived)
+  Restamp.settle (Bookkeeping.nextTimestamp (GameState.bookkeeping before)) (Foldable.concatMap (Foldable.toList . snd) arrived)
   -- One answer per member of `batch`, a kept one's empty, so a caller can
   -- line them up with what it asked for (MoveDuration.returnDue).
   let byMember = Map.fromList arrived
@@ -4753,11 +4754,11 @@ millFromReturningTaken settle pid n
           -- printed one.
           let cards = List.genericTake settled (Game.cardsIn Zone.Library miller gs)
           -- ONE event (CR 608.2f), whose cards the owner may arrange (CR 404.3).
-          arrived <- fmap (concatMap Foldable.toList) (changeZonesTogether settle (fmap (\card -> (card, Zone.Graveyard)) cards))
+          arrived <- fmap (Foldable.concatMap Foldable.toList) (changeZonesTogether settle (fmap (\card -> (card, Zone.Graveyard)) cards))
           -- CR 701.17a: ONE Milled for the batch, holding every arrival even
           -- one a replacement diverted, and none where every move was
           -- cancelled.
-          Monad.unless (null arrived) (State.modify' (Record.recordEvent (GameEvent.Milled (Milled.MkMilled miller (Seq.fromList arrived)))))
+          Monad.unless (Foldable.null arrived) (State.modify' (Record.recordEvent (GameEvent.Milled (Milled.MkMilled miller (Seq.fromList arrived)))))
           pure (cards, arrived)
 
 changeZoneReturning :: Settle.Settle -> ObjectId.ObjectId -> Zone.Zone -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
@@ -5554,7 +5555,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               Monad.when (fromZone == Zone.Battlefield && dest /= Zone.Battlefield && Facing.isFaceDown (Object.facing obj)) $
                 Reveal.reveal RevealCause.LeavingFaceDown pid oid
               Monad.when (fromZone == Zone.Battlefield && dest /= Zone.Battlefield) $
-                State.modify' (\g -> List.foldl' (flip Record.recordEvent) g (Reveal.componentReveals g oid))
+                State.modify' (\g -> Foldable.foldl' (flip Record.recordEvent) g (Reveal.componentReveals g oid))
               Monad.when (fromZone == Zone.Stack && dest /= Zone.Battlefield && Facing.isFaceDown (Object.facing obj)) $
                 Reveal.reveal RevealCause.FaceDownSpell pid oid
               -- CR 601.2i: a spell that becomes no permanent as it resolves keeps
@@ -5582,7 +5583,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                     GameEvent.Revealed r -> Revealed.card r == oid
                     _ -> False
               let lkiPrinted = PlayerEffect.printedRows lki
-              revealedLeaving <- pure $! any revealedHere loggedByLeaving || all (\seat -> (Visibility.revealedNow oid gs <> Visibility.seesGiven lkiPrinted seat oid lki) == Visibility.Type.Visible) (Game.stillPlaying gs)
+              revealedLeaving <- pure $! Foldable.any revealedHere loggedByLeaving || Foldable.all (\seat -> (Visibility.revealedNow oid gs <> Visibility.seesGiven lkiPrinted seat oid lki) == Visibility.Type.Visible) (Game.stillPlaying gs)
               -- CR 701.27j's rollback point; see the branch after the entry loop.
               unentered <- State.get
               State.modify' $ \g ->
@@ -5751,7 +5752,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               arranged <- Carry.arrangeComponents pid dest destComponents
               -- CR 731.3a again, for each zone the split sends cards to.
               splitArranged <-
-                fmap (Seq.fromList . concat) . Monad.forM (Map.toList splitGroups) $ \((zone, at), group) ->
+                fmap (Seq.fromList . Foldable.concat) . Traversable.for (Map.toList splitGroups) $ \((zone, at), group) ->
                   fmap (fmap (\component -> (zone, at, component)) . Foldable.toList) (Carry.arrangeComponents pid zone group)
               let (leading, trailing) = case Seq.viewl arranged of
                     Seq.EmptyL -> (Nothing, Seq.empty)
@@ -5782,7 +5783,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               -- CR 613.7k.
               State.modify' (Game.restampStickers newId)
               trailingIds0 <-
-                Monad.forM
+                Traversable.for
                   (Seq.zip (Seq.fromList [1 .. Seq.length trailing]) trailing)
                   ( \(index, component) -> do
                       trailingId <- Mint.placeObject pid (asComponent (keeper == Just (Left index)) dest (Just component)) dest position
@@ -5817,7 +5818,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               -- card lands here; it is Object.owner all the same, which is rule
               -- 903.9b's "its owner" for a stolen commander.
               splitIds <-
-                Monad.forM
+                Traversable.for
                   (Seq.zip (Seq.fromList [0 .. Seq.length splitArranged - 1]) splitArranged)
                   ( \(index, (zone, at, component)) -> do
                       splitId <- Mint.placeObject pid (asComponent (keeper == Just (Right index)) zone (Just component)) zone at
@@ -5827,7 +5828,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                   )
               -- CR 731.3b for the cards a CR 731.3e row exiled: the exiler is that
               -- row's controller.
-              Monad.when (any (\(zone, _, _) -> zone == Zone.Exile) splitIds) $ do
+              Monad.when (Foldable.any (\(zone, _, _) -> zone == Zone.Exile) splitIds) $ do
                 placed <- State.get
                 let exiler = Maybe.fromMaybe lastController (exiledBy >>= \replacer -> Projection.controllerOf replacer placed)
                 Restamp.orderFor
@@ -5838,7 +5839,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                       pure splitId
                   )
               -- CR 401.4 / 404.3, as for `dest` below.
-              Monad.forM_ (Map.keys splitGroups) $ \(zone, at) -> do
+              Foldable.for_ (Map.keys splitGroups) $ \(zone, at) -> do
                 let into = fmap (\(_, _, splitId) -> splitId) (filter (\(zone', at', _) -> (zone' == zone) && (at' == at)) (Foldable.toList splitIds))
                 Monad.when (zone == Zone.Library && not shuffling) (State.modify' (Record.noteArrival pid (ArrivalEnd.IntoLibrary at) (Seq.fromList into)))
                 Monad.when (zone == Zone.Graveyard) (State.modify' (Record.noteArrival pid ArrivalEnd.OntoGraveyard (Seq.fromList into)))
@@ -5881,8 +5882,8 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               -- counters (Goliath Daydreamer). After placeObject, which mints
               -- the object they go on, and before the Moved event, so nothing
               -- sees the card there without them.
-              Monad.forM_ arrivingWith $ \(cause, kind, n) ->
-                Monad.forM_ (newId <| trailingIds0) $ \arrival ->
+              Foldable.for_ arrivingWith $ \(cause, kind, n) ->
+                Foldable.for_ (newId <| trailingIds0) $ \arrival ->
                   putCounters cause arrival kind n
               -- CR 701.24a: the redirect said to shuffle the card into a library,
               -- and it is in one now -- the earliest point at which "shuffle it
@@ -5957,7 +5958,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                     -- seated by seatEnteringAura (CR 303.4f, 303.4g), and a refusal
                     -- rolls them back with the move. The Bronzehide Lion scenarios
                     -- under data/scenarios/aura prove it.
-                    State.modify' (\g -> List.foldl' (Entry.storeEntryEffect newId) g defining)
+                    State.modify' (\g -> Foldable.foldl' (Entry.storeEntryEffect newId) g defining)
                     withheld <- Counters.placeRiderCounters newId entering
                     -- CR 400.7d: for the span of the loop, the permanent names the
                     -- spell it is becoming, which the Moved event below does only
@@ -5973,7 +5974,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                     let conditions =
                           fmap (\gate -> (gate, EntryRewrite.EntersTapState TapState.Tapped)) (Maybe.maybeToList tappedIf)
                             <> fmap (\(gate, kind, n) -> (gate, EntryRewrite.WithCounters (WithCounters.MkWithCounters (Map.singleton kind (Quantity.Type.Literal (toInteger n)))))) withheld
-                    conditional <- Monad.forM conditions $ \(gate, rewrite) -> State.state (Replacement.installEntrantRow newId (Maybe.fromMaybe pid under) gate rewrite)
+                    conditional <- Traversable.for conditions $ \(gate, rewrite) -> State.state (Replacement.installEntrantRow newId (Maybe.fromMaybe pid under) gate rewrite)
                     refusal <- runEntry settle (Just fromZone) (Game.entryOriginOf oid unentered) batch newId
                     Foldable.for_ conditional (State.modify' . Replacement.forgetRow)
                     State.modify' (withSpells spellsBefore)
@@ -6071,7 +6072,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                   -- and the permanent's own controller is the only player the rule
                   -- connects to it -- which is also the player a Room's own "when you
                   -- unlock this door" reads as "you" (CR 109.5).
-                  Monad.forM_ (if unlocking then Maybe.maybeToList shown else []) $ \half ->
+                  Foldable.for_ (if unlocking then Maybe.maybeToList shown else []) $ \half ->
                     State.modify' (Record.recordEvent (GameEvent.HalfUnlocked (HalfUnlocked.MkHalfUnlocked newId (Maybe.fromMaybe pid under) half (Status.fullyUnlockedAfter entryUnlocked halves))))
                   -- CR 603.2g: record the RESOLVED event, carrying the NEW object's id --
                   -- what an enters trigger scans -- alongside the id it had in `fromZone`,
@@ -6118,8 +6119,8 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                   -- Every arrival is linked, not just the first: CR 713.8c gives an
                   -- effect that finds what a melded permanent becomes both cards, and
                   -- CR 607.2b's link is exactly such a finding.
-                  Monad.forM_ (if dest == Zone.Exile then exiledBy else Nothing) $ \linked ->
-                    Monad.forM_ arrivals $ \arrival ->
+                  Foldable.for_ (if dest == Zone.Exile then exiledBy else Nothing) $ \linked ->
+                    Foldable.for_ arrivals $ \arrival ->
                       State.modify' (\g -> g {GameState.exiledWith = Map.insert arrival ExileLink.MkExileLink {ExileLink.source = linked, ExileLink.ability = Nothing, ExileLink.acquisition = Game.acquisitionOf linked g, ExileLink.chosen = False, ExileLink.controller = Projection.controllerWithLastKnown linked g, ExileLink.tokens = Set.empty} (GameState.exiledWith g)})
                   -- ONE Moved event for the whole move, which is CR 713.8's first
                   -- clause: one permanent leaves the battlefield. `newId` is the
@@ -6152,7 +6153,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                   -- The BATTLEFIELD conjunct is the rule's own scope; an object in any
                   -- other zone carries no attachment for CR 701.3a to have made.
                   Monad.when (fromZone == Zone.Battlefield) $
-                    Monad.forM_ (Object.attachedTo obj) (Caused.unattach lki oid)
+                    Foldable.for_ (Object.attachedTo obj) (Caused.unattach lki oid)
                   seenArriving <- State.gets (Visibility.seenByEveryone newId)
                   causer <- State.gets (Scratch.causing . GameState.scratch)
                   removing_ <- State.gets (Scratch.removing . GameState.scratch)
@@ -6206,7 +6207,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                   -- No characteristics snapshot: the departing permanent's is on the
                   -- Moved event beside this, and the arriving CARD is a live object
                   -- in a public zone for a trigger to read.
-                  Monad.forM_ (fmap ((,) dest) trailingIds0 <> fmap (\(zone, _, splitId) -> (zone, splitId)) splitIds) $ \(zone, arrival) ->
+                  Foldable.for_ (fmap ((,) dest) trailingIds0 <> fmap (\(zone, _, splitId) -> (zone, splitId)) splitIds) $ \(zone, arrival) ->
                     State.modify'
                       . Record.recordEvent
                       . GameEvent.CardArrived
@@ -6268,7 +6269,7 @@ attachVia legality subject destination = do
       --
       -- Attach.moveFor is what keeps a re-attach to the SAME host from reaching
       -- here: CR 701.3b makes that "do nothing", so neither event fires.
-      Monad.forM_ (Game.lookupObject subject gs >>= Object.attachedTo) (Caused.unattach gs subject)
+      Foldable.for_ (Game.lookupObject subject gs >>= Object.attachedTo) (Caused.unattach gs subject)
       becameAttached subject attachment
 
 -- CR 303.4 / 301.5e: a permanent that ARRIVES attached became attached, with
@@ -6278,7 +6279,7 @@ attachVia legality subject destination = do
 arrivedAttached :: ObjectId.ObjectId -> Game.Type.Game ()
 arrivedAttached oid = do
   settled <- State.gets (Game.lookupObject oid >=> Object.attachedTo)
-  Monad.forM_ settled (becameAttached oid)
+  Foldable.for_ settled (becameAttached oid)
 
 -- The tail both roads share. CR 607.2d: an "as this becomes attached" choice
 -- (Dinosaur Headdress, Sanctuary Blade), made once the permanent is on its
@@ -6355,7 +6356,7 @@ sacrificeIn settle cause asOf victims = Record.simultaneously $ do
   -- (asPartOf): Crackling Emergence's.
   replaced <- State.gets (Snapshots.replacedDestruction . GameState.snapshots)
   let gs = Maybe.fromMaybe began (Foldable.asum [asOf, fmap ReplacedDestruction.board replaced])
-  Monad.forM_ victims $ \(pid, oid) -> do
+  Foldable.for_ victims $ \(pid, oid) -> do
     live <- State.get
     case Game.lookupObject oid live of
       Nothing -> pure ()
@@ -6457,7 +6458,7 @@ divertEntry batch from oid =
 drawSeries :: DrawKind.DrawKind -> Settle.Settle -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game [ObjectId.ObjectId]
 drawSeries first settle spent pid n =
   let one kind = do
-        playing <- State.gets (List.elem pid . Game.stillPlaying)
+        playing <- State.gets (Foldable.elem pid . Game.stillPlaying)
         if playing
           then drawCardSpentReturning kind settle spent pid <* Settle.queued settle <* State.modify' (Record.noteWouldDraw pid kind)
           else pure Nothing
@@ -6624,7 +6625,7 @@ discardPermitted settle cause announcedX pid oid before = do
   -- One record per arrival: a card discarded is a card, so this loop runs once
   -- for every move the funnel makes. A melded permanent is never in a hand, so
   -- the sequence never holds two here.
-  Monad.forM_ moved $ \newId -> do
+  Foldable.for_ moved $ \newId -> do
     applied <- Caused.madnessChoice pid newId (madnessOf newId)
     causer <- State.gets (Scratch.causing . GameState.scratch)
     State.modify' (Record.recordEvent (GameEvent.Discarded (Discarded.MkDiscarded pid newId cause applied causer announcedX)))
@@ -6637,7 +6638,7 @@ discardPermitted settle cause announcedX pid oid before = do
 proposeScry :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game (Maybe (PlayerId.PlayerId, Maybe Library.Scried))
 proposeScry settle pid n = do
   outcome <- applyReplacementsIn settle Nothing Set.empty Set.empty (ProposedEvent.WouldPerform PlayerInstruction.Scry Nothing pid n)
-  Monad.forM (outcome >>= Replacement.asPerformed PlayerInstruction.Scry) $ \(scryer, settled) ->
+  Traversable.for (outcome >>= Replacement.asPerformed PlayerInstruction.Scry) $ \(scryer, settled) ->
     Library.decideScry (toInteger settled) scryer
 
 -- CR 701.22a: one player's whole scry of a positive `n`, where nobody scries
@@ -6647,4 +6648,4 @@ proposeScry settle pid n = do
 scryInstruction :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game ()
 scryInstruction settle pid n = do
   decided <- proposeScry settle pid n
-  Monad.forM_ decided (\(scryer, order) -> State.modify' (Library.completeScry scryer order))
+  Foldable.for_ decided (\(scryer, order) -> State.modify' (Library.completeScry scryer order))

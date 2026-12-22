@@ -19,6 +19,7 @@ module Parun.Engine.SpaceSculptor where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -48,11 +49,11 @@ import qualified Parun.Types.Prompt as Prompt
 -- GameState.battlefield already says.
 sustained :: GameState.GameState -> Bool
 sustained gs =
-  let onBattlefield = any (\oid -> Projection.hasKeyword Keyword.SpaceSculptor oid gs) (Set.toList (GameState.battlefield gs))
+  let onBattlefield = Foldable.any (\oid -> Projection.hasKeyword Keyword.SpaceSculptor oid gs) (Set.toList (GameState.battlefield gs))
       sourceSculpts oid = case Game.abilitySourceOf oid gs of
         Nothing -> False
         Just source -> maybe False (Map.member Keyword.SpaceSculptor . Filter.keywords) (Projection.viewWithLastKnownAnywhere gs source)
-   in onBattlefield || any sourceSculpts (Game.allStacks gs)
+   in onBattlefield || Foldable.any sourceSculpts (Game.allStacks gs)
 
 -- The permanents, phased out ones included: a sector lapses for those too,
 -- since CR 702.158b ends it on a condition about the sculptor rather than on
@@ -61,7 +62,7 @@ permanents :: GameState.GameState -> [ObjectId.ObjectId]
 permanents gs = Set.toList (GameState.battlefield gs) <> Map.keys (GameState.phasedOut gs)
 
 inASector :: Object.Object -> Bool
-inASector = any Sector.isSector . Object.designations
+inASector = Foldable.any Sector.isSector . Object.designations
 
 -- CR 702.158b: every sector ends once nothing sustains it. Asked first of the
 -- STORED marks, so a board with no sector on it never projects anything.
@@ -78,13 +79,13 @@ lapse gs = if lapses gs then strip gs else gs
 
 -- Whether `lapse` acts on this board.
 lapses :: GameState.GameState -> Bool
-lapses gs = any (maybe False inASector . (\x -> Game.lookupObject x gs)) (permanents gs) && not (sustained gs)
+lapses gs = Foldable.any (maybe False inASector . (\x -> Game.lookupObject x gs)) (permanents gs) && not (sustained gs)
 
 -- Every sector off every permanent.
 strip :: GameState.GameState -> GameState.GameState
 strip gs =
   let unmark o = o {Object.designations = Set.filter (not . Sector.isSector) (Object.designations o)}
-   in gs {GameState.objects = List.foldl' (flip (Map.adjust unmark)) (GameState.objects gs) (permanents gs)}
+   in gs {GameState.objects = Foldable.foldl' (flip (Map.adjust unmark)) (GameState.objects gs) (permanents gs)}
 
 -- `lapse` as a CR 704.3 settle step, reporting whether it acted so the settle
 -- loops: CR 704.5u then owes the creatures a sector again if a sculptor is
@@ -117,7 +118,7 @@ assign record pcs gs =
       sculptors = filter (\oid -> Projection.hasKeywordGiven pcs Keyword.SpaceSculptor oid gs) field
       isCreature oid = maybe False (Set.member CardType.Creature . PC.cardTypes) (Map.lookup oid pcs)
       sectorless oid = maybe False (not . inASector) (Game.lookupObject oid gs)
-      waiting = if null sculptors then [] else filter (\oid -> isCreature oid && sectorless oid) field
+      waiting = if Foldable.null sculptors then [] else filter (\oid -> isCreature oid && sectorless oid) field
       grants = Projection.controlGrants gs
       controllerOf oid = Projection.controllerOfGiven grants oid gs
       sculpting = Set.fromList (Maybe.mapMaybe controllerOf sculptors)
@@ -129,8 +130,8 @@ assign record pcs gs =
           (GameEvent.BecameDesignated (BecameDesignated.MkBecameDesignated sector oid))
           g {GameState.objects = Map.adjust (\o -> o {Object.designations = Set.insert sector (Object.designations o)}) oid (GameState.objects g)}
    in do
-        Monad.forM_ order $ \pid ->
-          Monad.forM_ (theirs pid) $ \oid -> do
+        Foldable.for_ order $ \pid ->
+          Foldable.for_ (theirs pid) $ \oid -> do
             picked <- Game.chooseAmong (\decider who -> Prompt.ChooseDesignation decider who oid) pid (NonEmpty.toList Sector.sectors)
-            Monad.forM_ picked (State.modify' . stamp oid)
-        pure (not (all (null . theirs) order))
+            Foldable.for_ picked (State.modify' . stamp oid)
+        pure (not (Foldable.all (Foldable.null . theirs) order))

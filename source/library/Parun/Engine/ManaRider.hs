@@ -10,7 +10,7 @@
 module Parun.Engine.ManaRider where
 
 import qualified Control.Monad as Monad
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -62,7 +62,7 @@ uncounterable oid gs = case Game.lookupObject oid gs of
           ManaRiderEffect.CantBeCountered -> matchesCondition oid gs rider
           ManaRiderEffect.GainsKeyword {} -> False
           ManaRiderEffect.EntersWithCounters {} -> False
-     in any (maybe False stops . ManaUnit.rider) (Mana.unwrap (Object.manaSpent object))
+     in Foldable.any (maybe False stops . ManaUnit.rider) (Mana.unwrap (Object.manaSpent object))
 
 -- | CR 106.6a's eager road, and the one CR 611.2 effect in the engine that no
 -- resolution mints: "if the spell or ability creates a continuous effect ... if
@@ -134,7 +134,7 @@ granted oid spent gs =
                       ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
                     }
              in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = effect : StoredEffects.continuousEffects (GameState.stored g1)}}
-   in List.foldl' mint gs (Maybe.mapMaybe grantOf (Mana.unwrap spent))
+   in Foldable.foldl' mint gs (Maybe.mapMaybe grantOf (Mana.unwrap spent))
 
 -- Both roads' shared half: does this rider's printed "if that mana is spent on
 -- ..." clause hold of the object the mana paid for?

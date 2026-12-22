@@ -214,7 +214,7 @@ creatureSbaSpec s registry =
       let (oid, gs) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
           after = S.settleSba (S.markDamage oid 1 gs)
       Spec.assertEqWith s "off the battlefield" (Game.zoneMembers Zone.Battlefield S.alice after) []
-      Spec.assertEqWith s "in the graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+      Spec.assertEqWith s "in the graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
 
     Spec.it s "a destroyed creature conserves objects" $ do
       piker <- S.printingOf s registry "Goblin Piker"
@@ -244,8 +244,8 @@ creatureSbaSpec s registry =
           inGrave = S.runPure S.identityAnswer gs (Event.changeZone Settle.none tokId Zone.Graveyard)
           -- The changeZone minted a new incarnation; find it in the graveyard.
           settled = S.settleSba inGrave
-      Spec.assertEqWith s "before the SBA, a token sits in the graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice inGrave)) 1
-      Spec.assertEqWith s "after the SBA, it has ceased to exist" (length (Game.zoneMembers Zone.Graveyard S.alice settled)) 0
+      Spec.assertEqWith s "before the SBA, a token sits in the graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice inGrave)) 1
+      Spec.assertEqWith s "after the SBA, it has ceased to exist" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice settled)) 0
       Spec.assertEqWith s "no token objects remain" (Game.objectCount settled) 0
 
     Spec.it s "CR 704.5d a token on the battlefield does NOT cease" $ do
@@ -266,7 +266,7 @@ creatureSbaSpec s registry =
           damaged = S.runPure S.identityAnswer gs2 (Damage.applyDamage Settle.none [DamageEvent.MkDamageEvent srcId (Recipient.ToCreature tokId) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing DamageKind.Combat False])
           settled = S.settleSba damaged
       Spec.assertEqWith s "the token is gone from the battlefield" (S.creaturesInPlay S.alice settled) 0
-      Spec.assertEqWith s "and NOT sitting in a graveyard (the falsifier)" (length (Game.zoneMembers Zone.Graveyard S.alice settled)) 0
+      Spec.assertEqWith s "and NOT sitting in a graveyard (the falsifier)" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice settled)) 0
 
     Spec.it s "CR 704.5g regeneration saves a creature from lethal combat damage" $ do
       piker <- S.printingOf s registry "Goblin Piker"
@@ -470,7 +470,7 @@ lifelinkSpec s registry =
       piker <- S.printingOf s registry "Goblin Piker"
       let (gs, mine, theirs) = S.combatBoardOf [childOfNight] [piker]
           fought = S.fightWith S.aggressiveAnswer gs
-          payeeOf src = fmap DamageEvent.dealtByLifelink (List.find (\ev -> DamageEvent.source ev == src) (S.damageEventsOf fought))
+          payeeOf src = fmap DamageEvent.dealtByLifelink (Foldable.find (\ev -> DamageEvent.source ev == src) (S.damageEventsOf fought))
       case (mine, theirs) of
         (vampire : _, blocker : _) -> do
           Spec.assertEqWith s "the Vampire's damage pays alice" (payeeOf vampire) (Just (Just S.alice))
@@ -623,7 +623,7 @@ sbaBase = Setup.emptyGame S.bothPlayers
 keepsLegend :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 keepsLegend wanted p = case p of
   Prompt.ChooseLegend _ _ candidates ->
-    if elem wanted (NonEmpty.toList candidates) then wanted else NonEmpty.head candidates
+    if Foldable.elem wanted (NonEmpty.toList candidates) then wanted else NonEmpty.head candidates
   _ -> S.identityAnswer p
 
 -- Is this object still on the battlefield?
@@ -645,7 +645,7 @@ legendRuleSpec s registry =
       Spec.assertBool s (not (inPlay second kept)) "the other is gone"
       -- CR 400.7: the move mints a NEW incarnation, so the buried Thalia is not
       -- `second` any more. Count the graveyard rather than chase the dead id.
-      Spec.assertEqWith s "exactly one Thalia was buried" (length (Game.zoneMembers Zone.Graveyard S.alice kept)) 1
+      Spec.assertEqWith s "exactly one Thalia was buried" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice kept)) 1
 
     -- The discriminating twin: same board, opposite answer. This fails if the
     -- engine picks the survivor itself.
@@ -670,8 +670,8 @@ legendRuleSpec s registry =
       -- The whole point: alice controlled it, but bob owns it, so bob's
       -- graveyard is where it lands. (CR 400.7 gives it a fresh id on the way,
       -- so this counts the zone rather than naming the old one.)
-      Spec.assertEqWith s "one card in bob's graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
-      Spec.assertEqWith s "and none in alice's" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
+      Spec.assertEqWith s "one card in bob's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
+      Spec.assertEqWith s "and none in alice's" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
 
     -- CR 704.3: every applicable state-based action is performed
     -- "simultaneously as a single event". So a legend that CR 704.5f is already
@@ -695,11 +695,11 @@ legendRuleSpec s registry =
       -- one, and alice is left with no Thalia at all.
       Spec.assertBool s (not (inPlay healthy keptDying)) "the healthy Thalia went too"
       Spec.assertBool s (not (inPlay dying keptDying)) "and so did the dying one"
-      Spec.assertEqWith s "two cards in the graveyard, so neither was moved twice" (length (Game.zoneMembers Zone.Graveyard S.alice keptDying)) 2
+      Spec.assertEqWith s "two cards in the graveyard, so neither was moved twice" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice keptDying)) 2
       -- The discriminating twin: keeping the healthy copy saves it, so the
       -- outcome above really is alice's choice and not a forced sweep.
       Spec.assertBool s (inPlay healthy keptHealthy) "keeping the healthy one saves it"
-      Spec.assertEqWith s "and only the 0/0 was buried" (length (Game.zoneMembers Zone.Graveyard S.alice keptHealthy)) 1
+      Spec.assertEqWith s "and only the 0/0 was buried" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice keptHealthy)) 1
 
     -- CR 612.7 / 704.5j: two legendary Spy Kit hosts, Jedit Ojanen and Rograkh,
     -- share every nonlegendary creature card's name, though the game holds no
@@ -774,7 +774,7 @@ worldRuleSpec s registry =
           after = S.runPure S.identityAnswer gs worldPass
       Spec.assertBool s (inPlay newer after) "the newcomer stays"
       Spec.assertBool s (not (inPlay older after)) "the incumbent is gone"
-      Spec.assertEqWith s "exactly one was buried" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+      Spec.assertEqWith s "exactly one was buried" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
 
     -- The discriminating twin: the same two cards, entering in the opposite
     -- order, produce the opposite survivor. This fails if the rule is reading
@@ -810,7 +810,7 @@ worldRuleSpec s registry =
       Spec.assertBool s (inPlay third after) "only the newest stays"
       Spec.assertBool s (not (inPlay first after)) "the first is gone"
       Spec.assertBool s (not (inPlay second after)) "the second is gone too"
-      Spec.assertEqWith s "both were buried in ONE pass" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 2
+      Spec.assertEqWith s "both were buried in ONE pass" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 2
 
     -- The other half of the condition: an ordinary enchantment alongside a
     -- world one is not a pair. Bad Moon is the control -- an enchantment in
@@ -836,8 +836,8 @@ worldRuleSpec s registry =
           after = S.runPure S.identityAnswer gs worldPass
       Spec.assertBool s (inPlay hers after) "alice's newer one stays"
       Spec.assertBool s (not (inPlay his after)) "the stolen one left the battlefield"
-      Spec.assertEqWith s "one card in bob's graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
-      Spec.assertEqWith s "and none in alice's" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
+      Spec.assertEqWith s "one card in bob's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
+      Spec.assertEqWith s "and none in alice's" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
 
     -- CR 704.3 again, this time where two state-based actions name the SAME
     -- permanent. Opalescence animates every other non-Aura enchantment at its
@@ -859,7 +859,7 @@ worldRuleSpec s registry =
       let after = S.runPure S.identityAnswer gs worldPass
       Spec.assertBool s (not (inPlay doomed after)) "it is gone"
       Spec.assertBool s (inPlay newer after) "the newer world permanent stays"
-      Spec.assertEqWith s "and exactly one card was buried" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+      Spec.assertEqWith s "and exactly one card was buried" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
 
     -- CR 704.5k's second sentence: "in the event of a tie for the shortest amount
     -- of time, all are put into their owners' graveyards." Two permanents that
@@ -953,14 +953,14 @@ damageEventSpec s registry =
           events = S.damageEventsOf after
       case (mine, theirs) of
         (a : _, b : _) -> do
-          Spec.assertEqWith s "two events" (length events) 2
+          Spec.assertEqWith s "two events" (Foldable.length events) 2
           Spec.assertBool
             s
-            (elem (DamageEvent.MkDamageEvent a (Recipient.ToCreature b) 2 1 False False False 0 Nothing (Just S.alice) (Set.fromList [Subtype.Goblin, Subtype.Warrior]) False (Set.singleton CardType.Creature) mempty (Set.singleton Color.Red) (Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker"))) (Just Zone.Battlefield) mempty mempty (Set.singleton CardType.Creature) (Just S.bob) DamageKind.Combat False) events)
+            (Foldable.elem (DamageEvent.MkDamageEvent a (Recipient.ToCreature b) 2 1 False False False 0 Nothing (Just S.alice) (Set.fromList [Subtype.Goblin, Subtype.Warrior]) False (Set.singleton CardType.Creature) mempty (Set.singleton Color.Red) (Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker"))) (Just Zone.Battlefield) mempty mempty (Set.singleton CardType.Creature) (Just S.bob) DamageKind.Combat False) events)
             "attacker hit blocker for 2"
           Spec.assertBool
             s
-            (elem (DamageEvent.MkDamageEvent b (Recipient.ToCreature a) 2 1 False False False 0 Nothing (Just S.bob) (Set.fromList [Subtype.Goblin, Subtype.Warrior]) False (Set.singleton CardType.Creature) mempty (Set.singleton Color.Red) (Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker"))) (Just Zone.Battlefield) mempty mempty (Set.singleton CardType.Creature) (Just S.alice) DamageKind.Combat False) events)
+            (Foldable.elem (DamageEvent.MkDamageEvent b (Recipient.ToCreature a) 2 1 False False False 0 Nothing (Just S.bob) (Set.fromList [Subtype.Goblin, Subtype.Warrior]) False (Set.singleton CardType.Creature) mempty (Set.singleton Color.Red) (Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker"))) (Just Zone.Battlefield) mempty mempty (Set.singleton CardType.Creature) (Just S.alice) DamageKind.Combat False) events)
             "blocker hit attacker for 2"
         _ -> Spec.assertFailure s "fixture should have one creature per side"
 
@@ -1003,7 +1003,7 @@ deathtouchSpec s registry =
       let (gs, _, _) = S.combatBoardOf [typhoidRats] [ogreSentry]
           after = S.settleSba (S.fightWith S.aggressiveAnswer gs)
       Spec.assertEqWith s "nothing left unscanned" (Event.unscannedDamage after) []
-      Spec.assertBool s (not (null (S.damageEventsOf after))) "the record survives (CR 608.2i)"
+      Spec.assertBool s (not (Foldable.null (S.damageEventsOf after))) "the record survives (CR 608.2i)"
 
     Spec.it s "CR 702.2e the deal-time bit is true for a real deathtoucher, false for a plain source" $ do
       -- Typhoid Rats (deathtouch) and Ogre Sentry trade combat damage under
@@ -1015,7 +1015,7 @@ deathtouchSpec s registry =
           fought = S.fightWith S.aggressiveAnswer gs
           ratId = case rats of r : _ -> r; [] -> ObjectId.MkObjectId 999
           ogreId = case ogres of o : _ -> o; [] -> ObjectId.MkObjectId 999
-          bitFor src = any (\ev -> DamageEvent.source ev == src && DamageEvent.dealtByDeathtouch ev) (S.damageEventsOf fought)
+          bitFor src = Foldable.any (\ev -> DamageEvent.source ev == src && DamageEvent.dealtByDeathtouch ev) (S.damageEventsOf fought)
       Spec.assertBool s (bitFor ratId) "Rat's damage is flagged deathtouch"
       Spec.assertBool s (not (bitFor ogreId)) "Ogre's damage is not"
 
@@ -1029,7 +1029,7 @@ deathtouchSpec s registry =
           gs = S.withHumility humility gs0
           fought = S.fightWith S.aggressiveAnswer gs
           ratId = case rats of r : _ -> r; [] -> ObjectId.MkObjectId 999
-          ratBit = any (\ev -> DamageEvent.source ev == ratId && DamageEvent.dealtByDeathtouch ev) (S.damageEventsOf fought)
+          ratBit = Foldable.any (\ev -> DamageEvent.source ev == ratId && DamageEvent.dealtByDeathtouch ev) (S.damageEventsOf fought)
       Spec.assertBool s (not ratBit) "no deathtouch at deal time under Humility"
 
 -- Both halves of CR 510.1e for ONE attacker assigning by itself: the damage every
@@ -1256,7 +1256,7 @@ tramplingAnswer p = case p of
   Prompt.AssignCombatDamage _ _ _ thresholds _ _ n ->
     let blockers = Map.toList (Map.filterWithKey (\r _ -> S.isCreatureRecipient r) thresholds)
         toBlockers = Map.fromList (fmap (\(r, t) -> (r, t)) blockers)
-        spent = sum (fmap snd blockers)
+        spent = Foldable.sum (fmap snd blockers)
         leftover = if n >= spent then n - spent else 0
         defenders = filter (not . S.isCreatureRecipient) (Map.keys thresholds)
      in case defenders of
@@ -1350,7 +1350,7 @@ damageEventsTo oid gs =
         GameEvent.DamageDealt de ->
           if DamageEvent.target de == Recipient.ToCreature oid then [de] else []
         _ -> []
-   in concatMap pick (S.eventsOf gs)
+   in Foldable.concatMap pick (S.eventsOf gs)
 
 -- Sinks the whole assignment into the first creature recipient offered. This is
 -- the discriminating answer for #29: if the engine still offers a departed
@@ -1413,7 +1413,7 @@ departedBlockerSpec s registry =
           byHint p = case p of
             Prompt.AssignCombatDamage _ _ _ _ _ hint n ->
               let given = Map.filter (> 0) hint
-                  rest = n - sum given
+                  rest = n - Foldable.sum given
                in maybe Map.empty (\(_, final) -> Map.insertWith (+) final rest given) (List.unsnoc (Map.keys hint))
             _ -> S.aggressiveAnswer p
           after =
@@ -1657,7 +1657,7 @@ departedDefenderSpec s registry =
           (assignedAfter, _) = S.runPureWith S.identityAnswer gone (Damage.gatherCombatDamage (const True))
           (assignedBefore, _) = S.runPureWith S.identityAnswer attacking (Damage.gatherCombatDamage (const True))
       Spec.assertEqWith s "nothing is assigned to the departed defender" assignedAfter []
-      Spec.assertEqWith s "and with bob still in the game the same board assigns one hit -- the guard is what did it" (length assignedBefore) 1
+      Spec.assertEqWith s "and with bob still in the game the same board assigns one hit -- the guard is what did it" (Foldable.length assignedBefore) 1
       Spec.assertEqWith s "to bob" (fmap DamageEvent.target assignedBefore) [Recipient.ToPlayer S.bob]
 
 trampleDeathtouchSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()

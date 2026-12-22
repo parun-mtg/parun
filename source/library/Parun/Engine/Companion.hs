@@ -21,7 +21,6 @@ module Parun.Engine.Companion where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -135,10 +134,10 @@ fulfilled condition pid gs =
       viewOf printingId = fmap (\card -> (Projection.viewOfCard (Game.resolveFaceFor Nothing card)) {Filter.doubleFaced = Card.isDoubleFaced card}) (Game.cardOfPrinting printingId gs)
       admits predicate printingId = maybe False (\view -> Filter.matches context view predicate) (viewOf printingId)
    in case condition of
-        CompanionCondition.EachCard predicate -> all (admits predicate . fst) deck
+        CompanionCondition.EachCard predicate -> Foldable.all (admits predicate . fst) deck
         CompanionCondition.DifferentNames predicate ->
           let named =
-                concat
+                Foldable.concat
                   ( do
                       (printingId, n) <- deck
                       Monad.guard (admits predicate printingId)
@@ -157,10 +156,10 @@ fulfilled condition pid gs =
                    pure (Filter.cardTypes view)
                ) of
             [] -> True
-            first : rest -> not (Set.null (List.foldl' Set.intersection first rest))
+            first : rest -> not (Set.null (Foldable.foldl' Set.intersection first rest))
         CompanionCondition.CardsOverMinimum extra ->
           let family = maybe RuleFamily.Type.Constructed Format.rules (GameSettings.format (MatchScope.settings (GameState.match gs)))
-           in sum (fmap snd deck) >= RuleFamily.minimumDeckSize family + extra
+           in Foldable.sum (fmap snd deck) >= RuleFamily.minimumDeckSize family + extra
 
 -- CR 103.2b: the cards this player may reveal as a companion -- the ones they own
 -- outside the game that have a companion ability whose condition their starting
@@ -225,7 +224,7 @@ reveal pid = do
       let chosen = case answer of
             Nothing -> Nothing
             Just card ->
-              if List.elem card (NonEmpty.toList offered) then Just card else Nothing
+              if Foldable.elem card (NonEmpty.toList offered) then Just card else Nothing
       State.modify' $ \gs ->
         gs
           { GameState.players =
@@ -301,7 +300,7 @@ take perform pid = do
         -- an object id is opaque and the counter only ever rises.
         noSource <- State.state Game.freshObjectId
         paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid noSource actionCost
-        Monad.forM_ paid $ \_ -> do
+        Foldable.for_ paid $ \_ -> do
           -- CR 702.139a names the hand, which is the whole of what the
           -- destination says here: this is the rulebook's own action, not a
           -- card's sentence.

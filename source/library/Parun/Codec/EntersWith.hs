@@ -2,6 +2,7 @@
 
 module Parun.Codec.EntersWith where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -31,7 +32,7 @@ codec abilityCodec =
   let check e
         | Set.null (EntersWith.keywords e) && Seq.null (EntersWith.abilities e) && Set.null (EntersWith.creatureTypes e) =
             Left (Text.pack "enters-with clause grants no keyword, ability or creature type")
-        | all (Maybe.isJust . Subtype.Type.creatureTypeWord) (EntersWith.creatureTypes e) = Right e
+        | Foldable.all (Maybe.isJust . Subtype.Type.creatureTypeWord) (EntersWith.creatureTypes e) = Right e
         | otherwise = Left (Text.pack "enters-with clause names a subtype that is not a creature type")
    in Fields.objectWith check $
         EntersWith.MkEntersWith

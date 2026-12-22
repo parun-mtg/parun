@@ -4,6 +4,9 @@
       "keywords": [
         {
           "type": "Flash"
+        },
+        {
+          "type": "Flying"
         }
       ],
       "manaCost": [

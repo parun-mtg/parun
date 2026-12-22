@@ -53,6 +53,36 @@
                       {
                         "type": "PutCounters",
                         "value": {
+                          "also": [
+                            {
+                              "kind": {
+                                "type": "Loyalty"
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              },
+                              "ref": {
+                                "type": "EachMatching",
+                                "value": {
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Planeswalker"
+                                    },
+                                    {
+                                      "type": "HeldBy",
+                                      "value": {
+                                        "holder": "Controller",
+                                        "relation": "You"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ],
                           "kind": {
                             "type": "PlusOnePlusOne"
                           },
@@ -68,37 +98,6 @@
                                 {
                                   "type": "HasCardType",
                                   "value": "Creature"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                }
-                              ]
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "type": "PutCounters",
-                        "value": {
-                          "kind": {
-                            "type": "Loyalty"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          },
-                          "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Planeswalker"
                                 },
                                 {
                                   "type": "HeldBy",

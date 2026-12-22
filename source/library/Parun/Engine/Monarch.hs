@@ -4,7 +4,7 @@ module Parun.Engine.Monarch where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -166,12 +166,12 @@ crown crown_ pid gs =
 -- Each crown the leaver holds passes on alone, in Crown's order; only the
 -- monarch's is gated by "can't become the monarch" (Jared Carthalion).
 reassignOnDeparture :: PlayerId.PlayerId -> Game.Type.Game ()
-reassignOnDeparture leaving = Monad.forM_ [minBound .. maxBound] $ \crown_ -> do
+reassignOnDeparture leaving = Foldable.for_ [minBound .. maxBound] $ \crown_ -> do
   held <- State.gets (Map.lookup crown_ . GameState.crowns)
   Monad.when (held == Just leaving) $ do
     gs <- State.get
     let barred pid = crown_ == Crown.Monarch && PlayerEffect.prohibitsBecomingMonarch pid gs
-        eligible pid = List.elem pid (Game.stillPlaying gs) && not (barred pid)
+        eligible pid = Foldable.elem pid (Game.stillPlaying gs) && not (barred pid)
     crowned <- Game.heirOnDeparture eligible
     State.modify' $ \g -> case crowned of
       Nothing -> g {GameState.crowns = Map.delete crown_ (GameState.crowns g)}

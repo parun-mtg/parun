@@ -9,6 +9,7 @@
 module Parun.Oracle.Prose where
 
 import qualified Data.Char as Char
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Text as Text
 
@@ -50,7 +51,7 @@ ordinal n = fmap (\(_, word) -> Text.pack word) (filter (\(i, _) -> i == n) (zip
 article :: Text.Text -> Text.Text
 article word =
   let spoken = ["a", "e", "i", "o", "u", "8", "11", "18"]
-   in Text.pack (if any (\v -> Text.isPrefixOf (Text.pack v) (Text.toLower word)) spoken then "an" else "a")
+   in Text.pack (if Foldable.any (\v -> Text.isPrefixOf (Text.pack v) (Text.toLower word)) spoken then "an" else "a")
 
 -- | The text with its first letter in upper case.
 capitalise :: Text.Text -> Text.Text

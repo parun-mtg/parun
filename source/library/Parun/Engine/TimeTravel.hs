@@ -19,6 +19,7 @@ module Parun.Engine.TimeTravel where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -125,9 +126,9 @@ timeTravel :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 timeTravel pid resolving = do
   gs <- State.get
   let offered = candidates pid gs
-  Monad.unless (null offered) $ do
+  Monad.unless (Foldable.null offered) $ do
     answer <- Game.choose (Prompt.ChooseTimeTravel (Decide.deciderFor pid gs) pid resolving offered)
-    Monad.forM_ offered $ \oid -> case Map.lookup oid answer of
+    Foldable.for_ offered $ \oid -> case Map.lookup oid answer of
       Nothing -> pure ()
       Just TimeTravelChoice.Add -> Monad.void (Event.putCounters (CounterCause.ByEffect pid) oid CounterKind.Time 1)
       Just TimeTravelChoice.Remove -> Event.removeCounters oid CounterKind.Time 1

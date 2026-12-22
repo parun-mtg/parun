@@ -24,7 +24,7 @@ module Parun.Engine.PlayerDesignation where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -55,8 +55,8 @@ settle :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Gam
 settle pcs = do
   gs <- State.get
   let gains = gaining pcs gs
-  State.modify' (\g -> List.foldl' (\acc (pid, mark) -> grant pid mark acc) g gains)
-  pure (not (null gains))
+  State.modify' (\g -> Foldable.foldl' (\acc (pid, mark) -> grant pid mark acc) g gains)
+  pure (not (Foldable.null gains))
 
 -- | The CONDITION half of both rules, read off the pre-pass projection so every
 -- gain in one settle judges the same board.
@@ -106,12 +106,12 @@ gaining pcs gs =
         )
           <> planar
       counted matches pid =
-        length
+        Foldable.length
           (fmap (\(_, _) -> ()) (filter (\(oid, c) -> (c == pid) && maybe False matches (Map.lookup oid pcs)) controlled))
       holds pid mark = maybe False (Set.member mark . Player.designations) (Map.lookup pid (GameState.players gs))
       owed :: Keyword.Keyword -> PlayerDesignation.PlayerDesignation -> Int -> (PC.ProjectedCharacteristics -> Bool) -> [(PlayerId.PlayerId, PlayerDesignation.PlayerDesignation)]
       owed kw mark threshold matches =
-        fmap (\pid -> (pid, mark)) (filter (\pid -> not (holds pid mark) && any (\(yous, kws) -> elem pid yous && Map.member kw kws && sum (fmap (counted matches) yous) >= threshold) carriers) (Map.keys (GameState.players gs)))
+        fmap (\pid -> (pid, mark)) (filter (\pid -> not (holds pid mark) && Foldable.any (\(yous, kws) -> Foldable.elem pid yous && Map.member kw kws && Foldable.sum (fmap (counted matches) yous) >= threshold) carriers) (Map.keys (GameState.players gs)))
    in owed Keyword.Ascend PlayerDesignation.CitysBlessing citysBlessingThreshold (const True)
         <> owed Keyword.Storied PlayerDesignation.EnduringStory 3 storyMaterial
 
@@ -160,7 +160,7 @@ grant pid mark gs =
 ascendOnSpellResolution :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 ascendOnSpellResolution oid controller =
   let controls gs =
-        length
+        Foldable.length
           (Monad.void (filter (\oid' -> Projection.controllerOf oid' gs == Just controller) (Set.toList (GameState.battlefield gs))))
    in do
         gs <- State.get

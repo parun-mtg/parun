@@ -32,6 +32,34 @@
                   {
                     "type": "PutCounters",
                     "value": {
+                      "also": [
+                        {
+                          "kind": {
+                            "type": "MinusOneMinusOne"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target2"
+                          }
+                        },
+                        {
+                          "kind": {
+                            "type": "MinusOneMinusOne"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 3
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target3"
+                          }
+                        }
+                      ],
                       "kind": {
                         "type": "MinusOneMinusOne"
                       },
@@ -42,38 +70,6 @@
                       "ref": {
                         "type": "InSlot",
                         "value": "target1"
-                      }
-                    }
-                  },
-                  {
-                    "type": "PutCounters",
-                    "value": {
-                      "kind": {
-                        "type": "MinusOneMinusOne"
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 2
-                      },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "target2"
-                      }
-                    }
-                  },
-                  {
-                    "type": "PutCounters",
-                    "value": {
-                      "kind": {
-                        "type": "MinusOneMinusOne"
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 3
-                      },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "target3"
                       }
                     }
                   }

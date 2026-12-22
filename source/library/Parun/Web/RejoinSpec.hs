@@ -2,6 +2,7 @@
 
 module Parun.Web.RejoinSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Spec as Spec
@@ -19,7 +20,7 @@ spec s = Spec.describe s "Parun.Web.Rejoin" $ do
   Spec.describe s "view" $ do
     Spec.it s "shows the host the new link to send and a box for the code that comes back" $ do
       let shown = Html.toText (Rejoin.view (Rejoin.host (Text.pack "Player 2")) {Rejoin.code = Just (Text.pack "https://parun.example/#xyz")})
-      Spec.assertBool s (all ((\x -> Text.isInfixOf x shown) . Text.pack) ["Player 2", "#xyz", "id=\"rejoin-reply\"", "data-copy=\"rejoin-link\""]) "the link, its Copy button and the reply box"
+      Spec.assertBool s (Foldable.all ((\x -> Text.isInfixOf x shown) . Text.pack) ["Player 2", "#xyz", "id=\"rejoin-reply\"", "data-copy=\"rejoin-link\""]) "the link, its Copy button and the reply box"
 
     Spec.it s "shows the guest a box for the host's new link, then the code to send back" $ do
       let asking = Html.toText (Rejoin.view Rejoin.guest)
@@ -31,4 +32,4 @@ spec s = Spec.describe s "Parun.Web.Rejoin" $ do
           setsValue patch = case patch of
             Patch.MkSetProperty _ name _ -> name == Text.pack "value"
             _ -> False
-      Spec.assertBool s (not (any setsValue patches)) "no value set on a kept box"
+      Spec.assertBool s (not (Foldable.any setsValue patches)) "no value set on a kept box"

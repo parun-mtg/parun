@@ -72,7 +72,6 @@ module Parun.FaceDownSpec where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -283,7 +282,7 @@ turnedFaceDownSpec s registry = Spec.describe s "Turned face down" $ do
         Spec.assertEqWith s "CR 701.27b no card drawn" (libraryCount gs - libraryCount turned) 0
         Spec.assertEqWith s "the Conversion at the Piker draws one" (libraryCount turned - libraryCount control) 1
         Spec.assertEqWith s "setup: CR 701.27a the Gargoyle transformed" (Projection.namesOf dfc turned) (Set.singleton (CardName.MkCardName (Text.pack "Stonewing Antagonizer")))
-      abilities -> Spec.assertFailure s ("expected one activated ability, got " <> show (length abilities))
+      abilities -> Spec.assertFailure s ("expected one activated ability, got " <> show (Foldable.length abilities))
 
   -- CR 712.13: a double-faced permanent can't be turned face down. The pair is
   -- one cast from one board at two targets, the Gargoyle and the one-faced Piker.
@@ -370,10 +369,10 @@ gargoyleBoard island cyber gargoyle piker witness =
 
 -- Three cards in alice's library, so a draw is a count that moves.
 stockLibrary :: Printing.Printing -> GameState.GameState -> GameState.GameState
-stockLibrary card gs = foldr (\_ g -> snd (S.addLibraryCard card S.alice g)) gs [1 .. 3 :: Int]
+stockLibrary card gs = Foldable.foldr (\_ g -> snd (S.addLibraryCard card S.alice g)) gs [1 .. 3 :: Int]
 
 libraryCount :: GameState.GameState -> Int
-libraryCount = length . Game.zoneMembers Zone.Library S.alice
+libraryCount = Foldable.length . Game.zoneMembers Zone.Library S.alice
 
 isFaceDown :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isFaceDown oid = maybe False (Facing.isFaceDown . Object.facing) . Game.lookupObject oid
@@ -405,8 +404,8 @@ offerSpec s registry = Spec.describe s "Offer" $ do
     let (gs, oid) = morphBoard mountain ainok 3
         offered = Action.legalActions S.alice gs
         name = S.printingName ainok
-    Spec.assertBool s (elem (Action.Type.Cast oid name (Facing.faceDown FaceDownReason.Morphed)) offered) "the face-down cast is offered"
-    Spec.assertBool s (notElem (Action.Type.Cast oid name Facing.FaceUp) offered) "the {5}{R} cast is not"
+    Spec.assertBool s (Foldable.elem (Action.Type.Cast oid name (Facing.faceDown FaceDownReason.Morphed)) offered) "the face-down cast is offered"
+    Spec.assertBool s (Foldable.notElem (Action.Type.Cast oid name Facing.FaceUp) offered) "the {5}{R} cast is not"
 
   -- Six Mountains pay either, so both actions stand on the menu at once and the
   -- player picks. The engine makes no choice here (docs/design.md's second
@@ -417,8 +416,8 @@ offerSpec s registry = Spec.describe s "Offer" $ do
     let (gs, oid) = morphBoard mountain ainok 6
         offered = Action.legalActions S.alice gs
         name = S.printingName ainok
-    Spec.assertBool s (elem (Action.Type.Cast oid name (Facing.faceDown FaceDownReason.Morphed)) offered) "the face-down cast is offered"
-    Spec.assertBool s (elem (Action.Type.Cast oid name Facing.FaceUp) offered) "and so is the {5}{R} one"
+    Spec.assertBool s (Foldable.elem (Action.Type.Cast oid name (Facing.faceDown FaceDownReason.Morphed)) offered) "the face-down cast is offered"
+    Spec.assertBool s (Foldable.elem (Action.Type.Cast oid name Facing.FaceUp) offered) "and so is the {5}{R} one"
 
   -- A card with no morph ability offers no face-down cast at all: the offer
   -- comes from CR 702.37a's keyword and not from the rules.
@@ -427,8 +426,8 @@ offerSpec s registry = Spec.describe s "Offer" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (gs, oid) = morphBoard mountain piker 6
         offered = Action.legalActions S.alice gs
-    Spec.assertBool s (elem (Action.Type.Cast oid (S.printingName piker) Facing.FaceUp) offered) "the ordinary cast is offered"
-    Spec.assertBool s (notElem (Action.Type.Cast oid (S.printingName piker) (Facing.faceDown FaceDownReason.Morphed)) offered) "and no face-down one is"
+    Spec.assertBool s (Foldable.elem (Action.Type.Cast oid (S.printingName piker) Facing.FaceUp) offered) "the ordinary cast is offered"
+    Spec.assertBool s (Foldable.notElem (Action.Type.Cast oid (S.printingName piker) (Facing.faceDown FaceDownReason.Morphed)) offered) "and no face-down one is"
 
 -- CR 708.2a / 708.4: what the face-down spell and the permanent it becomes are.
 castSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -579,7 +578,7 @@ turnFaceUpSpec s registry = Spec.describe s "Turning face up" $ do
     let green n = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n, ManaSymbol.OfType (ManaType.Colored Color.Green)])) []
         paying :: Cost.Cost Keyword.Keyword -> Prompt.Prompt r -> r
         paying want p = case p of
-          Prompt.ChooseCost _ _ _ offered _ _ -> Maybe.fromMaybe (S.identityAnswer p) (List.find ((== want) . CandidateCost.cost) offered)
+          Prompt.ChooseCost _ _ _ offered _ _ -> Maybe.fromMaybe (S.identityAnswer p) (Foldable.find ((== want) . CandidateCost.cost) offered)
           _ -> S.identityAnswer p
         turnedFor want before permanent = S.runPure (paying want) before (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph permanent)
     case faceDownWith forest adept 8 of
@@ -705,7 +704,7 @@ alteredManifest s registry top land n = do
       answer :: Prompt.Prompt r -> r
       answer p = case p of
         Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((==) entered . Recipient.objectOf) . snd) sets
-        Prompt.ChoosePermanent _ _ _ candidates _ _ -> if elem bearsId candidates then bearsId else NonEmpty.head candidates
+        Prompt.ChoosePermanent _ _ _ candidates _ _ -> if Foldable.elem bearsId candidates then bearsId else NonEmpty.head candidates
         _ -> S.identityAnswer p
       resolved = S.runPure answer g2 (S.cast S.alice auraId >> Stack.resolveTop)
   pure (S.landsFor land S.alice n resolved, entered)
@@ -876,12 +875,12 @@ disguiseSpec s registry =
           let (gs, oid) = morphBoard plains phantom 3
               offered = Action.legalActions S.alice gs
               name = S.printingName phantom
-          Spec.assertBool s (elem (Action.Type.Cast oid name disguised) offered) "the disguise cast is offered"
-          Spec.assertBool s (notElem (Action.Type.Cast oid name Facing.FaceUp) offered) "the {4}{W}{W} cast is not"
+          Spec.assertBool s (Foldable.elem (Action.Type.Cast oid name disguised) offered) "the disguise cast is offered"
+          Spec.assertBool s (Foldable.notElem (Action.Type.Cast oid name Facing.FaceUp) offered) "the {4}{W}{W} cast is not"
           -- CR 702.168b's facing is the one the action carries, listing and all: a
           -- morph proposal of the same card would be a different action, and CR
           -- 708.2 makes it a different object.
-          Spec.assertBool s (notElem (Action.Type.Cast oid name morphed) offered) "and no morph cast is, the card having no morph ability"
+          Spec.assertBool s (Foldable.notElem (Action.Type.Cast oid name morphed) offered) "and no morph cast is, the card having no morph ability"
 
         -- THE PAIR's other half, on the same fixture: Ainok Tracker offers the
         -- morph facing and never the disguise one, so the two proposals are told
@@ -892,8 +891,8 @@ disguiseSpec s registry =
           let (gs, oid) = morphBoard plains ainok 3
               offered = Action.legalActions S.alice gs
               name = S.printingName ainok
-          Spec.assertBool s (elem (Action.Type.Cast oid name morphed) offered) "the morph cast is offered"
-          Spec.assertBool s (notElem (Action.Type.Cast oid name disguised) offered) "and no disguise cast is"
+          Spec.assertBool s (Foldable.elem (Action.Type.Cast oid name morphed) offered) "the morph cast is offered"
+          Spec.assertBool s (Foldable.notElem (Action.Type.Cast oid name disguised) offered) "and no disguise cast is"
 
         -- THE PROVING TEST for the listing. Every axis rule 702.168b names, read
         -- off the permanent the disguise cast produced -- including the one that
@@ -1021,7 +1020,7 @@ disguiseSpec s registry =
           case board of
             Nothing -> Spec.assertFailure s "the morph cast did not reach the battlefield"
             Just (permanent, onStack) -> do
-              Spec.assertEqWith s "only the Growth is on the stack" (length (TurnRegisters.stack (GameState.turn onStack))) 1
+              Spec.assertEqWith s "only the Growth is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn onStack))) 1
               let after = S.runPure S.identityAnswer onStack (Stack.resolveTop >> Engine.settleForPriority)
               Spec.assertEqWith s "CR 702.37c the Growth resolved with nothing to counter it" (S.powerToughnessOf permanent after) (Just (5, 5))
               Spec.assertEqWith s "and bob spent only the Growth's Forest" (S.tappedCount S.bob after) 1

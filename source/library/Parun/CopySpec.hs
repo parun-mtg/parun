@@ -251,13 +251,13 @@ spec s registry = Spec.describe s "Parun.Engine.Copy" $ do
                 else (Nothing, attached)
             (spellId, staged) = S.spellOnStack copyEnchantment S.alice board
             once = resolveAndSettle (copyNamed betrayalId) staged
-            drained = if null (TurnRegisters.stack (GameState.turn once)) then once else resolveAndSettle (copyNamed betrayalId) once
+            drained = if Foldable.null (TurnRegisters.stack (GameState.turn once)) then once else resolveAndSettle (copyNamed betrayalId) once
         pure (bobPikerId, spellId, staged, drained)
   Spec.it s "CR 303.4g Copy Enchantment copying Betrayal with nothing to enchant goes to the graveyard without entering" $ do
     (_, spellId, staged, after) <- betrayalBoard False
     Spec.assertEqWith s "the Leech never saw an enchantment enter: bob keeps his life" (S.lifeOf S.bob after) (S.lifeOf S.bob staged)
     Spec.assertEqWith s "Copy Enchantment is in alice's graveyard" (fmap (\oid -> fmap Face.name (Game.faceOf oid after)) (Game.zoneMembers Zone.Graveyard S.alice after)) [Just (CardName.MkCardName (Text.pack "Copy Enchantment"))]
-    Spec.assertEqWith s "and the spell is gone from the stack" (List.elem spellId (TurnRegisters.stack (GameState.turn after))) False
+    Spec.assertEqWith s "and the spell is gone from the stack" (Foldable.elem spellId (TurnRegisters.stack (GameState.turn after))) False
   Spec.it s "CR 303.4f Copy Enchantment copying Betrayal over a creature of bob's enters on it and the Leech drains" $ do
     (bobPikerId, _, staged, after) <- betrayalBoard True
     Spec.assertEqWith s "the Leech saw an enchantment enter: bob loses 1" (S.lifeOf S.bob after) (fmap (subtract 1) (S.lifeOf S.bob staged))
@@ -313,7 +313,7 @@ pinTarget recipient p = case p of
 promisesCarol :: Prompt.Prompt r -> r
 promisesCarol p = case p of
   Prompt.ChooseKicker {} -> KickerDecision.Pays 1
-  Prompt.ChooseOpponent _ _ _ (Just PlayerChoice.Promised {}) offered -> Maybe.fromMaybe (NonEmpty.head offered) (List.find (== S.carol) (NonEmpty.toList offered))
+  Prompt.ChooseOpponent _ _ _ (Just PlayerChoice.Promised {}) offered -> Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find (== S.carol) (NonEmpty.toList offered))
   _ -> S.identityAnswer p
 
 -- The stack's top object, which after a cast is the spell just cast.
@@ -357,7 +357,7 @@ copySpellSpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
         (mimicryId, board) = S.addHandCard mimicry S.alice withCrumb
         cast1 = snd (Engine.runGamePure S.identityAnswer board (S.cast S.alice divinationId))
         cast2 = snd (Engine.runGamePure promisesCarol cast1 (S.cast S.alice crumbId))
-        foods gs = length (filter (\o -> Set.member Subtype.Food (Projection.subtypesOf o gs)) (Game.zoneMembers Zone.Battlefield S.carol gs))
+        foods gs = Foldable.length (filter (\o -> Set.member Subtype.Food (Projection.subtypesOf o gs)) (Game.zoneMembers Zone.Battlefield S.carol gs))
     case (topOfStack cast1, topOfStack cast2) of
       (Just divinationSpell, Just crumbSpell) | divinationSpell /= crumbSpell -> do
         let cast3 = snd (Engine.runGamePure (aimMimicry divinationSpell crumbSpell) cast2 (S.cast S.alice mimicryId))
@@ -375,7 +375,7 @@ copySpellSpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
 drainStack :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
 drainStack answer =
   let go fuel gs
-        | fuel <= 0 || null (TurnRegisters.stack (GameState.turn gs)) = gs
+        | fuel <= 0 || Foldable.null (TurnRegisters.stack (GameState.turn gs)) = gs
         | otherwise = go (fuel - 1) (resolveOne answer gs)
    in go (10 :: Int)
 
@@ -465,7 +465,7 @@ garthSpec s registry = Spec.describe s "GarthOneEye" $ do
     let (garthId, board) = garthBoard garth (Setup.emptyGame S.bothPlayers)
         unknown = activateGarth (naming [] lotusName OptionalDecision.Exercises) garthId board
         copies gs = filter (\o -> case Object.source o of Source.OfCardCopy _ -> True; _ -> False) (Map.elems (GameState.objects gs))
-    Spec.assertEqWith s "unknown: nothing was cast" (length (TurnRegisters.stack (GameState.turn unknown)), length (copies unknown)) (0, 0)
+    Spec.assertEqWith s "unknown: nothing was cast" (Foldable.length (TurnRegisters.stack (GameState.turn unknown)), Foldable.length (copies unknown)) (0, 0)
 
 lotusName :: CardName.CardName
 lotusName = CardName.MkCardName (Text.pack "Black Lotus")
@@ -496,7 +496,7 @@ activateGarth answer garthId board = case Activatable.abilitiesFor garthId board
 naming :: [Printing.Printing] -> CardName.CardName -> OptionalDecision.OptionalDecision -> Prompt.Prompt r -> r
 naming reference name decision p = case p of
   Prompt.ChooseCardName {} -> name
-  Prompt.LookUpCard wanted -> fmap Printing.card (List.find ((== wanted) . S.printingName) reference)
+  Prompt.LookUpCard wanted -> fmap Printing.card (Foldable.find ((== wanted) . S.printingName) reference)
   Prompt.OfferedCast {} -> decision
   _ -> S.identityAnswer p
 
@@ -527,11 +527,11 @@ metamorphicAlterationSpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
             answer :: Prompt.Prompt r -> r
             answer p = case p of
               Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((==) (Just pikerId) . Recipient.objectOf) . snd) sets
-              Prompt.ChoosePermanent _ _ _ candidates _ _ -> if elem mammothId candidates then mammothId else NonEmpty.head candidates
+              Prompt.ChoosePermanent _ _ _ candidates _ _ -> if Foldable.elem mammothId candidates then mammothId else NonEmpty.head candidates
               _ -> S.identityAnswer p
             cast = snd (Engine.runGamePure answer withSpell (S.cast S.alice spellId))
             resolved = resolveAndSettle answer cast
-            auraId = List.find (\oid -> fmap Object.attachedTo (Game.lookupObject oid resolved) == Just (Just (Recipient.ToCreature pikerId)) && oid /= unholyId) (Set.toList (GameState.battlefield resolved))
+            auraId = Foldable.find (\oid -> fmap Object.attachedTo (Game.lookupObject oid resolved) == Just (Just (Recipient.ToCreature pikerId)) && oid /= unholyId) (Set.toList (GameState.battlefield resolved))
         pure (pikerId, mammothId, bearsId, auraId, resolved)
       named name = Set.singleton (CardName.MkCardName (Text.pack name))
 

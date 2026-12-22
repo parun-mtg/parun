@@ -7,7 +7,7 @@ module Parun.Web.Name where
 
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
@@ -34,7 +34,7 @@ roster =
 -- | This text, if it is exactly a name on the list: what a browser accepts
 -- from the wire, and all it sends.
 onList :: Text.Text -> Maybe Text.Text
-onList t = List.find (== t) roster
+onList t = Foldable.find (== t) roster
 
 -- | The listed name this text is exactly.
 listed :: Text.Text -> Maybe Name
@@ -126,11 +126,11 @@ wired = listed Monad.<=< onWire
 free :: [Maybe Name] -> [Text.Text]
 free held =
   let taken = fmap (Text.toCaseFold . text) (Maybe.catMaybes held)
-   in filter (\t -> notElem (Text.toCaseFold t) taken) roster
+   in filter (\t -> Foldable.notElem (Text.toCaseFold t) taken) roster
 
 -- | The listed name a draw of `r` (any number) picks of those no seat of
 -- these holds ('free'); none once every one is held.
 drawn :: Int -> [Maybe Name] -> Maybe Name
 drawn r held = case free held of
   [] -> Nothing
-  names -> MkListed <$> Maybe.listToMaybe (drop (mod r (length names)) names)
+  names -> MkListed <$> Maybe.listToMaybe (drop (mod r (Foldable.length names)) names)

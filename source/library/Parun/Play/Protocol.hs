@@ -10,6 +10,7 @@ module Parun.Play.Protocol where
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -151,7 +152,7 @@ resumed stored replayed kept live request = do
     Just reply -> replayed request >> pure (Just (Right reply))
     Nothing -> do
       answered <- live request
-      Monad.forM_ answered (either (const (pure ())) kept)
+      Foldable.for_ answered (either (const (pure ())) kept)
       pure answered
 
 -- | An exchange over lines: each request rendered, and its reply line read.
@@ -276,7 +277,7 @@ idOf label =
 playOrDraw :: (Monad m) => Exchange m -> PlayerId.PlayerId -> NonEmpty.NonEmpty PlayerId.PlayerId -> m (Maybe PlayerId.PlayerId)
 playOrDraw send seat seats =
   let (kind, choices, expected)
-        | length seats <= 2 = (Text.pack "PlayOrDraw", [(Text.pack "Play", seat), (Text.pack "Draw", next)], Text.pack "expected Play or Draw")
+        | Foldable.length seats <= 2 = (Text.pack "PlayOrDraw", [(Text.pack "Play", seat), (Text.pack "Draw", next)], Text.pack "expected Play or Draw")
         | otherwise = (Text.pack "ChooseStarter", fmap (\pid -> (Text.pack (show (PlayerId.unwrap pid)), pid)) (NonEmpty.toList seats), Text.pack "expected a seat's id")
       next = nextSeat seat seats
       question = Question.MkQuestion seat kind (R.Array (fmap (R.Text . fst) choices)) Nothing Nothing
@@ -303,7 +304,7 @@ nextSeat seat seats = case drop 1 (NonEmpty.dropWhile (/= seat) seats) of
 amountLeaves :: R.Reply -> [([Either Natural.Type.Natural R.Reply], Natural.Type.Natural)]
 amountLeaves reply = case reply of
   R.Array items
-    | all (Maybe.isJust . naturalOf) items ->
+    | Foldable.all (Maybe.isJust . naturalOf) items ->
         ( do
             (i, Just n) <- zip [0 ..] (fmap naturalOf items)
             pure ([Left i], n)
@@ -321,7 +322,7 @@ amountsIn :: R.Reply -> R.Reply -> Maybe [Natural.Type.Natural]
 amountsIn caps answer =
   let paths = fmap fst (amountLeaves caps)
       given = amountLeaves answer
-   in if all ((\x -> elem x paths) . fst) given then Just (fmap (\path -> Maybe.fromMaybe 0 (lookup path given)) paths) else Nothing
+   in if Foldable.all ((\x -> Foldable.elem x paths) . fst) given then Just (fmap (\path -> Maybe.fromMaybe 0 (lookup path given)) paths) else Nothing
 
 -- | Whether amounts, one per item of the offer's @"amounts"@ in amountLeaves'
 -- order, fit the offer (amounts): each at most its cap and at least its floor,
@@ -339,7 +340,7 @@ amountsFit offer typed =
         ((path, _), n) <- zip leaves typed
         Monad.guard (n > 0)
         pure (path, n)
-      spent = sum typed
+      spent = Foldable.sum typed
       kinds = ListUtils.nubOrd (Maybe.mapMaybe (lastKey . fst) chosen)
       firstKey path = case path of
         Right k : _ -> Just k
@@ -347,15 +348,15 @@ amountsFit offer typed =
       lastKey path = case reverse path of
         Right k : _ -> Just k
         _ -> Nothing
-   in length typed == length leaves
-        && and (zipWith (\(path, cap) n -> n <= cap && n >= floorOf path) leaves typed)
-        && all (spent >=) (field "least" offer >>= naturalOf)
-        && all (spent <=) (field "most" offer >>= naturalOf)
-        && (field "fromOne" offer /= Just (R.Boolean True) || length (ListUtils.nubOrd (Maybe.mapMaybe (firstKey . fst) chosen)) <= 1)
-        && all (\n -> case kinds of [kind] -> spent == min n (maybe 0 snd (List.find ((== kind) . fst) supply)); _ -> False) oneKind
-        && all
+   in Foldable.length typed == Foldable.length leaves
+        && Foldable.and (zipWith (\(path, cap) n -> n <= cap && n >= floorOf path) leaves typed)
+        && Foldable.all (spent >=) (field "least" offer >>= naturalOf)
+        && Foldable.all (spent <=) (field "most" offer >>= naturalOf)
+        && (field "fromOne" offer /= Just (R.Boolean True) || Foldable.length (ListUtils.nubOrd (Maybe.mapMaybe (firstKey . fst) chosen)) <= 1)
+        && Foldable.all (\n -> case kinds of [kind] -> spent == min n (maybe 0 snd (Foldable.find ((== kind) . fst) supply)); _ -> False) oneKind
+        && Foldable.all
           ( \(kind, held) ->
-              sum
+              Foldable.sum
                 (fmap snd (filter (\(path, _) -> lastKey path == Just kind) chosen))
                 <= held
           )

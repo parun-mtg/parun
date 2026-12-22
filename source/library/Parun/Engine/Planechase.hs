@@ -123,7 +123,7 @@ faceUp gs = filter (\x -> Plane.isPlanarCard x gs) (Set.toAscList (GameState.com
 -- data/scenarios/planechase/cr-901-12b-the-active-team-s-primary-player-controls-the-plane.json
 -- proves it.
 canPlaneswalk :: PlayerId.PlayerId -> GameState.GameState -> Bool
-canPlaneswalk pid gs = isPlanechase gs && List.elem pid (Plane.planarControllers gs)
+canPlaneswalk pid gs = isPlanechase gs && Foldable.elem pid (Plane.planarControllers gs)
 
 -- | CR 901.14a: the Grand Melee turn marker a plane this player turns face up
 -- comes under: the marker of the turn being worked if its planar control is
@@ -188,7 +188,7 @@ proposed cause pid perform = do
   gs <- State.get
   Monad.when (canPlaneswalk pid gs) $ do
     outcome <- Event.applyReplacements (ProposedEvent.WouldPlaneswalk pid cause)
-    Monad.forM_ outcome (const perform)
+    Foldable.for_ outcome (const perform)
 
 -- | CR 103.7: the starting player turns up planar cards until a plane is face
 -- up, putting each phenomenon on the bottom. No ability triggers (CR 901.5):
@@ -205,7 +205,7 @@ setStartingPlane marker pid = do
         case turned of
           Just oid | maybe False Plane.isPhenomenonFace (Game.faceOf oid g) -> toBottom oid >> go (n - 1)
           _ -> pure ()
-  go (length (deckOf pid gs))
+  go (Foldable.length (deckOf pid gs))
 
 -- | CR 103.7 / 901.14a: the starting planes. The starting player sets one, or
 -- in Grand Melee each player starting with a turn marker does, in marker
@@ -217,7 +217,7 @@ setStartingPlanes = do
   gs <- State.get
   Monad.when (isPlanechase gs) $
     if Plane.isGrandMelee gs
-      then Monad.forM_ (GameState.turnMarkers gs) (\m -> setStartingPlane (Just (TurnMarker.number m)) (TurnMarker.holder m))
+      then Foldable.for_ (GameState.turnMarkers gs) (\m -> setStartingPlane (Just (TurnMarker.number m)) (TurnMarker.holder m))
       else setStartingPlane Nothing (TurnRegisters.activePlayer (GameState.turn gs))
 
 -- | CR 901.10 / 901.10a / 901.14b, run as these players leave the game and
@@ -250,21 +250,21 @@ setStartingPlanes = do
 -- holder's planes go to the bottom and nobody planeswalks" proves it.
 playersLeft :: GameState.GameState -> [PlayerId.PlayerId] -> Game.Type.Game ()
 playersLeft before pids = do
-  let owned oid = maybe False (\obj -> List.elem (Object.owner obj) pids) (Game.lookupObject oid before)
+  let owned oid = maybe False (\obj -> Foldable.elem (Object.owner obj) pids) (Game.lookupObject oid before)
       left = filter owned (faceUp before)
       isPlane oid = maybe False (not . Plane.isPhenomenonFace) (Game.faceOf oid before)
       ceases = GrandMelee.cost pids before > 0
-      departing = maybe False (\x -> List.elem x pids)
+      departing = maybe False (\x -> Foldable.elem x pids)
       lapsing = fmap TurnMarker.number (filter (\m -> ceases && departing (Plane.markerController m before)) (GameState.turnMarkers before))
-      unheld gs n = maybe False (\m -> List.notElem (TurnMarker.holder m) (Game.stillPlaying gs)) (GrandMelee.markerNumbered n gs)
+      unheld gs n = maybe False (\m -> Foldable.notElem (TurnMarker.holder m) (Game.stillPlaying gs)) (GrandMelee.markerNumbered n gs)
   -- CR 901.14b: "first ceases to be a planar controller". A marker already
   -- passed on (CR 807.4c) carries its new holder's.
-  State.modify' (\gs -> List.foldl' (flip GrandMelee.lapse) gs (filter (unheld gs) lapsing))
+  State.modify' (\gs -> Foldable.foldl' (flip GrandMelee.lapse) gs (filter (unheld gs) lapsing))
   stayed <- State.gets faceUp
   let ceased = filter (\oid -> ceases && departing (controllerOfFaceUp oid before)) stayed
   bottomAll ceased
-  Monad.unless (null left) $ do
-    Monad.when (any isPlane left) (State.modify' ceasePlaneswalking)
+  Monad.unless (Foldable.null left) $ do
+    Monad.when (Foldable.any isPlane left) (State.modify' ceasePlaneswalking)
     gs <- State.get
     let walkers =
           ListUtils.nubOrd
@@ -275,8 +275,8 @@ playersLeft before pids = do
                 Just walker <- [Plane.planarControllerOf obj gs]
                 pure (walker, Object.planarMarker obj)
             )
-        away = Set.fromList (left <> filter (\oid -> isPlane oid && List.notElem oid ceased) (faceUp before))
-    Monad.forM_ walkers (\(walker, marker) -> proposed PlaneswalkCause.OwnerLeft walker (encounterTop marker walker (walkedFrom before (Set.toList away)) away))
+        away = Set.fromList (left <> filter (\oid -> isPlane oid && Foldable.notElem oid ceased) (faceUp before))
+    Foldable.for_ walkers (\(walker, marker) -> proposed PlaneswalkCause.OwnerLeft walker (encounterTop marker walker (walkedFrom before (Set.toList away)) away))
   markerlessToBottom
 
 -- | CR 807.4g: a face-up plane or phenomenon card whose Grand Melee turn marker
@@ -288,12 +288,12 @@ markerlessToBottom :: Game.Type.Game ()
 markerlessToBottom = do
   gs <- State.get
   let numbers = fmap TurnMarker.number (GameState.turnMarkers gs)
-      gone oid = maybe False (maybe True (\x -> List.notElem x numbers) . Object.planarMarker) (Game.lookupObject oid gs)
+      gone oid = maybe False (maybe True (\x -> Foldable.notElem x numbers) . Object.planarMarker) (Game.lookupObject oid gs)
   Monad.when (Plane.isGrandMelee gs) (bottomAll (filter gone (faceUp gs)))
 
 -- CR 901.10a: every planeswalking ability on the stack ceases to exist.
 ceasePlaneswalking :: GameState.GameState -> GameState.GameState
-ceasePlaneswalking gs = List.foldl' (flip Game.cease) gs (filter (\x -> isPlaneswalkingAbility x gs) (Game.allStacks gs))
+ceasePlaneswalking gs = Foldable.foldl' (flip Game.cease) gs (filter (\x -> isPlaneswalkingAbility x gs) (Game.allStacks gs))
 
 -- | CR 901.8: is this object a planeswalking ability? Read as CR 901.8's own
 -- inherent ability, which is the rule's and not a card's.
@@ -314,7 +314,7 @@ isPlaneswalkingAbility oid gs = case fmap Object.source (Game.lookupObject oid g
 encounterTop :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> PlaneswalkedFrom.PlaneswalkedFrom -> Set.Set ObjectId.ObjectId -> Game.Type.Game ()
 encounterTop marker pid walked away = do
   turned <- turnUpTop marker pid
-  Monad.forM_ turned $ \oid -> do
+  Foldable.for_ turned $ \oid -> do
     State.modify' MoveDuration.markPlaneswalked
     State.modify' (Event.recordEvent (GameEvent.TurnedUpOffDeck (TurnedUpOffDeck.MkTurnedUpOffDeck SideDeck.Planar pid oid away)))
     State.modify' (Expiry.sweep (Expiry.Planeswalked walked))
@@ -329,10 +329,10 @@ encounterTop marker pid walked away = do
 encounterAll :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> PlaneswalkedFrom.PlaneswalkedFrom -> Set.Set ObjectId.ObjectId -> Game.Type.Game ()
 encounterAll marker pid cards walked away = do
   turned <- Monad.filterM (turnUp marker pid) cards
-  Monad.unless (null turned) (State.modify' MoveDuration.markPlaneswalked)
-  Monad.forM_ (zip turned (away : repeat Set.empty)) $ \(oid, from) ->
+  Monad.unless (Foldable.null turned) (State.modify' MoveDuration.markPlaneswalked)
+  Foldable.for_ (zip turned (away : repeat Set.empty)) $ \(oid, from) ->
     State.modify' (Event.recordEvent (GameEvent.TurnedUpOffDeck (TurnedUpOffDeck.MkTurnedUpOffDeck SideDeck.Planar pid oid from)))
-  Monad.unless (null turned) (State.modify' (Expiry.sweep (Expiry.Planeswalked walked)))
+  Monad.unless (Foldable.null turned) (State.modify' (Expiry.sweep (Expiry.Planeswalked walked)))
 
 -- | CR 704.6f / 312.7: the face-up phenomena that make their planar controller
 -- planeswalk, each the source of no triggered ability on the stack or among
@@ -341,11 +341,11 @@ encounterAll marker pid cards walked away = do
 spentPhenomena :: [PendingTrigger.PendingTrigger] -> GameState.GameState -> [ObjectId.ObjectId]
 spentPhenomena waiting gs =
   let phenomena = filter (\oid -> maybe False Plane.isPhenomenonFace (Game.faceOf oid gs)) (faceUp gs)
-      onStack oid = any (fromSource oid) (Game.allStacks gs)
+      onStack oid = Foldable.any (fromSource oid) (Game.allStacks gs)
       fromSource oid stacked = case fmap Object.source (Game.lookupObject stacked gs) of
         Just (Source.OfTrigger triggered) -> TriggeredAbilitySource.source triggered == oid
         _ -> False
-      pending oid = any (\p -> PendingTrigger.source p == TriggerSource.OfObject oid) waiting
+      pending oid = Foldable.any (\p -> PendingTrigger.source p == TriggerSource.OfObject oid) waiting
    in filter (\oid -> not (onStack oid) && not (pending oid)) phenomena
 
 -- CR 701.31b's second half: move the top card off the planar deck and turn it
@@ -370,7 +370,7 @@ turnUp marker pid card = do
   gs <- State.get
   let holder = Plane.planarDeckHolder pid gs
       owned o = if GameSettings.singlePlanarDeck (MatchScope.settings (GameState.match gs)) then o {Object.owner = pid} else o
-  if List.notElem card (deckOf pid gs)
+  if Foldable.notElem card (deckOf pid gs)
     then pure False
     else do
       ts <- State.state Game.freshTimestamp
@@ -390,14 +390,14 @@ bottomAll away = do
   gs <- State.get
   let owners = ListUtils.nubOrd (Maybe.mapMaybe (fmap Object.owner . (\x -> Game.lookupObject x gs)) away)
       ownedBy pid = filter (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just pid) away
-  Monad.forM_ owners $ \owner -> do
+  Foldable.for_ owners $ \owner -> do
     let batch = ownedBy owner
     ordered <- case batch of
       _ : _ : _ -> do
         g <- State.get
         Game.permute batch <$> Game.choose (Prompt.ArrangeLibraryArrivals (Decide.deciderFor owner g) owner LibraryPosition.Bottom batch)
       _ -> pure batch
-    Monad.mapM_ toBottom (reverse ordered)
+    Foldable.traverse_ toBottom (reverse ordered)
 
 -- CR 701.31b's first half: a face-up card goes to the bottom of its owner's
 -- planar deck (CR 901.15c: the communal one) face down, and CR 311.6 / 312.6
@@ -461,7 +461,7 @@ roll perform pid = do
   Monad.when (canRoll pid before) $ do
     noSource <- State.state Game.freshObjectId
     paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid noSource (rollCost pid before)
-    Monad.forM_ paid $ \_ -> Foldable.for_ (Settle.throwRecorded (ManaAbilityPerformer.settle perform)) $ \thrown ->
+    Foldable.for_ paid $ \_ -> Foldable.for_ (Settle.throwRecorded (ManaAbilityPerformer.settle perform)) $ \thrown ->
       rollFor thrown PlanarRollCause.SpecialAction pid
 
 -- | CR 901.9 / 901.9a-d: `pid` rolls the planar die, for the special action or

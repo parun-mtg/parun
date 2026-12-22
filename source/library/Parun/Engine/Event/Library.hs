@@ -11,6 +11,7 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Record as Record
@@ -86,7 +87,7 @@ shuffleLibraryExcept leftOut pid = do
         | otherwise = case remaining of
             next : rest -> (rest, next)
             [] -> ([], oid)
-      shuffled = snd (List.mapAccumL refill mixed whole)
+      shuffled = snd (Traversable.mapAccumL refill mixed whole)
   -- modify' rather than putting `gs` back: it was read before the prompt, and a
   -- prompt may write state -- Game.choose writes Bookkeeping.lastChoice. This one
   -- does not (Prompt.Shuffle is bare, being randomness rather than a choice),
@@ -115,7 +116,7 @@ reorderLibrary pid placed order gs =
 topCards :: Integer -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId])
 topCards n pid gs =
   let looked = List.genericTake n (Game.cardsIn Zone.Library pid gs)
-   in (looked, filter (\x -> List.notElem x looked) (Game.zoneMembers Zone.Library pid gs))
+   in (looked, filter (\x -> Foldable.notElem x looked) (Game.zoneMembers Zone.Library pid gs))
 
 -- CR 701.22a: one player's scry DECISION, answered with the cards looked at,
 -- the library order it makes and how many went to the bottom -- Nothing where
@@ -135,10 +136,10 @@ decideScry :: Integer -> PlayerId.PlayerId -> Game.Type.Game (PlayerId.PlayerId,
 decideScry n pid = do
   gs <- State.get
   let (looked, beneath) = topCards n pid gs
-  Monad.mapM_ (Reveal.look pid) looked
+  Foldable.traverse_ (Reveal.look pid) looked
   -- A single looked-at card that is the whole library IS a decision: The
   -- Temporal Anchor sees it put on the bottom (PlayerAction.ScryToBottom).
-  if null looked
+  if Foldable.null looked
     then pure (pid, Nothing)
     else do
       answer <- Game.choose (Prompt.ChooseScry (Decide.deciderFor pid gs) pid looked)
@@ -170,8 +171,8 @@ completeScry pid decided =
 -- actions, the repair being a question about the ANSWER.
 splitLooked :: [ObjectId.ObjectId] -> ([ObjectId.ObjectId], [ObjectId.ObjectId]) -> ([ObjectId.ObjectId], [ObjectId.ObjectId])
 splitLooked looked (away, kept) =
-  let named xs = ListUtils.nubOrd (filter (\c -> List.elem c looked) xs)
+  let named xs = ListUtils.nubOrd (filter (\c -> Foldable.elem c looked) xs)
       leaving = named away
-      onTop = filter (\c -> List.notElem c leaving) (named kept)
-      unnamed = filter (\c -> List.notElem c leaving && List.notElem c onTop) looked
+      onTop = filter (\c -> Foldable.notElem c leaving) (named kept)
+      unnamed = filter (\c -> Foldable.notElem c leaving && Foldable.notElem c onTop) looked
    in (leaving, onTop <> unnamed)

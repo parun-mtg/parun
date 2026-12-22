@@ -8,6 +8,7 @@ import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
 import qualified Data.Char as Char
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
@@ -28,8 +29,8 @@ import qualified System.IO as IO
 options :: (Stack.HasCallStack, Catch.MonadThrow m) => [GetOpt.OptDescr f] -> [String] -> m ([f], [String])
 options descriptions arguments = do
   let (fs, positional, unknown, problems) = GetOpt.getOpt' GetOpt.Permute descriptions arguments
-  mapM_ (Exception.Extra.throw . UnknownOption.MkUnknownOption) unknown
-  mapM_ (Exception.Extra.throw . InvalidOption.MkInvalidOption . List.dropWhileEnd Char.isSpace) problems
+  Foldable.traverse_ (Exception.Extra.throw . UnknownOption.MkUnknownOption) unknown
+  Foldable.traverse_ (Exception.Extra.throw . InvalidOption.MkInvalidOption . List.dropWhileEnd Char.isSpace) problems
   pure (fs, positional)
 
 -- | Checks positional arguments against the names of those required, in
@@ -37,8 +38,8 @@ options descriptions arguments = do
 -- first required one missing, else at the first extra one.
 positionals :: (Stack.HasCallStack, Catch.MonadThrow m) => [String] -> Maybe Natural.Natural -> [String] -> m ()
 positionals required most given = do
-  mapM_ (Exception.Extra.throw . MissingArgument.MkMissingArgument) . take 1 $ List.genericDrop (List.genericLength given :: Natural.Natural) required
-  mapM_ (Exception.Extra.throw . UnexpectedArgument.MkUnexpectedArgument) . take 1 $ foldMap (\x -> List.genericDrop x given) most
+  Foldable.traverse_ (Exception.Extra.throw . MissingArgument.MkMissingArgument) . take 1 $ List.genericDrop (List.genericLength given :: Natural.Natural) required
+  Foldable.traverse_ (Exception.Extra.throw . UnexpectedArgument.MkUnexpectedArgument) . take 1 $ foldMap (\x -> List.genericDrop x given) most
 
 -- | `--data DIR`, the directory a command reads parun's data from, the same
 -- on every command that reads it.

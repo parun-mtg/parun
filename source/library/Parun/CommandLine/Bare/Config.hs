@@ -6,6 +6,7 @@ module Parun.CommandLine.Bare.Config where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
+import qualified Data.Foldable as Foldable
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.CommandLine as CommandLine
@@ -30,7 +31,7 @@ initial = MkConfig {arguments = [], dataRoot = CommandLine.defaultData, help = F
 -- against the names required and the most allowed.
 fromFlags :: (Stack.HasCallStack, Catch.MonadThrow m) => [String] -> Maybe Natural.Natural -> [Flag.Flag] -> [String] -> m Config
 fromFlags required most fs positional = do
-  config <- Monad.foldM applyFlag initial fs
+  config <- Foldable.foldlM applyFlag initial fs
   Monad.unless (help config) $ CommandLine.positionals required most positional
   pure config {arguments = positional}
 

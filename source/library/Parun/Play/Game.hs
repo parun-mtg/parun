@@ -7,13 +7,13 @@
 module Parun.Play.Game where
 
 import qualified Control.Exception as Exception
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.Except as Except
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Script as Script
@@ -161,6 +161,6 @@ starter tell ask seats options = case PlayOptions.first options of
       if Map.member chooser (PlayOptions.bots options)
         then fmap Just (Bot.starting chooser seats)
         else Trans.lift (ask chooser seats)
-    Monad.forM chosen $ \seat -> do
+    Traversable.for chosen $ \seat -> do
       Trans.lift (tell (Text.pack ("Seat " <> show seat <> " plays first.")))
       pure (seat, Just chooser)

@@ -10,7 +10,7 @@
 module Parun.CastProhibitionSpec where
 
 import qualified Data.Either as Either
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -136,8 +136,8 @@ conditionalSilenceSpec s registry =
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       let (_, _, bobsPiker, carolsPiker, before) = conditionalSilenceBoard True island swamp hush mountain piker
-      Spec.assertBool s (elem (Action.Type.Cast bobsPiker (S.printingName piker) Facing.FaceUp) (conditionalSilenceCasts S.bob before)) "bob is offered his Piker"
-      Spec.assertBool s (elem (Action.Type.Cast carolsPiker (S.printingName piker) Facing.FaceUp) (conditionalSilenceCasts S.carol before)) "and carol hers"
+      Spec.assertBool s (Foldable.elem (Action.Type.Cast bobsPiker (S.printingName piker) Facing.FaceUp) (conditionalSilenceCasts S.bob before)) "bob is offered his Piker"
+      Spec.assertBool s (Foldable.elem (Action.Type.Cast carolsPiker (S.printingName piker) Facing.FaceUp) (conditionalSilenceCasts S.carol before)) "and carol hers"
 
     -- CR 611.2b's first sentence: a duration that never STARTS means the effect
     -- does nothing at all. The board differs from the holding one by the Swamp
@@ -158,9 +158,9 @@ conditionalSilenceSpec s registry =
           -- green. The bare resolution can tell them apart.
           resolved = S.runPure S.identityAnswer (S.runPure S.identityAnswer before (S.cast S.alice hushId)) Stack.resolveTop
           settled = S.runPure S.identityAnswer resolved Engine.settleForPriority
-      Spec.assertBool s (notElem hushId (TurnRegisters.stack (GameState.turn resolved))) "the spell really did resolve"
+      Spec.assertBool s (Foldable.notElem hushId (TurnRegisters.stack (GameState.turn resolved))) "the spell really did resolve"
       Spec.assertEqWith s "nothing stored" (StoredEffects.playerEffects (GameState.stored resolved)) []
-      Spec.assertBool s (elem (Action.Type.Cast bobsPiker (S.printingName piker) Facing.FaceUp) (conditionalSilenceCasts S.bob settled)) "so bob may cast"
+      Spec.assertBool s (Foldable.elem (Action.Type.Cast bobsPiker (S.printingName piker) Facing.FaceUp) (conditionalSilenceCasts S.bob settled)) "so bob may cast"
 
 -- Loaded fresh inside each case that needs it -- equivalent because loading
 -- is deterministic and cached (batch-recipe.md).
@@ -215,7 +215,7 @@ matchesObjectSpec s registry =
 nullChamberBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
 nullChamberBoard plains mountain nullChamber =
   let addMountain board _ = snd (S.addPermanent mountain S.alice board)
-      lands = List.foldl' addMountain (S.landsInPlay plains 8) [1 .. 4 :: Int]
+      lands = Foldable.foldl' addMountain (S.landsInPlay plains 8) [1 .. 4 :: Int]
       (gs, oid) = S.handOne nullChamber lands
    in (oid, gs)
 
@@ -265,7 +265,7 @@ flashBoard mountain hand extra =
   let (base, oid) = S.pikerInHand mountain hand 9 Phase.PrecombatMain
       withLand = snd (S.addHandCard mountain S.alice base)
       put (ids, g) printing = let (i, g1) = S.addPermanent printing S.alice g in (ids <> [i], g1)
-      (extraIds, withExtra) = List.foldl' put ([], withLand) extra
+      (extraIds, withExtra) = Foldable.foldl' put ([], withLand) extra
    in ( oid,
         extraIds,
         withExtra
@@ -302,7 +302,7 @@ equipBoard mountain piker bonesplitter extra active =
   let base = S.landsInPlay mountain 9
       withPiker = snd (S.addPermanent piker S.alice base)
       (equipment, withEquipment) = S.addPermanent bonesplitter S.alice withPiker
-      withExtra = List.foldl' (\g printing -> snd (S.addPermanent printing S.alice g)) withEquipment extra
+      withExtra = Foldable.foldl' (\g printing -> snd (S.addPermanent printing S.alice g)) withEquipment extra
    in ( equipment,
         withExtra
           { GameState.turn =

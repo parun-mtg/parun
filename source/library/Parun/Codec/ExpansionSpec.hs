@@ -3,6 +3,7 @@
 module Parun.Codec.ExpansionSpec where
 
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Map as Map
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -52,5 +53,5 @@ spec s = Spec.describe s "Parun.Codec.Expansion" $ do
   Spec.it s "accepts every code the catalog names" $
     Spec.assertBool
       s
-      (all (Either.isRight . Expansion.make . Expansion.Type.unwrap) (Map.keys Expansion.Type.catalog))
+      (Foldable.all (Either.isRight . Expansion.make . Expansion.Type.unwrap) (Map.keys Expansion.Type.catalog))
       "expected every catalog key to resolve"

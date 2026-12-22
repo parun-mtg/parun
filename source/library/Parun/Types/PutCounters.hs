@@ -2,11 +2,13 @@
 
 module Parun.Types.PutCounters where
 
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
@@ -20,9 +22,10 @@ import qualified Parun.Types.SlotName as SlotName
 -- makes such a set a description and never a target, which is exactly the
 -- distinction that type draws.
 --
--- ONE kind per permanent, which is all CR 701.10e's sentence asks for and what
--- Aragorn, Hornburg Hero writes; `alternatives` lets the controller choose
--- that kind per permanent instead. A card's "each kind of counter" (Vorel of the
+-- ONE kind per placement, which is all CR 701.10e's sentence asks for and what
+-- Aragorn, Hornburg Hero writes, a second kind being a second placement in
+-- `also`; `alternatives` lets the controller choose that kind per permanent
+-- instead. A card's "each kind of counter" (Vorel of the
 -- Hull Clade) is Parun.Types.PutCountersFrom from a permanent onto itself, and
 -- one counter of each kind among a group (Exotic Pets) is
 -- Parun.Types.PutCounterOfEachKind.
@@ -62,6 +65,20 @@ data PutCounters = MkPutCounters
     -- | CR 608.2c: the player the instruction names as putting the
     -- counters, "target player puts" (Shadrix Silverquill); Nothing is the
     -- resolution's controller.
-    putter :: Maybe PlayerRef.PlayerRef
+    putter :: Maybe PlayerRef.PlayerRef,
+    -- | CR 608.2f: the rest of the placements this one instruction makes, in
+    -- the same action: Unexpected Fangs' "a +1/+1 counter and a lifelink
+    -- counter", Brokers Ascendancy's "and a loyalty counter on each
+    -- planeswalker you control". Empty for one placement. A later
+    -- instruction ("then double the number", Growth Curve) is its own
+    -- PutCounters.
+    --
+    -- Unprinted: a total limit or a slot beside further placements, which
+    -- Parun.Codec.PutCounters refuses.
+    also :: [PutCountersPart.PutCountersPart]
   }
   deriving (Eq, Ord, Show)
+
+-- | Every placement the instruction makes, its own first.
+parts :: PutCounters -> NonEmpty.NonEmpty PutCountersPart.PutCountersPart
+parts put = PutCountersPart.MkPutCountersPart (kind put) (alternatives put) (quantity put) (ref put) NonEmpty.:| also put

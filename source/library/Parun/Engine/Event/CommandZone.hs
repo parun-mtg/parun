@@ -5,6 +5,7 @@
 module Parun.Engine.Event.CommandZone where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Parun.Engine.Commander as Commander
@@ -45,9 +46,9 @@ commandSplit = foldMap (\component -> Map.singleton component (Zone.Command, Lib
 toJunkyard :: GameState.GameState -> ZoneChange.ZoneChange -> ZoneChange.ZoneChange
 toJunkyard gs zc = case Game.sideDeckBack (ZoneChange.departed zc) gs of
   Just SideDeck.Attraction
-    | notElem (ZoneChange.to zc) [Zone.Battlefield, Zone.Exile, Zone.Command] -> zc {ZoneChange.to = Zone.Command}
+    | Foldable.notElem (ZoneChange.to zc) [Zone.Battlefield, Zone.Exile, Zone.Command] -> zc {ZoneChange.to = Zone.Command}
   Just SideDeck.Contraption
-    | ZoneChange.from zc == Zone.Battlefield && notElem (ZoneChange.to zc) [Zone.Battlefield, Zone.Exile, Zone.Command] -> zc {ZoneChange.to = Zone.Command}
+    | ZoneChange.from zc == Zone.Battlefield && Foldable.notElem (ZoneChange.to zc) [Zone.Battlefield, Zone.Exile, Zone.Command] -> zc {ZoneChange.to = Zone.Command}
   _ -> zc
 
 -- CR 903.9b: "if a commander would be put into its owner's hand or library from

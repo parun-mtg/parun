@@ -68,7 +68,7 @@ spec s = Spec.describe s "Parun.Play.Generator" $ do
       -- (2^64 - n) mod n for n = 2^63 + 1, below which a draw is rejected.
       let size = 9223372036854775809 :: Word.Word64
           rejected = mod (negate size) size
-          key = Maybe.fromMaybe (keyed 0) (List.find (\k -> from k Generator.next < rejected) (fmap keyed [0 .. 63]))
+          key = Maybe.fromMaybe (keyed 0) (Foldable.find (\k -> from k Generator.next < rejected) (fmap keyed [0 .. 63]))
           second = from key (Generator.next >> Generator.next)
       Spec.assertBool s (from key Generator.next < rejected) "the first draw is rejected"
       Spec.assertEq s (from key (Generator.between 0 9223372036854775808)) (Word64.toNatural (mod second size))
@@ -105,7 +105,7 @@ spec s = Spec.describe s "Parun.Play.Generator" $ do
       let orders = from (keyed 0) (Monad.replicateM 6000 (Generator.shuffle "abc"))
           counts = Map.fromListWith (+) (fmap (\o -> (o, 1 :: Int)) orders)
       Spec.assertEq s (Map.size counts) 6
-      Spec.assertBool s (all (\n -> n > 900 && n < 1100) counts) ("even: " <> show counts)
+      Spec.assertBool s (Foldable.all (\n -> n > 900 && n < 1100) counts) ("even: " <> show counts)
 
     Spec.it s "depends on the key" $ do
       Spec.assertBool s (from (keyed 0) (Generator.shuffle [1 .. 20 :: Int]) /= from (keyed 1) (Generator.shuffle [1 .. 20])) "differs"

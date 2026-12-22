@@ -4,6 +4,7 @@
 -- permanent's condition makes against one event.
 module Parun.Engine.Event.Delayed where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
@@ -139,7 +140,7 @@ controllerTurnScoped cond = case cond of
   -- narrowed to its controller's turn, and one clause that admits every turn is
   -- enough to make the answer no. Vacuously True for the empty list, which no card
   -- writes.
-  TriggerCondition.AnyOf conditions -> all controllerTurnScoped conditions
+  TriggerCondition.AnyOf conditions -> Foldable.all controllerTurnScoped conditions
   TriggerCondition.CausedBy narrowed -> controllerTurnScoped (CausedBy.condition narrowed)
   -- CR 702.37e offers the special action "any time you have priority", which is
   -- every turn and not only the controller's own; and a Matching subject's
@@ -198,7 +199,7 @@ controllerTurnScoped cond = case cond of
   TriggerCondition.RevealedThisWay _ -> False
   TriggerCondition.Discards _ -> False
   -- A draw counted within "your <step>" is scoped as StepBegins is.
-  TriggerCondition.PlayerDrawsNthCard p -> any (Turn.isControllersTurn . StepBegins.scope) (PlayerDrawsNthCard.within p)
+  TriggerCondition.PlayerDrawsNthCard p -> Foldable.any (Turn.isControllersTurn . StepBegins.scope) (PlayerDrawsNthCard.within p)
   -- CR 508.1 lets only an active player declare attackers (CR 805.10a), so a
   -- declaring player the trigger pins to You pins the event to CR 109.5's
   -- "you"'s own turn. An attacker trigger pins the CREATURE instead, which
@@ -399,7 +400,7 @@ settleOnsets begun gs =
       live entry = case DelayedTrigger.window entry of
         TurnWindow.AnyTurn -> True
         TurnWindow.NextTurnOf _ -> True
-        TurnWindow.OnExtraTurn stamp -> any ((== stamp) . ExtraTurn.createdAt) (GameState.extraTurns gs)
+        TurnWindow.OnExtraTurn stamp -> Foldable.any ((== stamp) . ExtraTurn.createdAt) (GameState.extraTurns gs)
         TurnWindow.OnTurn n -> n >= TurnRegisters.turnNumber (GameState.turn gs)
         -- Armed this turn, which is now over.
         TurnWindow.InCombatPhase _ -> False

@@ -50,7 +50,6 @@ module Parun.MutateSpec where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -130,7 +129,7 @@ spec s registry = Spec.describe s "Mutate" $ do
         (board, spellId) = S.handOne graftling manifested
         merged = merging MutateSide.Over host board spellId
         offered gs =
-          length
+          Foldable.length
             ( Activatable.abilitiesFor
                 host
                 (S.landsFor forest S.alice 4 gs)
@@ -379,8 +378,8 @@ spec s registry = Spec.describe s "Mutate" $ do
         stamps gs = fmap Object.timestamp (Maybe.mapMaybe (\x -> Game.lookupObject x gs) (Set.toAscList (GameState.exile gs)))
         canonical = dead Nothing
         reversed = dead (Just S.bob)
-    Spec.assertEqWith s "setup: both Cubwardens sit under the Cat" (length (filter (== CardName.MkCardName (Text.pack "Cubwarden")) (componentNames cat withLeyline))) 2
-    Spec.assertEqWith s "setup: CR 731.3e both are exiled" (fmap length [stamps canonical, stamps reversed]) [2, 2]
+    Spec.assertEqWith s "setup: both Cubwardens sit under the Cat" (Foldable.length (filter (== CardName.MkCardName (Text.pack "Cubwarden")) (componentNames cat withLeyline))) 2
+    Spec.assertEqWith s "setup: CR 731.3e both are exiled" (fmap Foldable.length [stamps canonical, stamps reversed]) [2, 2]
     Spec.assertEqWith s "CR 731.3b bob's order is the one their timestamps take" (stamps reversed) (reverse (stamps canonical))
 
 -- The merged board moved to CR 508.1's declaration, on S.combatBoardOf's terms:
@@ -435,7 +434,7 @@ blightsower = CardName.MkCardName (Text.pack "Blightsower Thallid")
 -- finds another eligible creature.
 copying :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 copying victim p = case p of
-  Prompt.ChooseCopyTarget _ _ _ offered -> List.find (== victim) offered
+  Prompt.ChooseCopyTarget _ _ _ offered -> Foldable.find (== victim) offered
   _ -> S.identityAnswer p
 
 -- The Clone permanent, found by the printing behind it rather than by the name
@@ -443,7 +442,7 @@ copying victim p = case p of
 -- card, so a name search would find the original instead.
 cloneOn :: GameState.GameState -> Maybe ObjectId.ObjectId
 cloneOn gs =
-  List.find
+  Foldable.find
     (\oid -> fmap (S.nameOf . Printing.card) (Game.printingOfObject oid gs) == Just (CardName.MkCardName (Text.pack "Clone")))
     (Game.zoneMembers Zone.Battlefield S.alice gs)
 
@@ -482,7 +481,7 @@ faceDownBoardOn seats plains kirin cubwarden =
 -- CR 708.2a has left it with none to search for.
 faceDownOn :: GameState.GameState -> Maybe ObjectId.ObjectId
 faceDownOn gs =
-  List.find
+  Foldable.find
     (\oid -> maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs))
     (Game.zoneMembers Zone.Battlefield S.alice gs)
 
@@ -512,7 +511,7 @@ mergingWith answer board spellId =
 mutatingAt :: MutateSide.MutateSide -> ObjectId.ObjectId -> Prompt.Prompt r -> r
 mutatingAt side host p = case p of
   Prompt.ChooseCost _ _ _ candidates _ _ ->
-    Maybe.fromMaybe (Cost.firstOffered candidates) (List.find ((\x -> elem x [Just mutateCost, Just graftCost]) . Cost.Type.mana . CandidateCost.cost) candidates)
+    Maybe.fromMaybe (Cost.firstOffered candidates) (Foldable.find ((\x -> Foldable.elem x [Just mutateCost, Just graftCost]) . Cost.Type.mana . CandidateCost.cost) candidates)
   Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((== Just host) . Recipient.objectOf) . snd) sets
   Prompt.ChooseMutateSide {} -> side
   _ -> S.identityAnswer p
@@ -554,7 +553,7 @@ shownFaces oid gs = case fmap Object.source (Game.lookupObject oid gs) of
 catId :: GameState.GameState -> ObjectId.ObjectId
 catId gs =
   Maybe.fromMaybe (ObjectId.MkObjectId 999) $
-    List.find
+    Foldable.find
       (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just (CardName.MkCardName (Text.pack "Cat Token")))
       (Game.zoneMembers Zone.Battlefield S.alice gs)
 

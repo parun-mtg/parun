@@ -244,7 +244,7 @@ lone pcs grants parents targeted gs oid =
           loneDealtAmounts = fmap (\direction -> Game.damageDealtThisTurn direction (const True) gs oid) [minBound .. maxBound :: DamageDirection.DamageDirection],
           loneActedOnBy = actedOnBy oid gs,
           loneBeforeRecord = before >>= \gone -> Map.lookup gone (Snapshots.lastKnown (GameState.snapshots gs)),
-          loneBeforeNamed = any (\gone -> namedByAnother gone gs || namedByStored gone gs) earlier,
+          loneBeforeNamed = Foldable.any (\gone -> namedByAnother gone gs || namedByStored gone gs) earlier,
           loneNamed = namedByRelation oid gs || namedByAnother oid gs || namedByStored oid gs,
           -- The queued entries rowNames leaves unsearched, keyed by their object.
           lonePendingAttacks = fmap (\row -> (PendingEntryEffect.controller row, PendingEntryEffect.attacking row)) (filter (\row -> (PendingEntryEffect.object row == oid) && Seq.null (PendingEntryEffect.effects row)) (Foldable.toList (StoredEffects.pendingEntryEffects (GameState.stored gs)))),
@@ -270,7 +270,7 @@ alike gs x y =
       -- land played this turn cycle is the older one's twin. A new reader owes a
       -- line here. Compared where the projection is missing, which cannot make
       -- a player's choice.
-      sameClock = maybe True (any ((== Just KeywordFamily.Echo) . Keyword.Engine.familyOf) . Map.keys . Keyword.Engine.heldBy) (loneProjected x)
+      sameClock = maybe True (Foldable.any ((== Just KeywordFamily.Echo) . Keyword.Engine.familyOf) . Map.keys . Keyword.Engine.heldBy) (loneProjected x)
       -- Every View field Parun.Engine.Projection.View fills from the turn's log
       -- or the finished turns' (CR 608.2i), Game.damageBeforeThisTurn (CR 120.1) or
       -- TurnRegisters.couldAttackThisTurn (CR 508.1), but attackedInOwnLastTurns:
@@ -314,7 +314,7 @@ alike gs x y =
         sameSample (Snapshots.controlSample (GameState.snapshots gs))
           && sameSample (Snapshots.controlBarred (GameState.snapshots gs))
           && sameSample (GameState.cardsPlayed gs)
-          && all (\m -> sameSample m && all namesOne m) (Map.elems (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs)))
+          && Foldable.all (\m -> sameSample m && Foldable.all namesOne m) (Map.elems (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs)))
    in loneProjected x == loneProjected y
         && sameObject
         && sameView
@@ -372,8 +372,8 @@ actedOnBy oid gs =
 representatives :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> NonEmpty.NonEmpty ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId
 representatives pcs gs candidates =
   let same = objectsAmong pcs gs (NonEmpty.toList candidates)
-      keep kept oid = if any (same oid) kept then kept else kept <> [oid]
-   in case List.foldl' keep [] (NonEmpty.toList candidates) of
+      keep kept oid = if Foldable.any (same oid) kept then kept else kept <> [oid]
+   in case Foldable.foldl' keep [] (NonEmpty.toList candidates) of
         -- Unreachable: keep drops nothing it has not already got a class for.
         [] -> candidates
         first : rest -> first :| rest
@@ -517,7 +517,7 @@ quiet gs =
     && Map.null (Scratch.copyExceptionCounters (GameState.scratch gs))
     && Map.null (GameState.detachedBindings gs)
     && Maybe.isNothing (Scratch.enteringTogether (GameState.scratch gs))
-    && all Seq.null (Scratch.arrivals (GameState.scratch gs))
+    && Foldable.all Seq.null (Scratch.arrivals (GameState.scratch gs))
     && Map.null (Scratch.contested (GameState.scratch gs))
 
 -- Whether a stored row, or the combat in progress, MIGHT name this object.
@@ -548,7 +548,7 @@ quiet gs =
 namedByStored :: ObjectId.ObjectId -> GameState.GameState -> Bool
 namedByStored oid gs =
   combatNames oid (TurnRegisters.combat (GameState.turn gs))
-    || any (combatNames oid . TurnRegisters.combat) (GameState.parkedTurns gs)
+    || Foldable.any (combatNames oid . TurnRegisters.combat) (GameState.parkedTurns gs)
     || Monoid.getAny (Stored.foldRows (rowNames oid gs) (GameState.stored gs))
 
 -- Whether one stored row might name this object: namedByStored's question,
@@ -615,8 +615,8 @@ layeredBetween a b gs = case (Map.lookup a (GameState.objects gs), Map.lookup b 
     let lo = min (Object.timestamp x) (Object.timestamp y)
         hi = max (Object.timestamp x) (Object.timestamp y)
         between ts = lo < ts && ts < hi
-     in any (between . ContinuousEffect.timestamp) (StoredEffects.continuousEffects (GameState.stored gs))
-          || any (between . ActiveCopy.timestamp) (StoredEffects.copyEffects (GameState.stored gs))
+     in Foldable.any (between . ContinuousEffect.timestamp) (StoredEffects.continuousEffects (GameState.stored gs))
+          || Foldable.any (between . ActiveCopy.timestamp) (StoredEffects.copyEffects (GameState.stored gs))
   _ -> True
 
 -- Whether the combat in progress names this object, as an attacker, a blocker
@@ -626,28 +626,28 @@ combatNames :: ObjectId.ObjectId -> Combat.Combat -> Bool
 combatNames oid combat = case combat of
   Combat.MkCombat attackers blockers struckFirst joinedUnder attackedUnder attackedControlledBy attackedProtectedBy attacked declaredAttacked declaredAttackedBy declaredAttackedThisStep declaredAttackers declaredBlockers hadToAttack _blockersDeclared attackingNothing blockingNothing removedDefending _defenders _barred bands pileBlocks blockedBy ->
     Map.member oid attackers
-      || any (attackTargetNames oid) (Map.elems attackers)
+      || Foldable.any (attackTargetNames oid) (Map.elems attackers)
       || Map.member oid blockers
-      || any (Set.member oid) (Map.elems blockers)
+      || Foldable.any (Set.member oid) (Map.elems blockers)
       || maybe False (Set.member oid) struckFirst
       || Map.member oid joinedUnder
       || Map.member oid attackedUnder
       || Map.member oid attackedControlledBy
       || Map.member oid attackedProtectedBy
-      || any (attackTargetNames oid) attacked
-      || any (attackTargetNames oid) declaredAttacked
-      || any (any (attackTargetNames oid)) (Map.elems declaredAttackedBy)
-      || any (attackTargetNames oid) declaredAttackedThisStep
+      || Foldable.any (attackTargetNames oid) attacked
+      || Foldable.any (attackTargetNames oid) declaredAttacked
+      || Foldable.any (Foldable.any (attackTargetNames oid)) (Map.elems declaredAttackedBy)
+      || Foldable.any (attackTargetNames oid) declaredAttackedThisStep
       || Set.member oid declaredAttackers
       || Set.member oid declaredBlockers
       || Set.member oid hadToAttack
       || Set.member oid attackingNothing
       || Set.member oid blockingNothing
       || Map.member oid removedDefending
-      || any (Set.member oid) bands
-      || maybe False (\piles -> Map.member oid piles || any (Set.member oid) piles) pileBlocks
+      || Foldable.any (Set.member oid) bands
+      || maybe False (\piles -> Map.member oid piles || Foldable.any (Set.member oid) piles) pileBlocks
       || Map.member oid blockedBy
-      || any (Set.member oid) (Map.elems blockedBy)
+      || Foldable.any (Set.member oid) (Map.elems blockedBy)
 
 attackTargetNames :: ObjectId.ObjectId -> AttackTarget.AttackTarget -> Bool
 attackTargetNames oid target = case target of
@@ -665,7 +665,7 @@ continuousNames oid gs row = case row of
 copyNames :: ObjectId.ObjectId -> ActiveCopy.ActiveCopy -> Bool
 copyNames oid row = case row of
   ActiveCopy.MkActiveCopy source _timestamp expiry covers snapshot turned up ->
-    source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || any (Monoid.getAny . Mentions.projectedCharacteristicsNames (idOnly oid)) (snapshot : Maybe.catMaybes [turned, up]) || case covers of
+    source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || Foldable.any (Monoid.getAny . Mentions.projectedCharacteristicsNames (idOnly oid)) (snapshot : Maybe.catMaybes [turned, up]) || case covers of
       CopyCoverage.These copied -> Set.member oid copied
       CopyCoverage.SourceHost overtaken -> Map.member oid overtaken
       CopyCoverage.Attachment host -> oid == host
@@ -673,17 +673,17 @@ copyNames oid row = case row of
 playerEffectRowNames :: ObjectId.ObjectId -> ActivePlayerEffect.ActivePlayerEffect -> Bool
 playerEffectRowNames oid row = case row of
   ActivePlayerEffect.MkActivePlayerEffect source _controller _choices _timestamp expiry _scope effect ability slots ->
-    source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || Monoid.getAny (Mentions.playerEffectNames (unread oid) effect) || any (Binding.isAcquiredFrom oid) ability || any (Set.member oid) slots
+    source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || Monoid.getAny (Mentions.playerEffectNames (unread oid) effect) || Foldable.any (Binding.isAcquiredFrom oid) ability || Foldable.any (Set.member oid) slots
 
 blockRequirementNames :: ObjectId.ObjectId -> ActiveBlockRequirement.ActiveBlockRequirement -> Bool
 blockRequirementNames oid row = case row of
   ActiveBlockRequirement.MkActiveBlockRequirement source _controller _timestamp expiry blocker attacker _arity ->
-    source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || restrictedNames oid blocker || any (restrictedNames oid) attacker
+    source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || restrictedNames oid blocker || Foldable.any (restrictedNames oid) attacker
 
 attackRequirementNames :: ObjectId.ObjectId -> ActiveAttackRequirement.ActiveAttackRequirement -> Bool
 attackRequirementNames oid row = case row of
   ActiveAttackRequirement.MkActiveAttackRequirement source _controller _timestamp expiry attacker defender ->
-    source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || restrictedNames oid attacker || any (attackTargetNames oid) defender
+    source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || restrictedNames oid attacker || Foldable.any (attackTargetNames oid) defender
 
 objectProhibitionNames :: ObjectId.ObjectId -> ActiveObjectProhibition.ActiveObjectProhibition -> Bool
 objectProhibitionNames oid row = case row of
@@ -704,7 +704,7 @@ aimedAtNames oid aimed = case aimed of
           AimedPlayers.Scoped _scope -> False
           AimedPlayers.EachInSlot _slot -> False
           AimedPlayers.BoundPlayer _player -> False
-     in players || any (Monoid.getAny . Mentions.filterNames (unread oid)) permanents
+     in players || Foldable.any (Monoid.getAny . Mentions.filterNames (unread oid)) permanents
 
 evasionNames :: ObjectId.ObjectId -> ActiveEvasion.ActiveEvasion -> Bool
 evasionNames oid row = case row of
@@ -821,7 +821,7 @@ affectedNames oid source gs affected = case affected of
 namedByRelation :: ObjectId.ObjectId -> GameState.GameState -> Bool
 namedByRelation oid gs =
   let relates :: (v -> Set.Set ObjectId.ObjectId) -> Map.Map ObjectId.ObjectId v -> Bool
-      relates names = any (\(key, value) -> key == oid || Set.member oid (names value)) . Map.toList
+      relates names = Foldable.any (\(key, value) -> key == oid || Set.member oid (names value)) . Map.toList
       keyed :: Map.Map ObjectId.ObjectId v -> Bool
       keyed = Map.member oid
       parked = Map.elems (GameState.parkedTurns gs)
@@ -844,54 +844,54 @@ namedByRelation oid gs =
         || keyed (GameState.notedCards gs)
         || keyed (GameState.notes gs)
         || maybe False keyed (Scratch.keptFaceDown (GameState.scratch gs))
-        || maybe False (elem oid) (Scratch.announcedTops (GameState.scratch gs))
-        || maybe False (elem oid) (Scratch.actionTops (GameState.scratch gs))
-        || maybe False (any (Set.member oid . snd)) (Scratch.loopPicks (GameState.scratch gs))
-        || maybe False (\picks -> any (Set.member oid) (RepeatPicks.picked picks) || any (Set.member oid) (RepeatPicks.refused picks)) (Bookkeeping.repeatPicks (GameState.bookkeeping gs))
-        || elem oid (GameState.revealedTops gs)
+        || maybe False (Foldable.elem oid) (Scratch.announcedTops (GameState.scratch gs))
+        || maybe False (Foldable.elem oid) (Scratch.actionTops (GameState.scratch gs))
+        || maybe False (Foldable.any (Set.member oid . snd)) (Scratch.loopPicks (GameState.scratch gs))
+        || maybe False (\picks -> Foldable.any (Set.member oid) (RepeatPicks.picked picks) || Foldable.any (Set.member oid) (RepeatPicks.refused picks)) (Bookkeeping.repeatPicks (GameState.bookkeeping gs))
+        || Foldable.elem oid (GameState.revealedTops gs)
         || Set.member oid (GameState.outsideCopies gs)
         || keyed (GameState.copyStandIns gs)
-        || any (triggeredNames oid) (History.triggeredThisGame (GameState.history gs))
-        || any (triggeredNames oid) (TurnRegisters.instructionsTakenThisTurn (GameState.turn gs))
-        || any
+        || Foldable.any (triggeredNames oid) (History.triggeredThisGame (GameState.history gs))
+        || Foldable.any (triggeredNames oid) (TurnRegisters.instructionsTakenThisTurn (GameState.turn gs))
+        || Foldable.any
           (triggeredNames oid)
           ( do
               GameEvent.AbilityTriggered record <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
               pure record
           )
-        || any (any (spentActivationNames oid) . Map.keys) (Map.elems (TurnRegisters.activatedThisTurn (GameState.turn gs)))
-        || any (any (spentActivationNames oid) . Map.keys . Object.activatedOnce) (Map.elems (GameState.objects gs))
-        || any (activationNames oid) (TurnRegisters.activationsThisTurn (GameState.turn gs))
-        || any (castTargetNames oid . LoggedEvent.event) (TurnRegisters.events (GameState.turn gs))
-        || any (rollNames oid) (TurnRegisters.rollsThisTurn (GameState.turn gs))
+        || Foldable.any (Foldable.any (spentActivationNames oid) . Map.keys) (Map.elems (TurnRegisters.activatedThisTurn (GameState.turn gs)))
+        || Foldable.any (Foldable.any (spentActivationNames oid) . Map.keys . Object.activatedOnce) (Map.elems (GameState.objects gs))
+        || Foldable.any (activationNames oid) (TurnRegisters.activationsThisTurn (GameState.turn gs))
+        || Foldable.any (castTargetNames oid . LoggedEvent.event) (TurnRegisters.events (GameState.turn gs))
+        || Foldable.any (rollNames oid) (TurnRegisters.rollsThisTurn (GameState.turn gs))
         -- CR 807.4b: each parked Grand Melee turn's own, as the fields above.
-        || any (keyed . TurnRegisters.activatedThisTurn) parked
-        || any (keyed . TurnRegisters.stackedIn) parked
-        || any (keyed . TurnRegisters.castPermissionsUsedThisTurn) parked
-        || any (keyed . TurnRegisters.rollModifiersUsedThisTurn) parked
-        || any (keyed . TurnRegisters.freeCastsUsedThisTurn) parked
-        || any (any (triggeredNames oid) . TurnRegisters.instructionsTakenThisTurn) parked
-        || any
+        || Foldable.any (keyed . TurnRegisters.activatedThisTurn) parked
+        || Foldable.any (keyed . TurnRegisters.stackedIn) parked
+        || Foldable.any (keyed . TurnRegisters.castPermissionsUsedThisTurn) parked
+        || Foldable.any (keyed . TurnRegisters.rollModifiersUsedThisTurn) parked
+        || Foldable.any (keyed . TurnRegisters.freeCastsUsedThisTurn) parked
+        || Foldable.any (Foldable.any (triggeredNames oid) . TurnRegisters.instructionsTakenThisTurn) parked
+        || Foldable.any
           (triggeredNames oid)
           ( do
               r <- parked
               GameEvent.AbilityTriggered record <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events r))
               pure record
           )
-        || any (any (any (spentActivationNames oid) . Map.keys) . Map.elems . TurnRegisters.activatedThisTurn) parked
-        || any (any (activationNames oid) . TurnRegisters.activationsThisTurn) parked
-        || any (any (castTargetNames oid . LoggedEvent.event) . TurnRegisters.events) parked
-        || any (any (rollNames oid) . TurnRegisters.rollsThisTurn) parked
-        || any (any (attackedLastTurnNames oid) . Game.attacksInOwnLastTurn gs) (GameState.seating gs)
-        || any (any (declaredEarlierNames oid . LoggedEvent.event) . declaredBeforeThisTurn gs) (GameState.seating gs)
+        || Foldable.any (Foldable.any (Foldable.any (spentActivationNames oid) . Map.keys) . Map.elems . TurnRegisters.activatedThisTurn) parked
+        || Foldable.any (Foldable.any (activationNames oid) . TurnRegisters.activationsThisTurn) parked
+        || Foldable.any (Foldable.any (castTargetNames oid . LoggedEvent.event) . TurnRegisters.events) parked
+        || Foldable.any (Foldable.any (rollNames oid) . TurnRegisters.rollsThisTurn) parked
+        || Foldable.any (Foldable.any (attackedLastTurnNames oid) . Game.attacksInOwnLastTurn gs) (GameState.seating gs)
+        || Foldable.any (Foldable.any (declaredEarlierNames oid . LoggedEvent.event) . declaredBeforeThisTurn gs) (GameState.seating gs)
         -- CR 106.3: a unit naming its producer (ManaUnit.producer), in a pool
         -- or among what paid for an object (CR 601.2h).
-        || any (producedBy oid) (Map.elems (GameState.manaPool gs))
-        || any (producedBy oid . Object.manaSpent) (Map.elems (GameState.objects gs))
+        || Foldable.any (producedBy oid) (Map.elems (GameState.manaPool gs))
+        || Foldable.any (producedBy oid . Object.manaSpent) (Map.elems (GameState.objects gs))
 
 -- Does some unit of this mana name the object as its producer?
 producedBy :: ObjectId.ObjectId -> Mana.Mana -> Bool
-producedBy oid = any ((== Just oid) . ManaUnit.producer) . Mana.unwrap
+producedBy oid = Foldable.any ((== Just oid) . ManaUnit.producer) . Mana.unwrap
 
 -- The objects a GameState.phasedOut row names BEYOND its key: none, since CR
 -- 702.26a's stored value is the player the permanent phased out under, bar a CR
@@ -939,7 +939,7 @@ pileNames stamp = case stamp of
 triggeredNames :: ObjectId.ObjectId -> AbilityTriggered.AbilityTriggered -> Bool
 triggeredNames oid entry = case entry of
   AbilityTriggered.MkAbilityTriggered source _controller ability stackObject causers ->
-    any (Binding.isAcquiredFrom oid) (TriggeredAbility.name ability) || stackObject == Just oid || or (Map.mapWithKey (\move causer -> causerNames move && Set.member oid causer) causers) || case source of
+    Foldable.any (Binding.isAcquiredFrom oid) (TriggeredAbility.name ability) || stackObject == Just oid || Foldable.or (Map.mapWithKey (\move causer -> causerNames move && Set.member oid causer) causers) || case source of
       TriggerSource.OfObject object -> object == oid
       TriggerSource.Sourceless -> False
 
@@ -961,20 +961,20 @@ causerNames move = case move of
 -- Whether a counted activation (CR 602.5b) spent an ability named for this
 -- object as its granter (Binding.acquiredFrom).
 spentActivationNames :: ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
-spentActivationNames oid ability = any (Binding.isAcquiredFrom oid) (ActivatedAbility.name ability)
+spentActivationNames oid ability = Foldable.any (Binding.isAcquiredFrom oid) (ActivatedAbility.name ability)
 
 -- Whether a CR 602.2 activation this turn names this object, as its source or
 -- among its targets. Positional for phasedOutNames' reason.
 activationNames :: ObjectId.ObjectId -> PastActivation.PastActivation -> Bool
 activationNames oid entry = case entry of
   PastActivation.MkPastActivation _activator source _ability _kind targets _loggedAt ->
-    any (\snapshot -> ObjectSnapshot.object snapshot == oid) (source : targets)
+    Foldable.any (\snapshot -> ObjectSnapshot.object snapshot == oid) (source : targets)
 
 -- Whether a CR 601.2i cast this turn names this object among its recorded
 -- targets (SpellWasCast.targets), activationNames' twin.
 castTargetNames :: ObjectId.ObjectId -> GameEvent.GameEvent -> Bool
 castTargetNames oid event = case event of
-  GameEvent.SpellCast cast -> any (\snapshot -> ObjectSnapshot.object snapshot == oid) (SpellWasCast.targets cast)
+  GameEvent.SpellCast cast -> Foldable.any (\snapshot -> ObjectSnapshot.object snapshot == oid) (SpellWasCast.targets cast)
   _ -> False
 
 -- Whether a roll an ability made this turn (CR 706.1) names this object, as
@@ -1058,15 +1058,15 @@ namedByAnother oid gs =
   let names (other, obj) =
         other /= oid
           && ( (Object.attachedTo obj >>= Recipient.objectOf) == Just oid
-                 || any (bindingNames oid) (Map.elems (Object.bindings obj))
-                 || any (Monoid.getAny . Mentions.playerChoiceNames (unread oid)) (foldMap Map.keys (Object.chosenPlayers obj))
-                 || any (Set.member oid) (Object.chosenObjects obj)
+                 || Foldable.any (bindingNames oid) (Map.elems (Object.bindings obj))
+                 || Foldable.any (Monoid.getAny . Mentions.playerChoiceNames (unread oid)) (foldMap Map.keys (Object.chosenPlayers obj))
+                 || Foldable.any (Set.member oid) (Object.chosenObjects obj)
                  || Object.creator obj == Just oid
                  || Map.member oid (Object.damageBySource obj)
                  || textNames oid gs obj
              )
-   in any names (Map.toList (GameState.objects gs))
-        || any (\lk -> (LastKnown.host lk >>= Recipient.objectOf) == Just oid) (Snapshots.lastKnown (GameState.snapshots gs))
+   in Foldable.any names (Map.toList (GameState.objects gs))
+        || Foldable.any (\lk -> (LastKnown.host lk >>= Recipient.objectOf) == Just oid) (Snapshots.lastKnown (GameState.snapshots gs))
 
 -- CR 201.5a: whether an object's text names this object as the creator of a
 -- token, baked in by id (Projection.bakeCreator): a token's own, or copiable
@@ -1088,15 +1088,15 @@ textCreator :: GameState.GameState -> Object.Object -> Maybe ObjectId.ObjectId
 textCreator gs obj = do
   -- idOnly's question, answered by any id at all.
   Monad.guard (textAnswers (idOnly (ObjectId.MkObjectId 0)) {Mentions.names = const (Monoid.Any True)} gs obj)
-  List.find (\x -> textNames x gs obj) (Map.keys (GameState.objects gs))
+  Foldable.find (\x -> textNames x gs obj) (Map.keys (GameState.objects gs))
 
 -- textNames' question, asked of a token's own text and of a stamp.
 textAnswers :: Mentions.Asking Monoid.Any -> GameState.GameState -> Object.Object -> Bool
 textAnswers asking gs obj =
   let printed = case Object.source obj of
-        Source.OfToken printing -> any (Monoid.getAny . Mentions.cardNames asking) (Game.cardOfPrinting printing gs)
+        Source.OfToken printing -> Foldable.any (Monoid.getAny . Mentions.cardNames asking) (Game.cardOfPrinting printing gs)
         _ -> False
-   in printed || any (Monoid.getAny . Mentions.projectedCharacteristicsNames asking) (Game.copyStampOf obj)
+   in printed || Foldable.any (Monoid.getAny . Mentions.projectedCharacteristicsNames asking) (Game.copyStampOf obj)
 
 -- The question asked of text: only an id it holds outright names the object.
 idOnly :: ObjectId.ObjectId -> Mentions.Asking Monoid.Any
@@ -1105,6 +1105,6 @@ idOnly oid = (unread oid) {Mentions.context = mempty, Mentions.keyed = mempty}
 -- Whether one slot's binding names this object.
 bindingNames :: ObjectId.ObjectId -> Binding.Binding -> Bool
 bindingNames oid binding =
-  any (\recipient -> Recipient.objectOf recipient == Just oid) (Maybe.fromMaybe Set.empty (Binding.targets binding))
-    || elem oid (Maybe.fromMaybe Seq.empty (Binding.objects binding))
-    || any (\recipient -> Recipient.objectOf recipient == Just oid) (foldMap Map.keys (Binding.perMember binding))
+  Foldable.any (\recipient -> Recipient.objectOf recipient == Just oid) (Maybe.fromMaybe Set.empty (Binding.targets binding))
+    || Foldable.elem oid (Maybe.fromMaybe Seq.empty (Binding.objects binding))
+    || Foldable.any (\recipient -> Recipient.objectOf recipient == Just oid) (foldMap Map.keys (Binding.perMember binding))

@@ -10,7 +10,7 @@
 module Parun.MoveCounterSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map as Map
 import qualified Data.Maybe as Maybe
@@ -158,11 +158,11 @@ namedAnyNumberSpec s registry = Spec.describe s "CR 122.5 moving any number of c
         forest <- S.printingOf s registry "Forest"
         wall <- S.printingOf s registry "Wall of Stone"
         bandar <- S.printingOf s registry "Scrounging Bandar"
-        seats <- mapM (S.printingOf s registry) extras
+        seats <- traverse (S.printingOf s registry) extras
         let (bandarId, g1) = S.addPermanent bandar S.alice (S.landsInPlay forest 1)
             (takerId, g2) = S.addPermanent wall S.alice g1
             (_, g3) = S.addPermanent wall S.bob g2
-            seated = List.foldl' (\gs p -> snd (S.addPermanent p S.alice gs)) g3 seats
+            seated = Foldable.foldl' (\gs p -> snd (S.addPermanent p S.alice gs)) g3 seats
         pure (bandarId, takerId, counters bandarId seated)
       -- alice's upkeep begins, the printed trigger goes on the stack and resolves
       -- -- Parun.CounterspellSpec's bitterblossomChain, with the prompt count
@@ -271,7 +271,7 @@ goldberryAnswer giver p = case p of
 goldberryOffered :: ObjectId.ObjectId -> Prompt.Prompt r -> State.State (Set.Set ObjectId.ObjectId) r
 goldberryOffered giver p = case p of
   Prompt.ChooseTargets _ _ _ asked -> do
-    State.modify' (Set.union (Set.fromList (concatMap (Maybe.mapMaybe Recipient.objectOf . Set.toList . snd) (Map.elems asked))))
+    State.modify' (Set.union (Set.fromList (Foldable.concatMap (Maybe.mapMaybe Recipient.objectOf . Set.toList . snd) (Map.elems asked))))
     pure (Map.map (Set.filter ((==) (Just giver) . Recipient.objectOf) . snd) asked)
   _ -> pure (S.identityAnswer p)
 
@@ -414,12 +414,12 @@ groupSourceSpec s registry = Spec.describe s "CR 122.5 moving counters off a gro
         wall <- S.printingOf s registry "Wall of Stone"
         piker <- S.printingOf s registry "Goblin Piker"
         cannibal <- S.printingOf s registry "Spike Cannibal"
-        seats <- mapM (S.printingOf s registry) extras
+        seats <- traverse (S.printingOf s registry) extras
         let (aliceWall, g1) = S.addPermanent wall S.alice S.threePlayerGame
             (bobWall, g2) = S.addPermanent wall S.bob g1
             (bobPiker, g3) = S.addPermanent piker S.bob g2
             (aliceIsland, g4) = S.addPermanent island S.alice g3
-            seated = List.foldl' (\gs p -> snd (S.addPermanent p S.alice gs)) g4 seats
+            seated = Foldable.foldl' (\gs p -> snd (S.addPermanent p S.alice gs)) g4 seats
             (cannibalId, g5) = S.entersWithTrigger cannibal S.alice (stock aliceWall bobWall bobPiker aliceIsland seated)
             -- The card's own entry rider, supplied by hand: S.addPermanent places
             -- a permanent without running CR 614.1c's replacement, and a 0/0
@@ -452,7 +452,7 @@ groupSourceSpec s registry = Spec.describe s "CR 122.5 moving counters off a gro
     Spec.assertEqWith s "bob's Wall bears three" (pairOn bobWall before) (3, 0)
     Spec.assertEqWith s "bob's Piker bears two, beside five shield counters" (pairOn bobPiker before) (2, 5)
     Spec.assertEqWith s "and the Cannibal bears only the one it entered with" (pairOn cannibalId before) (1, 0)
-    Spec.assertBool s (not (null (TurnRegisters.stack (GameState.turn staged)))) "the Cannibal's enters trigger really was on the stack"
+    Spec.assertBool s (not (Foldable.null (TurnRegisters.stack (GameState.turn staged)))) "the Cannibal's enters trigger really was on the stack"
     let (asked, after) = gathered staged
     -- THE GAMEPLAY-LEVEL ASSERTIONS, ahead of every proxy: the whole board's
     -- +1/+1 counters gathered onto one permanent, and each giver emptied.
@@ -536,13 +536,13 @@ upToOneSpec s registry = Spec.describe s "CR 122.5 moving up to one counter off 
         wall <- S.printingOf s registry "Wall of Stone"
         piker <- S.printingOf s registry "Goblin Piker"
         takesies <- S.printingOf s registry "Takesies"
-        seats <- mapM (S.printingOf s registry) extras
+        seats <- traverse (S.printingOf s registry) extras
         let (destination, g1) = S.addPermanent wall S.alice (S.landsFor island S.alice 3 S.threePlayerGame)
             (alicePiker, g2) = S.addPermanent piker S.alice g1
             (bobWall, g3) = S.addPermanent wall S.bob g2
             (carolPiker, g4) = S.addPermanent piker S.carol g3
             (carolWall, g5) = S.addPermanent wall S.carol g4
-            seated = List.foldl' (\gs pr -> snd (S.addPermanent pr S.alice gs)) g5 seats
+            seated = Foldable.foldl' (\gs pr -> snd (S.addPermanent pr S.alice gs)) g5 seats
             (held, g6) = S.addHandCard takesies S.alice seated
             stocked =
               S.addCounter CounterKind.Shield 9 destination
@@ -732,7 +732,7 @@ groupDestinationSpec s registry = Spec.describe s "CR 122.5 moving counters onto
               (bobWall, Map.singleton CounterKind.PlusOnePlusOne 4)
             ]
         (_, _, _, _, _, after) = begin wanted built
-    Spec.assertEqWith s "the Ancient is emptied and exactly its five counters landed" (plussed ancientId after, sum (fmap (\x -> plussed x after) [aliceWall, alicePiker, bobWall])) (0, 5)
+    Spec.assertEqWith s "the Ancient is emptied and exactly its five counters landed" (plussed ancientId after, Foldable.sum (fmap (\x -> plussed x after) [aliceWall, alicePiker, bobWall])) (0, 5)
   -- "Any number" includes none whatever the destination looks like, so an answer
   -- allocating nothing leaves every counter where it was -- and the question was
   -- still a question.
@@ -846,7 +846,7 @@ settledBatchSpec s registry = Spec.describe s "CR 122.5 moving a settled batch, 
     Spec.assertEqWith
       s
       "the Redistributor gave up all five +1/+1 counters, bob's Wall got none, and alice's creatures got five between them"
-      (fst (pairOn selfId after), fst (pairOn bobWall after), sum (fmap (fst . (\x -> pairOn x after)) [aliceWall, alicePiker]))
+      (fst (pairOn selfId after), fst (pairOn bobWall after), Foldable.sum (fmap (fst . (\x -> pairOn x after)) [aliceWall, alicePiker]))
       (0, 0, 5)
   -- A lone other creature makes the group one object, so the move is movePair's
   -- single-destination road: the batch lands whole and no distribution is asked.
@@ -874,7 +874,7 @@ settledBatchSpec s registry = Spec.describe s "CR 122.5 moving a settled batch, 
         Spec.assertEqWith
           s
           "one +1/+1 counter left the Redistributor and landed on one of alice's creatures"
-          (pairOn selfId after, fst (pairOn bobWall after), sum (fmap (fst . (\x -> pairOn x after)) [aliceWall, alicePiker]))
+          (pairOn selfId after, fst (pairOn bobWall after), Foldable.sum (fmap (fst . (\x -> pairOn x after)) [aliceWall, alicePiker]))
           ((4, 2), 0, 1)
       Nothing -> Spec.assertFailure s "expected the Redistributor to offer its printed activated abilities"
   -- "Move all counters": both kinds' whole tallies, wherever the player sent each.
@@ -968,7 +968,7 @@ scattererSpec s registry = Spec.describe s "CR 122.5 moving counters of a kind t
         Spec.assertEqWith
           s
           "two +1/+1 counters left the Scatterer for alice's creatures, and its shield counter stayed"
-          (pairOn selfId after, sum (fmap (fst . (\y -> pairOn y after)) [aliceWall, alicePiker]), sum (fmap (snd . (\y -> pairOn y after)) [aliceWall, alicePiker, bobWall]))
+          (pairOn selfId after, Foldable.sum (fmap (fst . (\y -> pairOn y after)) [aliceWall, alicePiker]), Foldable.sum (fmap (snd . (\y -> pairOn y after)) [aliceWall, alicePiker, bobWall]))
           ((1, 1), 2, 0)
       Nothing -> missing
   -- CR 609.3: the one shield counter is all of that kind there is, so picking it

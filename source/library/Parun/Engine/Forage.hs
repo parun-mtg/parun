@@ -18,6 +18,7 @@ module Parun.Engine.Forage where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -78,7 +79,7 @@ foodCandidates pid gs =
 -- effect's forage, and for a cost's those CR 101.2 leaves sacrificeable
 -- (Parun.Engine.Cost.withoutForbiddenPayments' Yasharn, Implacable Earth).
 canForage :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Bool
-canForage admitted pid gs = length (exileCandidates pid gs) >= 3 || any admitted (foodCandidates pid gs)
+canForage admitted pid gs = Foldable.length (exileCandidates pid gs) >= 3 || Foldable.any admitted (foodCandidates pid gs)
 
 -- | CR 701.61a: exile three cards from this player's graveyard, or sacrifice a
 -- Food they control. Answers whether the forage happened -- False is the board
@@ -110,7 +111,7 @@ forage settle admitted pid resolving = do
   gs <- State.get
   let cards = exileCandidates pid gs
       foods = filter admitted (foodCandidates pid gs)
-      canExile = length cards >= 3
+      canExile = Foldable.length cards >= 3
       decider = Decide.deciderFor pid gs
   mode <- case (canExile, foods) of
     (False, []) -> pure Nothing
@@ -121,7 +122,7 @@ forage settle admitted pid resolving = do
     Nothing -> pure False
     Just ForageMode.ExileCards -> do
       chosen <-
-        if length cards == 3
+        if Foldable.length cards == 3
           then pure (Set.fromList cards)
           else do
             answer <- Game.choose (Prompt.ChooseExilesFromGraveyard decider pid resolving cards 3)
@@ -130,12 +131,12 @@ forage settle admitted pid resolving = do
       -- CR 406.2's move, through the Event.changeZone funnel, so each card gets a
       -- CR 400.7 incarnation and anything watching a graveyard-to-exile move sees
       -- it.
-      Monad.mapM_ (\oid -> Event.changeZone settle oid Zone.Exile) (Set.toAscList chosen)
+      Foldable.traverse_ (\oid -> Event.changeZone settle oid Zone.Exile) (Set.toAscList chosen)
       pure True
     Just ForageMode.SacrificeFood -> do
       food <- Game.chooseAmong (\chooser asked pool -> Prompt.ChoosePermanent chooser asked resolving pool Seq.empty Nothing) pid foods
       -- CR 701.21a, through the one funnel a sacrifice goes through.
-      Monad.forM_ food (Event.sacrifice settle pid)
+      Foldable.for_ food (Event.sacrifice settle pid)
       pure (Maybe.isJust food)
   -- CR 701.61a's forage itself, for "whenever you forage" (Corpseberry
   -- Cultivator) to watch. HERE and not at a caller, Parun.Engine.Blight's reason:

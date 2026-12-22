@@ -288,10 +288,10 @@ cardTimingWith here spell window pid oid name gs = case proposedFace oid name gs
       -- CR 702.48a: offering's window, and CR 601.3c / 601.3d's card's own
       -- flash permission, open only while some candidate carrying the window
       -- exists, and to those candidates only (windowedCandidates).
-      || ( ( not (null (Keyword.offeringQualities (Map.keysSet (PC.keywords spell))))
-               || any isFlashPermission (Cost.permissionsOf pid here oid face gs)
+      || ( ( not (Foldable.null (Keyword.offeringQualities (Map.keysSet (PC.keywords spell))))
+               || Foldable.any isFlashPermission (Cost.permissionsOf pid here oid face gs)
            )
-             && any CandidateCost.instantSpeed (Cost.candidateCostsGiven False here spell pid name oid gs)
+             && Foldable.any CandidateCost.instantSpeed (Cost.candidateCostsGiven False here spell pid name oid gs)
          )
 
 -- CR 601.2e / 601.3b / 601.3d: the timing half of rule 601.2e's check at the
@@ -352,13 +352,13 @@ windowedCandidates effects here timed pid oid name gs offered =
   let candidates = filter (\candidate -> Maybe.isNothing (CandidateCost.arms candidate) || (timed && not (sorcerySpeed pid gs))) offered
       ownWindow = timingWith here False pid oid name gs
       cardWindow = ownWindow || PlayerEffect.mayCastAsThoughItHadFlash effects pid oid gs
-      windowed = timed && any CandidateCost.instantSpeed candidates
+      windowed = timed && Foldable.any CandidateCost.instantSpeed candidates
       flashOnly = timed && cardWindow && not ownWindow
       flashNames candidate = let board = proposedFor pid oid (CandidateCost.keyword candidate) gs in PlayerEffect.flashNamesCandidate pid oid (candidateChoice pid oid board candidate) board
       inWindow candidate
         | Keyword.sneakWindowed (CandidateCost.keyword candidate) = Turn.declareBlockersWindow pid gs
         | otherwise = (timed && CandidateCost.instantSpeed candidate) || ownWindow || (cardWindow && (not flashOnly || flashNames candidate))
-   in if windowed || flashOnly || any (Keyword.sneakWindowed . CandidateCost.keyword) candidates
+   in if windowed || flashOnly || Foldable.any (Keyword.sneakWindowed . CandidateCost.keyword) candidates
         then filter inWindow candidates
         else candidates
 
@@ -458,7 +458,7 @@ instantSpeed here face = Card.isInstant face || flashOn here (Just face)
 -- proposed on.
 flashOn :: PC.ProjectedCharacteristics -> Maybe (Face.Face Card.Type.Card) -> Bool
 flashOn projected face =
-  (any (Keyword.hasFlash . Face.keywordSet) face && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities projected)))
+  (Foldable.any (Keyword.hasFlash . Face.keywordSet) face && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities projected)))
     || Keyword.hasFlash (Map.keysSet (PC.keywords projected))
 
 -- CR 305.1 / 116.2a: whether `pid` may play `oid` now as far as timing goes,
@@ -568,7 +568,7 @@ targetable seed castFor here pid oid name gs = case proposedFace oid name gs of
         possibleFor chooser =
           let chosen = chosenBy chooser face
            in Modal.selectionPossible (Set.unions (fmap (fillableWhen chosen) paidReadings)) (Modal.Type.selection (Face.spell face))
-     in any possibleFor (modeChoosers pid face gs)
+     in Foldable.any possibleFor (modeChoosers pid face gs)
 
 -- | CR 700.2e: the players who may choose this face's modes -- its caster, or,
 -- where the face names another chooser, those the caster may pick among
@@ -634,7 +634,7 @@ payableCost among modes extra spending narrowing boardReads@(MkProposalReads _ _
 -- in, so an enumeration over a hand builds the projection once (#435), and
 -- every X asked shares it.
 payableCostGiven :: (Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]) -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> Snapshot.Snapshot -> Mana.Sources -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableCostGiven among modes board sources extra spending narrowing boardReads@(MkProposalReads _ spell _) pid oid gs cost = any (\x -> payableCostAt modes board sources x extra spending narrowing boardReads pid oid gs cost) (among cost (gateXs spell pid oid gs cost))
+payableCostGiven among modes board sources extra spending narrowing boardReads@(MkProposalReads _ spell _) pid oid gs cost = Foldable.any (\x -> payableCostAt modes board sources x extra spending narrowing boardReads pid oid gs cost) (among cost (gateXs spell pid oid gs cost))
 
 -- CR 601.2g: the mana `pid` could activate for, swept off `board`, a snapshot
 -- of `gs`. `effects` is `pid`'s PlayerEffect.applying on `gs`.
@@ -685,9 +685,9 @@ announcedGateXs spell pid oid gs cost =
   let least = leastX (Game.faceOf oid gs) cost
       ceiling_ = (\face -> Cost.maximumX pid oid face gs) =<< Game.faceOf oid gs
       componentsAt x = Cost.componentsPayable Map.empty pid oid (Cost.Type.components (Cost.substituteCounts (Map.fromSet (const 0) (Set.fromList (Cost.announcedCounts cost))) (Cost.substituteX x cost))) gs
-      bounded = Maybe.isJust ceiling_ || any (Cost.componentDemandGrowsWith Binding.variableX) (Cost.Type.components cost)
+      bounded = Maybe.isJust ceiling_ || Foldable.any (Cost.componentDemandGrowsWith Binding.variableX) (Cost.Type.components cost)
       climbed
-        | readsAnnouncedX spell pid oid cost gs && bounded = takeWhile (\x -> all (x <=) ceiling_ && componentsAt x) [least + 1 ..]
+        | readsAnnouncedX spell pid oid cost gs && bounded = takeWhile (\x -> Foldable.all (x <=) ceiling_ && componentsAt x) [least + 1 ..]
         | otherwise = []
    in Set.toAscList (Set.fromList (Activatable.gateXs ceiling_ least pid oid gs cost <> climbed))
 
@@ -705,7 +705,7 @@ leastX face cost = max (maybe 0 Face.minimumX face) (Cost.variableFloor cost)
 -- the announced binding rather than one of its own.
 readsAnnouncedX :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
 readsAnnouncedX spell pid oid cost gs =
-  Cost.hasVariable cost && any (Quantity.hasRead StaticRead.ReadsX . CostReduction.perEach) (Cost.selfSentences spell pid oid gs)
+  Cost.hasVariable cost && Foldable.any (Quantity.hasRead StaticRead.ReadsX . CostReduction.perEach) (Cost.selfSentences spell pid oid gs)
 
 -- The same question asked at some OTHER value of X. `payableCost` is this at CR
 -- 601.2b's floor, and `affordableX` is this climbed; one predicate, so what the
@@ -796,7 +796,7 @@ payableCostAt modes board sources x extra spending unannounced boardReads pid oi
       readsOn counts bound = if Map.null counts then boardReads else proposalReads pid oid bound
       boardOn counts bound = if Map.null counts then board else Snapshot.given (Snapshot.projected board) (Projection.projectOffBoard bound) (Projection.controlGrants bound) bound
       countedAt counts = let bound = bindAnnounced counts oid gs in payableCountedAtGiven modes (boardOn counts bound) sources x extra spending narrowing (readsOn counts bound) pid oid bound (Cost.substituteCounts counts cost)
-   in any
+   in Foldable.any
         (countedAt . Map.fromList)
         (traverse (\slot -> fmap ((,) slot) (countValues pid oid gs x cost slot)) (Cost.announcedCounts cost))
 
@@ -811,7 +811,7 @@ countValues pid oid gs x cost slot =
   let atX = Cost.substituteX x cost
       zeroed = Map.fromSet (const (0 :: Natural.Type.Natural)) (Set.fromList (Cost.announcedCounts atX))
       componentsAt n = Cost.componentsPayable Map.empty pid oid (Cost.Type.components (Cost.substituteCounts (Map.insert slot n zeroed) atX)) gs
-   in if any (Cost.componentDemandGrowsWith slot) (Cost.Type.components atX)
+   in if Foldable.any (Cost.componentDemandGrowsWith slot) (Cost.Type.components atX)
         then 0 : takeWhile componentsAt [1 ..]
         else [0]
 
@@ -883,7 +883,7 @@ payableCountedAtGiven modes board sources x extra spending narrowing (MkProposal
       blindCost = Cost.plusComponents blind substituted
       (aimable, beyond) = castAimable (Cost.aimingKey (Cost.spellSentences pid oid gs) pid oid gs blindCost) modes x pid oid gs
    in if Cost.readsBoundSlot blindCost || Cost.readsTargets spell pid oid gs
-        then any (\aiming -> askWith (adjustmentsFor aiming) aiming) aimable || beyond
+        then Foldable.any (\aiming -> askWith (adjustmentsFor aiming) aiming) aimable || beyond
         else askWith blind Map.empty
 
 -- What CR 601.2c could still bind for this proposal: every aiming
@@ -1011,12 +1011,12 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
                     held r = Map.findWithDefault Set.empty r holders
                  in \r -> (key r, joint (held r) r)
               walkOne narrowed = Maybe.mapMaybe (Target.apartAiming gs (signatureIn narrowed) slots matched narrowed) (Target.aimingsBy Cost.aimedReferent (signatureIn narrowed) (rangesOf narrowed) narrowed)
-              walk = concatMap walkOne splits
+              walk = Foldable.concatMap walkOne splits
               capped = Target.cappedWalk apart matched ranges slots
               -- Lazy, so only the prefix the gate asks of, and under a cap one
               -- aiming past it, are built.
               (visited, beyond) = if capped then List.genericSplitAt Target.subsetBudget walk else (walk, [])
-           in (filter (coherent slots) visited, not (null beyond))
+           in (filter (coherent slots) visited, not (Foldable.null beyond))
         -- CR 700.2: the modes CR 601.2b announced, or every selection the printed
         -- instruction admits among the fillable modes -- a "choose two" spell
         -- (Ojutai's Command) aims across both.
@@ -1025,7 +1025,7 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
           modal <- readings
           chosen <- selected modal
           pure (aimingsOf (slotsOf modal chosen))
-     in (ListUtils.nubOrd (concatMap fst walks), any snd walks)
+     in (ListUtils.nubOrd (Foldable.concatMap fst walks), Foldable.any snd walks)
 
 -- CR 601.2b: the greatest value of X this player could actually pay for, which is
 -- what Prompt.ChooseX carries -- measured on the cost the cast is measuring, with
@@ -1112,7 +1112,7 @@ affordableAmount modes extra spending narrowing pid oid gs slot cost =
       sources = castSources board effects pid gs
       payableAt x n = payableCostAt (Just modes) board sources x extra spending narrowing boardReads pid oid gs (Cost.substituteCounts (Map.singleton slot n) cost)
       climb x n = if payableAt x (n + 1) then climb x (n + 1) else n
-   in maximum (0 : fmap (\x -> climb x 0) (filter (\x -> payableAt x 0) (gateXs spell pid oid gs cost)))
+   in Foldable.maximum (0 : fmap (\x -> climb x 0) (filter (\x -> payableAt x 0) (gateXs spell pid oid gs cost)))
 
 -- CR 118.8a: "Any number of additional costs may be applied to a spell as it's
 -- being cast", summed into the total by CR 601.2f. So a card printing two entwine
@@ -1130,7 +1130,7 @@ affordableAmount modes extra spending narrowing pid oid gs slot cost =
 costTotal :: [Cost.Type.Cost Keyword.Type.Keyword] -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
 costTotal costs = case costs of
   [] -> Nothing
-  cost : rest -> Just (List.foldl' Cost.plus cost rest)
+  cost : rest -> Just (Foldable.foldl' Cost.plus cost rest)
 
 -- CR 702.120a: the additional cost this modal spell's escalate abilities levy for
 -- a selection of `chosen` modes -- every escalate cost the spell has, taken
@@ -1149,7 +1149,7 @@ costTotal costs = case costs of
 -- written as a guard: `chosen - 1` at chosen = 0 underflows.
 escalateTotal :: [Cost.Type.Cost Keyword.Type.Keyword] -> Natural.Type.Natural -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
 escalateTotal costs chosen =
-  costTotal (concat (List.genericReplicate (if chosen <= 1 then 0 else chosen - 1) costs))
+  costTotal (Foldable.concat (List.genericReplicate (if chosen <= 1 then 0 else chosen - 1) costs))
 
 -- CR 700.2h: the additional cost the modes just chosen levy -- the cost printed
 -- before each chosen mode's effect (Face.modeCosts), summed, or Nothing where no
@@ -1208,7 +1208,7 @@ entwineOffer pid oid candidates priced@(MkPricedBoard gs (MkProposalReads _ spel
     let modal = Face.spell face
         legal = Target.fillableModesGiven StackObjectKind.Spell Nothing (Target.requirementsOf (Card.enchantSlotMap face) modal) pools (Just pid) Map.empty oid (Card.enchantSlotMap face) modal gs
     Monad.guard (Natural.length legal == Modal.modeCount modal)
-    Monad.guard (any (\(extra, narrowing, spending, candidate) -> payableOn priced (Just (Seq.fromList (Set.toAscList legal))) extra spending narrowing pid oid (Cost.plus candidate cost)) candidates)
+    Monad.guard (Foldable.any (\(extra, narrowing, spending, candidate) -> payableOn priced (Just (Seq.fromList (Set.toAscList legal))) extra spending narrowing pid oid (Cost.plus candidate cost)) candidates)
     pure cost
 
 -- CR 601.2f: one candidate cost with every optional additional payment announced
@@ -1217,7 +1217,7 @@ entwineOffer pid oid candidates priced@(MkPricedBoard gs (MkProposalReads _ spel
 withOptionalPayments :: Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Cost.Type.Cost Keyword.Type.Keyword -> Cost.Type.Cost Keyword.Type.Keyword
 withOptionalPayments paid candidate =
   Map.foldrWithKey
-    (\keyword times acc -> maybe acc (List.foldl' Cost.plus acc . List.genericReplicate (sum times) . OptionalCost.cost) (Keyword.optionalCost keyword))
+    (\keyword times acc -> maybe acc (Foldable.foldl' Cost.plus acc . List.genericReplicate (Foldable.sum times) . OptionalCost.cost) (Keyword.optionalCost keyword))
     candidate
     paid
 
@@ -1270,7 +1270,7 @@ announceOptionalCosts held modes pid sid candidates offers gs =
       -- One more declaration, for the instance asked about or, for a cost
       -- asked once, the next of the object's own.
       declared keyword which paid = Map.insertWith Map.union keyword (Map.singleton (Maybe.fromMaybe (KeywordInstance.Own (Natural.length (Map.findWithDefault Map.empty keyword paid) + 1)) which) 1) paid
-      payable keyword which paid cost = any (\(castFor, (extra, narrowing, spending, candidate)) -> let board = Cost.stampPaidCosts (declared keyword which paid) sid (proposedUnder held pid sid castFor gs) in payableCost (const id) (Just modes) extra spending narrowing (proposalReads pid sid board) pid sid board (Cost.plus (withOptionalPayments paid candidate) cost)) candidates
+      payable keyword which paid cost = Foldable.any (\(castFor, (extra, narrowing, spending, candidate)) -> let board = Cost.stampPaidCosts (declared keyword which paid) sid (proposedUnder held pid sid castFor gs) in payableCost (const id) (Just modes) extra spending narrowing (proposalReads pid sid board) pid sid board (Cost.plus (withOptionalPayments paid candidate) cost)) candidates
       choose keyword which limit = Game.choose (Prompt.ChooseKicker (Decide.deciderFor pid gs) pid sid (OptionalCostSource.OfKeyword keyword) which limit)
       -- An instance asked nothing, its cost unpayable, still holds its place.
       answer keyword which limit cost paid = if payable keyword (Just which) paid cost then choose keyword (Just which) limit else pure (KickerDecision.Pays 0)
@@ -1290,7 +1290,7 @@ announceOptionalCosts held modes pid sid candidates offers gs =
         -- entry keyed by it, which Cost.nextPromise reads back for a gift; the
         -- limit is the instance's own.
         (Just paid, Just (OptionalCost.MkOptionalCost cost limit))
-          | Keyword.paidPerInstance keyword -> Monad.foldM (\acc which -> maybe (pure Nothing) (perInstance keyword which limit cost) acc) (Just paid) (Projection.keywordInstances keyword sid (Game.asSpell pid sid gs))
+          | Keyword.paidPerInstance keyword -> Foldable.foldlM (\acc which -> maybe (pure Nothing) (perInstance keyword which limit cost) acc) (Just paid) (Projection.keywordInstances keyword sid (Game.asSpell pid sid gs))
         (Just paid, Just (OptionalCost.MkOptionalCost cost limit))
           | payable keyword Nothing paid cost -> do
               decision <- choose keyword Nothing (Keyword.paymentLimit instances keyword)
@@ -1298,7 +1298,7 @@ announceOptionalCosts held modes pid sid candidates offers gs =
                 KickerDecision.Pays times -> Just (Map.insert keyword (recorded limit times) paid)
                 KickerDecision.Withdraws -> Nothing
         _ -> pure announced
-   in fmap (Map.filter (any (> 0))) <$> Monad.foldM ask (Just Map.empty) offers
+   in fmap (Map.filter (Foldable.any (> 0))) <$> Foldable.foldlM ask (Just Map.empty) offers
 
 -- CR 601.2b/601.2f: `payable` on `board` and `cost` under SOME optional
 -- additional cost's declaration (gateDeclarations), priced on the board it
@@ -1317,7 +1317,7 @@ payableDeclaring admits payable boardReads@(MkProposalReads _ spell _) pid oid b
       declaring paid =
         let stamped = Cost.stampPaidCosts paid oid board
          in payable (if Map.null paid && unpaid then boardReads else proposalReads pid oid stamped) stamped (withOptionalPayments paid cost)
-   in any declaring (filter (\paid -> admits (Cost.stampPaidCosts paid oid board)) (Cost.gateDeclarations (Map.keysSet (PC.keywords spell))))
+   in Foldable.any declaring (filter (\paid -> admits (Cost.stampPaidCosts paid oid board)) (Cost.gateDeclarations (Map.keysSet (PC.keywords spell))))
 
 -- CR 702.47c: the printings whose rules text the spell gains, in the order CR
 -- 702.47b's announcement gave them.
@@ -1336,13 +1336,13 @@ stampSpliced cards sid gs =
 spliceOffer :: PlayerId.PlayerId -> ObjectId.ObjectId -> Target.Pools -> GameState.GameState -> ObjectId.ObjectId -> Maybe (ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)
 spliceOffer pid sid pools gs cid = do
   face <- Game.faceOf cid gs
-  splicing <- List.find (\splicing -> PlayerEffect.matchesObjectFrom (PlayerEffect.liveSource (Just cid)) (Splice.onto splicing) sid gs) (Keyword.splices (Map.keysSet (Projection.keywordsOf cid gs)))
+  splicing <- Foldable.find (\splicing -> PlayerEffect.matchesObjectFrom (PlayerEffect.liveSource (Just cid)) (Splice.onto splicing) sid gs) (Keyword.splices (Map.keysSet (Projection.keywordsOf cid gs)))
   let modal = Face.spell face
       -- CR 702.47c: the spell it is spliced onto keeps its own targets beside these.
       requirements = foldMap (\host -> Target.requirementsOf (Card.enchantSlotMap host) (Face.spell host)) (Game.faceOf sid gs) <> Target.requirementsOf Map.empty modal
       fillable = Target.fillableModesGiven StackObjectKind.Spell Nothing requirements pools (Just pid) Map.empty sid Map.empty modal gs
       every = List.genericTake (Modal.modeCount modal) (fmap ModeIndex.MkModeIndex [0 ..])
-  Monad.guard (all (\x -> Set.member x fillable) every)
+  Monad.guard (Foldable.all (\x -> Set.member x fillable) every)
   pure (cid, Splice.cost splicing)
 
 -- CR 702.27a's designation, written onto the spell's own stack incarnation: "if
@@ -1448,7 +1448,7 @@ grantedCastKeyword :: Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameSta
 grantedCastKeyword castFor oid gs = do
   keyword <- castFor
   let copiable = Projection.copiableCharacteristics oid gs
-  Monad.guard (not (null (Keyword.permissionsFor (PC.cardTypes copiable) keyword)) || not (null (Keyword.warpCosts (Set.singleton keyword))))
+  Monad.guard (not (Foldable.null (Keyword.permissionsFor (PC.cardTypes copiable) keyword)) || not (Foldable.null (Keyword.warpCosts (Set.singleton keyword))))
   Monad.guard (not (Map.member keyword (PC.keywords copiable)))
   pure keyword
 
@@ -1670,7 +1670,7 @@ grantAdmits x pid oid proposed candidate = case CandidateCost.granted candidate 
   Nothing -> True
   Just offer ->
     let board = proposedFor pid oid (CandidateCost.keyword candidate) proposed
-     in elem offer (PlayerEffect.ratherThanManaCost (choiceAt (Just x) pid oid board candidate) pid oid board)
+     in Foldable.elem offer (PlayerEffect.ratherThanManaCost (choiceAt (Just x) pid oid board candidate) pid oid board)
 
 -- CR 107.3: the X a candidate is judged at: the X `x` where one is named,
 -- else every X it leaves (candidateChoice); CR 107.3b's fixed 0 either way.
@@ -1755,8 +1755,8 @@ candidateInZone pid oid name proposed candidate =
 -- only the face `name` is the row's name.
 permittedOutside :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 permittedOutside choice pid oid name gs =
-  not (null (PlayerEffect.castPermissionsFrom choice pid CastOrigin.OutsideTheGame oid gs))
-    || (fmap ActiveCopyCast.name (Game.copyCastOf oid gs) == Just name && not (null (Expiry.openPermissions pid oid gs)))
+  not (Foldable.null (PlayerEffect.castPermissionsFrom choice pid CastOrigin.OutsideTheGame oid gs))
+    || (fmap ActiveCopyCast.name (Game.copyCastOf oid gs) == Just name && not (Foldable.null (Expiry.openPermissions pid oid gs)))
 
 -- CR 601.3: the zones a spell can be cast from at all, in the engine's
 -- canonical order -- what castableSpells scans, and the list inCastableZone
@@ -1866,7 +1866,7 @@ exileOpen foretold pid oid face gs =
 -- none until it is turned up (CR 406.3a, faceDownGateOk).
 exileGranted :: Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 exileGranted foretold pid oid face gs =
-  any (heldAdmits oid face gs) (Expiry.openPermissions pid oid gs)
+  Foldable.any (heldAdmits oid face gs) (Expiry.openPermissions pid oid gs)
     || Cost.permitsCastPlotted pid oid gs
     || (foretold && Cost.permitsCastForetold pid oid gs)
     || permitsCastPrepared pid oid gs
@@ -1942,7 +1942,7 @@ verbPlaysLand verb = case verb of
 -- player and admit this face under its verb (verbAdmits)? Asked of a cast from
 -- a graveyard, where CR 716.3d's own permission never lies.
 permitsCastUnderPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
-permitsCastUnderPermission pid oid face gs = any (verbAdmits face) (Expiry.openPermissions pid oid gs)
+permitsCastUnderPermission pid oid face gs = Foldable.any (verbAdmits face) (Expiry.openPermissions pid oid gs)
 
 -- CR 601.3 / 205.2b: which of `types` a spell may still be cast as under this
 -- permission's per-type budget (PlayAllowance.EachCardTypeBut); Nothing for a
@@ -1981,7 +1981,7 @@ unspentTypes types permission = case fmap PlayBudget.remaining (ExilePlayPermiss
 -- GalvanicRelay group and the board-effect scenario "CR 611.2a Galvanic Relay" are the proof. The permission's own condition is the
 -- third (Expiry.permissionOpen).
 permitsPlayUnderPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-permitsPlayUnderPermission pid oid gs = not (null (Expiry.openPermissions pid oid gs))
+permitsPlayUnderPermission pid oid gs = not (Foldable.null (Expiry.openPermissions pid oid gs))
 
 -- The land side of permitsPlayUnderPermission: CR 305.9 / 601.3, a permission whose
 -- verb is Cast lets a spell be cast and never lets a land be played (Ragavan,
@@ -1992,7 +1992,7 @@ permitsPlayUnderPermission pid oid gs = not (null (Expiry.openPermissions pid oi
 -- the second.
 permitsLandPlayUnderPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 permitsLandPlayUnderPermission pid oid gs =
-  any (verbPlaysLand . ExilePlayPermission.verb) (Expiry.openPermissions pid oid gs)
+  Foldable.any (verbPlaysLand . ExilePlayPermission.verb) (Expiry.openPermissions pid oid gs)
 
 -- CR 118.14: how may this player spend mana toward casting THIS object, as the
 -- object lies right now? Dire Fleet Daredevil's "and mana of any type can be
@@ -2060,7 +2060,7 @@ widerSpending one other = case (one, other) of
 -- `candidate` pays that cost (manaCostPaid).
 manaCostSpending :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe (Face.Face card) -> CandidateCost.CandidateCost -> GameState.GameState -> ManaSpending.ManaSpending -> ManaSpending.ManaSpending
 manaCostSpending pid oid face candidate gs spending = case face >>= \f -> manaCostPaid f candidate of
-  Just owed | not (null (PlayerEffect.manaCostGrants pid oid gs)) -> withManaCost owed spending
+  Just owed | not (Foldable.null (PlayerEffect.manaCostGrants pid oid gs)) -> withManaCost owed spending
   _ -> spending
 
 -- CR 609.4b: `spending` with the symbols `owed` accounts for payable by mana of
@@ -2160,7 +2160,7 @@ zoneCandidates zone pid gs = case zone of
   Zone.Exile -> Set.toList (GameState.exile gs)
   Zone.Hand -> Game.ownedMembers zone Nothing gs
   Zone.Graveyard -> Game.ownedMembers zone Nothing gs
-  Zone.Library -> concatMap (\owner -> pileCandidates zone owner gs) (Game.stillPlaying gs)
+  Zone.Library -> Foldable.concatMap (\owner -> pileCandidates zone owner gs) (Game.stillPlaying gs)
   _ -> Game.zoneMembers zone pid gs
 
 -- What a permission naming ONE player's copy of a zone opens: every member of
@@ -2199,7 +2199,7 @@ inCastableZone pid oid name gs =
     -- still leave (Cost.castChoice); candidateInZone narrows it.
     Just face ->
       let choice = Cost.castChoice pid oid gs
-       in any (\zone -> elem oid (zoneCandidates zone pid gs) && permittedFrom choice pid oid face gs zone) castZones || permittedOutside choice pid oid name gs
+       in Foldable.any (\zone -> Foldable.elem oid (zoneCandidates zone pid gs) && permittedFrom choice pid oid face gs zone) castZones || permittedOutside choice pid oid name gs
 
 -- CR 205.4e: a legendary instant or sorcery can't be cast unless its caster
 -- controls a legendary creature or a legendary planeswalker.
@@ -2243,7 +2243,7 @@ controlsLegendaryCreatureOrPlaneswalker pid gs =
           && ( Projection.isCreatureOf oid gs
                  || Set.member CardType.Planeswalker (Projection.cardTypesOf oid gs)
              )
-   in any qualifies (GameState.battlefield gs)
+   in Foldable.any qualifies (GameState.battlefield gs)
 
 -- CR 601.3's PROHIBITION half as printed on the card about ITSELF -- Rally the
 -- Troops' "only during the declare attackers step and only if you've been
@@ -2279,7 +2279,7 @@ printedRestrictionsOk spell pid oid name gs = case proposedFace oid name gs of
   Just face ->
     let wiped = Projection.wipedFace spell face
         aftermath = if Keyword.hasAftermath (Face.keywordSet face) then [CastingRestriction.OnlyFrom Zone.Graveyard] else []
-     in not (Card.isLand face) && all (restrictionMet pid oid gs) (Face.castingRestrictions wiped <> aftermath)
+     in not (Card.isLand face) && Foldable.all (restrictionMet pid oid gs) (Face.castingRestrictions wiped <> aftermath)
 
 -- The mana a printed "Spend only [colour] mana on X" lets pay the spell's X
 -- (CastingRestriction.SpendOnlyOnX), read as `printedRestrictionsOk` reads the
@@ -2506,7 +2506,7 @@ castable = castableGiven Nothing Nothing
 -- made on that same board: face up, on `gs` itself.
 castableGiven :: Maybe ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Maybe Mana.Sources) -> Maybe ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> Bool
 castableGiven shared up pid oid name facing gs =
-  any (\(held, board) -> castableUnderHeld shared (if Maybe.isNothing held && facing == Facing.FaceUp then up else Nothing) pid oid name facing board) (heldBoards pid oid gs)
+  Foldable.any (\(held, board) -> castableUnderHeld shared (if Maybe.isNothing held && facing == Facing.FaceUp then up else Nothing) pid oid name facing board) (heldBoards pid oid gs)
 
 -- castableGiven on one board heldBoards narrowed. `given` is proposalReads of
 -- the proposal board, where the caller already took them.
@@ -2525,7 +2525,7 @@ castableUnderHeld shared given pid oid name facing gs =
         Maybe.isNothing castFor
           && facing == Facing.FaceUp
           && maybe False (\obj -> Maybe.isNothing (Game.copyStampOf obj) && not (Object.exiledFaceDown obj)) (Game.lookupObject oid gs)
-          && maybe False (\card -> length (Card.Type.faces card) == 1) (Game.cardOf oid gs)
+          && maybe False (\card -> Foldable.length (Card.Type.faces card) == 1) (Game.cardOf oid gs)
       payable castFor among extra spending narrowing boardReads@(MkProposalReads _ _ effects) board cost = case shared of
         Just (grants, pcs, swept) ->
           let snapshot = Snapshot.given pcs (Projection.projectOffBoard board) (Projection.controlGrants board) board
@@ -2568,7 +2568,7 @@ castableUnderHeld shared given pid oid name facing gs =
          in candidateAllowed pid oid proposed candidate
               && candidateInZone pid oid name proposed candidate
               && targetable Map.empty (CandidateCost.keyword candidate) here pid oid name board
-              && any (wayPayable own candidate) (extras candidate)
+              && Foldable.any (wayPayable own candidate) (extras candidate)
       -- CR 118.9: a way's alternative cost, laid over the candidate it fits.
       wayPayable own candidate (way, (extra, less, wayGives, alternative)) = case (alternative, proposedFace oid name proposed) of
         (Nothing, _) -> payableUnder own candidate way extra less wayGives (CandidateCost.cost candidate)
@@ -2589,7 +2589,7 @@ castableUnderHeld shared given pid oid name facing gs =
             ceiling_ = (\f -> Cost.maximumX pid oid f board) =<< face
             sampled = case (way, candidateChoice pid oid board laid, Filter.manaValue (Projection.viewOfObject oid board)) of
               (Just (_, grant), VariableChoice.Announced, Just base) ->
-                filter (\x -> x >= least && all (x <=) ceiling_) (Maybe.mapMaybe Integer.toNatural (PlayerEffect.reachableXs (CastFromZone.matching grant) (PlayerEffect.variablesIn oid board) base))
+                filter (\x -> x >= least && Foldable.all (x <=) ceiling_) (Maybe.mapMaybe Integer.toNatural (PlayerEffect.reachableXs (CastFromZone.matching grant) (PlayerEffect.variablesIn oid board) base))
               _ -> []
          in filter (\x -> wayAdmits (Just x) pid oid proposed laid way) (fillableXs pid oid name proposed candidate cost (Set.toAscList (Set.fromList (costXs <> sampled))))
       -- CR 601.2e / 601.3c: a candidate whose own window holds only under a
@@ -2613,7 +2613,7 @@ castableUnderHeld shared given pid oid name facing gs =
         && faceDownGateOk pid oid name gs proposed
         -- Gated HERE, upstream of Action.legalActions, because the engine never
         -- offers an illegal action and then rejects it.
-        && any candidateOk (candidatesWithWays pid oid name proposed (proposalCandidates shares pid oid name proposed))
+        && Foldable.any candidateOk (candidatesWithWays pid oid name proposed (proposalCandidates shares pid oid name proposed))
 
 -- `castable`'s conjuncts that are about the CARD and the board rather than about
 -- one candidate cost -- the timing window, the zone's permission, and the three
@@ -2633,7 +2633,7 @@ cardGatesOk (MkProposalReads here spell effects) pid oid name proposed =
   -- lookahead; candidateInZone narrows the candidates to the reading each one
   -- makes. Asked before the timing window, which projects the card several
   -- times over, since most candidates are cards no permission names (#4698).
-  any (inCastableZone pid oid name) (proposed : PlayerEffect.prototypedReading here oid proposed)
+  Foldable.any (inCastableZone pid oid name) (proposed : PlayerEffect.prototypedReading here oid proposed)
     && cardTimingOk effects here spell pid oid name proposed
     -- CR 601.3's prohibit half from a different CARRIER: a spell on the stack
     -- (CR 702.61a) rather than a continuous effect on a player. It names
@@ -2664,7 +2664,7 @@ couldBeginToCast pid oid name gs =
   let proposed = asProposed oid name Facing.FaceUp gs
       shares = proposalReads pid oid proposed
       allowed candidate = candidateAllowed pid oid proposed candidate && candidateInZone pid oid name proposed candidate
-   in cardGatesOk shares pid oid name proposed && faceDownGateOk pid oid name gs proposed && any allowed (proposalCandidates shares pid oid name proposed)
+   in cardGatesOk shares pid oid name proposed && faceDownGateOk pid oid name gs proposed && Foldable.any allowed (proposalCandidates shares pid oid name proposed)
 
 -- A board's reads of the card being proposed, which that board's gates and
 -- payability readers share (#10803, #10847), each a thunk until a reader
@@ -2733,7 +2733,7 @@ castFacings up =
         -- down and ANNOUNCE THAT YOU'RE USING A MORPH ABILITY" -- so the
         -- facing this proposes carries FaceDownReason.Morphed, and CR 701.40b's
         -- procedure is closed to the permanent it becomes.
-        : (if not (null (Keyword.morphCosts keywords)) then [Facing.faceDown FaceDownReason.Morphed] else [])
+        : (if not (Foldable.null (Keyword.morphCosts keywords)) then [Facing.faceDown FaceDownReason.Morphed] else [])
           -- CR 702.168b names its own allower the same way -- "turn the card face
           -- down and ANNOUNCE THAT YOU ARE USING A DISGUISE ABILITY" -- and lists
           -- ward {2} where rule 702.37c lists nothing, so this facing carries both
@@ -2746,7 +2746,7 @@ castFacings up =
           -- printing with both would be the card that refutes it, and the rules
           -- allow one (CR 701.58c and CR 701.58d put both procedures on one
           -- permanent).
-          <> ( if not (null (Keyword.disguiseCosts keywords))
+          <> ( if not (Foldable.null (Keyword.disguiseCosts keywords))
                  then [Facing.FaceDown FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.Disguised, FaceDownState.listed = FaceDownCharacteristics.disguisedValue, FaceDownState.turnsUpBefore = Set.empty}]
                  else []
              )
@@ -2833,8 +2833,8 @@ castProposalReads among pid gs =
         Monad.guard (zone == Zone.Hand)
         face <- Maybe.maybeToList (fusedFaceOf oid gs)
         pure ((oid, Face.name face, Facing.FaceUp), upReads oid (Face.name face))
-      inZone zone = concatMap (\oid -> proposals oid <> fusedProposals zone oid) (filter among (zoneCandidates zone pid gs))
-   in concatMap inZone castZones <> concatMap proposals (Game.standInsOf pid gs)
+      inZone zone = Foldable.concatMap (\oid -> proposals oid <> fusedProposals zone oid) (filter among (zoneCandidates zone pid gs))
+   in Foldable.concatMap inZone castZones <> Foldable.concatMap proposals (Game.standInsOf pid gs)
 
 -- CR 601.3 / 613.1f: is `oid` a graveyard card no permission can name on this
 -- board, in any half or facing? Decided without projecting it, so
@@ -2869,14 +2869,14 @@ unpermittedInGraveyard printed gs =
       quiet = castFromQuiet printed ungated gs
       keywordsPermitNothing face =
         let keywords = Face.keywordSet face
-         in null (Keyword.castingPermissionsOf (TypeLine.types (Face.typeLine face)) keywords) && null (Keyword.disturbCosts keywords)
-      printsNothing face = keywordsPermitNothing face && not (any (Projection.functionsInGraveyard face) (Face.staticAbilities face)) && null (Face.castingPermissions face)
+         in Foldable.null (Keyword.castingPermissionsOf (TypeLine.types (Face.typeLine face)) keywords) && Foldable.null (Keyword.disturbCosts keywords)
+      printsNothing face = keywordsPermitNothing face && not (Foldable.any (Projection.functionsInGraveyard face) (Face.staticAbilities face)) && Foldable.null (Face.castingPermissions face)
    in \oid -> case (Game.lookupObject oid gs, Game.cardOf oid gs) of
         (Just obj, Just card) ->
           Object.zone obj == Zone.Graveyard
             && Maybe.isNothing (Game.copyStampOf obj)
-            && null (Object.playPermissions obj)
-            && all printsNothing (Card.Type.faces card)
+            && Foldable.null (Object.playPermissions obj)
+            && Foldable.all printsNothing (Card.Type.faces card)
             && quiet
             && not (Set.member oid reached)
         _ -> False
@@ -2886,7 +2886,7 @@ unpermittedInGraveyard printed gs =
 -- condition under which no permission opens a zone a player could not
 -- already cast from.
 castFromQuiet :: [PlayerEffect.PrintedRow] -> [Projection.Gathered] -> GameState.GameState -> Bool
-castFromQuiet printed ungated gs = not (PlayerEffect.anyCastFromRow printed gs) && not (any (Projection.grantsPlayerAbility . Projection.gModification) ungated)
+castFromQuiet printed ungated gs = not (PlayerEffect.anyCastFromRow printed gs) && not (Foldable.any (Projection.grantsPlayerAbility . Projection.gModification) ungated)
 
 -- CR 304.1 / 601.3: is `oid` a card in a zone only a CastFrom row opens to
 -- `pid` -- a hand `pid` does not own, or a library (permittedFrom's library
@@ -2904,7 +2904,7 @@ castFromQuiet printed ungated gs = not (PlayerEffect.anyCastFromRow printed gs) 
 unpermittedRowGated :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Bool
 unpermittedRowGated printed pid gs =
   let quiet = castFromQuiet printed (Projection.gatherUngated gs) gs
-      printsNothing face = null (Face.staticAbilities face) && null (Face.playerAbilities face)
+      printsNothing face = Foldable.null (Face.staticAbilities face) && Foldable.null (Face.playerAbilities face)
       rowGated obj = case Object.zone obj of
         Zone.Hand -> Object.owner obj /= pid
         Zone.Library -> True
@@ -2914,7 +2914,7 @@ unpermittedRowGated printed pid gs =
           rowGated obj
             && Maybe.isNothing (Game.copyStampOf obj)
             && Maybe.isNothing (Game.copyCastOf oid gs)
-            && all printsNothing (Card.Type.faces card)
+            && Foldable.all printsNothing (Card.Type.faces card)
             && quiet
         _ -> False
 
@@ -2938,7 +2938,7 @@ fusedFaceOf oid gs = do
 -- permissions -- a classification, never card identity.
 permitsCastWhileSearching :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 permitsCastWhileSearching pid oid face gs =
-  elem CastingPermission.CastFromLibraryWhileSearching (Cost.permissionsOf pid (Projection.project oid gs) oid face gs)
+  Foldable.elem CastingPermission.CastFromLibraryWhileSearching (Cost.permissionsOf pid (Projection.project oid gs) oid face gs)
 
 -- CR 601.3c / 601.3d: does this card carry a permission to be cast as though
 -- it had flash? Cost.candidateCostsGiven asks its condition and prices it.
@@ -2973,7 +2973,7 @@ isFlashPermission permission = case permission of
 -- to say "for this player".
 permitsCastFromGraveyard :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 permitsCastFromGraveyard choice pid oid face gs =
-  (PlayerEffect.inGraveyardAsYours pid oid gs && (any (Cost.permitsFromZone Zone.Graveyard) (Cost.permissionsOf pid (Projection.project oid gs) oid face gs) || permitsDisturb oid face gs))
+  (PlayerEffect.inGraveyardAsYours pid oid gs && (Foldable.any (Cost.permitsFromZone Zone.Graveyard) (Cost.permissionsOf pid (Projection.project oid gs) oid face gs) || permitsDisturb oid face gs))
     || PlayerEffect.mayCastFrom choice pid Zone.Graveyard oid gs
     || permitsCastUnderPermission pid oid face gs
 
@@ -3005,7 +3005,7 @@ permitsDisturb oid face gs = case Game.cardOf oid gs of
   Just card ->
     let front = Cost.frontFaceKeywords oid card gs
      in fmap Face.name (Card.convertedFaceGiven front card) == Just (Face.name face)
-          && not (null (Keyword.disturbCosts front))
+          && not (Foldable.null (Keyword.disturbCosts front))
 
 -- CR 712.8d: the faces this object may be cast as (Game.castableFacesOfId), with
 -- the converted face -- the back face rule 702.146a's disturb or rule 702.162a's
@@ -3109,7 +3109,7 @@ castableWhileSearching portion pid gs =
         facing <- castFacings (Projection.project oid (asProposed oid (Face.name face) Facing.FaceUp gs))
         Monad.guard (allowed oid face facing)
         pure (oid, Face.name face, facing)
-   in concatMap proposals (filter (\oid -> maybe True (Set.member oid) portion) (Game.zoneMembers Zone.Library pid gs))
+   in Foldable.concatMap proposals (filter (\oid -> maybe True (Set.member oid) portion) (Game.zoneMembers Zone.Library pid gs))
 
 -- CR 608.2g: everything a cast an EFFECT offers must still satisfy, given the
 -- candidate costs that offer supplies. `castable`'s conjuncts minus the two the
@@ -3165,7 +3165,7 @@ castableWhenOffered spending pid oid name candidates proposed =
     -- (fillableXs), so reverting the per-candidate reading here leaves the
     -- suite green. `castable` and `castSpellWith` are where the same predicates
     -- are proved.
-    && any
+    && Foldable.any
       ( \candidate ->
           candidateAllowed pid oid proposed candidate
             && candidateFillable Map.empty pid oid name proposed candidate
@@ -3204,7 +3204,7 @@ castWhileSearching portion perform pid = do
           -- ends the loop, never a repair. The TRIPLE is what is checked, so a
           -- half or facing the offer did not include is rejected even when the
           -- card's other one was offered (CR 709.3a, 708.4).
-          Monad.when (elem (oid, name, facing) options) $ do
+          Monad.when (Foldable.elem (oid, name, facing) options) $ do
             -- Untimed: the permission IS the card's timing exception (its
             -- ruling).
             castSpellWith perform False False (const True) [] ManaSpending.AsProduced pid oid name facing
@@ -3396,7 +3396,7 @@ castSpellWith perform timed offered offerAdmits applied widened pid oid name fac
               (\candidate -> candidateAllowed pid oid proposed candidate && (not timed || candidateInZone pid oid name proposed candidate) && candidateFillable Map.empty pid oid name proposed candidate)
               ( fmap
                   (\candidate -> candidate {CandidateCost.cost = taxed (CandidateCost.cost candidate)})
-                  ((if timed then candidatesWithWays pid oid name proposed else id) (windowedCandidates proposedRows proposedHere timed pid oid name proposed (if null applied then Cost.candidateCostsGiven offered proposedHere proposedSpell pid name oid proposed else applied)))
+                  ((if timed then candidatesWithWays pid oid name proposed else id) (windowedCandidates proposedRows proposedHere timed pid oid name proposed (if Foldable.null applied then Cost.candidateCostsGiven offered proposedHere proposedSpell pid name oid proposed else applied)))
               )
           -- CR 400.7g / 613.1: the keywords the card has WHERE IT LIES, read one
           -- step ahead of the move below for the reason `castFrom` is. The move
@@ -3439,7 +3439,7 @@ castSpellWith perform timed offered offerAdmits applied widened pid oid name fac
           -- taken.
           -- data/scenarios/cast-permission/cr-608-2g-a-turtle-djinn-of-wishes-offers-off-the-library-is-not-cast-under-mikey-and-don.json
           -- proves it.
-          permissions castFor = (if timed then lookedWays looks else const []) <$> candidateWays (\src -> not (null (Event.permissionRiders src proposed oid))) pid oid castFrom face (proposedFor pid oid castFor proposed) castFor
+          permissions castFor = (if timed then lookedWays looks else const []) <$> candidateWays (\src -> not (Foldable.null (Event.permissionRiders src proposed oid))) pid oid castFrom face (proposedFor pid oid castFor proposed) castFor
           -- CR 400.7h / 611.3d: what the permission a cast is made under gives
           -- the spell it becomes, asked of the same PROPOSED state -- the board
           -- that source was offering it on.
@@ -3536,7 +3536,7 @@ castSpellWith perform timed offered offerAdmits applied widened pid oid name fac
 landDropOpen :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> Bool
 landDropOpen effects pid gs =
   Turn.isActive gs pid
-    && all (Map.findWithDefault 0 pid (GameState.landsPlayed gs) <) (PlayerEffect.landPlaysAllowed effects pid gs)
+    && Foldable.all (Map.findWithDefault 0 pid (GameState.landsPlayed gs) <) (PlayerEffect.landPlaysAllowed effects pid gs)
 
 -- CR 116.2a / 305.1: `pid` plays the land `oid`, as the face `mName` names.
 -- Legality is the caller's: Parun.Engine.Action.legalActions for the special
@@ -3591,11 +3591,11 @@ playedAsCopy offered pid oid = do
       candidates = playAsCopyCandidates effects pid oid gs
   case (offered, PlayerEffect.playAsCopyPermissions effects pid oid gs, Game.lookupLayerOne oid gs, Game.cardOfHandMember oid gs) of
     (False, (src, permission) : _, Just obj, Just card) -> do
-      let itself = not (null (Game.landFacesOf obj card)) && not (PlayerEffect.prohibitsPlayingLand effects pid oid gs)
+      let itself = not (Foldable.null (Game.landFacesOf obj card)) && not (PlayerEffect.prohibitsPlayingLand effects pid oid gs)
       taken <-
         if itself
           then
-            if null candidates
+            if Foldable.null candidates
               then pure False
               else (== OptionalDecision.Exercises) <$> Game.choose (Prompt.OfferedExtra (Decide.deciderFor pid gs) pid src (PlayerEffect.Type.PlayAsCopy permission))
           else pure True
@@ -3649,8 +3649,8 @@ learnPlayAsCopyCards :: PlayerId.PlayerId -> Game.Type.Game ()
 learnPlayAsCopyCards pid = do
   gs <- State.get
   let effects = PlayerEffect.applying pid gs
-      unasked = Set.filter (\x -> Map.notMember x (Bookkeeping.referenceCards (GameState.bookkeeping gs))) (Set.fromList (concatMap (\oid -> playAsCopyFilters effects pid oid gs) (Game.zoneMembers Zone.Hand pid gs)))
-  Monad.forM_ unasked $ \predicate -> do
+      unasked = Set.filter (\x -> Map.notMember x (Bookkeeping.referenceCards (GameState.bookkeeping gs))) (Set.fromList (Foldable.concatMap (\oid -> playAsCopyFilters effects pid oid gs) (Game.zoneMembers Zone.Hand pid gs)))
+  Foldable.for_ unasked $ \predicate -> do
     names <- Game.ask (Prompt.ReferenceCards predicate Nothing)
     found <- traverse (\name -> fmap (fmap ((,) name)) (Event.admittedReferenceCard predicate Nothing name)) (ListUtils.nubOrd names)
     State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.referenceCards = Map.insert predicate (Map.fromList (Maybe.catMaybes found)) (Bookkeeping.referenceCards (GameState.bookkeeping g))}})
@@ -3675,7 +3675,7 @@ playLandAs settle offered asCopy pid oid mName = do
   permission <-
     if offered
       then pure Nothing
-      else choosePlayPermission pid oid (PlayerEffect.landPermissionOptions (\src -> not (null (Event.permissionRiders src before oid))) pid oid (asPlayed oid mName before))
+      else choosePlayPermission pid oid (PlayerEffect.landPermissionOptions (\src -> not (Foldable.null (Event.permissionRiders src before oid))) pid oid (asPlayed oid mName before))
   -- CR 601.3: and, made under the card's own permissions, which of them, where
   -- it holds several land-playing ones (verbPlaysLand) that differ, or a graveyard land's own
   -- "you may play this card from your graveyard" (CR 305.1) instead; `held` is
@@ -3704,10 +3704,10 @@ playLandAs settle offered asCopy pid oid mName = do
   Monad.when asCopy $
     if Seq.null moved
       then State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Map.delete Binding.copySource (Object.bindings o)}) oid (GameState.objects g)})
-      else State.modify' (\g -> foldr (carryCopyIntoSpell before oid) g moved)
+      else State.modify' (\g -> Foldable.foldr (carryCopyIntoSpell before oid) g moved)
   -- CR 614.3: the row watched this one entry, so one the entry left unapplied
   -- (a CR 614.6 redirect, PayToEnter's CR 614.1a graveyard) goes with it.
-  Monad.forM_ entryRow $ \ts ->
+  Foldable.for_ entryRow $ \ts ->
     State.modify' (Replacement.forgetRow ts)
   refused <- State.gets (maybe False (Set.member oid) . Scratch.refusedEntries . GameState.scratch)
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.refusedEntries = Nothing}})
@@ -3717,14 +3717,14 @@ playLandAs settle offered asCopy pid oid mName = do
     -- CR 601.3: a land played under the card's own exile permission spends
     -- its budget, as a cast does.
     Monad.when (Maybe.isNothing permission) (spendPlayBudget pid (Maybe.fromMaybe oid (Seq.lookup 0 moved)) (ownPlayPermission [Zone.Exile] offered pid oid held))
-    State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.continuousEffects = concatMap riders (filter (\x -> Set.member x (GameState.battlefield g)) (Foldable.toList moved)) <> StoredEffects.continuousEffects (GameState.stored g)}})
+    State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.continuousEffects = Foldable.concatMap riders (filter (\x -> Set.member x (GameState.battlefield g)) (Foldable.toList moved)) <> StoredEffects.continuousEffects (GameState.stored g)}})
     -- CR 305.1 / 400.7i: the card was played, under its pre-move id and the
     -- permanent's.
-    State.modify' (\g -> g {GameState.cardsPlayed = foldr (\x -> Map.insert x pid) (GameState.cardsPlayed g) (oid <| moved)})
+    State.modify' (\g -> g {GameState.cardsPlayed = Foldable.foldr (\x -> Map.insert x pid) (GameState.cardsPlayed g) (oid <| moved)})
     -- CR 400.7i, followIntoSpell's land half: the rest of the effect that
     -- allowed this play names the permanent rather than the card, so Fires of
     -- Mount Doom's "when you play a card this way" finds it.
-    Monad.forM_ (Seq.lookup 0 moved) $ \land ->
+    Foldable.for_ (Seq.lookup 0 moved) $ \land ->
       State.modify' (followIntoSpell (heldPermission oid held) oid land)
     -- CR 305.1: the play itself, for a condition watching land plays
     -- (TriggerCondition.PlayerPlaysLand), naming the zone it was played from.
@@ -3747,7 +3747,7 @@ playLandAs settle offered asCopy pid oid mName = do
 -- data/cards/ offering a cast of a card a budgeted grant covers.
 ownPlayPermission :: [Zone.Zone] -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Maybe ExilePlayPermission.ExilePlayPermission
 ownPlayPermission zones offered pid oid gs
-  | offered || maybe True (\x -> notElem x zones) (Game.zoneOf oid gs) || not (permitsPlayUnderPermission pid oid gs) = Nothing
+  | offered || maybe True (\x -> Foldable.notElem x zones) (Game.zoneOf oid gs) || not (permitsPlayUnderPermission pid oid gs) = Nothing
   | otherwise = Maybe.listToMaybe (Expiry.openPermissions pid oid gs)
 
 -- CR 601.3: the permissions `oid` holds that a play of it by `pid` could be
@@ -3793,7 +3793,7 @@ heldPermission oid gs = Game.lookupObject oid gs >>= Maybe.listToMaybe . Object.
 chooseHeldPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> (GameState.GameState -> Bool) -> (GameState.GameState -> Bool) -> (ExilePlayPermission.ExilePlayPermission -> Bool) -> (ExilePlayPermission.ExilePlayPermission -> Bool) -> GameState.GameState -> Game.Type.Game (Maybe (Maybe ExilePlayPermission.ExilePlayPermission))
 chooseHeldPermission pid oid playable bare differs admits gs =
   let options = filter (\permission -> admits permission && playable (underHeld oid (Just permission) gs)) (heldOptions pid oid gs)
-      own = not (null options) && all differs options && bare (underHeld oid Nothing gs)
+      own = not (Foldable.null options) && Foldable.all differs options && bare (underHeld oid Nothing gs)
    in Game.chooseAmong
         (\decider asked -> Prompt.ChooseHeldPermission decider asked oid)
         pid
@@ -3810,7 +3810,7 @@ chooseHeldPermission pid oid playable bare differs admits gs =
 castUnderDiffers :: ExilePlayPermission.ExilePlayPermission -> Bool
 castUnderDiffers permission =
   ExilePlayPermission.spellEnters permission == TapState.Tapped
-    || not (null (ExilePlayPermission.keywords permission))
+    || not (Foldable.null (ExilePlayPermission.keywords permission))
     || Maybe.isJust (ExilePlayPermission.alternativeCost permission)
     || ExilePlayPermission.increase permission > 0
     || ExilePlayPermission.spending permission /= ManaSpending.AsProduced
@@ -3835,7 +3835,7 @@ landUnderDiffers permission =
 -- artifact creature under Aminatou's Augury), the one `pid` chooses, per the
 -- card's 2018-07-13 ruling.
 spendPlayBudget :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe ExilePlayPermission.ExilePlayPermission -> Game.Type.Game ()
-spendPlayBudget pid played permission = Monad.forM_ (permission >>= ExilePlayPermission.budget) $ \budget -> do
+spendPlayBudget pid played permission = Foldable.for_ (permission >>= ExilePlayPermission.budget) $ \budget -> do
   types <- State.gets (PC.cardTypes . Projection.project played)
   left <- case PlayBudget.remaining budget of
     PlayAllowance.Plays n -> pure (if n <= 1 then Nothing else Just (PlayAllowance.Plays (n - 1)))
@@ -3847,7 +3847,7 @@ spendPlayBudget pid played permission = Monad.forM_ (permission >>= ExilePlayPer
         | fmap PlayBudget.granted (ExilePlayPermission.budget held) /= Just (PlayBudget.granted budget) = Just held
         | otherwise = fmap (\remaining -> held {ExilePlayPermission.budget = Just budget {PlayBudget.remaining = remaining}}) left
       adjust o = o {Object.playPermissions = Maybe.mapMaybe spend (Object.playPermissions o)}
-  State.modify' (\gs -> gs {GameState.objects = foldr (Map.adjust adjust) (GameState.objects gs) (Set.toList (PlayBudget.covers budget))})
+  State.modify' (\gs -> gs {GameState.objects = Foldable.foldr (Map.adjust adjust) (GameState.objects gs) (Set.toList (PlayBudget.covers budget))})
 
 -- CR 400.7i / 614.1d: a land `pid` plays out of exile or a graveyard under
 -- the card's own permission enters as ExilePlayPermission.landEnters says, as
@@ -3870,7 +3870,7 @@ spendPlayBudget pid played permission = Monad.forM_ (permission >>= ExilePlayPer
 installLandEntry :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Game.Type.Game (Maybe Timestamp.Timestamp)
 installLandEntry pid oid gs = case Game.lookupObject oid gs of
   Just obj
-    | elem (Object.zone obj) [Zone.Exile, Zone.Graveyard],
+    | Foldable.elem (Object.zone obj) [Zone.Exile, Zone.Graveyard],
       permission : _ <- filter (verbPlaysLand . ExilePlayPermission.verb) (Expiry.openPermissions pid oid gs),
       ExilePlayPermission.landEnters permission == TapState.Tapped -> do
         let src = ExilePlayPermission.source permission
@@ -3913,7 +3913,7 @@ castWays :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> ObjectId.ObjectI
 castWays rides pid oid origin face gs castFor =
   let named =
         PlayerEffect.inGraveyardAsYours pid oid gs
-          && any
+          && Foldable.any
             (\family -> (castFor >>= Keyword.familyOf) == Just family)
             ( do
                 CastingPermission.CastFrom Zone.Graveyard _ (Just family) [] Nothing Nothing Nothing <- Cost.permissionsOf pid (Projection.project oid gs) oid face gs
@@ -3977,8 +3977,8 @@ candidateWays rides pid oid zone face gs castFor =
   let cardTypes = PC.cardTypes (Projection.copiableCharacteristics oid gs)
       -- Keyword.permissionsFor answers [] for disturb, whose permission reaches
       -- only the back face (permitsDisturb).
-      ownSentence keyword = not (null (Keyword.permissionsFor cardTypes keyword)) || Keyword.familyOf keyword == Just KeywordFamily.Disturb
-   in if any ownSentence castFor
+      ownSentence keyword = not (Foldable.null (Keyword.permissionsFor cardTypes keyword)) || Keyword.familyOf keyword == Just KeywordFamily.Disturb
+   in if Foldable.any ownSentence castFor
         then Nothing
         -- CR 601.3e / 719.3a: the permissions naming the spell this
         -- candidate makes, read off the board its choice produces.
@@ -3997,8 +3997,8 @@ candidatesWithWays pid oid name proposed candidates = case proposedFace oid name
   Just face ->
     let hasWay candidate =
           let castFor = CandidateCost.keyword candidate
-           in maybe True (not . null) (candidateWays (const False) pid oid (Game.zoneOf oid proposed) face (proposedFor pid oid castFor proposed) castFor)
-     in if any hasWay candidates then filter hasWay candidates else candidates
+           in maybe True (not . Foldable.null) (candidateWays (const False) pid oid (Game.zoneOf oid proposed) face (proposedFor pid oid castFor proposed) castFor)
+     in if Foldable.any hasWay candidates then filter hasWay candidates else candidates
 
 -- CR 118.8 / 601.2f / 118.14 / 118.9: each way a cast could be made under,
 -- beside the additional costs, the reductions, the spending and the
@@ -4153,10 +4153,10 @@ bindUser spent spell gs =
         row <- spent
         Expiry.WhenUsed (Just slot) <- [ActivePlayerEffect.expiry row]
         pure (ActivePlayerEffect.source row, slot)
-      bindIn named source slots = foldr (\(from, slot) -> if from == source then Map.insertWith (\_ old -> old) slot (Set.singleton named) else id) slots binds
+      bindIn named source slots = Foldable.foldr (\(from, slot) -> if from == source then Map.insertWith (\_ old -> old) slot (Set.singleton named) else id) slots binds
       bindPlayer row = row {ActivePlayerEffect.slots = bindIn spell (ActivePlayerEffect.source row) (ActivePlayerEffect.slots row)}
       bindReplacement row = row {ActiveReplacement.slots = bindIn (Recipient.ToObject spell) (ActiveReplacement.source row) (ActiveReplacement.slots row)}
-   in if null binds
+   in if Foldable.null binds
         then gs
         else
           gs
@@ -4202,7 +4202,7 @@ installAdditionEntries caster payoffs spell gs0 =
       install gs payoff
         | Map.null (WithCounters.counters payoff) = gs
         | otherwise = snd (Replacement.replacementRow spell caster Binding.castSpell spell (Replacement.entryRewriting Binding.castSpell (EntryRewrite.WithCounters payoff)) gs)
-   in List.foldl' install gs0 (fmap fixed payoffs)
+   in Foldable.foldl' install gs0 (fmap fixed payoffs)
 
 -- CR 614.1a / 608.2n / 701.6a: "If a spell cast this way would be put into a
 -- graveyard, exile it instead" (The Great Work; Glimpse the Cosmos's own,
@@ -4258,7 +4258,7 @@ installPermissionTypes permission spell gs =
                 }
          in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = effect : StoredEffects.continuousEffects (GameState.stored g1)}}
    in case permission of
-        Just (src, grant) -> List.foldl' (install src) gs (Set.toAscList (CastFromZone.creatureTypes grant))
+        Just (src, grant) -> Foldable.foldl' (install src) gs (Set.toAscList (CastFromZone.creatureTypes grant))
         Nothing -> gs
 
 -- CR 601.2a / 106.6: the pooled units baked with this card as their source's
@@ -4304,8 +4304,8 @@ isCastAnnouncementQuantity q = case q of
 isCastAnnouncementCondition :: Condition.Type.Condition -> Bool
 isCastAnnouncementCondition condition = case condition of
   Condition.Type.Compares c -> isCastAnnouncementQuantity (Compares.measured c) && isCastAnnouncementQuantity (Compares.threshold c)
-  Condition.Type.Any conditions -> all isCastAnnouncementCondition conditions
-  Condition.Type.All conditions -> all isCastAnnouncementCondition conditions
+  Condition.Type.Any conditions -> Foldable.all isCastAnnouncementCondition conditions
+  Condition.Type.All conditions -> Foldable.all isCastAnnouncementCondition conditions
   Condition.Type.During _ -> True
   Condition.Type.IsNumber _ measured -> isCastAnnouncementQuantity measured
 
@@ -4345,7 +4345,7 @@ fileCastBoard :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 fileCastBoard sid gs =
   let projected = Projection.project sid gs
       (asSpell, asPermanent) = Projection.readsCastBoard projected
-      permanentSpell = any Card.isPermanentType (Set.toList (PC.cardTypes projected))
+      permanentSpell = Foldable.any Card.isPermanentType (Set.toList (PC.cardTypes projected))
       snapshots = GameState.snapshots gs
       board = gs {GameState.snapshots = snapshots {Snapshots.boardAfterEvent = Map.empty, Snapshots.boardBeforeEvent = Map.empty, Snapshots.boardAtControlSample = Nothing, Snapshots.heldBoards = [], Snapshots.boardAsCast = Map.empty}}
    in if asSpell || asPermanent || permanentSpell then gs {GameState.snapshots = snapshots {Snapshots.boardAsCast = Map.insert sid (sid, board) (Snapshots.boardAsCast snapshots)}} else gs
@@ -4380,8 +4380,8 @@ holdsForCandidate castFor paid condition = case condition of
   Condition.Type.Compares c -> case (candidateQuantity castFor paid (Compares.measured c), candidateQuantity castFor paid (Compares.threshold c)) of
     (Just n, Just t) -> Filter.compares (Compares.comparison c) n t
     _ -> False
-  Condition.Type.Any conditions -> any (holdsForCandidate castFor paid) conditions
-  Condition.Type.All conditions -> all (holdsForCandidate castFor paid) conditions
+  Condition.Type.Any conditions -> Foldable.any (holdsForCandidate castFor paid) conditions
+  Condition.Type.All conditions -> Foldable.all (holdsForCandidate castFor paid) conditions
   Condition.Type.IsNumber kind measured -> maybe False (Condition.isNumber kind) (candidateQuantity castFor paid measured)
   Condition.Type.During _ -> True
 
@@ -4393,7 +4393,7 @@ candidateQuantity :: Maybe Keyword.Type.Keyword -> Integer -> Quantity.Quantity 
 candidateQuantity castFor paid q = case q of
   Quantity.Literal n -> Just n
   Quantity.TimesPaid _ -> Just paid
-  Quantity.CastUsing designator -> Just (if any (Keyword.designatesCast Set.empty designator) castFor then 1 else 0)
+  Quantity.CastUsing designator -> Just (if Foldable.any (Keyword.designatesCast designator) castFor then 1 else 0)
   _ -> Nothing
 
 -- The TimesPaid readings the pre-announcement gates union over: every optional
@@ -4513,7 +4513,7 @@ trimModeTargetSlotsBy applies shared mode =
       -- object the spell targeted, so a declared slot no clause reads is the
       -- armed ability's (Hunter's Insight's "that creature"), filled when an
       -- applying clause arms one.
-      arms = any (any isArm . Clause.effects) applying
+      arms = Foldable.any (Foldable.any isArm . Clause.effects) applying
       isArm effect = case effect of
         Effect.ArmDelayedTrigger {} -> True
         _ -> False
@@ -4592,7 +4592,7 @@ castProposed :: ManaAbilityPerformer.ManaAbilityPerformer -> ManaSpending.ManaSp
 castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor keywordsBefore candidateCosts spent permissions riders allowed admits refusedAt ownHeld before = do
   -- CR 118.14: until the announcement settles which permission the cast is made
   -- under (permissionUsed below), every question asks about SOME permission.
-  let permitted = foldr (widerSpending . PlayerEffect.permissionSpending) baseSpending (foldMap (Maybe.fromMaybe [] . permissions . CandidateCost.keyword) candidateCosts)
+  let permitted = Foldable.foldr (widerSpending . PlayerEffect.permissionSpending) baseSpending (foldMap (Maybe.fromMaybe [] . permissions . CandidateCost.keyword) candidateCosts)
       -- CR 400.7h: the keywords the card's exile permission gives the spell,
       -- taken as a value for `baseSpending`'s reason; every pricing below
       -- reads them (proposedUnder), and the stamp gives them only to a cast
@@ -4815,10 +4815,10 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           -- CR 118.8b: the face's printed optional costs announced so far, each
           -- with how many times it is paid, folded on top of a candidate as the
           -- keywords' are (withOptionalPayments).
-          withPrinted sofar cost = List.foldl' (\acc (optional, times) -> List.foldl' Cost.plus acc (List.genericReplicate times (OptionalCost.cost optional))) cost sofar
+          withPrinted sofar cost = Foldable.foldl' (\acc (optional, times) -> Foldable.foldl' Cost.plus acc (List.genericReplicate times (OptionalCost.cost optional))) cost sofar
           withAnnounced sofar = withPrinted sofar . withOptionalPayments paid
           printedAffordable sofar extra =
-            any (\(castFor, (reduced, narrowing, spending, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withAnnounced sofar candidate) extra)) keyedCandidates
+            Foldable.any (\(castFor, (reduced, narrowing, spending, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withAnnounced sofar candidate) extra)) keyedCandidates
           -- Asked only where some candidate pays it beside what is already
           -- announced, kicker's posture; one asked nothing holds its place at 0.
           askPrinted announced (index, optional) = case announced of
@@ -4835,7 +4835,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- the keywords' and for their reason, in printed order. It is no kicker
       -- cost, so it stamps nothing CR 702.33d reads: each count is bound
       -- under Binding.optionalCostPaid once the cost is chosen (paidOptional).
-      printedAnswer <- if kickerWithdrawn then pure Nothing else Monad.foldM askPrinted (Just []) (zip [0 ..] (Face.optionalCosts face))
+      printedAnswer <- if kickerWithdrawn then pure Nothing else Foldable.foldlM askPrinted (Just []) (zip [0 ..] (Face.optionalCosts face))
       let printedPaid = Maybe.fromMaybe [] printedAnswer
           printedWithdrawn = Maybe.isNothing printedAnswer
       --
@@ -4869,7 +4869,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- Collusion's discard), as the Crystal's rulings say.
       let buybackOffer = fmap (\extra -> extra {Cost.Type.mana = fmap (CostAdjustments.Engine.applyAdjustments (PlayerEffect.keywordCostAdjustments KeywordFamily.Buyback pid sid gs)) (Cost.Type.mana extra)}) (Keyword.buybackCost keywords)
           buybackAffordable extra =
-            any (\(castFor, (reduced, narrowing, spending, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withAnnounced printedPaid candidate) extra)) keyedCandidates
+            Foldable.any (\(castFor, (reduced, narrowing, spending, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withAnnounced printedPaid candidate) extra)) keyedCandidates
       --
       -- A withdrawal (CR 734.1) asks nothing further and rewinds the cast below.
       buybackAnswer <- traverse (\extra -> (,) extra <$> Game.choose (Prompt.ChooseBuyback decider pid sid extra)) (Monad.mfilter (\extra -> not (kickerWithdrawn || printedWithdrawn) && buybackAffordable extra) buybackOffer)
@@ -4893,14 +4893,14 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- is offered, and where one is, the player answers.
       let withBoughtBack candidate = maybe candidate (Cost.plus candidate) boughtBack
           spliceAffordable extra =
-            any (\(castFor, (reduced, narrowing, spending, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withBoughtBack (withAnnounced printedPaid candidate)) extra)) keyedCandidates
+            Foldable.any (\(castFor, (reduced, narrowing, spending, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withBoughtBack (withAnnounced printedPaid candidate)) extra)) keyedCandidates
           spliceOffers = filter (spliceAffordable . snd) (Maybe.mapMaybe (spliceOffer pid sid pools gs) (Game.zoneMembers Zone.Hand pid gs))
-      spliced <- if null spliceOffers || withdrawn then pure [] else Game.choose (Prompt.ChooseSplice decider pid sid spliceOffers)
+      spliced <- if Foldable.null spliceOffers || withdrawn then pure [] else Game.choose (Prompt.ChooseSplice decider pid sid spliceOffers)
       -- CR 702.47b: "you can't splice any one card onto the same spell more than
       -- once". An answer naming a card twice, or one not offered, rejects the
       -- cast below rather than being repaired.
       let spliceCosts = Maybe.mapMaybe (\y -> lookup y spliceOffers) spliced
-          spliceValid = Set.size (Set.fromList spliced) == length spliced && length spliceCosts == length spliced
+          spliceValid = Set.size (Set.fromList spliced) == Foldable.length spliced && Foldable.length spliceCosts == Foldable.length spliced
       -- CR 702.33a's and CR 702.175a's additional costs are payable ONCE per
       -- instance (Keyword.paymentLimit), where rule 702.33c's multikicker and
       -- rule 702.157a's squad state no limit. An answer past a stated limit is
@@ -4908,10 +4908,10 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- being clamped -- Prompt.ChooseX's reject-not-repair posture, and for its
       -- reason.
       let overKickerLimit =
-            any
-              (\(keyword, count) -> let entries = Map.findWithDefault Map.empty keyword paid in maybe False (sum entries >) (Keyword.paymentLimit count keyword) || (Keyword.paidPerInstance keyword && maybe False (\each -> any (> each) entries) (OptionalCost.limit =<< Keyword.optionalCost keyword)))
+            Foldable.any
+              (\(keyword, count) -> let entries = Map.findWithDefault Map.empty keyword paid in maybe False (Foldable.sum entries >) (Keyword.paymentLimit count keyword) || (Keyword.paidPerInstance keyword && maybe False (\each -> Foldable.any (> each) entries) (OptionalCost.limit =<< Keyword.optionalCost keyword)))
               optionalOffers
-              || any (\(optional, times) -> maybe False (times >) (OptionalCost.limit optional)) printedPaid
+              || Foldable.any (\(optional, times) -> maybe False (times >) (OptionalCost.limit optional)) printedPaid
           withKicker = withAnnounced printedPaid
           -- CR 601.4: a candidate is offered only if the chosen modes satisfy
           -- the instruction its announcement settles an unsettled one to
@@ -4935,7 +4935,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           -- CR 702.27a's cost is additional too, so it rides the same fold.
           withBuyback candidate = maybe candidate (Cost.plus candidate) boughtBack
           -- CR 702.47a's costs are additional too, one per spliced card.
-          withSplice candidate = List.foldl' Cost.plus candidate spliceCosts
+          withSplice candidate = Foldable.foldl' Cost.plus candidate spliceCosts
           -- The additional costs are folded into each candidate's COST and
           -- never into its keyword: CR 702.33a's kicker, CR 702.42a's entwine,
           -- CR 702.27a's buyback, CR 702.120a's escalate and CR 700.2h's
@@ -4967,15 +4967,15 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
             Just cost ->
               payableOn (pricedUnder (CandidateCost.keyword candidate)) (Just chosenModes) (CandidateCost.reductions candidate <> less) (manaCostSpending pid sid (Just face) candidate {CandidateCost.cost = cost} gs (widerSpending baseSpending wayGives)) (candidateNarrowing sid gs candidate) pid sid (withPermissionCosts extra (folded cost))
           payableCandidates =
-            fmap fst (filter (\(_, candidate) -> settledFor candidate && any (payableUnder candidate) (wayCosts (permissions (CandidateCost.keyword candidate)))) withFolded)
-      if withdrawn || null payableCandidates || overKickerLimit || not spliceValid
+            fmap fst (filter (\(_, candidate) -> settledFor candidate && Foldable.any (payableUnder candidate) (wayCosts (permissions (CandidateCost.keyword candidate)))) withFolded)
+      if withdrawn || Foldable.null payableCandidates || overKickerLimit || not spliceValid
         then reject
         else do
           -- CR 702.47a's reveal and CR 702.47c's gained text, stamped once the
           -- answer is known to be legal. A cast that fails after this point
           -- rewinds to `before`, which takes both with it.
-          Monad.forM_ spliced (Event.reveal RevealCause.Ordinary pid)
-          Monad.unless (null spliced) (State.modify' (stampSpliced spliced sid))
+          Foldable.for_ spliced (Event.reveal RevealCause.Ordinary pid)
+          Monad.unless (Foldable.null spliced) (State.modify' (stampSpliced spliced sid))
           -- WHICH of CR 601.2b's candidates the player chose, the keyword ability
           -- that offered it riding beside its cost: Henzie "Toolbox" Torre's
           -- blitz at the spell's own mana cost equals the printed cost and is a
@@ -4984,7 +4984,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
           chosenCandidate <- case payableCandidates of
             [only] -> pure only
             _ -> Game.choose (Prompt.ChooseCost decider pid sid payableCandidates Seq.empty CostStep.Announcement)
-          if notElem chosenCandidate payableCandidates
+          if Foldable.notElem chosenCandidate payableCandidates
             then reject
             else do
               let unfolded = Maybe.fromMaybe chosenCandidate (lookup chosenCandidate withFolded)
@@ -5065,7 +5065,8 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               Monad.when (castPrototyped castFor) (State.modify' (stampPrototyped sid))
               -- CR 601.2b: which keyword's candidate this is, for CR 702.74a's
               -- "if its evoke cost was paid" and CR 702.138b's "escaped".
-              State.modify' (stampCastUsing castFor sid)
+              -- An evoke is recorded as printed (Keyword.paidAsPrinted).
+              State.modify' (\g -> stampCastUsing (fmap (\keyword -> Projection.paidWording keyword sid g) castFor) sid g)
               -- CR 400.7g: and, where that keyword was GRANTED rather than
               -- printed, the spell keeps the ability itself. Stamped HERE and not
               -- beside armCastFromGraveyard's replacement below, because CR
@@ -5107,12 +5108,12 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                     Just named -> do
                       let greatest
                             | Cost.paysManaAmount slot unannouncedCost = affordableAmount chosenModes chosenReductions chosenSpending chosenNarrowing pid sid gsCounting slot unannouncedCost
-                            | otherwise = maximum (0 : countValues pid sid gsCounting (leastX (Just face) unannouncedCost) unannouncedCost slot)
+                            | otherwise = Foldable.maximum (0 : countValues pid sid gsCounting (leastX (Just face) unannouncedCost) unannouncedCost slot)
                       decision <- Game.choose (Prompt.ChooseX decider pid sid slot 0 greatest)
                       pure $ case decision of
                         XDecision.Announces n -> Just (Map.insert slot n named)
                         XDecision.Withdraws -> Nothing
-              announcedCounts <- Monad.foldM announceCount (Just Map.empty) (Cost.announcedCounts unannouncedCost)
+              announcedCounts <- Foldable.foldlM announceCount (Just Map.empty) (Cost.announcedCounts unannouncedCost)
               let counts = Maybe.fromMaybe Map.empty announcedCounts
                   countWithdrawn = Maybe.isNothing announcedCounts
               State.modify' (bindAnnounced counts sid)
@@ -5174,8 +5175,8 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- here and once -- Spoils of War's "as you cast this spell" -- and
               -- is the announcement, which its caster does not get to choose.
               announcedPlayer <- traverse (\each -> (,) (PlayerSlot.slot each) <$> Players.chooseOne pid sid Nothing (Players.offer pid bestowedGs (PlayerSlot.players each))) (Face.chosenPlayer face)
-              let unchosen = any (Maybe.isNothing . snd) announcedPlayer
-                  defined = Cost.spellDefinedX (sequence =<< announcedPlayer) pid sid face bestowedGs
+              let unchosen = Foldable.any (Maybe.isNothing . snd) announcedPlayer
+                  defined = Cost.spellDefinedX (sequenceA =<< announcedPlayer) pid sid face bestowedGs
               xAnswer <-
                 if Cost.hasVariable chargedCost && not countWithdrawn && not unchosen
                   then maybe (fmap Just (Game.choose (Prompt.ChooseX decider pid sid Binding.variableX (leastX (Just face) chargedCost) (affordableX chosenModes mCeiling chosenReductions chosenSpending chosenNarrowing pid sid bestowedGs chargedCost)))) (pure . Just . XDecision.Announces) defined
@@ -5312,7 +5313,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                       -- a Merfolk under Kopala is priced with its target" proves it.
                       aimed = Set.toList . Set.fromList $ fmap gatheredFor (Target.aimingsBy Cost.aimedReferent (Cost.aimingKey (Cost.spellSentences pid sid announcedBoard) pid sid announcedBoard announcedAtX) (Target.aimingRanges Nothing (Just pid) sid (Just (Maybe.fromMaybe 0 mAmount)) slots aimedSets announcedBoard) aimedSets)
                       aimedGathers
-                        | Cost.readsTargets announcedSpell pid sid announcedBoard && not (null aimed) = aimed
+                        | Cost.readsTargets announcedSpell pid sid announcedBoard && not (Foldable.null aimed) = aimed
                         | otherwise = [gathered]
                       -- CR 601.2h's confined X (Cost.confineX), so the routes
                       -- offered are the ones the gate measured. A FENCE:
@@ -5320,7 +5321,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                       -- 2026-10-24, no hit, so no announcement here has a
                       -- choice the confinement could change.
                       confinement = xConfinement announcedHere sid announcedBoard
-                      routeTotals mana = concatMap (\g -> fmap snd (Cost.resolvedTotals confinement (Maybe.fromMaybe 0 mAmount) g mana)) aimedGathers
+                      routeTotals mana = Foldable.concatMap (\g -> fmap snd (Cost.resolvedTotals confinement (Maybe.fromMaybe 0 mAmount) g mana)) aimedGathers
                   let totalledCost = Cost.plusComponents gathered announcedAtX
                       assistedTotal = Cost.assistable announcedSpell (PaymentSubject.Casting sid chosenNarrowing) pid sid announcedBoard
                   (announcedCost, announcedSpending, phyrexianLifePaid) <- Cost.announce (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Cost.substitutedManas (Cost.manaSubstitutions announcedSpell (Cost.Type.components totalledCost) Map.empty pid sid announcedBoard) (fmap assistedTotal . routeTotals)) totalledCost
@@ -5597,9 +5598,9 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                                     Set.fromList
                                       ( do
                                           (keyword, perInstance) <- Map.toList paidKeywords
-                                          Monad.guard (sum perInstance > 0)
+                                          Monad.guard (Foldable.sum perInstance > 0)
                                           Just optional <- [Keyword.optionalCost keyword]
-                                          Monad.guard (any tapsForTotalPower (Cost.Type.components (OptionalCost.cost optional)))
+                                          Monad.guard (Foldable.any tapsForTotalPower (Cost.Type.components (OptionalCost.cost optional)))
                                           Just family <- [Keyword.familyOf keyword]
                                           pure family
                                       )
@@ -5608,7 +5609,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                                     family <- Set.toAscList tappingFamilies
                                     tapped <- Set.toAscList tappedToPay
                                     pure (GameEvent.TappedToPay TappedToPay.MkTappedToPay {TappedToPay.permanent = tapped, TappedToPay.source = sid, TappedToPay.keyword = Just family})
-                              Monad.unless (null paidTaps) (Event.simultaneously (Monad.mapM_ (State.modify' . Event.recordEvent) paidTaps))
+                              Monad.unless (Foldable.null paidTaps) (Event.simultaneously (Foldable.traverse_ (State.modify' . Event.recordEvent) paidTaps))
                               -- CR 601.2i / 611.3d: the permission's rider is an
                               -- effect that modifies the spell as it is cast, so it
                               -- is stored before the event below snapshots the spell.
@@ -5638,15 +5639,15 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                                   ( maybe
                                       0
                                       ( \o ->
-                                          sum
+                                          Foldable.sum
                                             ( do
                                                 (Keyword.Type.StickerKicker {}, n) <- Map.toList (Object.paidCosts o)
-                                                pure (sum n)
+                                                pure (Foldable.sum n)
                                             )
                                       )
                                       . Game.lookupObject sid
                                   )
-                              Monad.forM_ [1 .. stickerKicks] $ \_ -> do
+                              Foldable.for_ [1 .. stickerKicks] $ \_ -> do
                                 Monad.void (Event.putPlayerCounters [(CounterCause.ByPayment pid, pid, PlayerCounterKind.Ticket, 1)])
                                 Monad.void (Sticker.place True pid sid (Set.fromList [minBound .. maxBound]) Nothing False)
                               -- CR 700.14: the mana this payment spent, against the
@@ -5687,7 +5688,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- `pricedGs`, the board they were fixed on, so a cost
                               -- that sacrificed one still leaves it recorded as it
                               -- was (ActivationRestriction.logActivation's posture).
-                              let aimedAt = Maybe.mapMaybe (\target -> Projection.objectSnapshot target pricedGs) (Set.toList (Set.fromList (concatMap (Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.elems chosen))))
+                              let aimedAt = Maybe.mapMaybe (\target -> Projection.objectSnapshot target pricedGs) (Set.toList (Set.fromList (Foldable.concatMap (Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.elems chosen))))
                               State.modify' (\g -> let pc = Projection.project sid g in Event.recordEvent (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast pid sid pc announcedColors castFrom (Object.castUsing =<< Game.lookupObject sid g) (maybe Map.empty Object.paidCosts (Game.lookupObject sid g)) (Projection.lapsedGrantsOf (Projection.fullView g) pc sid g) (exileLinkLeaving oid before) aimedAt)) g)
                               -- CR 611.2a: the durations this cast ends (Soul
                               -- Sculptor's), off the spell as it became cast.
@@ -5703,13 +5704,13 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- a cast and must not unprepare anything. The copy is
                               -- already off in the stack by now, which is why the id
                               -- comes from `preparedFor` above rather than from `sid`.
-                              Monad.mapM_ Prepare.unprepare preparedFor
+                              Foldable.traverse_ Prepare.unprepare preparedFor
                               -- CR 611.2a: the rows this cast spends, for the
                               -- event's own reason -- nothing past this line rejects.
                               State.modify' (PlayerEffect.consume (spent castFor <> foldMap (pure . snd) manaCostUsed))
                               -- CR 603.7g: the delayed ability the permission this
                               -- cast used creates, there for the same reason.
-                              Monad.mapM_ (State.modify' . armCastUnder pid sid) (CandidateCost.arms chosenCandidate)
+                              Foldable.traverse_ (State.modify' . armCastUnder pid sid) (CandidateCost.arms chosenCandidate)
                               -- CR 611.2c: and the spell that used them is "that
                               -- spell" to the rows their sources installed beside
                               -- them (Savage Summoning), for the same reason.
@@ -5742,7 +5743,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- (docs/synthetic-readings/whether-a-target-drawn-out-of-a-face-down-pile-is-revealed.md),
                               -- for CR 701.20a's brief time: none of its
                               -- extensions covers a target.
-                              Monad.mapM_ (Event.reveal RevealCause.Ordinary pid) drawn
+                              Foldable.traverse_ (Event.reveal RevealCause.Ordinary pid) drawn
                               Monad.when (castFrom == Just Zone.Graveyard) (armCastFromGraveyard pid keywordsBefore castFor sid)
                               -- CR 903.8: the cast is now announced, so this is a
                               -- previous cast of it from the command zone
@@ -5845,4 +5846,4 @@ installCastFromGraveyard caster keywords castFor spellId gs0 =
                   ActiveReplacement.choices = SourceContext.choicesOf (Game.acquisitionOf spellId gs) spellId gs
                 }
          in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.replacements = active : StoredEffects.replacements (GameState.stored gs1)}}
-   in List.foldl' arm gs0 (Keyword.castFromGraveyardReplacementsOf keywords castFor)
+   in Foldable.foldl' arm gs0 (Keyword.castFromGraveyardReplacementsOf keywords castFor)

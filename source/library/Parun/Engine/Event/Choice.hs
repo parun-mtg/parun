@@ -9,12 +9,12 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Engine.Decide as Decide
@@ -113,7 +113,7 @@ chooseEntryOptionAs candidate options oid = do
     [] -> Replacement.consume (ReplacementCandidate.identity candidate)
     first : rest -> do
       picked <-
-        if null rest
+        if Foldable.null rest
           then -- One option is not a choice; where the rules leave nothing to
           -- ask, don't prompt.
             pure first
@@ -184,7 +184,7 @@ chooseQuality quality chooser reader acquisition oid = case quality of
           pure (max least (min most answer))
     let pick (chosen, colorless) _ = do
           -- CR 612.1: a text change can leave the list naming one colour twice, which is one option.
-          let remaining = filter (\x -> Set.notMember x chosen && maybe True (elem x) among) [minBound .. maxBound :: Color.Color]
+          let remaining = filter (\x -> Set.notMember x chosen && maybe True (Foldable.elem x) among) [minBound .. maxBound :: Color.Color]
           case (offered, colorless) of
             (ColorlessOption.OrColorless, Nothing) -> do
               picked <- Game.chooseAmong (\decider who -> Prompt.ChooseManaType decider who oid) chooser (ManaType.Colorless : fmap ManaType.Colored remaining)
@@ -195,7 +195,7 @@ chooseQuality quality chooser reader acquisition oid = case quality of
             _ -> do
               picked <- Game.chooseAmong (\decider who -> Prompt.ChooseColor decider who oid) chooser remaining
               pure (maybe chosen (\x -> Set.insert x chosen) picked, colorless)
-    (picked, colorless) <- Monad.foldM pick (Set.empty, Nothing) [1 .. count]
+    (picked, colorless) <- Foldable.foldlM pick (Set.empty, Nothing) [1 .. count]
     State.modify' (Game.recordChoice Chosen.Colors acquisition (const (Just picked)) oid . Game.recordChoice Chosen.Colorless acquisition (const colorless) oid)
     pure
       ( ( do
@@ -213,10 +213,10 @@ chooseQuality quality chooser reader acquisition oid = case quality of
           ChoiceDistinct.Distinct -> except <> earlier
     picked <- case among of
       Nothing
-        | null excluded -> Just <$> Game.choose (Prompt.ChooseSubtype (Decide.deciderFor chooser gs) chooser oid family Nothing)
-        | otherwise -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (\subtype -> Subtype.Engine.offered family Nothing subtype && notElem subtype excluded) [minBound .. maxBound])
+        | Foldable.null excluded -> Just <$> Game.choose (Prompt.ChooseSubtype (Decide.deciderFor chooser gs) chooser oid family Nothing)
+        | otherwise -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (\subtype -> Subtype.Engine.offered family Nothing subtype && Foldable.notElem subtype excluded) [minBound .. maxBound])
       -- CR 612.1: a text change can leave the list naming one type twice, which is one option.
-      Just listed -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (\x -> notElem x excluded) (ListUtils.nubOrd (NonEmpty.toList listed)))
+      Just listed -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (\x -> Foldable.notElem x excluded) (ListUtils.nubOrd (NonEmpty.toList listed)))
     Foldable.for_ picked $ \subtype -> State.modify' (Game.recordChoice Chosen.Subtype acquisition (Just . ChoiceOrdinal.chooseAt ordinal subtype) oid)
     pure (fmap AnnouncedChoice.MkSubtype (Maybe.maybeToList picked))
   ChosenQuality.CardType ordinal distinct except among -> do
@@ -226,7 +226,7 @@ chooseQuality quality chooser reader acquisition oid = case quality of
           ChoiceDistinct.MayRepeat -> except
           ChoiceDistinct.Distinct -> except <> ChoiceOrdinal.before ordinal (Game.choiceWithLastKnown Chosen.CardType acquisition oid gs)
     -- CR 612.1: a text change can leave the list naming one type twice, which is one option.
-    picked <- Game.chooseAmong (\decider who offered -> Prompt.ChooseCardType decider who oid offered) chooser (filter (\x -> notElem x excluded) (ListUtils.nubOrd listed))
+    picked <- Game.chooseAmong (\decider who offered -> Prompt.ChooseCardType decider who oid offered) chooser (filter (\x -> Foldable.notElem x excluded) (ListUtils.nubOrd listed))
     Foldable.for_ picked $ \cardType -> State.modify' (Game.recordChoice Chosen.CardType acquisition (Just . ChoiceOrdinal.chooseAt ordinal cardType) oid)
     pure (fmap AnnouncedChoice.MkCardType (Maybe.maybeToList picked))
   ChosenQuality.Number least most selection -> do
@@ -255,7 +255,7 @@ chooseQuality quality chooser reader acquisition oid = case quality of
   ChosenQuality.Word offered -> do
     let numbered = zip [1 :: Natural.Type.Natural ..] (NonEmpty.toList offered)
     picked <- Game.chooseAmong (\decider who anchors -> Prompt.ChooseWord decider who oid anchors) chooser (fmap snd numbered)
-    let position = picked >>= \word -> fst <$> List.find ((== word) . snd) numbered
+    let position = picked >>= \word -> fst <$> Foldable.find ((== word) . snd) numbered
     Foldable.for_ position $ \n -> State.modify' (Game.recordChoice Chosen.Number acquisition (const (Just n)) oid)
     pure (fmap AnnouncedChoice.MkWord (Maybe.maybeToList (picked <* position)))
   ChosenQuality.Letter -> do
@@ -289,7 +289,7 @@ chooseWordEach table distinct offered acquisition oid = do
   gs <- State.get
   let earlier = Maybe.fromMaybe Map.empty (Game.choiceWithLastKnown Chosen.NumberBy acquisition oid gs)
       numbered = zip [1 :: Natural.Type.Natural ..] (NonEmpty.toList offered)
-      seated = filter (\x -> elem x table) (Game.apnapOrder gs)
+      seated = filter (\x -> Foldable.elem x table) (Game.apnapOrder gs)
       choosers = case distinct of
         ChoiceDistinct.MayRepeat -> seated
         ChoiceDistinct.Distinct -> filter (\x -> Map.member x earlier) seated
@@ -299,7 +299,7 @@ chooseWordEach table distinct offered acquisition oid = do
   Foldable.for_ choosers $ \chooser -> do
     let offer = open chooser
     picked <- Game.chooseAmong (\decider who anchors -> Prompt.ChooseWord decider who oid anchors) chooser (fmap snd offer)
-    let position = picked >>= \word -> fst <$> List.find ((== word) . snd) offer
+    let position = picked >>= \word -> fst <$> Foldable.find ((== word) . snd) offer
     Foldable.for_ position $ \n ->
       State.modify' (Game.recordChoice Chosen.NumberBy acquisition (Just . Map.insert chooser n . Maybe.fromMaybe Map.empty) oid)
     announce chooser oid (fmap AnnouncedChoice.MkWord (Maybe.maybeToList (picked <* position)))
@@ -314,8 +314,8 @@ chooseWordEach table distinct offered acquisition oid = do
 chooseNumberEach :: [PlayerId.PlayerId] -> Natural.Type.Natural -> Maybe Natural.Type.Natural -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
 chooseNumberEach table least most acquisition oid = do
   gs <- State.get
-  let seated = filter (\x -> elem x table) (Game.apnapOrder gs)
-  chosen <- Monad.forM seated $ \chooser -> do
+  let seated = filter (\x -> Foldable.elem x table) (Game.apnapOrder gs)
+  chosen <- Traversable.for seated $ \chooser -> do
     asked <- State.get
     answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser asked) chooser oid least NumberFloor.Least most)
     pure (chooser, max least (maybe id min most answer))
@@ -332,8 +332,8 @@ chooseNumberEach table least most acquisition oid = do
 chooseSubtypeEach :: [PlayerId.PlayerId] -> ChosenQuality.ChosenQuality Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
 chooseSubtypeEach table quality reader acquisition oid = do
   gs <- State.get
-  let seated = filter (\x -> elem x table) (Game.apnapOrder gs)
-  picked <- fmap concat . Monad.forM seated $ \chooser -> do
+  let seated = filter (\x -> Foldable.elem x table) (Game.apnapOrder gs)
+  picked <- fmap Foldable.concat . Traversable.for seated $ \chooser -> do
     chosen <- chooseQuality quality chooser reader acquisition oid
     announce chooser oid chosen
     pure (Maybe.mapMaybe (\x -> case x of AnnouncedChoice.MkSubtype subtype -> Just subtype; _ -> Nothing) chosen)

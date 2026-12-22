@@ -7,7 +7,6 @@ module Parun.Engine.Event.Mint where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -181,12 +180,12 @@ admittedReferenceCard predicate amount answer = do
 conjure :: PlayerId.PlayerId -> Card.Type.Card -> Maybe PC.ProjectedCharacteristics -> Zone.Zone -> LibraryPosition.LibraryPosition -> Game.Type.Game (Maybe ObjectId.ObjectId)
 conjure pid card copied dest position = do
   gs <- State.get
-  if List.notElem pid (Game.stillPlaying gs)
+  if Foldable.notElem pid (Game.stillPlaying gs)
     then pure Nothing
     else do
       printingId <- State.state (Game.intern (Printing.ofCard card))
       oid <- State.state (mintCard pid Nothing printingId dest position TapState.Untapped)
-      Monad.forM_ copied (markDuplicate oid)
+      Foldable.for_ copied (markDuplicate oid)
       pure (Just oid)
 
 -- Write a duplicate's CR 707.2 snapshot onto an object already minted, the one
@@ -237,7 +236,7 @@ markDuplicate oid snapshot =
 createEmblem :: PlayerId.PlayerId -> Card.Type.Card -> Game.Type.Game (Maybe ObjectId.ObjectId)
 createEmblem pid card = do
   gs <- State.get
-  if List.notElem pid (Game.stillPlaying gs)
+  if Foldable.notElem pid (Game.stillPlaying gs)
     then pure Nothing
     else do
       -- An emblem's characteristics are effect-defined (CR 114.3), so its entry is
@@ -261,7 +260,7 @@ deferringRiders attacking blocking body = do
       let (earlier, own) = Seq.splitAt n lots
           ridden = fmap (\lot -> lot {DeferredLot.attacking = attacking, DeferredLot.blocking = blocking}) own
       State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.deferredLots = Just (earlier <> ridden)}})
-      pure (result, Set.fromList (concatMap DeferredLot.tokens own))
+      pure (result, Set.fromList (Foldable.concatMap DeferredLot.tokens own))
 
 -- Run `body` with enteringAtOnce's scope suspended, so the tokens it creates
 -- enter before it goes on: a caller that acts on the tokens it creates.

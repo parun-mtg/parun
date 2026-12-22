@@ -41,6 +41,7 @@
 -- `barredGainers` as Parun.Engine.Event.Record.sampleControl stores it.
 module Parun.Engine.ObjectRestriction where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Engine.Condition as Condition
@@ -115,7 +116,7 @@ restrictedWhere bars candidates gs =
       -- word swap (CR 612.3) -- CombatRestriction.gathered's reading.
       grantedRules = Projection.grantedRuleAbilities gs
       inForce source = maybe True (Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Projection.controllerOf source gs) source) gs source)
-      fromGrant source = concatMap (fromRestriction source []) (RuleAbilities.objectRestrictions (grantedRules source))
+      fromGrant source = Foldable.concatMap (fromRestriction source []) (RuleAbilities.objectRestrictions (grantedRules source))
       fromPermanent source = case RuleAbilities.objectRestrictions (Projection.ruleAbilitiesOf source gs) of
         -- Every permanent in almost every game.
         [] -> []
@@ -126,7 +127,7 @@ restrictedWhere bars candidates gs =
           -- restriction that has started to apply is argued in
           -- BlockRequirement.instances, as is why CR 613.11 also lets the CR
           -- 305.7 gate be liveAfterLayers rather than liveGiven.
-          if (null setEffs || Projection.liveAfterLayers setEffs source gs)
+          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
             && not (removed source)
             then
               -- CR 612.1's word swap over the SOURCE's own text, computed here
@@ -135,7 +136,7 @@ restrictedWhere bars candidates gs =
               -- folds the whole continuous-effect list, and the empty case
               -- above already turned away every permanent that prints no
               -- prohibition.
-              concatMap (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
+              Foldable.concatMap (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
             else []
       fromRestriction source changes restriction = case bars (Projection.controllerOf source gs) (ObjectRestriction.action restriction) of
         Nothing -> []
@@ -145,8 +146,8 @@ restrictedWhere bars candidates gs =
           | not (inForce source (ObjectRestriction.while restriction)) -> []
           | otherwise ->
               let affected = ObjectRestriction.affected restriction
-               in fmap (\x -> (x, answer)) (filter (named source (if null changes then affected else Projection.rewriteAffected changes affected)) candidates)
-   in concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
+               in fmap (\x -> (x, answer)) (filter (named source (if Foldable.null changes then affected else Projection.rewriteAffected changes affected)) candidates)
+   in Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
 
 -- The same question about ONE permanent, for the callers that hold a victim
 -- rather than a candidate list: the CR 701.21 funnel itself, the two cost

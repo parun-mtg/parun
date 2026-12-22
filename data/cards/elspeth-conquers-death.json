@@ -196,37 +196,29 @@
                             "type": "InSlot",
                             "value": "target"
                           },
-                          "riders": {
-                            "counters": [
-                              {
-                                "count": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "kind": {
-                                  "type": "PlusOnePlusOne"
-                                },
-                                "onlyIf": {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                }
-                              },
-                              {
-                                "count": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "kind": {
-                                  "type": "Loyalty"
-                                },
-                                "onlyIf": {
-                                  "type": "HasCardType",
-                                  "value": "Planeswalker"
-                                }
-                              }
-                            ]
-                          },
+                          "slot": "returned",
                           "zone": "Battlefield"
+                        }
+                      },
+                      {
+                        "type": "PutCounters",
+                        "value": {
+                          "alternatives": [
+                            {
+                              "type": "Loyalty"
+                            }
+                          ],
+                          "kind": {
+                            "type": "PlusOnePlusOne"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "returned"
+                          }
                         }
                       }
                     ]

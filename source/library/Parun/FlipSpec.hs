@@ -145,5 +145,5 @@ spec s registry = Spec.describe s "Flip" $ do
                 Spec.assertEqWith s "CR 710.4: the returning permanent is Akki Lavarunner again" (halfReadings returnedId returned) normalHalf
                 Spec.assertEqWith s "and its status is unflipped" (fmap Object.flipped (Game.lookupObject returnedId returned)) (Just False)
                 Spec.assertBool s (not (isLegendary returnedId returned)) "so a legendary pump no longer reaches it"
-              other -> Spec.assertFailure s ("expected one permanent back, got " <> show (length other))
-          other -> Spec.assertFailure s ("expected one card in hand, got " <> show (length other))
+              other -> Spec.assertFailure s ("expected one permanent back, got " <> show (Foldable.length other))
+          other -> Spec.assertFailure s ("expected one card in hand, got " <> show (Foldable.length other))

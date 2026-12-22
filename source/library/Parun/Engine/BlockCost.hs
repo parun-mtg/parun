@@ -19,6 +19,7 @@
 -- reads its text.
 module Parun.Engine.BlockCost where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -74,7 +75,7 @@ costsOn blocker blocked gs =
       -- Projection.grantedRuleAbilities has asked already, with no CR 612.1
       -- word swap (CR 612.3) -- CombatRestriction.gathered's reading.
       grantedRules = Projection.grantedRuleAbilities gs
-      fromGrant source = concatMap (fromCost source) (RuleAbilities.blockCosts (grantedRules source))
+      fromGrant source = Foldable.concatMap (fromCost source) (RuleAbilities.blockCosts (grantedRules source))
       fromPermanent source = case RuleAbilities.blockCosts (Projection.ruleAbilitiesOf source gs) of
         -- Every permanent in almost every game.
         [] -> []
@@ -87,13 +88,13 @@ costsOn blocker blocked gs =
           -- animated Hollow Warrior set to Mountain costs nothing to block",
           -- which is where the group's per-reader case for this copy of the
           -- guard lives.
-          if (null setEffs || Projection.liveAfterLayers setEffs source gs)
+          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
             && not (removed source)
             then
               -- CR 612.1 over the source's own text, CombatRestriction.gathered's
               -- reading: the swap is the source's, as the cost is printed there.
               let changes = Projection.readerTextChanges source gs
-               in concatMap (fromCost source) (if null changes then costs else fmap (Projection.rewriteBlockCost changes) costs)
+               in Foldable.concatMap (fromCost source) (if Foldable.null changes then costs else fmap (Projection.rewriteBlockCost changes) costs)
             else []
       -- CR 509.1d reads the share LIVE, here, from the board the caller handed
       -- this function; the lock-in belongs to Parun.Engine.Combat.declareBlockers,
@@ -125,7 +126,7 @@ costsOn blocker blocked gs =
           let context = case BlockCost.frame bc of
                 PairwiseFrame.Counterpart -> blockerContext
                 PairwiseFrame.Source -> Projection.sourceContext gs you source
-           in any (\attacker -> Filter.matches context (Projection.viewOfObject attacker gs) wanted) (Set.toList blocked)
+           in Foldable.any (\attacker -> Filter.matches context (Projection.viewOfObject attacker gs) wanted) (Set.toList blocked)
       -- CR 611.3a: an "as long as" is asked live, once per cost, with CR
       -- 109.5's "you" the cost's own.
       inForce you source bc = case BlockCost.while bc of
@@ -153,12 +154,12 @@ costsOn blocker blocked gs =
       fromRows =
         foldMap
           ( \pid ->
-              concatMap
+              Foldable.concatMap
                 (\(row, bc) -> foldMap (\source -> fromCostAs (RowSource.controller row) source bc) (RowSource.object row))
                 (Maybe.mapMaybe (traverse (either (const Nothing) Just)) (PlayerEffect.combatCostsOver pid gs))
           )
           (Projection.controllerOf blocker gs)
-   in concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
+   in Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
         <> fromRows
 
 -- CR 509.1d: every printed cost in force on every creature this declaration
@@ -179,7 +180,7 @@ costsOn blocker blocked gs =
 -- Combat.declareBlockers calls it once, binds the result, and pays THAT.
 totalCost :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Cost Keyword.Keyword)]
 totalCost declaration gs =
-  concatMap (\(blocker, blocked) -> costsOn blocker blocked gs) (Map.toList (Map.filter (not . Set.null) declaration))
+  Foldable.concatMap (\(blocker, blocked) -> costsOn blocker blocked gs) (Map.toList (Map.filter (not . Set.null) declaration))
 
 -- CR 509.1c's cost clause: a player is never required to pay a cost to block.
 -- True when this creature can be declared blocking this attacker for nothing.
@@ -188,4 +189,4 @@ totalCost declaration gs =
 -- announcement CR 508.1b admits: a Hipparion taxed only against big attackers
 -- can still be required to block a small one.
 blocksFreely :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-blocksFreely blocker attacker gs = null (costsOn blocker (Set.singleton attacker) gs)
+blocksFreely blocker attacker gs = Foldable.null (costsOn blocker (Set.singleton attacker) gs)
