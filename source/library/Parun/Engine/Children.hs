@@ -2884,8 +2884,8 @@ chosenQualityChildren onListed onListedColor onCards quality = case quality of
 
 -- | One option an entering permanent may be (CR 208.2b).
 entryOptionChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryOption.EntryOption -> f EntryOption.EntryOption
-entryOptionChildren c (EntryOption.MkEntryOption power toughness keywords subtypes) =
-  EntryOption.MkEntryOption power toughness <$> traverseSet (replacementKeyword c) keywords <*> traverseSet (replacementSubtype c) subtypes
+entryOptionChildren c (EntryOption.MkEntryOption power toughness keywords subtypes cardTypes) =
+  EntryOption.MkEntryOption power toughness <$> traverseSet (replacementKeyword c) keywords <*> traverseSet (replacementSubtype c) subtypes <*> pure cardTypes
 
 -- | The price an entering permanent's controller may pay to avoid entering tapped (CR 614.1c).
 entryPriceChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryPrice.EntryPrice -> f EntryPrice.EntryPrice

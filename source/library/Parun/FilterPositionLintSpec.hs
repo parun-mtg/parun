@@ -4967,7 +4967,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           ]
         -- CR 208.2b's option, distinct P/T so nothing here is a numeric
         -- coincidence, and the keyword is the only thing carrying a Filter.
-        optionWith keywords = EntryOption.MkEntryOption 2 5 keywords Set.empty
+        optionWith keywords = EntryOption.MkEntryOption 2 5 keywords Set.empty Set.empty
     -- Ordered FIRST, and CR 115.10a's half of the claim: the atom whose offence
     -- is the mirror of the others' is rejected at all three sites a keyword's
     -- Filter is reached from. A site that lost the tag reddens under its own
