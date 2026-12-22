@@ -126,7 +126,7 @@ recurring =
       blocking role = TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role Filter.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing)
       deals kind recipients = TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self kind (Set.fromList (fmap (DamageRecipient.Player . PlayerRef.Relative) recipients)) 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
       combat = Just DamageKind.Combat
-      life direction = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing)
+      life direction = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing Nothing)
       permanent slot verb make match = Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c)}) . about [slot] $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included, whole]) (" " <> verb))
       another = Noun.filtered (Grammar.before (Reference.self <> " or another ") (Noun.phrase Noun.Permanent Oracle.Filter.Singular))
       -- "~ or another Ally you control", said of an Ally, is any of them.

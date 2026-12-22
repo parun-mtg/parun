@@ -1832,7 +1832,7 @@ triggerConditionChildren c condition = case condition of
               DiscardSubject.Discarder acts -> fmap DiscardSubject.Discarder (playerActsOnChildren c acts)
           )
       <*> triggerFrequency c HistoryRead.Discards frequency
-  TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth within exceptTurnBased) -> fmap (\step -> TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth step exceptTurnBased)) (traverse (stepBeginsChildren c) within)
+  TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth within exceptTurnBased playerWho) -> (\step who -> TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth step exceptTurnBased who)) <$> traverse (stepBeginsChildren c) within <*> traverse (triggerState c) playerWho
   TriggerCondition.Attacks trigger -> fmap TriggerCondition.Attacks (attackTriggerChildren c trigger)
   TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature count frame batching while_) ->
     fmap
@@ -1888,7 +1888,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.DamageToPlayerPrevented _ -> pure condition
   TriggerCondition.SelfPreventsDamage filter_ -> fmap TriggerCondition.SelfPreventsDamage (triggerFilter c filter_)
   TriggerCondition.SelfRegenerates -> pure condition
-  TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction who turn batching frequency exactly whichCause) ->
+  TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction who turn batching frequency exactly whichCause playerWho) ->
     fmap
       TriggerCondition.LifeChanges
       ( LifeTrigger.MkLifeTrigger direction who
@@ -1903,6 +1903,7 @@ triggerConditionChildren c condition = case condition of
             frequency
           <*> pure exactly
           <*> pure whichCause
+          <*> traverse (triggerState c) playerWho
       )
   TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger kind motion holder threshold grouping frequency turn) ->
     fmap
