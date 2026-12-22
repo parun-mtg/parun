@@ -117,7 +117,7 @@ setInMotion named pid = do
   gs <- State.get
   Monad.unless (PlayerEffect.schemesCantBeSetInMotion gs) $ do
     outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.SetInMotion Nothing pid 1)
-    Monad.forM_ (outcome >>= Replacement.asPerformed PlayerInstruction.SetInMotion) $ \(setter, times) ->
+    Foldable.for_ (outcome >>= Replacement.asPerformed PlayerInstruction.SetInMotion) $ \(setter, times) ->
       if times == 1
         then State.gets (\g -> Foldable.asum [named, Maybe.listToMaybe (deckOf setter g)]) >>= Foldable.traverse_ (setOne setter)
         else Monad.replicateM_ (Natural.toIntSaturating times) (setInMotion Nothing setter)
@@ -175,14 +175,14 @@ toBottom oid gs = maybe gs (\obj -> Event.turnFaceDownToBottom SideDeck.Scheme (
 abandonedBySba :: GameState.GameState -> [ObjectId.ObjectId]
 abandonedBySba gs =
   let spent = filter (\oid -> not (Scheme.isOngoing oid gs)) (faceUp gs)
-      schemeOnStack = any fromScheme (Game.allStacks gs)
+      schemeOnStack = Foldable.any fromScheme (Game.allStacks gs)
       fromScheme stacked = case fmap Object.source (Game.lookupObject stacked gs) of
         -- Through last-known information: an abandoned scheme's id names no
         -- object (CR 400.9), and its ability may still be on the stack.
         Just (Source.OfTrigger triggered) -> maybe False Scheme.isSchemeFace (Game.faceOfWithLastKnown (TriggeredAbilitySource.source triggered) gs)
         _ -> False
-      waiting = any pendingFromScheme (Trigger.eventTriggers (Event.unscannedGrouped gs) gs)
+      waiting = Foldable.any pendingFromScheme (Trigger.eventTriggers (Event.unscannedGrouped gs) gs)
       pendingFromScheme pending = case PendingTrigger.source pending of
         TriggerSource.OfObject oid -> Scheme.isScheme oid gs
         TriggerSource.Sourceless -> False
-   in if null spent || schemeOnStack || waiting then [] else spent
+   in if Foldable.null spent || schemeOnStack || waiting then [] else spent

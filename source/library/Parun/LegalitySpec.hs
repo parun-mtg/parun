@@ -8,6 +8,7 @@ module Parun.LegalitySpec where
 
 import qualified Control.Monad.IO.Class as MonadIO
 import qualified Data.ByteString as ByteString
+import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -180,12 +181,12 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
 
   Spec.it s "shippedFormats lists every format file by name, in order" $ do
     named <- Legality.shippedFormats dataRoot
-    Spec.assertEqWith s "constructed and limited among them, sorted" (all (\x -> elem x named) [Text.pack "constructed", Text.pack "limited"], named == List.sort named) (True, True)
+    Spec.assertEqWith s "constructed and limited among them, sorted" (Foldable.all (\x -> Foldable.elem x named) [Text.pack "constructed", Text.pack "limited"], named == List.sort named) (True, True)
 
   Spec.it s "CR 100.2a / 100.2b: builtFormats lists the shipped formats but the drafted ones, in order" $ do
     named <- Legality.builtFormats dataRoot
     shipped <- Legality.shippedFormats dataRoot
-    Spec.assertEqWith s "the formats" named (filter (\x -> notElem x [Text.pack "commanderdraft", Text.pack "limited"]) shipped)
+    Spec.assertEqWith s "the formats" named (filter (\x -> Foldable.notElem x [Text.pack "commanderdraft", Text.pack "limited"]) shipped)
 
   Spec.it s "CR 100.2a / 903.5a: minimumFor gives each format's minimum and whether a commander counts toward it, and nothing for no format" $ do
     sizes <- traverse (Legality.minimumFor dataRoot . Text.pack) ["constructed", "commander", "nonsense"]
@@ -270,7 +271,7 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
     let sheets = List.take 10 committed
         main = [("Proficient Pyrodancer", 4), ("Mountain", 56 :: Natural.Natural)]
         firstName = foldMap StickerSheet.name (List.take 1 sheets)
-    Spec.assertEqWith s "ten sheets are committed" (length sheets) 10
+    Spec.assertEqWith s "ten sheets are committed" (Foldable.length sheets) 10
     none <- withSheets s registry RuleFamily.Constructed main []
     Spec.assertEqWith s "none, played without stickers" none []
     two <- withSheets s registry RuleFamily.Constructed main (take 2 sheets)
@@ -744,7 +745,7 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
 
   Spec.it s "a pasted deck list naming a card the pool lacks is refused, naming it" $ do
     problems <- Command.check dataRoot reference (Text.pack "59 Forest\n1 No Such Card\n")
-    Spec.assertBool s (any (Text.isInfixOf (Text.pack "No Such Card")) problems) (show problems)
+    Spec.assertBool s (Foldable.any (Text.isInfixOf (Text.pack "No Such Card")) problems) (show problems)
 
   Spec.it s "a pasted deck list's every misspelt name is refused, unlabelled, offering the nearest name" $ do
     problems <- Command.check dataRoot reference (Text.pack "20 Forest\n4 Llanowar Elvs\n4 Grizzly Bears\n4 giant grwth\n")
@@ -770,4 +771,4 @@ yorionList format = Text.pack (foldMap (\name -> "Format: " <> name <> "\n") for
 started :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> Maybe Text.Text -> [FilePath] -> IO (Either [Text.Text] (Maybe Format.Format))
 started dataRoot reference settings asked paths = do
   lists <- traverse (Command.load reference) paths
-  either (pure . Left) (Command.settle dataRoot settings asked . zip paths) (sequence lists)
+  either (pure . Left) (Command.settle dataRoot settings asked . zip paths) (sequenceA lists)

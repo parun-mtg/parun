@@ -6,6 +6,7 @@ module Parun.Oracle.Trigger where
 
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
@@ -127,7 +128,7 @@ event context creature kinds c =
         article : rest | creature, article /= "another" -> [one, self <> " or another " <> unwords rest]
         -- The same for a source that is not a creature but is of the kind named
         -- (Serum Tank's "this artifact or another artifact").
-        article : kind : rest | article /= "another", elem kind kinds -> [one, self <> " or another " <> unwords (kind : rest)]
+        article : kind : rest | article /= "another", Foldable.elem kind kinds -> [one, self <> " or another " <> unwords (kind : rest)]
         _ -> [one]
    in case c of
         -- One description of the creature for both: "blocks or becomes blocked by
@@ -143,16 +144,16 @@ event context creature kinds c =
           [later {opening = Text.pack ("When you planeswalk to " <> self <> " and at ") <> rest, named = True}]
         TriggerCondition.AnyOf cs@(_ : _ : _) -> do
           parts <- traverse (selfEvent context creature) cs
-          let openings = if all ((== ["When"]) . fst3) parts then ["When"] else recurring
+          let openings = if Foldable.all ((== ["When"]) . fst3) parts then ["When"] else recurring
               -- Free for a one-shot event before a recurring one: "When this
               -- creature enters and whenever it attacks while saddled" (Autarch
               -- Mammoth).
               split = case parts of
                 [(["When"], first, _), (later, second, _)]
                   | later /= ["When"] ->
-                      [MkEvent (Text.pack ("When " <> self <> " " <> first <> " and whenever it " <> second)) True (slotted (concatMap thd3 parts)) (concatMap ownership cs)]
+                      [MkEvent (Text.pack ("When " <> self <> " " <> first <> " and whenever it " <> second)) True (slotted (Foldable.concatMap thd3 parts)) (Foldable.concatMap ownership cs)]
                 _ -> []
-          itself openings (Prose.listing "or" (fmap (Text.pack . snd3) parts)) (concatMap thd3 parts) (concatMap ownership cs) <> split
+          itself openings (Prose.listing "or" (fmap (Text.pack . snd3) parts)) (Foldable.concatMap thd3 parts) (Foldable.concatMap ownership cs) <> split
         _ | own@(_ : _) <- selfEvent context creature c -> do
           (openings, happens, slots) <- own
           itself openings (Text.pack happens) slots (ownership c)
@@ -189,7 +190,7 @@ event context creature kinds c =
         -- the battlefield" (Long Feng, Grand Secretariat).
         TriggerCondition.Leaves t@(LeavesTrigger.MkLeavesTrigger (LeavingPermanent.Matching f@(Filter.Type.And (Filter.Type.Or gs : common))) _ _ _ _ _)
           | t == LeavesTrigger.dies (LeavingPermanent.Matching f),
-            any (\g -> case g of Filter.Type.And (_ : _ : _) -> True; _ -> False) gs -> do
+            Foldable.any (\g -> case g of Filter.Type.And (_ : _ : _) -> True; _ -> False) gs -> do
               ones <- traverse (\g -> fmap fst (described context (Filter.Type.And (g : common)))) gs
               [other ("Whenever " <> List.intercalate " or " ones <> " is put into a graveyard from the battlefield") [(becameSlot, "it"), (departedPermanent, "it")]]
         TriggerCondition.Leaves t@(LeavesTrigger.MkLeavesTrigger (LeavingPermanent.Matching f) _ _ _ _ _) | t == LeavesTrigger.dies (LeavingPermanent.Matching f) -> do
@@ -199,7 +200,7 @@ event context creature kinds c =
           -- Way) for the source's exclusion.
           let exceptSource = do
                 rest <- Maybe.maybeToList (List.stripPrefix "another " one)
-                Monad.guard (elem (Filter.Type.Not Filter.Type.IsSource) (topConjuncts f))
+                Monad.guard (Foldable.elem (Filter.Type.Not Filter.Type.IsSource) (topConjuncts f))
                 pure (Text.unpack (Prose.article (Text.pack rest)) <> " " <> rest <> " other than ~")
           subject <- also =<< one : exceptSource
           -- CR 700.4: only a creature "dies"; a kind naming another card type and not
@@ -242,7 +243,7 @@ event context creature kinds c =
         -- "a source you control other than this artifact" (Talon of Pain).
         TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And fs)) Nothing recipients 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
           | [DamageRecipient.Player relation] <- Set.toList recipients,
-            elem (Filter.Type.Not Filter.Type.IsSource) fs -> do
+            Foldable.elem (Filter.Type.Not Filter.Type.IsSource) fs -> do
               p <- Filter.phrase (Filter.Type.And (filter (/= Filter.Type.Not Filter.Type.IsSource) fs)) (Target.keyword context)
               one <- Filter.describe Filter.Singular (Filter.MkNoun (Text.pack "source") (Just (Text.pack "sources"))) p
               (whom, player') <- player relation
@@ -306,8 +307,8 @@ event context creature kinds c =
           p <- case rest of
             [Filter.Type.Or gs] -> do
               ps <- traverse (\g -> Filter.phrase g (Target.keyword context)) gs
-              let described' q = not (null (Filter.adjectives q) && null (Filter.qualifiers q))
-              if not (any (null . Filter.nouns) ps) && any described' ps then Filter.disjunction Filter.Plain (fmap (\y -> Filter.merge y spell) ps) else fmap (\y -> Filter.merge y spell) (Filter.phrase (Filter.Type.Or gs) (Target.keyword context))
+              let described' q = not (Foldable.null (Filter.adjectives q) && Foldable.null (Filter.qualifiers q))
+              if not (Foldable.any (Foldable.null . Filter.nouns) ps) && Foldable.any described' ps then Filter.disjunction Filter.Plain (fmap (\y -> Filter.merge y spell) ps) else fmap (\y -> Filter.merge y spell) (Filter.phrase (Filter.Type.Or gs) (Target.keyword context))
             _ -> fmap (\y -> Filter.merge y spell) (Filter.phrase (Filter.Type.And rest) (Target.keyword context))
           plain <- Filter.describe Filter.Singular Target.permanent p
           -- Free for a disjunction of colours: "a spell that's white, blue, black,
@@ -316,7 +317,7 @@ event context creature kinds c =
                 Filter.Type.HasColor _ -> True
                 _ -> False
               thats = case rest of
-                [Filter.Type.Or gs] | all coloured gs -> do
+                [Filter.Type.Or gs] | Foldable.all coloured gs -> do
                   Just adjectives <- [Text.stripSuffix (Text.pack " spell") plain]
                   pure (Text.pack "spell that's " <> adjectives)
                 _ -> []
@@ -372,8 +373,8 @@ noncreature f =
         Filter.Type.HasSubtype _ -> True
         Filter.Type.Or _ -> True
         _ -> False
-      anyPermanent = null types && not (any isSubtypeFilter (topConjuncts f))
-   in (not (null types) && notElem CardType.Creature types) || anyPermanent
+      anyPermanent = Foldable.null types && not (Foldable.any isSubtypeFilter (topConjuncts f))
+   in (not (Foldable.null types) && Foldable.notElem CardType.Creature types) || anyPermanent
 
 -- | A filter's conjuncts: an @And@'s members, or the filter itself.
 topConjuncts :: Filter.Type.Filter keyword -> [Filter.Type.Filter keyword]
@@ -624,7 +625,7 @@ spent c =
       ofColor k color = Condition.Compares (Compares.MkCompares (Quantity.ManaSpent (ManaSpent.OfType (ManaType.Colored color) CostPortion.TotalCost)) Comparison.AtLeast (Quantity.Literal k))
    in case c of
         Condition.Compares (Compares.MkCompares (Quantity.ManaSpent (ManaSpent.OfType t CostPortion.TotalCost)) Comparison.AtLeast (Quantity.Literal k))
-          | elem k [1, 2] -> [Text.replicate (Integer.toIntSaturating k) (Cost.braced (Cost.manaType t)) <> castIt]
+          | Foldable.elem k [1, 2] -> [Text.replicate (Integer.toIntSaturating k) (Cost.braced (Cost.manaType t)) <> castIt]
         Condition.Any cs@(Condition.Compares (Compares.MkCompares _ _ (Quantity.Literal k)) : _)
           | k > 1,
             List.sort cs == List.sort (fmap (ofColor k) [minBound .. maxBound]) ->
@@ -739,7 +740,7 @@ openingWord opens =
 effectWord :: Text.Text -> [Text.Text]
 effectWord effect =
   (Monad.guard (Text.isInfixOf (Text.pack "the number of permanent cards in your graveyard") effect) *> [Text.pack "Fathomless descent \8212 "])
-    <> (Monad.guard (any (\x -> Text.isInfixOf x effect) [Text.pack "creature card in your graveyard", Text.pack "creature cards in your graveyard"]) *> [Text.pack "Undergrowth \8212 "])
+    <> (Monad.guard (Foldable.any (\x -> Text.isInfixOf x effect) [Text.pack "creature card in your graveyard", Text.pack "creature cards in your graveyard"]) *> [Text.pack "Undergrowth \8212 "])
     -- Free for imprint (CR 207.2c): printed (Spellbinder), over a card exiled from your hand.
     <> (Monad.guard (Text.isPrefixOf (Text.pack "You may exile ") effect && Text.isSuffixOf (Text.pack " card from your hand.") effect) *> [Text.pack "Imprint \8212 "])
 
@@ -748,7 +749,7 @@ effectWord effect =
 aboutSource :: Condition.Condition -> Bool
 aboutSource c = case c of
   Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _)
-    | Scope.InZone (InZone.MkInZone Zone.Battlefield _) <- Count.scope n -> elem Filter.Type.IsSource (case Count.filter n of Filter.Type.And fs -> fs; f -> [f])
+    | Scope.InZone (InZone.MkInZone Zone.Battlefield _) <- Count.scope n -> Foldable.elem Filter.Type.IsSource (case Count.filter n of Filter.Type.And fs -> fs; f -> [f])
   _ -> False
 
 -- | A player as the subject of a condition, with the verb "have" agreeing:
@@ -765,7 +766,7 @@ holder context who = case who of
 -- cards.
 quantifier :: Comparison.Comparison -> Integer -> [(Text.Text -> Text.Text, Filter.Number)]
 quantifier comparison k = case comparison of
-  _ | k == 0, elem comparison [Comparison.Exactly, Comparison.AtMost] -> [(const (Text.pack "no"), Filter.Plural)]
+  _ | k == 0, Foldable.elem comparison [Comparison.Exactly, Comparison.AtMost] -> [(const (Text.pack "no"), Filter.Plural)]
   Comparison.AtLeast
     | k == 1 -> [(Prose.article, Filter.Singular)]
     | k > 1 -> [(const (Prose.cardinal k <> Text.pack " or more"), Filter.Plural)]
@@ -807,7 +808,7 @@ counted context n comparison k = case Count.scope n of
         | comparison == Comparison.AtLeast,
           k == 1 -> do
             p <- Filter.phrase (Filter.Type.And rest) (Target.keyword context)
-            Monad.guard (null (Filter.nouns p) && null (Filter.qualifiers p) && not (null (Filter.adjectives p)))
+            Monad.guard (Foldable.null (Filter.nouns p) && Foldable.null (Filter.qualifiers p) && not (Foldable.null (Filter.adjectives p)))
             status <- Filter.describe Filter.Singular (Filter.MkNoun Text.empty Nothing) p
             [Target.self context <> Text.pack " is " <> status]
       ([], _) -> do
@@ -832,7 +833,7 @@ counted context n comparison k = case Count.scope n of
           Nothing ->
             let parts = Text.Extra.splitOn (' ' :| "or ") noun
              in [before noun <> Text.pack " " <> noun]
-                  <> (Monad.guard ((number == Filter.Singular) && (comparison == Comparison.AtLeast) && (k == 1) && (length parts > 1)) *> [Text.intercalate (Text.pack " or ") (fmap (\part -> Prose.article part <> Text.pack " " <> part) parts)])
+                  <> (Monad.guard ((number == Filter.Singular) && (comparison == Comparison.AtLeast) && (k == 1) && (Foldable.length parts > 1)) *> [Text.intercalate (Text.pack " or ") (fmap (\part -> Prose.article part <> Text.pack " " <> part) parts)])
                   -- Free: "other" may close the count instead, "no Thopters other
                   -- than this creature" (Thopter Assembly).
                   <> do
@@ -840,7 +841,7 @@ counted context n comparison k = case Count.scope n of
                     others <- Maybe.maybeToList (Text.stripPrefix (Text.pack "other ") noun)
                     [before others <> Text.pack " " <> others <> Text.pack " other than " <> Target.self context]
         let denied = do
-              Monad.guard (k == 0 && elem comparison [Comparison.Exactly, Comparison.AtMost])
+              Monad.guard (k == 0 && Foldable.elem comparison [Comparison.Exactly, Comparison.AtMost])
               one <- Filter.describe Filter.Singular Target.permanent p
               [Text.pack "you don't control " <> Prose.article one <> Text.pack " " <> one]
         case controllers of
@@ -869,7 +870,7 @@ counted context n comparison k = case Count.scope n of
               -- Free for none: "no opponent controls a white or blue creature"
               -- (Kavu Runner).
               <> ( do
-                     Monad.guard (k == 0 && elem comparison [Comparison.Exactly, Comparison.AtMost])
+                     Monad.guard (k == 0 && Foldable.elem comparison [Comparison.Exactly, Comparison.AtMost])
                      one <- Filter.describe Filter.Singular Target.permanent p
                      [Text.pack "no opponent controls " <> Prose.article one <> Text.pack " " <> one]
                  )
@@ -885,7 +886,7 @@ counted context n comparison k = case Count.scope n of
                 attacking = do
                   Monad.guard (comparison == Comparison.AtLeast && k == 1)
                   others <- [filter (/= Filter.Type.IsAttacking Nothing) rest]
-                  Monad.guard (length others < length rest && not (null others))
+                  Monad.guard (Foldable.length others < Foldable.length rest && not (Foldable.null others))
                   q <- Filter.phrase (Filter.Type.And others) (Target.keyword context)
                   one <- Filter.describe Filter.Singular Target.permanent q
                   [Prose.article one <> Text.pack " " <> one <> Text.pack " is attacking"]

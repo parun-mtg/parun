@@ -156,7 +156,7 @@ gameSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.
 gameSpec s registry = Spec.describe s "Game" $ do
   Spec.it s "CR 514.1 a short or doubled discard answer still discards down to the maximum hand size" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
-    let gs0 = List.foldl' (\g _ -> snd (S.addHandCard bears S.alice g)) (Setup.emptyGame S.bothPlayers) [1 .. 9 :: Int]
+    let gs0 = Foldable.foldl' (\g _ -> snd (S.addHandCard bears S.alice g)) (Setup.emptyGame S.bothPlayers) [1 .. 9 :: Int]
         held = Game.zoneMembers Zone.Hand S.alice gs0
         after chosen = S.handSize S.alice (snd (Engine.runGamePure (discarding chosen) gs0 (Engine.discardToHandSize S.alice)))
     Spec.assertEqWith s "none named" (after []) 7
@@ -228,11 +228,11 @@ actionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registr
 actionSpec s registry = Spec.describe s "Action" $ do
   Spec.it s "a land in hand is playable in a main phase" $ do
     mountain <- S.printingOf s registry "Mountain"
-    Spec.assertBool s (elem (A.Play (ObjectId.MkObjectId 0) Nothing) (Action.legalActions S.alice (S.oneMountainState mountain Phase.PrecombatMain))) "play"
+    Spec.assertBool s (Foldable.elem (A.Play (ObjectId.MkObjectId 0) Nothing) (Action.legalActions S.alice (S.oneMountainState mountain Phase.PrecombatMain))) "play"
 
   Spec.it s "passing is always legal" $ do
     mountain <- S.printingOf s registry "Mountain"
-    Spec.assertBool s (elem A.Pass (Action.legalActions S.alice (S.oneMountainState mountain Phase.PrecombatMain))) "pass"
+    Spec.assertBool s (Foldable.elem A.Pass (Action.legalActions S.alice (S.oneMountainState mountain Phase.PrecombatMain))) "pass"
 
   -- The DEFAULT window, which CR 702.8a lifts for the card the keyword is on and
   -- for no other -- a Mountain prints no flash, so this is the case the flash
@@ -251,7 +251,7 @@ actionSpec s registry = Spec.describe s "Action" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let base = S.oneMountainState mountain Phase.PrecombatMain
         (_, withSpell) = S.spellOnStack piker S.alice base
-    Spec.assertBool s (elem (A.Play (ObjectId.MkObjectId 0) Nothing) (Action.legalActions S.alice base)) "playable while the stack is empty"
+    Spec.assertBool s (Foldable.elem (A.Play (ObjectId.MkObjectId 0) Nothing) (Action.legalActions S.alice base)) "playable while the stack is empty"
     Spec.assertEqWith s "only pass while a spell is on it" (Action.legalActions S.alice withSpell) [A.Pass]
 
   -- CR 305.2b: with the normal allowance of one already spent, no further play
@@ -283,7 +283,7 @@ engineSpec s registry = Spec.describe s "Engine" $ do
 
   Spec.it s "playing lands fills the battlefield, conserving cards, at most one land per turn (CR 305.2)" $ do
     gs <- landState s registry
-    Spec.assertBool s (not (null (Game.zoneMembers Zone.Battlefield S.alice gs))) "non-empty"
+    Spec.assertBool s (not (Foldable.null (Game.zoneMembers Zone.Battlefield S.alice gs))) "non-empty"
     Spec.assertEqWith s "objects" (Game.objectCount gs) 60
     -- With CR 305.2's normal one land play per turn a player can never have
     -- more lands out than turns begun (Turn.turnsBegun). NORMAL is load-bearing
@@ -363,7 +363,7 @@ deckedOut s registry = scenario s registry $ do
   Engine.settleForPriority
 
 librarySize :: PlayerId.PlayerId -> GameState.GameState -> Int
-librarySize pid gs = length (Game.zoneMembers Zone.Library pid gs)
+librarySize pid gs = Foldable.length (Game.zoneMembers Zone.Library pid gs)
 
 ruleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ruleSpec s registry = Spec.describe s "Rules" $ do
@@ -482,7 +482,7 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
         -- alice: 8 library cards; bob: 3 (fewer than seven -> loses, CR 730.3)
         g1 = poolToLibraryG S.bob (poolToLibraryG S.alice (addManyG mountain 3 S.bob (addManyG mountain 8 S.alice g0)))
         (result, after) = Engine.runGamePure S.identityAnswer g1 Engine.playSubgame
-        libCount pid = length (Game.zoneMembers Zone.Library pid after)
+        libCount pid = Foldable.length (Game.zoneMembers Zone.Library pid after)
     Spec.assertEqWith s "CR 730.3: bob has fewer than 7 cards, so alice wins the subgame" result (Result.Won S.alice)
     Spec.assertEqWith s "CR 730.5: alice's cards funnel back into her main-game library" (libCount S.alice) 8
     Spec.assertEqWith s "CR 730.5: bob's cards funnel back into his main-game library" (libCount S.bob) 3
@@ -516,7 +516,7 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
         isRoll r = case r of
           Response.DeterminedFirstPlayer _ -> True
           _ -> False
-    Spec.assertEqWith s "no first-player roll was recorded" (length (filter isRoll log_)) 0
+    Spec.assertEqWith s "no first-player roll was recorded" (Foldable.length (filter isRoll log_)) 0
 
   Spec.it s "CR 103.1/730.2: the subgame's turn order is rotated to begin with the starting player" $ do
     -- Not just activePlayer: Engine.skipsDraw (CR 103.8a) reads the HEAD of
@@ -533,7 +533,7 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
         (pikerId, g1) = S.addPermanent piker S.alice g0
         sub = Setup.subgameStateFrom S.alice g1
     Spec.assertEqWith s "the battlefield card is outside the subgame" (Map.member pikerId (GameState.outsideObjects sub)) True
-    Spec.assertEqWith s "CR 730.2: the library cards moved INTO the subgame, so they are not outside it" (length (GameState.outsideObjects sub)) 1
+    Spec.assertEqWith s "CR 730.2: the library cards moved INTO the subgame, so they are not outside it" (Foldable.length (GameState.outsideObjects sub)) 1
     Spec.assertEqWith s "and it is hers" (fmap OutsideObject.owner (Map.lookup pikerId (GameState.outsideObjects sub))) (Just S.alice)
 
   Spec.it s "CR 730.2/730.4 #147: a departed player is not offered as the subgame's first player, and has no library for the subgame to churn" $ do
@@ -551,8 +551,8 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     Spec.assertEqWith s "the roll offers only the players still in the game" rolls [[S.alice, S.carol]]
     Spec.assertEqWith s "CR 800.4a: bob's cards left the game with him" (Game.zoneMembers Zone.Library S.bob parent) []
     Spec.assertEqWith s "and the subgame round trip does not give them back" (Game.zoneMembers Zone.Library S.bob after) []
-    Spec.assertEqWith s "alice's library came back whole" (length (Game.zoneMembers Zone.Library S.alice after)) 7
-    Spec.assertEqWith s "and carol's" (length (Game.zoneMembers Zone.Library S.carol after)) 7
+    Spec.assertEqWith s "alice's library came back whole" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 7
+    Spec.assertEqWith s "and carol's" (Foldable.length (Game.zoneMembers Zone.Library S.carol after)) 7
     Spec.assertEqWith s "the main game is not decided by the subgame" (GameState.result after) Nothing
 
   -- CR 407.3 / 800.4a / 730.5: a Shahrazad subgame played for ante, in which
@@ -567,8 +567,8 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     shahrazad <- S.printingOf s registry "Shahrazad"
     darkpact <- S.printingOf s registry "Darkpact"
     let after = castDarkpactInShahrazad mountain swamp plains shahrazad darkpact
-        libraryOf pid = length (Game.zoneMembers Zone.Library pid after)
-    Spec.assertEqWith s "CR 730.5 alice's main-game library holds one card bob began the game with" (length (filter (\oid -> fmap CardIdentity.startingOwner (Game.lookupObject oid after >>= Object.identity) == Just S.bob) (Game.zoneMembers Zone.Library S.alice after))) 1
+        libraryOf pid = Foldable.length (Game.zoneMembers Zone.Library pid after)
+    Spec.assertEqWith s "CR 730.5 alice's main-game library holds one card bob began the game with" (Foldable.length (filter (\oid -> fmap CardIdentity.startingOwner (Game.lookupObject oid after >>= Object.identity) == Just S.bob) (Game.zoneMembers Zone.Library S.alice after))) 1
     Spec.assertEqWith s "CR 407.2 / 730.5 the libraries: alice's ten and bob's card, bob's eleven and the three ante cards he won, carol's nine" (fmap libraryOf [S.alice, S.bob, S.carol]) [11, 14, 9]
     Spec.assertEqWith s "CR 108.3 the report lists it, from bob to alice, beside the ante bob won" (List.sort (changesOf after)) [(S.alice, S.bob), (S.alice, S.bob), (S.bob, S.alice), (S.carol, S.bob)]
   -- CR 614.1c with CR 730.1a: a subgame started by an as-enters effect, which
@@ -584,7 +584,7 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     Spec.assertEqWith s "CR 730.1b: bob won the subgame and drew a card in the main game" (S.handSize S.bob after) 1
     Spec.assertEqWith s "alice, who cast it but lost, drew nothing" (S.handSize S.alice after) 0
     Spec.assertEqWith s "nor did carol" (S.handSize S.carol after) 0
-    Spec.assertEqWith s "CR 730.5: bob's draw came from his funnelled-back library" (length (Game.zoneMembers Zone.Library S.bob after)) 7
+    Spec.assertEqWith s "CR 730.5: bob's draw came from his funnelled-back library" (Foldable.length (Game.zoneMembers Zone.Library S.bob after)) 7
     Spec.assertEqWith s "the main game did not end" (GameState.result after) Nothing
 
   Spec.it s "CR 614.1c / 730.1b gameplay: a drawn as-enters subgame has no winner to draw" $ do
@@ -593,13 +593,13 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     threshold <- S.printingOf s registry "Synthetic Threshold of Legends"
     let after = castThreshold island mountain threshold 3
     Spec.assertEqWith s "bob's 3 cards cannot fill an opening hand either, so nobody won and he drew nothing" (S.handSize S.bob after) 0
-    Spec.assertEqWith s "and his library is whole" (length (Game.zoneMembers Zone.Library S.bob after)) 3
+    Spec.assertEqWith s "and his library is whole" (Foldable.length (Game.zoneMembers Zone.Library S.bob after)) 3
     Spec.assertEqWith s "the drawn subgame did not decide the main game (CR 730.1a)" (GameState.result after) Nothing
 
   Spec.it s "CR 605.4a / 730.1b gameplay: a drawn mana-ability subgame has no winner to draw" $ do
     after <- castThroughWellspring s registry 3
     Spec.assertEqWith s "bob's 3 cards cannot fill an opening hand either, so nobody won and he drew nothing" (S.handSize S.bob after) 0
-    Spec.assertEqWith s "and his library is whole" (length (Game.zoneMembers Zone.Library S.bob after)) 3
+    Spec.assertEqWith s "and his library is whole" (Foldable.length (Game.zoneMembers Zone.Library S.bob after)) 3
     Spec.assertEqWith s "the drawn subgame did not decide the main game (CR 730.1a)" (GameState.result after) Nothing
 
   -- CR 730.1a #137: "the spell or ability that created the subgame" -- the rule
@@ -658,7 +658,7 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
         isRoll r = case r of
           Response.DeterminedFirstPlayer _ -> True
           _ -> False
-        rolls = length (filter isRoll (snd (Replay.record sindbadAnswer placed Engine.priorityLoop)))
+        rolls = Foldable.length (filter isRoll (snd (Replay.record sindbadAnswer placed Engine.priorityLoop)))
     Spec.assertEqWith s "the fixture's own tally: one subgame already played this match" (MatchScope.subgamesThisMatch (GameState.match before)) 1
     -- THE proving assertion, at gameplay level: nobody paid the CR 730.1b half,
     -- because no subgame was played. bob is on 10, the combat damage alone.
@@ -691,8 +691,8 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
             }
         tags = reverse (State.execState (Engine.runGameAsked (recordAskedGame survivorId) gStart Engine.priorityLoop) [])
         (mainAsks, subAsks) = List.partition (\tag -> askDepth tag == 0) tags
-    Spec.assertBool s (not (null mainAsks)) "the main game asked something"
-    Spec.assertBool s (not (null subAsks)) "and so did the subgame -- otherwise the split below is vacuous"
+    Spec.assertBool s (not (Foldable.null mainAsks)) "the main game asked something"
+    Spec.assertBool s (not (Foldable.null subAsks)) "and so did the subgame -- otherwise the split below is vacuous"
     Spec.assertEqWith s "no question came from deeper than one subgame" (filter (\tag -> askDepth tag > 1) tags) []
     Spec.assertEqWith
       s
@@ -757,7 +757,7 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
         isShuffled r = case r of
           Response.Shuffled _ -> True
           _ -> False
-        shuffles = length (filter isShuffled log_)
+        shuffles = Foldable.length (filter isShuffled log_)
     -- If nesting had not terminated, runGamePure/Replay.record would not return.
     Spec.assertEqWith s "CR 730.6: the top-level main game resumed with no result" (GameState.result after) Nothing
     Spec.assertEqWith s "CR 730.1b: bob lost 3 to the level-1 subgame's follow-on" (S.lifeOf S.bob after) (Just 17)
@@ -1064,7 +1064,7 @@ turnOrderSpec s registry = Spec.describe s "TurnOrder (CR 800.4)" $ do
         -- has been, at the next priority decision's questions.
         answer :: Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
         answer p = case p of
-          Prompt.Concede asked -> State.gets (\acted -> if asked == S.carol && length acted == 1 then Concession.Concedes else Concession.Continues)
+          Prompt.Concede asked -> State.gets (\acted -> if asked == S.carol && Foldable.length acted == 1 then Concession.Concedes else Concession.Continues)
           Prompt.ChooseAction _ pid _ -> State.modify' (<> [pid]) >> pure (S.identityAnswer p)
           _ -> pure (S.identityAnswer p)
         ((_, after), asks) = State.runState (Engine.runGame answer gs Engine.priorityLoop) []
@@ -1089,7 +1089,7 @@ turnOrderSpec s registry = Spec.describe s "TurnOrder (CR 800.4)" $ do
         ((_, after), (asks, _)) = State.runState (Engine.runGame (concedeOrderAnswer S.carol) gone Engine.priorityLoop) ([], False)
     Spec.assertEqWith s "priorityHolder skips the departed active player" (Engine.priorityHolder gone) S.bob
     Spec.assertEqWith s "bob is asked first, alice never" (take 2 asks) [S.bob, S.carol]
-    Spec.assertBool s (notElem S.alice asks) "alice was never asked"
+    Spec.assertBool s (Foldable.notElem S.alice asks) "alice was never asked"
     Spec.assertEqWith s "the turn still belongs to alice's seat" (TurnRegisters.activePlayer (GameState.turn after)) S.alice
 
   Spec.it s "CR 800.4j after a resolution, priority returns to the next seat, not the departed active player" $ do
@@ -1112,7 +1112,7 @@ turnOrderSpec s registry = Spec.describe s "TurnOrder (CR 800.4)" $ do
             )
         ((_, after), (asks, _)) = State.runState (Engine.runGame (concedeOrderAnswer S.alice) gone Engine.priorityLoop) ([], False)
     Spec.assertEqWith s "bob, carol, then bob AGAIN -- never alice" asks [S.bob, S.carol, S.bob, S.carol]
-    Spec.assertEqWith s "the spell resolved" (length (TurnRegisters.stack (GameState.turn after))) 0
+    Spec.assertEqWith s "the spell resolved" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
     Spec.assertEqWith s "carol's Piker is on the battlefield" (S.creaturesInPlay S.carol after) 1
 
   Spec.it s "CR 800.4j/703.4d a departed active player does not draw" $ do
@@ -1208,7 +1208,7 @@ trustedActionSpec s registry = Spec.describe s "TrustedActions" $ do
         ability = theAbility prodigalSorcerer
         offered = Action.legalActions S.alice sick
         after = snd (State.evalState (Engine.runGame (illegalActivationAnswer srcId ability) sick Engine.priorityLoop) False)
-    Spec.assertBool s (notElem (A.Activate srcId ability) offered) "the engine really does not offer it"
+    Spec.assertBool s (Foldable.notElem (A.Activate srcId ability) offered) "the engine really does not offer it"
     Spec.assertEqWith s "and naming it puts nothing on the stack" (TurnRegisters.stack (GameState.turn after)) []
     Spec.assertEqWith s "the Sorcerer is not tapped" (fmap Object.tapped (Game.lookupObject srcId after)) (Just TapState.Untapped)
 
@@ -1228,7 +1228,7 @@ trustedActionSpec s registry = Spec.describe s "TrustedActions" $ do
             }
         ability = theAbility prodigalSorcerer
         after = snd (State.evalState (Engine.runGame (illegalActivationAnswer srcId ability) ready Engine.priorityLoop) False)
-    Spec.assertBool s (elem (A.Activate srcId ability) (Action.legalActions S.alice ready)) "it is offered now"
+    Spec.assertBool s (Foldable.elem (A.Activate srcId ability) (Action.legalActions S.alice ready)) "it is offered now"
     Spec.assertEqWith s "so the Sorcerer taps" (fmap Object.tapped (Game.lookupObject srcId after)) (Just TapState.Tapped)
 
 -- The intern table: a printing goes in, an id names it, and an id nothing
@@ -1431,7 +1431,7 @@ lastChoiceSpec s registry = Spec.describe s "lastChoice (CR 104.4b)" $ do
     mountain <- S.printingOf s registry "Mountain"
     let board = choicelessBoard mountain False
         after = S.runPure S.identityAnswer board Engine.priorityLoop
-    Spec.assertEqWith s "the menu is Pass and the mana ability, nothing else" (length (Action.legalActions S.alice board)) 2
+    Spec.assertEqWith s "the menu is Pass and the mana ability, nothing else" (Foldable.length (Action.legalActions S.alice board)) 2
     Spec.assertBool s (Bookkeeping.lastChoice (GameState.bookkeeping after) > Timestamp.MkTimestamp 0) "alice was offered a choice"
 
 -- alice, active, in her precombat main phase with an empty stack, nothing
@@ -1501,7 +1501,7 @@ isRestartActivation a =
         Effect.RestartGame _ -> True
         _ -> False
    in case a of
-        A.Activate _ ability -> any isRestart (foldMap Mode.allEffects (Modal.modes (ActivatedAbility.modal ability)))
+        A.Activate _ ability -> Foldable.any isRestart (foldMap Mode.allEffects (Modal.modes (ActivatedAbility.modal ability)))
         _ -> False
 
 -- CR 728 gate strategy. Whoever has priority activates the restart -- Karn
@@ -1543,7 +1543,7 @@ subgameAnswer p = case p of
 sindbadAnswer :: Prompt.Prompt r -> r
 sindbadAnswer p = case p of
   Prompt.ChooseDefender {} -> S.bob
-  Prompt.ChooseAttackTarget _ _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (List.find (== AttackTarget.OfPlayer S.bob) (NonEmpty.toList options))
+  Prompt.ChooseAttackTarget _ _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== AttackTarget.OfPlayer S.bob) (NonEmpty.toList options))
   Prompt.DeclareBlockers {} -> Map.empty
   _ -> S.aggressiveAnswer p
 
@@ -1586,7 +1586,7 @@ recordAskedGame survivor asked = do
   let holds gs = Set.member survivor (GameState.battlefield gs)
   State.modify'
     ( MkAskTag
-        { askDepth = length (Asked.enclosing asked),
+        { askDepth = Foldable.length (Asked.enclosing asked),
           askedGameHasSurvivor = holds (Asked.game asked),
           mainGameHasSurvivor = holds (Asked.mainGame asked)
         }
@@ -1624,7 +1624,7 @@ subgameRosterAnswer p = case p of
 
 addManyG :: Printing.Printing -> Int -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 addManyG mountain n pid gs =
-  List.foldl' (\g _ -> snd (S.addPermanent mountain pid g)) gs (replicate n ())
+  Foldable.foldl' (\g _ -> snd (S.addPermanent mountain pid g)) gs (replicate n ())
 
 -- Put one printing into a player's library as a fresh object; return its id.
 -- Mirrors S.addHandCard, then relocates hand -> library.
@@ -1643,7 +1643,7 @@ libraryCard printing pid gs =
 -- Append n Mountains to a player's library.
 addToLibraryG :: Printing.Printing -> Int -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 addToLibraryG mountain n pid gs =
-  List.foldl' (\g _ -> snd (libraryCard mountain pid g)) gs (replicate n ())
+  Foldable.foldl' (\g _ -> snd (libraryCard mountain pid g)) gs (replicate n ())
 
 -- Move every object this player owns onto their library (mirror of
 -- SetupSpec.poolToLibrary, adapted to GameSpec's imports): used to craft a
@@ -1653,7 +1653,7 @@ poolToLibraryG pid gs =
   let mine = Map.keys (Map.filter (\o -> Object.owner o == pid) (GameState.objects gs))
       onLibrary o = o {Object.zone = Zone.Library}
    in gs
-        { GameState.objects = List.foldl' (flip (Map.adjust onLibrary)) (GameState.objects gs) mine,
+        { GameState.objects = Foldable.foldl' (flip (Map.adjust onLibrary)) (GameState.objects gs) mine,
           GameState.battlefield = Set.difference (GameState.battlefield gs) (Set.fromList mine),
           GameState.library = Map.insert pid (Seq.fromList mine) (GameState.library gs)
         }
@@ -1671,7 +1671,7 @@ poolToLibraryG pid gs =
 -- without tripping the CR 728.3 short-deck loss.
 ownedCards :: Printing.Printing -> Int -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 ownedCards mountain n pid gs =
-  List.foldl' (\g _ -> snd (S.addPermanent mountain pid g)) gs [1 .. n]
+  Foldable.foldl' (\g _ -> snd (S.addPermanent mountain pid g)) gs [1 .. n]
 
 -- alice is active in her precombat main phase (a step that grants priority) with
 -- bob's RestartGame ability already on the stack. Both players pass, the ability
@@ -1777,8 +1777,8 @@ restartReentrySpec s registry = Spec.describe s "restart re-entry (CR 728.4)" $ 
 -- event of the step is CR 514.1's discard.
 cleanupBoard :: Printing.Printing -> Int -> [Printing.Printing] -> GameState.GameState
 cleanupBoard filler n others =
-  let base = List.foldl' (\g p -> snd (S.addPermanent p S.bob g)) (Setup.emptyGame S.bothPlayers) others
-      full = List.foldl' (\g _ -> snd (S.addHandCard filler S.alice g)) base [1 .. n]
+  let base = Foldable.foldl' (\g p -> snd (S.addPermanent p S.bob g)) (Setup.emptyGame S.bothPlayers) others
+      full = Foldable.foldl' (\g _ -> snd (S.addHandCard filler S.alice g)) base [1 .. n]
    in full
         { GameState.turn =
             (GameState.turn full)
@@ -1865,12 +1865,12 @@ darkpactAnswer :: Asked.Asked GameState.GameState r -> r
 darkpactAnswer asked =
   let gs = Asked.game asked
       bobs recipient = maybe False (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just S.bob) (Recipient.objectOf recipient)
-      tookBobs = any (\c -> OwnershipChange.startingOwner c == S.bob && OwnershipChange.owner c == S.alice) (Ante.ownershipChanges gs)
+      tookBobs = Foldable.any (\c -> OwnershipChange.startingOwner c == S.bob && OwnershipChange.owner c == S.alice) (Ante.ownershipChanges gs)
    in case Asked.prompt asked of
         Prompt.RandomObject candidates -> NonEmpty.last candidates
         Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, recipients) -> Set.filter bobs recipients) sets
         Prompt.Concede pid
-          | pid == S.alice && not (null (Asked.enclosing asked)) && tookBobs -> Concession.Concedes
+          | pid == S.alice && not (Foldable.null (Asked.enclosing asked)) && tookBobs -> Concession.Concedes
         p -> S.castAnswer p
 
 -- The Synthetic Threshold of Legends board the two CR 614.1c cases share: alice

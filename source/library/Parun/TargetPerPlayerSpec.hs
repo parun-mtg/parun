@@ -13,6 +13,7 @@
 module Parun.TargetPerPlayerSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -55,7 +56,7 @@ spec s registry = Spec.describe s "Parun.Engine.Target" . Spec.describe s "PerPl
             (_, g2) = S.addPermanent forest S.bob g1
             (anthemId, g3) = S.addPermanent anthem S.carol g2
             (_, g4) = S.addPermanent ornithopter S.alice g3
-            stock pid g = List.foldl' (\g' p -> snd (S.addLibraryCard p pid g')) g seeded
+            stock pid g = Foldable.foldl' (\g' p -> snd (S.addLibraryCard p pid g')) g seeded
             (gs, cardId) = S.handOne card (stock S.carol (stock S.bob g4))
         pure (gs, cardId, pikerId, anthemId)
       -- The trigger's announcement, recorded: every AnnounceTargets offer as
@@ -107,8 +108,8 @@ spec s registry = Spec.describe s "Parun.Engine.Target" . Spec.describe s "PerPl
   Spec.it s "CR 601.2c Enigma Thief returns each opponent's chosen permanent to its owner's hand" $ do
     (gs, cardId, pikerId, anthemId) <- board "Enigma Thief"
     let after = resolve (fst (enter (Set.fromList [pikerId, anthemId]) cardId gs))
-    Spec.assertBool s (elem (named "Goblin Piker") (namesIn Zone.Hand S.bob after)) "the Piker is in bob's hand"
-    Spec.assertBool s (elem (named "Glorious Anthem") (namesIn Zone.Hand S.carol after)) "the Anthem is in carol's hand"
+    Spec.assertBool s (Foldable.elem (named "Goblin Piker") (namesIn Zone.Hand S.bob after)) "the Piker is in bob's hand"
+    Spec.assertBool s (Foldable.elem (named "Glorious Anthem") (namesIn Zone.Hand S.carol after)) "the Anthem is in carol's hand"
     Spec.assertEqWith s "alice's Ornithopter stayed" (onBattlefield "Ornithopter" S.alice after) 1
 
   -- "that player's graveyard": each copy's POOL is its own player's graveyard
@@ -130,7 +131,7 @@ spec s registry = Spec.describe s "Parun.Engine.Target" . Spec.describe s "PerPl
             (elvesId, g4) = S.addGraveyardCard elves S.carol g3
             (_, g5) = S.addGraveyardCard anthem S.carol g4
             (aliceThopterId, g6) = S.addGraveyardCard ornithopter S.alice g5
-            stock pid g = List.foldl' (\g' p -> snd (S.addLibraryCard p pid g')) g seeded
+            stock pid g = Foldable.foldl' (\g' p -> snd (S.addLibraryCard p pid g')) g seeded
             (gs, cardId) = S.handOne printing (stock S.carol (stock S.bob g6))
         pure (gs, cardId, (pikerId, bobThopterId, elvesId, aliceThopterId))
       -- Resolve the top of the stack, taking `takes` out of CR 608.2d's "you
@@ -139,7 +140,7 @@ spec s registry = Spec.describe s "Parun.Engine.Target" . Spec.describe s "PerPl
       resolveTaking takes gs = State.evalState (fmap snd (Engine.runGame (taking takes Set.empty) gs Stack.resolveTop)) []
       -- How many permanents named `name` `pid` CONTROLS (not owns).
       controls name pid gs =
-        length
+        Foldable.length
           (filter (\o -> (fmap S.nameOf (Game.cardOf o gs) == named name) && (Projection.controllerOf o gs == Just pid)) (Set.toList (GameState.battlefield gs)))
   Spec.it s "CR 601.2c Sepulchral Primordial asks each opponent's slot for that player's graveyard only" $ do
     (gs, cardId, (pikerId, bobThopterId, elvesId, aliceThopterId)) <- graveyards "Sepulchral Primordial"
@@ -150,20 +151,20 @@ spec s registry = Spec.describe s "Parun.Engine.Target" . Spec.describe s "PerPl
     Spec.assertEqWith s "alice controls carol's Llanowar Elves" (controls "Llanowar Elves" S.alice after) 1
     Spec.assertEqWith s "no Ornithopter entered" (controls "Ornithopter" S.alice after) 0
     Spec.assertEqWith s "one slot per opponent, each offering that player's creature cards" offers [[Set.fromList [pikerId, bobThopterId], Set.singleton elvesId]]
-    Spec.assertBool s (not (any (any (Set.member aliceThopterId)) offers)) "alice's own graveyard is offered to no slot"
+    Spec.assertBool s (not (Foldable.any (Foldable.any (Set.member aliceThopterId)) offers)) "alice's own graveyard is offered to no slot"
   -- CR 608.2d: "for each opponent, you may" is a choice per target, so alice can
   -- take carol's Elves and leave bob's targeted Piker where it is.
   Spec.it s "CR 608.2d Sepulchral Primordial may put carol's Elves onto the battlefield and not bob's Piker" $ do
     (gs, cardId, (pikerId, _, elvesId, _)) <- graveyards "Sepulchral Primordial"
     let after = resolveTaking (Set.singleton elvesId) (fst (enter (Set.fromList [pikerId, elvesId]) cardId gs))
     Spec.assertEqWith s "alice controls carol's Llanowar Elves" (controls "Llanowar Elves" S.alice after) 1
-    Spec.assertBool s (elem (named "Goblin Piker") (namesIn Zone.Graveyard S.bob after)) "bob's Piker stayed in his graveyard"
+    Spec.assertBool s (Foldable.elem (named "Goblin Piker") (namesIn Zone.Graveyard S.bob after)) "bob's Piker stayed in his graveyard"
   -- CR 115.6: "up to one" per opponent, so carol's copy may go unfilled.
   Spec.it s "CR 115.6 Sepulchral Primordial may leave carol's slot empty and still take bob's Piker" $ do
     (gs, cardId, (pikerId, _, elvesId, _)) <- graveyards "Sepulchral Primordial"
     let after = resolveTaking (Set.fromList [pikerId, elvesId]) (fst (enter (Set.singleton pikerId) cardId gs))
     Spec.assertEqWith s "alice controls bob's Goblin Piker" (controls "Goblin Piker" S.alice after) 1
-    Spec.assertBool s (elem (named "Llanowar Elves") (namesIn Zone.Graveyard S.carol after)) "carol's Elves stayed in her graveyard"
+    Spec.assertBool s (Foldable.elem (named "Llanowar Elves") (namesIn Zone.Graveyard S.carol after)) "carol's Elves stayed in her graveyard"
   -- CR 614.12 and Ixidron's ruling ("If Ixidron and another creature are entering
   -- at the same time, the other creature enters face up") on the ForEach road:
   -- the Primordial returns its members one at a time inside one bracket, so the

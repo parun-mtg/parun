@@ -20,7 +20,6 @@ module Parun.TurnSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import Data.Sequence ((<|))
@@ -72,7 +71,7 @@ turnSpec s = Spec.describe s "Turn" $ do
   Spec.it s "firstPhase is the untap step" $
     Spec.assertEqWith s "firstPhase" (Turn.firstPhase False) (Phase.Beginning BeginningStep.Untap)
   Spec.it s "a turn has twelve steps" $
-    Spec.assertEqWith s "twelve" (length Turn.allPhases) 12
+    Spec.assertEqWith s "twelve" (Foldable.length Turn.allPhases) 12
   Spec.it s "firstPhase and laterPhases reconstruct the turn template" $
     Spec.assertEqWith s "reconstruct" (Turn.laterPhases False) (Seq.fromList (drop 1 Turn.allPhases))
   -- CR 500.1 / 505.1a / Topsy Turvy's ruling: the phases run the other way
@@ -407,10 +406,10 @@ skipSpec s registry = Spec.describe s "Skip" $ do
     let (base, ours, _) = S.combatBoardOf [piker] []
         joined = S.runPure S.identityAnswer base (Foldable.traverse_ (Combat.putOntoBattlefieldAttacking AttackChoice.Any) ours)
         after = Combat.skipEmptyCombat joined
-        remaining = foldr (:) [] (TurnRegisters.remaining (GameState.turn after))
+        remaining = Foldable.foldr (:) [] (TurnRegisters.remaining (GameState.turn after))
     Spec.assertEqWith s "no declaration was made" (S.attackerDeclarationsOf after) []
-    Spec.assertBool s (elem (Phase.Combat CombatStep.DeclareBlockers) remaining) "blockers step kept"
-    Spec.assertBool s (elem (Phase.Combat CombatStep.CombatDamage) remaining) "damage step kept"
+    Spec.assertBool s (Foldable.elem (Phase.Combat CombatStep.DeclareBlockers) remaining) "blockers step kept"
+    Spec.assertBool s (Foldable.elem (Phase.Combat CombatStep.CombatDamage) remaining) "damage step kept"
 
 -- The schedule Engine.advance leaves once the precombat main phase is current:
 -- everything after it in an ordinary turn (Turn.allPhases).
@@ -559,8 +558,8 @@ aimPlayer pid p = case p of
 warpBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> (GameState.GameState, [ObjectId.ObjectId])
 warpBoard island warp piker n =
   let addOne (ids, g) _ = let (oid, g1) = S.addHandCard warp S.alice g in (ids <> [oid], g1)
-      (held, withHand) = List.foldl' addOne ([], S.landsInPlay island (5 * n)) [1 .. n]
-      stock g pid = List.foldl' (\g1 _ -> snd (S.addLibraryCard piker pid g1)) g [1 .. (10 :: Int)]
+      (held, withHand) = Foldable.foldl' addOne ([], S.landsInPlay island (5 * n)) [1 .. n]
+      stock g pid = Foldable.foldl' (\g1 _ -> snd (S.addLibraryCard piker pid g1)) g [1 .. (10 :: Int)]
    in ( (stock (stock withHand S.alice) S.bob)
           { GameState.turn =
               (GameState.turn (stock (stock withHand S.alice) S.bob))
@@ -653,7 +652,7 @@ fortuneBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> P
 fortuneBoard island mountain fortune warp piker =
   let (fortuneId, withFortune) = S.addHandCard fortune S.alice (S.landsFor mountain S.alice 2 (S.landsInPlay island 5))
       (warpId, withWarp) = S.addHandCard warp S.alice withFortune
-      stock g pid = List.foldl' (\g1 _ -> snd (S.addLibraryCard piker pid g1)) g [1 .. (10 :: Int)]
+      stock g pid = Foldable.foldl' (\g1 _ -> snd (S.addLibraryCard piker pid g1)) g [1 .. (10 :: Int)]
    in ( (stock (stock withWarp S.alice) S.bob)
           { GameState.turn =
               (GameState.turn (stock (stock withWarp S.alice) S.bob))
@@ -685,7 +684,7 @@ thatTurnSpec s registry = Spec.describe s "ThatExtraTurn" $ do
     let resolved = castAndResolve fortune gs
         atExtra = runTurns 1 resolved
         afterExtra = runTurns 1 atExtra
-    Spec.assertBool s (elem S.alice (Game.stillPlaying atExtra)) "alice survives the turn she cast it in"
+    Spec.assertBool s (Foldable.elem S.alice (Game.stillPlaying atExtra)) "alice survives the turn she cast it in"
     Spec.assertEqWith s "the extra turn is turn 2, and alice's" (TurnRegisters.turnNumber (GameState.turn atExtra), TurnRegisters.activePlayer (GameState.turn atExtra)) (2, S.alice)
     Spec.assertEqWith s "alice lost during it" (Game.stillPlaying afterExtra) [S.bob]
     Spec.assertEqWith s "at its end step" (TurnRegisters.phase (GameState.turn afterExtra)) (Phase.Ending EndingStep.EndStep)
@@ -747,7 +746,7 @@ timeStopBoard island mountain gnarlbark timeStop divination burst brothers =
       (_, gs3) = S.addHandCard timeStop S.alice gs2
       (divine, gs4) = S.addHandCard divination S.alice gs3
       (bolt, gs5) = S.addHandCard burst S.bob gs4
-      stock g pid = List.foldl' (\g1 _ -> snd (S.addLibraryCard mountain pid g1)) g [1 .. (10 :: Int)]
+      stock g pid = Foldable.foldl' (\g1 _ -> snd (S.addLibraryCard mountain pid g1)) g [1 .. (10 :: Int)]
       staged =
         (stock (stock gs5 S.alice) S.bob)
           { GameState.turn =
@@ -853,7 +852,7 @@ mandateBoard plains mountain piker statue mandate burst =
       (spell, gs3) = S.addHandCard mandate S.alice gs2
       (hers, gs4) = S.addHandCard burst S.alice gs3
       (his, gs5) = S.addHandCard burst S.bob gs4
-      stock g pid = List.foldl' (\g1 _ -> snd (S.addLibraryCard mountain pid g1)) g [1 .. (10 :: Int)]
+      stock g pid = Foldable.foldl' (\g1 _ -> snd (S.addLibraryCard mountain pid g1)) g [1 .. (10 :: Int)]
       -- Attackers are declared BEFORE the Jade Statue is animated, so the Statue
       -- stays out of combat and CR 725.2d's expiry is observable on a permanent
       -- its removal-from-combat clause never touches.
@@ -981,7 +980,7 @@ truncateBoard island piker wall statue fray =
       (jade, gs1) = S.addPermanent statue S.alice base
       gs2 = S.landsFor island S.alice 4 gs1
       (spell, gs3) = S.addHandCard fray S.alice gs2
-      stock g pid = List.foldl' (\g1 _ -> snd (S.addLibraryCard piker pid g1)) g [1 .. (10 :: Int)]
+      stock g pid = Foldable.foldl' (\g1 _ -> snd (S.addLibraryCard piker pid g1)) g [1 .. (10 :: Int)]
       attacking = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) S.aggressiveAnswer (stock (stock gs3 S.alice) S.bob)
       animated :: GameState.GameState
       animated = case Face.activatedAbilities (S.combinedFace statue) of
@@ -1020,7 +1019,7 @@ skippedEndOfCombatSpec s registry = Spec.describe s "SkippedEndOfCombat" $ do
         fray <- S.printingOf s registry "Synthetic Truncate the Fray"
         pure (truncateBoard island piker wall statue fray)
       endOfCombat = Phase.Combat CombatStep.EndOfCombat
-      began gs = length (filter (== GameEvent.StepBegan (StepBegan.MkStepBegan endOfCombat S.alice)) (S.eventsOf gs))
+      began gs = Foldable.length (filter (== GameEvent.StepBegan (StepBegan.MkStepBegan endOfCombat S.alice)) (S.eventsOf gs))
       cast = castAndResolveWith (aimPlayer S.alice)
   -- CR 614.6: a replaced event never happens, and the CR 603.2b record
   -- Engine.startStep writes is what says whether it did.

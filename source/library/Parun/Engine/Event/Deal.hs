@@ -5,6 +5,7 @@ module Parun.Engine.Event.Deal where
 
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -128,7 +129,7 @@ settleThreads named earlier threads = do
     Just order -> pure (Just order)
     Nothing
       | Damage.teamOrderMatters earlier gs0 threads (Turn.activePlayers gs0) ->
-          Just <$> Record.inActiveTeamOrder (\now team -> Damage.teamOrderMatters earlier now threads team) (filter (\x -> elem x (Game.stillPlaying gs0)) (Game.apnapOrder gs0)) (\pid order -> pure (order <> [pid])) []
+          Just <$> Record.inActiveTeamOrder (\now team -> Damage.teamOrderMatters earlier now threads team) (filter (\x -> Foldable.elem x (Game.stillPlaying gs0)) (Game.apnapOrder gs0)) (\pid order -> pure (order <> [pid])) []
       | otherwise -> pure Nothing
   gs <- State.get
   let order = Maybe.fromMaybe (Game.apnapOrder gs) chosen
@@ -139,7 +140,7 @@ settleThreads named earlier threads = do
   ((dealt, added, prevented), later) <- Replacement.orderBatch order earlier first (Damage.settlingSeat order earlier gs threads) step ([], [], earlier) threads
   settled <- State.get
   let waiting = Replacement.oneThreadPerRecipient (Damage.declinable prevented settled) (added <> later)
-  if null waiting
+  if Foldable.null waiting
     then pure (dealt, prevented)
     else do
       (dealt2, prevented2) <- settleThreads chosen prevented waiting

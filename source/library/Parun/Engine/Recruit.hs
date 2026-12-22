@@ -21,7 +21,6 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -191,15 +190,15 @@ recruit settle pid = do
       -- so every omitted card is one the player could have discarded.
       let offered = first : second : more
       answer <- Game.choose (Prompt.ChooseDiscard (Decide.deciderFor pid drawn) pid offered 1 Seq.empty)
-      let valid = ListUtils.nubOrd (filter (\c -> List.elem c offered) answer)
-          filler = filter (\c -> List.notElem c valid) offered
+      let valid = ListUtils.nubOrd (filter (\c -> Foldable.elem c offered) answer)
+          filler = filter (\c -> Foldable.notElem c valid) offered
       pure (take 1 (valid <> filler))
   cause <- State.gets Event.resolvingDiscardCause
-  moved <- fmap (concatMap Foldable.toList) (Monad.mapM (Event.discardReturning settle cause Nothing pid) chosen)
+  moved <- fmap (Foldable.concatMap Foldable.toList) (traverse (Event.discardReturning settle cause Nothing pid) chosen)
   after <- State.get
   let nonland c = not (Set.member CardType.Land (Filter.cardTypes (Projection.viewOfObject c after)))
   -- CR 701.70a's second sentence: one token, and only where a nonland card was
   -- discarded this way. A hand that held only lands, or no cards at all, creates
   -- nothing.
-  Monad.when (any nonland moved) $
+  Monad.when (Foldable.any nonland moved) $
     Monad.void (Event.createTokens settle pid (NonEmpty.singleton (soldierToken, Nothing)) Nothing 1 TapState.Untapped Map.empty Nothing Set.empty)

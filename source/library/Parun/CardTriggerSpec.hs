@@ -135,9 +135,9 @@ boggartPranksterSpec s registry =
       -- dropped at CR 608.2b with no error.
       answering :: [(ObjectId.ObjectId, AttackTarget.AttackTarget)] -> ObjectId.ObjectId -> Prompt.Prompt r -> r
       answering plan aim p = case p of
-        Prompt.DeclareAttackers _ _ ids -> filter (\oid -> List.elem oid (fmap fst plan)) ids
+        Prompt.DeclareAttackers _ _ ids -> filter (\oid -> Foldable.elem oid (fmap fst plan)) ids
         Prompt.ChooseAttackTarget _ _ oid options ->
-          Maybe.fromMaybe (NonEmpty.head options) (List.find (\t -> List.lookup oid plan == Just t) (NonEmpty.toList options))
+          Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (\t -> List.lookup oid plan == Just t) (NonEmpty.toList options))
         Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (== Recipient.ToCreature aim) . snd) sets
         _ -> S.aggressiveAnswer p
       atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
@@ -241,7 +241,7 @@ avatarRokuSpec s registry =
       answering :: PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
       answering defending aim p = case p of
         Prompt.ChooseAttackTarget _ _ _ options ->
-          Maybe.fromMaybe (NonEmpty.head options) (List.find (== AttackTarget.OfPlayer defending) (NonEmpty.toList options))
+          Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== AttackTarget.OfPlayer defending) (NonEmpty.toList options))
         Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (== Recipient.ToCreature aim) . snd) sets
         Prompt.ChooseAction _ _ options -> case filter isActivate options of
           a : _ -> a
@@ -291,7 +291,7 @@ tyvarAttackSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Re
 tyvarAttackSpec s registry =
   let answering :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
       answering plan p = case p of
-        Prompt.DeclareAttackers _ _ ids -> filter (\oid -> List.elem oid plan) ids
+        Prompt.DeclareAttackers _ _ ids -> filter (\oid -> Foldable.elem oid plan) ids
         _ -> S.aggressiveAnswer p
       atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
       sentAt gs = Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))
@@ -324,7 +324,7 @@ lightmineFieldSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry
 lightmineFieldSpec s registry =
   let answering :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
       answering plan p = case p of
-        Prompt.DeclareAttackers _ _ ids -> filter (\oid -> List.elem oid plan) ids
+        Prompt.DeclareAttackers _ _ ids -> filter (\oid -> Foldable.elem oid plan) ids
         _ -> S.aggressiveAnswer p
       atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
       damageOn oid gs = fmap Object.damage (Game.lookupObject oid gs)
@@ -366,7 +366,7 @@ littjaraKinseekersSpec s registry =
       -- The cast object is a new one on the battlefield (CR 400.7), so the
       -- Kinseekers is found there by name.
       let cast second =
-            let placed = List.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (S.landsInPlay island 4) [giant, second]
+            let placed = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (S.landsInPlay island 4) [giant, second]
                 (kid, gs) = S.addHandCard kinseekers S.alice placed
                 ready =
                   gs
@@ -387,7 +387,7 @@ screamingSwarmSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry
 screamingSwarmSpec s registry =
   let answering :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
       answering plan p = case p of
-        Prompt.DeclareAttackers _ _ ids -> filter (\oid -> List.elem oid plan) ids
+        Prompt.DeclareAttackers _ _ ids -> filter (\oid -> Foldable.elem oid plan) ids
         Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (== Recipient.ToPlayer S.bob) . snd) sets
         _ -> S.aggressiveAnswer p
       atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
@@ -401,11 +401,11 @@ screamingSwarmSpec s registry =
           island <- S.printingOf s registry "Island"
           case S.combatBoardOf [swarm, giant, piker, elves] [] of
             (gs, [_, giantId, pikerId, _], []) -> do
-              let stocked = List.foldl' (\g _ -> snd (S.addLibraryCard island S.bob g)) gs [1 :: Int .. 5]
+              let stocked = Foldable.foldl' (\g _ -> snd (S.addLibraryCard island S.bob g)) gs [1 :: Int .. 5]
                   after = atBlockers (answering [giantId, pikerId]) stocked
-              Spec.assertEqWith s "CR 701.17a bob milled two, one per attacker" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 2
-              Spec.assertEqWith s "and three stay in his library" (length (Game.zoneMembers Zone.Library S.bob after)) 3
-              Spec.assertEqWith s "alice milled nothing" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
+              Spec.assertEqWith s "CR 701.17a bob milled two, one per attacker" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 2
+              Spec.assertEqWith s "and three stay in his library" (Foldable.length (Game.zoneMembers Zone.Library S.bob after)) 3
+              Spec.assertEqWith s "alice milled nothing" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
             _ -> Spec.assertFailure s "fixture should give alice a Screaming Swarm, a Hill Giant, a Goblin Piker and a Llanowar Elves"
 
 anafenzaAttackSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -490,7 +490,7 @@ everWatchingThresholdSpec s registry =
       answering :: ObjectId.ObjectId -> AttackTarget.AttackTarget -> Prompt.Prompt r -> r
       answering attacker target p = case p of
         Prompt.DeclareAttackers _ _ ids -> filter (== attacker) ids
-        Prompt.ChooseAttackTarget _ _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (List.find (== target) (NonEmpty.toList options))
+        Prompt.ChooseAttackTarget _ _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== target) (NonEmpty.toList options))
         _ -> S.aggressiveAnswer p
       atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
       sentAt gs = Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))
@@ -499,7 +499,7 @@ everWatchingThresholdSpec s registry =
       -- clause is checked at the GATHER, so an ability it rejects "does nothing"
       -- and never becomes a trigger to record. Asserted beside the hand because
       -- the hand alone cannot tell a clause that held from a draw that failed.
-      fired gs = length (Maybe.mapMaybe (\event -> case event of GameEvent.AbilityTriggered record | isPlayerAttacks (TriggeredAbility.condition (AbilityTriggered.ability record)) -> Just (); _ -> Nothing) (S.eventsOf gs))
+      fired gs = Foldable.length (Maybe.mapMaybe (\event -> case event of GameEvent.AbilityTriggered record | isPlayerAttacks (TriggeredAbility.condition (AbilityTriggered.ability record)) -> Just (); _ -> Nothing) (S.eventsOf gs))
       -- bob active and declaring, with `defending` settled as CR 506.2a's one
       -- defending player. combatBoardOf's tail of steps, so S.runToStep can walk
       -- from the declare attackers step to the next one.
@@ -590,8 +590,8 @@ isPlayerAttacks condition = case condition of
 seiferSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 seiferSpec s registry =
   let board mine theirs = do
-        ours <- mapM (S.printingOf s registry) mine
-        yours <- mapM (S.printingOf s registry) theirs
+        ours <- traverse (S.printingOf s registry) mine
+        yours <- traverse (S.printingOf s registry) theirs
         pure (S.combatBoardOf ours yours)
       -- Declares `attacker` alone, announces it at `target`, and points the
       -- goad's one target slot at `victim`. Both choices are FILTERED out of
@@ -601,7 +601,7 @@ seiferSpec s registry =
       answering :: ObjectId.ObjectId -> AttackTarget.AttackTarget -> ObjectId.ObjectId -> Prompt.Prompt r -> r
       answering attacker target victim p = case p of
         Prompt.DeclareAttackers _ _ ids -> filter (== attacker) ids
-        Prompt.ChooseAttackTarget _ _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (List.find (== target) (NonEmpty.toList options))
+        Prompt.ChooseAttackTarget _ _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== target) (NonEmpty.toList options))
         Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((== Just victim) . Recipient.objectOf) . snd) sets
         _ -> S.aggressiveAnswer p
       -- One declaration naming TWO attackers, announced at two different things
@@ -612,7 +612,7 @@ seiferSpec s registry =
         Prompt.DeclareAttackers _ _ ids -> filter (\oid -> oid == one || oid == two) ids
         Prompt.ChooseAttackTarget _ _ oid options ->
           let wanted = if oid == one then AttackTarget.OfPlayer S.bob else AttackTarget.OfPlaneswalker jace
-           in Maybe.fromMaybe (NonEmpty.head options) (List.find (== wanted) (NonEmpty.toList options))
+           in Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== wanted) (NonEmpty.toList options))
         _ -> answering one (AttackTarget.OfPlayer S.bob) victim p
       atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
       sentAt gs = Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))
@@ -623,7 +623,7 @@ seiferSpec s registry =
       -- legal target and CR 603.3d removes it. The count is the closest
       -- observable there is, and it is what the two silent boards below lead
       -- with.
-      fired gs = length (Maybe.mapMaybe (\event -> case event of GameEvent.AbilityTriggered record | isPlayerAttacksPlayer (TriggeredAbility.condition (AbilityTriggered.ability record)) -> Just (); _ -> Nothing) (S.eventsOf gs))
+      fired gs = Foldable.length (Maybe.mapMaybe (\event -> case event of GameEvent.AbilityTriggered record | isPlayerAttacksPlayer (TriggeredAbility.condition (AbilityTriggered.ability record)) -> Just (); _ -> Nothing) (S.eventsOf gs))
    in Spec.describe s "Seifer, Balamb Rival" $ do
         -- The proving test: alice attacks bob, so rule 508.3e's two subjects are
         -- alice and bob, and the goad lands on the Giant the trigger named.
@@ -728,15 +728,15 @@ nornsDecreeSpec s registry =
       -- rather than built, seiferSpec's reason above.
       answering :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
       answering defender attackers p = case p of
-        Prompt.ChooseDefender _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (List.find (== defender) (NonEmpty.toList options))
-        Prompt.DeclareAttackers _ _ ids -> filter (\x -> elem x attackers) ids
-        Prompt.ChooseAttackTarget _ _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (List.find (== AttackTarget.OfPlayer defender) (NonEmpty.toList options))
+        Prompt.ChooseDefender _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== defender) (NonEmpty.toList options))
+        Prompt.DeclareAttackers _ _ ids -> filter (\x -> Foldable.elem x attackers) ids
+        Prompt.ChooseAttackTarget _ _ _ options -> Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== AttackTarget.OfPlayer defender) (NonEmpty.toList options))
         _ -> S.aggressiveAnswer p
       atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
       sentAt gs = Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))
       hands gs = (S.handSize S.alice gs, S.handSize S.bob gs, S.handSize S.carol gs)
       poison gs = (S.playerCounterOf PlayerCounterKind.Poison S.alice gs, S.playerCounterOf PlayerCounterKind.Poison S.bob gs, S.playerCounterOf PlayerCounterKind.Poison S.carol gs)
-      fired gs = length (Maybe.mapMaybe (\event -> case event of GameEvent.AbilityTriggered record | isPlayerAttacks (TriggeredAbility.condition (AbilityTriggered.ability record)) -> Just (); _ -> Nothing) (S.eventsOf gs))
+      fired gs = Foldable.length (Maybe.mapMaybe (\event -> case event of GameEvent.AbilityTriggered record | isPlayerAttacks (TriggeredAbility.condition (AbilityTriggered.ability record)) -> Just (); _ -> Nothing) (S.eventsOf gs))
       -- Every seat's library stocked, so the draw has a card to take and CR
       -- 704.5b ends nobody's game; `poisoned` names who starts with one poison
       -- counter.
@@ -744,8 +744,8 @@ nornsDecreeSpec s registry =
         piker <- S.printingOf s registry "Goblin Piker"
         decree <- S.printingOf s registry "Norn's Decree"
         let (gs, mine, theirs, others) = S.threePlayerCombat [piker, piker] [decree] []
-            stocked = List.foldl' (\g pid -> snd (S.addLibraryCard piker pid g)) gs [S.alice, S.bob, S.carol]
-        pure (List.foldl' (flip (S.addPlayerCounter PlayerCounterKind.Poison 1)) stocked poisoned, mine, theirs, others)
+            stocked = Foldable.foldl' (\g pid -> snd (S.addLibraryCard piker pid g)) gs [S.alice, S.bob, S.carol]
+        pure (Foldable.foldl' (flip (S.addPlayerCounter PlayerCounterKind.Poison 1)) stocked poisoned, mine, theirs, others)
    in Spec.describe s "Norn's Decree" $ do
         -- The proving test: alice declares at a poisoned carol, so the card goes
         -- to alice -- not to bob, whose enchantment it is, and not to carol,
@@ -813,9 +813,9 @@ mirkwoodTrapperSpec s registry =
       -- position rather than searched for.
       answering :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
       answering defender attackers p = case p of
-        Prompt.ChooseDefender _ _ options -> pure (Maybe.fromMaybe (NonEmpty.head options) (List.find (== defender) (NonEmpty.toList options)))
-        Prompt.DeclareAttackers _ _ ids -> pure (filter (\x -> elem x attackers) ids)
-        Prompt.ChooseAttackTarget _ _ _ options -> pure (Maybe.fromMaybe (NonEmpty.head options) (List.find (== AttackTarget.OfPlayer defender) (NonEmpty.toList options)))
+        Prompt.ChooseDefender _ _ options -> pure (Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== defender) (NonEmpty.toList options)))
+        Prompt.DeclareAttackers _ _ ids -> pure (filter (\x -> Foldable.elem x attackers) ids)
+        Prompt.ChooseAttackTarget _ _ _ options -> pure (Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== AttackTarget.OfPlayer defender) (NonEmpty.toList options)))
         Prompt.ChoosePermanent _ chooser _ options _ _ -> do
           State.modify' (<> [chooser])
           pure (NonEmpty.last options)
@@ -866,8 +866,8 @@ archnemesisSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Re
 archnemesisSpec s registry =
   let answering :: [(ObjectId.ObjectId, PlayerId.PlayerId)] -> Prompt.Prompt r -> r
       answering aims p = case p of
-        Prompt.ChooseAttackTarget _ _ attacker options -> Maybe.fromMaybe (NonEmpty.head options) (do defender <- lookup attacker aims; List.find (== AttackTarget.OfPlayer defender) (NonEmpty.toList options))
-        Prompt.DeclareAttackers _ _ ids -> filter (\x -> elem x (fmap fst aims)) ids
+        Prompt.ChooseAttackTarget _ _ attacker options -> Maybe.fromMaybe (NonEmpty.head options) (do defender <- lookup attacker aims; Foldable.find (== AttackTarget.OfPlayer defender) (NonEmpty.toList options))
+        Prompt.DeclareAttackers _ _ ids -> filter (\x -> Foldable.elem x (fmap fst aims)) ids
         Prompt.ChooseOptional {} -> OptionalDecision.Exercises
         _ -> S.aggressiveAnswer p
       lives gs = (S.lifeOf S.alice gs, S.lifeOf S.bob gs, S.lifeOf S.carol gs)
@@ -977,7 +977,7 @@ ezuriExperienceSpec s registry =
               settled = S.runPure (aimAt targetId) staged Engine.settleForPriority
               combat = S.runPure (aimAt targetId) (atBeginningOfCombat S.alice board) (Engine.runStep >> Engine.priorityLoop)
           Spec.assertEqWith s "alice has no experience counters" (experienceOf S.alice board) 0
-          Spec.assertEqWith s "the ability went on the stack anyway" (length (TurnRegisters.stack (GameState.turn settled))) 1
+          Spec.assertEqWith s "the ability went on the stack anyway" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
           Spec.assertEqWith s "no +1/+1 counter was put" (countersOn targetId combat) (Just 0)
           Spec.assertEqWith s "so the Construct keeps its printed 2/1" (S.powerToughnessOf targetId combat) (Just (2, 1))
 
@@ -1030,14 +1030,14 @@ savantiRomeroSpec s registry =
         savanti <- S.printingOf s registry "Savanti Romero, Time's Exile"
         swamp <- S.printingOf s registry "Swamp"
         let (savantiId, withSavanti) = S.addPermanent savanti S.alice (Setup.emptyGame S.bothPlayers)
-            stocked = List.foldl' (\g _ -> snd (S.addLibraryCard swamp S.alice g)) withSavanti [1 .. 7 :: Int]
+            stocked = Foldable.foldl' (\g _ -> snd (S.addLibraryCard swamp S.alice g)) withSavanti [1 .. 7 :: Int]
             stunned = if stuns > 0 then S.addCounter CounterKind.Stun stuns savantiId stocked else stocked
         pure (savantiId, stunned)
       combatTrigger board =
         let staged = S.withEvents [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Combat CombatStep.BeginningOfCombat) S.alice)] (atBeginningOfCombat S.alice board)
             settled = S.runPure S.identityAnswer staged Engine.settleForPriority
          in (settled, S.runPure S.identityAnswer settled Stack.resolveTop)
-      librarySize pid gs = length (Game.zoneMembers Zone.Library pid gs)
+      librarySize pid gs = Foldable.length (Game.zoneMembers Zone.Library pid gs)
    in Spec.describe s "Savanti Romero, Time's Exile" $ do
         -- The gameplay-level discrimination. Two stun counters and the +1/+1
         -- counter the trigger itself puts make THREE counters, so alice draws
@@ -1049,7 +1049,7 @@ savantiRomeroSpec s registry =
           Spec.assertEqWith s "two stun counters and no +1/+1 counter to start" (countersOn savantiId board) (Map.singleton CounterKind.Stun 2)
           Spec.assertEqWith s "an empty hand and seven cards in the library" (S.handSize S.alice board, librarySize S.alice board) (0, 7)
           Spec.assertEqWith s "alice is at twenty life" (S.lifeOf S.alice board) (Just 20)
-          Spec.assertEqWith s "the trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+          Spec.assertEqWith s "the trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
           -- THE assertion this arm exists for: three cards, one per counter of
           -- EITHER kind. One card is what the per-kind reading answers.
           Spec.assertEqWith s "three cards drawn, one per counter of either kind" (S.handSize S.alice after, librarySize S.alice after) (3, 4)
@@ -1068,7 +1068,7 @@ savantiRomeroSpec s registry =
           let (settled, after) = combatTrigger board
           Spec.assertEqWith s "no counters at all to start" (countersOn savantiId board) Map.empty
           Spec.assertEqWith s "an empty hand and seven cards in the library" (S.handSize S.alice board, librarySize S.alice board) (0, 7)
-          Spec.assertEqWith s "the trigger reached the stack just the same" (length (TurnRegisters.stack (GameState.turn settled))) 1
+          Spec.assertEqWith s "the trigger reached the stack just the same" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
           Spec.assertEqWith s "one card drawn, not three" (S.handSize S.alice after, librarySize S.alice after) (1, 6)
           Spec.assertEqWith s "and one life lost, not three" (S.lifeOf S.alice after) (Just 19)
           Spec.assertEqWith s "the only counter on it is the +1/+1 the trigger put" (countersOn savantiId after) (Map.singleton CounterKind.PlusOnePlusOne 1)
@@ -1154,7 +1154,7 @@ monarchTriggerSpec s registry =
           -- The rule: CR 726.4's hand-off is the only crowning.
           Spec.assertEqWith s "CR 726.4 alice, the active player, is the monarch" (S.monarchOf after) (Just S.alice)
           Spec.assertEqWith s "CR 800.4d carol was never crowned: bob's steal trigger did not reach the stack" (filter (== GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch S.carol)) (S.eventsOf after)) []
-          Spec.assertBool s (elem (GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch S.alice)) (S.eventsOf after)) "and the hand-off recorded its crowning, naming her"
+          Spec.assertBool s (Foldable.elem (GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch S.alice)) (S.eventsOf after)) "and the hand-off recorded its crowning, naming her"
           Spec.assertEqWith s "CR 704.5a bob lost the game" (Game.stillPlaying after) [S.alice, S.carol]
           Spec.assertEqWith s "CR 104.2a two survivors, so the game is still going" (GameState.result after) Nothing
           Spec.assertEqWith s "the stack is empty, so nothing is still pending" (TurnRegisters.stack (GameState.turn after)) []
@@ -1188,7 +1188,7 @@ matoyaTriggerSpec s registry =
         let (ballId, placed) = S.addPermanent crystalBall S.alice (S.landsInPlay island 4)
             watched = if withMatoya then snd (S.addPermanent matoya S.alice placed) else placed
             deal g p = snd (S.addLibraryCard p S.alice g)
-            stocked = List.foldl' deal watched (reverse (take stock [piker, maiden]))
+            stocked = Foldable.foldl' deal watched (reverse (take stock [piker, maiden]))
         pure
           ( ballId,
             stocked
@@ -1225,11 +1225,11 @@ matoyaTriggerSpec s registry =
           (bareBall, bare) <- scryBoardFor False 1
           let after = runBall S.alice ballId board
               baseline = runBall S.alice bareBall bare
-          Spec.assertBool s (elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry S.alice 1)) (S.eventsOf after)) "CR 701.22d the scry is an event, of the one card looked at"
+          Spec.assertBool s (Foldable.elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry S.alice 1)) (S.eventsOf after)) "CR 701.22d the scry is an event, of the one card looked at"
           Spec.assertEqWith s "Matoya drew the lone card" (S.handSize S.alice after) 1
-          Spec.assertEqWith s "so alice's library is empty" (length (Game.zoneMembers Zone.Library S.alice after)) 0
+          Spec.assertEqWith s "so alice's library is empty" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 0
           Spec.assertEqWith s "and without Matoya nothing was drawn" (S.handSize S.alice baseline) 0
-          Spec.assertEqWith s "the card stayed on the library instead" (length (Game.zoneMembers Zone.Library S.alice baseline)) 1
+          Spec.assertEqWith s "the card stayed on the library instead" (Foldable.length (Game.zoneMembers Zone.Library S.alice baseline)) 1
 
 -- Feywild Trickster {2}{U} Creature -- Gnome Warlock 2/2, "Whenever you roll one
 -- or more dice, create a 1/1 blue Faerie Dragon creature token with flying" --
@@ -1268,9 +1268,9 @@ feywildTricksterSpec s registry =
         trickster <- S.printingOf s registry "Feywild Trickster"
         deck <- traverse (S.printingOf s registry) ["Goblin Piker", "Bird Maiden", "Mountain", "Forest"]
         let deal who gs printing = snd (S.addLibraryCard printing who gs)
-            stocked = List.foldl' (deal S.alice) (Setup.emptyGame S.bothPlayers) deck
-            libraries = List.foldl' (deal S.bob) stocked deck
-            watched = List.foldl' (\gs who -> snd (S.addPermanent trickster who gs)) libraries tricksters
+            stocked = Foldable.foldl' (deal S.alice) (Setup.emptyGame S.bothPlayers) deck
+            libraries = Foldable.foldl' (deal S.bob) stocked deck
+            watched = Foldable.foldl' (\gs who -> snd (S.addPermanent trickster who gs)) libraries tricksters
             (_, entered) = S.entersWithTrigger djinni roller watched
         pure entered
       -- Pins the d20 to 13 -- not 1, which Replay.defaultAnswer would supply
@@ -1292,7 +1292,7 @@ feywildTricksterSpec s registry =
       -- "alice's is still sitting there".
       runRoll gs =
         let drain n g =
-              if n <= (0 :: Int) || null (TurnRegisters.stack (GameState.turn g))
+              if n <= (0 :: Int) || Foldable.null (TurnRegisters.stack (GameState.turn g))
                 then g
                 else drain (n - 1) (S.runPure rollAnswerer g Stack.resolveTop)
             cycleOnce g = drain 8 (S.runPure rollAnswerer g (Engine.placePendingTriggers []))
@@ -1316,7 +1316,7 @@ feywildTricksterSpec s registry =
             "and without the Trickster the same roll mints nothing"
             (S.countOnBattlefieldByName faerieDragon S.alice baseline)
             0
-          Spec.assertBool s (elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.alice 13)) (S.eventsOf after)) "CR 706.1 the roll recorded its event under the roller, with its result"
+          Spec.assertBool s (Foldable.elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.alice 13)) (S.eventsOf after)) "CR 706.1 the roll recorded its event under the roller, with its result"
           Spec.assertEqWith s "the stack is empty, so the trigger really resolved" (TurnRegisters.stack (GameState.turn after)) []
         -- CR 109.5 / 603.3a: the relation is read against the ABILITY'S
         -- CONTROLLER. The same board one seat over -- bob's Windseer, alice's
@@ -1336,8 +1336,8 @@ feywildTricksterSpec s registry =
             "and bob, who rolled, has none either -- he controls no Trickster"
             (S.countOnBattlefieldByName faerieDragon S.bob after)
             0
-          Spec.assertBool s (elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.bob 13)) (S.eventsOf after)) "bob really rolled, so there was an event to match"
-          Spec.assertBool s (notElem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.alice 13)) (S.eventsOf after)) "and the event names the roller, not the watcher"
+          Spec.assertBool s (Foldable.elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.bob 13)) (S.eventsOf after)) "bob really rolled, so there was an event to match"
+          Spec.assertBool s (Foldable.notElem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.alice 13)) (S.eventsOf after)) "and the event names the roller, not the watcher"
 
 -- Karplusan Minotaur {2}{R}{R} Creature -- Minotaur Warrior 3/3, "Cumulative
 -- upkeep--Flip a coin. / Whenever you win a coin flip, this creature deals 1
@@ -1469,10 +1469,10 @@ wildgrowthWalkerSpec s registry =
       board explorer deck = do
         walker <- S.printingOf s registry "Wildgrowth Walker"
         branchwalker <- S.printingOf s registry "Merfolk Branchwalker"
-        printings <- mapM (S.printingOf s registry) deck
+        printings <- traverse (S.printingOf s registry) deck
         let (walkerId, g1) = S.addPermanent walker S.alice (Setup.emptyGame S.bothPlayers)
             deal g p = snd (S.addLibraryCard p explorer g)
-            stocked = List.foldl' deal g1 (reverse printings)
+            stocked = Foldable.foldl' deal g1 (reverse printings)
             (branchId, g2) = S.entersWithTrigger branchwalker explorer stocked
         pure (walkerId, branchId, g2)
       -- Bins the revealed card, so the explore's own zone change happens too --
@@ -1494,7 +1494,7 @@ wildgrowthWalkerSpec s registry =
           (walkerId, branchId, gs) <- board S.alice ["Goblin Piker", "Bird Maiden"]
           let after = settle gs
           Spec.assertEqWith s "the Walker started 1/3" (S.powerToughnessOf walkerId gs) (Just (1, 3))
-          Spec.assertBool s (any (explored branchId) (S.eventsOf after)) "CR 701.44b the explore recorded its event"
+          Spec.assertBool s (Foldable.any (explored branchId) (S.eventsOf after)) "CR 701.44b the explore recorded its event"
           Spec.assertEqWith s "the Walker took its +1/+1 counter" (S.powerToughnessOf walkerId after) (Just (2, 4))
           Spec.assertEqWith s "and the Branchwalker took its own, which is a different counter" (S.powerToughnessOf branchId after) (Just (3, 2))
           Spec.assertEqWith s "alice gained 3" (S.lifeOf S.alice after) (Just 23)
@@ -1506,7 +1506,7 @@ wildgrowthWalkerSpec s registry =
         Spec.it s "CR 109.5 bob's creature exploring does not grow alice's Walker" $ do
           (walkerId, branchId, gs) <- board S.bob ["Goblin Piker", "Bird Maiden"]
           let after = settle gs
-          Spec.assertBool s (any (explored branchId) (S.eventsOf after)) "bob's Branchwalker really explored"
+          Spec.assertBool s (Foldable.any (explored branchId) (S.eventsOf after)) "bob's Branchwalker really explored"
           Spec.assertEqWith s "so it took its own counter" (S.powerToughnessOf branchId after) (Just (3, 2))
           Spec.assertEqWith s "but alice's Walker is still 1/3" (S.powerToughnessOf walkerId after) (Just (1, 3))
           Spec.assertEqWith s "and alice gained no life" (S.lifeOf S.alice after) (Just 20)
@@ -1516,10 +1516,10 @@ wildgrowthWalkerSpec s registry =
         Spec.it s "CR 701.44b an explore off an empty library still grows the Walker" $ do
           (walkerId, branchId, gs) <- board S.alice []
           let after = settle gs
-          Spec.assertBool s (any (explored branchId) (S.eventsOf after)) "the explore is still an event"
+          Spec.assertBool s (Foldable.any (explored branchId) (S.eventsOf after)) "the explore is still an event"
           Spec.assertEqWith s "the Walker grew" (S.powerToughnessOf walkerId after) (Just (2, 4))
           Spec.assertEqWith s "alice gained 3" (S.lifeOf S.alice after) (Just 23)
-          Spec.assertEqWith s "and nothing was binned" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
+          Spec.assertEqWith s "and nothing was binned" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
 
 -- CR 701.50a over a whole card. Raffine's Informant {1}{W} Creature -- Human
 -- Wizard 2/1, "When this creature enters, it connives." (Oracle text checked
@@ -1583,7 +1583,7 @@ ironMongerSpec s registry =
           (mongerId, informantId, gs) <- board S.alice
           let after = settle gs
           Spec.assertEqWith s "CR 701.50f alice's Monger took its +1/+1 counter" (S.powerToughnessOf mongerId after) (Just (3, 3))
-          Spec.assertBool s (elem (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive informantId Nothing Nothing [])) (S.eventsOf after)) "the connive recorded its event"
+          Spec.assertBool s (Foldable.elem (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive informantId Nothing Nothing [])) (S.eventsOf after)) "the connive recorded its event"
           Spec.assertEqWith s "and the Informant grew off its own nonland discard" (S.powerToughnessOf informantId after) (Just (3, 2))
 
 -- CR 701.50e over a whole card. Spymaster's Vault, Land, "{B}, {T}: Target
@@ -1620,12 +1620,12 @@ spymastersVaultSpec s registry =
    in Spec.describe s "Spymaster's Vault" $ do
         Spec.it s "CR 701.50e with nothing dead, conniving 0 draws, discards, grows and triggers nothing" $ do
           (mongerId, after) <- board False
-          Spec.assertEqWith s "no card was drawn" (length (Game.zoneMembers Zone.Hand S.alice after), length (Game.zoneMembers Zone.Library S.alice after)) (0, 1)
+          Spec.assertEqWith s "no card was drawn" (Foldable.length (Game.zoneMembers Zone.Hand S.alice after), Foldable.length (Game.zoneMembers Zone.Library S.alice after)) (0, 1)
           Spec.assertEqWith s "the Monger neither grew nor triggered" (S.powerToughnessOf mongerId after) (Just (2, 2))
-          Spec.assertBool s (notElem (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive mongerId Nothing Nothing [])) (S.eventsOf after)) "and no connive event was recorded"
+          Spec.assertBool s (Foldable.notElem (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive mongerId Nothing Nothing [])) (S.eventsOf after)) "and no connive event was recorded"
         Spec.it s "CR 701.50d with a creature dead, the Monger connives 1" $ do
           (mongerId, after) <- board True
-          Spec.assertEqWith s "the Giant was drawn and discarded" (length (Game.zoneMembers Zone.Hand S.alice after), length (Game.zoneMembers Zone.Library S.alice after)) (0, 0)
+          Spec.assertEqWith s "the Giant was drawn and discarded" (Foldable.length (Game.zoneMembers Zone.Hand S.alice after), Foldable.length (Game.zoneMembers Zone.Library S.alice after)) (0, 0)
           Spec.assertEqWith s "one counter for the nonland discard and one off its own trigger" (S.powerToughnessOf mongerId after) (Just (4, 4))
 
 -- CR 701.3a's attachment event, read from the HOST's side by
@@ -1649,7 +1649,7 @@ spymastersVaultSpec s registry =
 -- and counting them would drift the moment a fixture changed.
 saprolingsOf :: PlayerId.PlayerId -> GameState.GameState -> Int
 saprolingsOf pid gs =
-  length
+  Foldable.length
     ( filter
         (\oid -> Set.member Subtype.Saproling (Projection.subtypesOf oid gs) && Projection.controllerOf oid gs == Just pid)
         (S.tokensOf gs)
@@ -1700,9 +1700,9 @@ sixthSenseSpec s registry = Spec.describe s "CR 613.1f a granted triggered abili
     case ps of
       [piker, sense, mountain, island] -> case (sixthSenseBoard piker sense mountain island True, sixthSenseBoard piker sense mountain island False) of
         (([attackerId], senseId, enchanted), ([bareId], _, unenchanted)) -> do
-          Spec.assertEqWith s "one triggered ability on the enchanted creature" (length (Projection.triggeredAbilitiesOf attackerId enchanted)) 1
-          Spec.assertEqWith s "the Piker prints none of its own" (length (Projection.triggeredAbilitiesOf bareId unenchanted)) 0
-          Spec.assertEqWith s "and the granter does not have what it grants" (length (Projection.triggeredAbilitiesOf senseId enchanted)) 0
+          Spec.assertEqWith s "one triggered ability on the enchanted creature" (Foldable.length (Projection.triggeredAbilitiesOf attackerId enchanted)) 1
+          Spec.assertEqWith s "the Piker prints none of its own" (Foldable.length (Projection.triggeredAbilitiesOf bareId unenchanted)) 0
+          Spec.assertEqWith s "and the granter does not have what it grants" (Foldable.length (Projection.triggeredAbilitiesOf senseId enchanted)) 0
         _ -> Spec.assertFailure s "fixture should give alice exactly one attacker"
       _ -> Spec.assertFailure s "four printings"
 
@@ -1815,7 +1815,7 @@ deeprootPilgrimageSpec s registry =
     let (board, attackers, _) = S.combatBoardOf [spy, spy] []
         (_, gs) = S.addPermanent pilgrimage S.alice board
         after = S.runCombat (S.attackTo S.bob) gs
-    Spec.assertEqWith s "CR 603.2c one Merfolk token, not the two two events would make" (length (S.tokensOf after)) 1
+    Spec.assertEqWith s "CR 603.2c one Merfolk token, not the two two events would make" (Foldable.length (S.tokensOf after)) 1
     -- The precondition, AFTER the assertion above.
     Spec.assertEqWith s "CR 508.1f both Spies really became tapped" (fmap (\x -> tapStatusOf x after) attackers) [Just TapState.Tapped, Just TapState.Tapped]
 
@@ -1840,7 +1840,7 @@ betrayalBoard s registry attached = do
 settleAndResolve :: GameState.GameState -> GameState.GameState
 settleAndResolve gs0 =
   let go n g =
-        if n <= (0 :: Int) || null (TurnRegisters.stack (GameState.turn g))
+        if n <= (0 :: Int) || Foldable.null (TurnRegisters.stack (GameState.turn g))
           then g
           else go (n - 1) (S.runPure S.identityAnswer g Stack.resolveTop)
    in go 8 (S.runPure S.identityAnswer gs0 Engine.settleForPriority)
@@ -1884,7 +1884,7 @@ profanerSpec s registry =
       exploiting victim p = case p of
         Prompt.ChooseOptional {} -> OptionalDecision.Exercises
         Prompt.ChoosePermanent _ _ _ offered _ _ ->
-          Maybe.fromMaybe (NonEmpty.head offered) (List.find (== victim) (NonEmpty.toList offered))
+          Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find (== victim) (NonEmpty.toList offered))
         _ -> S.identityAnswer p
       -- The Profaner on the stack over the shared board: alice holds the two
       -- creatures either leg may sacrifice, bob three of distinct toughness and
@@ -1959,7 +1959,7 @@ creatureExploitsSpec s registry =
       exploiting wanted p = case p of
         Prompt.ChooseOptional {} -> OptionalDecision.Exercises
         Prompt.ChoosePermanent _ _ _ offered _ _ ->
-          Maybe.fromMaybe (NonEmpty.head offered) (List.find wanted (NonEmpty.toList offered))
+          Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find wanted (NonEmpty.toList offered))
         Prompt.ChooseTargets _ _ _ slots -> fmap (\(_, legal) -> Set.take 1 legal) slots
         _ -> S.identityAnswer p
       -- Resolves the spell and then every trigger it leads to, settling between
@@ -1968,7 +1968,7 @@ creatureExploitsSpec s registry =
       drain :: Int -> Game.Type.Game ()
       drain n = Monad.when (n > 0) $ do
         stack <- State.gets (TurnRegisters.stack . GameState.turn)
-        Monad.unless (null stack) (Stack.resolveTop >> Engine.settleForPriority >> drain (n - 1))
+        Monad.unless (Foldable.null stack) (Stack.resolveTop >> Engine.settleForPriority >> drain (n - 1))
       played :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
       played answer staged = S.runPure answer staged (drain 8)
       named text = CardName.MkCardName (Text.pack text)
@@ -2048,7 +2048,7 @@ nullSummonerSpec s registry = Spec.describe s "Null Summoner" $ do
       Just summonerId -> do
         let settled = arrive summonerId (Staged.state built)
             after = S.runPure S.identityAnswer settled Stack.resolveTop
-        Spec.assertEqWith s "the trigger is on the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+        Spec.assertEqWith s "the trigger is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
         Spec.assertEqWith s "and took one card from the opponents' hands" (opponentsHand after) 1
       Nothing -> Spec.assertFailure s "fixture should alias the Summoner"
   Spec.it s "CR 603.4 put onto the battlefield by Zombify, it was not cast, so nothing triggers" $ do
@@ -2080,7 +2080,7 @@ massacreGirlSpec s registry = Spec.describe s "Massacre Girl, Most Wanted" $ do
     built <- S.buildBoardOrFail s registry (girlBoard False)
     let settled = S.runPure S.identityAnswer (Staged.state built) Engine.settleForPriority
         after = S.runPure S.identityAnswer settled Stack.resolveTop
-    Spec.assertEqWith s "the Bears' death put the trigger on the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+    Spec.assertEqWith s "the Bears' death put the trigger on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
     Spec.assertEqWith s "which dealt 1 to bob and gained alice 1" (lives after) [Just 21, Just 19, Just 20]
   Spec.it s "CR 603.10a the Girl sees her own death, which another excludes" $ do
     built <- S.buildBoardOrFail s registry (girlBoard True)
@@ -2126,7 +2126,7 @@ vraskaSpec s registry = Spec.describe s "Vraska, the Cutting Glare" $ do
     case arrived of
       Just settled -> do
         let after = S.runPure S.identityAnswer settled Stack.resolveTop
-        Spec.assertEqWith s "the trigger is on the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+        Spec.assertEqWith s "the trigger is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
         Spec.assertEqWith s "and destroyed one of the opponents' creatures" (opponentsCreatures after) 1
       Nothing -> Spec.assertFailure s "fixture should alias Vraska"
   Spec.it s "CR 603.4 with five lands, nothing triggers" $ do
@@ -2169,7 +2169,7 @@ uldarosSpec s registry = Spec.describe s "Uldaros Theorix" $ do
     case aliasIn "uldaros" built of
       Just uldarosId -> do
         let settled = arrive uldarosId (Staged.state built)
-        Spec.assertEqWith s "the trigger is on the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+        Spec.assertEqWith s "the trigger is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
       Nothing -> Spec.assertFailure s "fixture should alias Uldaros"
   Spec.it s "CR 603.4 put onto the battlefield by Zombify, he was not cast, so nothing triggers" $ do
     built <- S.buildBoardOrFail s registry (uldarosBoard False)
@@ -2256,7 +2256,7 @@ tetherTechnicianSpec s registry = Spec.describe s "Tether Technician" $ do
     built <- S.buildBoardOrFail s registry technicianBoard
     case entered paying built of
       Just settled -> do
-        Spec.assertEqWith s "the reflexive trigger is on the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+        Spec.assertEqWith s "the reflexive trigger is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
         Spec.assertEqWith s "and alice discarded the Plains" (S.handSize S.alice settled) 0
       Nothing -> Spec.assertFailure s "fixture should alias the Technician"
   Spec.it s "CR 603.12 declining the discard, nothing triggers" $ do

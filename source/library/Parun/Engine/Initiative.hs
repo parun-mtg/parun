@@ -26,7 +26,7 @@ module Parun.Engine.Initiative where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Parun.Engine.Event.Record as Event
@@ -134,7 +134,7 @@ reassignOnDeparture leaving = do
   held <- State.gets GameState.initiative
   Monad.when (held == Just leaving) $ do
     playing <- State.gets Game.stillPlaying
-    taker <- Game.heirOnDeparture (\x -> List.elem x playing)
+    taker <- Game.heirOnDeparture (\x -> Foldable.elem x playing)
     State.modify' $ \gs -> case taker of
       Nothing -> gs {GameState.initiative = Nothing}
       Just pid -> takeInitiative pid gs

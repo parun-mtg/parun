@@ -152,7 +152,7 @@ name :: Case -> Text.Text
 name c = Text.intercalate (Text.pack ".") $ path c
 
 selected :: Config.Config -> Case -> Bool
-selected options c = null (Config.patterns options) || any (\p -> Text.isInfixOf p $ name c) (Config.patterns options)
+selected options c = Foldable.null (Config.patterns options) || Foldable.any (\p -> Text.isInfixOf p $ name c) (Config.patterns options)
 
 -- | Runs the cases, each under the budget if there is one, handing each to
 -- @report@ as it finishes, and answers every case as it ran, in the order they

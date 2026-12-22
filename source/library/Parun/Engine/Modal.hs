@@ -56,7 +56,7 @@ modeEffects m = fmap (Foldable.toList . Mode.allEffects) (Foldable.toList (Modal
 -- Every effect across all modes, printed (mode, then written) order (CR
 -- 608.2c), then the shared clauses'.
 allEffects :: Modal.Modal card ability -> [Effect.Effect card ability]
-allEffects m = concat (modeEffects m) <> Foldable.toList (Mode.allEffects (sharedMode m))
+allEffects m = Foldable.concat (modeEffects m) <> Foldable.toList (Mode.allEffects (sharedMode m))
 
 -- CR 608.2c: the shared clauses (Modal.shared) as a mode declaring no target
 -- slot of its own, which is how chosenModes hands them to the resolvers.
@@ -92,8 +92,8 @@ selectionClauses :: Modal.Modal card ability -> [[Clause.Clause card ability]]
 selectionClauses m =
   let enumerate = if allowsRepeats m then combinationsWithRepeats else combinations
       modeClauses = fmap (Foldable.toList . Mode.clauses) (Foldable.toList (Modal.modes m))
-      withShared picked = concat picked <> (if null picked then [] else Foldable.toList (Modal.shared m))
-   in fmap withShared (concatMap (\n -> enumerate n modeClauses) (selectionSizes (modeCount m) (Modal.selection m)))
+      withShared picked = Foldable.concat picked <> (if Foldable.null picked then [] else Foldable.toList (Modal.shared m))
+   in fmap withShared (Foldable.concatMap (\n -> enumerate n modeClauses) (selectionSizes (modeCount m) (Modal.selection m)))
 
 -- CR 700.2d: "If a player is allowed to choose more than one mode for a modal
 -- spell or ability, that player normally can't choose the same mode more than
@@ -232,12 +232,12 @@ modeAtIndex (ModeIndex.MkModeIndex n) m = Seq.lookup (Natural.toIntSaturating n)
 -- Parun.Engine.ManaAbility asks -- where optionality is not part of the question;
 -- resolution goes through chosenModes instead.
 modesEffects :: Seq.Seq ModeIndex.ModeIndex -> Modal.Modal card ability -> [Effect.Effect card ability]
-modesEffects chosen m = concatMap (\(_, _, clause) -> Foldable.toList (Clause.effects clause)) (modesClauses chosen m)
+modesEffects chosen m = Foldable.concatMap (\(_, _, clause) -> Foldable.toList (Clause.effects clause)) (modesClauses chosen m)
 
 -- CR 608.2c: the chosen modes' clauses in printed order, each with its mode
 -- instance and its index within the mode.
 modesClauses :: Seq.Seq ModeIndex.ModeIndex -> Modal.Modal card ability -> [(ModeInstance.ModeInstance, ClauseIndex.ClauseIndex, Clause.Clause card ability)]
-modesClauses chosen m = concatMap (\(mi, mode) -> zipWith (\n clause -> (mi, ClauseIndex.MkClauseIndex n, clause)) [0 ..] (Foldable.toList (Mode.clauses mode))) (chosenModes chosen m)
+modesClauses chosen m = Foldable.concatMap (\(mi, mode) -> zipWith (\n clause -> (mi, ClauseIndex.MkClauseIndex n, clause)) [0 ..] (Foldable.toList (Mode.clauses mode))) (chosenModes chosen m)
 
 -- CR 601.2c/700.2c: only the CHOSEN modes' target slots (union), each instance's
 -- slots under instanceSlot's name. Two modes may be chosen at once (CR 702.42a's
@@ -540,7 +540,7 @@ forcedSelection legal selection
   -- Forced to none only where the wrapped instruction admits nothing else:
   -- otherwise declining and choosing are both answers.
   | ModeSelection.ChooseOptionally inner <- selection =
-      if all Seq.null (selections legal inner) then Just Seq.empty else Nothing
+      if Foldable.all Seq.null (selections legal inner) then Just Seq.empty else Nothing
   -- "Choose zero" names nothing whatever is legal. No printing says it; the arm
   -- is here so the two below may assume a positive ceiling.
   | mostOf selection == Just 0 = Just Seq.empty
@@ -583,7 +583,7 @@ selectionSatisfiedBy legal selection chosen = case selection of
     let distinct = Set.fromList (Foldable.toList chosen)
         size = Natural.length chosen
      in size >= leastOf selection
-          && all (size <=) (mostOf selection)
+          && Foldable.all (size <=) (mostOf selection)
           && Set.isSubsetOf distinct legal
           && (allowsRepeatsIn selection || Set.size distinct == Seq.length chosen)
           && withinPawprints selection chosen
@@ -593,7 +593,7 @@ selectionSatisfiedBy legal selection chosen = case selection of
 -- never fits.
 withinPawprints :: ModeSelection.ModeSelection -> Seq.Seq ModeIndex.ModeIndex -> Bool
 withinPawprints selection chosen = case selection of
-  ModeSelection.ChoosePawprintsWithRepeats cp -> maybe False ((<= ChoosePawprints.most cp) . sum) (traverse (pawprintsOf selection) chosen)
+  ModeSelection.ChoosePawprintsWithRepeats cp -> maybe False ((<= ChoosePawprints.most cp) . Foldable.sum) (traverse (pawprintsOf selection) chosen)
   ModeSelection.ChooseOptionally inner -> withinPawprints inner chosen
   _ -> True
 

@@ -6,6 +6,7 @@ import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.ByteString.Builder as Builder
 import qualified Data.Char as Char
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Parun.Extra.Ord as Ord
 import qualified Parun.Extra.Semigroup as Semigroup
@@ -70,7 +71,7 @@ decodeCodePoint = do
 decodeHex :: Zepto.Parser Int
 decodeHex = do
   ds <- Monad.replicateM 4 $ Zepto.satisfy Char.isHexDigit
-  pure $ foldl' (\n d -> (16 * n) + Char.digitToInt d) 0 ds
+  pure $ Foldable.foldl' (\n d -> (16 * n) + Char.digitToInt d) 0 ds
 
 encode :: Parun.Json.String.String -> Builder.Builder
 encode =

@@ -45,7 +45,7 @@ cardsOf obj =
 -- | Whether some card of the object is owned by a player who did not begin the
 -- game owning it (CR 108.3, 407.3).
 ownerChanged :: Object.Object -> Bool
-ownerChanged obj = any (\(_, identity) -> CardIdentity.startingOwner identity /= Object.owner obj) (cardsOf obj)
+ownerChanged obj = Foldable.any (\(_, identity) -> CardIdentity.startingOwner identity /= Object.owner obj) (cardsOf obj)
 
 -- | CR 108.3 / 407.3: every card whose owner is not the player who began the
 -- game owning it, one row per card: each card of an object in the game, owned

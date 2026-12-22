@@ -20,6 +20,7 @@
 -- 118.3's payability gate and the payment prompt read.
 module Parun.Engine.KeywordCostRestriction where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
@@ -62,16 +63,16 @@ prohibited part candidates gs =
       -- word swap (CR 612.3) -- CombatRestriction.gathered's reading.
       grantedRules = Projection.grantedRuleAbilities gs
       ofPart = filter ((== part) . KeywordCostRestriction.part) . RuleAbilities.keywordCostRestrictions
-      fromGrant source = concatMap (fromRestriction source []) (ofPart (grantedRules source))
+      fromGrant source = Foldable.concatMap (fromRestriction source []) (ofPart (grantedRules source))
       fromPermanent source = case ofPart (Projection.ruleAbilitiesOf source gs) of
         -- Every permanent in almost every game.
         [] -> []
         restrictions ->
-          if (null setEffs || Projection.liveAfterLayers setEffs source gs)
+          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
             && not (removed source)
-            then concatMap (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
+            then Foldable.concatMap (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
             else []
       fromRestriction source changes restriction =
         let affected = KeywordCostRestriction.affected restriction
-         in filter (named source (if null changes then affected else Projection.rewriteAffected changes affected)) candidates
-   in Set.fromList (concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs)))
+         in filter (named source (if Foldable.null changes then affected else Projection.rewriteAffected changes affected)) candidates
+   in Set.fromList (Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs)))

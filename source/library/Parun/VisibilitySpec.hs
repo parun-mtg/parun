@@ -11,7 +11,7 @@ module Parun.VisibilitySpec where
 import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map as Map
@@ -189,7 +189,7 @@ miracleBeforePlacementSpec s registry = do
             (skeinsId, withSkeins) = S.addHandCard skeins S.alice (S.addCounter CounterKind.Loyalty 8 teferiId withTeferi)
             (_, withPiker) = S.addPermanent piker S.bob withSkeins
             (_, withPikers) = S.addPermanent piker S.bob withPiker
-            stocked = List.foldl' (\g owner -> snd (S.addLibraryCard piker owner g)) withPikers [S.alice, S.alice, S.alice, S.bob, S.bob, S.bob]
+            stocked = Foldable.foldl' (\g owner -> snd (S.addLibraryCard piker owner g)) withPikers [S.alice, S.alice, S.alice, S.bob, S.bob, S.bob]
             -- Added last, so on top.
             (_, withWrath) = S.addLibraryCard wrath S.bob stocked
             ready =
@@ -221,11 +221,11 @@ miracleBeforePlacementSpec s registry = do
   Spec.it s "CR 701.20a a miracle card is revealed while an earlier-placed trigger chooses its targets" $ do
     ((_, after), seen) <- board True
     Spec.assertEqWith s "CR 701.20a at both of alice's target prompts, she sees bob's revealed Wrath" seen [Visibility.Type.Visible, Visibility.Type.Visible]
-    Spec.assertEqWith s "CR 603.3b both emblem triggers went under bob's miracle trigger" (length (TurnRegisters.stack (GameState.turn after))) 3
+    Spec.assertEqWith s "CR 603.3b both emblem triggers went under bob's miracle trigger" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 3
   Spec.it s "CR 400.2 the same Wrath unrevealed is hidden from alice at those prompts" $ do
     ((_, after), seen) <- board False
     Spec.assertEqWith s "CR 400.2 at both of alice's target prompts, bob's Wrath is hidden from her" seen [Visibility.Type.Obscured, Visibility.Type.Obscured]
-    Spec.assertEqWith s "off the same board: only the two emblem triggers were put on the stack" (length (TurnRegisters.stack (GameState.turn after))) 2
+    Spec.assertEqWith s "off the same board: only the two emblem triggers were put on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 2
 
 -- CR 701.20d's shuffle, read inside the resolution that revealed the card --
 -- the window CR 701.20a keeps open while the spell resolves. No printing reads
@@ -276,7 +276,7 @@ shuffledRevealSpec s registry =
     Spec.assertEqWith s "CR 701.20d the shuffled Giant is a new object" (fmap ((== [found]) . fst) (at "discard")) (Just False)
     -- The control, off the same run: before the shuffle, bob saw it.
     Spec.assertEqWith s "CR 701.20a at the shuffle prompt bob sees the revealed Giant" (at "shuffle") (Just ([found], [Visibility.Type.Visible]))
-    Spec.assertEqWith s "bob discarded a card" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
+    Spec.assertEqWith s "bob discarded a card" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
 
 -- CR 401.5's special-action half, off printed cards: alice plays with her top
 -- card revealed (Future Sight) and turns Pine Walker face up (CR 116.2b). Paying
@@ -315,10 +315,10 @@ specialActionTopSpec s registry =
           case Asked.prompt asked of
             Prompt.ChooseAction _ pid actions | pid == S.alice -> do
               Monad.when shuffled (note "priority" g)
-              pure (Maybe.fromMaybe Action.Type.Pass (List.find (\action -> case action of Action.Type.TurnFaceUp oid _ -> oid == walker; _ -> False) actions))
+              pure (Maybe.fromMaybe Action.Type.Pass (Foldable.find (\action -> case action of Action.Type.TurnFaceUp oid _ -> oid == walker; _ -> False) actions))
             Prompt.ChooseManaSource _ pid _ sources _ | pid == S.alice -> do
               note ("payment " <> stage) g
-              pure (Just (if not shuffled && elem altar sources then altar else NonEmpty.head (NonEmpty.fromList (filter (/= altar) (NonEmpty.toList sources)))))
+              pure (Just (if not shuffled && Foldable.elem altar sources then altar else NonEmpty.head (NonEmpty.fromList (filter (/= altar) (NonEmpty.toList sources)))))
             Prompt.ChooseExtraManaSource {} -> pure Nothing
             Prompt.ChooseSacrifices {} -> pure (Set.singleton colossus)
             Prompt.Shuffle cards -> do
@@ -329,11 +329,11 @@ specialActionTopSpec s registry =
         at label = fmap snd (filter (\(l, _) -> l == label) seen)
     -- THE gameplay reading, and first: with the payment still under way, bob
     -- does not see the card the shuffle put on top.
-    Spec.assertBool s (not (null (at "payment after"))) "alice was asked for mana after the shuffle"
-    Spec.assertBool s (all (== Visibility.Type.Obscured) (at "payment after")) "CR 401.5 at each payment prompt after the shuffle, bob does not see her new top card"
+    Spec.assertBool s (not (Foldable.null (at "payment after"))) "alice was asked for mana after the shuffle"
+    Spec.assertBool s (Foldable.all (== Visibility.Type.Obscured) (at "payment after")) "CR 401.5 at each payment prompt after the shuffle, bob does not see her new top card"
     Spec.assertEqWith s "CR 401.5 once the Walker is face up, he does" (take 1 (at "priority")) [Visibility.Type.Visible]
     -- The controls, off the same run.
-    Spec.assertBool s (not (null (at "payment before")) && all (== Visibility.Type.Visible) (at "payment before")) "before the shuffle, he sees the top card as the action began"
+    Spec.assertBool s (not (Foldable.null (at "payment before")) && Foldable.all (== Visibility.Type.Visible) (at "payment before")) "before the shuffle, he sees the top card as the action began"
     Spec.assertEqWith s "CR 702.37e the Walker was turned face up" (fmap Object.facing (Game.lookupObject walker after)) (Just Facing.FaceUp)
     Spec.assertBool s (Game.topOf Zone.Library S.alice after /= Just top) "the shuffle changed her top card"
 
@@ -363,12 +363,12 @@ apertureMidInstructionSpec s registry =
     let answer :: Asked.Asked GameState.GameState r -> State.State [(Maybe ObjectId.ObjectId, Visibility.Type.Visibility)] r
         answer asked =
           let g = Asked.game asked
-              idle = null (TurnRegisters.stack (GameState.turn g))
+              idle = Foldable.null (TurnRegisters.stack (GameState.turn g))
            in case Asked.prompt asked of
                 Prompt.ChooseAction _ pid actions
                   | pid == S.alice ->
                       let activation action = case action of Action.Type.Activate oid _ -> oid == aperture; _ -> False
-                       in pure (Maybe.fromMaybe Action.Type.Pass (List.find activation actions <|> (if idle then List.find (S.isCastOf study) actions else Nothing)))
+                       in pure (Maybe.fromMaybe Action.Type.Pass (Foldable.find activation actions <|> (if idle then Foldable.find (S.isCastOf study) actions else Nothing)))
                 Prompt.ChooseManaSource _ _ _ sources _ -> pure (Just (NonEmpty.head sources))
                 Prompt.ChooseExtraManaSource {} -> pure Nothing
                 Prompt.Shuffle cards -> pure (filter (== bears) cards <> filter (/= bears) cards)

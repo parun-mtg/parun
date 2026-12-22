@@ -2,6 +2,7 @@
 
 module Parun.Codec.CostReduction where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.CostComponent as CostComponent
@@ -32,7 +33,7 @@ import qualified Parun.Types.CostReduction as CostReduction
 codec :: Codec.Codec CostReduction.CostReduction
 codec =
   let check reduction
-        | not (null (CostReduction.components reduction)),
+        | not (Foldable.null (CostReduction.components reduction)),
           CostReduction.direction reduction == CostDirection.Type.Less =
             Left (Text.pack "CostReduction: components reduce nothing; only a More carries them")
         | otherwise = Right reduction

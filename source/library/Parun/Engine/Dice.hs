@@ -9,6 +9,7 @@
 module Parun.Engine.Dice where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
@@ -77,8 +78,8 @@ rerollOffers :: RerollReach.RerollReach -> Natural.Natural -> Maybe Natural.Natu
 rerollOffers reach sides natural modifiers =
   let matches modifier =
         ModifiedRoll.modifier modifier == RollModifier.Reroll reach
-          && all (== sides) (ModifiedRoll.sides modifier)
-          && all (\stated -> natural == Just stated) (ModifiedRoll.natural modifier)
+          && Foldable.all (== sides) (ModifiedRoll.sides modifier)
+          && Foldable.all (\stated -> natural == Just stated) (ModifiedRoll.natural modifier)
    in filter (matches . snd) modifiers
 
 -- | Pippa, Duchess of Dice's ruling ("Die creatures ... can be rerolled at any
@@ -110,7 +111,7 @@ adjustOffers sides modifiers =
   let amountOf (stated, modifier) = case ModifiedRoll.modifier modifier of
         RollModifier.Reroll _ -> Nothing
         RollModifier.IncreaseOrDecrease amount ->
-          if all (== sides) (ModifiedRoll.sides modifier) then Just (stated, modifier, amount) else Nothing
+          if Foldable.all (== sides) (ModifiedRoll.sides modifier) then Just (stated, modifier, amount) else Nothing
    in Maybe.mapMaybe amountOf modifiers
 
 -- | CR 706.2b: which of the competing modifiers `roller` applies next, each
@@ -129,7 +130,7 @@ pickModifier :: PlayerId.PlayerId -> (a -> Maybe (Natural.Natural, Natural.Natur
 pickModifier roller dieOf candidates = case candidates of
   [] -> pure Nothing
   first : rest
-    | null rest -> pure (Just (first, rest))
+    | Foldable.null rest -> pure (Just (first, rest))
     | otherwise -> do
         gs <- State.get
         index <- Game.choose (Prompt.ChooseRollModifier (Decide.deciderFor roller gs) roller (fmap (\(_, stated, reached) -> (stated, dieOf reached)) (first :| rest)))
@@ -189,8 +190,8 @@ readsNoStater cost =
           CostAmount.Announced _ -> False
         _ -> False
       candidateOnly f = case f of
-        Filter.And fs -> all candidateOnly fs
-        Filter.Or fs -> all candidateOnly fs
+        Filter.And fs -> Foldable.all candidateOnly fs
+        Filter.Or fs -> Foldable.all candidateOnly fs
         Filter.Not g -> candidateOnly g
         Filter.HasSubtype _ -> True
         Filter.HasCardType _ -> True
@@ -198,7 +199,7 @@ readsNoStater cost =
         -- "You" is the payer, whom both offers share.
         Filter.HeldBy _ (ControllerRelation.Related _) -> True
         _ -> False
-   in maybe False (null . ManaCost.unwrap) (Cost.mana cost) && all component (Cost.components cost)
+   in maybe False (Foldable.null . ManaCost.unwrap) (Cost.mana cost) && Foldable.all component (Cost.components cost)
 
 -- | Spend a modifier's budget once it is taken; a no-op for an unbudgeted one.
 spendLimit :: Maybe ObjectId.ObjectId -> ModifiedRoll.ModifiedRoll -> GameState.GameState -> GameState.GameState
@@ -249,7 +250,7 @@ spendLimit stated modifier gs = case stated of
 ignoreLowest :: (Ord k) => PlayerId.PlayerId -> (a -> Integer) -> (a -> k) -> (a -> (Natural.Natural, PlayerId.PlayerId, [GameEvent.GameEvent], [Natural.Natural])) -> Natural.Natural -> [a] -> Game.Type.Game [a]
 ignoreLowest roller valueOf keyOf shownOf n rolls = case NonEmpty.nonEmpty rolls of
   Just held | n > 0 -> do
-    let low = minimum (fmap valueOf held)
+    let low = Foldable.minimum (fmap valueOf held)
         tied = fmap fst (filter (\(_, roll) -> valueOf roll == low) (zip [0 :: Int ..] rolls))
         firstOfEach seen indices = case indices of
           [] -> []

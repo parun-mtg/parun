@@ -8,7 +8,7 @@
 -- reaches. Split out of Parun.ReplacementSpec, which keeps the machinery.
 module Parun.ShieldCounterSpec where
 
-import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -66,9 +66,9 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
       board extra scaler = do
         plains <- S.printingOf s registry "Plains"
         protector <- S.printingOf s registry "Swooping Protector"
-        extras <- Monad.mapM (S.printingOf s registry) extra
-        seat <- Monad.mapM (\(name, _) -> S.printingOf s registry name) scaler
-        let landed = List.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (S.landsInPlay plains 4) extras
+        extras <- traverse (S.printingOf s registry) extra
+        seat <- traverse (\(name, _) -> S.printingOf s registry name) scaler
+        let landed = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (S.landsInPlay plains 4) extras
             seated = case (seat, scaler) of
               (Just printing, Just (_, pid)) -> snd (S.addPermanent printing pid landed)
               _ -> landed
@@ -142,7 +142,7 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
         -- CR 122.2: no assertion about the dead permanent's counters. They ceased to
         -- exist with the incarnation that held them, so the id reads 0 whether the
         -- shield was spent or ignored, which tells the two apart not at all.
-        Spec.assertEqWith s "and it reached its owner's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice byRule)) 1
+        Spec.assertEqWith s "and it reached its owner's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice byRule)) 1
   -- The gather's SHORT-CIRCUIT reads copiable rules text, and a shield counter is
   -- on none of it: Projection.replacementsAffecting would answer [] for a board whose only
   -- replacement is CR 122.1c's, so this case is what makes that disjunct
@@ -371,14 +371,14 @@ hurrJackalSpec s registry = Spec.describe s "Hurr Jackal (CR 701.19c)" $ do
       -- CR 701.19c's sharp half: the prohibited creature's shield was never
       -- APPLIED, so it was never spent either. One of the two shields went, and
       -- it is the one that regenerated the Mammoth.
-      Spec.assertEqWith s "the unapplied shield was not consumed" (length (StoredEffects.replacements (GameState.stored settled))) 1
+      Spec.assertEqWith s "the unapplied shield was not consumed" (Foldable.length (StoredEffects.replacements (GameState.stored settled))) 1
   Spec.it s "CR 701.19a the same board without the ability: both shields hold"
     . withBoard
     $ \_ (control, victim, bystander, _) -> do
       let settled = S.settleSba (hurtBoth victim bystander control)
       Spec.assertBool s (Set.member victim (GameState.battlefield settled)) "the Piker regenerates when nothing forbade it"
       Spec.assertBool s (Set.member bystander (GameState.battlefield settled)) "and so does the Mammoth"
-      Spec.assertEqWith s "nothing reached bob's graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob settled)) 0
+      Spec.assertEqWith s "nothing reached bob's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob settled)) 0
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do

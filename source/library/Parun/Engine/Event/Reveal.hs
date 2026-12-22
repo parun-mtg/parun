@@ -6,7 +6,6 @@ module Parun.Engine.Event.Reveal where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -212,12 +211,12 @@ settleRevealedTops gs =
       lapsed = fmap snd (filter (\(pid, oid) -> (Map.lookup pid now /= Just oid) && (Game.zoneOf oid gs == Just Zone.Library)) (Map.toList (GameState.revealedTops gs)))
       reminted = Foldable.foldl' (\g oid -> snd (remint oid g)) gs lapsed
       -- Taken anew only once a remint has changed the state.
-      printedReminted = if null lapsed then printed else PlayerEffect.printedRows reminted
+      printedReminted = if Foldable.null lapsed then printed else PlayerEffect.printedRows reminted
       seated = Map.keys (GameState.players reminted)
       seen = do
         pid <- seated
         Just top <- [Game.shownTop pid reminted]
-        Monad.guard (any (\seat -> Visibility.seesGiven printedReminted seat top reminted == Visibility.Type.Visible) seated)
+        Monad.guard (Foldable.any (\seat -> Visibility.seesGiven printedReminted seat top reminted == Visibility.Type.Visible) seated)
         pure top
    in (Foldable.foldl' (flip Record.expose) reminted seen) {GameState.revealedTops = now}
 
@@ -255,7 +254,7 @@ leavingReveals asOf oid =
 -- read off `asOf`: seen by all there, or revealed as it went (leavingReveals).
 -- Parun.Types.LeftTheGame's `revealed`.
 leavingSeen :: GameState.GameState -> ObjectId.ObjectId -> Bool
-leavingSeen asOf oid = Visibility.seenByEveryone oid asOf || not (null (leavingReveals asOf oid))
+leavingSeen asOf oid = Visibility.seenByEveryone oid asOf || not (Foldable.null (leavingReveals asOf oid))
 
 -- | CR 708.9: "a face-down component of a merged permanent", revealed by its
 -- owner as the permanent leaves the battlefield, as its owner leaves the game,
@@ -289,9 +288,9 @@ componentReveals asOf oid =
 -- for every owner at once, recorded as one event group. Parun.FaceDownSpec's
 -- "CR 708.9 the end of the game reveals" case proves it.
 endOfGameReveals :: GameState.GameState -> GameState.GameState
-endOfGameReveals gs = case concatMap (leavingReveals gs) (Map.keys (GameState.objects gs)) of
+endOfGameReveals gs = case Foldable.concatMap (leavingReveals gs) (Map.keys (GameState.objects gs)) of
   [] -> gs
-  revealed -> Record.simultaneouslyPure (\g -> List.foldl' (flip Record.recordEvent) g revealed) gs
+  revealed -> Record.simultaneouslyPure (\g -> Foldable.foldl' (flip Record.recordEvent) g revealed) gs
 
 -- CR 121.8: the spell became cast (CR 601.2i) or the ability activated (CR
 -- 602.2b), so the cards drawn meanwhile turn face up and a reveal they were
@@ -305,12 +304,12 @@ turnUpKeptDraws :: Game.Type.Game ()
 turnUpKeptDraws = do
   kept <- State.gets (Scratch.keptFaceDown . GameState.scratch)
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.keptFaceDown = Nothing, Scratch.announcedTops = Nothing}})
-  Monad.forM_ (foldMap Map.toAscList kept) $ \(drawn, nth) -> do
+  Foldable.for_ (foldMap Map.toAscList kept) $ \(drawn, nth) -> do
     gs <- State.get
     case Game.lookupObject drawn gs of
       Just obj | Object.zone obj == Zone.Hand -> offerDrawReveals (Object.owner obj) drawn nth RevealTiming.OnceCast
-      _ -> Monad.forM_ (Game.ownerWithLastKnown drawn gs) $ \pid ->
-        Monad.forM_ (PlayerEffect.drawReveals pid nth gs) $ \(source, _) ->
+      _ -> Foldable.for_ (Game.ownerWithLastKnown drawn gs) $ \pid ->
+        Foldable.for_ (PlayerEffect.drawReveals pid nth gs) $ \(source, _) ->
           State.modify' (Record.recordEvent (GameEvent.KeptDrawUnrevealed (KeptDrawUnrevealed.MkKeptDrawUnrevealed pid source)))
 
 -- CR 121.9: the reveals a player's @nth@ draw of a turn is offered "as it's
@@ -335,8 +334,8 @@ revealUnderStatics pid drawn nth timing = do
   gs <- State.get
   let rows = PlayerEffect.drawReveals pid nth gs
       decider = Decide.deciderFor pid gs
-  Monad.when (elem RevealObligation.Optional (fmap (DrawReveal.obligation . snd) rows)) (look pid drawn)
-  Monad.forM_ rows $ \(source, drawReveal) -> do
+  Monad.when (Foldable.elem RevealObligation.Optional (fmap (DrawReveal.obligation . snd) rows)) (look pid drawn)
+  Foldable.for_ rows $ \(source, drawReveal) -> do
     revealing <- case DrawReveal.obligation drawReveal of
       RevealObligation.Mandatory -> pure True
       RevealObligation.Optional -> (== OptionalDecision.Exercises) <$> Game.choose (Prompt.OfferedExtra decider pid source (PlayerEffect.Type.RevealsDraw drawReveal))
@@ -439,7 +438,7 @@ offerMiracleReveal pid drawn = do
 reveal :: RevealCause.RevealCause -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 reveal cause pid oid = do
   gs <- State.get
-  Monad.mapM_ (State.modify' . Record.recordEvent) (revealedOn cause pid oid (Projection.boardAsEntering gs))
+  Foldable.traverse_ (State.modify' . Record.recordEvent) (revealedOn cause pid oid (Projection.boardAsEntering gs))
 
 -- | CR 701.20a: an effect's reveal, kept "for as long as necessary to complete
 -- the parts of the effect that card is relevant to" -- read as the rest of the
@@ -460,7 +459,7 @@ arrangeTopTwo source pid = do
   let holder = Plane.planarDeckHolder pid gs
   case Game.sideDeckOf SideDeck.Planar holder gs of
     first : second : rest -> do
-      Monad.mapM_ (look pid) [first, second]
+      Foldable.traverse_ (look pid) [first, second]
       chosen <- Game.chooseAmong (\decider asked -> Prompt.ChooseCardFromAmong decider asked source) pid [first, second]
       let top = Maybe.fromMaybe first chosen
           bottom = if top == first then second else first
@@ -476,7 +475,7 @@ arrangeTopTwo source pid = do
 look :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 look pid oid = do
   gs <- State.get
-  Monad.forM_ (Game.lookupObject oid gs) $ \_ ->
+  Foldable.for_ (Game.lookupObject oid gs) $ \_ ->
     State.modify' (Record.recordEvent (GameEvent.Looked (Looked.MkLooked pid oid (Projection.projectShown oid gs) (Decide.privyTo pid gs))))
 
 -- | CR 701.20a: keep a revealed card revealed for a window, beside any it
@@ -488,7 +487,7 @@ stampReveal window oid = State.modify' (\gs -> gs {GameState.objects = Map.adjus
 -- | CR 701.20a: end one window on every object that holds it.
 closeReveal :: RevealWindow.RevealWindow -> GameState.GameState -> GameState.GameState
 closeReveal window gs
-  | any (Set.member window . Object.revealed) (GameState.objects gs) = gs {GameState.objects = fmap (\obj -> obj {Object.revealed = Set.delete window (Object.revealed obj)}) (GameState.objects gs)}
+  | Foldable.any (Set.member window . Object.revealed) (GameState.objects gs) = gs {GameState.objects = fmap (\obj -> obj {Object.revealed = Set.delete window (Object.revealed obj)}) (GameState.objects gs)}
   | otherwise = gs
 
 -- `reveal`'s event, read off `gs` without recording it: Nothing when the object

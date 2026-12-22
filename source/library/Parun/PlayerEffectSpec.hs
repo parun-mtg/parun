@@ -90,7 +90,7 @@
 -- turn's casts; Angelic Arbiter's is a scenario.
 module Parun.PlayerEffectSpec where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
@@ -612,7 +612,7 @@ phyrexianDiscountBoard :: Printing.Printing -> Printing.Printing -> Printing.Pri
 phyrexianDiscountBoard forest discount cub growth copies n =
   let base = S.landsInPlay forest n
       put g _ = snd (S.addPermanent discount S.alice g)
-      withCopies = List.foldl' put base [1 .. copies]
+      withCopies = Foldable.foldl' put base [1 .. copies]
       (cubId, gs1) = S.addHandCard cub S.alice withCopies
       (growthId, gs2) = S.addHandCard growth S.alice gs1
    in ( cubId,
@@ -713,7 +713,7 @@ snowDiscountBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing
 snowDiscountBoard forest discount cub piker copies n =
   let base = S.landsInPlay forest n
       put g _ = snd (S.addPermanent discount S.alice g)
-      withCopies = List.foldl' put base [1 .. copies]
+      withCopies = Foldable.foldl' put base [1 .. copies]
       (cubId, gs1) = S.addHandCard cub S.alice withCopies
       (pikerId, gs2) = S.addHandCard piker S.alice gs1
    in ( cubId,
@@ -807,7 +807,7 @@ hybridDiscountBoard :: Printing.Printing -> Printing.Printing -> Printing.Printi
 hybridDiscountBoard land discount spell solRing copies n =
   let base = S.landsInPlay land n
       put g _ = snd (S.addPermanent discount S.alice g)
-      withCopies = List.foldl' put base [1 .. copies]
+      withCopies = Foldable.foldl' put base [1 .. copies]
       (spellId, gs1) = S.addHandCard spell S.alice withCopies
       (ringId, gs2) = S.addHandCard solRing S.alice gs1
    in ( spellId,
@@ -909,9 +909,9 @@ reliquaryHandOfNine :: Printing.Printing -> [Printing.Printing] -> GameState.Gam
 reliquaryHandOfNine plains extra =
   let gs0 = Setup.emptyGame S.bothPlayers
       put g printing = snd (S.addPermanent printing S.alice g)
-      withExtra = List.foldl' put gs0 extra
+      withExtra = Foldable.foldl' put gs0 extra
       add g _ = snd (S.addHandCard plains S.alice g)
-   in List.foldl' add withExtra [1 .. 9 :: Int]
+   in Foldable.foldl' add withExtra [1 .. 9 :: Int]
 
 reliquaryCleanup :: GameState.GameState -> GameState.GameState
 reliquaryCleanup gs = S.runPure S.identityAnswer gs (Engine.runTurnBasedActions (Phase.Ending EndingStep.Cleanup))
@@ -928,7 +928,7 @@ reliquaryTowerSpec s registry =
       plains <- S.printingOf s registry "Plains"
       let after = reliquaryCleanup (reliquaryHandOfNine plains [])
       Spec.assertEqWith s "hand" (S.handSize S.alice after) 7
-      Spec.assertEqWith s "two discarded" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 2
+      Spec.assertEqWith s "two discarded" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 2
 
 -- alice's board with BOTH maximum-hand-size effects live, built in one of the two
 -- orders: `ringsFirst` decides whether The Ten Rings' printed CR 613.7a effect is
@@ -954,8 +954,8 @@ ringsAndRestoration ringsFirst plains island tenRings restoration =
       -- Seven Islands, because the sorcery costs {4}{U}{U}{U} and is CAST rather
       -- than placed on the stack: a modal double-faced card put there by hand has
       -- no chosen half, and CR 712.8b makes that choice part of casting it.
-      withLands = List.foldl' (add island) gs0 [1 .. 7 :: Int]
-      stocked = List.foldl' stockLibrary (List.foldl' stockHand withLands [1 .. 5 :: Int]) [1 .. 10 :: Int]
+      withLands = Foldable.foldl' (add island) gs0 [1 .. 7 :: Int]
+      stocked = Foldable.foldl' stockLibrary (Foldable.foldl' stockHand withLands [1 .. 5 :: Int]) [1 .. 10 :: Int]
       (spellId, withSpell) = S.addHandCard restoration S.alice stocked
       ready =
         withSpell
@@ -1077,13 +1077,13 @@ storedSpec s registry =
     Spec.it s "CR 514.2 the cleanup sweep drops an AtCleanup player effect" $
       let after = Expiry.dropAtCleanup silenced
        in do
-            Spec.assertEqWith s "one stored before" (length (StoredEffects.playerEffects (GameState.stored silenced))) 1
+            Spec.assertEqWith s "one stored before" (Foldable.length (StoredEffects.playerEffects (GameState.stored silenced))) 1
             Spec.assertEqWith s "none after" (StoredEffects.playerEffects (GameState.stored after)) []
             Spec.assertBool s (not (PlayerEffect.prohibitsCasting S.bob anySpellId VariableChoice.Announced after)) "and bob may cast again"
 
     Spec.it s "CR 514.2 the cleanup sweep keeps a Never player effect" $
       let forever = S.addPlayerEffect Expiry.Type.Never (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.Opponent)) PlayerEffect.Type.CantCastSpells S.alice base
-       in Spec.assertEqWith s "survives" (length ((StoredEffects.playerEffects . GameState.stored) (Expiry.dropAtCleanup forever))) 1
+       in Spec.assertEqWith s "survives" (Foldable.length ((StoredEffects.playerEffects . GameState.stored) (Expiry.dropAtCleanup forever))) 1
 
     -- THE DISCRIMINATING SHAPE: two entries, keyed to the two different
     -- players, on the SAME handoff. An indiscriminate sweep (one that
@@ -1112,7 +1112,7 @@ storedSpec s registry =
           (changed, swept) = Engine.runGamePure S.identityAnswer conditional (Expiry.sweepConditional Nothing)
       Spec.assertBool s (PlayerEffect.prohibitsCasting S.bob anySpellId VariableChoice.Announced conditional) "still prohibited while the source stands"
       Spec.assertBool s (not changed) "the sweep reports no change"
-      Spec.assertEqWith s "still stored" (length (StoredEffects.playerEffects (GameState.stored swept))) 1
+      Spec.assertEqWith s "still stored" (Foldable.length (StoredEffects.playerEffects (GameState.stored swept))) 1
       Spec.assertBool s (PlayerEffect.prohibitsCasting S.bob anySpellId VariableChoice.Announced swept) "still prohibited after a no-op sweep"
 
     Spec.it s "CR 611.2b the conditional sweep deletes a player effect whose condition has failed" $ do

@@ -10,6 +10,7 @@
 -- Zurgo's gate on one step of one player's turn.
 module Parun.ObjectRestrictionSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Keyword as Engine.Keyword
@@ -62,6 +63,6 @@ zurgoSpec s registry =
             }
         endStep = Phase.Ending EndingStep.EndStep
     -- The control: the grant reaches the token where the gate holds.
-    Spec.assertBool s (notElem token (offered (at S.alice endStep))) "alice's end step: the token is not offered"
-    Spec.assertBool s (elem token (offered (at S.alice Phase.PostcombatMain))) "alice's main phase: the token is offered"
-    Spec.assertBool s (elem token (offered (at S.bob endStep))) "bob's end step: the token is offered"
+    Spec.assertBool s (Foldable.notElem token (offered (at S.alice endStep))) "alice's end step: the token is not offered"
+    Spec.assertBool s (Foldable.elem token (offered (at S.alice Phase.PostcombatMain))) "alice's main phase: the token is offered"
+    Spec.assertBool s (Foldable.elem token (offered (at S.bob endStep))) "bob's end step: the token is offered"

@@ -29,6 +29,7 @@
 -- the ordinary one.
 module Parun.ActivationProhibitionSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
@@ -87,14 +88,14 @@ arrestSpec s registry = Spec.describe s "NonManaAbility" $ do
   Spec.it s "CR 602.2/101.2 whole cards: an Arrested creature's ability is not offered, and its twin's is" $ do
     (victim, twin, gs) <- enchanted s registry "Arrest" "Prodigal Sorcerer"
     let offered = activatableIds (Action.legalActions S.bob gs)
-    Spec.assertBool s (notElem victim offered) "the enchanted Prodigal Sorcerer's ability is withheld"
+    Spec.assertBool s (Foldable.notElem victim offered) "the enchanted Prodigal Sorcerer's ability is withheld"
     Spec.assertEqWith s "and its twin's is the one offer left" offered [twin]
   -- Realmbreaker's Grasp exempts a MANA ability and nothing else, so its answer
   -- here is Arrest's: this is the half of CR 605.1a's division it still forbids.
   Spec.it s "CR 602.2/101.2 whole cards: Realmbreaker's Grasp withholds the same non-mana ability" $ do
     (victim, twin, gs) <- enchanted s registry "Realmbreaker's Grasp" "Prodigal Sorcerer"
     let offered = activatableIds (Action.legalActions S.bob gs)
-    Spec.assertBool s (notElem victim offered) "the enchanted Prodigal Sorcerer's ability is withheld"
+    Spec.assertBool s (Foldable.notElem victim offered) "the enchanted Prodigal Sorcerer's ability is withheld"
     Spec.assertEqWith s "and its twin's is the one offer left" offered [twin]
 
 -- CR 605.3a's windows, where the two producers part company. THE PAIR IS THE
@@ -105,7 +106,7 @@ manaAbilitySpec s registry = Spec.describe s "ManaAbility" $ do
   Spec.it s "CR 605.3a/101.2 whole cards: an Arrested Llanowar Elves is not a mana source, and its twin is" $ do
     (victim, twin, gs) <- enchanted s registry "Arrest" "Llanowar Elves"
     let offered = activatableIds (Action.legalActions S.bob gs)
-    Spec.assertBool s (notElem victim offered) "Arrest names no kind, so the mana ability goes too"
+    Spec.assertBool s (Foldable.notElem victim offered) "Arrest names no kind, so the mana ability goes too"
     Spec.assertEqWith s "and its twin is the one offer left" offered [twin]
   Spec.it s "CR 605.1a whole cards: Realmbreaker's Grasp leaves the same Elves' mana ability alone" $ do
     (victim, twin, gs) <- enchanted s registry "Realmbreaker's Grasp" "Llanowar Elves"

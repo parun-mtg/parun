@@ -394,7 +394,7 @@ standingOf gs =
       graveyardGrantInForce = Projection.mintingOrTriggeredGrantInForce (Keyword.graveyardTriggeredAbilitiesOf Projection.spellStaticTypes) gs
       inGraveyards =
         Map.fromList
-          (concatMap (Maybe.mapMaybe graveyardCandidate . Foldable.toList) (Map.elems (GameState.graveyard gs)))
+          (Foldable.concatMap (Maybe.mapMaybe graveyardCandidate . Foldable.toList) (Map.elems (GameState.graveyard gs)))
       -- CR 113.6k's third zone, `inGraveyards` one zone over: every card in exile
       -- carrying an ability that functions from there. Rule 702.55c is the
       -- sentence it exists for -- "triggered abilities of cards with haunt that
@@ -447,7 +447,7 @@ standingOf gs =
             Just face <- Projection.abilityFaceOf oid obj gs ->
               let inExileZone subtypes triggered keywords = Maybe.mapMaybe (functionsIn subtypes (Face.delayedAbilities face) Zone.Exile) triggered <> fmap whole (Keyword.exileTriggeredAbilitiesOf keywords)
                   onFace = inExileZone (Set.fromList (TypeLine.subtypes (Face.typeLine face))) (Face.triggeredAbilities face) (Face.keywords face)
-               in if null onFace && not exileGrantInForce
+               in if Foldable.null onFace && not exileGrantInForce
                     then Nothing
                     else
                       let pc = Projection.project oid gs
@@ -489,7 +489,7 @@ standingOf gs =
       --
       -- Not implemented: Arena keeps a covercast trigger from a hidden zone
       -- hidden from opponents; here it is put on the stack in the open (#6391).
-      statesHere zone = any (Set.member zone . TriggeredAbility.functionsFrom) . Face.triggeredAbilities
+      statesHere zone = Foldable.any (Set.member zone . TriggeredAbility.functionsFrom) . Face.triggeredAbilities
       statingIn zone = Projection.statingPrintings (statesHere zone) gs
       statedCandidate zone stating oid = case Game.lookupObject oid gs of
         Just obj
@@ -630,7 +630,7 @@ fileBoards gs =
       unfiled = Seq.takeWhileR (\logged -> Map.notMember (LoggedEvent.group logged) filed) (Seq.drop (Natural.toIntSaturating (TurnRegisters.scannedThrough (GameState.turn gs))) (TurnRegisters.events (GameState.turn gs)))
       groups = filter (not . open) (fmap LoggedEvent.group (Foldable.toList unfiled))
       board = gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAfterEvent = Map.empty, Snapshots.boardBeforeEvent = Map.empty, Snapshots.boardAtControlSample = Nothing}}
-   in if null groups then gs else gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAfterEvent = List.foldl' (\m group -> Map.insert group board m) filed groups}}
+   in if Foldable.null groups then gs else gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAfterEvent = Foldable.foldl' (\m group -> Map.insert group board m) filed groups}}
 
 -- The zone change an event describes, if it is one.
 movedOf :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
@@ -782,9 +782,9 @@ eventWithinRange board gs perspective event = case perspective of
             -- the turn's players.
             playerWithin pid =
               reaches pid || case event of
-                GameEvent.StepBegan _ -> any (\mate -> Turn.sharesTurn gs pid mate && reaches mate) (GameState.seating gs)
+                GameEvent.StepBegan _ -> Foldable.any (\mate -> Turn.sharesTurn gs pid mate && reaches mate) (GameState.seating gs)
                 _ -> False
-         in all playerWithin players && all objectWithin objects
+         in Foldable.all playerWithin players && Foldable.all objectWithin objects
 
 -- CR 801.7: the objects and players an event involves, which is what "happens
 -- entirely within" a range is asked of. The event as its trigger event names
@@ -1048,7 +1048,7 @@ looksBack condition = case condition of
   -- does -- the ability is on the rule's list if the rule reaches it at all, and
   -- a condition that does not look back is unaffected, since its own matcher
   -- still has to admit the candidate.
-  TriggerCondition.AnyOf conditions -> any looksBack conditions
+  TriggerCondition.AnyOf conditions -> Foldable.any looksBack conditions
   TriggerCondition.CausedBy narrowed -> looksBack (CausedBy.condition narrowed)
   -- CR 708.8 leaves the permanent on the battlefield, so there is no departure
   -- for a look-back to recover and the live read is what CR 603.10's first
@@ -1261,7 +1261,7 @@ batchScoped condition = case condition of
   -- one or more`, 2026-11-16). EachOccurrence (Mayhem Devil) is CR 603.2c's
   -- second sentence.
   TriggerCondition.PermanentSacrificed t -> SacrificeTrigger.batching t == Batching.OneOrMore
-  TriggerCondition.AnyOf conditions -> any batchScoped conditions
+  TriggerCondition.AnyOf conditions -> Foldable.any batchScoped conditions
   TriggerCondition.CausedBy narrowed -> batchScoped (CausedBy.condition narrowed)
   TriggerCondition.TurnedFaceUp _ -> False
   TriggerCondition.FaceDownPermanentLeavesRevealed -> False
@@ -1482,15 +1482,15 @@ arrivalsIfRead ability =
   let unnamed condition = case condition of
         TriggerCondition.Leaves {} -> True
         TriggerCondition.AbilityActivated {} -> True
-        TriggerCondition.AnyOf conditions -> all unnamed (filter bindsArrival conditions)
+        TriggerCondition.AnyOf conditions -> Foldable.all unnamed (filter bindsArrival conditions)
         TriggerCondition.CausedBy narrowed -> unnamed (CausedBy.condition narrowed)
         _ -> False
       arrivals = [Binding.became, Binding.departedCard]
       bindsArrival condition =
         let slots = Set.union (Event.Binding.eventBindingSlots condition) (Event.Binding.eventBindingSlotsSometimes condition)
-         in any (\slot -> Set.member slot slots) arrivals
-   in if unnamed (TriggeredAbility.condition ability) && all Slots.slotsAreExhaustive (Modal.allEffects (TriggeredAbility.modal ability))
-        then \bindings -> foldr Map.delete bindings (filter (\x -> Map.notMember x (Slots.triggeredAbilitySlots ability)) arrivals)
+         in Foldable.any (\slot -> Set.member slot slots) arrivals
+   in if unnamed (TriggeredAbility.condition ability) && Foldable.all Slots.slotsAreExhaustive (Modal.allEffects (TriggeredAbility.modal ability))
+        then \bindings -> Foldable.foldr Map.delete bindings (filter (\x -> Map.notMember x (Slots.triggeredAbilitySlots ability)) arrivals)
         else id
 
 -- CR 805.4d: the players a step beginning triggers this ability once each for,
@@ -2002,7 +2002,7 @@ eventTriggersGiven scope standing events gs =
       -- Disjoint from `leftGraveyardLater`'s entry, an id departing at exactly
       -- one group. Proved by Parun.ZoneTriggerSpec's "CR 603.10a a card's own
       -- leaves-your-graveyard trigger sees its own departure".
-      leftGraveyardSame = fmap (Map.filter (not . null . snd) . Map.map (fmap (filter (looksBack . fst))) . Map.unions . fmap (leftGraveyard . LoggedEvent.event) . NonEmpty.toList) groups
+      leftGraveyardSame = fmap (Map.filter (not . Foldable.null . snd) . Map.map (fmap (filter (looksBack . fst))) . Map.unions . fmap (leftGraveyard . LoggedEvent.event) . NonEmpty.toList) groups
       -- CR 603.10a on the ARRIVAL side: a look-back condition is checked against
       -- "the appearance of objects immediately prior to the event", when a card
       -- the event's OWN group put into a graveyard was not there yet. So such a
@@ -2013,7 +2013,7 @@ eventTriggersGiven scope standing events gs =
       -- does not see the death that buried its own card" proves it.
       arrivedSame = fmap arrivalsIn groups
       notYetThere arrived =
-        Map.filter (not . null . snd) . Map.mapWithKey (\oid entry -> if Set.member oid arrived then fmap (filter (not . looksBack . fst)) entry else entry)
+        Map.filter (not . Foldable.null . snd) . Map.mapWithKey (\oid entry -> if Set.member oid arrived then fmap (filter (not . looksBack . fst)) entry else entry)
       -- The graveyard each group's events are checked against: the live read,
       -- plus what departed later or looks back at its own departure, less what
       -- arrived later, and less the look-back conditions of what arrived in
@@ -2267,7 +2267,7 @@ eventTriggersGiven scope standing events gs =
                 Monad.guard (Set.notMember oid (GameState.command gs))
                 Just face <- [Game.faceOfWithLastKnown oid gs]
                 let abilities = filter (looksBack . fst) (fmap whole (Face.triggeredAbilities face))
-                Monad.guard (not (null abilities))
+                Monad.guard (not (Foldable.null abilities))
                 pure (oid, (TurnedUpOffDeck.player e, abilities))
             )
         _ -> Map.empty
@@ -2582,7 +2582,7 @@ eventTriggersGiven scope standing events gs =
             -- triggers once, controlled by the planar controller (CR 311.7,
             -- 901.6; Plane.planarYous).
             fires (cond, ab) =
-              any (\you -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid you cond event) (Plane.planarYous oid (controllerFor cond) gs)
+              Foldable.any (\you -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid you cond event) (Plane.planarYous oid (controllerFor cond) gs)
                 && eventWithinRange board gs (Plane.rangePerspective oid (controllerFor cond) gs) event
                 && Match.bearerTriggers gs (controllerFor cond) oid ab (LoggedEvent.group logged) (looksBack cond)
             -- CR 400.7d: an ability of a permanent may read what costs were
@@ -2636,7 +2636,7 @@ eventTriggersGiven scope standing events gs =
             -- Each paired with which of CR 603.2d's instances it is.
             pends (cond, ab) =
               let perPlayer = stepCopies gs oid (controllerFor cond) cond event ab (pend (cond, ab))
-                  occurrences = maybe perPlayer (\n -> concat (List.genericReplicate n perPlayer)) (counterOccurrences (\c -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid (controllerFor cond) c event) cond event)
+                  occurrences = maybe perPlayer (\n -> Foldable.concat (List.genericReplicate n perPlayer)) (counterOccurrences (\c -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid (controllerFor cond) c event) cond event)
                in do
                     extra <- [0 .. additional (cond, ab)]
                     trigger <- occurrences
@@ -2662,7 +2662,7 @@ eventTriggersGiven scope standing events gs =
                 then Just ((oid, index :: Natural.Type.Natural, Event.Binding.batchPartition cond (PendingTrigger.bindings trigger)), extra :: Natural.Type.Natural)
                 else Nothing
             keyed indexed = fmap (\pair -> (key indexed pair, snd pair)) (pends (snd indexed))
-         in concatMap keyed (filter (fires . snd) (zip [0 ..] abilities))
+         in Foldable.concatMap keyed (filter (fires . snd) (zip [0 ..] abilities))
       -- Map.unions is left-biased, so the battlefield reading wins over a
       -- last-known one, a cycled card and a graveyard reading. That rules out a
       -- double fire: one entry per id means one pass of `forOne` per id.
@@ -2695,7 +2695,7 @@ eventTriggersGiven scope standing events gs =
       -- comes last so the bias hands them the id: each offers the stated
       -- abilities the scan would, plus its keyword-minted ones.
       candidates onBattlefield logged later same graveyard = let event = LoggedEvent.event logged in Map.toAscList (restrict (Map.unions [lookedBackAt onBattlefield logged, onBattlefield, leftBattlefield event, later, same, walkedAwayFrom event, chaosEnsuedOn event, cycledCard event, spellCast event, revealedInHand event, graveyard, inCommand, Map.unionWith (\(c, a) (_, b) -> (c, a <> b)) inExile (exiledForMadness event), inStatedZones]))
-      scanOne board later same graveyard logged = concatMap (forOne board logged) (candidates (onBattlefieldOf (restrict board)) logged later same graveyard)
+      scanOne board later same graveyard logged = Foldable.concatMap (forOne board logged) (candidates (onBattlefieldOf (restrict board)) logged later same graveyard)
       -- The battlefield reading is per GROUP and so is hoisted out of the block:
       -- every event in one group happened at the same time, so they share it. A
       -- group with no events cannot occur, which `eventGroups` states in the type.
@@ -2703,10 +2703,10 @@ eventTriggersGiven scope standing events gs =
       -- every `fires` passes through) triggers nothing, so it is skipped before
       -- the candidates force its whole-board sample; see #11568.
       scanBlock block later same graveyard =
-        if any (Match.anyTriggerReads . LoggedEvent.event) block
-          then oncePerBatch fst (concatMap (scanOne (battlefieldAt (LoggedEvent.group (NonEmpty.head block)) gs) later same graveyard) block)
+        if Foldable.any (Match.anyTriggerReads . LoggedEvent.event) block
+          then oncePerBatch fst (Foldable.concatMap (scanOne (battlefieldAt (LoggedEvent.group (NonEmpty.head block)) gs) later same graveyard) block)
           else []
-   in concat (List.zipWith4 scanBlock groups laterGroups sameGroup graveyardAt)
+   in Foldable.concat (List.zipWith4 scanBlock groups laterGroups sameGroup graveyardAt)
 
 -- CR 603.2c's FIRST sentence, applied to ONE event group's matches: a
 -- batch-scoped condition's trigger event is the whole group, which occurs once
@@ -2800,7 +2800,7 @@ oncePerBatch joinOn entries =
 -- indexes into.
 inherentTriggers :: [(TriggerSource.TriggerSource, PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))] -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
 inherentTriggers held events gs =
-  let forHeld (source, you, ability) = concatMap (scanBlock source you ability) (eventGroups events)
+  let forHeld (source, you, ability) = Foldable.concatMap (scanBlock source you ability) (eventGroups events)
       scanBlock source you ability block =
         let board = battlefieldAt (LoggedEvent.group (NonEmpty.head block)) gs
             bearer = case source of
@@ -2837,7 +2837,7 @@ inherentTriggers held events gs =
                   trigger <- stepCopies gs bearer you cond event ability (pend logged)
                   pure (key extra trigger, trigger)
               )
-   in concatMap (Maybe.mapMaybe (asTriggered gs) . forHeld) held
+   in Foldable.concatMap (Maybe.mapMaybe (asTriggered gs) . forHeld) held
 
 -- CR 113.6m, read off a TRIGGERED ability: "an ability whose cost or effect
 -- specifies that it moves the object it's on out of a particular zone functions
@@ -2957,7 +2957,7 @@ selfNamingSlots :: TriggerCondition.TriggerCondition -> Set.Set SlotName.SlotNam
 selfNamingSlots condition =
   Set.insert
     Binding.triggerSource
-    (if any (conditionPutsSelfInto condition) [minBound ..] then Set.singleton Binding.became else Set.empty)
+    (if Foldable.any (conditionPutsSelfInto condition) [minBound ..] then Set.singleton Binding.became else Set.empty)
 
 -- CR 113.6m's Aura clause, asked of a trigger condition: does it specify "that
 -- the object it enchants leaves the battlefield"? CR 700.4 makes a death one, so
@@ -2989,7 +2989,7 @@ enchantedObjectLeaves condition = case condition of
   -- False for the arm above's reason: the enchanted permanent stays exactly
   -- where it was, so CR 113.6m's Aura clause has nothing to exempt.
   TriggerCondition.TappedForMana _ -> False
-  TriggerCondition.AnyOf conditions -> any enchantedObjectLeaves conditions
+  TriggerCondition.AnyOf conditions -> Foldable.any enchantedObjectLeaves conditions
   TriggerCondition.CausedBy narrowed -> enchantedObjectLeaves (CausedBy.condition narrowed)
   _ -> False
 
@@ -3037,7 +3037,7 @@ conditionPutsSelfInto condition zone = case condition of
   -- an ability of that shape whose effect names its graveyard functions only
   -- there, where a leaves-the-battlefield condition can never be met. No
   -- printing writes it; the printed shape is "dies".
-  TriggerCondition.Leaves (LeavesTrigger.MkLeavesTrigger LeavingPermanent.Self destinations _ _ _ _) -> any ((== zone) . OwnedZone.zone) destinations
+  TriggerCondition.Leaves (LeavesTrigger.MkLeavesTrigger LeavingPermanent.Self destinations _ _ _ _) -> Foldable.any ((== zone) . OwnedZone.zone) destinations
   -- CR 701.9a: discarding puts the object in the graveyard, cycling's included
   -- (CR 702.29c). ExiledForMadness falls to the `_`: its keyword-minted
   -- ability is scanned in exile without asking `functionsIn` (`exileCandidate`).
@@ -3045,7 +3045,7 @@ conditionPutsSelfInto condition zone = case condition of
     | way /= DiscardWay.ExiledForMadness -> zone == Zone.Graveyard
   -- CR 603.6's arrival forms, whatever the origin or CR 608.2n's cause.
   TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger ActingPermanent.Self _ to _ _ _) -> zone == to
-  TriggerCondition.AnyOf conditions -> any (\x -> conditionPutsSelfInto x zone) conditions
+  TriggerCondition.AnyOf conditions -> Foldable.any (\x -> conditionPutsSelfInto x zone) conditions
   TriggerCondition.CausedBy narrowed -> conditionPutsSelfInto (CausedBy.condition narrowed) zone
   _ -> False
 
@@ -3089,7 +3089,7 @@ functionsIn subtypes delayed zone ability =
         TriggerCondition.AnyOf cs@(_ : _) -> case filter here cs of
           [] -> Nothing
           kept
-            | length kept == length cs -> Just (condition, ability)
+            | Foldable.length kept == Foldable.length cs -> Just (condition, ability)
             | otherwise -> Just (TriggerCondition.AnyOf kept, ability)
         _ -> if here condition then Just (condition, ability) else Nothing
 
@@ -3511,9 +3511,9 @@ stateTriggersOn given gs =
                 | Source.OfTrigger triggered <- Object.source obj ->
                     TriggeredAbilitySource.source triggered == srcId
                       && TriggeredAbilitySource.ability triggered == ab
-                      && all (\x -> Map.lookup Binding.became (Object.bindings obj) == Just (Binding.toObject x)) watched
+                      && Foldable.all (\x -> Map.lookup Binding.became (Object.bindings obj) == Just (Binding.toObject x)) watched
               _ -> False
-         in length (filter isInstance (Game.allStacks gs))
+         in Foldable.length (filter isInstance (Game.allStacks gs))
       forOne oid ctrl abilities =
         let context = Projection.sourceContext gs (Just ctrl) oid
             -- Which objects meet the state: Nothing for the bearer, Just each
@@ -3691,16 +3691,16 @@ stateTriggersOn given gs =
               -- cannot be gathered by this scan and by the event scan at once --
               -- so what this arm really says is that the classification stays
               -- coherent if that lint is ever relaxed.
-              TriggerCondition.AnyOf conditions -> Set.toList (Set.fromList (concatMap liveCondition conditions))
+              TriggerCondition.AnyOf conditions -> Set.toList (Set.fromList (Foldable.concatMap liveCondition conditions))
               TriggerCondition.CausedBy narrowed -> liveCondition (CausedBy.condition narrowed)
-            lives = concatMap (\ab -> fmap ((,) ab) (liveCondition (TriggeredAbility.condition ab))) abilities
+            lives = Foldable.concatMap (\ab -> fmap ((,) ab) (liveCondition (TriggeredAbility.condition ab))) abilities
             -- Each live copy against the copies of itself that came earlier in
             -- the list, which gives it a 1-based ordinal among its equals: the
             -- j-th copy is armed exactly when fewer than j instances of it are
             -- already on the stack. That is the N-minus-K subtraction
             -- instancesOnStack describes, written without ever needing an Ord on
             -- a triggered ability.
-            armed (before, live) = 1 + length (filter (live ==) before) > uncurry (instancesOnStack oid) live
+            armed (before, live) = 1 + Foldable.length (filter (live ==) before) > uncurry (instancesOnStack oid) live
             -- CR 400.7d, the event scan's stamp above on this road too. A
             -- fence: no state trigger in data/cards/ reads the record, nor
             -- what its bearer devoured (devouredRecord).
@@ -3708,7 +3708,7 @@ stateTriggersOn given gs =
             -- CR 603.2d: a state trigger triggers additional times like any other,
             -- on a permanent; CR 603.8 holds each back while any is on the stack.
             instances ab = if Set.member oid (GameState.battlefield gs) then 1 + PlayerEffect.additionalTriggers ctrl oid ab gs else 1
-         in concatMap ((\live -> List.genericReplicate (instances (fst live)) (pend live)) . snd) (filter armed (zip (List.inits lives) lives))
+         in Foldable.concatMap ((\live -> List.genericReplicate (instances (fst live)) (pend live)) . snd) (filter armed (zip (List.inits lives) lives))
    in -- A stack id whose object can't be found: fail CLOSED, not open. This runs
       -- inside the settleForPriority fixpoint, so a lost suppression loops forever
       -- -- a hang, not a wrong answer -- while failing closed costs at most one
@@ -3716,9 +3716,9 @@ stateTriggersOn given gs =
       -- together. Hoisted to the whole function because that is what the per-ability
       -- check it replaces amounted to: one unreadable stack entry suppressed every
       -- ability of every source.
-      if any (\sid -> Maybe.isNothing (Game.lookupObject sid gs)) (Game.allStacks gs)
+      if Foldable.any (\sid -> Maybe.isNothing (Game.lookupObject sid gs)) (Game.allStacks gs)
         then []
-        else concatMap onBattlefield (Set.toAscList (GameState.battlefield gs)) <> concatMap inCommand (Set.toAscList (GameState.command gs))
+        else Foldable.concatMap onBattlefield (Set.toAscList (GameState.battlefield gs)) <> Foldable.concatMap inCommand (Set.toAscList (GameState.command gs))
 
 -- CR 603.8 across one settle: a state trigger triggers "as soon as the game
 -- state matches", so one armed on any of `boards` (Engine.settlePasses') has
@@ -3738,11 +3738,11 @@ stateTriggers :: Maybe Snapshot.Snapshot -> [GameState.GameState] -> GameState.G
 stateTriggers given boards live =
   let armedOn snapshot board = Maybe.mapMaybe (asTriggered board) (stateTriggersOn snapshot board)
       key pending = (PendingTrigger.source pending, PendingTrigger.ability pending, Map.lookup Binding.became (PendingTrigger.bindings pending))
-      held k = length . filter ((== k) . key)
+      held k = Foldable.length . filter ((== k) . key)
       widen acc board =
         let earlier = armedOn Nothing board
          in acc <> fmap snd (filter (\(before, pending) -> held (key pending) before >= held (key pending) acc) (zip (List.inits earlier) earlier))
-   in List.foldl' widen (armedOn given live) (reverse boards)
+   in Foldable.foldl' widen (armedOn given live) (reverse boards)
 
 -- CR 603.7a's floor is the watermark's job, and is all an ordinary entry
 -- needs. This is the card's OWN further restriction: an ability printed "on
@@ -3869,7 +3869,7 @@ delayedMatches grouped gs =
                             -- CR 901.12c, as eventTriggers asks it: a planar source's
                             -- "you" is any member of the planar team (Selesnya Loft
                             -- Gardens' "whenever you tap a land for mana").
-                            && any (\you -> Match.matchesTriggerGiven (DelayedTrigger.bindings entry) (Just (DelayedTrigger.choices entry)) board (LoggedEvent.group logged) gs (DelayedTrigger.source entry) you cond (LoggedEvent.event logged)) (Plane.planarYous (DelayedTrigger.source entry) (DelayedTrigger.controller entry) gs)
+                            && Foldable.any (\you -> Match.matchesTriggerGiven (DelayedTrigger.bindings entry) (Just (DelayedTrigger.choices entry)) board (LoggedEvent.group logged) gs (DelayedTrigger.source entry) you cond (LoggedEvent.event logged)) (Plane.planarYous (DelayedTrigger.source entry) (DelayedTrigger.controller entry) gs)
                             -- CR 801.7, as eventTriggers asks it.
                             && eventWithinRange board gs (Plane.rangePerspective (DelayedTrigger.source entry) (DelayedTrigger.controller entry) gs) (LoggedEvent.event logged)
                   )
@@ -3899,7 +3899,7 @@ delayedMatches grouped gs =
       -- one occurrence however many players its Knights hit, which
       -- Parun.LifeTriggerSpec's three-seat Forth Eorlingas! case proves.
       occurrences entry
-        | batchScoped (TriggeredAbility.condition (DelayedTrigger.ability entry)) = concatMap (ListUtils.nubOrdOn (partitionOf entry) . NonEmpty.toList) (eventGroups (matching entry))
+        | batchScoped (TriggeredAbility.condition (DelayedTrigger.ability entry)) = Foldable.concatMap (ListUtils.nubOrdOn (partitionOf entry) . NonEmpty.toList) (eventGroups (matching entry))
         | otherwise = matching entry
       memberSlots entry logged = Event.Binding.eventBindingsOver (battlefieldAt (LoggedEvent.group logged) gs) (Match.gameAfter (LoggedEvent.group logged) gs) gs Nothing Map.empty (DelayedTrigger.source entry) (DelayedTrigger.controller entry) (TriggeredAbility.condition (DelayedTrigger.ability entry)) (LoggedEvent.event logged)
       partitionOf entry = Event.Binding.batchPartition (TriggeredAbility.condition (DelayedTrigger.ability entry)) . memberSlots entry
@@ -3990,7 +3990,7 @@ delayedPending grouped gs =
         not (isReflexive entry)
           && once entry
           && case eventGroups (occurrences entry) of
-            block : _ -> not (null (NonEmpty.tail block))
+            block : _ -> not (Foldable.null (NonEmpty.tail block))
             [] -> False
       -- CR 603.7b's exception, read through CR 603.2c. A stated duration lifts the
       -- one shot, and 603.2c then applies unmodified -- "it can trigger repeatedly
@@ -4060,7 +4060,7 @@ delayedPending grouped gs =
       -- has no later occurrence to wait for. The scenario
       -- earthbender-ascension-triggers-nothing-at-its-third-quest-counter-and-once-at-its-fourth
       -- proves it.
-      spent (entry, fired) = (checked entry || not (null fired)) && once entry
+      spent (entry, fired) = (checked entry || not (Foldable.null fired)) && once entry
       checked entry = isReflexive entry && delayedArmed gs entry
       once entry = Expiry.firesOnce gs (DelayedTrigger.source entry) (DelayedTrigger.expiry entry)
    in do
@@ -4107,7 +4107,7 @@ delayedPending grouped gs =
             ordering pid =
               let mine = filter ((pid ==) . DelayedTrigger.controller . snd) seated
                   asking = filter (asks . snd) mine
-               in if length asking < 2
+               in if Foldable.length asking < 2
                     then pure mine
                     else do
                       -- Filtered rather than trusted: Game.permute keeps the
@@ -4115,9 +4115,9 @@ delayedPending grouped gs =
                       answer <- Game.choose (Prompt.OrderTriggers (Decide.deciderFor pid gs) pid (fmap (entryOf . snd) asking))
                       pure (Game.permute asking answer <> filter (not . asks . snd) mine)
             asked (index, entry) = fmap (\fired -> (index, (entry, fired))) (triggered entry)
-        answered <- fmap concat (traverse (ordering >=> traverse asked) controllers)
+        answered <- fmap Foldable.concat (traverse (ordering >=> traverse asked) controllers)
         let outcomes = Seq.fromList (fmap snd (List.sortOn fst answered))
-        pure (concatMap snd outcomes, fmap fst (Seq.filter (\outcome -> not (spent outcome || hasLapsed (fst outcome))) outcomes))
+        pure (Foldable.concatMap snd outcomes, fmap fst (Seq.filter (\outcome -> not (spent outcome || hasLapsed (fst outcome))) outcomes))
 
 -- CR 603.4: the ability doesn't trigger at all when its intervening "if" is false
 -- as the trigger event occurs. Decided at the gather rather than at placement,
@@ -4192,7 +4192,7 @@ asTriggered live pending
             Match.bearerBoard live oid (LoggedEvent.group logged) True
           fix bindings (BindAmount.MkBindAmount quantity slot) =
             maybe bindings (\n -> Map.insert slot (Binding.toAmount (Integer.toNaturalSaturating n)) bindings) (Quantity.evaluate (Projection.viewWithLastKnownAnywhere gs) context gs oid quantity)
-       in Just pending {PendingTrigger.bindings = List.foldl' fix (PendingTrigger.bindings pending) (TriggeredAbility.fixed (PendingTrigger.ability pending))}
+       in Just pending {PendingTrigger.bindings = Foldable.foldl' fix (PendingTrigger.bindings pending) (TriggeredAbility.fixed (PendingTrigger.ability pending))}
   | otherwise = Nothing
 
 -- The board, subject and frame both CR 603.4's check and `asTriggered` read a
@@ -4242,7 +4242,7 @@ damageFloor cond = case cond of
   TriggerCondition.DealsDamage watched -> DamageTrigger.atLeast watched
   TriggerCondition.IsDealtDamage watched -> PermanentIsDealtDamage.atLeast watched
   TriggerCondition.CausedBy narrowed -> damageFloor (CausedBy.condition narrowed)
-  TriggerCondition.AnyOf conditions -> maybe 0 minimum (NonEmpty.nonEmpty (fmap damageFloor conditions))
+  TriggerCondition.AnyOf conditions -> maybe 0 Foldable.minimum (NonEmpty.nonEmpty (fmap damageFloor conditions))
   _ -> 0
 
 -- CR 603.4's "when the trigger event occurs": the board `fileBoards` filed
@@ -4275,8 +4275,8 @@ loopShapers pending gs =
   let bearer = case PendingTrigger.source pending of
         TriggerSource.OfObject oid -> [oid]
         TriggerSource.Sourceless -> []
-      subjects = bearer <> concatMap Set.toList (Map.elems (Binding.slotObjects (PendingTrigger.bindings pending)))
-      (direct, open) = List.partition (\x -> List.elem x subjects) (Projection.effectSourcesOn subjects gs)
+      subjects = bearer <> Foldable.concatMap Set.toList (Map.elems (Binding.slotObjects (PendingTrigger.bindings pending)))
+      (direct, open) = List.partition (\x -> Foldable.elem x subjects) (Projection.effectSourcesOn subjects gs)
       named src = case Projection.controllerWithLastKnown src gs of
         Just pid | pid /= PendingTrigger.controller pending -> Just pid
         _ -> Nothing
@@ -4301,9 +4301,9 @@ neededAmong open pending gs
           step found k =
             found
               <> filter
-                (\set -> not (any (\y -> Set.isSubsetOf y set) found) && firesWithout (Set.difference open set) pending gs)
+                (\set -> not (Foldable.any (\y -> Set.isSubsetOf y set) found) && firesWithout (Set.difference open set) pending gs)
                 (subsetsOf k members)
-       in Set.unions (List.foldl' step [] [1 .. length members])
+       in Set.unions (Foldable.foldl' step [] [1 .. Foldable.length members])
 
 -- `neededAmong`'s bound on the candidates it walks every subset of.
 neededLimit :: Int
@@ -4357,7 +4357,7 @@ firesWithout gone pending gs =
               && interveningHolds without p
        in case resnapshot gs without (LoggedEvent.event logged) of
             Nothing -> False
-            Just event' -> any same (eventTriggers [LoggedEvent.MkLoggedEvent (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) event'] without)
+            Just event' -> Foldable.any same (eventTriggers [LoggedEvent.MkLoggedEvent (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) event'] without)
     _ -> False
 
 -- An event as it would have been recorded on the board `without`: each

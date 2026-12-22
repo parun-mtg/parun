@@ -128,12 +128,12 @@ import qualified Parun.Types.Zone as Zone
 prefersSource :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 prefersSource wanted p = case p of
   Prompt.ChooseManaSource _ _ _ candidates _ ->
-    Just (if elem wanted (NonEmpty.toList candidates) then wanted else NonEmpty.head candidates)
+    Just (if Foldable.elem wanted (NonEmpty.toList candidates) then wanted else NonEmpty.head candidates)
   _ -> S.identityAnswer p
 
 poolSize :: PlayerId.PlayerId -> GameState.GameState -> Int
 poolSize pid gs = case Game.poolOf pid gs of
-  Mana.Type.MkMana units -> length units
+  Mana.Type.MkMana units -> Foldable.length units
 
 manaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 manaSpec s registry = Spec.describe s "Mana" $ do
@@ -203,8 +203,8 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     let base = Setup.emptyGame S.bothPlayers
         (pikerId, g1) = S.addPermanent piker S.alice base
         (_, gs) = S.addPermanent ashaya S.alice g1
-    Spec.assertBool s (elem (ManaType.Colored Color.Green) (Mana.manaTypesOf pikerId gs)) "green available"
-    Spec.assertBool s (elem pikerId (Mana.manaSources Cost.manaActivations S.alice gs)) "and it is a mana source"
+    Spec.assertBool s (Foldable.elem (ManaType.Colored Color.Green) (Mana.manaTypesOf pikerId gs)) "green available"
+    Spec.assertBool s (Foldable.elem pikerId (Mana.manaSources Cost.manaActivations S.alice gs)) "and it is a mana source"
 
   -- Ashaya's reminder text: "(They're still affected by summoning sickness.)"
   -- CR 302.6 gates a CREATURE's {T} ability, and CR 205.1b's "in addition to
@@ -221,7 +221,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
         sick = g2 {GameState.objects = Map.adjust (\o -> o {Object.sickness = Sickness.Sick}) pikerId (GameState.objects g2)}
     Spec.assertBool s (Set.member CardType.Land (Projection.cardTypesOf pikerId sick)) "it is a land now"
     Spec.assertBool s (Projection.isCreatureOf pikerId sick) "and still a creature"
-    Spec.assertBool s (notElem pikerId (Mana.manaSources Cost.manaActivations S.alice sick)) "so the sick creature is no mana source"
+    Spec.assertBool s (Foldable.notElem pikerId (Mana.manaSources Cost.manaActivations S.alice sick)) "so the sick creature is no mana source"
 
   Spec.it s "CR 605.1a a {T}: Add {G} ability is a mana ability" $
     let ab =
@@ -364,7 +364,7 @@ manaSpec s registry = Spec.describe s "Mana" $ do
         theForest = firstNamed "Forest"
         naming :: Prompt.Prompt r -> r
         naming p = case p of
-          Prompt.ChooseManaSource _ _ _ candidates _ -> List.find (\y -> elem y (NonEmpty.toList candidates)) [theForest, theIsland]
+          Prompt.ChooseManaSource _ _ _ candidates _ -> Foldable.find (\y -> Foldable.elem y (NonEmpty.toList candidates)) [theForest, theIsland]
           _ -> S.identityAnswer p
         (paid, chosen) = S.runPureWith naming gs (Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice cost)
         heading :: Prompt.Prompt r -> State.State (Set.Set ObjectId.ObjectId) r
@@ -386,8 +386,8 @@ manaSpec s registry = Spec.describe s "Mana" $ do
         after = S.runPure S.identityAnswer gs0 (S.tapForMana oid)
         manaUnitsOf pool = case pool of
           Mana.Type.MkMana units -> units
-    Spec.assertBool s (not (null (manaUnitsOf (Game.poolOf S.alice after)))) "alice received a mana unit"
-    Spec.assertBool s (null (manaUnitsOf (Game.poolOf S.bob after))) "bob received none"
+    Spec.assertBool s (not (Foldable.null (manaUnitsOf (Game.poolOf S.alice after)))) "alice received a mana unit"
+    Spec.assertBool s (Foldable.null (manaUnitsOf (Game.poolOf S.bob after))) "bob received none"
 
 -- Answers Prompt.ChooseManaYield with the ONE-UNIT yield of `wanted` whenever it
 -- is on offer, and defers everything else to S.identityAnswer. The
@@ -415,7 +415,7 @@ optionOfTypes :: [ManaType.ManaType] -> NonEmpty.NonEmpty ManaOption.ManaOption 
 optionOfTypes wanted candidates =
   Maybe.fromMaybe
     (NonEmpty.head candidates)
-    (List.find ((==) wanted . fmap ManaUnit.manaType . Mana.yieldUnits) (NonEmpty.toList candidates))
+    (Foldable.find ((==) wanted . fmap ManaUnit.manaType . Mana.yieldUnits) (NonEmpty.toList candidates))
 
 -- Alice holds `spell` on `board`; she casts it and resolves it, with every
 -- prompt answered by `answer`.
@@ -446,7 +446,7 @@ anyColorSpec s registry = Spec.describe s "Mana of any color" $ do
       "exactly the five colors"
       (Mana.manaTypesOf birdsId gs)
       (fmap ManaType.Colored [Color.White, Color.Blue, Color.Black, Color.Red, Color.Green])
-    Spec.assertBool s (elem birdsId (Mana.manaSources Cost.manaActivations S.alice gs)) "it is a mana source"
+    Spec.assertBool s (Foldable.elem birdsId (Mana.manaSources Cost.manaActivations S.alice gs)) "it is a mana source"
 
   -- The elision side of the invariant: where the rules leave nothing to ask,
   -- do not ask. A Forest offers one yield, so no ChooseManaYield is raised.
@@ -480,7 +480,7 @@ floatedPools alices forest =
   let addOne (ids, gs) printing =
         let (oid, gs1) = S.addPermanent printing S.alice gs
          in (ids <> [oid], gs1)
-      (extras, withAlices) = List.foldl' addOne ([], Setup.emptyGame S.bothPlayers) alices
+      (extras, withAlices) = Foldable.foldl' addOne ([], Setup.emptyGame S.bothPlayers) alices
       (aliceForest, g1) = S.addPermanent forest S.alice withAlices
       (bobForest, g2) = S.addPermanent forest S.bob g1
       g3 = S.runPure S.identityAnswer g2 (S.tapForMana aliceForest)
@@ -555,12 +555,12 @@ riderWindowSpec s registry = Spec.describe s "CR 605.3a a printed rider gates bo
                   }
             }
         afterCast gs = snd (Engine.runGamePure S.identityAnswer gs (S.cast S.alice boltId))
-        inHand gs = elem boltId (Game.zoneMembers Zone.Hand S.alice gs)
+        inHand gs = Foldable.elem boltId (Game.zoneMembers Zone.Hand S.alice gs)
     Spec.assertBool s (not (inHand (afterCast inUpkeep))) "CR 601.2a inside the window the Bolt is cast, leaving her hand"
     Spec.assertBool s (inHand (afterCast inMain)) "CR 601.2h outside it the payment fails and the Bolt stays in her hand"
     Spec.assertEqWith s "the Spring paid inside the window" (S.tappedCount S.alice (afterCast inUpkeep)) 1
     Spec.assertEqWith s "and paid nothing outside it" (S.tappedCount S.alice (afterCast inMain)) 0
-    Spec.assertEqWith s "nothing reached the stack outside it" (length (TurnRegisters.stack (GameState.turn (afterCast inMain)))) 0
+    Spec.assertEqWith s "nothing reached the stack outside it" (Foldable.length (TurnRegisters.stack (GameState.turn (afterCast inMain)))) 0
     -- The OFFER, asked of the same two boards: a cast the payment window cannot
     -- pay for is one the gate does not offer either. Both windows read
     -- Cost.manaActivations, so a divergence here would be a divergence in one
@@ -620,7 +620,7 @@ nimbusMazeSpec s registry = Spec.describe s "Nimbus Maze" $ do
                 )
         stillInHand other =
           let (gs, oid) = board other
-           in elem oid (Game.zoneMembers Zone.Hand S.alice (snd (Engine.runGamePure paysWithWhite gs (S.cast S.alice oid))))
+           in Foldable.elem oid (Game.zoneMembers Zone.Hand S.alice (snd (Engine.runGamePure paysWithWhite gs (S.cast S.alice oid))))
         gate other = let (gs, oid) = board other in S.castable S.alice oid gs
     -- The gameplay-level assertions: CR 601.2h's payment found the {W} on the one
     -- board whose rider admits the route.
@@ -828,7 +828,7 @@ circledSpec s registry = Spec.describe s "Mana of the circled colors (CR 207.5)"
           (printing, n) <- Map.toList (Deck.cards (DeckList.deck listed))
           _ <- [1 .. n]
           pure printing
-        board = List.foldl' (\gs printing -> snd (S.addPermanent printing S.alice gs)) (Setup.emptyGame S.bothPlayers) brought
+        board = Foldable.foldl' (\gs printing -> snd (S.addPermanent printing S.alice gs)) (Setup.emptyGame S.bothPlayers) brought
         tapsFor = List.sort (fmap (\x -> Mana.manaTypesOf x board) (Game.zoneMembers Zone.Battlefield S.alice board))
     -- THE GAMEPLAY ASSERTION: each copy taps for its own pair alone.
     Spec.assertEqWith s "white or blue, and black or red" tapsFor [[ManaType.Colored Color.White, ManaType.Colored Color.Blue], [ManaType.Colored Color.Black, ManaType.Colored Color.Red]]
@@ -861,12 +861,12 @@ manaConfluenceSpec s registry = Spec.describe s "Mana Confluence" $ do
         buysBlack printed p = case p of
           Prompt.ChooseManaYield _ _ _ candidates ->
             let wanted option = Mana.yieldUnits option == Mana.unitsOf black && (ManaOption.cost option /= Mint.intrinsicManaCost) == printed
-             in Maybe.fromMaybe (NonEmpty.head candidates) (List.find wanted (NonEmpty.toList candidates))
+             in Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find wanted (NonEmpty.toList candidates))
           _ -> S.identityAnswer p
         blacks = filter ((==) (Mana.unitsOf black) . Mana.yieldUnits) (optionsOffered confluenceId gs)
         free = S.runPure (buysBlack False) gs (S.tapForMana confluenceId)
         bought = S.runPure (buysBlack True) gs (S.tapForMana confluenceId)
-    Spec.assertEqWith s "both ways of adding black are offered" (length blacks) 2
+    Spec.assertEqWith s "both ways of adding black are offered" (Foldable.length blacks) 2
     Spec.assertEqWith s "charging two different costs" (Set.size (Set.fromList (fmap ManaOption.cost blacks))) 2
     Spec.assertEqWith s "the free one: black in the pool" (poolTypes S.alice free) [ManaType.Colored Color.Black]
     Spec.assertEqWith s "the free one: and all 20 life" (S.lifeOf S.alice free) (Just 20)
@@ -934,7 +934,7 @@ foodChainSpec s registry = Spec.describe s "Food Chain" $ do
         Prompt.ChooseExiles _ _ _ candidates _ -> pure (Set.filter (== victim) (Set.fromList candidates))
         Prompt.ChooseManaYield _ _ _ candidates -> do
           State.modify' (<> fmap (fmap ManaUnit.manaType . Mana.yieldUnits) (NonEmpty.toList candidates))
-          pure (Maybe.fromMaybe (NonEmpty.head candidates) (List.find (all ((== ManaType.Colored color) . ManaUnit.manaType) . Mana.yieldUnits) (NonEmpty.toList candidates)))
+          pure (Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (Foldable.all ((== ManaType.Colored color) . ManaUnit.manaType) . Mana.yieldUnits) (NonEmpty.toList candidates)))
         _ -> pure (S.identityAnswer p)
       activated victim color chainId gs = State.runState (Engine.runGame (feeding victim color) gs (S.tapForMana chainId)) []
 
@@ -965,7 +965,7 @@ foodChainSpec s registry = Spec.describe s "Food Chain" $ do
                         TurnRegisters.remaining = Seq.empty
                       }
                 )
-                (alicePermanents (chain : rival : concatMap (replicate 5) creatures))
+                (alicePermanents (chain : rival : Foldable.concatMap (replicate 5) creatures))
             )
     Spec.assertBool s (S.castable S.alice oid held) "Progenitus is offered"
 
@@ -990,7 +990,7 @@ squanderedResourcesSpec s registry = Spec.describe s "Squandered Resources" $ do
         Prompt.ChooseSacrifices _ _ _ candidates _ _ -> pure (Set.filter (== victim) (Set.fromList candidates))
         Prompt.ChooseManaYield _ _ _ candidates -> do
           State.modify' (<> fmap (fmap ManaUnit.manaType . Mana.yieldUnits) (NonEmpty.toList candidates))
-          pure (Maybe.fromMaybe (NonEmpty.head candidates) (List.find (all ((== manaType) . ManaUnit.manaType) . Mana.yieldUnits) (NonEmpty.toList candidates)))
+          pure (Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (Foldable.all ((== manaType) . ManaUnit.manaType) . Mana.yieldUnits) (NonEmpty.toList candidates)))
         _ -> pure (S.identityAnswer p)
       activated victim manaType oid gs = State.runState (Engine.runGame (squandering victim manaType) gs (S.tapForMana oid)) []
       blue = ManaType.Colored Color.Blue
@@ -1034,7 +1034,7 @@ benthicExplorersSpec s registry = Spec.describe s "Benthic Explorers" $ do
               printing <- S.printingOf s registry name
               let (oid, g') = S.addPermanent printing owner g
               pure (ids <> [oid], if tapped then S.tapObject oid g' else g')
-        (ids, gs) <- Monad.foldM place ([], g0) lands
+        (ids, gs) <- Foldable.foldlM place ([], g0) lands
         -- The i-th land placed; 999 names nothing, so a short list fails the
         -- assertion that reads it.
         let nth i = Maybe.fromMaybe (ObjectId.MkObjectId 999) (Maybe.listToMaybe (drop i ids))
@@ -1241,7 +1241,7 @@ musterDynamoBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.
 musterDynamoBoard s registry fuel = do
   dynamo <- S.printingOf s registry "Synthetic Muster Dynamo"
   creatures <- traverse (\(name, n) -> fmap (replicate n) (S.printingOf s registry name)) fuel
-  pure (alicePermanents (dynamo : concat creatures))
+  pure (alicePermanents (dynamo : Foldable.concat creatures))
 
 -- The half #1128 gave up: WHICH mana each of a repeatable source's activations
 -- makes. Phyrexian Altar ({3} Artifact, "Sacrifice a creature: Add one mana of
@@ -1276,7 +1276,7 @@ phyrexianAltarBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registr
 phyrexianAltarBoard s registry victims = do
   altar <- S.printingOf s registry "Phyrexian Altar"
   piker <- S.printingOf s registry "Goblin Piker"
-  pure (foldr (\p gs -> snd (S.addPermanent p S.alice gs)) (Setup.emptyGame S.bothPlayers) (altar : replicate victims piker))
+  pure (Foldable.foldr (\p gs -> snd (S.addPermanent p S.alice gs)) (Setup.emptyGame S.bothPlayers) (altar : replicate victims piker))
 
 -- Whether alice could pay one mana of each of these colors off this board.
 paysColors :: [Color.Color] -> GameState.GameState -> Bool
@@ -1446,9 +1446,9 @@ demandsNoManaSpec s registry = Spec.describe s "a cost demanding no mana" $ do
         ask life energy claims symbols =
           let cost = ManaCost.MkManaCost symbols
            in ( Mana.canPayCommittingGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs,
-                not (null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs))
+                not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs))
               )
-    Spec.assertBool s (not (null (Mana.sourceIds sources))) "the board offers sources for the walk to take"
+    Spec.assertBool s (not (Foldable.null (Mana.sourceIds sources))) "the board offers sources for the walk to take"
     Spec.assertEqWith s "nothing committed pays" (ask 0 0 [] []) (True, True)
     Spec.assertEqWith s "and so does a {0}" (ask 0 0 [] [ManaSymbol.Generic 0]) (True, True)
     Spec.assertEqWith s "CR 119.4 twenty life pays at twenty" (ask 20 0 [] []) (True, True)
@@ -1487,13 +1487,13 @@ plainSourcesSpec s registry = Spec.describe s "plain sources" $ do
         ask life energy claims symbols =
           let cost = ManaCost.MkManaCost symbols
            in ( Mana.plainPayable (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources S.alice life energy claims cost gs,
-                not (null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs))
+                not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy claims cost gs))
               )
         red = ManaSymbol.OfType (ManaType.Colored Color.Red)
         green = ManaSymbol.OfType (ManaType.Colored Color.Green)
         black = ManaSymbol.OfType (ManaType.Colored Color.Black)
     Spec.assertEqWith s "lands, mana creatures and Sol Ring are plain; the Drum and the Ogre are not" (Map.keysSet (Mana.sourcePlain sources)) (Set.fromList [mountainId, forestId, birdsId, solRingId, elfId])
-    Spec.assertBool s (all (\x -> elem x (Mana.sourceIds sources)) [drumId, ogreId]) "the Drum and the Ogre are still sources for the walk"
+    Spec.assertBool s (Foldable.all (\x -> Foldable.elem x (Mana.sourceIds sources)) [drumId, ogreId]) "the Drum and the Ogre are still sources for the walk"
     Spec.assertEqWith s "a red pays" (ask 0 0 [] [red]) (True, True)
     Spec.assertEqWith s "the Birds make the black beside the Forest's green" (ask 0 0 [] [green, black]) (True, True)
     Spec.assertEqWith s "a second black takes the Drum, which is the walk's" (ask 0 0 [] [black, black]) (False, True)
@@ -1522,7 +1522,7 @@ manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
     altar <- S.printingOf s registry "Transmogrant Altar"
     piker <- S.printingOf s registry "Goblin Piker"
     cube <- S.printingOf s registry "Doubling Cube"
-    let place printings gs = List.foldl' (\g p -> snd (S.addPermanent p S.alice g)) gs printings
+    let place printings gs = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) gs printings
         board extra = place ([mountain, birds, drum, ogre, altar, piker] <> extra) (Setup.emptyGame S.bothPlayers)
         sweep gs = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) (Projection.projectAll gs) (Projection.projectOffBoard gs) S.alice gs
         gs0 = board []
@@ -1543,8 +1543,8 @@ manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
           pure n
       )
       []
-    Spec.assertBool s (any (\(_, answer) -> answer == (False, False)) generics) "the ceiling refuses some generic cost"
-    Spec.assertBool s (any (\(_, answer) -> answer == (True, False)) generics) "and leaves to the walk one only what it drops refuses"
+    Spec.assertBool s (Foldable.any (\(_, answer) -> answer == (False, False)) generics) "the ceiling refuses some generic cost"
+    Spec.assertBool s (Foldable.any (\(_, answer) -> answer == (True, False)) generics) "and leaves to the walk one only what it drops refuses"
     Spec.assertBool s (Maybe.isJust (Mana.sourceCeiling (sweep (board [cube])))) "Doubling Cube leaves the board a ceiling"
   -- Seven Mountains make seven red, or four doubled to eight under Doubling
   -- Cube's {3}: the doubling exceeds every group's ceiling, and still makes
@@ -1552,7 +1552,7 @@ manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
   Spec.it s "#6563 CR 701.10f a doubling bounds the types of mana, not the amount" $ do
     mountain <- S.printingOf s registry "Mountain"
     cube <- S.printingOf s registry "Doubling Cube"
-    let gs = List.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (Setup.emptyGame S.bothPlayers) (cube : replicate 7 mountain)
+    let gs = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (Setup.emptyGame S.bothPlayers) (cube : replicate 7 mountain)
         ask = askCeiling gs
         red = ManaSymbol.OfType (ManaType.Colored Color.Red)
         blue = ManaSymbol.OfType (ManaType.Colored Color.Blue)
@@ -1574,7 +1574,7 @@ manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
   Spec.it s "#6577 CR 601.2b a route announcing an X converts mana, adding none" $ do
     mountain <- S.printingOf s registry "Mountain"
     rockets <- S.printingOf s registry "Wizard's Rockets"
-    let gs = List.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (Setup.emptyGame S.bothPlayers) [rockets, mountain, mountain]
+    let gs = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (Setup.emptyGame S.bothPlayers) [rockets, mountain, mountain]
         sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) (Projection.projectAll gs) (Projection.projectOffBoard gs) S.alice gs
         ask = askCeiling gs
         red = ManaSymbol.OfType (ManaType.Colored Color.Red)
@@ -1597,7 +1597,7 @@ askCeiling gs symbols =
       clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice (PaymentSubject.ForNeither Nothing ManaNarrowing.none) gs
       cost = ManaCost.MkManaCost symbols
    in ( Mana.ceilingAdmits ManaSpending.AsProduced clauses sources S.alice cost gs,
-        not (null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice 0 0 [] cost gs))
+        not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice 0 0 [] cost gs))
       )
 
 -- Activates the ALTAR and nothing else, pays its {B} off the Birds, and asks the
@@ -1610,7 +1610,7 @@ takesAltar altarId birdsId p = case p of
   Prompt.ChooseAction _ _ actions -> case filter (== Action.Type.ActivateManaAbility altarId) actions of
     h : _ -> h
     [] -> Action.Type.Pass
-  Prompt.ChooseManaSource _ _ _ candidates _ -> Just (if elem birdsId (NonEmpty.toList candidates) then birdsId else NonEmpty.head candidates)
+  Prompt.ChooseManaSource _ _ _ candidates _ -> Just (if Foldable.elem birdsId (NonEmpty.toList candidates) then birdsId else NonEmpty.head candidates)
   Prompt.ChooseExtraManaSource {} -> Nothing
   _ -> prefersColor Color.Black p
 
@@ -1630,7 +1630,7 @@ recordsSources altarId birdsId p = case p of
 
 -- These printings on the battlefield under alice's control, untapped and settled.
 alicePermanents :: [Printing.Printing] -> GameState.GameState
-alicePermanents = foldr (\p gs -> snd (S.addPermanent p S.alice gs)) (Setup.emptyGame S.bothPlayers)
+alicePermanents = Foldable.foldr (\p gs -> snd (S.addPermanent p S.alice gs)) (Setup.emptyGame S.bothPlayers)
 
 -- S.identityAnswer, recording the candidates of every Prompt.ChooseManaSource --
 -- the offers CR 601.2g's window made while the cost was still uncovered. A
@@ -1665,16 +1665,16 @@ wildGrowthSpec s registry = Spec.describe s "Wild Growth" $ do
         settled = resolveDown (S.runPure S.identityAnswer after Engine.settleForPriority)
     Spec.assertEqWith s "CR 106.12a bob's pool holds the land's {G} and the Aura's additional one" (poolTypes S.bob after) [ManaType.Colored Color.Green, ManaType.Colored Color.Green]
     Spec.assertEqWith s "CR 106.4 alice, who controls the Aura, is given none of it" (poolTypes S.alice after) []
-    Spec.assertEqWith s "CR 605.4a and the triggered mana ability never reached the stack" (length (TurnRegisters.stack (GameState.turn after))) 0
+    Spec.assertEqWith s "CR 605.4a and the triggered mana ability never reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
     Spec.assertEqWith s "CR 605.4a and settling for priority does not place a second copy of it to resolve" (poolTypes S.bob settled) [ManaType.Colored Color.Green, ManaType.Colored Color.Green]
-    Spec.assertEqWith s "nor leave anything of it on the stack" (length (TurnRegisters.stack (GameState.turn settled))) 0
+    Spec.assertEqWith s "nor leave anything of it on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 0
     Spec.assertEqWith s "the control: the unenchanted Forest on the same board adds one" (poolTypes S.alice unenchanted) [ManaType.Colored Color.Green]
     Spec.assertEqWith s "and bob, whose land was not the one tapped, gets nothing there" (poolTypes S.bob unenchanted) []
   Spec.it s "CR 106.12 a tap that is not for mana leaves the Aura silent" $ do
     (_, bobForest, _, board) <- wildGrowthBoard s registry
     let after = S.runPure S.identityAnswer board (Event.tap TapCause.OtherTap S.bob bobForest >> Engine.settleForPriority)
     Spec.assertEqWith s "CR 106.12 nothing was tapped FOR MANA, so no mana was added" (poolTypes S.bob after) []
-    Spec.assertEqWith s "nor did an ordinary triggered ability go on the stack" (length (TurnRegisters.stack (GameState.turn after))) 0
+    Spec.assertEqWith s "nor did an ordinary triggered ability go on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
     Spec.assertEqWith s "and the land really is tapped, so the boards differ in nothing else" (fmap Object.tapped (Game.lookupObject bobForest after)) (Just TapState.Tapped)
 
 -- Resolve the whole stack down, so a board that placed a triggered mana ability
@@ -1684,7 +1684,7 @@ wildGrowthSpec s registry = Spec.describe s "Wild Growth" $ do
 resolveDown :: GameState.GameState -> GameState.GameState
 resolveDown =
   let go n gs =
-        if n <= 0 || null (TurnRegisters.stack (GameState.turn gs))
+        if n <= 0 || Foldable.null (TurnRegisters.stack (GameState.turn gs))
           then gs
           else go (n - 1) (S.runPure S.identityAnswer gs Stack.resolveTop)
    in go (8 :: Int)
@@ -1760,7 +1760,7 @@ tyvarSpec s registry = Spec.describe s "Tyvar the Bellicose" $ do
     Spec.assertEqWith s "the amount: one Llanowar Elf made one mana, so one counter" (S.counterOf CounterKind.PlusOnePlusOne elves one) 1
     Spec.assertEqWith s "the Filter: alice's Forest is no creature, so Tyvar granted it nothing" (S.counterOf CounterKind.PlusOnePlusOne forest land) 0
     Spec.assertEqWith s "the PlayerRelation: bob's Elf is no creature ALICE controls, so it gets nothing" (S.counterOf CounterKind.PlusOnePlusOne theirElves theirs) 0
-    Spec.assertEqWith s "CR 605.5a the granted trigger went ON the stack, being no mana ability" (length (TurnRegisters.stack (GameState.turn waiting))) 1
+    Spec.assertEqWith s "CR 605.5a the granted trigger went ON the stack, being no mana ability" (Foldable.length (TurnRegisters.stack (GameState.turn waiting))) 1
     Spec.assertEqWith s "and the Myr's own {C}{C} reached alice's pool" (poolTypes S.alice settled) [ManaType.Colorless, ManaType.Colorless]
 
 -- alice controls a Tyvar the Bellicose, a Palladium Myr, a Llanowar Elves and a
@@ -1834,7 +1834,7 @@ rhysticCaveSpec s registry =
           Spec.assertEqWith s "CR 101.4: alice declined, bob paid, carol declined" (payResponses transcript) [Response.ChoseToPay PaymentDecision.Declines, Response.ChoseToPay PaymentDecision.Pays, Response.ChoseToPay PaymentDecision.Declines]
         Spec.it s "CR 118.12a nobody pays, so one mana is added" $ do
           (_, _, ((_, after), transcript)) <- tapCave Nothing
-          Spec.assertEqWith s "CR 118.12a: alice's pool holds one mana" (length (poolTypes S.alice after)) 1
+          Spec.assertEqWith s "CR 118.12a: alice's pool holds one mana" (Foldable.length (poolTypes S.alice after)) 1
           Spec.assertEqWith s "all three declined" (payResponses transcript) (replicate 3 (Response.ChoseToPay PaymentDecision.Declines))
         -- CR 602.5e: the same Cave while a spell is being cast. It is alice's
         -- only land, so Sol Ring's {1} needs it -- any colour pays, so the
@@ -1845,10 +1845,10 @@ rhysticCaveSpec s registry =
           ring <- S.printingOf s registry "Sol Ring"
           let (gs, ringId) = S.handOne ring board
               afterCast = snd (Engine.runGamePure S.identityAnswer gs (S.cast S.alice ringId))
-          Spec.assertEqWith s "CR 602.5e: Sol Ring stays in alice's hand" (elem ringId (Game.zoneMembers Zone.Hand S.alice afterCast)) True
+          Spec.assertEqWith s "CR 602.5e: Sol Ring stays in alice's hand" (Foldable.elem ringId (Game.zoneMembers Zone.Hand S.alice afterCast)) True
           Spec.assertEqWith s "and the Cave stays untapped" (Object.tapped <$> Game.lookupObject caveId afterCast) (Just TapState.Untapped)
           Spec.assertEqWith s "CR 118.3: the cast is not offered" (S.castable S.alice ringId gs) False
-          Spec.assertEqWith s "CR 605.3a: at priority the Cave is offered" (elem (Action.Type.ActivateManaAbility caveId) (Action.legalActions S.alice gs)) True
+          Spec.assertEqWith s "CR 605.3a: at priority the Cave is offered" (Foldable.elem (Action.Type.ActivateManaAbility caveId) (Action.legalActions S.alice gs)) True
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
@@ -1949,7 +1949,7 @@ almsEngineSpec s registry = Spec.describe s "Synthetic Alms Engine" $ do
                   }
             }
         withOwn = Mana.addMana S.alice [unitOf ManaType.Colorless] board
-        offers g = length (filter (S.isCastOf stoneId) (Action.legalActions S.alice g))
+        offers g = Foldable.length (filter (S.isCastOf stoneId) (Action.legalActions S.alice g))
         tapped = S.runPure S.identityAnswer board (S.tapForMana engineId)
     Spec.assertEqWith s "CR 118.3 the Meekstone is castable only off a {C} of her own, the Engine's being no supply of hers" (fmap offers [board, withOwn]) [0, 1]
     Spec.assertEqWith s "CR 106.4 and the {C} the Engine does make reaches each opponent instead" (fmap (\pid -> poolTypes pid tapped) [S.alice, S.bob, S.carol]) [[], [ManaType.Colorless], [ManaType.Colorless]]

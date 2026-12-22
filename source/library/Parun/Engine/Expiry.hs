@@ -26,7 +26,6 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
-import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -419,7 +418,7 @@ follows = (== Expiry.Perpetual)
 begun :: GameState.GameState -> Expiry.Expiry -> Bool
 begun gs expiry = case expiry of
   Expiry.DuringTurnOf afterTurn ->
-    all (Turn.isActive gs) (AfterTurn.player afterTurn)
+    Foldable.all (Turn.isActive gs) (AfterTurn.player afterTurn)
       && TurnRegisters.turnNumber (GameState.turn gs) > AfterTurn.turn afterTurn
   -- CR 502.3: open while that player's untap step is under way. A skipped untap
   -- step (CR 500.11) never is, so the window waits for the next one that runs.
@@ -466,7 +465,7 @@ permissionOpen pid permission gs =
   let source = ExilePlayPermission.source permission
    in ExilePlayPermission.player permission == pid
         && begun gs (ExilePlayPermission.expiry permission)
-        && all
+        && Foldable.all
           (Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just pid) source) gs source)
           (ExilePlayPermission.condition permission)
 
@@ -517,7 +516,7 @@ data Moment
 -- ONE test every sweep and every early ending asks.
 endsAt :: GameState.GameState -> Moment -> ObjectId.ObjectId -> Expiry.Expiry -> Bool
 endsAt gs moment source expiry =
-  let departedTurnOf p = moment == TurnOf p && List.notElem p (Game.stillPlaying gs)
+  let departedTurnOf p = moment == TurnOf p && Foldable.notElem p (Game.stillPlaying gs)
       -- CR 500.1 / 725.1f: the turn ends. At its cleanup step, except that a turn
       -- whose phases are reversed (Topsy Turvy) takes that step second, so its
       -- cleanup step ends it only when nothing but cleanup steps is left
@@ -528,16 +527,16 @@ endsAt gs moment source expiry =
         moment == TurnEnded
           || ( moment == Cleanup
                  && ( not (TurnRegisters.phasesReversed (GameState.turn gs))
-                        || all (== Phase.Ending EndingStep.Cleanup) (TurnRegisters.remaining (GameState.turn gs))
+                        || Foldable.all (== Phase.Ending EndingStep.Cleanup) (TurnRegisters.remaining (GameState.turn gs))
                     )
              )
       namedTurnEnds = namedTurn turnEnding
       namedTurn at afterTurn =
         ( at
-            && all (Turn.isActive gs) (AfterTurn.player afterTurn)
+            && Foldable.all (Turn.isActive gs) (AfterTurn.player afterTurn)
             && TurnRegisters.turnNumber (GameState.turn gs) > AfterTurn.turn afterTurn
         )
-          || any departedTurnOf (AfterTurn.player afterTurn)
+          || Foldable.any departedTurnOf (AfterTurn.player afterTurn)
    in case expiry of
         Expiry.AtCleanup -> moment == Cleanup
         -- CR 611.2a: lasts until the end of the game, and so does Alchemy's
@@ -564,13 +563,13 @@ endsAt gs moment source expiry =
         -- for a later one.
         Expiry.AtStepOf (StepOfSeats.MkStepOfSeats step seats endsAfter) ->
           ( case endsAfter of
-              Nothing -> any (\pid -> moment == StepOf (StepBegan.MkStepBegan step pid)) seats
+              Nothing -> Foldable.any (\pid -> moment == StepOf (StepBegan.MkStepBegan step pid)) seats
               Just began ->
                 moment == EndOf (PhaseSelector.Step step)
-                  && any (Turn.isActive gs) seats
+                  && Foldable.any (Turn.isActive gs) seats
                   && StepOccurrence.MkStepOccurrence (TurnRegisters.turnNumber (GameState.turn gs)) (Turn.phasesBegun (PhaseSelector.Step step) gs) > began
           )
-            || (any departedTurnOf seats && not (any (\x -> elem x (Game.stillPlaying gs)) seats))
+            || (Foldable.any departedTurnOf seats && not (Foldable.any (\x -> Foldable.elem x (Game.stillPlaying gs)) seats))
         -- Read live, so the step of the object's controller then. A phased-out
         -- permanent is not under its controller's control (CR 702.26d), so its step
         -- waits, windowReached's guard. Dropped as hygiene once its object is gone,
@@ -578,7 +577,7 @@ endsAt gs moment source expiry =
         Expiry.AtStepOfControllerOf (StepOfControllerOf.MkStepOfControllerOf step oid) ->
           (moment == Cleanup && Maybe.isNothing (Game.lookupObject oid gs))
             || ( Set.member oid (GameState.battlefield gs)
-                   && any (\pid -> moment == StepOf (StepBegan.MkStepBegan step pid)) (View.controllerOf oid gs)
+                   && Foldable.any (\pid -> moment == StepOf (StepBegan.MkStepBegan step pid)) (View.controllerOf oid gs)
                )
         -- CR 611.2a: "until the end of your next turn" ends as that turn ends
         -- (`turnEnding`), one NAMED turn later (see Parun.Types.AfterTurn), so
@@ -611,7 +610,7 @@ endsAt gs moment source expiry =
         -- ends it, as does the first turn to end after CR 800.4k spent it unbegun.
         -- Hygiene: `begun` alone decides whether the row applies.
         Expiry.DuringExtraTurn stamp ->
-          turnEnding && not (any ((== stamp) . ExtraTurn.createdAt) (GameState.extraTurns gs))
+          turnEnding && not (Foldable.any ((== stamp) . ExtraTurn.createdAt) (GameState.extraTurns gs))
         -- CR 611.2a / 500.8: reachCombatPhase ends or pins it as its phase is
         -- reached, so only a row whose phase the turn never reached (CR 725.1d) is
         -- left for the cleanup. Hygiene: `begun` never applies the row.
@@ -718,7 +717,7 @@ dropAtCleanup gs =
   let swept = sweep Cleanup gs
       -- The group Engine.cleanupSecondAction's bracket froze.
       ended = Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
-      ending entry = any (endsAt gs Cleanup (DelayedTrigger.source entry)) (DelayedTrigger.expiry entry)
+      ending entry = Foldable.any (endsAt gs Cleanup (DelayedTrigger.source entry)) (DelayedTrigger.expiry entry)
       -- Only an entry that could fire now: one waiting for a later turn's onset
       -- has nothing left to see, and goes as any other row does.
       lapse entry
@@ -756,7 +755,7 @@ dropAtCleanup gs =
 sweepConditional :: Maybe ObjectId.ObjectId -> Game.Type.Game Bool
 sweepConditional resolution = do
   (moved, gs) <- State.gets (settleUnbegun resolution)
-  let changed = moved || any (uncurry (endsAt gs Settle)) (sourcedExpiries gs) || any (orphanedHostCopy gs) (StoredEffects.copyEffects (GameState.stored gs))
+  let changed = moved || Foldable.any (uncurry (endsAt gs Settle)) (sourcedExpiries gs) || Foldable.any (orphanedHostCopy gs) (StoredEffects.copyEffects (GameState.stored gs))
   Monad.when changed $ State.put (dropOrphanedHostCopies (sweep Settle gs))
   pure changed
 
@@ -791,7 +790,7 @@ settleUnbegun resolution gs =
         _ -> expiry
       ready source expiry = holdsNow source expiry && fmap fst (unbegunOf expiry) == resolution
       live expiry = case unbegunOf expiry of
-        Just (r, _) -> Just r == resolution || elem r (Game.allStacks gs)
+        Just (r, _) -> Just r == resolution || Foldable.elem r (Game.allStacks gs)
         Nothing -> False
       onBoard = editExpiries (\source expiry -> if not (waiting expiry) || holdsNow source expiry then Just (begin expiry) else Nothing) gs
       fresh = onlyWhere (\source expiry -> waiting expiry && not (holdsNow source expiry)) gs
@@ -801,9 +800,9 @@ settleUnbegun resolution gs =
           ( withRowsOf (mapExpiries begin (onlyWhere ready board)) onBoard,
             withRowsOf (onlyWhere (\source expiry -> live expiry && not (ready source expiry)) board) fresh
           )
-      count = length . sourcedExpiries
+      count = Foldable.length . sourcedExpiries
       kept = if count waits == 0 then Nothing else Just waits {GameState.snapshots = Game.blankSnapshots}
-      arrived = any (waiting . snd) (sourcedExpiries gs)
+      arrived = Foldable.any (waiting . snd) (sourcedExpiries gs)
    in if not arrived && (Maybe.isNothing parked || fmap count parked == fmap count kept)
         then (False, gs)
         else (True, restored {GameState.snapshots = (GameState.snapshots restored) {Snapshots.unbegunRows = kept}})
@@ -862,7 +861,7 @@ dropOrphanedHostCopies gs = gs {GameState.stored = (GameState.stored gs) {Stored
 -- runs at every seat of every handoff.
 clearedDetentions :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId Object.Object -> Map.Map ObjectId.ObjectId Object.Object
 clearedDetentions pid objects =
-  if any (Set.member pid . Object.detainedUntil) objects
+  if Foldable.any (Set.member pid . Object.detainedUntil) objects
     then Map.map (\o -> o {Object.detainedUntil = Set.delete pid (Object.detainedUntil o)}) objects
     else objects
 
@@ -874,7 +873,7 @@ clearedDetentions pid objects =
 -- goaded by the other.
 clearedGoads :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId Object.Object -> Map.Map ObjectId.ObjectId Object.Object
 clearedGoads pid objects =
-  if any (Set.member pid . Object.goadedBy) objects
+  if Foldable.any (Set.member pid . Object.goadedBy) objects
     then Map.map (\o -> o {Object.goadedBy = Set.delete pid (Object.goadedBy o)}) objects
     else objects
 
@@ -885,7 +884,7 @@ clearedGoads pid objects =
 -- 702.171b's mark names no player.
 clearedSaddles :: Map.Map ObjectId.ObjectId Object.Object -> Map.Map ObjectId.ObjectId Object.Object
 clearedSaddles objects =
-  if any (Set.member Designation.Saddled . Object.designations) objects
+  if Foldable.any (Set.member Designation.Saddled . Object.designations) objects
     then Map.map (\o -> o {Object.designations = Set.delete Designation.Saddled (Object.designations o)}) objects
     else objects
 

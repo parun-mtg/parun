@@ -16,7 +16,6 @@
 -- and the sweep sees only ids and zones.
 module Parun.Engine.MoveDuration where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
@@ -106,7 +105,7 @@ hasHappened duration resolving source legal controller gs = case duration of
   MoveDuration.Type.UntilAnOpponentBecomesTheMonarch -> case Map.lookup resolving (TurnRegisters.stackedIn (GameState.turn gs)) of
     Nothing -> False
     Just since ->
-      any
+      Foldable.any
         ( \logged -> case LoggedEvent.event logged of
             GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch pid) -> LoggedEvent.group logged >= since && Game.areOpponents gs controller pid
             _ -> False
@@ -117,7 +116,7 @@ hasHappened duration resolving source legal controller gs = case duration of
   MoveDuration.Type.UntilAPlayerPlaneswalks -> case Map.lookup resolving (TurnRegisters.stackedIn (GameState.turn gs)) of
     Nothing -> False
     Just since ->
-      any
+      Foldable.any
         (\logged -> LoggedEvent.group logged >= since && isPlaneswalk (LoggedEvent.event logged))
         (Turn.eventsThisTurn gs)
 
@@ -226,7 +225,7 @@ returnDue settle = do
   if Map.null batches
     then pure False
     else do
-      Monad.forM_ (Map.elems batches) $ \batch -> do
+      Foldable.for_ (Map.elems batches) $ \batch -> do
         arrived <- Event.changeZonesPutTogether settle (Map.fromList (fmap (fmap ReturnWatch.putter) (filter ((== Zone.Battlefield) . ReturnWatch.zone . snd) batch))) (fmap (fmap ReturnWatch.zone) batch)
         State.modify' (\g -> Foldable.foldl' discharge g (fmap fst batch))
         State.modify' (\g -> Foldable.foldl' linkArrival g (zip (fmap (ReturnWatch.link . snd) batch) arrived))

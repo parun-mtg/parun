@@ -96,8 +96,8 @@ main = do
   arguments <- Environment.getArgs
   case arguments of
     "__complete" : index : typed -> completeCommand index typed
-    named : rest | Just subcommand <- List.find ((== named) . Command.name . command) subcommands -> run subcommand rest
-    [help] | elem help ["-h", "--help"] -> Environment.getProgName >>= putStr . overview
+    named : rest | Just subcommand <- Foldable.find ((== named) . Command.name . command) subcommands -> run subcommand rest
+    [help] | Foldable.elem help ["-h", "--help"] -> Environment.getProgName >>= putStr . overview
     _ -> do
       Environment.getProgName >>= IO.hPutStr IO.stderr . overview
       Exit.exitFailure
@@ -145,9 +145,9 @@ completionCommand :: (Stack.HasCallStack) => [String] -> IO ()
 completionCommand arguments = do
   config <- CommandLine.configured Shim.usage Bare.Config.help $ do
     config <- Bare.Flag.fromArguments Bare.Flag.flags arguments >>= uncurry (Bare.Config.fromFlags ["SHELL"] (Just 1))
-    Monad.unless (Bare.Config.help config) . mapM_ (Exception.Extra.throw . InvalidOption.MkInvalidOption . ("not a shell, bash, zsh or fish: " <>)) $ filter (\x -> notElem x (fmap fst Shim.shells)) (Bare.Config.arguments config)
+    Monad.unless (Bare.Config.help config) . Foldable.traverse_ (Exception.Extra.throw . InvalidOption.MkInvalidOption . ("not a shell, bash, zsh or fish: " <>)) $ filter (\x -> Foldable.notElem x (fmap fst Shim.shells)) (Bare.Config.arguments config)
     pure config
-  mapM_ putStr (Maybe.listToMaybe (Bare.Config.arguments config) >>= (\x -> lookup x Shim.shells))
+  Foldable.traverse_ putStr (Maybe.listToMaybe (Bare.Config.arguments config) >>= (\x -> lookup x Shim.shells))
 
 -- | `parun __complete INDEX WORD...`: the reply for the word at INDEX
 -- (Parun.CommandLine.Completion), or a failed exit for an INDEX that is not
@@ -193,7 +193,7 @@ deck dataRoot format poolPath path = do
   case poolProblems <> fmap (Text.pack (path <> ": ") <>) problems of
     [] -> TextIO.putStr (DeckList.render (Registry.printings registry) checked (DeckList.deck listed))
     reported -> do
-      mapM_ (TextIO.hPutStrLn IO.stderr) reported
+      Foldable.traverse_ (TextIO.hPutStrLn IO.stderr) reported
       Exit.exitFailure
 
 -- The deck list a file holds, or a stop naming why it holds none.
@@ -260,24 +260,24 @@ ingest dataRoot path = do
       Exit.exitFailure
     Right (records, known, everyCard) -> do
       let root = Registry.rootIn dataRoot
-      outcomes <- mapM (ingestOne root) records
+      outcomes <- traverse (ingestOne root) records
       loaded <- Registry.loadRoot root
       let pool = Maybe.mapMaybe (\entry@(file, _) -> fmap ((,) file) (Registry.referenceCard entry)) loaded
       sheets <- StickerSheets.loadRoot (StickerSheets.rootIn dataRoot)
       let stamping = do
             cards <- traverse (\(file, card) -> fmap ((,,) file card) (Ingest.stamp known card)) pool
-            stickers <- sequence (do (file, Right sheet) <- sheets; pure (fmap ((,,) file sheet) (stampSheet known sheet)))
+            stickers <- sequenceA (do (file, Right sheet) <- sheets; pure (fmap ((,,) file sheet) (stampSheet known sheet)))
             pure (cards, stickers)
       (cards, stickers) <- case stamping of
         Left problem -> do
           TextIO.hPutStrLn IO.stderr (Text.pack (path <> ": ") <> problem)
           Exit.exitFailure
         Right both -> pure both
-      stamped <- fmap length (Monad.filterM (\(file, card, new) -> if new == card then pure False else True <$ writeCard file new) cards)
+      stamped <- fmap Foldable.length (Monad.filterM (\(file, card, new) -> if new == card then pure False else True <$ writeCard file new) cards)
       let tableFile = Legality.tablePath dataRoot
           table = everyCard {LegalityTable.cards = Map.restrictKeys (LegalityTable.cards everyCard) (Set.fromList (fmap (Ingest.cardKey . snd) pool))}
       ByteString.writeFile tableFile (Encoding.encodeUtf8 (Legality.renderTable table))
-      sheetsStamped <- fmap length (Monad.filterM (\(file, sheet, new) -> if new == sheet then pure False else True <$ ByteString.writeFile file (Encoding.encodeUtf8 (Common.render (Codec.encode StickerSheet.codec new)))) stickers)
+      sheetsStamped <- fmap Foldable.length (Monad.filterM (\(file, sheet, new) -> if new == sheet then pure False else True <$ ByteString.writeFile file (Encoding.encodeUtf8 (Common.render (Codec.encode StickerSheet.codec new)))) stickers)
       markers <- syncUnrendered dataRoot (fmap snd pool)
       let reasons =
             Map.fromListWith
@@ -286,14 +286,14 @@ ingest dataRoot path = do
                   Left reason <- outcomes
                   pure (Text.takeWhile (/= ':') reason, 1 :: Int)
               )
-      putStrLn $ "written: " <> show (length (filter (== Right True) outcomes))
-      putStrLn $ "already in the pool: " <> show (length (filter (== Right False) outcomes))
+      putStrLn $ "written: " <> show (Foldable.length (filter (== Right True) outcomes))
+      putStrLn $ "already in the pool: " <> show (Foldable.length (filter (== Right False) outcomes))
       putStrLn $ "pool files given Oracle text: " <> show stamped
       putStrLn $ "sticker sheets given Oracle text: " <> show sheetsStamped
       reportMarkers markers
-      putStrLn $ "pool cards with legality data: " <> show (Map.size (LegalityTable.cards table)) <> " of " <> show (length pool)
-      putStrLn $ "left out: " <> show (sum reasons)
-      mapM_ (\(kind, n) -> TextIO.putStrLn (Text.pack "  " <> kind <> Text.pack (": " <> show n))) (Map.toDescList reasons)
+      putStrLn $ "pool cards with legality data: " <> show (Map.size (LegalityTable.cards table)) <> " of " <> show (Foldable.length pool)
+      putStrLn $ "left out: " <> show (Foldable.sum reasons)
+      Foldable.traverse_ (\(kind, n) -> TextIO.putStrLn (Text.pack "  " <> kind <> Text.pack (": " <> show n))) (Map.toDescList reasons)
 
 -- | Prints how much of the pool Parun.Oracle renders, by card and by ability:
 -- the coverage the Oracle check measures (#5477). Parun.IngestSpec checks the
@@ -305,21 +305,21 @@ oracle dataRoot = do
   loaded <- Registry.loadRoot root
   let cards = Maybe.mapMaybe Registry.referenceCard loaded
       rendered = filter (Maybe.isJust . Oracle.render) cards
-      abilities = concatMap Oracle.abilities cards
-      whole = concatMap Oracle.abilities rendered
+      abilities = Foldable.concatMap Oracle.abilities cards
+      whole = Foldable.concatMap Oracle.abilities rendered
   syncUnrendered dataRoot cards >>= reportMarkers
-  putStrLn $ "rendered: " <> show (length rendered) <> " of " <> show (length cards)
-  putStrLn $ "abilities rendered: " <> show (length (filter (not . null) abilities)) <> " of " <> show (length abilities) <> ", " <> show (length whole) <> " of them on cards rendered in full"
+  putStrLn $ "rendered: " <> show (Foldable.length rendered) <> " of " <> show (Foldable.length cards)
+  putStrLn $ "abilities rendered: " <> show (Foldable.length (filter (not . Foldable.null) abilities)) <> " of " <> show (Foldable.length abilities) <> ", " <> show (Foldable.length whole) <> " of them on cards rendered in full"
   -- Every face, whatever its layout: what the web client words (#9868).
-  let described = concatMap (concatMap Oracle.described . Card.Type.faces) cards
+  let described = Foldable.concatMap (Foldable.concatMap Oracle.described . Card.Type.faces) cards
       ranked = List.sortOn (\(name, (alone, _)) -> (negate alone, name)) (Map.toList (Oracle.blockers described))
-      parsed = concatMap (concatMap (\face -> fmap (not . null . Ability.parse (Oracle.scopeOf face) []) (Oracle.passages face)) . Card.Type.faces) cards
-  putStrLn $ "passages parsed: " <> show (length (filter id parsed)) <> " of " <> show (length parsed)
+      parsed = Foldable.concatMap (Foldable.concatMap (\face -> fmap (not . Foldable.null . Ability.parse (Oracle.scopeOf face) []) (Oracle.passages face)) . Card.Type.faces) cards
+  putStrLn $ "passages parsed: " <> show (Foldable.length (filter id parsed)) <> " of " <> show (Foldable.length parsed)
   putStrLn "abilities with a wording, by kind, on every face:"
   Foldable.for_ [minBound .. maxBound] $ \k -> do
     let these = filter ((== k) . Oracle.kind) described
-    Monad.unless (null these) . putStrLn $ "  " <> show k <> ": " <> show (length (filter (not . null . Oracle.wordings) these)) <> " of " <> show (length these)
-  putStrLn $ "constructors only abilities with no wording hold: " <> show (length ranked) <> "; the 20 that alone block the most (alone, held by):"
+    Monad.unless (Foldable.null these) . putStrLn $ "  " <> show k <> ": " <> show (Foldable.length (filter (not . Foldable.null . Oracle.wordings) these)) <> " of " <> show (Foldable.length these)
+  putStrLn $ "constructors only abilities with no wording hold: " <> show (Foldable.length ranked) <> "; the 20 that alone block the most (alone, held by):"
   Foldable.for_ (take 20 ranked) $ \(name, (alone, held)) -> putStrLn $ "  " <> name <> ": " <> show alone <> ", " <> show held
 
 -- | `parun translate`: its command line read
@@ -349,7 +349,7 @@ translate dataRoot mtgishPath candidatesPath out set requested =
         name <- Common.field "name" fields >>= Common.asText
         sets <- maybe (Right []) (Common.asArray >=> traverse Common.asText) (Common.optionalField "printings" fields)
         pure
-          (Monad.guard (elem code sets) *> [name])
+          (Monad.guard (Foldable.elem code sets) *> [name])
    in do
         bytes <- ByteString.readFile candidatesPath
         let parsed = do
@@ -359,7 +359,7 @@ translate dataRoot mtgishPath candidatesPath out set requested =
               records <- Common.field "cards" fields >>= Common.asArray
               printed <- case set of
                 Nothing -> Right []
-                Just code -> fmap concat (traverse (inSet code) records)
+                Just code -> fmap Foldable.concat (traverse (inSet code) records)
               named <- traverse (\record -> fmap (\name -> (name, Ingest.printedFaces record)) (Common.asObject record >>= Common.field "name" >>= Common.asText)) records
               pure (known, Map.fromList named, printed)
         case parsed of
@@ -368,7 +368,7 @@ translate dataRoot mtgishPath candidatesPath out set requested =
             Exit.exitFailure
           Right (known, records, printed) -> do
             listed <- traverse (\name -> maybe (pure [name]) (fmap (filter (not . Text.null) . Text.lines) . readUtf8 . Text.unpack) (Text.stripPrefix (Text.pack "@") name)) requested
-            let wanted = Set.fromList (concat listed <> printed)
+            let wanted = Set.fromList (Foldable.concat listed <> printed)
             contents <- readUtf8 mtgishPath
             let asts =
                   Map.fromListWith
@@ -381,7 +381,7 @@ translate dataRoot mtgishPath candidatesPath out set requested =
                     )
             let root = Registry.rootIn dataRoot
             pool <- fmap (Maybe.mapMaybe (either (const Nothing) Just . snd)) (Registry.loadRoot root)
-            outcomes <- mapM (translateOne root out known records asts) (Set.toList wanted)
+            outcomes <- traverse (translateOne root out known records asts) (Set.toList wanted)
             -- A node kind is its own reason; anything else, the words before its colon.
             let grouped reason = if Text.isPrefixOf (Text.pack "_") reason then reason else Text.takeWhile (/= ':') reason
                 reasons =
@@ -394,13 +394,13 @@ translate dataRoot mtgishPath candidatesPath out set requested =
             putStrLn $
               "translated: "
                 <> show
-                  ( length
+                  ( Foldable.length
                       ( do
                           Right _ <- outcomes
                           pure ()
                       )
                   )
-            mapM_
+            Foldable.traverse_
               (\(kind, n) -> putStrLn ("  " <> kind <> ": " <> show n))
               ( Map.toList
                   ( Map.fromListWith
@@ -411,14 +411,14 @@ translate dataRoot mtgishPath candidatesPath out set requested =
                       )
                   )
               )
-            mapM_
+            Foldable.traverse_
               (TextIO.putStrLn . sharing pool)
               ( do
                   Right (_, card) <- outcomes
                   pure card
               )
-            putStrLn $ "rejected: " <> show (sum reasons)
-            mapM_ (\(kind, n) -> TextIO.putStrLn (Text.pack "  " <> kind <> Text.pack (": " <> show n))) (List.sortOn (negate . snd) (Map.toList reasons))
+            putStrLn $ "rejected: " <> show (Foldable.sum reasons)
+            Foldable.traverse_ (\(kind, n) -> TextIO.putStrLn (Text.pack "  " <> kind <> Text.pack (": " <> show n))) (List.sortOn (negate . snd) (Map.toList reasons))
 
 -- A file's text, or an exit naming it when it is not UTF-8.
 readUtf8 :: FilePath -> IO Text.Text
@@ -547,15 +547,15 @@ syncUnrendered dataRoot cards = do
           (fmap (Text.unpack . Slug.unwrap . Registry.filedAs) (filter (Maybe.isNothing . Oracle.render) cards))
       added = Set.toList (Set.difference unrendered (Map.keysSet listed))
       removed = Map.withoutKeys listed unrendered
-  mapM_ (\slug -> writeFile (directory <> "/" <> slug <> ".txt") "") added
-  mapM_ (\file -> Directory.removeFile (directory <> "/" <> file)) removed
+  Foldable.traverse_ (\slug -> writeFile (directory <> "/" <> slug <> ".txt") "") added
+  Foldable.traverse_ (\file -> Directory.removeFile (directory <> "/" <> file)) removed
   pure (added, Map.keys removed)
 
 reportMarkers :: ([String], [String]) -> IO ()
 reportMarkers (added, removed) = do
-  putStrLn $ "unrendered markers added: " <> show (length added) <> ", removed: " <> show (length removed)
-  mapM_ (putStrLn . ("  + " <>)) added
-  mapM_ (putStrLn . ("  - " <>)) removed
+  putStrLn $ "unrendered markers added: " <> show (Foldable.length added) <> ", removed: " <> show (Foldable.length removed)
+  Foldable.traverse_ (putStrLn . ("  + " <>)) added
+  Foldable.traverse_ (putStrLn . ("  - " <>)) removed
 
 writeCard :: FilePath -> Card.Type.Card -> IO ()
 writeCard file = ByteString.writeFile file . Encoding.encodeUtf8 . Common.render . Codec.encode Card.codec
@@ -594,8 +594,8 @@ scenarioCommand arguments = do
 scenario :: (Stack.HasCallStack) => DataRoot.DataRoot -> (Registry.Registry IO -> Scenario.Type.Scenario -> IO [(Text.Text, Bool)]) -> [FilePath] -> IO ()
 scenario dataRoot after paths = do
   registry <- Registry.loadDefault dataRoot
-  outcomes <- mapM (runOne after registry) paths
-  Monad.unless (and outcomes) Exit.exitFailure
+  outcomes <- traverse (runOne after registry) paths
+  Monad.unless (Foldable.and outcomes) Exit.exitFailure
 
 runOne :: (Registry.Registry IO -> Scenario.Type.Scenario -> IO [(Text.Text, Bool)]) -> Registry.Registry IO -> FilePath -> IO Bool
 runOne after registry path = do
@@ -611,7 +611,7 @@ runOne after registry path = do
         Left failure -> report (Scenario.render failure, False)
         Right _ -> do
           reported <- after registry parsed
-          fmap and (mapM report reported)
+          fmap Foldable.and (traverse report reported)
 
 -- | A clean run, said plainly.
 plainly :: Registry.Registry IO -> Scenario.Type.Scenario -> IO [(Text.Text, Bool)]
@@ -632,4 +632,4 @@ perturbed registry parsed = do
         Perturb.Skipped at check -> (pointer at <> Text.pack " has no perturbation, skipped: " <> checkText check, True)
   found <- Perturb.findings passes parsed
   let described = fmap describe (Foldable.toList found)
-  pure (if all snd described then described <> [(Text.pack "ok, no perturbation survived", True)] else described)
+  pure (if Foldable.all snd described then described <> [(Text.pack "ok, no perturbation survived", True)] else described)

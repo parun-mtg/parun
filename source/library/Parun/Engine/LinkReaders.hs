@@ -2,6 +2,7 @@
 
 module Parun.Engine.LinkReaders where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Monoid as Monoid
 import qualified Data.Set as Set
@@ -33,10 +34,10 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 readsOwnLinks :: GameState.GameState -> ObjectId.ObjectId -> Bool
 readsOwnLinks gs source =
   let projected = Monoid.getAny . Mentions.projectedCharacteristicsNames Mentions.readsSourceLinks
-   in any (Monoid.getAny . Mentions.cardNames Mentions.readsSourceLinks) (Game.cardsOfWithLastKnown source gs)
-        || or (Game.liveOrLastKnown (\_ -> projected (Projection.project source gs)) (\known -> projected (LastKnown.characteristics known) || projected (LastKnown.copiable known)) source gs)
-        || any (\entry -> DelayedTrigger.source entry == source && Monoid.getAny (Mentions.delayedTriggerNames Mentions.readsSourceLinks entry)) (StoredEffects.delayedTriggers (GameState.stored gs))
-        || any (Monoid.getAny . stackedReads source gs) (Game.allStacks gs)
+   in Foldable.any (Monoid.getAny . Mentions.cardNames Mentions.readsSourceLinks) (Game.cardsOfWithLastKnown source gs)
+        || Foldable.or (Game.liveOrLastKnown (\_ -> projected (Projection.project source gs)) (\known -> projected (LastKnown.characteristics known) || projected (LastKnown.copiable known)) source gs)
+        || Foldable.any (\entry -> DelayedTrigger.source entry == source && Monoid.getAny (Mentions.delayedTriggerNames Mentions.readsSourceLinks entry)) (StoredEffects.delayedTriggers (GameState.stored gs))
+        || Foldable.any (Monoid.getAny . stackedReads source gs) (Game.allStacks gs)
 
 -- | What `oid`, if an ability on the stack whose source is `source`, reads of
 -- its source's links: its own text and the delayed abilities it declared.

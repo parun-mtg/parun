@@ -9,7 +9,7 @@
 -- ride on. The machinery is Parun.TriggerSpec.
 module Parun.KeywordTriggerSpec where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -274,8 +274,8 @@ selfBlocksSpec s registry =
         Prompt.DeclareBlockers {} -> Map.empty
         _ -> S.aggressiveAnswer p
       board mine theirs = do
-        ours <- mapM (S.printingOf s registry) mine
-        yours <- mapM (S.printingOf s registry) theirs
+        ours <- traverse (S.printingOf s registry) mine
+        yours <- traverse (S.printingOf s registry) theirs
         pure (S.combatBoardOf ours yours)
    in Spec.describe s "SelfBlocks" $ do
         -- The proving test, and its control. alice attacks with a 2/1 Goblin
@@ -321,8 +321,8 @@ selfBlocksCreatureSpec s registry =
           _ -> Map.empty
         _ -> S.aggressiveAnswer p
       board mine theirs = do
-        ours <- mapM (S.printingOf s registry) mine
-        yours <- mapM (S.printingOf s registry) theirs
+        ours <- traverse (S.printingOf s registry) mine
+        yours <- traverse (S.printingOf s registry) theirs
         pure (S.combatBoardOf ours yours)
       atDamage = S.runToStep (Phase.Combat CombatStep.CombatDamage) S.aggressiveAnswer
       atDamageWithout = S.runToStep (Phase.Combat CombatStep.CombatDamage) noBlocks
@@ -460,8 +460,8 @@ selfBlocksCreatureSpec s registry =
 selfBlocksOneOrMoreSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfBlocksOneOrMoreSpec s registry =
   let board mine theirs = do
-        ours <- mapM (S.printingOf s registry) mine
-        yours <- mapM (S.printingOf s registry) theirs
+        ours <- traverse (S.printingOf s registry) mine
+        yours <- traverse (S.printingOf s registry) theirs
         pure (S.combatBoardOf ours yours)
       atDamage :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
       atDamage = S.runToStep (Phase.Combat CombatStep.CombatDamage)
@@ -506,8 +506,8 @@ selfBlocksOneOrMoreSpec s registry =
 creatureBecomesBlockedByAtLeastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 creatureBecomesBlockedByAtLeastSpec s registry =
   let board mine theirs = do
-        ours <- mapM (S.printingOf s registry) mine
-        yours <- mapM (S.printingOf s registry) theirs
+        ours <- traverse (S.printingOf s registry) mine
+        yours <- traverse (S.printingOf s registry) theirs
         pure (S.combatBoardOf ours yours)
       -- Attacks with `attacker` alone and blocks it with `blockers` alone, which
       -- neither S.aggressiveAnswer nor selfBlocksOneOrMoreSpec's blockEverything
@@ -536,8 +536,8 @@ creatureBecomesBlockedByAtLeastSpec s registry =
         (gs0, ours, yours) <- board mine theirs
         forest <- S.printingOf s registry "Forest"
         foliage <- S.printingOf s registry "Flash Foliage"
-        let lands = List.foldl' (\g _ -> snd (S.addPermanent forest S.bob g)) gs0 (replicate (3 * copies) ())
-            stocked = List.foldl' (\g _ -> snd (S.addLibraryCard forest S.bob (snd (S.addHandCard foliage S.bob g)))) lands (replicate copies ())
+        let lands = Foldable.foldl' (\g _ -> snd (S.addPermanent forest S.bob g)) gs0 (replicate (3 * copies) ())
+            stocked = Foldable.foldl' (\g _ -> snd (S.addLibraryCard forest S.bob (snd (S.addHandCard foliage S.bob g)))) lands (replicate copies ())
         pure (stocked, ours, yours)
       -- The attack declared and the game handed over AT the declare blockers
       -- step. S.runToStep stops when the phase first matches, which is BEFORE CR
@@ -575,7 +575,7 @@ creatureBecomesBlockedByAtLeastSpec s registry =
       -- the source alone would count both.
       firedBy :: ObjectId.ObjectId -> GameState.GameState -> Int
       firedBy oid gs =
-        length
+        Foldable.length
           ( filter
               ( \event -> case event of
                   GameEvent.AbilityTriggered record ->
@@ -719,7 +719,7 @@ selfAttacksUnblockedSpec s registry =
       declining who p = case p of
         Prompt.DeclareBlockers {} -> Map.empty
         _ -> attacking who p
-      stock piker gs = List.foldl' (\g _ -> snd (S.addLibraryCard piker S.alice g)) gs [1 :: Int, 2, 3]
+      stock piker gs = Foldable.foldl' (\g _ -> snd (S.addLibraryCard piker S.alice g)) gs [1 :: Int, 2, 3]
       board theirs others = do
         eternal <- S.printingOf s registry "Eternal of Harsh Truths"
         piker <- S.printingOf s registry "Goblin Piker"
@@ -811,12 +811,12 @@ rippleSpec s registry =
         think <- S.printingOf s registry "Think Twice"
         swamp <- S.printingOf s registry "Swamp"
         mountain <- S.printingOf s registry "Mountain"
-        stock <- mapM (S.printingOf s registry) top
+        stock <- traverse (S.printingOf s registry) top
         let base = Setup.emptyGame S.bothPlayers
-            g1 = List.foldl' (\g _ -> snd (S.addLibraryCard think S.alice g)) base (replicate under ())
-            g2 = List.foldl' (\g printing -> snd (S.addLibraryCard printing S.alice g)) g1 (reverse stock)
+            g1 = Foldable.foldl' (\g _ -> snd (S.addLibraryCard think S.alice g)) base (replicate under ())
+            g2 = Foldable.foldl' (\g printing -> snd (S.addLibraryCard printing S.alice g)) g1 (reverse stock)
             g3 = S.landsFor swamp S.alice 2 g2
-            g4 = List.foldl' (\g _ -> snd (S.addHandCard mountain S.bob g)) g3 (replicate 4 ())
+            g4 = Foldable.foldl' (\g _ -> snd (S.addHandCard mountain S.bob g)) g3 (replicate 4 ())
             (oid, g5) = S.addHandCard dementia S.alice g4
         pure
           ( oid,
@@ -835,12 +835,12 @@ rippleSpec s registry =
       runWith :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> ([Response.Response], GameState.GameState)
       runWith answer oid gs =
         let step (log_, g) action = let ((_, g'), more) = Replay.record answer g (action >> Engine.settleForPriority) in (log_ <> more, g')
-            resolveAll acc = if null (TurnRegisters.stack (GameState.turn (snd acc))) then acc else resolveAll (step acc Stack.resolveTop)
+            resolveAll acc = if Foldable.null (TurnRegisters.stack (GameState.turn (snd acc))) then acc else resolveAll (step acc Stack.resolveTop)
          in resolveAll (step ([], gs) (S.cast S.alice oid))
       run = runWith rippling
       namesIn zone pid gs = Maybe.mapMaybe (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers zone pid gs)
       named = CardName.MkCardName . Text.pack
-      arrangements = length . filter isArrangement
+      arrangements = Foldable.length . filter isArrangement
    in Spec.describe s "Ripple" $ do
         -- CR 702.60b: each instance triggers separately, so the mint is one
         -- ability per instance, cascade's reading. The falsifier is a roster that
@@ -868,7 +868,7 @@ rippleSpec s registry =
           -- Proxies, AFTER the two behavioural assertions so neither can absorb a
           -- mutation: three Dementias finished in the graveyard, and only the
           -- first of them was paid for.
-          Spec.assertEqWith s "three Surging Dementias reached the graveyard" (length (filter (== named "Surging Dementia") (namesIn Zone.Graveyard S.alice after))) 3
+          Spec.assertEqWith s "three Surging Dementias reached the graveyard" (Foldable.length (filter (== named "Surging Dementia") (namesIn Zone.Graveyard S.alice after))) 3
           Spec.assertEqWith s "two Swamps paid the printed {1}{B} and nothing paid the two free casts" (S.tappedCount S.alice after) 2
 
         -- CR 702.60a's "YOU MAY reveal", the board above with ONE thing changed --
@@ -898,7 +898,7 @@ rippleSpec s registry =
           Spec.assertEqWith
             s
             "the four revealed cards went under the card the reveal never reached"
-            (take 1 (namesIn Zone.Library S.alice after), length (namesIn Zone.Library S.alice after))
+            (take 1 (namesIn Zone.Library S.alice after), Foldable.length (namesIn Zone.Library S.alice after))
             ([named "Think Twice"], 5)
           -- CR 401.4, which is the whole of what rule 702.60a's "in any order"
           -- says differently from rule 702.85a's "in a random order": the owner
@@ -938,7 +938,7 @@ replicateSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Regi
 replicateSpec s _ = Spec.describe s "Replicate" $ do
   Spec.it s "CR 702.56a replicate's trigger is minted for a spell on the stack and nowhere else" $ do
     let keyword = Keyword.Type.Replicate (Cost.MkCost Nothing [])
-    Spec.assertEqWith s "the stack roster mints one" (length (Keyword.stackTriggeredAbilitiesOf (Map.singleton keyword 1))) 1
+    Spec.assertEqWith s "the stack roster mints one" (Foldable.length (Keyword.stackTriggeredAbilitiesOf (Map.singleton keyword 1))) 1
     Spec.assertEqWith s "and the battlefield roster mints none" (Keyword.triggeredAbilitiesOf (Map.singleton keyword 1)) []
 
 -- CR 702.153a's casualty: "As an additional cost to cast this spell, you may
@@ -956,7 +956,7 @@ casualtySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Regis
 casualtySpec s _ = Spec.describe s "Casualty" $ do
   Spec.it s "CR 702.153a casualty's trigger is minted for a spell on the stack and nowhere else" $ do
     let keyword = Keyword.Type.Casualty (Casualty.MkCasualty (Just 2) Set.empty Nothing)
-    Spec.assertEqWith s "the stack roster mints one" (length (Keyword.stackTriggeredAbilitiesOf (Map.singleton keyword 1))) 1
+    Spec.assertEqWith s "the stack roster mints one" (Foldable.length (Keyword.stackTriggeredAbilitiesOf (Map.singleton keyword 1))) 1
     Spec.assertEqWith s "and the battlefield roster mints none" (Keyword.triggeredAbilitiesOf (Map.singleton keyword 1)) []
 
 -- CR 702.69a's gravestorm: "When you cast this spell, copy it for each permanent
@@ -1011,7 +1011,7 @@ demonstrateSpec s _ = Spec.describe s "Demonstrate" $ do
 conspireSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 conspireSpec s _ = Spec.describe s "Conspire" $ do
   Spec.it s "CR 702.78a conspire's trigger is minted for a spell on the stack and nowhere else" $ do
-    Spec.assertEqWith s "the stack roster mints one" (length (Keyword.stackTriggeredAbilitiesOf (Map.singleton Keyword.Type.Conspire 1))) 1
+    Spec.assertEqWith s "the stack roster mints one" (Foldable.length (Keyword.stackTriggeredAbilitiesOf (Map.singleton Keyword.Type.Conspire 1))) 1
     Spec.assertEqWith s "and the battlefield roster mints none" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Conspire 1)) []
 
 -- Answer a ChooseTargets by FILTERING the offered set down to one recipient
@@ -1089,7 +1089,7 @@ isPayResponse response = case response of
 -- Bolt reaches a player too -- would repair the assertion a mutation broke.
 respondingWith :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Prompt.Prompt r -> r
 respondingWith inHand victim who p = case p of
-  Prompt.ChooseAction _ _ actions -> Maybe.fromMaybe A.Pass (List.find (S.isCastOf inHand) actions)
+  Prompt.ChooseAction _ _ actions -> Maybe.fromMaybe A.Pass (Foldable.find (S.isCastOf inHand) actions)
   Prompt.ChooseTargets _ _ _ offered -> S.preferring (\recipient -> Recipient.objectOf recipient == Just victim) offered
   _ -> paysFor who p
 
@@ -1147,7 +1147,7 @@ echoSpec s registry =
               ((_, second), secondLog) = ranUpkeep (paysFor S.alice) S.alice first
           Spec.assertEqWith s "CR 702.30a one Forest paid the echo cost" (S.tappedCount S.alice first) 1
           Spec.assertBool s (S.onBattlefield oid first) "so the Jaguar survived its first upkeep"
-          Spec.assertEqWith s "and alice was offered it exactly once" (length (payResponses firstLog)) 1
+          Spec.assertEqWith s "and alice was offered it exactly once" (Foldable.length (payResponses firstLog)) 1
           -- The whole of rule 702.30a: by the next upkeep, control was gained
           -- longer ago than the last upkeep began, so nothing triggers and no
           -- choice is put to alice.
@@ -1165,7 +1165,7 @@ echoSpec s registry =
           Spec.assertEqWith s "CR 603.3a bob's upkeep spent no mana of alice's" (S.tappedCount S.alice bobs) 0
           Spec.assertBool s (S.onBattlefield oid bobs) "and left the Jaguar untouched"
           Spec.assertEqWith s "CR 702.30a alice's own upkeep still asks, so bob's did not turn her clock" (S.tappedCount S.alice alices) 1
-          Spec.assertEqWith s "the transcripts agreeing: nothing offered on bob's upkeep, one offer on alice's" (length (payResponses bobLog), length (payResponses aliceLog)) (0, 1)
+          Spec.assertEqWith s "the transcripts agreeing: nothing offered on bob's upkeep, one offer on alice's" (Foldable.length (payResponses bobLog), Foldable.length (payResponses aliceLog)) (0, 1)
         -- CR 702.30a prints no "if this permanent is on the battlefield" -- that
         -- clause is rule 702.24a's, and cumulativeUpkeep's -- so a Jaguar bolted
         -- in response to its own echo trigger still resolves it and still owes
@@ -1183,7 +1183,7 @@ echoSpec s registry =
               ((_, after), log') = ranUpkeep (respondingWith held oid S.alice) S.alice staged
           Spec.assertBool s (not (S.onBattlefield oid after)) "the Bolt really killed the Jaguar before its echo resolved"
           Spec.assertEqWith s "CR 702.30a a Forest of alice's paid echo for a permanent already gone" (S.tappedCount S.alice after) 1
-          Spec.assertEqWith s "she being offered it exactly once" (length (payResponses log')) 1
+          Spec.assertEqWith s "she being offered it exactly once" (Foldable.length (payResponses log')) 1
 
 -- CR 702.110 exploit, whose rule is two things at once: rule 702.110a's entry
 -- trigger, "you may sacrifice a creature", and rule 702.110b's definition of the
@@ -1213,7 +1213,7 @@ exploitSpec s registry =
       exploiting wanted p = case p of
         Prompt.ChooseOptional {} -> OptionalDecision.Exercises
         Prompt.ChoosePermanent _ _ _ offered _ _ ->
-          Maybe.fromMaybe (NonEmpty.head offered) (List.find wanted (NonEmpty.toList offered))
+          Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find wanted (NonEmpty.toList offered))
         Prompt.ChooseTargets _ _ _ slots ->
           fmap (\(_, legal) -> Set.filter (== Recipient.ToPlayer S.bob) legal) slots
         _ -> S.identityAnswer p
@@ -1295,7 +1295,7 @@ championSpec s registry =
       exiling victim p = case p of
         Prompt.ChooseOptional {} -> OptionalDecision.Exercises
         Prompt.ChoosePermanent _ _ _ offered _ _ ->
-          Maybe.fromMaybe (NonEmpty.head offered) (List.find (== victim) (NonEmpty.toList offered))
+          Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find (== victim) (NonEmpty.toList offered))
         _ -> S.identityAnswer p
       -- alice's Goblin Piker, alice's `first`, and bob's `second` under alice's
       -- control; the Prophets on the stack over them.
@@ -1319,7 +1319,7 @@ championSpec s registry =
       namesIn zone pid gs =
         Maybe.mapMaybe (\oid -> fmap Face.name (Game.faceOf oid gs)) (Game.zoneMembers zone pid gs)
       battlefieldNamed name pid gs =
-        List.find (\oid -> fmap Face.name (Game.faceOf oid gs) == Just name) (Game.zoneMembers Zone.Battlefield pid gs)
+        Foldable.find (\oid -> fmap Face.name (Game.faceOf oid gs) == Just name) (Game.zoneMembers Zone.Battlefield pid gs)
    in Spec.describe s "Champion" $ do
         -- The proving case: the Merfolk alice named goes to exile and the Prophet
         -- stays, which is rule 702.72a's "unless" taken.
@@ -1327,7 +1327,7 @@ championSpec s registry =
           (_, abolisherId, staged) <- prophetsBoard "Tidal Warrior" "Razorfin Abolisher"
           let after = played (exiling abolisherId) staged
           Spec.assertEqWith s "CR 702.72a the Prophet is on the battlefield" (S.countOnBattlefieldByName prophetsName S.alice after) 1
-          Spec.assertBool s (notElem prophetsName (namesIn Zone.Graveyard S.alice after)) "and not in the graveyard"
+          Spec.assertBool s (Foldable.notElem prophetsName (namesIn Zone.Graveyard S.alice after)) "and not in the graveyard"
           Spec.assertEqWith s "CR 702.72a the Merfolk alice named is in its owner's exile" (namesIn Zone.Exile S.bob after) [abolisherName]
           Spec.assertBool s (Maybe.isNothing (battlefieldNamed abolisherName S.bob after)) "and off the battlefield"
           -- The other Merfolk she did not name, and the Piker the [object] filter
@@ -1395,10 +1395,10 @@ soulbondSpec s registry =
       pairingWith partner p = case p of
         Prompt.ChooseOptional {} -> OptionalDecision.Exercises
         Prompt.ChoosePermanent _ _ _ offered _ _ ->
-          Maybe.fromMaybe (NonEmpty.head offered) (List.find (== partner) (NonEmpty.toList offered))
+          Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find (== partner) (NonEmpty.toList offered))
         _ -> S.identityAnswer p
       onBattlefield name gs =
-        List.find (\oid -> fmap Face.name (Game.faceOf oid gs) == Just name) (Game.zoneMembers Zone.Battlefield S.alice gs)
+        Foldable.find (\oid -> fmap Face.name (Game.faceOf oid gs) == Just name) (Game.zoneMembers Zone.Battlefield S.alice gs)
       -- alice's Hill Giant and Goblin Piker, with the Wolfir on the stack over
       -- them: rule 702.95a's FIRST ability is what fires when it enters.
       wolfirEntering = do
@@ -1553,7 +1553,7 @@ graftSpec s registry =
               Spec.assertEqWith s "and the land is still empty" (plusOnes landId after) 0
               -- The proxy, after the behaviour: the "if" is checked as the
               -- trigger would be PLACED, so nothing reached the stack to decline.
-              Spec.assertEqWith s "CR 603.4 no trigger was placed at all" (length (TurnRegisters.stack (GameState.turn (placed taking giantCard once)))) 0
+              Spec.assertEqWith s "CR 603.4 no trigger was placed at all" (Foldable.length (TurnRegisters.stack (GameState.turn (placed taking giantCard once)))) 0
             _ -> Spec.assertFailure s "both creatures should have reached the battlefield"
         -- THE PAIR ON THE ANSWER. The first board with alice's one decision
         -- changed and nothing else: rule 702.58a's "you may" declined leaves the
@@ -1566,14 +1566,14 @@ graftSpec s registry =
             Just pikerId -> do
               Spec.assertEqWith s "CR 702.58a the creature got nothing" (plusOnes pikerId after) 0
               Spec.assertEqWith s "and the land kept its counter" (plusOnes landId after) 1
-              Spec.assertEqWith s "the trigger still reached the stack -- a declined may is not a fizzle" (length (TurnRegisters.stack (GameState.turn (placed declining pikerCard board)))) 1
+              Spec.assertEqWith s "the trigger still reached the stack -- a declined may is not a fizzle" (Foldable.length (TurnRegisters.stack (GameState.turn (placed declining pikerCard board)))) 1
         -- THE PAIR ON THE ENTRANT'S TYPE. The first board with a LAND entering
         -- instead of a creature: rule 702.58a says "another CREATURE".
         Spec.it s "CR 702.58a a land entering does not fire it" $ do
           (landId, _, _, plainsCard, _, board) <- grafted
           let after = entersUnder taking plainsCard board
           Spec.assertEqWith s "CR 702.58a the land kept its counter" (plusOnes landId after) 1
-          Spec.assertEqWith s "and nothing was placed" (length (TurnRegisters.stack (GameState.turn (placed taking plainsCard board)))) 0
+          Spec.assertEqWith s "and nothing was placed" (Foldable.length (TurnRegisters.stack (GameState.turn (placed taking plainsCard board)))) 0
         -- "ANOTHER" doing real work. The entrant is itself a graft permanent, so
         -- two abilities see one entry: the Reborn's fires, and the Initiate's own
         -- does not, it being no "another" to itself. The counters cannot tell
@@ -1583,7 +1583,7 @@ graftSpec s registry =
         Spec.it s "CR 702.58a an entering graft permanent does not trigger its own ability" $ do
           (landId, _, _, _, initiateCard, board) <- grafted
           let after = entersUnder taking initiateCard board
-          Spec.assertEqWith s "CR 702.58a exactly one ability triggered" (length (TurnRegisters.stack (GameState.turn (placed taking initiateCard board)))) 1
+          Spec.assertEqWith s "CR 702.58a exactly one ability triggered" (Foldable.length (TurnRegisters.stack (GameState.turn (placed taking initiateCard board)))) 1
           case newestOnBattlefield (CardName.MkCardName $ Text.pack "Simic Initiate") after of
             Nothing -> Spec.assertFailure s "the Simic Initiate did not reach the battlefield"
             Just initiateId -> do

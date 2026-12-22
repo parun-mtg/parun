@@ -82,7 +82,7 @@ main arguments =
 -- its file holds (Parun.Weights).
 searchersOf :: MatchOptions.MatchOptions -> IO (Either Text.Text (Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Type.Weights)))
 searchersOf options =
-  fmap sequence . sequence $
+  fmap sequenceA . sequenceA $
     Map.fromSet
       ( \n -> do
           weights <- case Map.lookup n (MatchOptions.weighing options) of
@@ -104,11 +104,11 @@ match :: (Stack.HasCallStack) => MatchOptions.MatchOptions -> Map.Map Natural.Ty
 match options searchers prior registry format decks = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (MatchOptions.seed options)
-  Monad.forM_ (MatchOptions.save options) (Directory.createDirectoryIfMissing True)
-  Monad.forM_ (MatchOptions.positions options) $ \path -> TextIO.writeFile path (Text.unlines [Fit.header])
+  Foldable.for_ (MatchOptions.save options) (Directory.createDirectoryIfMissing True)
+  Foldable.for_ (MatchOptions.positions options) $ \path -> TextIO.writeFile path (Text.unlines [Fit.header])
   let count = MatchOptions.games options
   tally <-
-    Monad.foldM
+    Foldable.foldlM
       ( \tally index -> do
           let (outcome, played) =
                 Identity.runIdentity
@@ -123,15 +123,15 @@ match options searchers prior registry format decks = do
                       (both decks)
                   )
           TextIO.hPutStrLn IO.stderr (Text.pack ("Game " <> show (index + 1) <> ", seed ") <> Key.toHex (seedAt seed index) <> Text.pack (", seat " <> show (firstAt index) <> " first: ") <> ended outcome)
-          Monad.forM_ (MatchOptions.save options) $ \directory ->
+          Foldable.for_ (MatchOptions.save options) $ \directory ->
             Command.save (directory <> "/game-" <> show (index + 1) <> ".json") (Command.saved (Registry.printings registry) (Text.pack "Played with parun match, seed " <> Key.toHex (seedAt seed index) <> Text.pack (", seat " <> show (firstAt index) <> " first.")) GameSettings.plain {GameSettings.format = format} Map.empty Nothing (Command.seated (firstAt index) (both decks)) (timeline played))
-          Monad.forM_ (MatchOptions.positions options) $ \path -> TextIO.appendFile path (Text.unlines (rows (seedAt seed index) outcome (positions played)))
+          Foldable.for_ (MatchOptions.positions options) $ \path -> TextIO.appendFile path (Text.unlines (rows (seedAt seed index) outcome (positions played)))
           -- Forced, so no game's final state outlives its game.
           pure $! tallied outcome tally
       )
       Tally.empty
       (takeWhile (< count) [0 ..])
-  mapM_ TextIO.putStrLn (summary count tally)
+  Foldable.traverse_ TextIO.putStrLn (summary count tally)
   TextIO.hPutStrLn IO.stderr (Text.pack "Seed " <> Key.toHex seed <> Text.pack ".")
 
 -- | Game `index`, from zero, of a match from `seed` under `format` among the
@@ -179,7 +179,7 @@ positioning =
   Observer.MkObserver
     { Observer.before = \asked -> case Asked.prompt asked of
         Prompt.ChooseAction {}
-          | null (Asked.enclosing asked) ->
+          | Foldable.null (Asked.enclosing asked) ->
               let gs = Asked.game asked
                   position = Position.MkPosition {Position.turn = TurnRegisters.turnNumber (GameState.turn gs), Position.features = Search.featuresOfAll gs}
                in seq position (Game.underneath (State.modify' (\played -> played {positions = positions played |> position})))
@@ -245,5 +245,5 @@ summary count tally =
                pure (Text.pack ("Team " <> show (TeamId.unwrap team) <> " won " <> show k <> " of " <> show count <> " games."))
            )
         <> [ Text.pack (show (won Result.Drawn) <> " drawn, " <> show (Tally.stopped tally) <> " stopped."),
-             Text.pack (mean (sum (Tally.results tally)))
+             Text.pack (mean (Foldable.sum (Tally.results tally)))
            ]

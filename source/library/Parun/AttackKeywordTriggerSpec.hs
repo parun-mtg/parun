@@ -9,6 +9,7 @@
 -- machinery.
 module Parun.AttackKeywordTriggerSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
@@ -79,8 +80,8 @@ import qualified Parun.Types.TurnRole as TurnRole
 frenzySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 frenzySpec s registry =
   let board mine theirs = do
-        ours <- mapM (S.printingOf s registry) mine
-        yours <- mapM (S.printingOf s registry) theirs
+        ours <- traverse (S.printingOf s registry) mine
+        yours <- traverse (S.printingOf s registry) theirs
         pure (S.threePlayerCombat ours yours [])
       -- CR 508.1's declaration narrowed to the named creatures, against `who`.
       -- S.aggressiveAnswer attacks with everything and would take whichever
@@ -90,7 +91,7 @@ frenzySpec s registry =
       plan who attackers p = case p of
         Prompt.ChooseDefender {} -> who
         Prompt.ChooseAttackTarget {} -> S.attackTo who p
-        Prompt.DeclareAttackers _ _ ids -> filter (\x -> elem x attackers) ids
+        Prompt.DeclareAttackers _ _ ids -> filter (\x -> Foldable.elem x attackers) ids
         _ -> S.aggressiveAnswer p
       -- The same, with CR 509.1's declaration switched off. The blocked and
       -- unblocked legs below differ in this and nothing else.
@@ -189,8 +190,8 @@ frenzySpec s registry =
 exaltedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 exaltedSpec s registry =
   let board mine theirs = do
-        ours <- mapM (S.printingOf s registry) mine
-        yours <- mapM (S.printingOf s registry) theirs
+        ours <- traverse (S.printingOf s registry) mine
+        yours <- traverse (S.printingOf s registry) theirs
         pure (S.combatBoardOf ours yours)
       -- CR 508.1's declaration narrowed to one named creature. The whole point of
       -- the group: S.aggressiveAnswer attacks with EVERYTHING, which is the
@@ -245,7 +246,7 @@ exaltedSpec s registry =
                           AttackerTrigger.company = AttackCompany.Alone AloneAmong.EveryAttacker
                         }
                   )
-          Spec.assertEqWith s "two abilities" (length abilities) 2
+          Spec.assertEqWith s "two abilities" (Foldable.length abilities) 2
           Spec.assertEqWith s "each watching CR 506.5, filtered on the attacker's controller" (fmap TriggeredAbility.condition abilities) [expected, expected]
 
 -- CR 702.134a's mentor, which rule 702 states as a triggered ability
@@ -266,8 +267,8 @@ exaltedSpec s registry =
 mentorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mentorSpec s registry =
   let board mine theirs = do
-        ours <- mapM (S.printingOf s registry) mine
-        yours <- mapM (S.printingOf s registry) theirs
+        ours <- traverse (S.printingOf s registry) mine
+        yours <- traverse (S.printingOf s registry) theirs
         pure (S.combatBoardOf ours yours)
       -- CR 508.1's declaration narrowed to the named creatures, and CR 603.3d's
       -- target named outright. S.aggressiveAnswer attacks with everything and
@@ -275,7 +276,7 @@ mentorSpec s registry =
       -- that is about WHICH creature has to say both itself.
       plan :: [ObjectId.ObjectId] -> ObjectId.ObjectId -> Prompt.Prompt r -> r
       plan attackers target p = case p of
-        Prompt.DeclareAttackers _ _ ids -> filter (\x -> elem x attackers) ids
+        Prompt.DeclareAttackers _ _ ids -> filter (\x -> Foldable.elem x attackers) ids
         Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature target))) sets
         _ -> S.aggressiveAnswer p
       atDamage :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
@@ -340,14 +341,14 @@ mentorSpec s registry =
                 TargetSlot.required
                   Pool.Creatures
                   (Just (Filter.Type.And [Filter.Type.IsAttacking Nothing, Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.LessThan (Operand.OfSource Measure.Power))]))
-              slotsOf ability = concatMap (Map.elems . Mode.targetSlots) (Modal.modes (TriggeredAbility.modal ability))
-          Spec.assertEqWith s "two abilities" (length abilities) 2
+              slotsOf ability = Foldable.concatMap (Map.elems . Mode.targetSlots) (Modal.modes (TriggeredAbility.modal ability))
+          Spec.assertEqWith s "two abilities" (Foldable.length abilities) 2
           Spec.assertEqWith
             s
             "each watching CR 508.3a's declaration"
             (fmap TriggeredAbility.condition abilities)
             [TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue), TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)]
-          Spec.assertEqWith s "each with rule 702.134a's one slot" (concatMap slotsOf abilities) [expectedSlot, expectedSlot]
+          Spec.assertEqWith s "each with rule 702.134a's one slot" (Foldable.concatMap slotsOf abilities) [expectedSlot, expectedSlot]
 
 -- CR 702.134c, the OTHER half of rule 702.134: not mentor's own attack trigger but
 -- an ability that watches a mentor ability RESOLVE. "An ability that triggers
@@ -377,11 +378,11 @@ mentorSpec s registry =
 mentorsTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mentorsTriggerSpec s registry =
   let board mine = do
-        ours <- mapM (S.printingOf s registry) mine
+        ours <- traverse (S.printingOf s registry) mine
         pure (S.combatBoardOf ours [])
       plan :: [ObjectId.ObjectId] -> ObjectId.ObjectId -> Prompt.Prompt r -> r
       plan attackers target p = case p of
-        Prompt.DeclareAttackers _ _ ids -> filter (\x -> elem x attackers) ids
+        Prompt.DeclareAttackers _ _ ids -> filter (\x -> Foldable.elem x attackers) ids
         Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature target))) sets
         _ -> S.aggressiveAnswer p
       atDamage :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
@@ -501,7 +502,7 @@ trainingSpec s _ =
                     { AttackerTrigger.company = AttackCompany.WithAnother (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.GreaterThan (Operand.OfSource Measure.Power))])
                     }
               )
-      Spec.assertEqWith s "two abilities" (length abilities) 2
+      Spec.assertEqWith s "two abilities" (Foldable.length abilities) 2
       Spec.assertEqWith
         s
         "each watching CR 702.149a's declaration"
@@ -527,14 +528,14 @@ provokeSpec s _ =
     Spec.it s "CR 702.39b two instances mint two targeting abilities" $ do
       let abilities = Keyword.abilitiesFor Keyword.Type.Provoke 2
           expectedSlot = TargetSlot.required Pool.Creatures (Just (Filter.Type.ControlledByRole TurnRole.Defending))
-          slotsOf ability = concatMap (Map.elems . Mode.targetSlots) (Modal.modes (TriggeredAbility.modal ability))
-      Spec.assertEqWith s "two abilities" (length abilities) 2
+          slotsOf ability = Foldable.concatMap (Map.elems . Mode.targetSlots) (Modal.modes (TriggeredAbility.modal ability))
+      Spec.assertEqWith s "two abilities" (Foldable.length abilities) 2
       Spec.assertEqWith
         s
         "each on CR 508.3a's condition"
         (fmap TriggeredAbility.condition abilities)
         [TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue), TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)]
-      Spec.assertEqWith s "each with rule 702.39a's one slot" (concatMap slotsOf abilities) [expectedSlot, expectedSlot]
+      Spec.assertEqWith s "each with rule 702.39a's one slot" (Foldable.concatMap slotsOf abilities) [expectedSlot, expectedSlot]
 
 -- CR 702.112a's renown, which rule 702 states as a triggered
 -- ability -- and the first minted one carrying an intervening "if" (CR 603.4),
@@ -564,7 +565,7 @@ evolveSpec s _ =
       let abilities = Keyword.abilitiesFor Keyword.Type.Evolve 2
           expected =
             TriggerCondition.Enters (EntersTrigger.matching (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]))
-      Spec.assertEqWith s "two abilities" (length abilities) 2
+      Spec.assertEqWith s "two abilities" (Foldable.length abilities) 2
       Spec.assertEqWith
         s
         "each watching CR 603.6a's entry"

@@ -2,6 +2,7 @@
 
 module Parun.Codec.ExileCardsTotalling where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.CardTally as CardTally
@@ -35,5 +36,5 @@ codec keywordCodec =
 
 zoneIsPrinted :: ExileCardsTotalling.ExileCardsTotalling keyword -> Either Text.Text (ExileCardsTotalling.ExileCardsTotalling keyword)
 zoneIsPrinted exile
-  | elem (ExileCardsTotalling.zone exile) [Zone.Type.Graveyard, Zone.Type.Battlefield] = Right exile
+  | Foldable.elem (ExileCardsTotalling.zone exile) [Zone.Type.Graveyard, Zone.Type.Battlefield] = Right exile
   | otherwise = Left (Text.pack "ExileCardsTotalling: a zone other than Graveyard or Battlefield is unprinted and not supported")

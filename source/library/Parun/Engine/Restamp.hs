@@ -67,7 +67,7 @@ order :: [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
 order oids = do
   gs <- State.get
   let apnap = Game.apnapOrder gs
-      last_ = length apnap
+      last_ = Foldable.length apnap
       rank oid = maybe last_ (\pid -> Maybe.fromMaybe last_ (List.elemIndex pid apnap)) (Projection.View.controllerOf oid gs)
       -- Ascending object id within a seat, so a batch nobody is asked about is
       -- still deterministic.
@@ -75,7 +75,7 @@ order oids = do
       pcs = Projection.projectAll gs
       stampOf oid = fmap Object.timestamp (Game.lookupObject oid gs)
       alike group = case List.sortOn stampOf group of
-        earliest : rest -> all (Interchangeable.objectsAmong pcs gs (earliest : rest) earliest) rest
+        earliest : rest -> Foldable.all (Interchangeable.objectsAmong pcs gs (earliest : rest) earliest) rest
         [] -> True
       ask group = case group of
         first_ : _ : _
@@ -84,7 +84,7 @@ order oids = do
               answer <- Game.choose (Prompt.OrderTimestamps (Decide.deciderFor pid gs) pid group)
               pure (Game.permute group answer)
         _ -> pure group
-  fmap concat (traverse ask groups)
+  fmap Foldable.concat (traverse ask groups)
 
 -- | CR 713.8b / 731.3b: the exception to `order` -- ONE player, the one who
 -- exiled a melded or merged permanent, orders the cards it became, which have
@@ -139,7 +139,7 @@ settle start arrivals = do
   gs <- State.get
   case Scratch.enteringTogether (GameState.scratch gs) of
     Just batch
-      | null arrivals -> pure ()
+      | Foldable.null arrivals -> pure ()
       | otherwise -> State.put gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringTogether = Just batch {EnteringTogether.arrivals = EnteringTogether.arrivals batch <> Seq.fromList arrivals}}}
     Nothing -> do
       ordered <- order (filter (\oid -> fmap Object.zone (Game.lookupObject oid gs) == Just Zone.Battlefield) arrivals)
@@ -147,7 +147,7 @@ settle start arrivals = do
       -- CR 603.10: the board just after the entry is the one under the chosen
       -- stamps. data/scenarios/restamp's "an enters trigger reads the chosen
       -- stamps" pair (Kiora beside Replenish's Humility) proves it.
-      State.modify' (\after -> foldr Trigger.resampleEntry after ordered)
+      State.modify' (\after -> Foldable.foldr Trigger.resampleEntry after ordered)
 
 -- The permutation `settle` asks for: the batch's stamps, pooled and sorted, dealt
 -- out again block by block in `ordered`, each block in its own old order.
@@ -162,10 +162,10 @@ reassign start ordered gs =
          in Set.toAscList (Set.fromList (own <> sourced))
       -- A stamp two blocks share -- one an instruction minted for all of them --
       -- stays with the first, so the pool deals each stamp out once.
-      dealt = snd (List.foldl' (\(seen, acc) ts -> if Set.member ts seen then (seen, acc) else (Set.insert ts seen, acc <> [ts])) (Set.empty, []) (concatMap blockOf ordered))
+      dealt = snd (Foldable.foldl' (\(seen, acc) ts -> if Set.member ts seen then (seen, acc) else (Set.insert ts seen, acc <> [ts])) (Set.empty, []) (Foldable.concatMap blockOf ordered))
       mapping = Map.fromList (zip dealt (List.sort dealt))
       remap ts = Map.findWithDefault ts ts mapping
-      member x = elem x ordered
+      member x = Foldable.elem x ordered
       -- CR 613.7k: a sticker's stamp is dealt out with its object's block, so
       -- it stays right after the object's. A regression fence: no test reorders
       -- a stickered entrant.

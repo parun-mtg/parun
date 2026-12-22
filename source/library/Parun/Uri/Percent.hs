@@ -7,6 +7,7 @@ import qualified Data.ByteString as ByteString
 import qualified Data.ByteString.Builder as Builder
 import qualified Data.ByteString.Lazy as LazyByteString
 import qualified Data.Char as Char
+import qualified Data.Foldable as Foldable
 import qualified Data.Word as Word
 import qualified Parun.Extra.Word8 as Word8
 
@@ -32,7 +33,7 @@ isUnreserved w =
    in Char.isAsciiUpper c
         || Char.isAsciiLower c
         || Char.isDigit c
-        || elem c "-._~"
+        || Foldable.elem c ("-._~" :: String)
 
 -- | Decodes every percent-encoded octet; a percent sign not followed by two
 -- hex digits stands for itself.

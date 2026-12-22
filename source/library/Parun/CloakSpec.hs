@@ -17,7 +17,7 @@
 -- Piker sits under it in the library, so "the TOP card" is a real claim.
 module Parun.CloakSpec where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -86,7 +86,7 @@ cloaked s registry mode = do
       after = case Activatable.abilitiesFor noteId before of
         [ability] -> S.runPure (choosingMode mode) before (Activate.activateAbility S.alice noteId ability >> Stack.resolveTop)
         _ -> before
-  Spec.assertEqWith s "Ransom Note states exactly one activated ability" (length (Activatable.abilitiesFor noteId before)) 1
+  Spec.assertEqWith s "Ransom Note states exactly one activated ability" (Foldable.length (Activatable.abilitiesFor noteId before)) 1
   pure (before, after)
 
 -- How many of alice's objects in this zone are copies of a card with this name.
@@ -94,14 +94,14 @@ cloaked s registry mode = do
 -- the card ended up in.
 countIn :: Zone.Zone -> CardName.CardName -> GameState.GameState -> Int
 countIn zone wanted gs =
-  length (filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just wanted) (Game.zoneMembers zone S.alice gs))
+  Foldable.length (filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just wanted) (Game.zoneMembers zone S.alice gs))
 
 -- The one permanent alice owns that the ability put onto the battlefield: the
 -- arrival that was not there before. Ransom Note itself left as its own cost was
 -- paid, so the answer is the cloaked card or nothing at all.
 arrival :: GameState.GameState -> GameState.GameState -> Maybe ObjectId.ObjectId
 arrival before after =
-  List.find (\x -> notElem x (Game.zoneMembers Zone.Battlefield S.alice before)) (Game.zoneMembers Zone.Battlefield S.alice after)
+  Foldable.find (\x -> Foldable.notElem x (Game.zoneMembers Zone.Battlefield S.alice before)) (Game.zoneMembers Zone.Battlefield S.alice after)
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Cloak" $ do
@@ -146,7 +146,7 @@ spec s registry = Spec.describe s "Cloak" $ do
         -- abilities Hill Giant has not got, and CR 701.40b's asks about the
         -- allower, which was not manifest.
         Spec.assertEqWith s "CR 701.58b only the cloak procedure is open" (FaceDown.turnableFaceUp S.alice after) [(permanent, TurnUpProcedure.Cloak)]
-        Spec.assertBool s (notElem (Action.Type.TurnFaceUp permanent TurnUpProcedure.Manifest) (Action.legalActions S.alice after)) "CR 701.40b and the manifest procedure is not offered on a cloaked permanent"
+        Spec.assertBool s (Foldable.notElem (Action.Type.TurnFaceUp permanent TurnUpProcedure.Manifest) (Action.legalActions S.alice after)) "CR 701.40b and the manifest procedure is not offered on a cloaked permanent"
         let up = S.runPure S.identityAnswer after (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Cloak permanent)
         -- CR 708.8: the effect defining its characteristics ends, so the printed
         -- 3/3 answers again.

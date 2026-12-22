@@ -62,7 +62,7 @@
 module Parun.CommanderSpec where
 
 import qualified Control.Monad as Monad
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -146,7 +146,7 @@ commanderCastsOf gs = foldMap (fmap toInteger . Map.elems . Player.commanderCast
 -- since every land here is a Mountain tapping for one.
 tappedCount :: GameState.GameState -> Int
 tappedCount gs =
-  length (filter (\oid -> fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Tapped) (Set.toList (GameState.battlefield gs)))
+  Foldable.length (filter (\oid -> fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Tapped) (Set.toList (GameState.battlefield gs)))
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Commander" $ do
@@ -169,7 +169,7 @@ designationSpec s registry = Spec.describe s "Designation" $ do
     mountain <- S.printingOf s registry "Mountain"
     shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
     let gs = commanderBoard mountain shimatsu 4
-    Spec.assertEqWith s "one card in the command zone" (length (inCommandZone gs)) 1
+    Spec.assertEqWith s "one card in the command zone" (Foldable.length (inCommandZone gs)) 1
     Spec.assertEqWith s "alice is designated it" (fmap (commanderPrintingsOf gs) (Map.lookup S.alice (GameState.players gs))) (Just [shimatsu])
     Spec.assertEqWith s "and it is her commander" (fmap (\oid -> Commander.isCommander oid gs) (inCommandZone gs)) [True]
     Spec.assertEqWith s "having cast it no times yet" (commanderCastsOf gs) []
@@ -180,7 +180,7 @@ designationSpec s registry = Spec.describe s "Designation" $ do
     mountain <- S.printingOf s registry "Mountain"
     shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
     let gs = commanderBoard mountain shimatsu 4
-    Spec.assertEqWith s "alice's library is empty" (length (Game.zoneMembers Zone.Library S.alice gs)) 0
+    Spec.assertEqWith s "alice's library is empty" (Foldable.length (Game.zoneMembers Zone.Library S.alice gs)) 0
   -- CR 903.5 counts the deck "including its commander", so a deck whose only card
   -- IS the commander is one card, not zero.
   Spec.it s "CR 903.5 the commander counts toward the deck's size" $ do
@@ -234,11 +234,11 @@ designationSpec s registry = Spec.describe s "Designation" $ do
         binned base =
           let (pikerId, board) = S.addPermanent piker S.alice base
            in S.runPure S.identityAnswer board (Event.changeZone Settle.none pikerId Zone.Graveyard)
-    Spec.assertEqWith s "CR 113.6b the Warden's row states this zone and functions from it, so alice's creature is in her library" (length (Game.zoneMembers Zone.Library S.alice (binned stating))) 1
-    Spec.assertEqWith s "and the graveyard the move aimed at is empty" (length (Game.zoneMembers Zone.Graveyard S.alice (binned stating))) 0
-    Spec.assertEqWith s "CR 113.6p is still the other limb: bob's Anafenza states no zone, so alice's creature reaches her graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice (binned unstated))) 1
-    Spec.assertEqWith s "and nothing was exiled" (length (Game.zoneMembers Zone.Exile S.alice (binned unstated))) 0
-    Spec.assertEqWith s "setup: a commander in each command zone on both boards, and an empty library for the redirect to fill" (fmap (length . inCommandZone) [stating, unstated], length (Game.zoneMembers Zone.Library S.alice stating)) ([2, 2], 0)
+    Spec.assertEqWith s "CR 113.6b the Warden's row states this zone and functions from it, so alice's creature is in her library" (Foldable.length (Game.zoneMembers Zone.Library S.alice (binned stating))) 1
+    Spec.assertEqWith s "and the graveyard the move aimed at is empty" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice (binned stating))) 0
+    Spec.assertEqWith s "CR 113.6p is still the other limb: bob's Anafenza states no zone, so alice's creature reaches her graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice (binned unstated))) 1
+    Spec.assertEqWith s "and nothing was exiled" (Foldable.length (Game.zoneMembers Zone.Exile S.alice (binned unstated))) 0
+    Spec.assertEqWith s "setup: a commander in each command zone on both boards, and an empty library for the redirect to fill" (fmap (Foldable.length . inCommandZone) [stating, unstated], Foldable.length (Game.zoneMembers Zone.Library S.alice stating)) ([2, 2], 0)
 
 castSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 castSpec s registry = Spec.describe s "Cast" $ do
@@ -296,7 +296,7 @@ taxPerCardSpec s registry = Spec.describe s "Tax" $ do
   Spec.it s "CR 903.8 another deck's copy of the commander is not taxed by her own casts" $ do
     jedit <- S.printingOf s registry "Jedit Ojanen"
     let board = designating [(S.alice, jedit), (S.bob, jedit)] (Setup.emptyGame S.bothPlayers)
-        ownedBy pid = List.find (\oid -> fmap Object.owner (Game.lookupObject oid board) == Just pid) (inCommandZone board)
+        ownedBy pid = Foldable.find (\oid -> fmap Object.owner (Game.lookupObject oid board) == Just pid) (inCommandZone board)
     case (ownedBy S.alice, ownedBy S.bob) of
       (Just hers, Just his) -> do
         let after = Game.setOwner his S.alice (Commander.recordCast S.alice hers board)
@@ -323,7 +323,7 @@ ninjutsuAttack s registry = do
   swamp <- S.printingOf s registry "Swamp"
   let (g0, _, _) = S.combatBoardOf [piker, piker] []
       lands = [island, island, swamp, swamp]
-  pure (List.foldl' (\g land -> snd (S.addPermanent land S.alice g)) g0 lands)
+  pure (Foldable.foldl' (\g land -> snd (S.addPermanent land S.alice g)) g0 lands)
 
 -- The attack declared, bob declaring no blockers (he has no creatures), and
 -- alice holding priority in the declare blockers step, where the Pikers are
@@ -376,8 +376,8 @@ ninjutsuSpec s registry = Spec.describe s "Commander ninjutsu" $ do
   Spec.it s "CR 702.49a plain ninjutsu is not offered from the command zone, where commander ninjutsu is" $ do
     (ninjaId, ninjaBoard) <- ninjaIn s registry "Ninja of the Deep Hours" Zone.Command
     (yurikoId, yurikoBoard) <- ninjaIn s registry "Yuriko, the Tiger's Shadow" Zone.Command
-    Spec.assertBool s (any (isActivationOf yurikoId) (Action.legalActions S.alice yurikoBoard)) "CR 702.49d Yuriko's commander ninjutsu is offered from the command zone"
-    Spec.assertBool s (not (any (isActivationOf ninjaId) (Action.legalActions S.alice ninjaBoard))) "CR 702.49a the Ninja's plain ninjutsu is not"
+    Spec.assertBool s (Foldable.any (isActivationOf yurikoId) (Action.legalActions S.alice yurikoBoard)) "CR 702.49d Yuriko's commander ninjutsu is offered from the command zone"
+    Spec.assertBool s (not (Foldable.any (isActivationOf ninjaId) (Action.legalActions S.alice ninjaBoard))) "CR 702.49a the Ninja's plain ninjutsu is not"
 
 -- Is this action an activation of an ability of `oid`?
 isActivationOf :: ObjectId.ObjectId -> A.Action -> Bool
@@ -418,7 +418,7 @@ designating seats gs0 =
   let one g (pid, printing) =
         S.runPure S.identityAnswer g $
           Setup.createDeck pid Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = Map.singleton printing 1, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
-   in List.foldl' one gs0 seats
+   in Foldable.foldl' one gs0 seats
 
 -- Move a player's commander out of the command zone onto the battlefield through
 -- Event.changeZone. Deliberately not CAST: CR 903.8's cast is the Tax group's
@@ -426,13 +426,13 @@ designating seats gs0 =
 intoPlay :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 intoPlay pid gs =
   let mine = filter (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just pid) (inCommandZone gs)
-   in List.foldl' (\g oid -> S.runPure S.identityAnswer g (Event.changeZone Settle.none oid Zone.Battlefield)) gs mine
+   in Foldable.foldl' (\g oid -> S.runPure S.identityAnswer g (Event.changeZone Settle.none oid Zone.Battlefield)) gs mine
 
 -- The commander `pid` owns on the battlefield, if any.
 commanderInPlay :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
 commanderInPlay pid gs =
   let ours oid = Commander.isCommander oid gs && fmap Object.owner (Game.lookupObject oid gs) == Just pid
-   in List.find ours (Set.toList (GameState.battlefield gs))
+   in Foldable.find ours (Set.toList (GameState.battlefield gs))
 
 -- CR 903.10a's tally: the combat damage `victim` has been dealt by each commander
 -- `owner` brought, one entry per designated card in identity order. A LIST and not
@@ -530,14 +530,14 @@ subgameSpec s registry = Spec.describe s "Subgame" $ do
         sub = playedSubgame parent
     -- Pins the fixture: an empty parent command zone or an empty library would
     -- make everything below pass for the wrong reason.
-    Spec.assertEqWith s "the parent really has one commander in its command zone" (length (inCommandZone parent)) 1
-    Spec.assertEqWith s "and a five-card library to tell it apart from" (length (Game.zoneMembers Zone.Library S.alice parent)) 5
+    Spec.assertEqWith s "the parent really has one commander in its command zone" (Foldable.length (inCommandZone parent)) 1
+    Spec.assertEqWith s "and a five-card library to tell it apart from" (Foldable.length (Game.zoneMembers Zone.Library S.alice parent)) 5
     -- The move itself, before CR 103's setup runs: subgameStateFrom is the half
     -- of playSubgame that rule 730.2c names, and it has to leave the subgame
     -- state self-consistent -- the object in the pool AND in the zone set.
     Spec.assertEqWith s "the moved-in state already has it in the subgame command zone" (inCommandZone moved) (inCommandZone parent)
     Spec.assertEqWith s "and the object came with it" (fmap (\x -> Map.member x (GameState.objects moved)) (inCommandZone parent)) [True]
-    Spec.assertEqWith s "the subgame's command zone holds one card too" (length (inCommandZone sub)) 1
+    Spec.assertEqWith s "the subgame's command zone holds one card too" (Foldable.length (inCommandZone sub)) 1
     Spec.assertEqWith s "the subgame knows it as alice's commander" (fmap (\oid -> Commander.isCommander oid sub) (inCommandZone sub)) [True]
     Spec.assertEqWith s "and it sits in the subgame's command zone, not a library" (fmap (\oid -> fmap Object.zone (Game.lookupObject oid sub)) (inCommandZone sub)) [Just Zone.Command]
     -- CR 730.1a: the parent is untouched while the subgame runs, so the move in
@@ -554,14 +554,14 @@ subgameSpec s registry = Spec.describe s "Subgame" $ do
     let parent = subgameParent mountain shimatsu
         sub = playedSubgame parent
         after = Setup.funnelBack sub parent
-    Spec.assertEqWith s "it really ended the subgame in the subgame command zone" (length (inCommandZone sub)) 1
-    Spec.assertEqWith s "one card in the main-game command zone" (length (inCommandZone after)) 1
+    Spec.assertEqWith s "it really ended the subgame in the subgame command zone" (Foldable.length (inCommandZone sub)) 1
+    Spec.assertEqWith s "one card in the main-game command zone" (Foldable.length (inCommandZone after)) 1
     Spec.assertEqWith s "and it is still alice's commander" (fmap (\oid -> Commander.isCommander oid after) (inCommandZone after)) [True]
     Spec.assertEqWith
       s
       "alice's library is exactly the size it was, so the commander is not in it"
-      (length (Game.zoneMembers Zone.Library S.alice after))
-      (length (Game.zoneMembers Zone.Library S.alice parent))
+      (Foldable.length (Game.zoneMembers Zone.Library S.alice after))
+      (Foldable.length (Game.zoneMembers Zone.Library S.alice parent))
     Spec.assertEqWith s "the parent's two battlefield lands survived (CR 730.5's untouched main game)" (Set.size (GameState.battlefield after)) 2
     Spec.assertEqWith s "and no object id collides: the card is in exactly one zone" (Map.size (GameState.objects after)) (2 + 5 + 1)
   -- CR 730.5c's "(if it's there)" is a real condition, not a licence to spare
@@ -578,14 +578,14 @@ subgameSpec s registry = Spec.describe s "Subgame" $ do
     -- The pair: `played` and `sub` differ in the commander's subgame zone and in
     -- nothing else, so the first assertion is what keeps the second from holding
     -- because there was never a commander there to move.
-    Spec.assertEqWith s "it was in the subgame's command zone to begin with" (length (inCommandZone played)) 1
-    Spec.assertEqWith s "it really left the subgame's command zone" (length (inCommandZone sub)) 0
-    Spec.assertEqWith s "nothing is left in the main-game command zone" (length (inCommandZone after)) 0
+    Spec.assertEqWith s "it was in the subgame's command zone to begin with" (Foldable.length (inCommandZone played)) 1
+    Spec.assertEqWith s "it really left the subgame's command zone" (Foldable.length (inCommandZone sub)) 0
+    Spec.assertEqWith s "nothing is left in the main-game command zone" (Foldable.length (inCommandZone after)) 0
     Spec.assertEqWith
       s
       "alice's library is one card bigger: the commander came back to it instead"
-      (length (Game.zoneMembers Zone.Library S.alice after))
-      (length (Game.zoneMembers Zone.Library S.alice parent) + 1)
+      (Foldable.length (Game.zoneMembers Zone.Library S.alice after))
+      (Foldable.length (Game.zoneMembers Zone.Library S.alice parent) + 1)
     Spec.assertEqWith s "she is still designated it (CR 903.3 survives the subgame)" (fmap (commanderPrintingsOf after) (Map.lookup S.alice (GameState.players after))) (Just [shimatsu])
     Spec.assertEqWith s "and no copy is left behind" (Map.size (GameState.objects after)) (2 + 5 + 1)
   -- CR 730.1b: nothing that happened in the subgame means anything in the main
@@ -602,11 +602,11 @@ subgameSpec s registry = Spec.describe s "Subgame" $ do
         (_, seated) = Engine.runGamePure S.identityAnswer sub0 (Setup.startGameFromCards S.performer Set.empty)
         departed = S.departs Departure.Type.Lost S.bob seated
         after = Setup.funnelBack departed parent
-    Spec.assertEqWith s "two commanders went in" (length (inCommandZone parent)) 2
+    Spec.assertEqWith s "two commanders went in" (Foldable.length (inCommandZone parent)) 2
     Spec.assertEqWith s "the subgame really was multiplayer, so CR 800.4a's removal fired" (Departure.continuesAfterDeparture departed) True
     Spec.assertEqWith s "and bob has nothing left in the subgame" (Map.keys (Map.filter (\o -> Object.owner o == S.bob) (GameState.objects departed))) []
     Spec.assertEqWith s "both are back in the main-game command zone" (fmap (\oid -> fmap Object.owner (Game.lookupObject oid after)) (inCommandZone after)) [Just S.alice, Just S.bob]
-    Spec.assertEqWith s "and neither was funnelled into a library" (length (Game.zoneMembers Zone.Library S.alice after) + length (Game.zoneMembers Zone.Library S.bob after)) 0
+    Spec.assertEqWith s "and neither was funnelled into a library" (Foldable.length (Game.zoneMembers Zone.Library S.alice after) + Foldable.length (Game.zoneMembers Zone.Library S.bob after)) 0
 
 restartSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 restartSpec s registry = Spec.describe s "Restart" $ do

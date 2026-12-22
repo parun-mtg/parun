@@ -12,6 +12,7 @@
 -- a count folds what the engine actually recorded.
 module Parun.CountSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -142,7 +143,7 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
     let graveyard names = do
           printings <- traverse (S.printingOf s registry) names
           let step g printing = snd (S.addGraveyardCard printing S.alice g)
-          pure (List.foldl' step (Setup.emptyGame S.bothPlayers) printings)
+          pure (Foldable.foldl' step (Setup.emptyGame S.bothPlayers) printings)
         distinct of_ gs =
           S.countOf
             (\oid -> Just (Projection.viewOfObject oid gs))
@@ -502,8 +503,8 @@ charnelTallySpec s registry =
           Spec.assertEqWith s "bob's Piker is a 6/5 under its four counters" (S.powerToughnessOf b1 counted) (Just (6, 5))
           Spec.assertEqWith s "no life gained before the Tally dies" (S.lifeOf S.alice dead) (Just 20)
           Spec.assertEqWith s "4, not 1, 3 or 5 -- bob's four counters, the greatest tally" (S.lifeOf S.alice after) (Just 24)
-          Spec.assertEqWith s "the Tally's death triggered once" (length (filter isAbilityTriggered (S.eventsOf after))) 1
-          Spec.assertEqWith s "three creatures died, so a member count would read 3" (length (filter isDeath (S.zoneChangesOf after))) 3
+          Spec.assertEqWith s "the Tally's death triggered once" (Foldable.length (filter isAbilityTriggered (S.eventsOf after))) 1
+          Spec.assertEqWith s "three creatures died, so a member count would read 3" (Foldable.length (filter isDeath (S.zoneChangesOf after))) 3
         -- The control the case above cannot be read without: a fold that answered
         -- some fixed nonzero tally would pass there and fail here. Same board,
         -- same three deaths, same trigger -- the counters are the one difference.
@@ -514,8 +515,8 @@ charnelTallySpec s registry =
               dead = kill b1 (kill a1 gs0)
               after = kill tid dead
           Spec.assertEqWith s "no life at all, not the 4 the counted board gains" (S.lifeOf S.alice after) (Just 20)
-          Spec.assertEqWith s "and the trigger did fire, so the 0 is the fold's answer" (length (filter isAbilityTriggered (S.eventsOf after))) 1
-          Spec.assertEqWith s "the same three deaths" (length (filter isDeath (S.zoneChangesOf after))) 3
+          Spec.assertEqWith s "and the trigger did fire, so the 0 is the fold's answer" (Foldable.length (filter isAbilityTriggered (S.eventsOf after))) 1
+          Spec.assertEqWith s "the same three deaths" (Foldable.length (filter isDeath (S.zoneChangesOf after))) 3
 
 isDeath :: ZoneChange.ZoneChange -> Bool
 isDeath zc = ZoneChange.from zc == Zone.Battlefield && ZoneChange.to zc == Zone.Graveyard
@@ -568,7 +569,7 @@ surveyorsScopeSpec s registry =
         swamp <- S.printingOf s registry "Swamp"
         wilds <- S.printingOf s registry "Evolving Wilds"
         let withLands = S.landsFor swamp S.carol carolLands (S.landsFor island S.bob 4 (S.landsFor plains S.alice 2 S.threePlayerGame))
-            withLibrary = List.foldl' (\g p -> snd (S.addLibraryCard p S.alice g)) withLands [forest, forest, forest, wilds]
+            withLibrary = Foldable.foldl' (\g p -> snd (S.addLibraryCard p S.alice g)) withLands [forest, forest, forest, wilds]
             (scopeId, withScope) = S.addPermanent scope S.alice withLibrary
         pure
           ( scopeId,
@@ -582,7 +583,7 @@ surveyorsScopeSpec s registry =
           )
       fire scopeId ability gs = S.runPure findsWhatItCan gs (do Activate.activateAbility S.alice scopeId ability; Stack.resolveTop)
       forests = S.countOnBattlefieldByName forestName S.alice
-      inLibrary gs = length (Game.zoneMembers Zone.Library S.alice gs)
+      inLibrary gs = Foldable.length (Game.zoneMembers Zone.Library S.alice gs)
    in Spec.describe s "Surveyor's Scope" $ do
         -- The discriminating case: carol is ahead by one, which Oreskos's strict
         -- "more" would count and "at least two more" does not.
@@ -625,8 +626,8 @@ surveyorsScopeSpec s registry =
 -- as possible".
 keeningStoneSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 keeningStoneSpec s registry =
-  let inZone zone pid gs = length (Game.zoneMembers zone pid gs)
-      stock add printing pid n gs = List.foldl' (\g _ -> snd (add printing pid g)) gs [1 .. (n :: Int)]
+  let inZone zone pid gs = Foldable.length (Game.zoneMembers zone pid gs)
+      stock add printing pid n gs = Foldable.foldl' (\g _ -> snd (add printing pid g)) gs [1 .. (n :: Int)]
       board = do
         stone <- S.printingOf s registry "Keening Stone"
         swamp <- S.printingOf s registry "Swamp"
@@ -688,7 +689,7 @@ aimedAtPlayer pid p = case p of
 leftBattlefieldSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 leftBattlefieldSpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep
-      library printing pid n gs = List.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 .. (n :: Int)]
+      library printing pid n gs = Foldable.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 .. (n :: Int)]
       -- As Raphael's (data/scenarios/count): the step's event recorded beside
       -- the phase.
       endStepOf gs =
@@ -735,7 +736,7 @@ leftBattlefieldSpec s registry =
             "CR 603.6c bob's Hill Giant bounced and carol's leaving the game each make the counter; bob's Mountain bounced does not"
             (counters (bounce theirGiant ready), counters (concede ready), counters (bounce theirMountain ready))
             (1, 1, 0)
-          Spec.assertEqWith s "setup: both went to bob's hand" (length (Game.zoneMembers Zone.Hand S.bob (bounce theirMountain (bounce theirGiant ready)))) 2
+          Spec.assertEqWith s "setup: both went to bob's hand" (Foldable.length (Game.zoneMembers Zone.Hand S.bob (bounce theirMountain (bounce theirGiant ready)))) 2
         -- CR 111.3 / 603.6c: a token ENTERING is logged as a Battlefield to
         -- Battlefield move (Event.recordMintedArrival), and nothing left.
         Spec.it s "CR 603.6c a nonland token entering is no permanent leaving, so Insatiable Skittermaw gets no counter" $ do
@@ -743,7 +744,7 @@ leftBattlefieldSpec s registry =
           hillGiant <- S.printingOf s registry "Hill Giant"
           let minted = S.runPure S.identityAnswer ready (Event.createTokens Settle.none S.bob (NonEmpty.singleton (Printing.card hillGiant, Nothing)) Nothing 1 TapState.Untapped Map.empty Nothing Set.empty)
           Spec.assertEqWith s "CR 603.6c a Hill Giant token entered and nothing left, so no counter" (S.counterOf CounterKind.PlusOnePlusOne skittermawId (endStepOf minted)) 0
-          Spec.assertEqWith s "setup: the token is on the battlefield beside bob's Hill Giant" (length (Game.zoneMembers Zone.Battlefield S.bob minted)) 3
+          Spec.assertEqWith s "setup: the token is on the battlefield beside bob's Hill Giant" (Foldable.length (Game.zoneMembers Zone.Battlefield S.bob minted)) 3
         Spec.it s "CR 603.6c Minthara counts a permanent alice controlled leaving, not the same one while bob controlled it" $ do
           (_, theirGiant, _, ready) <- board "Minthara, Merciless Soul"
           let experience = S.playerCounterOf PlayerCounterKind.Experience S.alice . endStepOf

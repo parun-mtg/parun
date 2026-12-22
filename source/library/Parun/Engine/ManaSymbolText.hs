@@ -6,6 +6,7 @@
 module Parun.Engine.ManaSymbolText where
 
 import qualified Data.Char as Char
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -41,7 +42,7 @@ symbol s = case Text.unpack s of
   [a, '/', b, '/', 'P'] | Just (ManaType.Colored l) <- manaType a, Just (ManaType.Colored r) <- manaType b -> Just (ManaSymbol.HybridPhyrexian HybridPhyrexian.MkHybridPhyrexian {HybridPhyrexian.left = l, HybridPhyrexian.right = r})
   ['2', '/', c] | Just m <- manaType c -> Just (ManaSymbol.MonocoloredHybrid m)
   [a, '/', b] | Just l <- manaType a, Just r <- manaType b -> Just (ManaSymbol.Hybrid Hybrid.MkHybrid {Hybrid.left = l, Hybrid.right = r})
-  digits | not (null digits), all Char.isDigit digits -> fmap ManaSymbol.Generic (Read.readMaybe digits)
+  digits | not (Foldable.null digits), Foldable.all Char.isDigit digits -> fmap ManaSymbol.Generic (Read.readMaybe digits)
   _ -> Nothing
 
 -- | CR 903.4 / 903.4c: the mana symbols in rules text outside its reminder
@@ -61,7 +62,7 @@ rulesTextSymbols =
 -- each counted once whatever else it is -- Drought's coloured symbols and Baron
 -- Helmut Zemo's black mana symbols.
 symbolsOfColor :: Color.Color -> [ManaSymbol.ManaSymbol] -> Int
-symbolsOfColor color = length . filter (elem color . symbolColors)
+symbolsOfColor color = Foldable.length . filter (Foldable.elem color . symbolColors)
 
 -- CR 107.3 / 107.4c / 107.4g: {X}, {C}, or {H}, either Phyrexian shape (CR
 -- 107.4f). A
@@ -73,7 +74,7 @@ isOfKind kind manaSymbol = case (kind, manaSymbol) of
   (ManaSymbolKind.ColorlessSymbol, ManaSymbol.OfType ManaType.Colorless) -> True
   (ManaSymbolKind.PhyrexianSymbol, ManaSymbol.Phyrexian _) -> True
   (ManaSymbolKind.PhyrexianSymbol, ManaSymbol.HybridPhyrexian _) -> True
-  (ManaSymbolKind.ColoredSymbol color, _) -> maybe (not . null) elem color (symbolColors manaSymbol)
+  (ManaSymbolKind.ColoredSymbol color, _) -> maybe (not . Foldable.null) Foldable.elem color (symbolColors manaSymbol)
   _ -> False
 
 -- CR 202.2b: only a coloured mana symbol carries a colour; colourless is not a

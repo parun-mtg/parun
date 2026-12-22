@@ -5,6 +5,7 @@
 module Parun.Oracle.Syntax.Trigger where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -129,10 +130,10 @@ recurring =
       permanent slot verb make match = Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c)}) . about [slot] $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included, whole]) (" " <> verb))
       another = Noun.filtered (Grammar.before (Reference.self <> " or another ") (Noun.phrase Noun.Permanent Oracle.Filter.Singular))
       -- "~ or another Ally you control", said of an Ally, is any of them.
-      whole = Grammar.admitting (\s f -> all (among (Scope.kinds s)) (Noun.conjuncts f)) another
+      whole = Grammar.admitting (\s f -> Foldable.all (among (Scope.kinds s)) (Noun.conjuncts f)) another
       among kinds f = case f of
         Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> True
-        Filter.Or fs -> any (among kinds) fs
+        Filter.Or fs -> Foldable.any (among kinds) fs
         _ -> Set.member f kinds
       included =
         Grammar.partial
@@ -186,7 +187,7 @@ nounsOf =
         Filter.HasSubtype s -> [Subtype.subtypeWord s]
         Filter.HasCardType t -> [Oracle.Filter.cardType Oracle.Filter.Singular t]
         _ -> []
-   in concatMap noun . Noun.conjuncts
+   in Foldable.concatMap noun . Noun.conjuncts
 
 -- | Whether a filter asks for a creature, which is what "dies" says (CR 700.4).
 aboutCreatures :: Noun.Conjunct -> Bool
@@ -194,10 +195,10 @@ aboutCreatures =
   let creature f = case f of
         Filter.HasCardType t -> t == CardType.Creature
         Filter.HasSubtype s -> Maybe.isJust (Subtype.creatureTypeWord s)
-        Filter.Or fs -> any creature fs
-        Filter.And fs -> any creature fs
+        Filter.Or fs -> Foldable.any creature fs
+        Filter.And fs -> Foldable.any creature fs
         _ -> False
-   in any creature . Noun.conjuncts
+   in Foldable.any creature . Noun.conjuncts
 
 -- | "A noncreature spell": what you cast (CR 601.2i).
 cast :: Grammar TriggerCondition.TriggerCondition
@@ -209,7 +210,7 @@ cast =
             TriggerCondition.SpellCast t
               | ActingPermanent.Matching f <- SpellCast.spell t,
                 t == SpellCast.matching f,
-                elem yours (Noun.conjuncts f) ->
+                Foldable.elem yours (Noun.conjuncts f) ->
                   Just (Noun.conjunction (List.delete yours (Noun.conjuncts f)))
             _ -> Nothing
         )

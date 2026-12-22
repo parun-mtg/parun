@@ -19,6 +19,7 @@
 -- by calling Parun.Engine.Dungeon directly.
 module Parun.InitiativeSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -98,7 +99,7 @@ resolveAll :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameSta
 resolveAll answer gs0 =
   let go n gs
         | n <= 0 = gs
-        | null (TurnRegisters.stack (GameState.turn gs)) = gs
+        | Foldable.null (TurnRegisters.stack (GameState.turn gs)) = gs
         | otherwise = go (n - 1) (S.runPure answer gs (Stack.resolveTop >> Engine.settleForPriority))
    in go (20 :: Int) (S.runPure answer gs0 Engine.settleForPriority)
 
@@ -109,14 +110,14 @@ owningUndercity :: Printing.Printing -> [PlayerId.PlayerId] -> GameState.GameSta
 owningUndercity undercity owners gs =
   let (dungeonId, g1) = Game.intern undercity gs
       own p = p {Player.dungeons = Set.singleton dungeonId}
-   in g1 {GameState.players = List.foldl' (flip (Map.adjust own)) (GameState.players g1) owners}
+   in g1 {GameState.players = Foldable.foldl' (flip (Map.adjust own)) (GameState.players g1) owners}
 
 -- Three seats, every one of them owning Undercity, alice's library stocked with
 -- Islands for Secret Entrance to search, and a Goblin Piker apiece for bob and
 -- carol -- carol being the control seat no case should ever touch.
 board :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 board island piker undercity =
-  let stocked = List.foldl' (\g _ -> snd (S.addLibraryCard island S.alice g)) (Setup.emptyGame S.threePlayers) [1 .. (3 :: Int)]
+  let stocked = Foldable.foldl' (\g _ -> snd (S.addLibraryCard island S.alice g)) (Setup.emptyGame S.threePlayers) [1 .. (3 :: Int)]
       (bobs, g1) = S.addPermanent piker S.bob stocked
       (carols, g2) = S.addPermanent piker S.carol g1
    in (bobs, carols, owningUndercity undercity [S.alice, S.bob, S.carol] g2)

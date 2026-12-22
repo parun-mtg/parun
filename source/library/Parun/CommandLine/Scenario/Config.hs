@@ -5,6 +5,7 @@ module Parun.CommandLine.Scenario.Config where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
+import qualified Data.Foldable as Foldable
 import qualified GHC.Stack as Stack
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Completion.Command as Command
@@ -31,7 +32,7 @@ initial = MkConfig {perturb = False, files = [], dataRoot = CommandLine.defaultD
 -- files from the positional arguments; throws when there is none.
 fromFlags :: (Stack.HasCallStack, Catch.MonadThrow m) => [Flag.Flag] -> [String] -> m Config
 fromFlags fs positional = do
-  config <- Monad.foldM applyFlag initial fs
+  config <- Foldable.foldlM applyFlag initial fs
   Monad.unless (help config) $ CommandLine.positionals ["FILE"] Nothing positional
   pure config {files = positional}
 

@@ -3,6 +3,7 @@
 module Parun.JsonCodec.ArmSpec where
 
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.JsonCodec.Arm as Arm
@@ -61,7 +62,7 @@ keyedCodec = Arm.keyed tagOf arms
 
 -- | Whether a document satisfies 'flatCodec'\'s schema.
 flatIsValid :: String -> Either Text.Text Bool
-flatIsValid t = null . Validate.validate (Define.run (Codec.schema flatCodec)) <$> Common.parse (Text.pack t)
+flatIsValid t = Foldable.null . Validate.validate (Define.run (Codec.schema flatCodec)) <$> Common.parse (Text.pack t)
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.JsonCodec.Arm" $ do

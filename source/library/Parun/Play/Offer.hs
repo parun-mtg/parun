@@ -10,11 +10,13 @@ import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Cost as Codec.Cost
 import qualified Parun.Codec.CostComponent as Codec.CostComponent
@@ -158,7 +160,7 @@ optionName naming view reply = case reply of
   R.Text t
     | Maybe.isJust (objectOf reply) -> listedName naming view reply
     | otherwise -> tagName t
-  R.Array [R.Text tag, _] | elem tag (fmap Text.pack ["Player", "Planeswalker", "Battle"]) -> recipientName naming view reply
+  R.Array [R.Text tag, _] | Foldable.elem tag (fmap Text.pack ["Player", "Planeswalker", "Battle"]) -> recipientName naming view reply
   R.Array xs -> Text.intercalate (Text.pack ", ") (fmap (optionName naming view) xs)
   -- A damage event (Parun.Play.PromptOffer.damageEvent Protocol.namer).
   R.Object _
@@ -188,7 +190,7 @@ permissionPlaces reply =
       zone = do
         Just z <- [Protocol.field "from" reply >>= Protocol.field "zone" >>= textOf]
         pure (Text.pack "the " <> Text.toLower z)
-   in if null (outside <> zone) then Nothing else Just (outside <> zone)
+   in if Foldable.null (outside <> zone) then Nothing else Just (outside <> zone)
 
 -- | A ChooseCost candidate's cost as Oracle text prints it (Oracle.Cost.cost),
 -- or the offer itself where it does not print.
@@ -198,10 +200,10 @@ candidateName self candidate =
       piecewise =
         let mana = do
               Just m <- [Protocol.field "mana" candidate >>= decoded Codec.ManaCost.codec]
-              Monad.guard (not (null (ManaCost.unwrap m)))
+              Monad.guard (not (Foldable.null (ManaCost.unwrap m)))
               pure (Wording.manaCost m)
             components = foldMap (fmap (componentName self)) (Protocol.field "components" candidate >>= Protocol.arrayOf)
-         in if null (mana <> components) then plainName candidate else Text.intercalate (Text.pack ", ") (mana <> components)
+         in if Foldable.null (mana <> components) then plainName candidate else Text.intercalate (Text.pack ", ") (mana <> components)
    in Maybe.fromMaybe piecewise (decoded (Codec.Cost.codec Codec.Keyword.codec) candidate >>= Maybe.listToMaybe . Oracle.Cost.cost self (Oracle.Keyword.keywordWord self))
 
 -- | A cost component as Oracle text prints it (Oracle.Cost.component), or in
@@ -220,12 +222,12 @@ plainName reply =
         R.Boolean _ -> []
         R.Number n -> [Text.pack (show n)]
         R.Text t -> [Text.toLower (Wording.spaced t)]
-        R.Array xs -> concatMap go xs
+        R.Array xs -> Foldable.concatMap go xs
         R.Object pairs
           | Just (R.Text tag) <- lookup (Text.pack "type") pairs ->
-              (Monad.guard (notElem tag (fmap Text.pack ["Fixed", "And", "Literal", "Exactly"])) *> [Text.toLower (Wording.spaced tag)])
+              (Monad.guard (Foldable.notElem tag (fmap Text.pack ["Fixed", "And", "Literal", "Exactly"])) *> [Text.toLower (Wording.spaced tag)])
                 <> foldMap go (lookup (Text.pack "value") pairs)
-          | otherwise -> concatMap (go . snd) pairs
+          | otherwise -> Foldable.concatMap (go . snd) pairs
    in Text.unwords (filter (not . Text.null) (go reply))
 
 decoded :: Codec.Codec a -> R.Reply -> Maybe a
@@ -309,7 +311,7 @@ actionSubject view action = Monad.mplus (Protocol.field "name" action >>= textOf
 distinct :: PlayerView.PlayerView -> [R.Reply] -> [(Integer, R.Reply)]
 distinct view =
   let keep (keys, kept) (i, option) = case key option of
-        Just k | elem k keys -> (keys, kept)
+        Just k | Foldable.elem k keys -> (keys, kept)
         k -> (maybe keys (: keys) k, (i, option) : kept)
       held =
         Map.fromList
@@ -321,13 +323,13 @@ distinct view =
           )
       key option = do
         kind <- Protocol.field "action" option >>= textOf
-        Monad.guard (elem kind (fmap Text.pack ["PlayLand", "Cast", "Plot"]))
+        Monad.guard (Foldable.elem kind (fmap Text.pack ["PlayLand", "Cast", "Plot"]))
         o <- Protocol.field "object" option >>= objectOf >>= (\x -> Map.lookup x held)
         pairs <- case option of
           R.Object pairs -> Just pairs
           _ -> Nothing
         pure (filter ((/= Text.pack "object") . fst) pairs, o {ObjectView.object = ObjectId.MkObjectId 0})
-   in reverse . snd . List.foldl' keep ([], []) . zip [0 ..]
+   in reverse . snd . Foldable.foldl' keep ([], []) . zip [0 ..]
 
 -- | Recipients grouped by seat, the deciding seat's first, each seat's
 -- player ahead of its objects, and otherwise in the offer's order.
@@ -361,8 +363,8 @@ manaSource reply = do
 -- mana ability (CR 605.3a), which a client need not ask about.
 onlyPass :: R.Reply -> Maybe Integer
 onlyPass offer = do
-  kinds <- Protocol.arrayOf offer >>= mapM (Protocol.field "action" >=> textOf)
-  Monad.guard (all (\x -> elem x [Text.pack "Pass", Text.pack "ActivateManaAbility"]) kinds)
+  kinds <- Protocol.arrayOf offer >>= traverse (Protocol.field "action" >=> textOf)
+  Monad.guard (Foldable.all (\x -> Foldable.elem x [Text.pack "Pass", Text.pack "ActivateManaAbility"]) kinds)
   fmap toInteger (List.elemIndex (Text.pack "Pass") kinds)
 
 -- | CR 601.2g: the next source auto taps, and the colors it is tapped for
@@ -380,10 +382,10 @@ onlyPass offer = do
 autoSource :: PlayerView.PlayerView -> R.Reply -> Maybe (R.Reply, Set.Set ManaType.ManaType)
 autoSource view offer = do
   (colored, generic) <- owing view offer
-  offered <- Protocol.field "sources" offer >>= Protocol.arrayOf >>= mapM manaSource
+  offered <- Protocol.field "sources" offer >>= Protocol.arrayOf >>= traverse manaSource
   let sources = filter (\(source, _) -> maybe True (\x -> Set.notMember x (claimedBy view)) (objectOf source)) offered
       wanted = Set.fromList colored
-      makes (_, yields) = Set.fromList (concat yields)
+      makes (_, yields) = Set.fromList (Foldable.concat yields)
       fewest by = Maybe.listToMaybe . List.sortOn by
       aimed (source, _) = maybe False (\x -> Set.member x (aimedAt view)) (objectOf source)
   source <-
@@ -409,7 +411,7 @@ claimedBy :: PlayerView.PlayerView -> Set.Set ObjectId.ObjectId
 claimedBy view = Set.fromList $ do
   top <- Maybe.maybeToList (Maybe.listToMaybe (PlayerView.stack view))
   AbilityView.MkAbilityView (Just source) (StackedAbility.Activated ability) <- Maybe.maybeToList (ObjectView.ability top)
-  Monad.guard (elem CostComponent.TapThis (Cost.components (ActivatedAbility.cost ability)))
+  Monad.guard (Foldable.elem CostComponent.TapThis (Cost.components (ActivatedAbility.cost ability)))
   pure source
 
 -- | What tapping a mana source gives up, least first: whether it is a
@@ -422,7 +424,7 @@ forgone view source = case objectOf source >>= (\x -> Map.lookup x (Wording.obje
   Just o ->
     ( Wording.isA CardType.Creature o,
       not (Wording.isA CardType.Land o),
-      maybe 0 (length . filter (not . ManaAbility.isManaAbility) . ProjectedCharacteristics.activatedAbilities) (ObjectView.characteristics o)
+      maybe 0 (Foldable.length . filter (not . ManaAbility.isManaAbility) . ProjectedCharacteristics.activatedAbilities) (ObjectView.characteristics o)
     )
 
 -- | CR 601.2g-h: what of a ChooseManaSource offer's cost the payer's pool leaves
@@ -440,10 +442,10 @@ owing view offer =
         Nothing -> (still <> [t], pool)
    in do
         cost <- Protocol.field "cost" offer >>= decoded Codec.ManaCost.codec
-        owed <- mapM owedOf (ManaCost.unwrap cost)
+        owed <- traverse owedOf (ManaCost.unwrap cost)
         let pool = foldMap (fmap ManaUnit.manaType . Mana.unwrap . SeatView.manaPool) (payerSeat view offer)
-            (colored, unspent) = List.foldl' spendOne ([], pool) (Either.rights owed)
-            generic = sum (Either.lefts owed)
+            (colored, unspent) = Foldable.foldl' spendOne ([], pool) (Either.rights owed)
+            generic = Foldable.sum (Either.lefts owed)
         pure (colored, generic - min generic (Natural.length unspent))
 
 -- | CR 601.2b: the half of a hybrid symbol auto announces, given the source
@@ -453,8 +455,8 @@ hybridHalf :: PlayerView.PlayerView -> Maybe R.Reply -> R.Reply -> Maybe R.Reply
 hybridHalf view outer offer = do
   halves <- Protocol.field "options" offer >>= Protocol.arrayOf
   let owed = foldMap fst (outer >>= owing view)
-      spared half = maybe False (\t -> notElem t owed) (decoded Codec.ManaType.codec half)
-  Monad.mplus (List.find spared halves) (Maybe.listToMaybe halves)
+      spared half = maybe False (\t -> Foldable.notElem t owed) (decoded Codec.ManaType.codec half)
+  Monad.mplus (Foldable.find spared halves) (Maybe.listToMaybe halves)
 
 -- | CR 605.1b: the type auto chooses for mana a triggered mana ability adds as
 -- auto taps a source (Verdant Haven), given the source question it last
@@ -464,8 +466,8 @@ owedType :: PlayerView.PlayerView -> R.Reply -> R.Reply -> Maybe R.Reply
 owedType view outer offer = do
   types <- Protocol.field "options" offer >>= Protocol.arrayOf
   let owed = foldMap fst (owing view outer)
-      owes t = maybe False (\x -> elem x owed) (decoded Codec.ManaType.codec t)
-  Monad.mplus (List.find owes types) (Maybe.listToMaybe types)
+      owes t = maybe False (\x -> Foldable.elem x owed) (decoded Codec.ManaType.codec t)
+  Monad.mplus (Foldable.find owes types) (Maybe.listToMaybe types)
 
 -- | CR 601.2b: the route auto announces for a monocolored hybrid symbol (CR
 -- 107.4e) or a Phyrexian one (CR 107.4f): its one mana, which the engine
@@ -476,13 +478,13 @@ manaRoute :: R.Reply -> Maybe R.Reply
 manaRoute offer = do
   routes <- Protocol.field "options" offer >>= Protocol.arrayOf
   let cheap = fmap (R.Text . Text.pack) [show HybridPayment.PaysTyped, show PhyrexianPayment.PaysMana]
-  Monad.mplus (List.find (\r -> elem r cheap) routes) (Maybe.listToMaybe routes)
+  Monad.mplus (Foldable.find (\r -> Foldable.elem r cheap) routes) (Maybe.listToMaybe routes)
 
 -- | The seat of a payment offer's payer.
 payerSeat :: PlayerView.PlayerView -> R.Reply -> Maybe SeatView.SeatView
 payerSeat view offer = do
   payer <- Protocol.field "payer" offer >>= textOf >>= Read.readMaybe . Text.unpack
-  List.find ((== PlayerId.MkPlayerId payer) . SeatView.player) (PlayerView.seats view)
+  Foldable.find ((== PlayerId.MkPlayerId payer) . SeatView.player) (PlayerView.seats view)
 
 -- | A recipient as a target prompt lists it: as recipientName names it, and a
 -- pile numbered among the offer's piles where it holds several.
@@ -510,7 +512,7 @@ slotsOf question = do
   let offer = Question.offer question
   source <- Protocol.field "source" offer
   slots <- Protocol.field "slots" offer >>= Protocol.arrayOf
-  parsed <- Monad.forM slots $ \slot -> case slot of
+  parsed <- Traversable.for slots $ \slot -> case slot of
     R.Array [name, R.Array [wanted, R.Array legal]] -> fmap (\n -> (name, n, legal)) (Protocol.naturalOf wanted)
     _ -> Nothing
   pure (source, parsed)
@@ -559,8 +561,8 @@ unitName unit =
                  [Text.pack "restricted"]
              )
           <> (Monad.guard (Maybe.isJust (ManaUnit.rider unit) || Maybe.isJust (ManaUnit.spendTrigger unit)) *> [Text.pack "with an effect when spent"])
-      article noun = (if elem (Text.take 1 noun) (fmap Text.singleton "aeiou") then Text.pack "an " else Text.pack "a ") <> noun
-   in Text.pack "{" <> Wording.manaType (ManaUnit.manaType unit) <> Text.pack "}" <> (if null notes then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack ", ") notes <> Text.pack ")")
+      article noun = (if Foldable.elem (Text.take 1 noun) (fmap Text.singleton ("aeiou" :: String)) then Text.pack "an " else Text.pack "a ") <> noun
+   in Text.pack "{" <> Wording.manaType (ManaUnit.manaType unit) <> Text.pack "}" <> (if Foldable.null notes then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack ", ") notes <> Text.pack ")")
 
 -- | A mana source as an offer names it, beside the mana types of each yield.
 
@@ -593,7 +595,7 @@ entryName naming view entry
   | Maybe.isJust (Protocol.field "action" entry) = actionName (Just naming) view entry
   | Just place <- Protocol.field "place" entry = modifierName naming view entry place
   | Just shape <- decoded Codec.EntryOption.codec entry =
-      Text.intercalate (Text.pack ", ") (Text.pack (show (EntryOption.power shape) <> "/" <> show (EntryOption.toughness shape)) : concatMap (take 1 . Oracle.Keyword.keywordWord Text.empty) (Set.toList (EntryOption.keywords shape)) <> fmap Subtype.subtypeWord (Set.toList (EntryOption.subtypes shape)))
+      Text.intercalate (Text.pack ", ") (Text.pack (show (EntryOption.power shape) <> "/" <> show (EntryOption.toughness shape)) : Foldable.concatMap (take 1 . Oracle.Keyword.keywordWord Text.empty) (Set.toList (EntryOption.keywords shape)) <> fmap Subtype.subtypeWord (Set.toList (EntryOption.subtypes shape)))
   | Just event <- decoded Codec.GameEvent.codec entry =
       Maybe.fromMaybe (Common.render (Codec.Reply.toValue entry)) (Wording.event naming Nothing view (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0) event))
   | Maybe.isJust (Protocol.field "source" entry) = sourcedName Text.empty view entry
@@ -626,7 +628,7 @@ rerollQuestion self offer = do
   place <- Protocol.field "place" offer >>= Protocol.naturalOf
   let named result = maybe (Text.toLower (plainName result)) (Text.pack . show) (Protocol.naturalOf result)
       which
-        | length results > 1 = Text.pack (verb <> " " <> thing <> " " <> show (place + 1) <> " of " <> show (length results) <> ", showing ") <> shown <> Text.pack ("? " <> whole <> ": ") <> Text.intercalate (Text.pack ", ") (fmap named results) <> Text.pack "."
+        | Foldable.length results > 1 = Text.pack (verb <> " " <> thing <> " " <> show (place + 1) <> " of " <> show (Foldable.length results) <> ", showing ") <> shown <> Text.pack ("? " <> whole <> ": ") <> Text.intercalate (Text.pack ", ") (fmap named results) <> Text.pack "."
         | otherwise = Text.pack (verb <> " the " <> thing <> " showing ") <> shown <> Text.pack "?"
   pure (which <> foldMap (\cost -> Text.pack " Cost: " <> candidateName self cost <> Text.pack ".") (Protocol.field "cost" offer))
 
@@ -653,7 +655,7 @@ resultName naming view result carry =
         Just place <- fmap Protocol.naturalOf places
         pure (Text.pack ("from the roll's reroll " <> show place))
       notes = thrower <> foldMap (fmap event) (Protocol.field "events" carry >>= Protocol.arrayOf) <> rerolls
-   in optionName naming view result <> (if null notes then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack "; ") notes <> Text.pack ")")
+   in optionName naming view result <> (if Foldable.null notes then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack "; ") notes <> Text.pack ")")
 
 -- | An amount-per-item offer's shape with these amounts in amountLeaves'
 -- order, a map leaving out each key that takes none.
@@ -661,11 +663,11 @@ fillAmounts :: R.Reply -> [Natural.Type.Natural] -> R.Reply
 fillAmounts caps =
   let go reply typed = case reply of
         R.Array items
-          | all (Maybe.isJust . Protocol.naturalOf) items ->
-              let (rest, filled) = List.mapAccumL (\ns item -> swap (go item ns)) typed items
+          | Foldable.all (Maybe.isJust . Protocol.naturalOf) items ->
+              let (rest, filled) = Traversable.mapAccumL (\ns item -> swap (go item ns)) typed items
                in (R.Array filled, rest)
           | otherwise ->
-              let (rest, filled) = List.mapAccumL (\ns item -> swap (entry item ns)) typed items
+              let (rest, filled) = Traversable.mapAccumL (\ns item -> swap (entry item ns)) typed items
                in (R.Array (Maybe.catMaybes filled), rest)
         _ -> case typed of
           n : rest -> (R.Number (toInteger n), rest)
@@ -673,7 +675,7 @@ fillAmounts caps =
       entry item typed = case item of
         R.Array [key, value] ->
           let (filled, rest) = go value typed
-           in (if elem filled [R.Number 0, R.Array []] then Nothing else Just (R.Array [key, filled]), rest)
+           in (if Foldable.elem filled [R.Number 0, R.Array []] then Nothing else Just (R.Array [key, filled]), rest)
         _ -> (Nothing, typed)
       swap (a, b) = (b, a)
    in fst . go caps
@@ -699,7 +701,7 @@ told naming view self offer =
         | key == Text.pack "symbol", Just symbol <- decoded Codec.ManaSymbol.codec reply = Wording.manaCost (ManaCost.MkManaCost [symbol])
         | key == Text.pack "mana", Just mana <- decoded Codec.ManaType.codec reply = Wording.manaType mana
         | Just pairs <- Protocol.arrayOf reply,
-          Just named <- mapM byPlayer pairs =
+          Just named <- traverse byPlayer pairs =
             Text.intercalate (Text.pack "; ") named
         | otherwise = optionName naming view reply
       byPlayer pair = case pair of
@@ -707,7 +709,7 @@ told naming view self offer =
         _ -> Nothing
    in case offer of
         R.Object pairs ->
-          fmap (\(key, reply) -> label key <> Text.pack ": " <> value key reply) (filter (\(key, reply) -> notElem key (fmap Text.pack ["source", "options", "entries", "players", "among", "departed", "least", "most", "names", "costs", "counts", "repeats", "amounts", "floors", "recipients", "counters", "fromOne", "oneKind"]) && (reply /= R.Array [])) pairs)
+          fmap (\(key, reply) -> label key <> Text.pack ": " <> value key reply) (filter (\(key, reply) -> Foldable.notElem key (fmap Text.pack ["source", "options", "entries", "players", "among", "departed", "least", "most", "names", "costs", "counts", "repeats", "amounts", "floors", "recipients", "counters", "fromOne", "oneKind"]) && (reply /= R.Array [])) pairs)
         _ -> []
 
 -- | A value as an offer spells it.
@@ -721,7 +723,7 @@ wordSwap :: R.Reply -> Maybe ([(R.Reply, Text.Text)], [(R.Reply, Text.Text)])
 wordSwap offer = do
   families <- Protocol.field "families" offer >>= decoded (Common.set Codec.WordFamily.codec)
   let forbidden = Maybe.fromMaybe Set.empty (Protocol.field "forbidden" offer >>= decoded (Common.set Codec.TextWord.codec))
-      words' = filter (\w -> any (\x -> TextWord.Engine.choosable x w) families) TextWord.Engine.everyWord
+      words' = filter (\w -> Foldable.any (\x -> TextWord.Engine.choosable x w) families) TextWord.Engine.everyWord
       option w = (encoded Codec.TextWord.codec w, wordName w)
   pure (fmap option words', fmap option (filter (\x -> Set.notMember x forbidden) words'))
 

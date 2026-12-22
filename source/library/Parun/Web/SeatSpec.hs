@@ -3,6 +3,7 @@
 module Parun.Web.SeatSpec where
 
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -71,7 +72,7 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
     Spec.it s "tells what it logs by the seats' names" $ do
       let lost = shown {PlayerView.witnessed = PlayerView.witnessed shown <> [LoggedEvent.MkLoggedEvent EventGroup.first (GameEvent.LostTheGame them)]}
           named = Seat.newSeat (Naming.MkNaming (Map.singleton them (Text.pack "Maya"))) you Ending.unseen Web.Question.MkStandard
-      Spec.assertBool s (elem (Log.MkEvent Log.MkMajor (Text.pack "Maya loses the game.")) (Seat.loggedFor you (Seat.witness lost named))) "by name"
+      Spec.assertBool s (Foldable.elem (Log.MkEvent Log.MkMajor (Text.pack "Maya loses the game.")) (Seat.loggedFor you (Seat.witness lost named))) "by name"
 
   Spec.describe s "current" $ do
     Spec.it s "shows the request last asked" $ do

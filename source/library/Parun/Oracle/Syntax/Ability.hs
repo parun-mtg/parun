@@ -6,6 +6,7 @@ module Parun.Oracle.Syntax.Ability where
 
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Syntax.Cost as Cost
@@ -108,7 +109,7 @@ ability =
 parse :: Scope.Scope -> [SlotName.SlotName] -> Text.Text -> [Ability]
 parse scope names =
   let target = SlotName.MkSlotName . Text.pack . ("target" <>)
-      others = filter (\n -> notElem n names) (fmap target ("" : fmap show [2 :: Integer .. 9]))
+      others = filter (\n -> Foldable.notElem n names) (fmap target ("" : fmap show [2 :: Integer .. 9]))
    in ListUtils.nubOrd . fmap fst . Grammar.readings ability scope {Scope.supply = names <> others}
 
 -- | What a passage says as a line of keywords alone.
@@ -128,7 +129,7 @@ sentences =
         [] -> []
         c : rest
           | start && Char.isAlpha c -> Char.toUpper c : go False rest
-          | elem c ".:" -> c : opened rest
+          | Foldable.elem c (".:" :: String) -> c : opened rest
           | Char.isSpace c -> c : go start rest
           | otherwise -> c : go False rest
       opened s = case s of

@@ -29,7 +29,7 @@
 -- this module's answer.
 module Parun.Engine.UntapRestriction where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
@@ -93,14 +93,14 @@ gathered pcs candidates gs =
       -- Projection.grantedRuleAbilities has asked already, with no CR 612.1
       -- word swap (CR 612.3) -- CombatRestriction.gathered's reading.
       grantedRules = Projection.grantedRuleAbilities gs
-      fromGrant source = concatMap (fromRestriction source []) (RuleAbilities.untapRestrictions (grantedRules source))
+      fromGrant source = Foldable.concatMap (fromRestriction source []) (RuleAbilities.untapRestrictions (grantedRules source))
       fromPermanent source = case RuleAbilities.untapRestrictions (Projection.ruleAbilitiesOf source gs) of
         -- Every permanent in almost every game.
         [] -> []
         restrictions ->
-          if (null setEffs || Projection.liveAfterLayers setEffs source gs)
+          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
             && not (removed source)
-            then concatMap (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
+            then Foldable.concatMap (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
             else []
       inForce source changes restriction = case UntapRestriction.while restriction of
         Nothing -> True
@@ -110,7 +110,7 @@ gathered pcs candidates gs =
             (Projection.sourceContext gs (Projection.controllerOf source gs) source)
             gs
             source
-            (if null changes then condition else Projection.rewriteCondition changes condition)
+            (if Foldable.null changes then condition else Projection.rewriteCondition changes condition)
       -- CR 502.3: the step is every active player's (CR 805.4), so it is in
       -- the relation only when each of them is. "Each other player's" is then
       -- never a step its controller shares, "each opponent's" never a
@@ -120,13 +120,13 @@ gathered pcs candidates gs =
         UntapHold.DuringOthersSteps relation ->
           maybe
             True
-            (\controller -> all (PlayerRelation.holds (Game.teams gs) relation controller) (Turn.activePlayers gs))
+            (\controller -> Foldable.all (PlayerRelation.holds (Game.teams gs) relation controller) (Turn.activePlayers gs))
             (Projection.controllerOf source gs)
         _ -> True
       fromRestriction source changes restriction
         | othersStep source restriction && inForce source changes restriction =
             let affected = UntapRestriction.affected restriction
-             in [(UntapRestriction.hold restriction, Set.fromList (filter (named source (if null changes then affected else Projection.rewriteAffected changes affected)) candidates))]
+             in [(UntapRestriction.hold restriction, Set.fromList (filter (named source (if Foldable.null changes then affected else Projection.rewriteAffected changes affected)) candidates))]
         | otherwise = []
       -- CR 611.2b: a stored row is in force from the moment its window opens
       -- (Expiry.begun) until Expiry's sweep drops it. Every one is a "can't":
@@ -139,12 +139,12 @@ gathered pcs candidates gs =
       -- no liveness gate or CR 612.1 word swap, nothing in the pool reaching an
       -- object there.
       fromCommandZone source
-        | Vanguard.functionsFromCommandZone source gs = concatMap (fromRestriction source []) (RuleAbilities.untapRestrictions (Projection.ruleAbilitiesOf source gs))
+        | Vanguard.functionsFromCommandZone source gs = Foldable.concatMap (fromRestriction source []) (RuleAbilities.untapRestrictions (Projection.ruleAbilitiesOf source gs))
         | otherwise = []
    in (UntapHold.Forbidden, stored UntapScope.UntapStep)
         : (UntapHold.Never, stored UntapScope.AnyUntap)
-        : concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
-          <> concatMap fromCommandZone (Set.toList (GameState.command gs))
+        : Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
+          <> Foldable.concatMap fromCommandZone (Set.toList (GameState.command gs))
 
 -- CR 502.3 / 101.2: which of `offered` untap, given the active player's
 -- `chosen` and the caps (UntapHold.AtMost) in force. Every cap holds at once
@@ -158,14 +158,14 @@ gathered pcs candidates gs =
 -- lets an animated land be the one creature and the one land.
 settle :: [(Natural.Type.Natural, Set.Set ObjectId.ObjectId)] -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> Set.Set ObjectId.ObjectId -> Set.Set ObjectId.ObjectId
 settle caps elective offered chosen =
-  let fits taken oid = all (\(n, counted) -> not (Set.member oid counted) || Natural.length (Set.intersection counted taken) < n) caps
+  let fits taken oid = Foldable.all (\(n, counted) -> not (Set.member oid counted) || Natural.length (Set.intersection counted taken) < n) caps
       add taken oid = if fits taken oid then Set.insert oid taken else taken
-      kept = List.foldl' add Set.empty (filter (\x -> Set.member x chosen) offered)
-   in List.foldl' add kept (filter (\oid -> not (Set.member oid elective) && not (Set.member oid kept)) offered)
+      kept = Foldable.foldl' add Set.empty (filter (\x -> Set.member x chosen) offered)
+   in Foldable.foldl' add kept (filter (\oid -> not (Set.member oid elective) && not (Set.member oid kept)) offered)
 
 -- CR 701.26b with CR 101.2: does an effect in force say `oid` can't become
 -- untapped (UntapHold.Never: Blossombind, or a stored row's
 -- UntapScope.AnyUntap)? Asked by Parun.Engine.Event's untap
 -- funnel, so the untap step, Effect.Untap and CR 107.6's untap symbol all see it.
 cantBecomeUntapped :: ObjectId.ObjectId -> GameState.GameState -> Bool
-cantBecomeUntapped oid gs = any (\(hold, named) -> hold == UntapHold.Never && Set.member oid named) (gathered (Projection.projectAll gs) [oid] gs)
+cantBecomeUntapped oid gs = Foldable.any (\(hold, named) -> hold == UntapHold.Never && Set.member oid named) (gathered (Projection.projectAll gs) [oid] gs)

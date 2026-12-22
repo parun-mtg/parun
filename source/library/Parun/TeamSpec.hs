@@ -39,7 +39,7 @@ module Parun.TeamSpec where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -176,8 +176,8 @@ sharedTurnsSpec s registry = Spec.describe s "SharedTeamTurns" $ do
   -- Each library holds cards enough for the turns run, so CR 704.5b ends nothing.
   let stockedWith island option =
         let teamed = option (twoTeams S.fourPlayerGame)
-            stockOne gs pid = List.foldl' (\g _ -> snd (S.addLibraryCard island pid g)) gs [1 :: Int .. 4]
-         in List.foldl' stockOne teamed [S.alice, S.bob, S.carol, S.dave]
+            stockOne gs pid = Foldable.foldl' (\g _ -> snd (S.addLibraryCard island pid g)) gs [1 :: Int .. 4]
+         in Foldable.foldl' stockOne teamed [S.alice, S.bob, S.carol, S.dave]
       takers n gs =
         if n <= (0 :: Int)
           then []
@@ -249,8 +249,8 @@ sharedTurnsSpec s registry = Spec.describe s "SharedTeamTurns" $ do
         seats = [S.alice, S.bob, S.carol, S.dave]
         run option =
           let teamed = option (S.inTeams [[S.dave, S.alice], [S.bob, S.carol]] S.fourPlayerGame)
-              stockOne gs pid = List.foldl' (\g _ -> snd (S.addLibraryCard island pid g)) gs [1 :: Int .. 8]
-              board = List.foldl' stockOne teamed seats
+              stockOne gs pid = Foldable.foldl' (\g _ -> snd (S.addLibraryCard island pid g)) gs [1 :: Int .. 8]
+              board = Foldable.foldl' stockOne teamed seats
            in State.execState (Engine.runGame keeping board (Mulligan.openingHands S.performer seats)) []
     Spec.assertEqWith s "CR 805.3a alice and dave, then bob and carol" (run sharedTurns) [S.alice, S.dave, S.bob, S.carol]
     Spec.assertEqWith s "without the option each seat in turn order" (run id) seats
@@ -266,8 +266,8 @@ sharedTurnsSpec s registry = Spec.describe s "SharedTeamTurns" $ do
           let teamed = option (S.inTeams [[S.dave, S.alice], [S.bob, S.carol]] S.fourPlayerGame)
               stockOne gs pid =
                 let cards = (if pid == S.alice || pid == S.dave then (leyline :) else (island :)) (replicate 6 island)
-                 in List.foldl' (\g card -> snd (S.addLibraryCard card pid g)) gs cards
-              board = List.foldl' stockOne teamed seats
+                 in Foldable.foldl' (\g card -> snd (S.addLibraryCard card pid g)) gs cards
+              board = Foldable.foldl' stockOne teamed seats
               answer :: Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
               answer p = case p of
                 Prompt.DeclareMulligan {} -> pure MulliganDecision.Keep
@@ -275,7 +275,7 @@ sharedTurnsSpec s registry = Spec.describe s "SharedTeamTurns" $ do
                 Prompt.OpeningHandAction _ _ candidates -> pure (Maybe.listToMaybe candidates)
                 _ -> pure (S.identityAnswer p)
               ((_, after), asked) = State.runState (Engine.runGame answer board (Mulligan.openingHands S.performer seats)) []
-              onBattlefield pid = length (Game.zoneMembers Zone.Battlefield pid after)
+              onBattlefield pid = Foldable.length (Game.zoneMembers Zone.Battlefield pid after)
            in (onBattlefield S.alice, onBattlefield S.dave, asked)
     Spec.assertEqWith s "CR 805.3b dave names himself, and his leyline begins on the battlefield" (run sharedTurns S.dave) (0, 1, [S.dave])
     Spec.assertEqWith s "naming alice puts hers there instead" (run sharedTurns S.alice) (1, 0, [S.dave])

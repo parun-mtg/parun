@@ -4,6 +4,7 @@
 module Parun.Spec where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified GHC.Stack as Stack
 
 -- | An abstract specification parameterized by two monads:
@@ -24,7 +25,7 @@ assertBool s b m = Stack.withFrozenCallStack (Monad.unless b (assertFailure s m)
 
 -- | Prefixes a failure with the caller's message, when there is one.
 prefixed :: String -> String -> String
-prefixed m t = if null m then t else m <> ": " <> t
+prefixed m t = if Foldable.null m then t else m <> ": " <> t
 
 -- | Asserts that a binary relation holds between the actual value and the
 -- expected one, naming each on a line of its own when it does not.

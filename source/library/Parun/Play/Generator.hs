@@ -126,8 +126,8 @@ weighted :: (Monad m) => NonEmpty.NonEmpty (Rational, a) -> State.StateT Generat
 weighted options = do
   x <- next
   let positive = NonEmpty.filter ((> 0) . fst) options
-      point = toRational x / 2 ^ (64 :: Int) * sum (fmap fst positive)
-      chosen = List.find ((> point) . fst) (zip (drop 1 (scanl (+) 0 (fmap fst positive))) (fmap snd positive))
+      point = toRational x / 2 ^ (64 :: Int) * Foldable.sum (fmap fst positive)
+      chosen = Foldable.find ((> point) . fst) (zip (drop 1 (scanl (+) 0 (fmap fst positive))) (fmap snd positive))
   pure (maybe (snd (NonEmpty.head options)) snd chosen)
 
 -- | Every order equally likely: Fisher and Yates, swapping each position from

@@ -19,6 +19,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Cards as Cards
@@ -243,11 +244,11 @@ setupSpec s registry = Spec.describe s "Setup" $ do
 
   Spec.it s "each library has 53 after opening draws" $ do
     gs <- setupState s registry
-    Spec.assertEqWith s "library" (length (Game.zoneMembers Zone.Library S.alice gs)) 53
+    Spec.assertEqWith s "library" (Foldable.length (Game.zoneMembers Zone.Library S.alice gs)) 53
 
   Spec.it s "each hand has 7" $ do
     gs <- setupState s registry
-    Spec.assertEqWith s "hand" (length (Game.zoneMembers Zone.Hand S.bob gs)) 7
+    Spec.assertEqWith s "hand" (Foldable.length (Game.zoneMembers Zone.Hand S.bob gs)) 7
 
   -- CR 103.5's fourteen draws happen before CR 103.8's first turn, so none of
   -- them is a draw made "this turn" -- the tally CR 121.1's per-turn count is
@@ -333,8 +334,8 @@ setupSpec s registry = Spec.describe s "Setup" $ do
         exiled = Set.toAscList (GameState.exile built)
     Spec.assertEqWith s "each alice's, and in exile" (fmap (\oid -> fmap (\obj -> (Object.owner obj, Object.zone obj)) (Game.lookupObject oid built)) exiled) [Just (S.alice, Zone.Exile), Just (S.alice, Zone.Exile)]
     Spec.assertEqWith s "each linked by the name" (fmap (\oid -> Map.lookup oid (GameState.exiledBeforeGame built)) exiled) [Just savant, Just savant]
-    Spec.assertEqWith s "two cards in exile" (length exiled) 2
-    Spec.assertEqWith s "and not in her library" (length (Game.zoneMembers Zone.Library S.alice built)) 3
+    Spec.assertEqWith s "two cards in exile" (Foldable.length exiled) 2
+    Spec.assertEqWith s "and not in her library" (Foldable.length (Game.zoneMembers Zone.Library S.alice built)) 3
     Spec.assertEqWith s "a subgame starts with none" (GameState.exiledBeforeGame (Setup.subgameStateFrom S.alice built)) Map.empty
 
   -- CR 903.12f against CR 903.7, on ONE deck built four ways. The Brawl option
@@ -418,9 +419,9 @@ setupSpec s registry = Spec.describe s "Setup" $ do
         stored = everyCarrier land built
         restarted = S.runPure S.identityAnswer stored (Setup.restartGame S.performer Set.empty S.alice)
         subgame = Setup.subgameStateFrom S.alice stored
-    Spec.assertEqWith s "the board carries a row in every carrier" (carrierRows stored) (replicate (length (carrierRows stored)) 1)
-    Spec.assertEqWith s "CR 728.1 a restart clears every carrier" (carrierRows restarted) (replicate (length (carrierRows restarted)) 0)
-    Spec.assertEqWith s "CR 730.1b a subgame clears every carrier" (carrierRows subgame) (replicate (length (carrierRows subgame)) 0)
+    Spec.assertEqWith s "the board carries a row in every carrier" (carrierRows stored) (replicate (Foldable.length (carrierRows stored)) 1)
+    Spec.assertEqWith s "CR 728.1 a restart clears every carrier" (carrierRows restarted) (replicate (Foldable.length (carrierRows restarted)) 0)
+    Spec.assertEqWith s "CR 730.1b a subgame clears every carrier" (carrierRows subgame) (replicate (Foldable.length (carrierRows subgame)) 0)
     Spec.assertBool s (Bookkeeping.nextObjectId (GameState.bookkeeping restarted) >= Bookkeeping.nextObjectId (GameState.bookkeeping stored) && Bookkeeping.nextTimestamp (GameState.bookkeeping restarted) >= Bookkeeping.nextTimestamp (GameState.bookkeeping stored)) "a restart's supplies do not move back"
     Spec.assertEqWith s "a subgame inherits the supplies" (Bookkeeping.nextObjectId (GameState.bookkeeping subgame), Bookkeeping.nextTimestamp (GameState.bookkeeping subgame)) (Bookkeeping.nextObjectId (GameState.bookkeeping stored), Bookkeeping.nextTimestamp (GameState.bookkeeping stored))
 
@@ -455,17 +456,17 @@ everyCarrier source gs0 =
 -- How many rows each stored carrier holds, in GameState's order.
 carrierRows :: GameState.GameState -> [Int]
 carrierRows gs =
-  [ length (StoredEffects.continuousEffects (GameState.stored gs)),
-    length (StoredEffects.copyEffects (GameState.stored gs)),
-    length (StoredEffects.replacements (GameState.stored gs)),
-    length (StoredEffects.playerEffects (GameState.stored gs)),
-    length (StoredEffects.blockRequirements (GameState.stored gs)),
-    length (StoredEffects.attackRequirements (GameState.stored gs)),
-    length (StoredEffects.objectProhibitions (GameState.stored gs)),
-    length (StoredEffects.attackProhibitions (GameState.stored gs)),
-    length (StoredEffects.evasions (GameState.stored gs)),
-    length (StoredEffects.ignoredAbilities (GameState.stored gs)),
-    length (StoredEffects.delayedTriggers (GameState.stored gs))
+  [ Foldable.length (StoredEffects.continuousEffects (GameState.stored gs)),
+    Foldable.length (StoredEffects.copyEffects (GameState.stored gs)),
+    Foldable.length (StoredEffects.replacements (GameState.stored gs)),
+    Foldable.length (StoredEffects.playerEffects (GameState.stored gs)),
+    Foldable.length (StoredEffects.blockRequirements (GameState.stored gs)),
+    Foldable.length (StoredEffects.attackRequirements (GameState.stored gs)),
+    Foldable.length (StoredEffects.objectProhibitions (GameState.stored gs)),
+    Foldable.length (StoredEffects.attackProhibitions (GameState.stored gs)),
+    Foldable.length (StoredEffects.evasions (GameState.stored gs)),
+    Foldable.length (StoredEffects.ignoredAbilities (GameState.stored gs)),
+    Foldable.length (StoredEffects.delayedTriggers (GameState.stored gs))
   ]
 
 -- CR 800.2: the options this game starts with. The seat count is the caller's,
@@ -496,7 +497,7 @@ greenBlackSetupSpec s registry = Spec.describe s "GreenBlackSetup" $ do
 -- pool of owned cards). replicate n () avoids a list comprehension (rules/no-list-comprehensions.yml).
 addMany :: Printing.Printing -> Int -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 addMany mountain n pid gs =
-  List.foldl' (\g _ -> snd (S.addPermanent mountain pid g)) gs (replicate n ())
+  Foldable.foldl' (\g _ -> snd (S.addPermanent mountain pid g)) gs (replicate n ())
 
 -- CR 400.7's per-incarnation state, all of it at once and every field set to
 -- something Object.newIncarnation would erase, so a path that forgets to erase
@@ -577,13 +578,13 @@ restartSpec s registry = Spec.describe s "restart (CR 728)" $ do
         g1 = addMany mountain 8 S.alice g0
         g2 = addMany mountain 8 S.bob g1
         after = snd (Engine.runGamePure S.identityAnswer g2 (Setup.startGameFromCards S.performer Set.empty))
-        libSize pid = length (Game.zoneMembers Zone.Library pid after)
+        libSize pid = Foldable.length (Game.zoneMembers Zone.Library pid after)
     Spec.assertEqWith s "alice drew a 7-card opening hand" (S.handSize S.alice after) 7
     Spec.assertEqWith s "bob drew a 7-card opening hand" (S.handSize S.bob after) 7
     Spec.assertEqWith s "alice's library holds the remaining owned card" (libSize S.alice) 1
     Spec.assertEqWith s "bob's library holds the remaining owned card" (libSize S.bob) 1
     Spec.assertEqWith s "the battlefield is empty after the rebuild" (Set.null (GameState.battlefield after)) True
-    Spec.assertEqWith s "every rebuilt object is owned by alice or bob (ownership preserved)" (all (\o -> Object.owner o == S.alice || Object.owner o == S.bob) (Map.elems (GameState.objects after))) True
+    Spec.assertEqWith s "every rebuilt object is owned by alice or bob (ownership preserved)" (Foldable.all (\o -> Object.owner o == S.alice || Object.owner o == S.bob) (Map.elems (GameState.objects after))) True
 
   Spec.it s "CR 400.7: startGameFromCards puts each card into the library as a NEW object, with no per-incarnation state" $ do
     -- Every one of alice's and bob's 8 owned cards carries the full set of
@@ -603,8 +604,8 @@ restartSpec s registry = Spec.describe s "restart (CR 728)" $ do
         after = snd (Engine.runGamePure S.identityAnswer g2 (Setup.startGameFromCards S.performer Set.empty))
     -- The discriminator: without this, an assertion over an already-clean pool
     -- would pass no matter what startGameFromCards does.
-    Spec.assertEqWith s "the pool going in genuinely carried per-incarnation state" (not (all forgotten (Map.elems (GameState.objects g2)))) True
-    Spec.assertEqWith s "every rebuilt object forgot its previous existence" (all forgotten (Map.elems (GameState.objects after))) True
+    Spec.assertEqWith s "the pool going in genuinely carried per-incarnation state" (not (Foldable.all forgotten (Map.elems (GameState.objects g2)))) True
+    Spec.assertEqWith s "every rebuilt object forgot its previous existence" (Foldable.all forgotten (Map.elems (GameState.objects after))) True
 
   -- CR 100.6a against CR 728.1: a restart begins a new GAME of the same MATCH,
   -- so the match's subgame tally is the one record that crosses it. Asserted
@@ -653,14 +654,14 @@ restartSpec s registry = Spec.describe s "restart (CR 728)" $ do
         -- move bob's card to his graveyard, to prove zone-independence.
         g4 = snd (Engine.runGamePure S.identityAnswer g3 (Event.changeZone Settle.none bId Zone.Graveyard))
         after = snd (Engine.runGamePure S.identityAnswer g4 (Setup.restartGame S.performer Set.empty S.alice))
-        ownedCount pid = length (filter (\o -> Object.owner o == pid) (Map.elems (GameState.objects after)))
-        libHandCount pid = length (Game.zoneMembers Zone.Library pid after) + length (Game.zoneMembers Zone.Hand pid after)
+        ownedCount pid = Foldable.length (filter (\o -> Object.owner o == pid) (Map.elems (GameState.objects after)))
+        libHandCount pid = Foldable.length (Game.zoneMembers Zone.Library pid after) + Foldable.length (Game.zoneMembers Zone.Hand pid after)
     Spec.assertEqWith s "alice still owns all 8 of her cards" (ownedCount S.alice) 8
     Spec.assertEqWith s "bob still owns all 8 of his cards (incl. the one from his graveyard)" (ownedCount S.bob) 8
     Spec.assertEqWith s "all of alice's cards are in her library or hand" (libHandCount S.alice) 8
     Spec.assertEqWith s "all of bob's cards are in his library or hand" (libHandCount S.bob) 8
     Spec.assertEqWith s "no card is left on the battlefield" (Set.null (GameState.battlefield after)) True
-    Spec.assertEqWith s "no graveyard survives the restart" (all null (Map.elems (GameState.graveyard after))) True
+    Spec.assertEqWith s "no graveyard survives the restart" (Foldable.all Foldable.null (Map.elems (GameState.graveyard after))) True
 
   Spec.it s "CR 728.4: the restart settles just before the first untap step, no priority, turn 1, life reset" $ do
     -- Knock bob down to 5 life and give him 3 poison counters before the
@@ -730,10 +731,10 @@ restartSpec s registry = Spec.describe s "restart (CR 728)" $ do
     let g0 = addMany mountain 8 S.carol (addMany mountain 8 S.bob (addMany mountain 8 S.alice (Setup.emptyGame S.threePlayers)))
         g1 = S.departs Departure.Type.Conceded S.bob g0
         after = snd (Engine.runGamePure S.identityAnswer g1 (Setup.restartGame S.performer Set.empty S.alice))
-        libSizeOf pid = length (Game.zoneMembers Zone.Library pid after)
+        libSizeOf pid = Foldable.length (Game.zoneMembers Zone.Library pid after)
     Spec.assertEqWith s "two seats in the rebuilt order, in their seating order" (GameState.seating after) [S.alice, S.carol]
     Spec.assertEqWith s "alice starts it (CR 728.1a)" (TurnRegisters.activePlayer (GameState.turn after)) S.alice
-    Spec.assertBool s (List.elem (TurnRegisters.activePlayer (GameState.turn after)) (GameState.seating after)) "the active player is one of the rebuilt seats (totality)"
+    Spec.assertBool s (Foldable.elem (TurnRegisters.activePlayer (GameState.turn after)) (GameState.seating after)) "the active player is one of the rebuilt seats (totality)"
     Spec.assertEqWith s "bob has no library" (libSizeOf S.bob) 0
     Spec.assertEqWith s "bob drew no opening hand" (S.handSize S.bob after) 0
     Spec.assertEqWith s "alice drew hers" (S.handSize S.alice after) 7
@@ -755,7 +756,7 @@ poolToLibrary pid gs =
   let mine = Map.keys (Map.filter (\o -> Object.owner o == pid) (GameState.objects gs))
       onLibrary o = o {Object.zone = Zone.Library}
    in gs
-        { GameState.objects = List.foldl' (flip (Map.adjust onLibrary)) (GameState.objects gs) mine,
+        { GameState.objects = Foldable.foldl' (flip (Map.adjust onLibrary)) (GameState.objects gs) mine,
           GameState.battlefield = Set.difference (GameState.battlefield gs) (Set.fromList mine),
           GameState.library = Map.insert pid (Seq.fromList mine) (GameState.library gs)
         }
@@ -806,7 +807,7 @@ meldedBoard base battlements garrison mountain =
 -- Parun.Support, which rebuilds every spec in the tree.
 sparing :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 sparing oid p = case p of
-  Prompt.ChooseManaSource _ _ _ candidates _ -> List.find (/= oid) (NonEmpty.toList candidates)
+  Prompt.ChooseManaSource _ _ _ candidates _ -> Foldable.find (/= oid) (NonEmpty.toList candidates)
   _ -> S.identityAnswer p
 
 -- The printings representing `oid` on `gs`, which for a melded permanent is CR
@@ -835,7 +836,7 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         onLibrary o = o {Object.zone = Zone.Library}
         g2 =
           g1
-            { GameState.objects = List.foldl' (flip (Map.adjust onLibrary)) (GameState.objects g1) toLib,
+            { GameState.objects = Foldable.foldl' (flip (Map.adjust onLibrary)) (GameState.objects g1) toLib,
               GameState.battlefield = Set.difference (GameState.battlefield g1) (Set.fromList toLib),
               GameState.library = Map.insert S.alice (Seq.fromList toLib) (GameState.library g1)
             }
@@ -843,7 +844,7 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         -- enter the subgame, not who goes first.
         sub = Setup.subgameStateFrom S.alice g2
     Spec.assertEqWith s "the subgame pool holds exactly the 2 library cards" (Map.size (GameState.objects sub)) 2
-    Spec.assertEqWith s "every subgame object is one of the 2 library cards" (all (\x -> elem x toLib) (Map.keys (GameState.objects sub))) True
+    Spec.assertEqWith s "every subgame object is one of the 2 library cards" (Foldable.all (\x -> Foldable.elem x toLib) (Map.keys (GameState.objects sub))) True
     Spec.assertEqWith s "the subgame battlefield is empty (nothing but the library entered)" (Set.null (GameState.battlefield sub)) True
     Spec.assertEqWith s "the subgame nextObjectId is inherited from the parent" (Bookkeeping.nextObjectId (GameState.bookkeeping sub)) (Bookkeeping.nextObjectId (GameState.bookkeeping g2))
     Spec.assertEqWith s "the subgame is a fresh game at turn 1" (TurnRegisters.turnNumber (GameState.turn sub)) 1
@@ -866,7 +867,7 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
               (keepLib, toField) = splitAt 2 libIds
               onField o = o {Object.zone = Zone.Battlefield}
            in gg
-                { GameState.objects = List.foldl' (flip (Map.adjust onField)) (GameState.objects gg) toField,
+                { GameState.objects = Foldable.foldl' (flip (Map.adjust onField)) (GameState.objects gg) toField,
                   GameState.battlefield = Set.union (GameState.battlefield gg) (Set.fromList toField),
                   GameState.library = Map.insert pid (Seq.fromList keepLib) (GameState.library gg)
                 }
@@ -879,7 +880,7 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         sub0 = Setup.subgameStateFrom S.alice parent
         (_, finalSub) = Engine.runGamePure S.identityAnswer sub0 (Setup.startGameFromCards S.performer Set.empty)
         after = Setup.funnelBack finalSub parent
-        libCount pid = length (Game.zoneMembers Zone.Library pid after)
+        libCount pid = Foldable.length (Game.zoneMembers Zone.Library pid after)
         battlefieldSurvivors = Set.size (GameState.battlefield after)
     -- alice/bob each still own all their cards, all in their library, none lost
     Spec.assertEqWith s "alice's library holds exactly her 2 subgame cards, returned" (libCount S.alice) 2
@@ -905,11 +906,11 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         after = Setup.funnelBack finalSub parent
         hers = Game.zoneMembers Zone.Library S.alice after
         sources = sourcesOf hers after
-    Spec.assertEqWith s "setup: the subgame really ended with one permanent representing two cards" (length components) 2
-    Spec.assertEqWith s "CR 730.5/713.8 both cards representing the melded permanent are in alice's main-game library" (filter (\p -> elem (Source.OfCard p) sources) components) components
-    Spec.assertEqWith s "and no object left in either game is represented by two cards: the permanent is no card at all (CR 108.2)" (all (null . Game.componentsOf . Object.source) (Map.elems (GameState.objects after))) True
-    Spec.assertEqWith s "alice's five Mountains came back beside them" (length hers) 7
-    Spec.assertEqWith s "no returned object collides with either game's ids" (Map.size (GameState.objects after)) (length hers)
+    Spec.assertEqWith s "setup: the subgame really ended with one permanent representing two cards" (Foldable.length components) 2
+    Spec.assertEqWith s "CR 730.5/713.8 both cards representing the melded permanent are in alice's main-game library" (filter (\p -> Foldable.elem (Source.OfCard p) sources) components) components
+    Spec.assertEqWith s "and no object left in either game is represented by two cards: the permanent is no card at all (CR 108.2)" (Foldable.all (Foldable.null . Game.componentsOf . Object.source) (Map.elems (GameState.objects after))) True
+    Spec.assertEqWith s "alice's five Mountains came back beside them" (Foldable.length hers) 7
+    Spec.assertEqWith s "no returned object collides with either game's ids" (Map.size (GameState.objects after)) (Foldable.length hers)
     Spec.assertEqWith s "the split minted its ids above the merged supply" (Bookkeeping.nextObjectId (GameState.bookkeeping after) > Bookkeeping.nextObjectId (GameState.bookkeeping finalSub)) True
 
   -- The gate's whole reason to exist (Parun.Engine.Departure's continuesAfterDeparture
@@ -931,9 +932,9 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         after = Setup.funnelBack departedSub g1
     Spec.assertEqWith s "the subgame really was multiplayer, so CR 800.4a's removal fired" (Departure.continuesAfterDeparture departedSub) True
     Spec.assertEqWith s "bob's own subgame objects are gone" (Game.zoneMembers Zone.Library S.bob departedSub <> Game.zoneMembers Zone.Hand S.bob departedSub) []
-    Spec.assertEqWith s "bob's 3-card library comes back whole" (length (Game.zoneMembers Zone.Library S.bob after)) 3
-    Spec.assertEqWith s "alice's library is unaffected" (length (Game.zoneMembers Zone.Library S.alice after)) 3
-    Spec.assertEqWith s "carol's library is unaffected" (length (Game.zoneMembers Zone.Library S.carol after)) 3
+    Spec.assertEqWith s "bob's 3-card library comes back whole" (Foldable.length (Game.zoneMembers Zone.Library S.bob after)) 3
+    Spec.assertEqWith s "alice's library is unaffected" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 3
+    Spec.assertEqWith s "carol's library is unaffected" (Foldable.length (Game.zoneMembers Zone.Library S.carol after)) 3
 
   Spec.it s "CR 400.7: funnelBack returns each card to the library as a NEW object, with no per-incarnation state" $ do
     -- The subgame teardown is the other hand-written zone move outside
@@ -956,14 +957,14 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         departedSub = dirtyPool (S.departs Departure.Type.Lost S.bob seated)
         after = Setup.funnelBack departedSub parent
         libraryObjects pid = Maybe.mapMaybe (\x -> Game.lookupObject x after) (Game.zoneMembers Zone.Library pid after)
-        everyone = concatMap libraryObjects [S.alice, S.bob, S.carol]
+        everyone = Foldable.concatMap libraryObjects [S.alice, S.bob, S.carol]
     -- The discriminators: both pools genuinely carry state going in, and both
     -- genuinely deliver cards to a library.
-    Spec.assertEqWith s "the subgame pool going in genuinely carried per-incarnation state" (not (all forgotten (Map.elems (GameState.objects departedSub)))) True
-    Spec.assertEqWith s "the parent pool going in genuinely carried per-incarnation state" (not (all forgotten (Map.elems (GameState.objects parent)))) True
-    Spec.assertEqWith s "alice and carol come back through the subgame pool" (length (libraryObjects S.alice) + length (libraryObjects S.carol)) 6
-    Spec.assertEqWith s "bob, who departed, comes back through the parent pool" (length (libraryObjects S.bob)) 3
-    Spec.assertEqWith s "every returned card forgot its previous existence" (all forgotten everyone) True
+    Spec.assertEqWith s "the subgame pool going in genuinely carried per-incarnation state" (not (Foldable.all forgotten (Map.elems (GameState.objects departedSub)))) True
+    Spec.assertEqWith s "the parent pool going in genuinely carried per-incarnation state" (not (Foldable.all forgotten (Map.elems (GameState.objects parent)))) True
+    Spec.assertEqWith s "alice and carol come back through the subgame pool" (Foldable.length (libraryObjects S.alice) + Foldable.length (libraryObjects S.carol)) 6
+    Spec.assertEqWith s "bob, who departed, comes back through the parent pool" (Foldable.length (libraryObjects S.bob)) 3
+    Spec.assertEqWith s "every returned card forgot its previous existence" (Foldable.all forgotten everyone) True
 
   -- The narrower door: continuesAfterDeparture reads `finalSub`'s seating
   -- at the END of the subgame, but objectsLeaveWith's own gate fired at
@@ -984,12 +985,12 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         departedSub = S.departs Departure.Type.Lost S.bob seated
         (_, restarted) = Engine.runGamePure S.identityAnswer departedSub (Setup.restartGame S.performer Set.empty S.alice)
         after = Setup.funnelBack restarted g1
-    Spec.assertEqWith s "the in-subgame restart really did shrink finalSub's own seating to two" (length (GameState.seating restarted)) 2
+    Spec.assertEqWith s "the in-subgame restart really did shrink finalSub's own seating to two" (Foldable.length (GameState.seating restarted)) 2
     Spec.assertEqWith s "so the naive seam-at-the-end reading would (wrongly) say it is not multiplayer any more" (Departure.continuesAfterDeparture restarted) False
     Spec.assertEqWith s "bob still has nothing anywhere in the restarted subgame" (Map.keys (Map.filter (\o -> Object.owner o == S.bob) (GameState.objects restarted))) []
-    Spec.assertEqWith s "bob's 3-card library still comes back whole" (length (Game.zoneMembers Zone.Library S.bob after)) 3
-    Spec.assertEqWith s "alice's library is unaffected" (length (Game.zoneMembers Zone.Library S.alice after)) 3
-    Spec.assertEqWith s "carol's library is unaffected" (length (Game.zoneMembers Zone.Library S.carol after)) 3
+    Spec.assertEqWith s "bob's 3-card library still comes back whole" (Foldable.length (Game.zoneMembers Zone.Library S.bob after)) 3
+    Spec.assertEqWith s "alice's library is unaffected" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 3
+    Spec.assertEqWith s "carol's library is unaffected" (Foldable.length (Game.zoneMembers Zone.Library S.carol after)) 3
 
   -- CR 400.2: a card the subgame took out of alice's hand left the main game
   -- unseen by bob, while one off the battlefield left in the open.
@@ -1051,7 +1052,7 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         -- CR 603.10's "objects that exist immediately after an event", as
         -- Event.recordEvent sampled it for each of the two groups.
         sampledAt eventGroup = Map.keysSet (Map.findWithDefault Map.empty eventGroup (Snapshots.battlefieldWhenTriggered (GameState.snapshots after)))
-        groupOf oid = fmap fst (List.find (\entry -> snd entry == oid) left)
+        groupOf oid = fmap fst (Foldable.find (\entry -> snd entry == oid) left)
     Spec.assertEqWith s "both left, in crossing order rather than id order" (fmap snd left) [earlyCrosser, lateCrosser]
     Spec.assertEqWith s "CR 603.10a: they are two event groups, not one simultaneous batch" (Set.size (Set.fromList (fmap fst left))) 2
     -- The running board, read out of the sample CR 603.10 takes at each event. A
@@ -1177,7 +1178,7 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         after = Setup.funnelBack departedSub (Setup.applyCrossings departedSub parent)
     Spec.assertEqWith s "the subgame really did mint him a copy" (Maybe.isJust minted) True
     Spec.assertEqWith s "the subgame really was multiplayer, so CR 800.4a's removal fired" (Departure.continuesAfterDeparture departedSub) True
-    Spec.assertEqWith s "CR 800.4a: the subgame's copy left with him" (fmap (any (\x -> Map.member x (GameState.objects departedSub))) minted) (Just False)
+    Spec.assertEqWith s "CR 800.4a: the subgame's copy left with him" (fmap (Foldable.any (\x -> Map.member x (GameState.objects departedSub))) minted) (Just False)
     Spec.assertEqWith s "CR 730.4a: the main game's copy left when the subgame took it" (Map.member bobsId (GameState.objects after)) False
     Spec.assertEqWith s "so bob owns nothing in the main game afterwards" (Map.keys (Map.filter (\o -> Object.owner o == S.bob) (GameState.objects after))) []
     Spec.assertEqWith s "and his pool, which no wish reached, is still empty" (fmap Player.outsideTheGame (Map.lookup S.bob (GameState.players after))) (Just Map.empty)
@@ -1209,8 +1210,8 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
         game = Setup.newGame S.performer ((S.alice, planes academy) :| [(S.bob, planes tazeem)])
         ((_, started), shuffles) = State.runState (Engine.runGame (recordShuffles S.identityAnswer) (Setup.gameWith communalPlanes S.bothPlayers) game) []
         planar = Set.fromList (Planechase.faceUp started <> Planechase.deckOf S.bob started)
-    Spec.assertEqWith s "one plane is face up and the other in the communal deck" (length (Planechase.faceUp started), length (Planechase.deckOf S.bob started)) (1, 1)
-    Spec.assertBool s (elem planar (fmap Set.fromList shuffles)) "CR 103.3a the communal deck was shuffled whole"
+    Spec.assertEqWith s "one plane is face up and the other in the communal deck" (Foldable.length (Planechase.faceUp started), Foldable.length (Planechase.deckOf S.bob started)) (1, 1)
+    Spec.assertBool s (Foldable.elem planar (fmap Set.fromList shuffles)) "CR 103.3a the communal deck was shuffled whole"
 
   -- CR 901.15c / 728.2: a restart regroups the planar cards by owner, and under
   -- the single planar deck option they are one deck again: bob, restarting,
@@ -1235,7 +1236,7 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
 
         after = snd (Engine.runGamePure karnAnswer before Engine.priorityLoop)
     Spec.assertEqWith s "the old game turned up alice's Academy" (cardNames (Planechase.faceUp before) before) ["Academy at Tolaria West"]
-    Spec.assertEqWith s "CR 103.7 one plane is face up and the other in the communal deck" (length (Planechase.faceUp after), length (Planechase.deckOf S.bob after)) (1, 1)
+    Spec.assertEqWith s "CR 103.7 one plane is face up and the other in the communal deck" (Foldable.length (Planechase.faceUp after), Foldable.length (Planechase.deckOf S.bob after)) (1, 1)
 
   -- CR 730.2a / 103.7 / 730.5a: the planar decks move into the Shahrazad
   -- subgame, where alice's top card becomes the starting plane; her face-up
@@ -1251,14 +1252,14 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
         subStates = fmap (\(_, g, _) -> g) (filter (\(depth, _, _) -> depth == 1) asks)
         up = cardNames (Planechase.faceUp before) before
         down = cardNames (Planechase.deckOf S.alice before) before
-    Spec.assertEqWith s "the main game has one plane face up and one in the deck" (length up, length down) (1, 1)
+    Spec.assertEqWith s "the main game has one plane face up and one in the deck" (Foldable.length up, Foldable.length down) (1, 1)
     Spec.assertEqWith s "CR 730.2a / 103.7 the subgame's starting plane is the one from alice's deck" (fmap (\g -> cardNames (Planechase.faceUp g) g) (Maybe.listToMaybe (reverse subStates))) (Just down)
     Spec.assertEqWith s "CR 730.5a it is back in alice's planar deck" (cardNames (Planechase.deckOf S.alice after) after) down
     Spec.assertEqWith s "and the main game's plane never left" (cardNames (Planechase.faceUp after) after) up
     Spec.assertEqWith s "and bob's planar deck is back whole" (List.sort (cardNames (Planechase.deckOf S.bob after) after)) ["Academy at Tolaria West", "Tazeem"]
     Spec.assertBool
       s
-      ( elem
+      ( Foldable.elem
           (Set.fromList (Planechase.deckOf S.bob before))
           ( do
               (1, _, ids) <- asks
@@ -1268,7 +1269,7 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
       "CR 730.2a bob shuffled it in the subgame"
     Spec.assertBool
       s
-      ( elem
+      ( Foldable.elem
           (Set.fromList (Planechase.deckOf S.bob after))
           ( do
               (0, _, ids) <- asks
@@ -1276,7 +1277,7 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
           )
       )
       "CR 730.5a and again in the main game"
-    Spec.assertEqWith s "CR 730.5 no plane went into a library" (length (Game.zoneMembers Zone.Library S.alice after), length (Game.zoneMembers Zone.Library S.bob after)) (10, 10)
+    Spec.assertEqWith s "CR 730.5 no plane went into a library" (Foldable.length (Game.zoneMembers Zone.Library S.alice after), Foldable.length (Game.zoneMembers Zone.Library S.bob after)) (10, 10)
 
   -- CR 901.15c / 730.5a: under the single planar deck option alice turned up
   -- her Academy, and bob's Tazeem and Caldaia play the Shahrazad subgame from
@@ -1290,7 +1291,7 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
     let ((_, after), asks) = State.runState (Engine.runGameAsked recordAsked before Engine.priorityLoop) []
         subStates = fmap (\(_, g, _) -> g) (filter (\(depth, _, _) -> depth == 1) asks)
     Spec.assertEqWith s "the main game turned up alice's Academy" (cardNames (Planechase.faceUp before) before) ["Academy at Tolaria West"]
-    Spec.assertEqWith s "CR 730.2a the subgame turned up a plane from the communal deck" (fmap (length . Planechase.faceUp) (Maybe.listToMaybe (reverse subStates))) (Just 1)
+    Spec.assertEqWith s "CR 730.2a the subgame turned up a plane from the communal deck" (fmap (Foldable.length . Planechase.faceUp) (Maybe.listToMaybe (reverse subStates))) (Just 1)
     Spec.assertEqWith s "CR 730.5a both are back in the communal deck" (List.sort (cardNames (Planechase.deckOf S.alice after) after)) ["Tazeem", "The Caldaia"]
 
   -- CR 730.2a / 103.4e / 904.9 / 730.5a: the scheme deck moves into the
@@ -1305,12 +1306,12 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
         subStates = fmap (\(_, g, _) -> g) (filter (\(depth, _, _) -> depth == 1) asks)
         faceUpNames g = cardNames (Archenemy.faceUp g) g
     Spec.assertEqWith s "CR 103.4e the subgame starts alice at 40 and bob at 20" (fmap (\g -> (S.lifeOf S.alice g, S.lifeOf S.bob g)) (Maybe.listToMaybe subStates)) (Just (Just 40, Just 20))
-    Spec.assertBool s (any (\g -> faceUpNames g == ["Look Skyward and Despair"]) subStates) "CR 904.9 alice sets a Look Skyward and Despair in motion in the subgame"
-    Spec.assertBool s (all (notElem "The Very Soil Shall Shake" . faceUpNames) subStates) "CR 730.2a the main game's face-up Very Soil is not in the subgame"
+    Spec.assertBool s (Foldable.any (\g -> faceUpNames g == ["Look Skyward and Despair"]) subStates) "CR 904.9 alice sets a Look Skyward and Despair in motion in the subgame"
+    Spec.assertBool s (Foldable.all (Foldable.notElem "The Very Soil Shall Shake" . faceUpNames) subStates) "CR 730.2a the main game's face-up Very Soil is not in the subgame"
     Spec.assertEqWith s "CR 730.5a both Look Skywards are back in alice's scheme deck" (cardNames (Archenemy.deckOf S.alice after) after) ["Look Skyward and Despair", "Look Skyward and Despair"]
     Spec.assertBool
       s
-      ( elem
+      ( Foldable.elem
           (Set.fromList (Archenemy.deckOf S.alice after))
           ( do
               (0, _, ids) <- asks
@@ -1319,7 +1320,7 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
       )
       "and alice shuffled it in the main game"
     Spec.assertEqWith s "and Very Soil is still face up in the main game" (cardNames (Archenemy.faceUp after) after) ["The Very Soil Shall Shake"]
-    Spec.assertEqWith s "CR 730.5 no scheme went into a library" (length (Game.zoneMembers Zone.Library S.alice after)) 10
+    Spec.assertEqWith s "CR 730.5 no scheme went into a library" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 10
 
 -- CR 315.2 / 905.4 across the two funnels: bob held Power Play (CR 103.1c's
 -- card) back in his sideboard at the start, beside a Mountain, and a game built
@@ -1472,7 +1473,7 @@ pregameExileSpec s registry = Spec.describe s "exiling before the shuffle" $ do
         handNames = cardNames (Game.zoneMembers Zone.Hand S.alice after) after
     Spec.assertEqWith s "alice is offered both as the subgame starts, and the resolving Shahrazad" (offersOf asked) [OfferedExile 1 S.alice ["Lightning Bolt", "Shahrazad", "Shock"] 0 2]
     Spec.assertEqWith s "taken, both are exiled in the subgame, linked by the name" (linkedAt 1 asked) (Just [("Lightning Bolt", "Arcane Savant"), ("Shock", "Arcane Savant")])
-    Spec.assertEqWith s "CR 730.5 after the subgame, both are in her main-game library" (filter (\x -> elem x ["Lightning Bolt", "Shock"]) (List.sort libraryNames)) ["Lightning Bolt", "Shock"]
+    Spec.assertEqWith s "CR 730.5 after the subgame, both are in her main-game library" (filter (\x -> Foldable.elem x ["Lightning Bolt", "Shock"]) (List.sort libraryNames)) ["Lightning Bolt", "Shock"]
     Spec.assertEqWith s "CR 730.4a the Shock left her main-game hand" (filter (== "Shock") handNames) []
     Spec.assertEqWith s "CR 400.11b the Bolt stays out of her sideboard" (poolNames S.alice after) [("Mountain", 1)]
     Spec.assertEqWith s "and the main game has nothing exiled before it" (GameState.exiledBeforeGame after) Map.empty
@@ -1482,7 +1483,7 @@ pregameExileSpec s registry = Spec.describe s "exiling before the shuffle" $ do
 exileBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe RuleFamily.RuleFamily -> String -> Natural.Natural -> [(String, Natural.Natural)] -> m GameState.GameState
 exileBoard s registry family name copies sideboard = do
   exiler <- S.printingOf s registry name
-  held <- Monad.forM sideboard (\(card, n) -> fmap (\printing -> (printing, n)) (S.printingOf s registry card))
+  held <- Traversable.for sideboard (\(card, n) -> fmap (\printing -> (printing, n)) (S.printingOf s registry card))
   let settings = GameSettings.plain {GameSettings.format = fmap (\rules -> Format.MkFormat rules Nothing Set.empty) family}
   supplementaryBoardWith settings s registry (\d -> d {Deck.cards = Map.insert exiler copies (Deck.cards d), Deck.sideboard = Map.fromList held}) id
 
@@ -1503,7 +1504,7 @@ data Exiling
 -- `pick` admits; every other question as `answer`, keeping each hand.
 exiling :: (String -> Bool) -> (forall a. Prompt.Prompt a -> a) -> Asked.Asked GameState.GameState r -> State.State [Exiling] r
 exiling pick answer asked =
-  let depth = length (Asked.enclosing asked)
+  let depth = Foldable.length (Asked.enclosing asked)
       gs = Asked.game asked
       nameOfPrinting printingId = maybe "?" (Text.unpack . CardName.unwrap . S.nameOf) (Game.cardOfPrinting printingId gs)
       named card = case card of
@@ -1564,7 +1565,7 @@ data Conspired
 -- question as `answer`, keeping each hand.
 conspiring :: Bool -> (forall a. Prompt.Prompt a -> a) -> Asked.Asked GameState.GameState r -> State.State [Conspired] r
 conspiring taking answer asked =
-  let depth = length (Asked.enclosing asked)
+  let depth = Foldable.length (Asked.enclosing asked)
    in case Asked.prompt asked of
         Prompt.ChooseFromOutsideTheGame _ pid offered least most -> do
           let named card = case card of
@@ -1584,7 +1585,7 @@ castAnswer p = case p of
     let isCast a = case a of
           A.Cast {} -> True
           _ -> False
-     in Maybe.fromMaybe A.Pass (List.find isCast actions)
+     in Maybe.fromMaybe A.Pass (Foldable.find isCast actions)
   _ -> S.identityAnswer p
 
 -- Ten Forests in each library and alice's and bob's decks adjusted, built
@@ -1638,9 +1639,9 @@ karnAnswer p = case p of
           Effect.RestartGame _ -> True
           _ -> False
         restarts a = case a of
-          A.Activate _ ability -> any isRestart (foldMap Mode.allEffects (Modal.modes (ActivatedAbility.modal ability)))
+          A.Activate _ ability -> Foldable.any isRestart (foldMap Mode.allEffects (Modal.modes (ActivatedAbility.modal ability)))
           _ -> False
-     in Maybe.fromMaybe A.Pass (List.find restarts actions)
+     in Maybe.fromMaybe A.Pass (Foldable.find restarts actions)
   _ -> S.identityAnswer p
 
 -- Answer as `answer` does, recording the cards of every shuffle.
@@ -1662,9 +1663,9 @@ recordAsked asked =
         let shuffled = case Asked.prompt asked of
               Prompt.Shuffle ids -> ids
               _ -> []
-        State.modify' (<> [(length (Asked.enclosing asked), Asked.game asked, shuffled)])
+        State.modify' (<> [(Foldable.length (Asked.enclosing asked), Asked.game asked, shuffled)])
         pure $ case Asked.prompt asked of
-          Prompt.ChooseAction _ _ actions -> Maybe.fromMaybe A.Pass (List.find isCast actions)
+          Prompt.ChooseAction _ _ actions -> Maybe.fromMaybe A.Pass (Foldable.find isCast actions)
           p -> S.identityAnswer p
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()

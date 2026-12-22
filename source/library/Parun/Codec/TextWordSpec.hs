@@ -2,6 +2,7 @@
 
 module Parun.Codec.TextWordSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
@@ -32,7 +33,7 @@ spec s = Spec.describe s "Parun.Codec.TextWord" $ do
   Spec.it s "round trips every word" $ do
     let words_ = fmap TextWord.ColorWord [minBound ..] <> fmap TextWord.SubtypeWord [minBound ..]
         tags = fmap TextWord.tagOf words_
-    Spec.assertEqWith s "every tag is distinct" (length tags) (Set.size (Set.fromList tags))
+    Spec.assertEqWith s "every tag is distinct" (Foldable.length tags) (Set.size (Set.fromList tags))
     Spec.assertEqWith s "every word decodes to itself" [] (List.filter (\w -> Codec.decode TextWord.codec (Codec.encode TextWord.codec w) /= Right w) words_)
   Spec.it s "has a schema" $
     Common.assertHasSchema s TextWord.codec

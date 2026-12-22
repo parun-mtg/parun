@@ -58,6 +58,7 @@
 -- there likewise.
 module Parun.Engine.Interchangeable.Mentions where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Map.Strict as Map
 import qualified Data.Monoid as Monoid
@@ -444,7 +445,7 @@ affectedNames asking =
   Const.getConst
     . Children.affectedChildren
       Children.MkAffectedChildren
-        { Children.affectedObjects = \objects -> Const.Const (names asking (\x -> elem x objects)),
+        { Children.affectedObjects = \objects -> Const.Const (names asking (\x -> Foldable.elem x objects)),
           Children.affectedFilter = Const.Const . filterNames asking,
           Children.affectedDuration = Const.Const . durationNames asking,
           Children.affectedOrdinal = \(TurnOrdinal.MkTurnOrdinal scope _) -> Const.Const (turnScopeNames asking scope <> history asking HistoryRead.Casts)
@@ -487,7 +488,7 @@ attackingPlayersNames asking x = case x of
 
 bindingNames :: (Monoid r) => Asking r -> Binding.Binding -> r
 bindingNames asking x = case x of
-  Binding.MkBinding targets _amount _modes copy objects _sticker _votes division perMember _mana _kinds -> foldMap (foldMap (recipientNames asking)) targets <> foldMap (projectedCharacteristicsNames asking) copy <> names asking (\oid -> any (elem oid) objects) <> foldMap (foldMap (recipientNames asking) . Map.keys) division <> foldMap (foldMap (recipientNames asking) . Map.keys) perMember
+  Binding.MkBinding targets _amount _modes copy objects _sticker _votes division perMember _mana _kinds -> foldMap (foldMap (recipientNames asking)) targets <> foldMap (projectedCharacteristicsNames asking) copy <> names asking (\oid -> Foldable.any (Foldable.elem oid) objects) <> foldMap (foldMap (recipientNames asking) . Map.keys) division <> foldMap (foldMap (recipientNames asking) . Map.keys) perMember
 
 blockCostNames :: (Monoid r) => Asking r -> BlockCost.BlockCost -> r
 blockCostNames asking = Const.getConst . Children.blockCostChildren (ruleVisitors asking)

@@ -18,6 +18,7 @@ module Parun.Engine.Ignore where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Engine.ActivationProhibition as ActivationProhibition
@@ -122,7 +123,7 @@ canIgnore pid oid name gs = case ignoreCostOf oid name gs of
 -- answers a list of ids and neither hands over a constructor.
 affectedThrough :: PlayerId.PlayerId -> ObjectId.ObjectId -> AbilityName.AbilityName -> GameState.GameState -> Bool
 affectedThrough pid oid name gs =
-  any
+  Foldable.any
     (\subject -> Projection.controllerOf subject gs == Just pid)
     (CombatRestriction.namedSubjects oid name gs <> ActivationProhibition.namedSubjects oid name gs)
 
@@ -155,7 +156,7 @@ ignore perform pid oid name = do
     Nothing -> pure ()
     Just cost -> do
       paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid oid cost
-      Monad.forM_ paid $ \_ ->
+      Foldable.for_ paid $ \_ ->
         State.modify'
           ( \gs ->
               gs

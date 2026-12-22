@@ -74,6 +74,7 @@ module Parun.DiceSpec where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map as Map
@@ -137,7 +138,7 @@ tableBoard s registry = do
   djinni <- S.printingOf s registry "Djinni Windseer"
   deck <- traverse (S.printingOf s registry) ["Goblin Piker", "Bird Maiden", "Mountain", "Forest", "Island", "Plains"]
   let deal (acc, gs) printing = let (oid, gs2) = S.addLibraryCard printing S.alice gs in (oid : acc, gs2)
-      (ids, stocked) = List.foldl' deal ([], Setup.emptyGame S.bothPlayers) (reverse deck)
+      (ids, stocked) = Foldable.foldl' deal ([], Setup.emptyGame S.bothPlayers) (reverse deck)
       (_, entered) = S.entersWithTrigger djinni S.alice stocked
   pure (ids, entered)
 
@@ -210,8 +211,8 @@ resultsTableSpec s registry = Spec.describe s "ResultsTable" $ do
   -- transcribed as four abilities would put four there.
   Spec.it s "CR 706.3b the roll and its table are one ability" $ do
     (_, board) <- tableBoard s registry
-    Spec.assertEqWith s "CR 706.3b: one ability on the stack, not one per striation" (length (TurnRegisters.stack (GameState.turn (placeTable 9 board)))) 1
-    Spec.assertEqWith s "and it is gone after one resolution" (length (TurnRegisters.stack (GameState.turn (runTable 9 board)))) 0
+    Spec.assertEqWith s "CR 706.3b: one ability on the stack, not one per striation" (Foldable.length (TurnRegisters.stack (GameState.turn (placeTable 9 board)))) 1
+    Spec.assertEqWith s "and it is gone after one resolution" (Foldable.length (TurnRegisters.stack (GameState.turn (runTable 9 board)))) 0
 
 -- alice holds Valiant Endeavor with six untapped Plains, and BOB controls the
 -- two creatures the destruction judges: Bird Maiden (power 1) and Barkhide
@@ -345,7 +346,7 @@ nightShiftRun rolls rerolls shifts index spell board =
   let drain :: Int -> Game.Type.Game ()
       drain n = do
         gs <- State.get
-        Monad.unless (n <= 0 || null (TurnRegisters.stack (GameState.turn gs))) (Stack.resolveTop >> drain (n - 1))
+        Monad.unless (n <= 0 || Foldable.null (TurnRegisters.stack (GameState.turn gs))) (Stack.resolveTop >> drain (n - 1))
       script :: State.StateT GameState.GameState (Program.Program (Asked.Asked GameState.GameState)) ()
       script = S.cast S.alice spell >> Stack.resolveTop >> Engine.placePendingTriggers [] >> drain 8
       ((_, after), (_, _, _, shown)) = State.runState (Engine.runGame (nightShiftAnswer index) board script) (rolls, rerolls, shifts, [])
@@ -374,7 +375,7 @@ delinaRun rolls again board =
         Prompt.ChooseRepeat {} -> do
           (left, seen) <- State.get
           State.put (left, seen + 1)
-          pure (if null left then OptionalDecision.Declines else again)
+          pure (if Foldable.null left then OptionalDecision.Declines else again)
         _ -> pure (S.attackTo S.bob p)
       go stop n gs =
         if n <= (0 :: Int) || stop gs || not (S.inCombatPhase (TurnRegisters.phase (GameState.turn gs)))

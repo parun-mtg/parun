@@ -23,6 +23,7 @@ import Data.Sequence (ViewR ((:>)), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
@@ -271,7 +272,7 @@ offerCast runSubgame context reading named caster optionality verb retake repeti
 -- checked.
 offerOutsideCopy :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> Game.Type.Game ()
 offerOutsideCopy runSubgame resolving context caster printingIds offer choice = do
-  copyIds <- Monad.mapM (State.state . Event.mintOutside caster) printingIds
+  copyIds <- traverse (State.state . Event.mintOutside caster) printingIds
   let castAmong copies = Monad.void (offerCast runSubgame context (\_ _ -> Nothing) copies caster CastObligation.Optional PermissionVerb.Cast Nothing CastRepetition.Once False offer)
   case choice of
     CopyChoice.CastOne -> castAmong copyIds
@@ -285,12 +286,12 @@ offerOutsideCopy runSubgame resolving context caster printingIds offer choice = 
               decision <- Game.choose (Prompt.OfferedTokenCopy (Decide.deciderFor caster gs) caster copy name)
               Monad.when (decision == OptionalDecision.Exercises) (Foldable.for_ (Event.copiedTokenCard copy gs) mint)
             mint card = Monad.void (Event.simultaneously (Event.together (Event.createTokens (settleWith runSubgame) caster (pure (card, Just (Event.copiedToken copy gs))) Nothing 1 TapState.Untapped Map.empty Nothing (Common.resolvingMarks resolving gs))))
-         in if any Card.isPermanentType types
+         in if Foldable.any Card.isPermanentType types
               then token
               else Monad.when (Set.member CardType.Instant types || Set.member CardType.Sorcery types) (castAmong [copy])
   State.modify' $ \g ->
     let uncast = filter (\x -> Set.member x (GameState.outsideCopies g)) copyIds
-     in g {GameState.objects = foldr Map.delete (GameState.objects g) uncast, GameState.outsideCopies = foldr Set.delete (GameState.outsideCopies g) uncast}
+     in g {GameState.objects = Foldable.foldr Map.delete (GameState.objects g) uncast, GameState.outsideCopies = Foldable.foldr Set.delete (GameState.outsideCopies g) uncast}
 
 -- CR 118.12 on an instruction's own gate (Parun.Types.OfferNamedCopy's and
 -- Parun.Types.Repeat's payGate): payGatePaid's offer and payment, and whether
@@ -390,7 +391,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
       -- FACE UP alone, that road's other narrowing: `faces` below offers a
       -- face-down cast its one proposal before this is asked.
       fusedFaces oid
-        | elem oid (Game.zoneMembers Zone.Hand caster gs) = Maybe.maybeToList (Cast.fusedFaceOf oid gs)
+        | Foldable.elem oid (Game.zoneMembers Zone.Hand caster gs) = Maybe.maybeToList (Cast.fusedFaceOf oid gs)
         | otherwise = []
       -- CR 708.4: CastOffer.faceDown's cast is turned face down before it is put
       -- onto the stack, as CR 708.2a's 2/2 under the offer's own reason and with
@@ -441,7 +442,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             appliedOne
               | CastOffer.withoutPayingManaCost offer = Just (CandidateCost.plain (CastOffer.offeredBy offer) (Cost.withoutPayingManaCost priced))
               | otherwise = fmap (\c -> CandidateCost.plain (CastOffer.offeredBy offer) (c {Cost.Type.components = Cost.Type.components c <> Face.additionalCosts priced})) (CastOffer.payingInstead offer)
-            applied = fmap (Cost.withSpendRules priced) . concatMap (Cost.withOptionalAdditions caster oid proposed) . concatMap (Cost.withOffering (Map.keysSet (Cost.spellKeywords caster oid proposed)) caster oid proposed) $ concatMap (Cost.choiceVariants priced) (Maybe.maybeToList appliedOne)
+            applied = fmap (Cost.withSpendRules priced) . Foldable.concatMap (Cost.withOptionalAdditions caster oid proposed) . Foldable.concatMap (Cost.withOffering (Map.keysSet (Cost.spellKeywords caster oid proposed)) caster oid proposed) $ Foldable.concatMap (Cost.choiceVariants priced) (Maybe.maybeToList appliedOne)
             -- CR 708.4: a cast proposed face down is measured against the
             -- face-down characteristics, so it is the stamped state's face that
             -- prices it and carries the additional costs -- none, CR 708.2a's 2/2
@@ -457,8 +458,8 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             -- candidates rather than finding its own, which are the same list.
             lessened candidate = candidate {CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (CastOffer.reduction offer)]) 0 Nothing]}
             candidates
-              | CastOffer.reduction offer == 0 = if null applied then Cost.candidateCostsGiven True (Projection.project oid proposed) (Cost.asSpellProjected caster oid proposed) caster name oid proposed else applied
-              | otherwise = fmap lessened (if null applied then Cost.candidateCostsGiven True (Projection.project oid proposed) (Cost.asSpellProjected caster oid proposed) caster name oid proposed else applied)
+              | CastOffer.reduction offer == 0 = if Foldable.null applied then Cost.candidateCostsGiven True (Projection.project oid proposed) (Cost.asSpellProjected caster oid proposed) caster name oid proposed else applied
+              | otherwise = fmap lessened (if Foldable.null applied then Cost.candidateCostsGiven True (Projection.project oid proposed) (Cost.asSpellProjected caster oid proposed) caster name oid proposed else applied)
             announced = if CastOffer.reduction offer == 0 then applied else candidates
             -- CR 712.1 asks of the card, which the printed face's view cannot.
             faceView = (Projection.viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs}
@@ -492,9 +493,9 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             admitsAtValue manaValue = admitsAt faceView {Filter.manaValue = Just manaValue}
             atSomeValue candidate =
               let board = Cast.proposedFor caster oid (CandidateCost.keyword candidate) proposed
-               in any admitsAt (PlayerEffect.proposedViews faceView (Maybe.fromMaybe (Filter.Type.And []) (CastOffer.restriction offer)) oid (Cast.candidateChoice caster oid board candidate) board)
+               in Foldable.any admitsAt (PlayerEffect.proposedViews faceView (Maybe.fromMaybe (Filter.Type.And []) (CastOffer.restriction offer)) oid (Cast.candidateChoice caster oid board candidate) board)
          in if (Maybe.isNothing (CastOffer.restriction offer) || Exile.mayLookAt caster oid gs)
-              && any atSomeValue candidates
+              && Foldable.any atSomeValue candidates
               && Cast.castableWhenOffered (CastOffer.spending offer) caster oid name candidates proposed
               then
                 -- CR 118.8c, read off the same candidates the cast will be
@@ -504,7 +505,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
                 -- Cost.plusComponents, the funnel Cast.payableCostAt measures
                 -- through. Parun.InvestigateSpec's "CR 118.8c an additional cost
                 -- another effect applies excuses the cast too" proves it.
-                let excused = any ((\cost -> Cost.statesHiddenQuality (Cost.plusComponents (Cost.spellAdjustments (Cost.asSpellProjected caster oid proposed) (Cost.announcedRecords cost) Map.empty caster oid proposed) cost)) . CandidateCost.cost) candidates
+                let excused = Foldable.any ((\cost -> Cost.statesHiddenQuality (Cost.plusComponents (Cost.spellAdjustments (Cost.asSpellProjected caster oid proposed) (Cost.announcedRecords cost) Map.empty caster oid proposed) cost)) . CandidateCost.cost) candidates
                  in Just (oid, name, announced, excused, admitsAtValue)
               else Nothing
       -- EVERY object the reference names, each contributing one entry per
@@ -512,7 +513,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
       -- as readily as Tinybones, the Pickpocket's one target. The caller's
       -- objectRefObjects is what makes the two the same read.
       offers =
-        concatMap
+        Foldable.concatMap
           ( \oid -> Maybe.fromMaybe [] $ do
               card <- Game.cardOf oid gs
               fmap (Maybe.mapMaybe (proposal oid)) (faces oid card)
@@ -548,7 +549,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
       -- Reject-not-repair: a pair the offer did not include is no cast at all.
       -- The PAIR and not the name alone, for castWhileSearching's reason: one
       -- card's half must not answer another card's.
-      pure (List.find ((== picked) . keyOf) everything)
+      pure (Foldable.find ((== picked) . keyOf) everything)
   let -- The SAME prompt on both paths: CR 118.8c creates no new decision. A land
       -- play's "may" is this prompt too.
       mayDo oid name act = do
@@ -574,7 +575,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             -- reversed put nothing new on top.
             stackAfter <- State.gets (TurnRegisters.stack . GameState.turn)
             let spell = case stackAfter of
-                  sid : _ | notElem sid stackBefore -> Just sid
+                  sid : _ | Foldable.notElem sid stackBefore -> Just sid
                   _ -> Nothing
             -- CR 724.2's second span, dormant until the spell resolves
             -- (Parun.Engine.Stack.resolveTopWith). A reversed cast waits on
@@ -959,12 +960,12 @@ runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider preve
 -- proves the split.
 preventionRuns :: PreventionRider.PreventionRider -> Map.Map ObjectId.ObjectId (Map.Map Recipient.Recipient Natural.Type.Natural) -> [(ObjectId.ObjectId, Set.Set Recipient.Recipient, Natural.Type.Natural)]
 preventionRuns rider amounts =
-  let namesRecipient = any (Map.member Binding.became . Slots.slotsOf) (PreventionRider.effects rider)
+  let namesRecipient = Foldable.any (Map.member Binding.became . Slots.slotsOf) (PreventionRider.effects rider)
    in do
         (damager, share) <- Map.toAscList amounts
         if namesRecipient
           then fmap (\(recipient, amount) -> (damager, Set.singleton recipient, amount)) (Map.toAscList share)
-          else [(damager, Map.keysSet share, sum share)]
+          else [(damager, Map.keysSet share, Foldable.sum share)]
 
 -- CR 116.2c: what a paid Parun.Engine.LaterPayment row runs, in the environment
 -- the resolution baked, runPreventionRider's way: `source` is both resolving and
@@ -1008,7 +1009,7 @@ runSorcerySpeedAction runSubgame pid source = do
 -- runLaterPayment's environment: `source` is resolving and source, and the
 -- ability is the one slot. Discord, Lord of Disharmony's scenarios prove it.
 recopyAbility :: Game.Type.Game Result.Result -> ActiveCopyCast.ActiveCopyCast -> Game.Type.Game ()
-recopyAbility runSubgame row = Monad.forM_ (ActiveCopyCast.recopy row) $ \condition -> do
+recopyAbility runSubgame row = Foldable.for_ (ActiveCopyCast.recopy row) $ \condition -> do
   gs <- State.get
   let permission = ActiveCopyCast.permission row
       source = ExilePlayPermission.source permission
@@ -1201,8 +1202,8 @@ runDamageRewriteEffect runSubgame pending = do
       departed = do
         Recipient.ToObject oid <- Foldable.toList (Map.findWithDefault Set.empty Binding.departedPermanent carried)
         pure oid
-      arrivals = Set.fromList (Recipient.ToObject <$> concatMap (\x -> Game.publicArrivalsOf x gs) departed)
-      handArrivals = Set.fromList (Recipient.ToObject <$> concatMap (\x -> filter (\y -> Game.zoneOf y gs == Just Zone.Hand) (Game.arrivalsOf WhichTurn.ThisGame x gs)) departed)
+      arrivals = Set.fromList (Recipient.ToObject <$> Foldable.concatMap (\x -> Game.publicArrivalsOf x gs) departed)
+      handArrivals = Set.fromList (Recipient.ToObject <$> Foldable.concatMap (\x -> filter (\y -> Game.zoneOf y gs == Just Zone.Hand) (Game.arrivalsOf WhichTurn.ThisGame x gs)) departed)
       rider = PendingReplacementEffect.origin pending == PendingOrigin.ZoneChangeRider
       targets =
         (if rider && not (Set.null handArrivals) then Map.insert Binding.handArrival handArrivals else id)
@@ -1220,7 +1221,7 @@ runDamageRewriteEffect runSubgame pending = do
       attempted = PendingReplacementEffect.effects pending
       fallback = PendingReplacementEffect.ifCant pending
       run = do
-        cant <- State.gets (\now -> not (null fallback) && Common.clauseIsImpossible Feasibility.AsCost src src controller targets now (Mint.mandatory attempted))
+        cant <- State.gets (\now -> not (Foldable.null fallback) && Common.clauseIsImpossible Feasibility.AsCost src src controller targets now (Mint.mandatory attempted))
         Monad.void (Event.payingOnResolution False (runCarrying runSubgame src controller Map.empty targets (if cant then fallback else attempted)))
   -- CR 607.5: the effects read the source's links as the abilities it had as
   -- they began, so Olag, Ludevic's Hubris's counters, put after it becomes a
@@ -1255,7 +1256,7 @@ runDamageRewriteEffect runSubgame pending = do
 -- modes to bind.
 performHandAction :: Game.Type.Game Result.Result -> HandActionPerformer.HandActionPerformer
 performHandAction runSubgame source player =
-  Monad.mapM_
+  Foldable.traverse_
     ( applyEffectWith
         runSubgame
         source
@@ -1274,7 +1275,7 @@ performHandAction runSubgame source player =
 rollToVisit :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Game.Type.Game ()
 rollToVisit runSubgame pid = do
   (results, throwers, rolled) <- throwDice runSubgame pid 6 1 0 (pure 0)
-  Monad.unless (null rolled) (Common.recordRoll pid throwers rolled)
+  Monad.unless (Foldable.null rolled) (Common.recordRoll pid throwers rolled)
   -- CR 706.6 can throw a second die and ignore the lower; one is left.
   Foldable.for_ (Maybe.listToMaybe results) $ \result ->
     State.modify' (Event.recordEvent (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = pid, DieResult.result = result, DieResult.reading = RollReading.FinalResult}))
@@ -1319,7 +1320,7 @@ throwDice runSubgame controller sides named ignore perDie = do
 throwRecorded :: Game.Type.Game Result.Result -> Throw.Throw -> Game.Type.Game [Natural.Type.Natural]
 throwRecorded runSubgame roll = do
   (results, throwers) <- throwSettled runSubgame roll (pure 0)
-  Monad.unless (null results) $ case Throw.kind roll of
+  Monad.unless (Foldable.null results) $ case Throw.kind roll of
     -- CR 901.9d: a roll of dice, but no number came up for "whenever you roll
     -- a 6" to read.
     ThrowKind.PlanarDie -> State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice (Throw.thrower roll))))
@@ -1345,7 +1346,7 @@ slotDice :: RollSlot open done -> [Either done open]
 slotDice slot = case slot of
   OpenDie die -> [Right die]
   DoneDie die -> [Left die]
-  RerolledDice dice _ -> concatMap slotDice dice
+  RerolledDice dice _ -> Foldable.concatMap slotDice dice
   SharedDice _ inner -> slotDice inner
   TakenDie _ -> []
 
@@ -1354,7 +1355,7 @@ slotDice slot = case slot of
 ownDice :: [RollSlot open done] -> [(Bool, Either done open)]
 ownDice =
   let own = fmap ((,) True) . slotDice
-   in concatMap (\slot -> case slot of OpenDie _ -> own slot; DoneDie _ -> own slot; _ -> fmap ((,) False) (slotDice slot))
+   in Foldable.concatMap (\slot -> case slot of OpenDie _ -> own slot; DoneDie _ -> own slot; _ -> fmap ((,) False) (slotDice slot))
 
 -- | The roll's places with the `index`th of their dice (`slotDice`'s order)
 -- replaced by `new`.
@@ -1494,7 +1495,7 @@ throwSettled runSubgame roll perDie = do
               alike (payer, stated, kind) (payer', stated', kind') = case (kind, kind') of
                 (Left offer, Left offer') -> Dice.sameOffer (payer, stated, offer) (payer', stated', offer')
                 _ -> False
-              fresh candidate = notElem candidate declined && not (any (alike candidate) declined)
+              fresh candidate = Foldable.notElem candidate declined && not (Foldable.any (alike candidate) declined)
               static = distinct [] (filter (\(payer, stated, offer) -> fresh (payer, stated, Left offer)) (fmap (offerOf gs) (filter gated (Dice.rerollOffers RerollReach.ThatDie sides (Just natural) modifiers))))
               offers = fmap (\(payer, stated, offer) -> (payer, stated, Left offer)) static <> filter fresh activations
           standing <- duringRoll natural (State.gets (\now -> filter (live now) offers))
@@ -1513,7 +1514,7 @@ throwSettled runSubgame roll perDie = do
       distinct kept candidates = case candidates of
         [] -> []
         candidate : rest
-          | any (Dice.sameOffer candidate) kept -> distinct kept rest
+          | Foldable.any (Dice.sameOffer candidate) kept -> distinct kept rest
           | otherwise -> candidate : distinct (candidate : kept) rest
       -- CR 706.2b's pick: the roller chooses which standing offer, over which
       -- die, is put next (Dice.pickModifier), and its payer decides whether to
@@ -1539,9 +1540,9 @@ throwSettled runSubgame roll perDie = do
       --
       -- `next` is the `key` the next reroll of several dice takes.
       offeringAll next slots = do
-        let dice = concatMap slotDice slots
+        let dice = Foldable.concatMap slotDice slots
             settle = fmap snd (settledSlots closed Map.empty slots)
-        candidates <- fmap (unrepeated (ownDice slots) . concat) (traverse candidatesOver (zip [0 :: Natural.Type.Natural ..] dice))
+        candidates <- fmap (unrepeated (ownDice slots) . Foldable.concat) (traverse candidatesOver (zip [0 :: Natural.Type.Natural ..] dice))
         several <- severalOver dice
         let dieOf = either (const Nothing) (\reached -> case reached of [(index, natural, _)] -> Just (index, natural); _ -> Nothing)
         effect <- Dice.pickModifier controller dieOf (fmap (\(payer, stated, reached) -> (payer, stated, Right reached)) (effectsOf candidates) <> several)
@@ -1570,10 +1571,10 @@ throwSettled runSubgame roll perDie = do
       unrepeated held candidates =
         do
           (k, candidate@(payer, stated, (index, _, kind))) <- zip [0 :: Int ..] candidates
-          Monad.guard (not (any (\(payer', stated', (index', _, kind')) -> payer' == payer && stated' == stated && kind' == kind && twins held index' index) (take k candidates)))
+          Monad.guard (not (Foldable.any (\(payer', stated', (index', _, kind')) -> payer' == payer && stated' == stated && kind' == kind && twins held index' index) (take k candidates)))
           pure candidate
       twins held i j =
-        i /= j && all (== 1) (Throw.units roll) && case (List.genericDrop i held, List.genericDrop j held) of
+        i /= j && Foldable.all (== 1) (Throw.units roll) && case (List.genericDrop i held, List.genericDrop j held) of
           ((True, Right a@(byNumber, thrower, natural, declined, _)) : _, (True, Right b@(byNumber', thrower', natural', declined', _)) : _) ->
             byNumber == byNumber' && thrower == thrower' && natural == natural' && declined == declined' && closed a == closed b
           _ -> False
@@ -1688,7 +1689,7 @@ throwSettled runSubgame roll perDie = do
                 Right again
                   -- One die per unit and none ignored: nothing the reroll decides
                   -- waits on its dice's offers, so they join the roll's.
-                  | all (== 1) (Throw.units again) && Throw.ignored again == 0 && not (Throw.instead again) -> do
+                  | Foldable.all (== 1) (Throw.units again) && Throw.ignored again == 0 && not (Throw.instead again) -> do
                       faces <- traverse (const (fmap faceOf (Game.ask (Prompt.RollDie sides)))) (Foldable.toList (Throw.units again))
                       landed <- State.gets Trigger.battlefieldCandidates
                       pure (padded (DoneDie (by, 1, [], [])) (fmap (\face -> opened numbered (Throw.thrower again) face (rerolled stamp again (Just (face, landed)))) faces))
@@ -1893,9 +1894,9 @@ throwSettled runSubgame roll perDie = do
         let reachable (payer, stated, offer) = do
               (index, Right (_, thrower, natural, declined, _)) <- zip [0 :: Natural.Type.Natural ..] dice
               Monad.guard (thrower == payer)
-              Monad.guard (notElem (payer, stated, Left offer) declined)
+              Monad.guard (Foldable.notElem (payer, stated, Left offer) declined)
               pure (index, natural)
-            standing candidate@(payer, stated, offer) = not (null (reachable candidate)) && Dice.withinLimit gs payer stated offer && payable gs payer stated (ModifiedRoll.cost offer)
+            standing candidate@(payer, stated, offer) = not (Foldable.null (reachable candidate)) && Dice.withinLimit gs payer stated offer && payable gs payer stated (ModifiedRoll.cost offer)
         pure
           ( do
               candidate@(payer, stated, offer) <- fmap (offerOf gs) (Dice.rerollOffers RerollReach.AnyOfTheDice sides Nothing modifiers)
@@ -1927,7 +1928,7 @@ throwSettled runSubgame roll perDie = do
                   let kept = Set.filter (< List.genericLength reached) chosen
                   pure (if Set.null kept then Nothing else Just kept)
                 case taken of
-                  Nothing -> offeringAll next (foldr declining slots reached)
+                  Nothing -> offeringAll next (Foldable.foldr declining slots reached)
                   Just chosen -> do
                     State.modify' (Dice.spendLimit stated offer)
                     let targets = fmap (fst . List.genericIndex reached) (Set.toAscList chosen)
@@ -1940,11 +1941,11 @@ throwSettled runSubgame roll perDie = do
                           ([RerolledDice inner keep], first : others@(_ : _)) -> (first, SharedDice next (RerolledDice inner (fmap (zipWith ($) finishes) . keep))) : fmap (\index -> (index, TakenDie next)) others
                           _ -> zip targets (zipWith finishingSlot finishes thrown)
                     -- The last place first, so each place's index still holds.
-                    offeringAll (next + 1) (foldr (uncurry replacingDie) slots placed)
+                    offeringAll (next + 1) (Foldable.foldr (uncurry replacingDie) slots placed)
       -- The roll's units again, `flat` cut back to their sizes.
       regroup units flat = case units of
         [] -> []
-        unit : rest -> let (here, after) = List.splitAt (length unit) flat in here : regroup rest after
+        unit : rest -> let (here, after) = List.splitAt (Foldable.length unit) flat in here : regroup rest after
       -- CR 706.6: every die is thrown and every face asked for -- an ignored
       -- roll HAPPENED and is only then treated as never having happened -- so
       -- the ignore runs on the results and not on the count -- and could not
@@ -1990,7 +1991,7 @@ throwSettled runSubgame roll perDie = do
       throwing settled = do
         thrownFaces <- traverse (\n -> traverse (const (fmap faceOf (Game.ask (Prompt.RollDie sides)))) [1 .. n]) (Foldable.toList (Throw.units settled))
         landed <- State.gets Trigger.battlefieldCandidates
-        pure (thrownFaces, landed, fmap (\face -> opened numbered (Throw.thrower settled) face id) (concat thrownFaces))
+        pure (thrownFaces, landed, fmap (\face -> opened numbered (Throw.thrower settled) face id) (Foldable.concat thrownFaces))
       settling atTop settled modifierOf thrownFaces landed done = do
         let thrown = regroup thrownFaces done
             faces = fmap (fmap (\face -> if atTop then Nothing else Just (face, landed))) thrownFaces
@@ -2002,12 +2003,12 @@ throwSettled runSubgame roll perDie = do
         -- modifier, so a shift from another source applies to this sum as it
         -- stands, negative or not, and only the final figure is clamped below.
         units <- traverse (traverse (\((thrower, natural, rolls, pending), face) -> fmap (\modifier -> ((toInteger natural + modifier, thrower, rolls, pending), face)) modifierOf)) (zipWith zip thrown faces)
-        picked <- Monad.forM units $ \dice -> case NonEmpty.nonEmpty dice of
+        picked <- Traversable.for units $ \dice -> case NonEmpty.nonEmpty dice of
           -- Unreachable: a unit starts at one die and only a scaling that
           -- cannot reach zero resizes it. Defensive: a die of 1.
           Nothing -> pure ((1, Throw.thrower settled, [], []), Nothing)
           Just offered
-            | all ((== unstamped (NonEmpty.head offered)) . unstamped) (NonEmpty.tail offered) -> pure (NonEmpty.head offered)
+            | Foldable.all ((== unstamped (NonEmpty.head offered)) . unstamped) (NonEmpty.tail offered) -> pure (NonEmpty.head offered)
             | otherwise -> do
                 gs <- State.get
                 answer <- Game.choose (Prompt.ChooseDieResult (Decide.deciderFor (Throw.thrower settled) gs) (Throw.thrower settled) Nothing (fmap (asOption (Throw.thrower settled) (rerollsOf dice)) offered))
@@ -2040,7 +2041,7 @@ throwSettled runSubgame roll perDie = do
           foldMap (\(came, _) -> [Common.settledResult RollReading.NaturalResult by came]) face
             <> fmap (uncurry (Common.settledResult RollReading.NaturalResult)) rolls
             <> fmap (\(_, _, entry, _) -> either id (uncurry (Common.settledResult RollReading.NaturalResult)) entry) pending,
-          fmap fst (filter (\(_, stamp) -> any (\(carried, _, _, _) -> carried == stamp) pending) (zip [1 ..] made))
+          fmap fst (filter (\(_, stamp) -> Foldable.any (\(carried, _, _, _) -> carried == stamp) pending) (zip [1 ..] made))
         )
   (thrownFaces, landed, dice) <- throwing roll
   kept <- offeringAll (0 :: Natural.Type.Natural) dice >>= settling True roll perDie thrownFaces landed
@@ -2148,7 +2149,7 @@ performTriggeredManaAbility runSubgame pending = case PendingTrigger.source pend
         runClause acc (mi, cIdx, clause) = do
           now <- State.get
           let env = Map.union acc bound
-              holds = all (Condition.holds (Projection.viewWithLastKnownAnywhere now) (Slots.effectContext now source controller source env (PendingTrigger.bindings pending)) now source) (Clause.condition clause)
+              holds = Foldable.all (Condition.holds (Projection.viewWithLastKnownAnywhere now) (Slots.effectContext now source controller source env (PendingTrigger.bindings pending)) now source) (Clause.condition clause)
           accepted <-
             if not holds
               then pure Nothing
@@ -2156,7 +2157,7 @@ performTriggeredManaAbility runSubgame pending = case PendingTrigger.source pend
                 Optionality.Mandatory -> pure (Just Set.empty)
                 Optionality.Optional asker _ -> do
                   answers <-
-                    Monad.foldM
+                    Foldable.foldlM
                       ( \made pid -> do
                           asked <- State.get
                           decision <- Game.choose (Prompt.ChooseOptional (Decide.deciderFor pid asked) pid source (ModeInstance.index mi) cIdx made)
@@ -2173,7 +2174,7 @@ performTriggeredManaAbility runSubgame pending = case PendingTrigger.source pend
                in runCarrying runSubgame source controller fixed acc (fmap carrying (Clause.effects clause))
     case Modal.forcedSelection every (Modal.Type.selection modal) of
       Nothing -> pure ()
-      Just selection -> Monad.foldM_ runClause Map.empty (Modal.modesClauses selection modal)
+      Just selection -> Monad.void (Foldable.foldlM runClause Map.empty (Modal.modesClauses selection modal))
 
 -- CR 405.6c: run some non-mana effects of a mana ability, as
 -- Parun.Engine.Cost.tapForManaWith reaches them in printed order.
@@ -2252,7 +2253,7 @@ runCarrying runSubgame holder controller fixed =
         after <- State.get
         let carried = Binding.recipientsBySlot (Binding.targetsOf (holderBindings after)) (holderBindings after)
         pure (Map.union (Map.filter (not . Set.null) (Map.restrictKeys carried defined)) bound)
-   in Monad.foldM run
+   in Foldable.foldlM run
 
 -- "Activate only any time it makes sense" reaches a die being rolled: Pippa,
 -- Duchess of Dice's rulings of 2020-02-29, on the same words ("any die roll,
@@ -2273,7 +2274,7 @@ windowAbilities opened =
     pid <- Game.apnapOrder opened
     oid <- Activatable.activationSources pid opened
     ability <- Activatable.abilitiesFor oid opened
-    Monad.guard (elem ActivationRestriction.Type.DuringThrow (ActivatedAbility.restrictions ability))
+    Monad.guard (Foldable.elem ActivationRestriction.Type.DuringThrow (ActivatedAbility.restrictions ability))
     pure (pid, oid, ability)
 
 -- | CR 705.1's coins, every one flipped and none yet read: the window Goblin
@@ -2322,7 +2323,7 @@ reflipWindow runSubgame flipper faces places = do
 rerollShownDieWith :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
 rerollShownDieWith runSubgame payer stated die = do
   gs <- State.get
-  Foldable.for_ (List.find (\(s, _, d, _) -> s == stated && d == die) (Dice.shownDieRerolls gs)) $ \(_, offer, _, roller) -> do
+  Foldable.for_ (Foldable.find (\(s, _, d, _) -> s == stated && d == die) (Dice.shownDieRerolls gs)) $ \(_, offer, _, roller) -> do
     paid <- case ModifiedRoll.cost offer of
       Nothing -> pure True
       Just cost -> do
@@ -2387,7 +2388,7 @@ activateWhileRolling runSubgame pid oid ability = Common.withEnteringHeldOff . E
                 (Binding.you, Set.singleton (Recipient.ToPlayer pid))
               ]
       Foldable.for_ (Modal.forcedSelection every (Modal.Type.selection modal)) $ \selection ->
-        Monad.mapM_ (applyEffectWith runSubgame oid oid pid bound bound) (Modal.modesEffects selection modal)
+        Foldable.traverse_ (applyEffectWith runSubgame oid oid pid bound bound) (Modal.modesEffects selection modal)
       pure True
 
 -- CR 608.2c: a loop body's instructions in written order, each read against what
@@ -2464,10 +2465,10 @@ payGatePaid runSubgame resolving source controller offer legal announced committ
           PayerGrouping.Severally ->
             payOffers runSubgame resolving source controller offer legal gate (fmap (\payer -> (payer, if Set.member payer committed then mandatory gate else gate)) named)
           PayerGrouping.Jointly -> do
-            let team = filter (\x -> elem x (Game.stillPlaying gs)) named
+            let team = filter (\x -> Foldable.elem x (Game.stillPlaying gs)) named
             shares <- jointOffer resolving source controller offer legal committed gate team
             paid <- maybe (pure Map.empty) (payOffers runSubgame resolving source controller offer legal gate) shares
-            let together = Maybe.isJust shares && all Maybe.isJust paid
+            let together = Maybe.isJust shares && Foldable.all Maybe.isJust paid
             pure (Map.fromList (fmap (\payer -> (payer, Nothing)) named <> fmap (\payer -> (payer, if together then Just (Maybe.fromMaybe 0 (Monad.join (Map.lookup payer paid))) else Nothing)) team))
 
 -- payGatePaid's offers made, each payer with the gate offered to them, in the
@@ -2479,7 +2480,7 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
   let offerTo payer = Maybe.fromMaybe gate (List.lookup payer offers)
       rehearse earlier payer = payGatePaidBy runSubgame resolving source controller offer (fmap (fmap (Common.payerAnswerOf gs)) earlier) legal payer (offerTo payer)
   rehearsed <-
-    Monad.foldM
+    Foldable.foldlM
       ( \earlier payer -> do
           plan <- rehearse earlier payer
           State.put gs
@@ -2491,14 +2492,14 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
   -- last attempt is replayed up to its mana window's close, and its earlier,
   -- failed ones whole, in APNAP order, before any payment is made.
   settles <-
-    Monad.forM rehearsed $ \(payer, (attempts, paid)) -> case Seq.viewr attempts of
+    Traversable.for rehearsed $ \(payer, (attempts, paid)) -> case Seq.viewr attempts of
       Seq.EmptyR -> pure (payer, paid, pure Nothing)
       failed :> (slots, cost, answers) -> do
         let taken = Common.takenBy (fmap (fmap (Common.payerAnswerOf gs)) (Seq.takeWhileL ((/= payer) . fst) rehearsed))
         Foldable.for_ failed (\(slots', cost', answers') -> Replay.replaying answers' (payGateCost runSubgame taken slots' (Common.gateSubject resolving (offerTo payer) gs) payer source cost'))
         (settle, unused) <- Replay.replayingRest answers (payGateCostThen runSubgame taken slots (Common.gateSubject resolving (offerTo payer) gs) payer source cost)
         pure (payer, paid, Replay.replaying unused settle)
-  let together = if length (Seq.filter (Maybe.isJust . snd . snd) rehearsed) > 1 then Event.simultaneously else id
+  let together = if Foldable.length (Seq.filter (Maybe.isJust . snd . snd) rehearsed) > 1 then Event.simultaneously else id
   -- Each payer's answer carries the option the payment was made with
   -- (Common.payGateOption), against the options the rehearsal offered.
   --
@@ -2509,14 +2510,14 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
         _ :> (_, cost, _) -> Common.payGateOption (snd (Common.gateCostOf resolving source controller legal (offerTo payer) gs)) cost
         Seq.EmptyR -> 0
   answered <-
-    together . Monad.forM settles $ \(payer, paid, settle) -> do
+    together . Traversable.for settles $ \(payer, paid, settle) -> do
       replayed <- settle
       let lastTried = maybe Seq.empty fst (List.lookup payer (Foldable.toList rehearsed))
       (asked, option) <- case (paid, replayed) of
         (Just _, Nothing) -> fmap (\(attempts, again) -> (again, optionOf payer attempts)) (rehearse (Seq.takeWhileL ((/= payer) . fst) rehearsed) payer)
         _ -> pure (replayed, optionOf payer lastTried)
       pure (payer, asked, option)
-  let paid = foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (\(_, bound, _) -> bound) (Foldable.toList answered))
+  let paid = Foldable.foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (\(_, bound, _) -> bound) (Foldable.toList answered))
   State.modify' (Common.foldPaid resolving paid)
   -- PayGate.marks: the source performs each outcome's act. IfPaid once anybody
   -- has paid (CR 702.30a's echo cost, Shah of Naar Isle), carrying the mana
@@ -2536,7 +2537,7 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
         PayBranch.IfPaid _ -> Binding.Type.mana =<< Map.lookup Binding.paidMana paid
         _ -> Nothing
   Foldable.for_ (Map.toAscList (PayGate.marks gate)) $ \(branch, action) ->
-    Monad.unless (null (selected branch)) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (spentOn branch) (selected branch)))))
+    Monad.unless (Foldable.null (selected branch)) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (spentOn branch) (selected branch)))))
   pure outcomes
 
 -- CR 805.2 / 118.12: a Jointly gate's one offer to `team`, the players it
@@ -2572,9 +2573,9 @@ jointOffer resolving source controller offer legal committed gate team = do
   case (team, options) of
     (first : _, option :| [])
       | Just component <- Common.jointComponent option -> do
-          let asker = Maybe.fromMaybe first (List.find (== Game.primaryOf gs first) team)
+          let asker = Maybe.fromMaybe first (Foldable.find (== Game.primaryOf gs first) team)
               decider = Decide.deciderFor asker gs
-              forced = PayGate.obligation gate == PayObligation.Mandatory || all (\x -> Set.member x committed) team
+              forced = PayGate.obligation gate == PayObligation.Mandatory || Foldable.all (\x -> Set.member x committed) team
               among picked = Filter.Type.Or (fmap Filter.Type.IsObject (Set.toAscList picked))
               shareOf part = gate {PayGate.grouping = PayerGrouping.Severally, PayGate.cost = CostChoice.MkCostChoice (NonEmpty.singleton option {Cost.Type.components = [part]}), PayGate.obligation = PayObligation.Mandatory}
               split pools part chosen = do
@@ -2598,7 +2599,7 @@ jointOffer resolving source controller offer legal committed gate team = do
               -- None from a member this resolution can't cause to sacrifice
               -- (Tamiyo, Collector of Tales).
               let pools = fmap (\payer -> (payer, if PlayerEffect.prohibitsBeingCausedTo CausedAct.Sacrifice payer controller gs then [] else Replacement.sacrificeCandidates (Just payer) slots payer (Just source) criterion gs)) team
-                  pool = concatMap snd pools
+                  pool = Foldable.concatMap snd pools
                   part picked = CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed (Natural.length picked))) (Filter.Type.And [criterion, among picked]) Set.empty)
               offered (Natural.length pool >= n) $ do
                 chosen <-
@@ -2618,10 +2619,10 @@ jointOffer resolving source controller offer legal committed gate team = do
                     c <- mine
                     pure (c, Cost.tapPower keyword payer source c gs)
                   total picked =
-                    sum
+                    Foldable.sum
                       (fmap snd (filter (\(c, _) -> Set.member c picked) powers))
                   part picked = CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed (Natural.length picked)) (Filter.Type.And [criterion, among picked]) Nothing TapState.Tapped)
-              offered (sum (fmap (max 0 . snd) powers) >= toInteger n) $ do
+              offered (Foldable.sum (fmap (max 0 . snd) powers) >= toInteger n) $ do
                 chosen <- Game.choose (Prompt.ChooseForTotalPower decider asker source TotalPowerAct.Tap powers n)
                 pure
                   ( chosen,
@@ -2683,7 +2684,7 @@ loopOffers runSubgame resolving source controller offerOf legalFor members gate 
       offers = do
         payer <- order
         member <- members
-        Monad.guard (elem payer (payersOf member))
+        Monad.guard (Foldable.elem payer (payersOf member))
         pure (payer, member)
       agreedBy payer answers = do
         (p, _, Just taken) <- Foldable.toList answers
@@ -2697,7 +2698,7 @@ loopOffers runSubgame resolving source controller offerOf legalFor members gate 
             teammates = do
               (p, _, Just (_, cost)) <- Foldable.toList acc
               Monad.guard (p /= payer)
-              Monad.guard (elem p (Game.lifeSharers payer gs))
+              Monad.guard (Foldable.elem p (Game.lifeSharers payer gs))
               pure (Cost.lifePart cost)
             owed = fmap Cost.together (NonEmpty.nonEmpty (fmap snd (agreedBy payer acc) <> teammates))
         agreed <- Common.payGateAgreed resolving source controller (offerOf member) earlier payer gate slots owed options
@@ -2706,7 +2707,7 @@ loopOffers runSubgame resolving source controller offerOf legalFor members gate 
       -- answered before it; later payers' answers stand, CR 734.1 reversing
       -- this payer's action alone.
       reagree payer answers =
-        Monad.foldM
+        Foldable.foldlM
           ( \sofar i -> case Seq.lookup i sofar of
               Just (p, member, _) | p == payer -> fmap (\entry -> Seq.update i entry sofar) (agreeOne (Seq.take i sofar) p member)
               _ -> pure sofar
@@ -2730,9 +2731,9 @@ loopOffers runSubgame resolving source controller offerOf legalFor members gate 
                 (bound, answered) <- payGateCost runSubgame earlier (fst (NonEmpty.head taken)) (Common.gateSubject resolving gate gs) payer source (Cost.together (fmap snd taken))
                 Common.payAgain failed (fst (NonEmpty.head taken), NonEmpty.toList (fmap snd taken), answered) (fmap (\b -> (Map.insert payer b done, current)) bound) id (\failed' -> reagree payer current >>= attempt failed')
          in fmap (Maybe.fromMaybe (done, answers)) (attempt Set.empty answers)
-  asked <- Monad.foldM (\acc (payer, member) -> fmap (acc |>) (agreeOne acc payer member)) Seq.empty offers
-  (paid, answered) <- Monad.foldM payFor (Map.empty, asked) order
-  State.modify' (Common.foldPaid resolving (foldr Binding.mergePaid Map.empty paid))
+  asked <- Foldable.foldlM (\acc (payer, member) -> fmap (acc |>) (agreeOne acc payer member)) Seq.empty offers
+  (paid, answered) <- Foldable.foldlM payFor (Map.empty, asked) order
+  State.modify' (Common.foldPaid resolving (Foldable.foldr Binding.mergePaid Map.empty paid))
   let optionsFor member = snd (Common.gateCostOf resolving source controller (legalFor member) gate gs)
       askedAbout member =
         Map.fromList

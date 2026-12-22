@@ -4,6 +4,7 @@
 -- quality by its Parun.Types.ChoiceOrdinal.
 module Parun.Engine.ChoiceOrdinal where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -15,7 +16,7 @@ earlier ordinal choices = case ordinal of
   ChoiceOrdinal.First -> 0
   ChoiceOrdinal.Second -> 1
   ChoiceOrdinal.Third -> 2
-  ChoiceOrdinal.Latest -> length choices
+  ChoiceOrdinal.Latest -> Foldable.length choices
 
 -- | The choice the ordinal names, Nothing where fewer were made; Latest names
 -- the newest.

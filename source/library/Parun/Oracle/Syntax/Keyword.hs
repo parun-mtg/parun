@@ -6,6 +6,7 @@
 module Parun.Oracle.Syntax.Keyword where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Integer as Integer
@@ -42,7 +43,7 @@ bare =
       fromColor c = [Keyword.Type.Protection (Protection.MkProtection (Filter.HasColor c) Nothing), Keyword.Type.Hexproof (Just (Filter.HasColor c))]
    in Grammar.spelled
         ( do
-            k <- Keyword.standalone <> Keyword.landwalks <> concatMap fromColor colors
+            k <- Keyword.standalone <> Keyword.landwalks <> Foldable.concatMap fromColor colors
             t <- Keyword.printed Text.empty k
             pure (t, k)
         )
@@ -63,10 +64,10 @@ numbered make =
 costed :: (Cost.Type.Cost Keyword.Type.Keyword -> Keyword.Type.Keyword) -> Grammar Keyword.Type.Keyword
 costed make =
   let sample = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Variable]), Cost.Type.components = []}
-      simple c = null (Cost.Type.components c)
+      simple c = Foldable.null (Cost.Type.components c)
       paid wanted = Grammar.partial (\c -> Monad.guard (simple c == wanted) *> Just (make c)) (const Nothing)
       after literal =
         [ paid True (Grammar.before (literal <> " ") Cost.cost),
           paid False (Grammar.before (literal <> "\8212") (Grammar.after Cost.cost "."))
         ]
-   in Grammar.choice (concatMap after (name " {X}" (make sample)))
+   in Grammar.choice (Foldable.concatMap after (name " {X}" (make sample)))

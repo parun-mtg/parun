@@ -10,6 +10,7 @@
 -- module's whole-string match agree.
 module Parun.JsonSchema.Pattern where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Text as Text
 
@@ -31,20 +32,20 @@ data Node
 
 -- | Whether the whole string matches the pattern.
 matches :: Pattern -> Text.Text -> Bool
-matches pat = List.any null . matchNodes (unwrap pat) . Text.unpack
+matches pat = Foldable.any Foldable.null . matchNodes (unwrap pat) . Text.unpack
 
 -- Rendering ------------------------------------------------------------------
 
 -- | The pattern in ECMA-262 syntax, as a schema publishes it. Every group is
 -- parenthesized, so a top-level alternation cannot bind to an anchor.
 render :: Pattern -> Text.Text
-render pat = Text.pack $ "^" <> concatMap renderNode (unwrap pat) <> "$"
+render pat = Text.pack $ "^" <> Foldable.concatMap renderNode (unwrap pat) <> "$"
 
 renderNode :: Node -> String
 renderNode node = case node of
   Literal c -> escape metacharacters c
-  Class ranges -> "[" <> concatMap renderRange ranges <> "]"
-  Alternation branches -> "(" <> List.intercalate "|" (fmap (concatMap renderNode) branches) <> ")"
+  Class ranges -> "[" <> Foldable.concatMap renderRange ranges <> "]"
+  Alternation branches -> "(" <> List.intercalate "|" (fmap (Foldable.concatMap renderNode) branches) <> ")"
   Star inner -> case inner of
     Star {} -> "(" <> renderNode inner <> ")*"
     _ -> renderNode inner <> "*"
@@ -56,7 +57,7 @@ renderRange (a, b) =
     else escape classMetacharacters a <> "-" <> escape classMetacharacters b
 
 escape :: String -> Char -> String
-escape special c = if List.elem c special then ['\\', c] else [c]
+escape special c = if Foldable.elem c special then ['\\', c] else [c]
 
 metacharacters :: String
 metacharacters = "\\^$.|?*+()[]{}"
@@ -72,7 +73,7 @@ classMetacharacters = "[]-\\^"
 matchNodes :: [Node] -> String -> [String]
 matchNodes nodes input = case nodes of
   [] -> [input]
-  node : rest -> concatMap (matchNodes rest) $ matchNode node input
+  node : rest -> Foldable.concatMap (matchNodes rest) $ matchNode node input
 
 matchNode :: Node -> String -> [String]
 matchNode node input = case node of
@@ -80,14 +81,14 @@ matchNode node input = case node of
     x : xs | x == c -> [xs]
     _ -> []
   Class ranges -> case input of
-    x : xs | List.any (\(a, b) -> a <= x && x <= b) ranges -> [xs]
+    x : xs | Foldable.any (\(a, b) -> a <= x && x <= b) ranges -> [xs]
     _ -> []
-  Alternation branches -> concatMap (\y -> matchNodes y input) branches
+  Alternation branches -> Foldable.concatMap (\y -> matchNodes y input) branches
   Star inner -> star inner input
 
 -- | Only a repetition that CONSUMED input is repeated, so a group that matches
 -- the empty string cannot loop forever.
 star :: Node -> String -> [String]
 star node input =
-  let n = length input
-   in input : concatMap (star node) (filter ((< n) . length) $ matchNode node input)
+  let n = Foldable.length input
+   in input : Foldable.concatMap (star node) (filter ((< n) . Foldable.length) $ matchNode node input)

@@ -2,6 +2,7 @@
 
 module Parun.Codec.ExilePermanents where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.Filter as Filter
@@ -28,5 +29,5 @@ codec keywordCodec =
 
 zoneIsPrinted :: ExilePermanents.ExilePermanents keyword -> Either Text.Text (ExilePermanents.ExilePermanents keyword)
 zoneIsPrinted exile
-  | elem (ExilePermanents.zone exile) [Zone.Type.Battlefield, Zone.Type.Stack] = Right exile
+  | Foldable.elem (ExilePermanents.zone exile) [Zone.Type.Battlefield, Zone.Type.Stack] = Right exile
   | otherwise = Left (Text.pack "ExilePermanents: a zone other than Battlefield or Stack is unprinted and not supported")

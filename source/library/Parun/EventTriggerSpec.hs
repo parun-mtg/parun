@@ -10,7 +10,6 @@ module Parun.EventTriggerSpec where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -73,7 +72,7 @@ selfDiscardTriggerSpec s registry =
           cow <- S.printingOf s registry "Bartered Cow"
           let (gs, cowId) = S.handOne cow (Setup.emptyGame S.bothPlayers)
               run cause = S.runPure S.identityAnswer gs (Event.discard Settle.none cause S.alice cowId)
-              stackAfter g = length (TurnRegisters.stack (GameState.turn (S.runPure S.identityAnswer g Engine.settleForPriority)))
+              stackAfter g = Foldable.length (TurnRegisters.stack (GameState.turn (S.runPure S.identityAnswer g Engine.settleForPriority)))
           Spec.assertEqWith s "an ordinary discard makes one Food" (S.countOnBattlefieldByName foodTokenName S.alice (settle (run DiscardCause.Ordinary))) 1
           Spec.assertEqWith s "a cycling discard makes one too" (S.countOnBattlefieldByName foodTokenName S.alice (settle (run DiscardCause.ToPayCyclingCost))) 1
           Spec.assertEqWith s "and the cycle placed ONE trigger, not two" (stackAfter (run DiscardCause.ToPayCyclingCost)) 1
@@ -109,7 +108,7 @@ whisperingWizardSpec s registry =
       -- The Spirit count says what RESOLVED; this says what TRIGGERED, which is
       -- what the rider limits.
       firedBy oid gs =
-        length
+        Foldable.length
           ( do
               GameEvent.AbilityTriggered record <- S.eventsOf gs
               Monad.guard (AbilityTriggered.source record == TriggerSource.OfObject oid)
@@ -118,9 +117,9 @@ whisperingWizardSpec s registry =
       board island bearer n =
         let withLands = S.landsFor island S.alice 10 S.threePlayerGame
             addBearer (ids, g) _ = let (oid, g2) = S.addPermanent bearer S.alice g in (ids <> [oid], g2)
-            (bearers, withBearers) = List.foldl' addBearer ([], withLands) [1 .. (n :: Int)]
-            stock g pid = List.foldl' (\g2 _ -> snd (S.addLibraryCard island pid g2)) g [1 .. (12 :: Int)]
-            stocked = List.foldl' stock withBearers [S.alice, S.bob, S.carol]
+            (bearers, withBearers) = Foldable.foldl' addBearer ([], withLands) [1 .. (n :: Int)]
+            stock g pid = Foldable.foldl' (\g2 _ -> snd (S.addLibraryCard island pid g2)) g [1 .. (12 :: Int)]
+            stocked = Foldable.foldl' stock withBearers [S.alice, S.bob, S.carol]
          in ( bearers,
               stocked
                 { GameState.turn =
@@ -190,7 +189,7 @@ clarionSpiritSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.
 clarionSpiritSpec s registry =
   let -- Four Mountains per Boil.
       board mountain clarion =
-        let addLands pid n g = List.foldl' (\g2 _ -> snd (S.addPermanent mountain pid g2)) g [1 .. (n :: Int)]
+        let addLands pid n g = Foldable.foldl' (\g2 _ -> snd (S.addPermanent mountain pid g2)) g [1 .. (n :: Int)]
             withLands = addLands S.bob 4 (addLands S.alice 16 S.threePlayerGame)
             (_, withClarion) = S.addPermanent clarion S.alice withLands
          in withClarion
@@ -204,7 +203,7 @@ clarionSpiritSpec s registry =
       castAndResolve caster oid gs = S.runPure S.identityAnswer (S.runPure S.identityAnswer gs (S.cast caster oid)) Engine.priorityLoop
       -- n copies of Boil in a hand, returned in the order they were added.
       handOf boil pid n gs =
-        List.foldl'
+        Foldable.foldl'
           (\(oids, g) _ -> let (oid, g2) = S.addHandCard boil pid g in (oids <> [oid], g2))
           ([], gs)
           [1 .. (n :: Int)]
@@ -226,9 +225,9 @@ clarionSpiritSpec s registry =
               case logged of
                 [cast] -> do
                   Spec.assertEqWith s "the uncast Boil has no ordinal" (ordinal uncast) Nothing
-                  Spec.assertEqWith s "and no casts before it" (fmap length (Game.castsBefore uncast afterFirst)) Nothing
+                  Spec.assertEqWith s "and no casts before it" (fmap Foldable.length (Game.castsBefore uncast afterFirst)) Nothing
                   Spec.assertEqWith s "while the cast one is the first" (ordinal (SpellWasCast.spell cast)) (Just 1)
-                other -> Spec.assertFailure s ("expected one logged cast, got " <> show (length other))
+                other -> Spec.assertFailure s ("expected one logged cast, got " <> show (Foldable.length other))
             _ -> Spec.assertFailure s "fixture should put two Boil in alice's hand"
 
 -- CR 113.2c: two instances of one ability function independently, so each
@@ -281,8 +280,8 @@ wellRestedSpec s registry =
               record = AbilityTriggered.MkAbilityTriggered (TriggerSource.OfObject oid) S.alice ability Nothing Map.empty
               spent = Event.recordEvent (GameEvent.AbilityTriggered record) g0 {GameState.history = (GameState.history g0) {History.triggeredThisGame = Seq.singleton record}}
               pending n = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) S.alice ability Map.empty Nothing Nothing EventGroup.first n Map.empty Nothing
-          Spec.assertEqWith s "the second of two instances still triggers" (length (Event.withinTriggerLimit spent [pending 2])) 1
-          Spec.assertEqWith s "while a lone instance is spent" (length (Event.withinTriggerLimit spent [pending 1])) 0
+          Spec.assertEqWith s "the second of two instances still triggers" (Foldable.length (Event.withinTriggerLimit spent [pending 2])) 1
+          Spec.assertEqWith s "while a lone instance is spent" (Foldable.length (Event.withinTriggerLimit spent [pending 1])) 0
 
 -- CR 701.68d's blight as a TRIGGER EVENT, which nothing could watch: the whole
 -- printed pool blights, and not one card triggers on a player doing it
@@ -320,7 +319,7 @@ blightChroniclerSpec s registry =
           Spec.assertEqWith s "bob loses 1 to his Chronicler" (S.lifeOf S.bob after) (Just 19)
           Spec.assertEqWith s "and draws the card beside it" (S.handSize S.bob after) 1
           Spec.assertEqWith s "the Gnarlbark took rule 701.68a's counter" (minusCountersOn gnarlbarkId blighted) (Just 1)
-          Spec.assertEqWith s "one trigger reached the stack, and only one" (length (TurnRegisters.stack (GameState.turn placed))) 1
+          Spec.assertEqWith s "one trigger reached the stack, and only one" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
         -- Rule 701.68d's "regardless of what events actually occurred", one
         -- permanent apart from the case above: Solemnity, {2}{W} Enchantment
         -- (data/cards/solemnity.json), "If a counter would be put on an
@@ -351,7 +350,7 @@ blightChroniclerSpec s registry =
           Spec.assertEqWith s "and he drew nothing" (S.handSize S.bob after) 0
           Spec.assertBool s (not (S.onBattlefield gnarlbarkId blighted)) "the Gnarlbark left before its trigger resolved"
           Spec.assertEqWith s "alice drew all the same" (S.handSize S.alice blighted) 1
-          Spec.assertEqWith s "and nothing reached the stack" (length (TurnRegisters.stack (GameState.turn placed))) 0
+          Spec.assertEqWith s "and nothing reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 0
         -- CR 102.1's bare "a player", which PlayerRelation.AnyPlayer is and
         -- neither You nor Opponent is: a second Chronicler under ALICE, the
         -- blighting seat, fires beside bob's. An Opponent reading would leave
@@ -364,7 +363,7 @@ blightChroniclerSpec s registry =
               after = resolveOne (resolveOne placed)
           Spec.assertEqWith s "alice loses 1 to her own Chronicler" (S.lifeOf S.alice after) (Just 19)
           Spec.assertEqWith s "and bob loses 1 to his" (S.lifeOf S.bob after) (Just 19)
-          Spec.assertEqWith s "both triggers reached the stack" (length (TurnRegisters.stack (GameState.turn placed))) 2
+          Spec.assertEqWith s "both triggers reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 2
 
 -- Sinister Gnarlbark on alice's battlefield and a Synthetic Blight Chronicler
 -- on bob's, with the libraries stocked past every draw these cases take (CR
@@ -391,8 +390,8 @@ blightChroniclerBoard s registry withSolemnity withOwnWatcher = do
       (_, g2) = S.addPermanent chronicler S.bob g1
       g3 = if withSolemnity then snd (S.addPermanent solemnity S.bob g2) else g2
       g4 = if withOwnWatcher then snd (S.addPermanent chronicler S.alice g3) else g3
-      g5 = List.foldl' (\g _ -> snd (S.addLibraryCard swamp S.alice g)) g4 [1 :: Int .. 3]
-      g6 = List.foldl' (\g _ -> snd (S.addLibraryCard swamp S.bob g)) g5 [1 :: Int .. 3]
+      g5 = Foldable.foldl' (\g _ -> snd (S.addLibraryCard swamp S.alice g)) g4 [1 :: Int .. 3]
+      g6 = Foldable.foldl' (\g _ -> snd (S.addLibraryCard swamp S.bob g)) g5 [1 :: Int .. 3]
       endStep = Phase.Ending EndingStep.EndStep
       begun =
         Event.recordEvent

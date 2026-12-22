@@ -11,6 +11,7 @@
 -- both and the atom is the only difference.
 module Parun.Engine.Requirement where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map as Map
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
@@ -87,7 +88,7 @@ gather atoms sets exactSets conditionals =
 -- its pairs, which a search ignoring costs can obey past a 'settled' credit.
 boosted :: (Ord key) => [key] -> Instances key -> (Natural.Natural, Instances key)
 boosted atoms required =
-  let heavier = 1 + sum (pairs required) + sum (groups required) + sum (exactly required) + sum (fmap (\(count, these) -> max count (sum these)) (conditional required))
+  let heavier = 1 + Foldable.sum (pairs required) + Foldable.sum (groups required) + Foldable.sum (exactly required) + Foldable.sum (fmap (\(count, these) -> max count (Foldable.sum these)) (conditional required))
    in (heavier, required {pairs = Map.unionWith (+) (Map.fromList (fmap (\atom -> (atom, heavier)) atoms)) (pairs required)})
 
 -- Is nothing in force at all? The board almost every game is played on, and what
@@ -100,7 +101,7 @@ vacuous instances = Map.null (pairs instances) && Map.null (groups instances) &&
 -- REQUIREMENTS: two naming one atom are both obeyed by declaring it.
 met :: (Ord key) => Instances key -> Set.Set key -> Natural.Natural
 met instances declaration =
-  sum (Map.filterWithKey (\atom _ -> Set.member atom declaration) (pairs instances))
+  Foldable.sum (Map.filterWithKey (\atom _ -> Set.member atom declaration) (pairs instances))
     + groupsMet instances declaration
     + exactlyMet instances declaration
     + conditionalMet instances declaration
@@ -109,12 +110,12 @@ met instances declaration =
 -- declared counts whole, any other only the pairs it names that are declared.
 conditionalMet :: (Ord key) => Instances key -> Set.Set key -> Natural.Natural
 conditionalMet instances declaration =
-  sum
+  Foldable.sum
     ( fmap
         ( \(triggers, (count, these)) ->
             if Set.disjoint triggers declaration
               then count
-              else sum (Map.filterWithKey (\atom _ -> Set.member atom declaration) these)
+              else Foldable.sum (Map.filterWithKey (\atom _ -> Set.member atom declaration) these)
         )
         (Map.toList (conditional instances))
     )
@@ -139,26 +140,26 @@ settled achievable instances =
 -- halves separately adds as it pins a witness.
 groupsMet :: (Ord key) => Instances key -> Set.Set key -> Natural.Natural
 groupsMet instances declaration =
-  sum (Map.filterWithKey (\set _ -> not (Set.disjoint set declaration)) (groups instances))
+  Foldable.sum (Map.filterWithKey (\set _ -> not (Set.disjoint set declaration)) (groups instances))
 
 -- The `exactly` half of 'met': the groups holding exactly one declared atom.
 exactlyMet :: (Ord key) => Instances key -> Set.Set key -> Natural.Natural
 exactlyMet instances declaration =
-  sum (Map.filterWithKey (\set _ -> Set.size (Set.intersection set declaration) == 1) (exactly instances))
+  Foldable.sum (Map.filterWithKey (\set _ -> Set.size (Set.intersection set declaration) == 1) (exactly instances))
 
 -- The most the `exactly` groups could still add once atoms are only ever added
 -- to this declaration: those holding at most one of its atoms. A group holding
 -- two is lost for good, so this bound is admissible.
 exactlyLive :: (Ord key) => Instances key -> Set.Set key -> Natural.Natural
 exactlyLive instances declaration =
-  sum (Map.filterWithKey (\set _ -> Set.size (Set.intersection set declaration) <= 1) (exactly instances))
+  Foldable.sum (Map.filterWithKey (\set _ -> Set.size (Set.intersection set declaration) <= 1) (exactly instances))
 
 -- The most the groups NOT yet obeyed could still add. An admissible bound for a
 -- search that prunes on one, since obeying a group is worth its weight once
 -- however many of its atoms the declaration ends up containing.
 unobeyed :: (Ord key) => Instances key -> Set.Set (Set.Set key) -> Natural.Natural
 unobeyed instances obeyed =
-  sum (Map.filterWithKey (\set _ -> not (Set.member set obeyed)) (groups instances))
+  Foldable.sum (Map.filterWithKey (\set _ -> not (Set.member set obeyed)) (groups instances))
 
 -- The groups any of these atoms would newly obey, as the sets themselves so a
 -- caller can accumulate the obeyed ones without an index.
@@ -166,6 +167,6 @@ covering :: (Ord key) => Instances key -> Set.Set (Set.Set key) -> [key] -> [(Se
 covering instances obeyed atoms =
   Map.toList
     ( Map.filterWithKey
-        (\set _ -> not (Set.member set obeyed) && any (\atom -> Set.member atom set) atoms)
+        (\set _ -> not (Set.member set obeyed) && Foldable.any (\atom -> Set.member atom set) atoms)
         (groups instances)
     )

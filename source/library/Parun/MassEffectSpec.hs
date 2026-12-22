@@ -8,14 +8,15 @@
 -- The machinery is Parun.ResolveSpec.
 module Parun.MassEffectSpec where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
@@ -100,7 +101,7 @@ fallOfTheThranSpec s registry =
       -- precombat main phase is alice's, so CR 715.3c's action is hers to take.
       board thran buried =
         let (oid, base) = S.addPermanent thran S.alice S.threePlayerGame
-            withGraves = List.foldl' (\g (printing, pid) -> snd (S.addGraveyardCard printing pid g)) base buried
+            withGraves = Foldable.foldl' (\g (printing, pid) -> snd (S.addGraveyardCard printing pid g)) base buried
          in ( oid,
               Game.overTurn
                 ( \registers ->
@@ -121,7 +122,7 @@ fallOfTheThranSpec s registry =
       taking p = case p of
         Prompt.ChooseCardInGraveyard _ _ _ offered _ -> do
           (indices, sizes) <- State.get
-          State.put (drop 1 indices, sizes <> [length (NonEmpty.toList offered)])
+          State.put (drop 1 indices, sizes <> [Foldable.length (NonEmpty.toList offered)])
           pure (nth (Maybe.fromMaybe 0 (Maybe.listToMaybe indices)) offered)
         _ -> pure (S.identityAnswer p)
       -- CR 715.3c's counter, then the priority round that resolves the chapter
@@ -249,7 +250,7 @@ carthTheLionSpec s registry =
       -- top -- so the top seven, top first, are Island, Jace Beleren, Murder,
       -- Goblin Piker, Chandra, Forest, Bird Maiden, and the Swamp beneath them is
       -- never looked at.
-      stock printings gs = List.mapAccumL (\g p -> let (oid, g2) = S.addLibraryCard p S.alice g in (g2, oid)) gs printings
+      stock printings gs = Traversable.mapAccumL (\g p -> let (oid, g2) = S.addLibraryCard p S.alice g in (g2, oid)) gs printings
       nth n offered = Maybe.fromMaybe (NonEmpty.head offered) (Maybe.listToMaybe (drop n (NonEmpty.toList offered)))
       -- Takes the printed "may" -- clause 1, the reveal and the move to hand;
       -- clause 0 is the look and clause 2 the rest -- answers the group choice
@@ -280,7 +281,7 @@ carthTheLionSpec s registry =
         -- the reveal's fate and the "may" is still not put.
         Spec.it s "CR 608.2d a GainControl to you of a slot the reveal defines is dependent on it" $ do
           carth <- S.cardOf s registry "Carth the Lion"
-          printings <- Monad.mapM (S.printingOf s registry) ["Swamp", "Bird Maiden", "Forest", "Murder", "Goblin Piker", "Murder", "Island", "Island"]
+          printings <- traverse (S.printingOf s registry) ["Swamp", "Bird Maiden", "Forest", "Murder", "Goblin Piker", "Murder", "Island", "Island"]
           let control effect = case effect of
                 Effect.MoveToZone move
                   | MoveToZone.zone move == Zone.Hand ->
@@ -325,13 +326,13 @@ uncoveredCluesSpec s registry =
       run wanted = do
         clues <- S.printingOf s registry "Uncovered Clues"
         island <- S.printingOf s registry "Island"
-        printings <- Monad.mapM (S.printingOf s registry) stockNames
-        let stocked = List.foldl' (\g p -> snd (S.addLibraryCard p S.alice g)) (S.landsFor island S.alice 3 (Setup.emptyGame S.bothPlayers)) printings
+        printings <- traverse (S.printingOf s registry) stockNames
+        let stocked = Foldable.foldl' (\g p -> snd (S.addLibraryCard p S.alice g)) (S.landsFor island S.alice 3 (Setup.emptyGame S.bothPlayers)) printings
             (withSpell, spell) = S.handOne clues stocked
             nameOfId gs oid = fmap S.nameOf (Game.cardOf oid gs)
             answer :: Prompt.Prompt r -> r
             answer p = case p of
-              Prompt.ChooseAnyNumber _ _ _ AnyNumberOf.CardsFromAmong offered _ _ -> Set.fromList (filter (\oid -> List.elem (nameOfId withSpell oid) (fmap named wanted)) offered)
+              Prompt.ChooseAnyNumber _ _ _ AnyNumberOf.CardsFromAmong offered _ _ -> Set.fromList (filter (\oid -> Foldable.elem (nameOfId withSpell oid) (fmap named wanted)) offered)
               _ -> S.identityAnswer p
             after = S.runPure answer withSpell (S.cast S.alice spell >> Stack.resolveTop)
             revealed =

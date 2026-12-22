@@ -9,7 +9,7 @@ module Parun.Web.Replay where
 
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -117,7 +117,7 @@ stepTo starts count at way = case way of
   MkTurnBack -> Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter (< at) starts)))
   MkStepBack -> Natural.minusSaturating at 1
   MkStepOn -> min count (at + 1)
-  MkTurnOn -> Maybe.fromMaybe count (List.find (> at) starts)
+  MkTurnOn -> Maybe.fromMaybe count (Foldable.find (> at) starts)
   MkToEnd -> count
 
 -- | What a replay replays.
@@ -157,7 +157,7 @@ data Listing = MkListing
 -- | The replays screen over these games, newest first: theirs shown first,
 -- if any.
 listing :: [History.Game] -> Listing
-listing played = MkListing (if null played then MkScenarios else MkYourGames) (History.newestFirst played) Nothing Text.empty Text.empty Nothing
+listing played = MkListing (if Foldable.null played then MkScenarios else MkYourGames) (History.newestFirst played) Nothing Text.empty Text.empty Nothing
 
 -- | The replays screen after a tap that changes only what it shows.
 listed :: Event -> Text.Text -> Listing -> Listing
@@ -257,7 +257,7 @@ unread = (Map.empty, Seq.empty)
 -- | The log read on through these views, oldest first, from `logged`: a
 -- replay keeps each turn's, so a later position reads only its own view.
 readOn :: Naming.Naming -> Logged -> [PlayerView.PlayerView] -> Logged
-readOn naming = List.foldl' (\(seen, logged) v -> let (moved, later) = Log.unseen naming seen v in (moved, Log.appended logged later))
+readOn naming = Foldable.foldl' (\(seen, logged) v -> let (moved, later) = Log.unseen naming seen v in (moved, Log.appended logged later))
 
 -- | Every tile opens its sheet, and no seat may be tapped.
 readOnly :: Board.Marks Event
@@ -299,7 +299,7 @@ controls naming frame =
       count = positions frame
       starts = Set.fromList (turns frame)
       turnBack = stepTo (turns frame) count at MkTurnBack
-      later = List.find (> at) (turns frame)
+      later = Foldable.find (> at) (turns frame)
       -- Punctuation keys, since page.js takes L for the log.
       step label caption icon back hint key way enabled =
         Element.el
@@ -433,7 +433,7 @@ tableNames :: Naming.Naming -> PlayerId.PlayerId -> [(PlayerId.PlayerId, Text.Te
 tableNames naming viewed labelled = Map.fromList (fmap (\(pid, label) -> (label, nameTo naming viewed pid)) labelled)
 
 seatName :: Frame -> PlayerId.PlayerId -> Text.Text
-seatName frame pid = maybe (Wording.player Wording.unnamed pid) snd (List.find ((== pid) . fst) (seats frame))
+seatName frame pid = maybe (Wording.player Wording.unnamed pid) snd (Foldable.find ((== pid) . fst) (seats frame))
 
 -- | The positions at which a turn begins: the first entry's, and each
 -- entry's whose turn differs from the entry's before it.
@@ -513,8 +513,8 @@ thirdPerson phrase =
       ends suffix = Text.isSuffixOf (Text.pack suffix) verb
       conjugated
         | Text.null verb = verb
-        | any ends ["s", "sh", "ch", "x", "z"] = verb <> Text.pack "es"
-        | ends "y", not (any ends ["ay", "ey", "oy", "uy"]) = Text.dropEnd 1 verb <> Text.pack "ies"
+        | Foldable.any ends ["s", "sh", "ch", "x", "z"] = verb <> Text.pack "es"
+        | ends "y", not (Foldable.any ends ["ay", "ey", "oy", "uy"]) = Text.dropEnd 1 verb <> Text.pack "ies"
         | otherwise = verb <> Text.pack "s"
    in conjugated <> rest
 
@@ -572,7 +572,7 @@ playedRows shown played =
                   game
                   ( [Element.button [] (MkWatch k) [Element.string "Watch"]]
                       <> ( do
-                             Monad.guard (all (Maybe.isJust . History.deckName) (History.seats game))
+                             Monad.guard (Foldable.all (Maybe.isJust . History.deckName) (History.seats game))
                              [Element.button [] (MkPlayAgain k) [Element.string "Play again"]]
                          )
                       <> [Element.button [] (MkDownload k) [Element.string "Download"]]
@@ -639,21 +639,21 @@ scenarioList typed' listedScenarios =
         Nothing -> [Element.el "p" [] [] [Element.string "Fetching the scenarios\x2026"]]
         Just (themes, described, names) ->
           let title n = fst (titled n (Map.findWithDefault Text.empty n described))
-              matches n = any (Text.isInfixOf (Text.toLower typed') . Text.toLower) [n, title n]
+              matches n = Foldable.any (Text.isInfixOf (Text.toLower typed') . Text.toLower) [n, title n]
               links = Element.keyed "ul" ["scenario-list"] [] . fmap (\n -> (n, Element.el "li" [] [] [Element.button [] (MkOpen n) [Element.text (title n)]]))
               matching = filter matches names
               featured = do
                 (theme, named) <- Map.toList themes
                 let named' = filter matches named
-                Monad.guard (not (null named'))
+                Monad.guard (not (Foldable.null named'))
                 pure (Element.el "section" ["theme"] [] [Element.el "h2" [] [] [Element.text theme], links named'])
            in [Element.el "input" ["search"] [Element.attr "type" (Text.pack "search"), Element.attr "placeholder" (Text.pack "Filter scenarios"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "aria-label" (Text.pack "Filter scenarios"), Element.on "input" MkSearch] []]
                 <> featured
                 <> ( do
-                       Monad.guard (not (null featured))
+                       Monad.guard (not (Foldable.null featured))
                        [Element.el "h2" [] [] [Element.string "Every scenario"]]
                    )
-                <> [ Element.el "p" ["count"] [] [Element.string (show (length matching) <> " of " <> show (length names) <> (if length matching > shown then ", the first " <> show shown <> " shown" else ""))],
+                <> [ Element.el "p" ["count"] [] [Element.string (show (Foldable.length matching) <> " of " <> show (Foldable.length names) <> (if Foldable.length matching > shown then ", the first " <> show shown <> " shown" else ""))],
                      links (take shown matching)
                    ]
 

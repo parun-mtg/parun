@@ -114,12 +114,12 @@ told :: Naming.Naming -> PlayerView.PlayerView -> [LoggedEvent.LoggedEvent] -> [
 told naming view logged =
   let reader = Just (PlayerView.viewer view)
       tell run = case run of
-        first : _ -> concatMap (entries (minor first)) (Wording.runs naming reader view run)
+        first : _ -> Foldable.concatMap (entries (minor first)) (Wording.runs naming reader view run)
         [] -> []
       entries weight run = case Wording.manaRun view run of
         Just (pid, sources) -> [MkMana pid sources]
         Nothing -> fmap (MkEvent weight) (Wording.sentences naming reader view run)
-   in concatMap tell (List.groupBy (\a b -> minor a == minor b) logged)
+   in Foldable.concatMap tell (List.groupBy (\a b -> minor a == minor b) logged)
 
 -- | Minor: a resolving spell's move off the stack, which the board shows as
 -- it lands.
@@ -201,7 +201,7 @@ grouped naming viewer linked lit entries =
             )
           ]
         [] -> []
-   in Element.keyed "div" ["log-turns"] [] (concatMap run runs)
+   in Element.keyed "div" ["log-turns"] [] (Foldable.concatMap run runs)
 
 -- | The text, each name it holds a link (the longest where two start
 -- together), the rest drawn as Mana.rich draws it.
@@ -225,7 +225,7 @@ linking known reading t =
 -- one only a witnessed move, look or reveal showed (Wording.recalled).
 linkable :: PlayerView.PlayerView -> Map.Map Text.Text ObjectId.ObjectId
 linkable view =
-  let shown = PlayerView.battlefield view <> PlayerView.stack view <> concatMap (\seat -> SeatView.hand seat <> SeatView.graveyard seat <> SeatView.exile seat <> SeatView.ante seat) (PlayerView.seats view)
+  let shown = PlayerView.battlefield view <> PlayerView.stack view <> Foldable.concatMap (\seat -> SeatView.hand seat <> SeatView.graveyard seat <> SeatView.exile seat <> SeatView.ante seat) (PlayerView.seats view)
       remembered = do
         oid <- Map.keys (Wording.snapshots view)
         Monad.guard (Map.notMember oid (Wording.objects view))

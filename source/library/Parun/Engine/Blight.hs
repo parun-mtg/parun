@@ -18,6 +18,7 @@ module Parun.Engine.Blight where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Numeric.Natural as Natural
@@ -88,7 +89,7 @@ instructed pid gs = case payable pid gs of
 -- counters can't be put on it (`payable`). No rule caps the counters a creature
 -- can bear, so a 1\/1 takes blight 5 as readily as blight 1.
 canBlight :: PlayerId.PlayerId -> GameState.GameState -> Bool
-canBlight pid gs = not (null (payable pid gs))
+canBlight pid gs = not (Foldable.null (payable pid gs))
 
 -- | CR 701.68a: put N -1\/-1 counters on a creature this player controls.
 -- Answers the creature chosen, which is CR 701.68c's "blighted creature" --

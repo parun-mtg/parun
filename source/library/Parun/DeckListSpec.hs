@@ -225,7 +225,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
       broken <- DeckList.parse registry (Text.pack "4 Goblin Piker\n2 Shivan Dragon\n")
       Spec.assertEqWith s "the registry's failure, naming the file" (fmap (fmap (List.isInfixOf "bird-maiden.json") . InvalidCorpus.problems) (either Just (const Nothing) broken)) (Just [True])
       sound <- DeckList.parse registry (Text.pack "4 Goblin Piker\n")
-      Spec.assertBool s (either (const False) (null . DeckList.problems) sound) "a list reaching only the good file reads"
+      Spec.assertBool s (either (const False) (Foldable.null . DeckList.problems) sound) "a list reaching only the good file reads"
 
   -- Every bad line is reported rather than the first, for Parun.Registry.index's
   -- reason: a report naming one offender at a time is read once per offender.
@@ -304,7 +304,7 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
       Spec.assertEqWith s "none without a header" (DeckList.nameOf (Text.pack "4 Goblin Piker\n")) Nothing
       let renamed = DeckList.withName (Text.pack "Tiny <b>Bolt</b>\nagain") (Text.pack text)
       Spec.assertEqWith s "renamed, one line" (DeckList.nameOf renamed) (Just (Text.pack "Tiny <b>Bolt</b> again"))
-      Spec.assertEqWith s "the old name dropped" (length (filter (Text.isPrefixOf (Text.pack "Name:")) (Text.lines renamed))) 1
+      Spec.assertEqWith s "the old name dropped" (Foldable.length (filter (Text.isPrefixOf (Text.pack "Name:")) (Text.lines renamed))) 1
       Spec.assertEqWith s "blank keeps the list" (DeckList.withName (Text.pack "  ") (Text.pack text)) (Text.pack text)
 
   -- The format asked for is checked, but a header naming another is reported

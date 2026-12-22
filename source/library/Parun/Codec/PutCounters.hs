@@ -2,6 +2,7 @@
 
 module Parun.Codec.PutCounters where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Codec.CounterKind as CounterKind
@@ -38,6 +39,6 @@ codec =
 
 alsoIsPlain :: PutCounters.PutCounters -> Either Text.Text PutCounters.PutCounters
 alsoIsPlain put
-  | not (null (PutCounters.also put)) && Maybe.isJust (PutCounters.totalAtMost put) = Left (Text.pack "PutCounters: also beside totalAtMost is unprinted and not supported")
-  | not (null (PutCounters.also put)) && Maybe.isJust (PutCounters.slot put) = Left (Text.pack "PutCounters: also beside slot is unprinted and not supported")
+  | not (Foldable.null (PutCounters.also put)) && Maybe.isJust (PutCounters.totalAtMost put) = Left (Text.pack "PutCounters: also beside totalAtMost is unprinted and not supported")
+  | not (Foldable.null (PutCounters.also put)) && Maybe.isJust (PutCounters.slot put) = Left (Text.pack "PutCounters: also beside slot is unprinted and not supported")
   | otherwise = Right put

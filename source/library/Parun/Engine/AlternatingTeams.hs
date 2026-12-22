@@ -4,6 +4,7 @@
 -- it checks.
 module Parun.Engine.AlternatingTeams where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.GameSettings as GameSettings
@@ -43,4 +44,4 @@ seated teams seats = case traverse (Teams.teamOf teams) seats of
   Just byTeam ->
     let n = Set.size (Set.fromList byTeam)
         (front, back) = splitAt n byTeam
-     in n >= 2 && and (zipWith (==) byTeam (back <> front))
+     in n >= 2 && Foldable.and (zipWith (==) byTeam (back <> front))

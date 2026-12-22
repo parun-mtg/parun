@@ -23,6 +23,7 @@ module Parun.Engine.Ring where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -533,7 +534,7 @@ theRings pid gs =
 
 -- CR 701.54c: does this player already have an emblem named The Ring?
 hasTheRing :: PlayerId.PlayerId -> GameState.GameState -> Bool
-hasTheRing pid gs = not (null (theRings pid gs))
+hasTheRing pid gs = not (Foldable.null (theRings pid gs))
 
 -- CR 701.54c: how many times the Ring has tempted this player. Zero for a player
 -- not in the game, which no caller here reaches.
@@ -565,7 +566,7 @@ refreshTheRing pid =
         (printingId, interned) = Game.intern (Printing.ofCard card) gs
         rewrite :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId Object.Object -> Map.Map ObjectId.ObjectId Object.Object
         rewrite = Map.adjust (Game.setSource (Source.OfEmblem printingId))
-     in interned {GameState.objects = foldr rewrite (GameState.objects interned) (theRings pid interned)}
+     in interned {GameState.objects = Foldable.foldr rewrite (GameState.objects interned) (theRings pid interned)}
 
 -- CR 701.54a: this creature becomes that player's Ring-bearer.
 --
@@ -628,7 +629,7 @@ tempt pid = do
   -- CR 701.54a: the choice itself, which "whenever you choose a creature as your
   -- Ring-bearer" watches: only where a creature was chosen, the one already
   -- the Ring-bearer included (Call of the Ring's ruling).
-  Monad.forM_ chosen $ \oid -> do
+  Foldable.for_ chosen $ \oid -> do
     designate pid oid
     State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.ChosenAsRingBearer oid Nothing Nothing [])))
   -- CR 701.54d: the temptation itself, which is what a count of temptations
@@ -694,9 +695,9 @@ endOnControlChange = do
           (Set.toList (GameState.battlefield gs))
   let grants = Projection.controlGrants gs
       lapsed = filter (\(oid, p) -> Projection.controllerOfGiven grants oid gs /= Just p) marked
-  Monad.unless (null lapsed) $
-    State.put gs {GameState.objects = foldr (Map.adjust (\o -> o {Object.ringBearerFor = Nothing}) . fst) (GameState.objects gs) lapsed}
-  pure (not (null lapsed))
+  Monad.unless (Foldable.null lapsed) $
+    State.put gs {GameState.objects = Foldable.foldr (Map.adjust (\o -> o {Object.ringBearerFor = Nothing}) . fst) (GameState.objects gs) lapsed}
+  pure (not (Foldable.null lapsed))
 
 -- | CR 701.54e: is this permanent that player's Ring-bearer? True for one on the
 -- battlefield under their control carrying the designation, which is the rule's

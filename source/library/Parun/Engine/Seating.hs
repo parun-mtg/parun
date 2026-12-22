@@ -36,7 +36,7 @@ misseated gs =
            in case Maybe.listToMaybe
                 ( do
                     ((seat, team), earlier) <- zip opened (List.inits opened)
-                    Monad.guard (elem team (fmap snd earlier))
+                    Monad.guard (Foldable.elem team (fmap snd earlier))
                     pure seat
                 ) of
                 Just seat -> Just seat
@@ -48,7 +48,7 @@ misseated gs =
 -- its right being on another team or none, in turn order with its team.
 openings :: Teams.Teams -> [PlayerId.PlayerId] -> [(PlayerId.PlayerId, TeamId.TeamId)]
 openings teams seats =
-  let previous = drop (length seats - 1) seats <> seats
+  let previous = drop (Foldable.length seats - 1) seats <> seats
    in do
         (seat, prior) <- zip seats previous
         Just team <- [Teams.teamOf teams seat]
@@ -78,7 +78,7 @@ emperorFault gs =
               pure (team, members team)
           )
       firstOf team = Maybe.listToMaybe (members team)
-      size = maybe 0 length (Maybe.listToMaybe seats >>= Teams.teamOf teams >>= (\x -> Map.lookup x byTeam))
+      size = maybe 0 Foldable.length (Maybe.listToMaybe seats >>= Teams.teamOf teams >>= (\x -> Map.lookup x byTeam))
       ownEmperor team = case Map.lookup team emperors of
         Just emperor -> Teams.teamOf teams emperor == Just team
         Nothing -> False
@@ -86,7 +86,7 @@ emperorFault gs =
       runOf (open, team) = case break (== open) seats of
         (before, after) -> filter ((== Just team) . Teams.teamOf teams) (after <> before)
       centred run emperor = case List.elemIndex emperor run of
-        Just i -> abs (2 * i - (length run - 1)) <= 1
+        Just i -> abs (2 * i - (Foldable.length run - 1)) <= 1
         Nothing -> False
       offCentre = do
         opened@(_, team) <- openings teams seats
@@ -100,10 +100,10 @@ emperorFault gs =
         Monad.guard (Game.inRangeOf other emperor gs)
         pure emperor
    in Foldable.asum
-        [ List.find (Maybe.isNothing . Teams.teamOf teams) seats,
+        [ Foldable.find (Maybe.isNothing . Teams.teamOf teams) seats,
           if Map.size byTeam < 2 then Maybe.listToMaybe seats else Nothing,
           Foldable.asum
-            (fmap (\(team, _) -> firstOf team) (filter (\(_, seated) -> length seated /= size) (Map.toList byTeam))),
+            (fmap (\(team, _) -> firstOf team) (filter (\(_, seated) -> Foldable.length seated /= size) (Map.toList byTeam))),
           Foldable.asum
             (fmap firstOf (filter (not . ownEmperor) (Map.keys byTeam))),
           Maybe.listToMaybe offCentre,

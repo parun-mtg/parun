@@ -7,6 +7,7 @@ module Parun.DriverSpec where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -36,17 +37,17 @@ spec s registry = Spec.describe s "Driver" $ do
     let answerer = Driver.bySeat (Map.fromList [(S.alice, tagged "alice"), (S.bob, tagged "bob")]) (tagged "chance")
         seen = State.execState (S.playedThrough 2 [] answerer matchup) []
         by tag = fmap snd (filter (\(t, _) -> t == tag) seen)
-    Spec.assertBool s (not (null (by "alice"))) "alice answered"
-    Spec.assertBool s (not (null (by "bob"))) "bob answered"
-    Spec.assertBool s (not (null (by "chance"))) "chance answered"
-    Spec.assertBool s (all (== Just S.alice) (by "alice")) "alice's only"
-    Spec.assertBool s (all (== Just S.bob) (by "bob")) "bob's only"
-    Spec.assertBool s (all Maybe.isNothing (by "chance")) "chance only"
+    Spec.assertBool s (not (Foldable.null (by "alice"))) "alice answered"
+    Spec.assertBool s (not (Foldable.null (by "bob"))) "bob answered"
+    Spec.assertBool s (not (Foldable.null (by "chance"))) "chance answered"
+    Spec.assertBool s (Foldable.all (== Just S.alice) (by "alice")) "alice's only"
+    Spec.assertBool s (Foldable.all (== Just S.bob) (by "bob")) "bob's only"
+    Spec.assertBool s (Foldable.all Maybe.isNothing (by "chance")) "chance only"
   Spec.it s "a seat with no answerer of its own reaches the fallback" $ do
     matchup <- S.redRed (S.printingOf s registry)
     let answerer = Driver.bySeat (Map.singleton S.alice (tagged "alice")) (tagged "rest")
         seen = State.execState (S.playedThrough 2 [] answerer matchup) []
-    Spec.assertBool s (elem ("rest", Just S.bob) seen) "bob to rest"
+    Spec.assertBool s (Foldable.elem ("rest", Just S.bob) seen) "bob to rest"
   Spec.it s "observers see each prompt before its answer and each answer after, in the order a recording does" $ do
     matchup <- S.redRed (S.printingOf s registry)
     let observer :: Observer.Observer (State.State [Maybe Response.Response])

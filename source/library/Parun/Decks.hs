@@ -10,10 +10,12 @@ module Parun.Decks where
 
 import qualified Control.Monad as Monad
 import qualified Data.ByteString as ByteString
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
+import qualified Data.Traversable as Traversable
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.DataRoot as DataRoot
 
@@ -39,7 +41,7 @@ listRoot = fmap List.sort . deckFiles
 deckFiles :: FilePath -> IO [FilePath]
 deckFiles dir = do
   entries <- Directory.listDirectory dir
-  fmap concat . Monad.forM entries $ \entry -> do
+  fmap Foldable.concat . Traversable.for entries $ \entry -> do
     let path = dir <> "/" <> entry
     nested <- Directory.doesDirectoryExist path
     if nested

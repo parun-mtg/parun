@@ -9,7 +9,7 @@
 -- which keeps the machinery.
 module Parun.CastRestrictionSpec where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -86,14 +86,14 @@ printedCastingRestrictionSpec s registry = Spec.describe s "PrintedCastingRestri
     Spec.assertBool s (S.castable S.bob bobsBelated attacked) "castable in the step the attack was declared"
     Spec.assertEqWith s "the engine reached the next step" (TurnRegisters.phase (GameState.turn later)) (Phase.Combat CombatStep.DeclareBlockers)
     Spec.assertBool s (not (S.castable S.bob bobsBelated later)) "not castable once that step has ended"
-    Spec.assertBool s (not (any (S.isCastOf bobsBelated) (Action.legalActions S.bob later))) "and not offered"
+    Spec.assertBool s (not (Foldable.any (S.isCastOf bobsBelated) (Action.legalActions S.bob later))) "and not offered"
     -- What separates "the step ended" from "combat ended": the phase-scoped
     -- record still names bob, CR 511.3 emptying it only as the combat phase
     -- ends, so the answer changed because of the step and nothing else.
     Spec.assertBool s (Set.member (AttackTarget.OfPlayer S.bob) (Combat.Type.declaredAttacked (TurnRegisters.combat (GameState.turn later)))) "bob is still on the phase-scoped record"
     Spec.assertBool s (Set.null (Combat.Type.declaredAttackedThisStep (TurnRegisters.combat (GameState.turn later)))) "and off the step-scoped one"
     -- CR 117.1a: the step is not closed to bob.
-    Spec.assertBool s (elem (A.Cast boltId (S.printingName bolt) Facing.FaceUp) (Action.legalActions S.bob later)) "bob's unrestricted instant is castable there"
+    Spec.assertBool s (Foldable.elem (A.Cast boltId (S.printingName bolt) Facing.FaceUp) (Action.legalActions S.bob later)) "bob's unrestricted instant is castable there"
   -- CR 508.4 (a creature put onto the battlefield attacking never attacked, so
   -- Rally stays uncastable) is a scenario pair: data/scenarios/planeswalker-combat/
   -- cr-508-4-whole-card-a-returned-towershell-never-attacked-*.json.
@@ -117,7 +117,7 @@ necrologiaBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -
 necrologiaBoard swamp mountain necrologia bolt ph =
   let (base, necrologiaId) = S.boltInHand swamp necrologia 5 ph
       (boltId, withBolt) = S.addHandCard bolt S.alice (snd (S.addPermanent mountain S.alice base))
-      stocked = List.foldl' (\gs _ -> snd (S.addLibraryCard swamp S.alice gs)) withBolt [1 :: Int, 2, 3]
+      stocked = Foldable.foldl' (\gs _ -> snd (S.addLibraryCard swamp S.alice gs)) withBolt [1 :: Int, 2, 3]
    in (necrologiaId, boltId, stocked)
 
 necrologiaSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -194,7 +194,7 @@ waxWaneSpec s registry = Spec.describe s "WaxWane" $ do
         (gs, oid) = S.handOne waxWane withInterdiction
         after = snd (Engine.runGamePure S.identityAnswer gs (Cast.castSpell S.manaPerformer S.alice oid waneName Facing.FaceUp))
     -- What CR 601.2b-i do afterwards is the next case's.
-    Spec.assertEqWith s "the redirect fired, so nothing reached the stack" (length (TurnRegisters.stack (GameState.turn after))) 0
+    Spec.assertEqWith s "the redirect fired, so nothing reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
     case Game.zoneMembers Zone.Exile S.alice after of
       [exiled] -> do
         Spec.assertEqWith s "in exile, CR 709.4's combined view has both names" (Projection.namesOf exiled after) (Set.fromList [waxName, waneName])
@@ -220,10 +220,10 @@ waxWaneSpec s registry = Spec.describe s "WaxWane" $ do
         cast = S.runPure S.identityAnswer gs (Cast.castSpell S.manaPerformer S.alice oid waxName Facing.FaceUp)
         after = S.runPure S.identityAnswer cast Engine.priorityLoop
         elemental = CardName.MkCardName (Text.pack "Elemental Token")
-    Spec.assertEqWith s "the redirect fired, so nothing reached the stack" (length (TurnRegisters.stack (GameState.turn cast))) 0
+    Spec.assertEqWith s "the redirect fired, so nothing reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn cast))) 0
     Spec.assertEqWith s "CR 601.2h the Forest paid Wax's {G}" (CastSpec.tapStateOf forestId cast) (Just TapState.Tapped)
     Spec.assertEqWith s "CR 601.2i Young Pyromancer saw a cast" (S.countOnBattlefieldByName elemental S.alice after) 1
-    Spec.assertEqWith s "and the card stays in exile, never resolving" (length (Game.zoneMembers Zone.Exile S.alice after)) 1
+    Spec.assertEqWith s "and the card stays in exile, never resolving" (Foldable.length (Game.zoneMembers Zone.Exile S.alice after)) 1
 
 -- Wear // Tear {1}{R} // {W}, the pool's first card with fuse (CR 702.102):
 -- Wear is "Destroy target artifact", Tear is "Destroy target enchantment", and
@@ -314,7 +314,7 @@ wearTearSpec s registry = Spec.describe s "WearTear" $ do
     Spec.assertEqWith s "the creature mode destroys the Piker and spares the Sphere" (survivors (castWith 1)) (0, 1)
     Spec.assertEqWith s "the artifact mode destroys the Sphere and spares the Piker" (survivors (castWith 0)) (1, 0)
     Spec.assertEqWith s "and the right half destroys the Prison either way" (fmap (S.countOnBattlefieldByName prisonName S.alice . castWith) [0, 1]) [0, 0]
-    Spec.assertBool s (elem fusedFork namesOffered) "the fused cast is offered beside both halves"
+    Spec.assertBool s (Foldable.elem fusedFork namesOffered) "the fused cast is offered beside both halves"
 
 -- Synthetic Bounded Blaze {X}{R} // Synthetic Bounded Bounty {X}{W}, both halves
 -- Instants with fuse
@@ -353,8 +353,8 @@ boundedBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> P
 boundedBoard mountain plains piker sphere blaze artifacts =
   let withLands = S.landsFor plains S.alice 4 (S.landsFor mountain S.alice 4 S.threePlayerGame)
       place printing g = snd (S.addPermanent printing S.alice g)
-      withCreatures = List.foldl' (\g _ -> place piker g) withLands [1 .. 3 :: Int]
-      withArtifacts = List.foldl' (\g _ -> place sphere g) withCreatures [1 .. artifacts]
+      withCreatures = Foldable.foldl' (\g _ -> place piker g) withLands [1 .. 3 :: Int]
+      withArtifacts = Foldable.foldl' (\g _ -> place sphere g) withCreatures [1 .. artifacts]
       (spellId, withSpell) = S.addHandCard blaze S.alice withArtifacts
    in ( spellId,
         withSpell
@@ -566,7 +566,7 @@ senTripletsBoard island thinkTwice triplets =
       (_, gs8) = S.addHandCard island S.bob gs7
       -- CR 104.3c: Think Twice draws, and a seat drawing from an empty library
       -- loses before any assertion runs.
-      stocked = List.foldl' (\g pid -> snd (S.addLibraryCard island pid g)) gs8 [S.alice, S.bob, S.carol]
+      stocked = Foldable.foldl' (\g pid -> snd (S.addLibraryCard island pid g)) gs8 [S.alice, S.bob, S.carol]
    in (aliceSpell, bobSpell, carolSpell, CastSpec.aliceOnTurn stocked)
 
 -- CR 603.3d: the trigger's target is chosen as it goes on the stack, so the
@@ -629,7 +629,7 @@ manaActivationOffer action = case action of
 -- mutation that removed the offer.
 takeOnly :: A.Action -> Prompt.Prompt r -> r
 takeOnly wanted p = case p of
-  Prompt.ChooseAction _ _ actions -> if elem wanted actions then wanted else A.Pass
+  Prompt.ChooseAction _ _ actions -> if Foldable.elem wanted actions then wanted else A.Pass
   _ -> S.identityAnswer p
 
 senTripletsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -660,13 +660,13 @@ senTripletsSpec s registry =
           -- The GAMEPLAY assertions first, so no offer count absorbs a mutation
           -- ahead of them. CR 601.2a: alice controls the spell, so Think Twice's
           -- draw is hers -- two cards, the one she held and the one she drew.
-          Spec.assertEqWith s "alice drew the card" (length (Game.zoneMembers Zone.Hand S.alice resolved)) 2
-          Spec.assertEqWith s "and bob's hand is one card lighter" (length (Game.zoneMembers Zone.Hand S.bob resolved)) 1
+          Spec.assertEqWith s "alice drew the card" (Foldable.length (Game.zoneMembers Zone.Hand S.alice resolved)) 2
+          Spec.assertEqWith s "and bob's hand is one card lighter" (Foldable.length (Game.zoneMembers Zone.Hand S.bob resolved)) 1
           -- CR 400.3: the card goes to its OWNER's graveyard, whoever cast it.
-          Spec.assertEqWith s "the card is in bob's graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob resolved)) 1
+          Spec.assertEqWith s "the card is in bob's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob resolved)) 1
           Spec.assertEqWith s "and not in alice's" (Game.zoneMembers Zone.Graveyard S.alice resolved) []
-          Spec.assertBool s (notElem (A.Cast bobSpell name Facing.FaceUp) (offeredTo S.alice open)) "before the trigger, bob's card is not offered to alice"
-          Spec.assertBool s (elem (A.Cast bobSpell name Facing.FaceUp) (offeredTo S.alice after)) "with the grant, bob's card is offered to alice"
+          Spec.assertBool s (Foldable.notElem (A.Cast bobSpell name Facing.FaceUp) (offeredTo S.alice open)) "before the trigger, bob's card is not offered to alice"
+          Spec.assertBool s (Foldable.elem (A.Cast bobSpell name Facing.FaceUp) (offeredTo S.alice after)) "with the grant, bob's card is offered to alice"
         -- #9687: castableSpells rules bob's card out for alice unprojected
         -- (Cast.unpermittedRowGated) only while no CastFrom row exists.
         Spec.it s "#9687 bob's card is ruled out for alice unprojected until the grant" $ do
@@ -680,17 +680,17 @@ senTripletsSpec s registry =
         Spec.it s "CR 601.3 the grant names bob's hand alone" $ do
           ((_, bobSpell, carolSpell, open), name) <- board
           let after = senTripletsResolved open
-          Spec.assertBool s (notElem (A.Cast carolSpell name Facing.FaceUp) (offeredTo S.alice after)) "alice is not offered the identical card in carol's hand"
-          Spec.assertBool s (notElem (A.Cast bobSpell name Facing.FaceUp) (offeredTo S.carol after)) "and carol is not offered the card in bob's"
+          Spec.assertBool s (Foldable.notElem (A.Cast carolSpell name Facing.FaceUp) (offeredTo S.alice after)) "alice is not offered the identical card in carol's hand"
+          Spec.assertBool s (Foldable.notElem (A.Cast bobSpell name Facing.FaceUp) (offeredTo S.carol after)) "and carol is not offered the card in bob's"
         -- The FIRST clause, on the same board and the same object: bob may not
         -- cast the very card alice is offered. One card, two seats, two answers --
         -- and carol, whom the trigger did not name, still casts hers.
         Spec.it s "CR 601.3 bob can't cast spells this turn while carol still can" $ do
           ((_, bobSpell, carolSpell, open), name) <- board
           let after = senTripletsResolved open
-          Spec.assertBool s (notElem (A.Cast bobSpell name Facing.FaceUp) (offeredTo S.bob after)) "bob may not cast his own card"
-          Spec.assertBool s (elem (A.Cast bobSpell name Facing.FaceUp) (offeredTo S.bob open)) "though he may on the board where the trigger has not resolved"
-          Spec.assertBool s (elem (A.Cast carolSpell name Facing.FaceUp) (offeredTo S.carol after)) "and carol, unnamed, casts hers"
+          Spec.assertBool s (Foldable.notElem (A.Cast bobSpell name Facing.FaceUp) (offeredTo S.bob after)) "bob may not cast his own card"
+          Spec.assertBool s (Foldable.elem (A.Cast bobSpell name Facing.FaceUp) (offeredTo S.bob open)) "though he may on the board where the trigger has not resolved"
+          Spec.assertBool s (Foldable.elem (A.Cast carolSpell name Facing.FaceUp) (offeredTo S.carol after)) "and carol, unnamed, casts hers"
         -- The SECOND clause. CR 605.1a makes an Island's "{T}: Add {U}" a mana
         -- ability, which CR 605.3b keeps off the stack -- so it is offered through
         -- Action.ActivateManaAbility rather than Action.Activate, and the
@@ -701,15 +701,15 @@ senTripletsSpec s registry =
           let after = senTripletsResolved open
               manaOffers pid gs = filter manaActivationOffer (offeredTo pid gs)
           Spec.assertEqWith s "bob is offered no mana ability at all" (manaOffers S.bob after) []
-          Spec.assertEqWith s "off six Islands he was offered six before the trigger" (length (manaOffers S.bob open)) 6
-          Spec.assertEqWith s "and carol, unnamed, still has her six" (length (manaOffers S.carol after)) 6
+          Spec.assertEqWith s "off six Islands he was offered six before the trigger" (Foldable.length (manaOffers S.bob open)) 6
+          Spec.assertEqWith s "and carol, unnamed, still has her six" (Foldable.length (manaOffers S.carol after)) 6
         -- CR 514.2: the grant is stored with an until-end-of-turn expiry, so
         -- cleanup takes it and the same board refuses the same cast.
         Spec.it s "CR 514.2 the permission ends at cleanup" $ do
           ((_, bobSpell, _, open), name) <- board
           let after = senTripletsResolved open
               ended = S.runPure S.identityAnswer after (Engine.runTurnBasedActions (Phase.Ending EndingStep.Cleanup))
-          Spec.assertBool s (notElem (A.Cast bobSpell name Facing.FaceUp) (offeredTo S.alice ended)) "alice is no longer offered bob's card"
+          Spec.assertBool s (Foldable.notElem (A.Cast bobSpell name Facing.FaceUp) (offeredTo S.alice ended)) "alice is no longer offered bob's card"
           Spec.assertEqWith s "and nothing is stored" (StoredEffects.playerEffects (GameState.stored ended)) []
 
 -- What this player is offered with priority in hand, the shape

@@ -141,11 +141,11 @@ abilities gs =
 -- it is exactly the event the ability will be gathered from.
 finished :: GameState.GameState -> [ObjectId.ObjectId]
 finished gs =
-  let onStack oid = any (fromDungeon oid) (Game.allStacks gs)
+  let onStack oid = Foldable.any (fromDungeon oid) (Game.allStacks gs)
       fromDungeon oid stacked = case fmap Object.source (Game.lookupObject stacked gs) of
         Just (Source.OfTrigger triggered) -> TriggeredAbilitySource.source triggered == oid
         _ -> False
-      pending oid = any (aboutDungeon oid) (Event.unscannedEvents gs)
+      pending oid = Foldable.any (aboutDungeon oid) (Event.unscannedEvents gs)
       aboutDungeon oid event = case event of
         GameEvent.VentureMarkerEntered (VentureMarkerEntered.MkVentureMarkerEntered _ entered _) -> entered == oid
         _ -> False
@@ -184,8 +184,8 @@ enterable quality gs printingId = case fmap Card.frontFace (Game.cardOfPrinting 
   -- that cannot be read.
   Nothing -> False
   Just face ->
-    all (\indicated -> elem indicated (TypeLine.subtypes (Face.typeLine face))) quality
-      && all (\required -> quality == Just required) (Face.dungeonEntryQuality face)
+    Foldable.all (\indicated -> Foldable.elem indicated (TypeLine.subtypes (Face.typeLine face))) quality
+      && Foldable.all (\required -> quality == Just required) (Face.dungeonEntryQuality face)
 
 -- CR 701.49a: put a dungeon this player owns from outside the game into the
 -- command zone with their venture marker on the topmost room.
@@ -225,7 +225,7 @@ enter pid quality = do
           )
       eligible = Set.filter (enterable quality gs0) (Set.difference owned inGame)
   picked <- Game.chooseAmong Prompt.ChooseDungeon pid (Set.toAscList eligible)
-  Monad.forM_ picked $ \printingId -> do
+  Foldable.for_ picked $ \printingId -> do
     -- Re-read, because the choice above wrote the answer into the transcript:
     -- gs0 is the state before the prompt and minting off it would drop that.
     gs <- State.get
@@ -311,7 +311,7 @@ advance pid oid room = do
   gs <- State.get
   let exits = foldMap (Set.toAscList . DungeonRoom.exits) (roomAt room (roomsOf oid gs))
   picked <- Game.chooseAmong (\decider asked -> Prompt.ChooseRoom decider asked oid) pid exits
-  Monad.forM_ picked $ \chosen ->
+  Foldable.for_ picked $ \chosen ->
     State.modify' $ \g ->
       Event.recordEvent
         (GameEvent.VentureMarkerEntered (VentureMarkerEntered.MkVentureMarkerEntered pid oid chosen))

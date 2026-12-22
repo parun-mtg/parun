@@ -4,6 +4,7 @@ module Parun.Web.ManaSpec where
 
 import qualified Control.Monad as Monad
 import qualified Data.ByteString as ByteString
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -62,7 +63,7 @@ spec s = Spec.describe s "Parun.Web.Mana" $ do
     let page = foldMap Html.toText . Mana.rich . Text.pack
     Spec.it s "draws a hybrid symbol's two halves from the sprite" $ do
       let drawn = page "{W/U}"
-      Spec.assertBool s (all ((\x -> Text.isInfixOf x drawn) . Text.pack) ["class=\"bg-w\"", "class=\"bg-u\"", "href=\"#ms-w\"", "href=\"#ms-u\"", "aria-label=\"white or blue\""]) (Text.unpack drawn)
+      Spec.assertBool s (Foldable.all ((\x -> Text.isInfixOf x drawn) . Text.pack) ["class=\"bg-w\"", "class=\"bg-u\"", "href=\"#ms-w\"", "href=\"#ms-u\"", "aria-label=\"white or blue\""]) (Text.unpack drawn)
     Spec.it s "CR 107.7 draws a loyalty cost by its direction" $ do
       Spec.assertBool s (Text.isPrefixOf (Text.pack "<span class=\"loyalty-cost up\" title=\"[+2]\" role=\"img\" aria-label=\"loyalty plus 2\">+2</span>: Draw a card.") (page "[+2]: Draw a card.")) "gain"
       Spec.assertBool s (Text.isPrefixOf (Text.pack "<span class=\"loyalty-cost down\" title=\"[\x2212X]\" role=\"img\" aria-label=\"loyalty minus X\">\x2212X</span>") (page "[\x2212X]: Destroy it.")) "loss"

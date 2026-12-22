@@ -2,6 +2,7 @@
 
 module Parun.Codec.PlayerScopeSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerScope as PlayerScope
@@ -47,7 +48,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerScope" $ do
   -- would catch a relation the derivation missed, or one spelled unlike the
   -- relation's own tag.
   Spec.it s "speaks every relation under the relation's own tag" $
-    mapM_
+    Foldable.traverse_
       (\relation -> Common.assertCodec s PlayerScope.codec (PlayerScope.Related relation) (" {\"type\":\"" <> show relation <> "\"} "))
       [minBound .. maxBound :: PlayerRelation.PlayerRelation]
   -- Siren's Call's "the active player" (CR 102.1, 805.9).

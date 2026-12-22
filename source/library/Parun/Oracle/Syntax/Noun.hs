@@ -7,6 +7,7 @@ module Parun.Oracle.Syntax.Noun where
 
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
@@ -66,7 +67,7 @@ phrase kind number =
       whole ((as, ns), qs) = Monad.guard (coherent as ns qs) *> Just (uncurry (<>) (sorted as ns) <> qs)
    in Grammar.MkGrammar
         { Grammar.parse = Grammar.parse (Grammar.partial whole (const Nothing) phrasings),
-          Grammar.render = \s fs -> concatMap (Grammar.render phrasings s) (split fs)
+          Grammar.render = \s fs -> Foldable.concatMap (Grammar.render phrasings s) (split fs)
         }
 
 -- | A word qualifying a list of nouns may qualify all of them or the nearest
@@ -82,7 +83,7 @@ coherent as ns qs =
       measures f = case f of
         Filter.Measures _ -> True
         _ -> False
-   in length (filter measures qs) < 2 && not (any Oracle.Filter.isDisjunction ns) || (null as && all shared qs)
+   in Foldable.length (filter measures qs) < 2 && not (Foldable.any Oracle.Filter.isDisjunction ns) || (Foldable.null as && Foldable.all shared qs)
 
 -- | Where an adjective stands among others, or nothing for a conjunct that is no
 -- adjective: "tapped", then colours, then the "non-" ones, colours last.
@@ -118,7 +119,7 @@ adjectives =
         Filter.Not (Filter.HasSupertype _) -> True
         Filter.Not Filter.IsToken -> True
         _ -> False
-      gap a rest = if negative a && any negative (take 1 rest) then ", " else " "
+      gap a rest = if negative a && Foldable.any negative (take 1 rest) then ", " else " "
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
       step literal = cons (Grammar.both (Grammar.after one literal) adjectives)
       spaced literal =
@@ -126,7 +127,7 @@ adjectives =
           (Monad.mfilter (maybe False (\(a, rest) -> gap a rest == literal) . List.uncons) . Just)
           (Monad.mfilter (maybe False (\(a, rest) -> gap a rest == literal) . List.uncons) . Just)
           (step literal)
-   in Grammar.choice [spaced " ", spaced ", ", Grammar.partial (const (Just [])) (\as -> if null as then Just () else Nothing) (Grammar.word "")]
+   in Grammar.choice [spaced " ", spaced ", ", Grammar.partial (const (Just [])) (\as -> if Foldable.null as then Just () else Nothing) (Grammar.word "")]
 
 -- | Where a noun stands among others: subtypes, then card types, "token" last.
 nounRank :: Conjunct -> Int
@@ -159,15 +160,15 @@ nouns kind number =
       singular = nounWord Oracle.Filter.Singular
       disjunction =
         Grammar.partial
-          (\fs -> if length fs > 1 then Just [Filter.Or fs] else Nothing)
-          (\ns -> case ns of [Filter.Or fs] | length fs > 1 -> Just fs; _ -> Nothing)
+          (\fs -> if Foldable.length fs > 1 then Just [Filter.Or fs] else Nothing)
+          (\ns -> case ns of [Filter.Or fs] | Foldable.length fs > 1 -> Just fs; _ -> Nothing)
       run final =
         Grammar.partial
           (Just . uncurry (<>))
           (fmap (\(front, end) -> (front, [end])) . List.unsnoc)
           (Grammar.both leading (Grammar.partial (Just . pure) Maybe.listToMaybe final))
       leading = Grammar.choice [Grammar.after (Grammar.separated (Grammar.word " ") singular) " ", nothing]
-      nothing = Grammar.partial (const (Just [])) (\ns -> if null ns then Just () else Nothing) (Grammar.word "")
+      nothing = Grammar.partial (const (Just [])) (\ns -> if Foldable.null ns then Just () else Nothing) (Grammar.word "")
       joined = case number of
         Oracle.Filter.Singular -> [Grammar.listed "or" singular]
         Oracle.Filter.Plural -> [Grammar.listed "and" (nounWord number), Grammar.listed "and/or" (nounWord number), Grammar.listed "or" (nounWord number)]
@@ -176,7 +177,7 @@ nouns kind number =
           Grammar.choice
             ( [run (nounWord number)]
                 <> fmap disjunction joined
-                <> [Grammar.partial (const (Just [])) (\ns -> if null ns then Just () else Nothing) (Grammar.word plain)]
+                <> [Grammar.partial (const (Just [])) (\ns -> if Foldable.null ns then Just () else Nothing) (Grammar.word plain)]
             )
         _ ->
           Grammar.choice
@@ -232,7 +233,7 @@ qualifiers kind number =
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
    in Grammar.choice
         [ cons (Grammar.both more (qualifiers kind number)),
-          Grammar.partial (const (Just [])) (\qs -> if null qs then Just () else Nothing) (Grammar.word "")
+          Grammar.partial (const (Just [])) (\qs -> if Foldable.null qs then Just () else Nothing) (Grammar.word "")
         ]
 
 -- | A keyword with nothing after its name, as it reads in a sentence: "first

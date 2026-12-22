@@ -3,6 +3,7 @@
 module Parun.Engine.Claim where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -49,8 +50,8 @@ import qualified Parun.Types.Threshold as Threshold
 -- transmutation-font-cannot-sacrifice-the-token-that-pays-its-mana.
 satisfiable :: [Claim.Claim] -> Bool
 satisfiable claims =
-  all
-    (\axisClaims -> countable (merged axisClaims) && (all (Maybe.isNothing . Claim.selection) axisClaims || assignable axisClaims))
+  Foldable.all
+    (\axisClaims -> countable (merged axisClaims) && (Foldable.all (Maybe.isNothing . Claim.selection) axisClaims || assignable axisClaims))
     (byAxis claims)
 
 -- Hall's condition over one axis's merged entries, asked as the matching it is
@@ -75,7 +76,7 @@ fillable capacity entries =
               pure (index, Set.filter ((> 0) . capacity) reach)
           )
       everything = Set.unions (Map.elems reachOf)
-      held holders = sum (Map.elems holders)
+      held holders = Foldable.sum (Map.elems holders)
       move resource from to =
         Map.adjust (Map.filter (> 0) . Map.adjust (subtract 1) from . Map.insertWith (+) to 1) resource
       give resource to = Map.insertWith (Map.unionWith (+)) resource (Map.singleton to 1)
@@ -109,7 +110,7 @@ fillable capacity entries =
         (index, k) : rest -> case snd (seek assigned index Set.empty) of
           Nothing -> False
           Just grown -> go grown ((index, k - 1) : rest)
-   in sum (fmap snd entries) <= sum (fmap capacity (Set.toList everything))
+   in Foldable.sum (fmap snd entries) <= Foldable.sum (fmap capacity (Set.toList everything))
         && go
           Map.empty
           ( do
@@ -190,7 +191,7 @@ assignable claims =
         [] -> countedFits remaining
         (_, _, 0) : rest -> go rest Nothing remaining
         (position, selection, k) : rest ->
-          any
+          Foldable.any
             (\chosen -> go ((position, selection, k - 1) : rest) (Just chosen) (Map.unionWith (-) remaining (Map.fromList chosen)))
             (filter (\chosen -> maybe True (chosen <=) bound) (selections selection (candidatesOf position remaining)))
    in go
@@ -281,7 +282,7 @@ reaching need candidates
   | otherwise = case candidates of
       [] -> []
       (index, amount, held) : rest
-        | sum (fmap (\(_, a, n) -> a * toInteger n) candidates) < need -> []
+        | Foldable.sum (fmap (\(_, a, n) -> a * toInteger n) candidates) < need -> []
         | otherwise ->
             let enough = div (need + amount - 1) amount
                 finishing = Monad.guard (enough <= toInteger held) *> [[(index, Integer.toNaturalSaturating enough)]]
@@ -354,7 +355,7 @@ contendedReach marked claims =
 
 -- Whether any of these claims draws on an object `contested` above marked.
 contends :: Set.Set (ClaimAxis.ClaimAxis, ObjectId.ObjectId) -> [Claim.Claim] -> Bool
-contends marked = any (\claim -> any (\oid -> Set.member (Claim.axis claim, oid) marked) (Claim.pool claim))
+contends marked = Foldable.any (\claim -> Foldable.any (\oid -> Set.member (Claim.axis claim, oid) marked) (Claim.pool claim))
 
 -- How many times over could every one of these claims be met, given that each
 -- repetition asks for one more of each? The pools are the same objects every
@@ -365,15 +366,15 @@ contends marked = any (\claim -> any (\oid -> Set.member (Claim.axis claim, oid)
 -- OVERSTATES its repeats; Parun.Engine.Cost.uncountedCeiling caps them.
 repeats :: [Claim.Claim] -> Natural.Type.Natural
 repeats claims =
-  let axes = filter (any ((> 0) . snd)) (fmap merged (byAxis claims))
-      timesOver n = all (countable . fmap (fmap (n *))) axes
+  let axes = filter (Foldable.any ((> 0) . snd)) (fmap merged (byAxis claims))
+      timesOver n = Foldable.all (countable . fmap (fmap (n *))) axes
       -- No entry claiming one or more can be met more times than there are
       -- objects, so the largest n holding lies in [0, bound].
-      bound = Natural.length (Set.unions (fmap fst (concat axes)))
+      bound = Natural.length (Set.unions (fmap fst (Foldable.concat axes)))
       search low high
         | low >= high = low
         | otherwise = let middle = div (low + high + 1) 2 in if timesOver middle then search middle high else search low (middle - 1)
-   in if null axes then 1 else search 0 bound
+   in if Foldable.null axes then 1 else search 0 bound
 
 -- The same claims made `n` times over, which is what one source activated `n`
 -- times contends for. Exact rather than an approximation: `merged` adds the

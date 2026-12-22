@@ -5,7 +5,7 @@
 module Parun.Oracle.Syntax.Cost where
 
 import qualified Control.Monad as Monad
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -78,8 +78,8 @@ mana :: Grammar.Grammar s ManaCost.ManaCost
 mana =
   let zero = ManaSymbol.Generic 0
    in Grammar.partial
-        (\ss -> if ss == [zero] then Just (ManaCost.MkManaCost []) else if elem zero ss then Nothing else Just (ManaCost.MkManaCost ss))
-        (\m -> Just (if null (ManaCost.unwrap m) then [zero] else ManaCost.unwrap m))
+        (\ss -> if ss == [zero] then Just (ManaCost.MkManaCost []) else if Foldable.elem zero ss then Nothing else Just (ManaCost.MkManaCost ss))
+        (\m -> Just (if Foldable.null (ManaCost.unwrap m) then [zero] else ManaCost.unwrap m))
         (Grammar.separated (Grammar.word "") symbol)
 
 -- | A cost to activate: its mana, then each other part, with commas between.
@@ -92,7 +92,7 @@ cost =
    in Grammar.choice
         [ Grammar.partial
             (\(m, cs) -> if m == free then Nothing else Just (make m cs))
-            (\c -> do m <- Cost.Type.mana c; Monad.guard (m /= free && not (null (Cost.Type.components c))); Just (m, Cost.Type.components c))
+            (\c -> do m <- Cost.Type.mana c; Monad.guard (m /= free && not (Foldable.null (Cost.Type.components c))); Just (m, Cost.Type.components c))
             (Grammar.both (Grammar.after mana ", ") components),
           Grammar.embed (\m -> make m []) Cost.Type.mana mana,
           Grammar.embed (make free) (Just . Cost.Type.components) components
@@ -173,4 +173,4 @@ articled kind =
 
 -- | "A" or "an", by the letter after it.
 indefinite :: Text.Text -> Text.Text
-indefinite t = Text.pack (if List.any (\v -> Text.isPrefixOf (Text.pack v) (Text.toLower t)) ["a", "e", "i", "o", "u"] then "an" else "a")
+indefinite t = Text.pack (if Foldable.any (\v -> Text.isPrefixOf (Text.pack v) (Text.toLower t)) ["a", "e", "i", "o", "u"] then "an" else "a")

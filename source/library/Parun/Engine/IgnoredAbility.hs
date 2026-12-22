@@ -19,6 +19,7 @@
 -- card printed either.
 module Parun.Engine.IgnoredAbility where
 
+import qualified Data.Foldable as Foldable
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.GameState as GameState
@@ -39,7 +40,7 @@ ignoredBy pid source name gs =
         IgnoredAbility.player ignored == pid
           && IgnoredAbility.source ignored == source
           && Just (IgnoredAbility.ability ignored) == name
-   in any matches (StoredEffects.ignoredAbilities (GameState.stored gs))
+   in Foldable.any matches (StoredEffects.ignoredAbilities (GameState.stored gs))
 
 -- The same question about an OBJECT-aimed row, whose seat is Volrath's Curse's "that
 -- creature's controller" -- the one it offers the action to, read
@@ -54,7 +55,7 @@ ignoredBy pid source name gs =
 -- taken the action would otherwise pay a control projection per pair.
 ignoredForSubject :: ObjectId.ObjectId -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> GameState.GameState -> Bool
 ignoredForSubject subject source name gs
-  | null (StoredEffects.ignoredAbilities (GameState.stored gs)) = False
+  | Foldable.null (StoredEffects.ignoredAbilities (GameState.stored gs)) = False
   | otherwise = case Projection.controllerOf subject gs of
       Nothing -> False
       Just pid -> ignoredBy pid source name gs

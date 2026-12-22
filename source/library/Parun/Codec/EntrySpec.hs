@@ -3,6 +3,7 @@
 module Parun.Codec.EntrySpec where
 
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Entry as Entry
@@ -26,7 +27,7 @@ spec s = Spec.describe s "Parun.Codec.Entry" $ do
   Spec.it s "rejects two and none" $
     Spec.assertBool
       s
-      (all (\t -> Either.isLeft (Common.parse (Text.pack t) >>= Codec.decode Entry.codec)) ["{}", "{\"do\":\"Pass\",\"check\":{\"Life\":{\"player\":\"bob\",\"life\":18}}}", "{\"do\":\"Pass\",\"refuse\":\"Pass\"}"])
+      (Foldable.all (\t -> Either.isLeft (Common.parse (Text.pack t) >>= Codec.decode Entry.codec)) ["{}", "{\"do\":\"Pass\",\"check\":{\"Life\":{\"player\":\"bob\",\"life\":18}}}", "{\"do\":\"Pass\",\"refuse\":\"Pass\"}"])
       "expected each to fail"
   Spec.it s "has a schema" $
     Common.assertHasSchema s Entry.codec

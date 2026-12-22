@@ -4,7 +4,7 @@
 -- each later source of visibility joins as a term of sees.
 module Parun.Engine.Visibility where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map as Map
 import qualified Data.Set as Set
 import qualified Parun.Engine.Conspiracy as Conspiracy
@@ -67,7 +67,7 @@ revealedNow oid gs =
         RevealWindow.UntilPriority -> True -- CR 701.20a, until Engine.performSettle closes it
         RevealWindow.UntilFirstTurn -> Turn.pregame gs -- CR 103.6b
         RevealWindow.DuringUpkeep turn -> TurnRegisters.turnNumber (GameState.turn gs) == turn && TurnRegisters.phase (GameState.turn gs) == Phase.Beginning BeginningStep.Upkeep -- CR 702.57b
-   in visibleIf (any (any live . Object.revealed) (Game.lookupObject oid gs))
+   in visibleIf (Foldable.any (Foldable.any live . Object.revealed) (Game.lookupObject oid gs))
 
 -- | Whether a player saw what a logged event showed: everyone sees a reveal
 -- (CR 701.20a), only its audience a look (CR 701.20e, 724.4) or a ballot (CR
@@ -173,7 +173,7 @@ witnessed pid logged = case LoggedEvent.event logged of
 seenByEveryone :: ObjectId.ObjectId -> GameState.GameState -> Bool
 seenByEveryone oid gs =
   let printed = PlayerEffect.printedRows gs
-   in all (\seat -> seesGiven printed seat oid gs == Visibility.Visible) (Game.stillPlaying gs)
+   in Foldable.all (\seat -> seesGiven printed seat oid gs == Visibility.Visible) (Game.stillPlaying gs)
 
 -- | CR 724.5: the players whose decisions this player makes, by the reading
 -- Parun.Engine.Decide.deciderFor makes, so a dormant row waiting for its spell
@@ -212,7 +212,7 @@ base printed pid oid gs = case Game.lookupObject oid gs of
 reviewsHandOf :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 reviewsHandOf pid owner gs =
   let settings = MatchScope.settings (GameState.match gs)
-      beside = List.elem owner (Game.neighbours pid gs)
+      beside = Foldable.elem owner (Game.neighbours pid gs)
    in pid == owner || Teams.sameTeam (Game.teams gs) pid owner && (not (GameSettings.alternatingTeams settings) || beside)
 
 -- | CR 401.5 / 400.2 / 708.5: a player effect showing a player's hand, top card
@@ -231,7 +231,7 @@ shownTo printed seat oid gs = case Game.lookupObject oid gs of
           Audience.ThatPlayer -> holder == Just seat
           Audience.Controller -> RowSource.controller row == Just seat
         covers (row, grant) =
-          all (\f -> PlayerEffect.matchesObjectFrom row f oid gs) (Shows.matching grant) && case (Shows.cards grant, zone) of
+          Foldable.all (\f -> PlayerEffect.matchesObjectFrom row f oid gs) (Shows.matching grant) && case (Shows.cards grant, zone) of
             (ShownCards.Hand, Just Zone.Hand) -> True
             (ShownCards.TopOfLibrary, Just Zone.Library) -> isTop
             (ShownCards.FaceDownCreatures, Just Zone.Battlefield) -> Projection.isCreatureOf oid gs && not (Map.member oid (GameState.phasedOut gs)) -- CR 109.2, 702.26b
@@ -239,7 +239,7 @@ shownTo printed seat oid gs = case Game.lookupObject oid gs of
      in -- Only the top card of a library can be shown, so skip the grants below it.
         if zone == Just Zone.Library && not isTop
           then Visibility.Obscured
-          else visibleIf (any (\row -> covers row && reaches row) (foldMap (\h -> PlayerEffect.shownGrantsGiven printed h gs) holder))
+          else visibleIf (Foldable.any (\row -> covers row && reaches row) (foldMap (\h -> PlayerEffect.shownGrantsGiven printed h gs) holder))
 
 -- | CR 401.6: the top card of a player's library, if a player effect reveals it
 -- to every player now. A grant showing it to its owner alone is a look, not a
@@ -251,7 +251,7 @@ shownTo printed seat oid gs = case Game.lookupObject oid gs of
 revealedTop :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
 revealedTop printed pid gs =
   let reveals (_, grant) = Shows.cards grant == ShownCards.TopOfLibrary && Shows.to grant == Audience.Everyone
-   in if any reveals (PlayerEffect.shownGrantsGiven printed pid gs) then Game.shownTop pid gs else Nothing
+   in if Foldable.any reveals (PlayerEffect.shownGrantsGiven printed pid gs) then Game.shownTop pid gs else Nothing
 
 visibleIf :: Bool -> Visibility.Visibility
 visibleIf seen = if seen then Visibility.Visible else Visibility.Obscured

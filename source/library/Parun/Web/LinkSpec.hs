@@ -2,7 +2,7 @@
 
 module Parun.Web.LinkSpec where
 
-import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -121,7 +121,7 @@ spec s =
             let build = Text.pack "b"
                 more = (R.Text (Text.pack "Pass"), Map.empty)
                 fillings = Map.fromList [(PlayerId.MkPlayerId 0, Link.MkFilledByBot Difficulty.MkEasy Persona.MkControl), (PlayerId.MkPlayerId 2, Link.MkFilledHere Link.MkHandedOver), (PlayerId.MkPlayerId 3, Link.MkFilledHere Link.MkYours), (PlayerId.MkPlayerId 4, Link.MkFilledByGoldfish), (PlayerId.MkPlayerId 5, Link.MkFilledByInvite)]
-            Monad.forM_ [Link.MkReplayed (Link.MkPlayedOn (Replay.MkScenario (Text.pack "rules/601 cast")) 7 (PlayerId.MkPlayerId 1) fillings [Nothing, Name.listed (Text.pack "Maya"), Name.chosen (Text.pack "Jo")] (Just 10)), Link.MkReplayed (Link.playedOn (Replay.MkPlayed (Text.pack "abc")) 0 (PlayerId.MkPlayerId 0))] $ \begun -> do
+            Foldable.for_ [Link.MkReplayed (Link.MkPlayedOn (Replay.MkScenario (Text.pack "rules/601 cast")) 7 (PlayerId.MkPlayerId 1) fillings [Nothing, Name.listed (Text.pack "Maya"), Name.chosen (Text.pack "Jo")] (Just 10)), Link.MkReplayed (Link.playedOn (Replay.MkPlayed (Text.pack "abc")) 0 (PlayerId.MkPlayerId 0))] $ \begun -> do
               let game = Link.MkSaved key begun (Map.fromList [(0, (Difficulty.MkHard, Persona.MkAggro))]) [(R.Text (Text.pack "Keep"), Map.empty)] Nothing
               Spec.assertEq s (Link.unsaved build (Link.saved build game <> Text.pack "\n" <> Link.savedReply more)) (Right game {Link.replies = Link.replies game <> [more]})
 
@@ -134,7 +134,7 @@ spec s =
                 game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) [] [] Map.empty GameSettings.plain (Just 5))) Map.empty [(R.Text (Text.pack "Keep"), Map.fromList [(PlayerId.MkPlayerId 0, 300)])] Nothing
                 build = Text.pack "b"
                 stamped = Clock.MkKept (PlayerId.MkPlayerId 0) 299.5 1000000 (Just 1012500)
-            Monad.forM_ [stamped, stamped {Clock.leftAt = Nothing}] $ \ran ->
+            Foldable.for_ [stamped, stamped {Clock.leftAt = Nothing}] $ \ran ->
               Spec.assertEq s (Link.unsaved build (Link.saved build game {Link.running = Just ran})) (Right game {Link.running = Just ran})
             -- page.js drops a running clock's line by this start.
             Spec.assertBool s (Text.isPrefixOf (Text.pack "{\"running\":") (Link.savedRunning stamped)) "the line's start"

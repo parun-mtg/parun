@@ -5,12 +5,14 @@ module Parun.Engine.Mulligan where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Condition as Condition
@@ -89,7 +91,7 @@ openingHands perform seated = do
   -- CR 103.5 sentence 1: every player draws a full opening hand. A short
   -- library sets drewFromEmpty here, and the flag survives the loop -- CR 728.3
   -- / 730.3.
-  Monad.forM_
+  Foldable.for_
     owners
     ( \pid -> do
         n <- State.gets (startingHandSize pid)
@@ -139,18 +141,18 @@ additionalHandSizes pid gs = Maybe.mapMaybe (\oid -> Game.faceOf oid gs >>= Face
 -- `data/scenarios/conspiracy/`'s cr-315-5a and cr-704-5b scenarios prove it.
 additionalHands :: [PlayerId.PlayerId] -> Game.Type.Game ()
 additionalHands owners = do
-  drawn <- Monad.forM owners $ \pid -> do
+  drawn <- Traversable.for owners $ \pid -> do
     first <- State.gets (Game.zoneMembers Zone.Hand pid)
     sizes <- State.gets (additionalHandSizes pid)
-    extras <- Monad.forM sizes (drawHand pid)
+    extras <- Traversable.for sizes (drawHand pid)
     pure (pid, first :| extras)
-  Monad.forM_ drawn $ \(pid, hands) ->
-    Monad.unless (null (NonEmpty.tail hands)) $ do
+  Foldable.for_ drawn $ \(pid, hands) ->
+    Monad.unless (Foldable.null (NonEmpty.tail hands)) $ do
       decider <- State.gets (Decide.deciderFor pid)
       answer <- Game.choose (Prompt.KeepHand decider pid hands)
       -- An index naming no hand keeps the last, so exactly one is always kept.
       let (before, after) = List.genericSplitAt (min answer (Natural.length (NonEmpty.tail hands))) (NonEmpty.toList hands)
-      Monad.forM_ (concat (before <> drop 1 after)) (\oid -> Event.changeZone Settle.none oid Zone.Library)
+      Foldable.for_ (Foldable.concat (before <> drop 1 after)) (\oid -> Event.changeZone Settle.none oid Zone.Library)
       Event.shuffleLibrary pid
 
 -- CR 103.5: one draw for an opening hand, a mulligan's or an additional hand's.
@@ -163,7 +165,7 @@ drawHand :: PlayerId.PlayerId -> Numeric.Natural.Natural -> Game.Type.Game [Obje
 drawHand pid size = do
   before <- State.gets (Game.zoneMembers Zone.Hand pid)
   Monad.replicateM_ (Natural.toIntSaturating size) (drawOpeningCard pid)
-  State.gets (filter (\x -> notElem x before) . Game.zoneMembers Zone.Hand pid)
+  State.gets (filter (\x -> Foldable.notElem x before) . Game.zoneMembers Zone.Hand pid)
 
 -- CR 103.5b / CR 103.6: every action the cards in this player's hand grant from
 -- the window `field` names, keyed by the granting card AND which of that card's
@@ -184,7 +186,7 @@ actionsFor field pid gs =
   let withActions oid = case Game.faceOf oid gs of
         Nothing -> []
         Just face -> zipWith (\i action -> ((oid, HandActionIndex.MkHandActionIndex i), action)) [0 ..] (field face)
-   in concatMap withActions (Game.zoneMembers Zone.Hand pid gs)
+   in Foldable.concatMap withActions (Game.zoneMembers Zone.Hand pid gs)
 
 -- CR 103.6: does this action's own clause allow the player to take it? Gemstone
 -- Caverns' "you're not the starting player" is the pool's one gate, and an action
@@ -215,7 +217,7 @@ revealsItself =
   let isSelfReveal effect = case effect of
         Effect.Reveal reveal -> Reveal.ref reveal == ObjectRef.InSlot Binding.triggerSource
         _ -> False
-   in any isSelfReveal . HandAction.effects
+   in Foldable.any isSelfReveal . HandAction.effects
 
 -- The shared CR 103.5b / CR 103.6 loop: offer this player every action their
 -- hand grants through `field`, on the `question` channel, until they decline or
@@ -324,7 +326,7 @@ handWindowExcept cap revealed field question perform pid =
 openingHandActions :: HandActionPerformer.HandActionPerformer -> [PlayerId.PlayerId] -> Game.Type.Game ()
 openingHandActions perform owners =
   Event.inActiveTeamOrder
-    (\gs -> any (\pid -> any (\((oid, _), action) -> allows pid oid action gs) (actionsFor Face.openingHandActions pid gs)))
+    (\gs -> Foldable.any (\pid -> Foldable.any (\((oid, _), action) -> allows pid oid action gs) (actionsFor Face.openingHandActions pid gs)))
     owners
     (\pid () -> handWindow HandWindowCap.RevealOncePerCard Face.openingHandActions Prompt.OpeningHandAction perform pid)
     ()
@@ -340,13 +342,13 @@ mulliganRounds perform counts deciding = do
   -- `owners`). A player whose hand is already zero cannot mulligan (final
   -- sentence) and is treated as Keep without being asked -- which also drops
   -- them from the pool.
-  decisions <- Monad.forM deciding $ \pid -> do
+  decisions <- Traversable.for deciding $ \pid -> do
     -- CR 103.5b: the window comes FIRST -- the action is taken "at a time they
     -- would declare", and the declaration follows it. Reading the hand size
     -- after it is load-bearing: an action that empties the hand makes this a
     -- forced keep under CR 103.5's final sentence.
     handWindow HandWindowCap.Repeatable Face.mulliganActions Prompt.MulliganAction perform pid
-    handSize <- State.gets (length . Game.zoneMembers Zone.Hand pid)
+    handSize <- State.gets (Foldable.length . Game.zoneMembers Zone.Hand pid)
     if handSize <= 0
       then pure (pid, MulliganDecision.Keep)
       else do
@@ -367,7 +369,7 @@ mulliganRounds perform counts deciding = do
       -- CR 103.5 takes every mulligan simultaneously. parun is sequential;
       -- because a hand is hidden information, applying them in turn order is
       -- observably equivalent.
-      counts2 <- Monad.foldM takeMulligan counts mulliganers
+      counts2 <- Foldable.foldlM takeMulligan counts mulliganers
       -- Kept players have dropped out; only this round's mulliganers decide
       -- again.
       mulliganRounds perform counts2 mulliganers
@@ -403,7 +405,7 @@ declared pid decision offer =
 -- A Natural rather than a Bool, because the caller subtracts this.
 freeMulligans :: GameState.GameState -> Numeric.Natural.Natural
 freeMulligans gs =
-  if length (GameState.seating gs) > 2 || GameSettings.brawl (MatchScope.settings (GameState.match gs))
+  if Foldable.length (GameState.seating gs) > 2 || GameSettings.brawl (MatchScope.settings (GameState.match gs))
     then 1
     else 0
 
@@ -435,7 +437,7 @@ offerFor counts pid gs =
 takeMulligan :: Map.Map PlayerId.PlayerId Numeric.Natural.Natural -> PlayerId.PlayerId -> Game.Type.Game (Map.Map PlayerId.PlayerId Numeric.Natural.Natural)
 takeMulligan counts pid = do
   handIds <- State.gets (Game.zoneMembers Zone.Hand pid)
-  Monad.forM_ handIds (\oid -> Event.changeZone Settle.none oid Zone.Library)
+  Foldable.for_ handIds (\oid -> Event.changeZone Settle.none oid Zone.Library)
   Event.shuffleLibrary pid
   handSize <- State.gets (startingHandSize pid)
   Monad.replicateM_ (Natural.toIntSaturating handSize) (drawOpeningCard pid)
@@ -448,7 +450,7 @@ takeMulligan counts pid = do
   newHand <- State.gets (Game.zoneMembers Zone.Hand pid)
   let n = min counted (Natural.length newHand)
   bottomChosen <-
-    if n > 0 && length newHand >= 2
+    if n > 0 && Foldable.length newHand >= 2
       then do
         decider <- State.gets (Decide.deciderFor pid)
         answer <- Game.choose (Prompt.Bottom decider pid newHand n)
@@ -458,12 +460,12 @@ takeMulligan counts pid = do
         -- naming one card twice would bottom it twice, and the second
         -- changeZone is a no-op on an id that has already moved, so the hand
         -- would end up one card too big rather than visibly wrong.
-        let kept = List.genericTake n (ListUtils.nubOrd (filter (\oid -> List.elem oid newHand) answer))
-            topUp = List.genericTake (n - Natural.length kept) (filter (\oid -> List.notElem oid kept) newHand)
+        let kept = List.genericTake n (ListUtils.nubOrd (filter (\oid -> Foldable.elem oid newHand) answer))
+            topUp = List.genericTake (n - Natural.length kept) (filter (\oid -> Foldable.notElem oid kept) newHand)
         pure (kept <> topUp)
       else -- CR 103.5: with nothing to bottom (a free mulligan, CR 103.5c) or a
       -- hand of 0 or 1, there is exactly one possible outcome; where the rules
       -- leave nothing to ask, don't prompt -- bottom whatever `n` names.
         pure (List.genericTake n newHand)
-  Monad.forM_ bottomChosen (\oid -> Event.changeZone Settle.none oid Zone.Library)
+  Foldable.for_ bottomChosen (\oid -> Event.changeZone Settle.none oid Zone.Library)
   pure (Map.insert pid count counts)

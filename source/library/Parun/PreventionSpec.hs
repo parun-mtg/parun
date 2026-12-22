@@ -9,6 +9,7 @@
 -- Parun.ReplacementSpec, which keeps the machinery.
 module Parun.PreventionSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -104,14 +105,14 @@ wasAskedToReplace responses =
   let isReplacement r = case r of
         Response.ChoseReplacement _ -> True
         _ -> False
-   in any isReplacement responses
+   in Foldable.any isReplacement responses
 
 wasAskedForEntryOption :: [Response.Response] -> Bool
 wasAskedForEntryOption responses =
   let isEntryOption r = case r of
         Response.ChoseEntryOption _ -> True
         _ -> False
-   in any isEntryOption responses
+   in Foldable.any isEntryOption responses
 
 -- Aim every target slot at `victim`, and answer a CR 616.1 race by picking the
 -- candidate whose SOURCE is `preferred` -- by id, so the assertion does not
@@ -156,7 +157,7 @@ wasAskedToOrderDamage =
   let isOrder r = case r of
         Response.OrderedDamage _ -> True
         _ -> False
-   in any isOrder
+   in Foldable.any isOrder
 
 -- Was CR 615.7's batch-division question raised at all? The order question's
 -- twin, for the countdowns counted in points rather than in whole events.
@@ -165,7 +166,7 @@ wasAskedToAllocateDamage =
   let isAllocation r = case r of
         Response.AllocatedDamage _ -> True
         _ -> False
-   in any isAllocation
+   in Foldable.any isAllocation
 
 -- The newest battlefield object whose printed card has this name.
 newestNamed :: CardName.CardName -> GameState.GameState -> Maybe ObjectId.ObjectId
@@ -246,7 +247,7 @@ payingGate fodder p = case p of
 choosePlayerAndSource :: PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
 choosePlayerAndSource pid src p = case p of
   Prompt.ChooseDamageSource _ _ _ candidates ->
-    Maybe.fromMaybe (NonEmpty.head candidates) (List.find (== src) (NonEmpty.toList candidates))
+    Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (== src) (NonEmpty.toList candidates))
   _ -> aimPlayer pid p
 
 -- CR 609.7a's chosen source on the UNBOUNDED shield, whose producer is Auriok
@@ -328,7 +329,7 @@ auriokReplicaSpec s registry = Spec.describe s "Auriok Replica (CR 609.7a)" $ do
     -- here -- and the 2 lands, so neither 20 above is "everything was prevented".
     Spec.assertEqWith s "aiming it at bob's Piker, which shields nothing that happens here, leaves the 2 landing" (S.lifeOf S.alice (after decoy)) (Just 18)
     -- The proxies, after the behaviour.
-    Spec.assertEqWith s "setup: the -2 armed a delayed trigger and it is still waiting" (length (StoredEffects.delayedTriggers (GameState.stored armed))) 1
+    Spec.assertEqWith s "setup: the -2 armed a delayed trigger and it is still waiting" (Foldable.length (StoredEffects.delayedTriggers (GameState.stored armed))) 1
     Spec.assertBool s (Maybe.isNothing (Game.lookupObject abilityId armed)) "setup: CR 608.2m the -2's ability object has ceased, so only the entry still names it"
     Spec.assertBool s (abilityId /= gristId && abilityId /= fireEater) "setup: the id named is the ability object, not Grist and not the Fire-Eater"
     Spec.assertBool s (decoy /= replicaId && decoy /= fireEater) "setup: the id the twin names is bob's Piker"
@@ -402,7 +403,7 @@ preventAllRows gs =
   let isPreventAll re = case re of
         ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.PreventAll _ _) -> True
         _ -> False
-   in length (filter (isPreventAll . ActiveReplacement.effect) (StoredEffects.replacements (GameState.stored gs)))
+   in Foldable.length (filter (isPreventAll . ActiveReplacement.effect) (StoredEffects.replacements (GameState.stored gs)))
 
 -- Attacks with everything and blocks with NOTHING, so an attack's damage reaches
 -- the defending player.

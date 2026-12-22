@@ -7,6 +7,7 @@
 -- activations (Parun.Types.Quantity's ActivationsThisTurn) and sit below Cost.
 module Parun.Engine.Loyalty where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Types.Cost as Cost
@@ -22,7 +23,7 @@ import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 -- card prints, which is why Jace Beleren's abilities carry no
 -- ActivationRestriction.SorcerySpeed.
 isLoyaltyCost :: Cost.Cost Keyword.Type.Keyword -> Bool
-isLoyaltyCost cost = any isLoyaltyComponent (Cost.components cost)
+isLoyaltyCost cost = Foldable.any isLoyaltyComponent (Cost.components cost)
 
 -- The same question in the shape a cost adjustment asks it
 -- (Parun.Types.ActivationCriteria.whichLoyalty, Parun.Types.LoyaltyKind).

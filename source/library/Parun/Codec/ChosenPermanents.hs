@@ -2,7 +2,7 @@
 
 module Parun.Codec.ChosenPermanents where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Codec.CardSelection as CardSelection
@@ -52,7 +52,7 @@ codec =
 validZones :: ChosenPermanents.ChosenPermanents -> Either Text.Text ChosenPermanents.ChosenPermanents
 validZones choice
   | not (Zone.shared (ChosenPermanents.zone choice)) = Left (Text.pack ("ChosenPermanents: CR 400.1 gives each player their own " <> show (ChosenPermanents.zone choice)))
-  | Just zone <- List.find Zone.shared (Set.toList (ChosenPermanents.ownZones choice)) = Left (Text.pack ("ChosenPermanents: CR 400.1 gives no player their own " <> show zone))
+  | Just zone <- Foldable.find Zone.shared (Set.toList (ChosenPermanents.ownZones choice)) = Left (Text.pack ("ChosenPermanents: CR 400.1 gives no player their own " <> show zone))
   | Set.member Zone.Library (ChosenPermanents.ownZones choice) = Left (Text.pack "ChosenPermanents: CR 701.23a finds a library card by a search")
   | PlayerRef.Relative relation <- ChosenPermanents.chooser choice,
     relation /= PlayerRelation.You,

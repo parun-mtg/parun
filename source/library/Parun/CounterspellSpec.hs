@@ -8,6 +8,7 @@
 -- can still be countered by. The machinery is Parun.ResolveSpec.
 module Parun.CounterspellSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -121,8 +122,8 @@ standstillSpec s registry =
         standstill <- S.printingOf s registry "Standstill"
         boil <- S.printingOf s registry "Boil"
         piker <- S.printingOf s registry "Goblin Piker"
-        let addLands pid n g = List.foldl' (\g2 _ -> snd (S.addPermanent mountain pid g2)) g [1 .. (n :: Int)]
-            stock pid n g = List.foldl' (\g2 _ -> snd (S.addLibraryCard piker pid g2)) g [1 .. (n :: Int)]
+        let addLands pid n g = Foldable.foldl' (\g2 _ -> snd (S.addPermanent mountain pid g2)) g [1 .. (n :: Int)]
+            stock pid n g = Foldable.foldl' (\g2 _ -> snd (S.addLibraryCard piker pid g2)) g [1 .. (n :: Int)]
             (standstillId, withEnchantment) = S.addPermanent standstill S.alice S.threePlayerGame
             -- Four cards each for the two drawers, so CR 104.3c decks nobody.
             stocked = stock S.carol 4 (stock S.alice 4 (addLands S.bob 4 withEnchantment))
@@ -145,7 +146,7 @@ standstillSpec s registry =
         -- declines every offer it also rules out an accidental payment.
         Spec.assertEqWith s "no payment was ever offered" (payResponses transcript) []
         Spec.assertBool s (not (Set.member standstillId (GameState.battlefield after))) "and Standstill was sacrificed anyway"
-        Spec.assertEqWith s "CR 701.21a: into its owner's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+        Spec.assertEqWith s "CR 701.21a: into its owner's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
         -- Both of bob's opponents, and not bob: the third seat is what separates
         -- "that player's opponents" from "you".
         Spec.assertEqWith s "so each of bob's opponents drew three, and bob drew none" (fmap (\x -> S.handSize x after) [S.alice, S.bob, S.carol]) [3, 0, 3]
@@ -162,7 +163,7 @@ hackBoard mountain island magicalHack cancel =
   let (mountainId, g1) = S.addPermanent mountain S.alice (Setup.emptyGame S.bothPlayers)
       (_aliceIsland, g2) = S.addPermanent island S.alice g1
       (g3, hackId) = S.handOne magicalHack g2
-      g4 = List.foldl' (\g _ -> snd (S.addPermanent island S.bob g)) g3 [1 :: Int .. 3]
+      g4 = Foldable.foldl' (\g _ -> snd (S.addPermanent island S.bob g)) g3 [1 :: Int .. 3]
       (cancelId, g5) = S.addHandCard cancel S.bob g4
    in (mountainId, hackId, cancelId, g5)
 
@@ -271,7 +272,7 @@ magicalHackDurationSpec s registry = Spec.describe s "MagicalHackDuration" $ do
   Spec.it s "CR 611.2b a satisfied duration starts, and the theft takes hold" $ do
     (pikerId, after) <- theftChain s registry 1 1
     Spec.assertEqWith s "alice controls the Piker" (Projection.controllerOf pikerId after) (Just S.alice)
-    Spec.assertEqWith s "the stack emptied" (length (TurnRegisters.stack (GameState.turn after))) 0
+    Spec.assertEqWith s "the stack emptied" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
 
 -- Aims every target slot at `oid` as an object (the SpellsAndPermanents pool's
 -- recipient shape), and swaps `from` for `to` when the text-changer asks. Every
@@ -327,7 +328,7 @@ textSwapLegalitySpec s registry = Spec.describe s "TextSwapLegality" $ do
     let (mountainId, hackId, _cancelId, gs) = hackBoard mountain island magicalHack cancel
         swaps = Projection.textChangesAffecting mountainId (S.runPure (hackAt mountainId Subtype.Mountain Subtype.Mountain) gs (S.cast S.alice hackId >> Stack.resolveTop))
     Spec.assertEqWith s "no stored swap names one word twice" (filter (uncurry (==)) swaps) []
-    Spec.assertEqWith s "the Hack still stored one swap" (length swaps) 1
+    Spec.assertEqWith s "the Hack still stored one swap" (Foldable.length swaps) 1
 
 -- Into the Flood Maw cast by alice with its gift promised to bob and aimed at
 -- bob's Sol Ring; optionally an Artificial Evolution at the spell swapping the
@@ -345,7 +346,7 @@ floodMawChain s registry swap = do
       promising :: Prompt.Prompt r -> r
       promising p = case p of
         Prompt.ChooseKicker {} -> KickerDecision.Pays 1
-        Prompt.ChooseTargets _ _ _ sets -> Map.map (Set.filter (\x -> elem x [Recipient.ToCreature ringId, Recipient.ToObject ringId]) . snd) sets
+        Prompt.ChooseTargets _ _ _ sets -> Map.map (Set.filter (\x -> Foldable.elem x [Recipient.ToCreature ringId, Recipient.ToObject ringId]) . snd) sets
         _ -> S.identityAnswer p
       onStack = S.runPure promising g3 (S.cast S.alice mawId)
       spellId = case TurnRegisters.stack (GameState.turn onStack) of
@@ -517,13 +518,13 @@ insuredChain s registry hostName swap = do
       settled = S.runPure S.identityAnswer killed Engine.settleForPriority
       -- CR 702.135b: a host holding a printed instance AND a granted one puts two
       -- triggers on the stack, so resolving the top once is not enough.
-      drain gs = if null (TurnRegisters.stack (GameState.turn gs)) then gs else S.runPure S.identityAnswer gs Stack.resolveTop
-      after = List.foldl' (\gs _ -> drain gs) settled [1 :: Int .. 4]
+      drain gs = if Foldable.null (TurnRegisters.stack (GameState.turn gs)) then gs else S.runPure S.identityAnswer gs Stack.resolveTop
+      after = Foldable.foldl' (\gs _ -> drain gs) settled [1 :: Int .. 4]
   pure (hostId, insured, S.tokensOf after, after)
 
 -- The subtype lists of `tokens`, sorted, so one assertion carries both the
 -- multiset and the count -- an empty token list cannot satisfy it the way a
--- mapM_ over the same assertion would.
+-- traverse_ over the same assertion would.
 tokenSubtypes :: [ObjectId.ObjectId] -> GameState.GameState -> [[Subtype.Subtype]]
 tokenSubtypes tokens gs = List.sort (fmap (\oid -> Set.toList (Projection.subtypesOf oid gs)) tokens)
 
@@ -587,7 +588,7 @@ goblinWarStrikeChain s registry swap = do
   goblinWarStrike <- S.printingOf s registry "Goblin War Strike"
   artificialEvolution <- S.printingOf s registry "Artificial Evolution"
   let board =
-        List.foldl'
+        Foldable.foldl'
           (\gs printing -> snd (S.addPermanent printing S.alice gs))
           (S.landsFor island S.alice 1 (S.landsInPlay mountain 1))
           [goblinPiker, goblinPiker, glistenerElf, glistenerElf, glistenerElf, glistenerElf]
@@ -699,7 +700,7 @@ clavilenoChain s registry swap = do
       (clavilenoId, victimId) = case mine of
         [a, b] -> (a, b)
         _ -> (ObjectId.MkObjectId 998, ObjectId.MkObjectId 999)
-      withLands = List.foldl' (\g p -> snd (S.addPermanent p S.alice g)) board [island, swamp, swamp, swamp]
+      withLands = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) board [island, swamp, swamp, swamp]
       (evolutionId, g1) = S.addHandCard artificialEvolution S.alice withLands
       (murderId, g2) = S.addHandCard murder S.alice g1
       g3 = snd (S.addLibraryCard swamp S.alice g2)
@@ -768,9 +769,9 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
   -- names moves: Rogue is untouched, in the type line and in the name alike.
   Spec.it s "CR 111.4 an unevolved Bitterblossom still mints a Faerie Rogue Token" $ do
     (tokens, after) <- bitterblossomChain s registry Nothing
-    Spec.assertEqWith s "one token" (length tokens) 1
-    mapM_ (\oid -> Spec.assertEqWith s "Creature -- Faerie Rogue" (Projection.subtypesOf oid after) (Set.fromList [Subtype.Faerie, Subtype.Rogue])) tokens
-    mapM_ (\oid -> Spec.assertEqWith s "named Faerie Rogue Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Faerie Rogue Token")))) tokens
+    Spec.assertEqWith s "one token" (Foldable.length tokens) 1
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Faerie Rogue" (Projection.subtypesOf oid after) (Set.fromList [Subtype.Faerie, Subtype.Rogue])) tokens
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "named Faerie Rogue Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Faerie Rogue Token")))) tokens
 
   -- CR 612.2's limit on the same rule: a text-changing effect changes only words
   -- "used in the correct way". Synthetic Ursine Rite ({1}{G} Sorcery, "Create a
@@ -785,9 +786,9 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
   -- The control first, so the pair cannot pass on a chain that minted nothing.
   Spec.it s "CR 111.4 an unevolved Ursine Rite mints a Bear named Bearer of the Wilds" $ do
     (tokens, after) <- syntheticTokenChain s registry "Synthetic Ursine Rite" Nothing
-    Spec.assertEqWith s "one token" (length tokens) 1
-    mapM_ (\oid -> Spec.assertEqWith s "named Bearer of the Wilds" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Bearer of the Wilds")))) tokens
-    mapM_ (\oid -> Spec.assertEqWith s "Creature -- Bear" (Projection.subtypesOf oid after) (Set.singleton Subtype.Bear)) tokens
+    Spec.assertEqWith s "one token" (Foldable.length tokens) 1
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "named Bearer of the Wilds" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Bearer of the Wilds")))) tokens
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Bear" (Projection.subtypesOf oid after) (Set.singleton Subtype.Bear)) tokens
 
   -- CR 205.3m's one two-word creature type, which is why the boundary test cannot
   -- be a whitespace tokenizer: Synthetic Temporal Summons ({1}{U} Sorcery, "Create
@@ -796,9 +797,9 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
   -- a Time Lord token at all (Scryfall is:token t:"time lord", 2026-09-06, no hit).
   Spec.it s "CR 111.4 an unevolved Temporal Summons mints a Time Lord Token" $ do
     (tokens, after) <- syntheticTokenChain s registry "Synthetic Temporal Summons" Nothing
-    Spec.assertEqWith s "one token" (length tokens) 1
-    mapM_ (\oid -> Spec.assertEqWith s "named Time Lord Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Time Lord Token")))) tokens
-    mapM_ (\oid -> Spec.assertEqWith s "Creature -- Time Lord" (Projection.subtypesOf oid after) (Set.singleton Subtype.TimeLord)) tokens
+    Spec.assertEqWith s "one token" (Foldable.length tokens) 1
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "named Time Lord Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Time Lord Token")))) tokens
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Time Lord" (Projection.subtypesOf oid after) (Set.singleton Subtype.TimeLord)) tokens
 
   -- CR 612.2a through a keyword's own word: Into the Flood Maw ({U} Instant,
   -- "Gift a tapped Fish ... Return target creature an opponent controls to its
@@ -813,16 +814,16 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
   Spec.it s "CR 702.174f an unevolved promised Into the Flood Maw gives bob a tapped Fish Token" $ do
     (tokens, after) <- floodMawChain s registry Nothing
     Spec.assertEqWith s "one token, bob's" (fmap (\x -> Projection.controllerOf x after) tokens) [Just S.bob]
-    mapM_ (\oid -> Spec.assertEqWith s "Creature -- Fish" (Projection.subtypesOf oid after) (Set.singleton Subtype.Fish)) tokens
-    mapM_ (\oid -> Spec.assertEqWith s "named Fish Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Fish Token")))) tokens
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Fish" (Projection.subtypesOf oid after) (Set.singleton Subtype.Fish)) tokens
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "named Fish Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Fish Token")))) tokens
   Spec.it s "CR 612.2a an Evolution swapping Fish for Elf on a promised Into the Flood Maw gives bob a tapped 1/1 blue Elf Token" $ do
     (tokens, after) <- floodMawChain s registry (Just (Subtype.Fish, Subtype.Elf))
     Spec.assertEqWith s "one token, bob's" (fmap (\x -> Projection.controllerOf x after) tokens) [Just S.bob]
-    mapM_ (\oid -> Spec.assertEqWith s "Creature -- Elf" (Projection.subtypesOf oid after) (Set.singleton Subtype.Elf)) tokens
-    mapM_ (\oid -> Spec.assertEqWith s "named Elf Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Elf Token")))) tokens
-    mapM_ (\oid -> Spec.assertEqWith s "tapped" (fmap Object.tapped (Game.lookupObject oid after)) (Just TapState.Tapped)) tokens
-    mapM_ (\oid -> Spec.assertEqWith s "blue" (Projection.colorsOf oid after) (Set.singleton Color.Blue)) tokens
-    mapM_ (\oid -> Spec.assertEqWith s "1/1" (Projection.powerOf oid after, Projection.toughnessOf oid after) (Just 1, Just 1)) tokens
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Elf" (Projection.subtypesOf oid after) (Set.singleton Subtype.Elf)) tokens
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "named Elf Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Elf Token")))) tokens
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "tapped" (fmap Object.tapped (Game.lookupObject oid after)) (Just TapState.Tapped)) tokens
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "blue" (Projection.colorsOf oid after) (Set.singleton Color.Blue)) tokens
+    Foldable.traverse_ (\oid -> Spec.assertEqWith s "1/1" (Projection.powerOf oid after, Projection.toughnessOf oid after) (Just 1, Just 1)) tokens
 
   -- CR 612.3's boundary on afterlife: "any abilities that are granted to an
   -- object can't be modified by text-changing effects that affect that object".
@@ -856,7 +857,7 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
   -- neither prints.
   Spec.it s "CR 608.2b an unevolved Piety Charm resolves and the Soldier is 5/3" $ do
     (soldierId, gobId, after) <- pietyCharmChain s registry Nothing
-    Spec.assertEqWith s "the stack emptied" (length (TurnRegisters.stack (GameState.turn after))) 0
+    Spec.assertEqWith s "the stack emptied" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
     Spec.assertEqWith s "3/1 plus 2/2" (S.powerToughnessOf soldierId after) (Just (5, 3))
     Spec.assertEqWith s "and the Goblin beside it is untouched" (S.powerToughnessOf gobId after) (Just (2, 1))
 
@@ -885,7 +886,7 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
   Spec.it s "CR 120.1 an unevolved Goblin War Strike counts Goblins" $ do
     after <- goblinWarStrikeChain s registry Nothing
     Spec.assertEqWith s "bob took 2, one per Goblin alice controls" (S.lifeOf S.bob after) (Just 18)
-    Spec.assertEqWith s "the stack emptied" (length (TurnRegisters.stack (GameState.turn after))) 0
+    Spec.assertEqWith s "the stack emptied" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
 
   -- CR 612.1 into a quoted ability a RESOLUTION grants: the words are printed on
   -- the GRANTER, so a text change affecting the Clavileño rewrites them before
@@ -914,7 +915,7 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
     (wolf, werewolf, _, shielded, after) <- moonmistShieldChain s registry Nothing
     Spec.assertEqWith s "the Wolf's and the Werewolf's 3s landed and the Piker's 2 did not" (fmap DamageEvent.source (S.damageEventsOf after)) [wolf, werewolf]
     Spec.assertEqWith s "so alice is on 14" (S.lifeOf S.alice after) (Just 14)
-    Spec.assertEqWith s "supporting: the Moonmist left one floating shield" (length (StoredEffects.replacements (GameState.stored shielded))) 1
+    Spec.assertEqWith s "supporting: the Moonmist left one floating shield" (Foldable.length (StoredEffects.replacements (GameState.stored shielded))) 1
     Spec.assertEqWith s "supporting: alice started on 20" (S.lifeOf S.alice shielded) (Just 20)
 
   -- And the point: with Werewolf replaced by Goblin, the shield the SAME spell
@@ -926,7 +927,7 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
     (wolf, _, piker, shielded, after) <- moonmistShieldChain s registry (Just (Subtype.Werewolf, Subtype.Goblin))
     Spec.assertEqWith s "the Wolf's 3 and the Piker's 2 landed and the Werewolf's 3 did not" (fmap DamageEvent.source (S.damageEventsOf after)) [wolf, piker]
     Spec.assertEqWith s "so alice is on 15" (S.lifeOf S.alice after) (Just 15)
-    Spec.assertEqWith s "supporting: the Moonmist left one floating shield" (length (StoredEffects.replacements (GameState.stored shielded))) 1
+    Spec.assertEqWith s "supporting: the Moonmist left one floating shield" (Foldable.length (StoredEffects.replacements (GameState.stored shielded))) 1
     Spec.assertEqWith s "supporting: alice started on 20" (S.lifeOf S.alice shielded) (Just 20)
 
 -- CR 612.1 reaching a word inside a COUNTER KIND. CR 122.1b's keyword counter
@@ -1138,8 +1139,8 @@ weighTheTriggerSpec s registry = Spec.describe s "Synthetic Weigh the Trigger" $
     piker <- S.printingOf s registry "Goblin Piker"
     weigh <- S.printingOf s registry "Synthetic Weigh the Trigger"
     let (flashId, withFlash) = S.addPermanent aetherFlash S.alice (Setup.emptyGame S.bothPlayers)
-        withMountains = List.foldl' (\g _ -> snd (S.addPermanent mountain S.alice g)) withFlash [1 .. (2 :: Int)]
-        withIslands = List.foldl' (\g _ -> snd (S.addPermanent island S.bob g)) withMountains [1 .. (2 :: Int)]
+        withMountains = Foldable.foldl' (\g _ -> snd (S.addPermanent mountain S.alice g)) withFlash [1 .. (2 :: Int)]
+        withIslands = Foldable.foldl' (\g _ -> snd (S.addPermanent island S.bob g)) withMountains [1 .. (2 :: Int)]
         (weighId, withWeigh) = S.addHandCard weigh S.bob withIslands
         (pikerId, gs) = S.addHandCard piker S.alice withWeigh
         cast = S.runPure S.identityAnswer gs (S.cast S.alice pikerId)
@@ -1150,7 +1151,7 @@ weighTheTriggerSpec s registry = Spec.describe s "Synthetic Weigh the Trigger" $
         weighed = S.runPure S.identityAnswer placed (S.cast S.bob weighId)
         countered = S.runPure S.identityAnswer weighed Stack.resolveTop
         after = S.runPure S.identityAnswer countered Engine.settleForPriority
-    Spec.assertEqWith s "the trigger is the only thing on the stack before the Weigh" (length (TurnRegisters.stack (GameState.turn placed))) 1
+    Spec.assertEqWith s "the trigger is the only thing on the stack before the Weigh" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
     Spec.assertEqWith s "the Piker survived: the trigger never resolved (CR 701.6a)" (S.countOnBattlefieldByName (CardName.MkCardName $ Text.pack "Goblin Piker") S.alice after) 1
     Spec.assertEqWith s "no damage was ever dealt" (fmap DamageEvent.amount (Maybe.mapMaybe Event.damageOf (S.eventsOf after))) []
     -- The number itself, pinned against the two wrong answers: Nothing, and the
@@ -1162,10 +1163,10 @@ weighTheTriggerSpec s registry = Spec.describe s "Synthetic Weigh the Trigger" $
       _ -> Spec.assertFailure s "expected exactly one ability on the stack"
     -- Supporting: the Weigh really was cast and really did counter, CR 608.2n's
     -- cease for the ability and CR 701.6a's graveyard for the spell that did it.
-    Spec.assertEqWith s "the Weigh went on the stack over the trigger" (length (TurnRegisters.stack (GameState.turn weighed))) 2
+    Spec.assertEqWith s "the Weigh went on the stack over the trigger" (Foldable.length (TurnRegisters.stack (GameState.turn weighed))) 2
     Spec.assertEqWith s "and the stack is empty afterwards" (TurnRegisters.stack (GameState.turn after)) []
-    Spec.assertEqWith s "alice's graveyard is empty: the trigger ceased rather than moving" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
-    Spec.assertEqWith s "bob's holds the spent Weigh alone" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
+    Spec.assertEqWith s "alice's graveyard is empty: the trigger ceased rather than moving" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
+    Spec.assertEqWith s "bob's holds the spent Weigh alone" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
     Spec.assertBool s (Set.member flashId (GameState.battlefield after)) "and Aether Flash itself is untouched"
   -- The negative, and what it does NOT prove: the same Aether Flash sitting on
   -- the stack as a SPELL is no target for the Weigh, but CR 113.9 is what
@@ -1177,8 +1178,8 @@ weighTheTriggerSpec s registry = Spec.describe s "Synthetic Weigh the Trigger" $
     island <- S.printingOf s registry "Island"
     aetherFlash <- S.printingOf s registry "Aether Flash"
     weigh <- S.printingOf s registry "Synthetic Weigh the Trigger"
-    let withMountains = List.foldl' (\g _ -> snd (S.addPermanent mountain S.alice g)) (Setup.emptyGame S.bothPlayers) [1 .. (4 :: Int)]
-        withIslands = List.foldl' (\g _ -> snd (S.addPermanent island S.bob g)) withMountains [1 .. (2 :: Int)]
+    let withMountains = Foldable.foldl' (\g _ -> snd (S.addPermanent mountain S.alice g)) (Setup.emptyGame S.bothPlayers) [1 .. (4 :: Int)]
+        withIslands = Foldable.foldl' (\g _ -> snd (S.addPermanent island S.bob g)) withMountains [1 .. (2 :: Int)]
         (weighId, withWeigh) = S.addHandCard weigh S.bob withIslands
         (flashId, gs) = S.addHandCard aetherFlash S.alice withWeigh
         onStack = S.runPure S.identityAnswer gs (S.cast S.alice flashId)
@@ -1241,7 +1242,7 @@ indestructibleSpec s registry = Spec.describe s "Indestructible" $ do
         zeroed = S.addCounter CounterKind.MinusOneMinusOne 1 myrId gs
         after = S.settleSba zeroed
     Spec.assertEqWith s "Myr left the battlefield" (S.creaturesInPlay S.bob after) 0
-    Spec.assertEqWith s "Myr in the graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
+    Spec.assertEqWith s "Myr in the graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
   Spec.it s "CR 704.5f regeneration does NOT save a creature with toughness <= 0" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (victim, gs) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers) -- 2/1

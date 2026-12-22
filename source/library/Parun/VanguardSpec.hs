@@ -8,6 +8,7 @@
 -- included, is a scenario under data/scenarios/vanguard.
 module Parun.VanguardSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -112,6 +113,6 @@ spec s registry = Spec.describe s "Vanguard" $ do
       Just steward -> do
         let gone = Event.forgetObject placed steward
             control = gone {GameState.snapshots = (GameState.snapshots gone) {Snapshots.lastKnown = Map.adjust (\lk -> lk {LastKnown.home = Zone.Battlefield}) steward (Snapshots.lastKnown (GameState.snapshots gone))}}
-            hasOne g = fmap (not . null . Filter.activatedAbilityCosts) (Projection.viewWithLastKnownAnywhere g steward)
+            hasOne g = fmap (not . Foldable.null . Filter.activatedAbilityCosts) (Projection.viewWithLastKnownAnywhere g steward)
         Spec.assertBool s (hasOne gone == Just True) "CR 608.2h: the record's view has the activated ability"
         Spec.assertBool s (hasOne control == Just False) "and the same record with a battlefield home does not"

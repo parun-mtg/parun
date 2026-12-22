@@ -15,7 +15,7 @@
 module Parun.ProjectionSpec where
 
 import qualified Control.Monad as Monad
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -664,7 +664,7 @@ fromArtifacts = Keyword.Protection Protection.MkProtection {Protection.quality =
 preferTarget :: [Recipient.Recipient] -> Prompt.Prompt r -> r
 preferTarget wanted p = case p of
   Prompt.ChooseTargets _ _ _ sets ->
-    fmap (\(_, legal) -> maybe Set.empty Set.singleton (List.find (\x -> Set.member x legal) wanted)) sets
+    fmap (\(_, legal) -> maybe Set.empty Set.singleton (Foldable.find (\x -> Set.member x legal) wanted)) sets
   _ -> S.identityAnswer p
 
 -- Tower of the Magistrate's second ability, activated at `victim` and resolved
@@ -683,7 +683,7 @@ toweredBoard s registry victim gs = do
   let (towerId, placed) = S.addPermanent tower S.alice (S.landsFor plains S.alice 2 gs)
   case Projection.abilitiesOf towerId placed of
     [_, protect] -> pure (S.runPure (preferTarget [Recipient.ToCreature victim]) placed (do Activate.activateAbility S.alice towerId protect; Stack.resolveTop))
-    abilities -> Spec.assertFailure s ("expected exactly two Tower abilities, got " <> show (length abilities))
+    abilities -> Spec.assertFailure s ("expected exactly two Tower abilities, got " <> show (Foldable.length abilities))
 
 -- Synthetic Grave Bulwark ({2}{W} Creature -- Spirit, "Creatures you control
 -- have protection from artifacts." with the ability functioning from the
@@ -844,7 +844,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
           (pikerId, g1) = S.addPermanent piker S.alice g0
           humbled = S.withHumility humility g1
           stamp = Timestamp.unwrap (humilityTimestamp humility humbled)
-          granted ts = List.foldl' (\g sa -> S.withEffectAt pikerId (Timestamp.MkTimestamp ts) (Modification.GainAbility (GrantedAbility.Static sa)) g) humbled abilities
+          granted ts = Foldable.foldl' (\g sa -> S.withEffectAt pikerId (Timestamp.MkTimestamp ts) (Modification.GainAbility (GrantedAbility.Static sa)) g) humbled abilities
       Spec.assertEqWith s "the grant stamped after Humility stands" (S.powerToughnessOf seerId (granted (stamp + 1))) (Just (2, 2))
       Spec.assertEqWith s "the grant stamped before Humility is taken" (S.powerToughnessOf seerId (granted (stamp - 1))) (Just (1, 1))
 
@@ -1321,7 +1321,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     bloodMoon <- S.printingOf s registry "Blood Moon"
     let (growthId, forestId, gs) = entwinedGrove forest wildGrowth grove bloodMoon True
     Spec.assertEqWith s "the Wild Growth is a Mountain land" (Projection.cardTypesOf growthId gs, Projection.subtypesOf growthId gs) (Set.fromList [CardType.Enchantment, CardType.Land], Set.fromList [Subtype.Type.Aura, Subtype.Type.Mountain])
-    Spec.assertBool s (null (Projection.triggeredAbilitiesOf growthId gs)) "and CR 305.7 took its mana trigger"
+    Spec.assertBool s (Foldable.null (Projection.triggeredAbilitiesOf growthId gs)) "and CR 305.7 took its mana trigger"
     Spec.assertEqWith s "the basic Forest is untouched" (Projection.subtypesOf forestId gs) (Set.singleton Subtype.Type.Forest)
 
   Spec.it s "CR 613.8b Blood Moon still waits for the Grove with the timestamps swapped (Blood Moon older)" $ do
@@ -1331,7 +1331,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     bloodMoon <- S.printingOf s registry "Blood Moon"
     let (growthId, _, gs) = entwinedGrove forest wildGrowth grove bloodMoon False
     Spec.assertEqWith s "still a Mountain land, order-independent" (Projection.cardTypesOf growthId gs, Projection.subtypesOf growthId gs) (Set.fromList [CardType.Enchantment, CardType.Land], Set.fromList [Subtype.Type.Aura, Subtype.Type.Mountain])
-    Spec.assertBool s (null (Projection.triggeredAbilitiesOf growthId gs)) "still no mana trigger"
+    Spec.assertBool s (Foldable.null (Projection.triggeredAbilitiesOf growthId gs)) "still no mana trigger"
 
   -- CR 305.7 / 613.8a: the Grove makes the Mirage a land and sets its subtype, so
   -- the Mirage's own layer-4 ability depends on the Grove for its existence and
@@ -2018,8 +2018,8 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "and leaves his Hill Giant, which is no Goblin" (Projection.controllerOf nonGoblin gs) (Just S.bob)
     Spec.assertEqWith s "a Goblin entering later is taken too (CR 611.3a)" (Projection.controllerOf late later) (Just S.alice)
     Spec.assertEqWith s "without the enchantment bob keeps his Goblin" (Projection.controllerOf goblin without) (Just S.bob)
-    Spec.assertBool s (elem goblin (Projection.controls S.alice gs)) "so the Goblin is in alice's battlefield permanents"
-    Spec.assertBool s (notElem goblin (Projection.controls S.bob gs)) "and not in bob's"
+    Spec.assertBool s (Foldable.elem goblin (Projection.controls S.alice gs)) "so the Goblin is in alice's battlefield permanents"
+    Spec.assertBool s (Foldable.notElem goblin (Projection.controls S.bob gs)) "and not in bob's"
 
   -- The layer-1 half of the same read. CR 613.2c makes an object's COPIABLE
   -- values what layer 1 leaves behind, and CR 613.8a confines dependency to one
@@ -2261,7 +2261,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         let board = snd (Engine.runGamePure S.aggressiveAnswer warded (Combat.declareAttackers S.manaPerformer S.alice))
         Spec.assertBool s (not (Combat.legalBlockDeclaration S.bob (Map.singleton artifact (Set.singleton attacker)) board)) "the Icehide Golem may not block it"
         Spec.assertBool s (Combat.legalBlockDeclaration S.bob (Map.singleton black (Set.singleton attacker)) board) "the Cabal Evangel beside it may, so nothing else refused the declaration"
-        Spec.assertEqWith s "CR 611.2a one stored continuous effect, and nothing in the command zone" (length (StoredEffects.continuousEffects (GameState.stored board)), Set.size (GameState.command board)) (1, 0)
+        Spec.assertEqWith s "CR 611.2a one stored continuous effect, and nothing in the command zone" (Foldable.length (StoredEffects.continuousEffects (GameState.stored board)), Set.size (GameState.command board)) (1, 0)
         Spec.assertBool s (Projection.hasKeyword fromArtifacts attacker board) "and the attacker really holds the protection"
       _ -> Spec.assertFailure s "fixture should have one attacker and two blockers"
   Spec.it s "CR 113.6b a graveyard grant's protection still prevents the artifact's damage" $ do
@@ -2277,7 +2277,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (S.onBattlefield mineId byArtifact) "the artifact source's 2 is prevented"
     Spec.assertEqWith s "CR 615.6 with nothing marked on it" (S.damageOf mineId byArtifact) (Just 0)
     Spec.assertBool s (not (S.onBattlefield mineId byCreature)) "and the same 2 from the nonartifact source kills it, so 2 really is lethal here"
-    Spec.assertEqWith s "CR 113.6b no stored effect and nothing in the command zone: the graveyard is the only grantor" (length (StoredEffects.continuousEffects (GameState.stored board)), Set.size (GameState.command board)) (0, 0)
+    Spec.assertEqWith s "CR 113.6b no stored effect and nothing in the command zone: the graveyard is the only grantor" (Foldable.length (StoredEffects.continuousEffects (GameState.stored board)), Set.size (GameState.command board)) (0, 0)
     Spec.assertBool s (Projection.hasKeyword fromArtifacts mineId board) "and the layer fold gave alice's creature the protection"
     Spec.assertBool s (not (Projection.hasKeyword fromArtifacts artifactId board)) "which bob's Golem does not have"
 
@@ -2500,9 +2500,9 @@ levelerSpec s registry = Spec.describe s "Leveler" $ do
     (oid, gs) <- studentBoard s registry 1
     let seven = S.addCounter CounterKind.Level 7 oid gs
         (spellId, withSpell) = S.spellOnStack piker S.alice gs
-    Spec.assertBool s (not (null (levelUpsOf oid gs))) "offered at zero counters"
-    Spec.assertBool s (not (null (levelUpsOf oid (S.addCounter CounterKind.Level 6 oid gs)))) "offered at six"
-    Spec.assertBool s (not (null (levelUpsOf oid seven))) "and still offered past the last level symbol"
+    Spec.assertBool s (not (Foldable.null (levelUpsOf oid gs))) "offered at zero counters"
+    Spec.assertBool s (not (Foldable.null (levelUpsOf oid (S.addCounter CounterKind.Level 6 oid gs)))) "offered at six"
+    Spec.assertBool s (not (Foldable.null (levelUpsOf oid seven))) "and still offered past the last level symbol"
     Spec.assertEqWith
       s
       "not during combat"
@@ -2529,7 +2529,7 @@ levelerSpec s registry = Spec.describe s "Leveler" $ do
             }
       )
       []
-    Spec.assertBool s (elem spellId (TurnRegisters.stack (GameState.turn withSpell))) "the stack really is occupied"
+    Spec.assertBool s (Foldable.elem spellId (TurnRegisters.stack (GameState.turn withSpell))) "the stack really is occupied"
     Spec.assertEqWith s "not with a spell on the stack" (levelUpsOf oid withSpell) []
 
   -- CR 302.6 reaches an ability only through a tap or untap symbol in its cost,
@@ -2541,8 +2541,8 @@ levelerSpec s registry = Spec.describe s "Leveler" $ do
   Spec.it s "CR 302.6 a Student that arrived this turn can still level up" $ do
     (oid, gs) <- studentBoard s registry 1
     let sick = gs {GameState.objects = Map.adjust (\o -> o {Object.sickness = Sickness.Sick}) oid (GameState.objects gs)}
-    Spec.assertBool s (not (null (levelUpsOf oid sick))) "offered while summoning sick"
-    Spec.assertBool s (not (null (levelUpsOf oid gs))) "and once it has settled"
+    Spec.assertBool s (not (Foldable.null (levelUpsOf oid sick))) "offered while summoning sick"
+    Spec.assertBool s (not (Foldable.null (levelUpsOf oid gs))) "and once it has settled"
 
 -- alice controls a Student of Warfare and `plains` untapped Plains, in her
 -- precombat main phase with priority.
@@ -2573,7 +2573,7 @@ levelsOn oid gs = case Game.lookupObject oid gs of
 -- battlefield this counts exactly the Plains the level-up costs consumed.
 tappedCount :: GameState.GameState -> Int
 tappedCount gs =
-  length
+  Foldable.length
     ( do
         oid <- Set.toList (GameState.battlefield gs)
         o <- Maybe.maybeToList (Game.lookupObject oid gs)
@@ -2597,7 +2597,7 @@ levelUpsOf oid gs =
 levelUpOnce :: (Stack.HasCallStack) => ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 levelUpOnce oid gs = case Activatable.abilitiesFor oid gs of
   [ability] -> S.runPure S.identityAnswer gs (Activate.activateAbility S.alice oid ability >> Stack.resolveTop)
-  abilities -> error ("expected exactly one ability, got " <> show (length abilities))
+  abilities -> error ("expected exactly one ability, got " <> show (Foldable.length abilities))
 
 -- CR 205.4b / 613.1d layer 4, through a whole card: Arcum's Weathervane
 -- ({2} Artifact, "{2}, {T}: Target snow land is no longer snow." / "{2}, {T}:

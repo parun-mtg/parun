@@ -177,7 +177,7 @@ losing asOf replacing reason named = do
   let replaced = Set.union replacedNamed replacedFallen
       spared pid =
         Set.member pid replaced
-          || (GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match before)) && any (Teams.sameTeam (Game.teams before) pid) replaced)
+          || (GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match before)) && Foldable.any (Teams.sameTeam (Game.teams before) pid) replaced)
       leaving = fmap (\pid -> (reason, pid)) falling <> fallen <> team
   pure (filter (\(why, pid) -> why /= Departure.Lost || not (spared pid)) leaving)
 
@@ -205,22 +205,22 @@ leaveAll departing = do
   -- scenario proves it.
   Event.simultaneously $ do
     State.modify' (Event.fileBoardBefore before)
-    Monad.forM_ departing (\(why, pid) -> State.modify' (leave why pid . clauses pid))
+    Foldable.for_ departing (\(why, pid) -> State.modify' (leave why pid . clauses pid))
     -- CR 807.4c / 807.4e: the turn markers, once every status has flipped.
     State.modify' (GrandMelee.departed pids)
     -- CR 603.9: a player who leaves loses, whatever the reason, unless the game
     -- was a draw for them. Inside the bracket, so CR 603.10f's look-back finds
     -- the permanents the first clause just took with them.
-    Monad.forM_ departing $ \(why, pid) ->
+    Foldable.for_ departing $ \(why, pid) ->
       Monad.unless (why == Departure.Drew) (State.modify' (Event.recordEvent (GameEvent.LostTheGame pid)))
-    Monad.forM_ pids $ \pid -> do
+    Foldable.for_ pids $ \pid -> do
       Monarch.reassignOnDeparture pid
       -- CR 727.4, the same clause one rule over and for the same reason: the
       -- active player takes the initiative at the same time its holder leaves.
       Initiative.reassignOnDeparture pid
   -- CR 800.4a's fourth clause: "Then", so after the instant above.
   pure . Monad.when continues $ do
-    Monad.mapM_ remainingControlledExiled pids
+    Foldable.traverse_ remainingControlledExiled pids
     -- CR 901.10 / 901.14b: the replacement plane, once CR 800.4a is done.
     Planechase.playersLeft before pids
 
@@ -237,12 +237,12 @@ leaveAll departing = do
 teamFallsWith :: Departure.Departure -> [PlayerId.PlayerId] -> GameState.GameState -> [(Departure.Departure, PlayerId.PlayerId)]
 teamFallsWith reason leaving gs =
   let teams = Game.teams gs
-      followed pid = List.notElem pid leaving && any (Teams.sameTeam teams pid) leaving
+      followed pid = Foldable.notElem pid leaving && Foldable.any (Teams.sameTeam teams pid) leaving
    in case reason of
         Departure.Drew -> []
         _
           | GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) ->
-              fmap (\pid -> (Departure.Lost, pid)) (filter (\pid -> List.elem pid (Game.stillPlaying gs) && followed pid) (GameState.seating gs))
+              fmap (\pid -> (Departure.Lost, pid)) (filter (\pid -> Foldable.elem pid (Game.stillPlaying gs) && followed pid) (GameState.seating gs))
           | otherwise -> []
 
 -- CR 800.4: a multiplayer game can continue after players leave, and CR 800.1
@@ -262,7 +262,7 @@ teamFallsWith reason leaving gs =
 -- A bare Bool, following Engine.skipsDraw: a proposition read by one `if`, with
 -- no third state to model, naming the CAPABILITY rather than the cause.
 continuesAfterDeparture :: GameState.GameState -> Bool
-continuesAfterDeparture gs = length (GameState.seating gs) > 2
+continuesAfterDeparture gs = Foldable.length (GameState.seating gs) > 2
 
 -- CR 800.4a, first clause: every object owned by the departing player leaves the
 -- game, each through Event.leaveTheGame -- the step CR 730.4a's subgame crossing
@@ -365,7 +365,7 @@ objectsLeaveWith asOf pid gs =
       -- `asOf` is the same reading for the same reason. data/scenarios's two
       -- "Funeral March triggers when its owner and its creature's owner leave at
       -- one instant" scenarios, differing in seats, prove it.
-      removed = List.foldl' (Event.leaveTheGame asOf) gs owned
+      removed = Foldable.foldl' (Event.leaveTheGame asOf) gs owned
       -- CR 108.3 / 407.3: a card whose owner changed keeps that change past the
       -- game it left, for Ante.ownershipChanges' report and Setup.funnelBack's
       -- CR 730.5 return.
@@ -376,9 +376,9 @@ objectsLeaveWith asOf pid gs =
       -- ahead of the LeftTheGame events, as the zone-change funnel reveals before
       -- the move. Parun.FaceDownSpec's "CR 708.9 the Witness draws when a
       -- face-down permanent's owner leaves the game" proves it.
-      revealed = concatMap (Event.leavingReveals asOf) owned
+      revealed = Foldable.concatMap (Event.leavingReveals asOf) owned
    in Event.simultaneouslyPure
-        (\g -> List.foldl' (flip Event.recordEvent) (List.foldl' (flip Event.recordEvent) g revealed) departures)
+        (\g -> Foldable.foldl' (flip Event.recordEvent) (Foldable.foldl' (flip Event.recordEvent) g revealed) departures)
         recorded
 
 -- CR 800.4a, second clause: any effects which give that player control of
@@ -580,7 +580,7 @@ nonCardStackObjectsCease pid gs =
       -- CR 901.10b: an ability from a phenomenon this player owns stays, for
       -- the new planar controller.
       theirs oid = Projection.controllerOf oid gs == Just pid && notACard oid && Plane.phenomenonOwnerOf oid gs /= Just pid
-   in List.foldl' (flip Game.cease) gs (filter theirs (Game.allStacks gs))
+   in Foldable.foldl' (flip Game.cease) gs (filter theirs (Game.allStacks gs))
 
 -- CR 800.4a, fourth clause: objects still controlled by the departing player are
 -- exiled. CR 800.4a's third example is the case it exists for -- Bribery's Serra
@@ -680,8 +680,8 @@ exileAll :: GameState.GameState -> [ObjectId.ObjectId] -> Game.Type.Game ()
 exileAll gs victims =
   let (hidden, seen) = List.partition (\x -> Map.member x (GameState.phasedOut gs)) victims
    in Event.simultaneously $ do
-        Monad.mapM_ (\oid -> Event.changeZoneInBatch Settle.none gs oid Zone.Exile) seen
-        Monad.mapM_ (exilePhasedOut gs) hidden
+        Foldable.traverse_ (\oid -> Event.changeZoneInBatch Settle.none gs oid Zone.Exile) seen
+        Foldable.traverse_ (exilePhasedOut gs) hidden
 
 -- CR 702.26n: a phased-out permanent exiled by CR 800.4a or CR 800.4c. CR
 -- 702.26b keeps it out of the zone-change funnel: no CR 616.1 replacement
@@ -711,7 +711,7 @@ exilePhasedOut asOf oid = case Game.lookupObject oid asOf of
         asked <- State.get
         let ask offered = Prompt.ChooseStickerKeeper (Decide.deciderFor owner asked) owner (fmap (Game.printingOfComponent . List.genericIndex components) offered)
         keeper <- if Seq.null stickers then pure Nothing else Game.among Game.choose ask (zipWith const [0 ..] components)
-        Monad.forM_ (zip [0 ..] components) (\(index, component) -> place (Game.representComponent component . arriving (keeper == Just index)))
+        Foldable.for_ (zip [0 ..] components) (\(index, component) -> place (Game.representComponent component . arriving (keeper == Just index)))
 
 -- CR 800.4c: when an effect giving a player still in the game control of an
 -- object ends, no other effect gives control of it to a player in the game, and
@@ -752,9 +752,9 @@ exileOrphanedByEndedControl = do
   let playing = Game.stillPlaying gs
       -- GameState.seating is the roster the game began with, so the players
       -- missing from it are exactly those who have left.
-      departed = filter (\pid -> List.notElem pid playing) (GameState.seating gs)
-      victims = concatMap (\pid -> controlledBy pid gs) departed
-  if not (continuesAfterDeparture gs) || null victims
+      departed = filter (\pid -> Foldable.notElem pid playing) (GameState.seating gs)
+      victims = Foldable.concatMap (\pid -> controlledBy pid gs) departed
+  if not (continuesAfterDeparture gs) || Foldable.null victims
     then pure False
     else do
       exileAll gs victims
@@ -777,10 +777,10 @@ exileOrphanedByEndedControl = do
 -- never wins by having no opponents, and their leaving is CR 104.4a's draw.
 outcomeAfterLeaving :: [PlayerId.PlayerId] -> GameState.GameState -> Maybe Result.Result
 outcomeAfterLeaving leaving gs = case Game.stillPlaying gs of
-  [] -> if null leaving then Nothing else Just Result.Drawn
-  _ | length (GameState.seating gs) < 2 -> Nothing
+  [] -> if Foldable.null leaving then Nothing else Just Result.Drawn
+  _ | Foldable.length (GameState.seating gs) < 2 -> Nothing
   survivors@(first : rest) -> case Teams.teamOf (Game.teams gs) first of
-    Just team | all (\pid -> Teams.teamOf (Game.teams gs) pid == Just team) rest -> Just (Result.TeamWon team)
+    Just team | Foldable.all (\pid -> Teams.teamOf (Game.teams gs) pid == Just team) rest -> Just (Result.TeamWon team)
     _ -> case survivors of
       [winner] -> Just (Result.Won winner)
       _ -> Nothing
@@ -863,7 +863,7 @@ checkMandatoryLoop passes = do
       gap = now - Timestamp.unwrap (Bookkeeping.lastChoice (GameState.bookkeeping gs))
       recent = Timestamp.MkTimestamp (now - min now (div mandatoryLoopLimit 2))
       involved = Map.keys (Map.filter (>= recent) (GameState.loopInvolvement gs))
-      drawn = Set.fromList (concatMap (\pid -> Players.table (Just pid) gs) involved)
+      drawn = Set.fromList (Foldable.concatMap (\pid -> Players.table (Just pid) gs) involved)
       ranged = GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs)) /= RangeOfInfluence.unlimited
   Monad.when (Maybe.isNothing (GameState.result gs) && (gap >= mandatoryLoopLimit || passes >= mandatoryLoopLimit)) $
     if ranged && not (Set.null drawn)

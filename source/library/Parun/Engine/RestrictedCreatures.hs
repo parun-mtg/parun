@@ -7,6 +7,7 @@
 -- prohibitions) answers CR 611.2c the same way.
 module Parun.Engine.RestrictedCreatures where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
@@ -42,4 +43,4 @@ prohibited :: Prohibition.Prohibition -> [ObjectId.ObjectId] -> GameState.GameSt
 prohibited what candidates gs =
   let live row = ActiveObjectProhibition.what row == what && Expiry.begun gs (ActiveObjectProhibition.expiry row)
       covers row = covered (ActiveObjectProhibition.controller row) (ActiveObjectProhibition.source row) (ActiveObjectProhibition.affected row) candidates gs
-   in Set.fromList (concatMap covers (filter live (StoredEffects.objectProhibitions (GameState.stored gs))))
+   in Set.fromList (Foldable.concatMap covers (filter live (StoredEffects.objectProhibitions (GameState.stored gs))))

@@ -16,11 +16,11 @@
 -- same process back.
 module Parun.Engine.ManifestDread where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Move as Event
@@ -84,18 +84,18 @@ manifestDread :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game
 manifestDread settle source pid = do
   gs <- State.get
   let looked = take 2 (Game.cardsIn Zone.Library pid gs)
-  Monad.mapM_ (Event.look pid) looked
+  Foldable.traverse_ (Event.look pid) looked
   chosen <- Game.chooseAmong (\decider asked -> Prompt.ChooseCardFromAmong decider asked source) pid looked
-  entered <- Monad.forM chosen $ \card ->
+  entered <- Traversable.for chosen $ \card ->
     Event.simultaneously (Event.changeZoneEntering settle card Zone.Battlefield LibraryPosition.defaultValue riders (Just pid))
   after <- State.get
   let onBattlefield oid = fmap Object.zone (Game.lookupObject oid after) == Just Zone.Battlefield
-      manifested = concatMap (filter onBattlefield . Foldable.toList) entered
+      manifested = Foldable.concatMap (filter onBattlefield . Foldable.toList) entered
   let stillInLibrary oid = fmap Object.zone (Game.lookupObject oid after) == Just Zone.Library
       rest = filter stillInLibrary looked
-  arrived <- if null rest then pure [] else Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Graveyard)) rest)
+  arrived <- if Foldable.null rest then pure [] else Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Graveyard)) rest)
   landed <- State.get
   let inGraveyard oid = fmap Object.zone (Game.lookupObject oid landed) == Just Zone.Graveyard
-      binned = Seq.fromList (concatMap (filter inGraveyard . Foldable.toList) arrived)
+      binned = Seq.fromList (Foldable.concatMap (filter inGraveyard . Foldable.toList) arrived)
   State.modify' (Event.recordEvent (GameEvent.ManifestedDread (ManifestedDread.MkManifestedDread pid binned)))
   pure manifested

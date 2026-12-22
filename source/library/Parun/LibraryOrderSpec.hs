@@ -9,6 +9,7 @@
 module Parun.LibraryOrderSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -373,7 +374,7 @@ scryBoard s registry stock = do
       -- addLibraryCard puts its card ON TOP, so the deepest is stocked first.
       deck = reverse (take stock [piker, maiden, mountain, forest])
       deal (acc, gs) printing = let (oid, gs2) = S.addLibraryCard printing S.alice gs in (oid : acc, gs2)
-      (ids, stocked) = List.foldl' deal ([], placed) deck
+      (ids, stocked) = Foldable.foldl' deal ([], placed) deck
   pure
     ( ids,
       ballId,
@@ -444,7 +445,7 @@ scrySpec s registry = Spec.describe s "Scry" $ do
     maiden <- S.printingOf s registry "Bird Maiden"
     island <- S.printingOf s registry "Island"
     let -- addLibraryCard puts its card ON TOP, so each list is stocked bottom first.
-        stock pid g printings = List.foldl' (\h p -> snd (S.addLibraryCard p pid h)) g (reverse printings)
+        stock pid g printings = Foldable.foldl' (\h p -> snd (S.addLibraryCard p pid h)) g (reverse printings)
         stocked =
           stock S.carol (stock S.bob (stock S.alice S.threePlayerGame [piker, maiden, island]) [maiden, island, piker]) [island, piker, maiden]
         (_, entered) = S.entersWithTrigger construct S.alice stocked
@@ -494,7 +495,7 @@ scryPromptSpec s registry = Spec.describe s "ScryPrompt" $ do
     let after = runScry (scryAnswer (ids, [])) ballId board
     Spec.assertEqWith s "asked" (asks ballId board) 1
     Spec.assertEqWith s "and the card is still the whole library" (fmap (\oid -> fmap S.nameOf (Game.cardOf oid after)) (scryLibrary after)) [cardNamed "Goblin Piker"]
-    Spec.assertBool s (elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.ScryToBottom S.alice 1)) (S.eventsOf after)) "CR 701.22a it was put on the bottom"
+    Spec.assertBool s (Foldable.elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.ScryToBottom S.alice 1)) (S.eventsOf after)) "CR 701.22a it was put on the bottom"
   -- CR 614.6: Eligeth, Crossroads Augur ("If you would scry a number of cards,
   -- draw that many cards instead.") replaces the scry outright: two cards drawn,
   -- nothing looked at, and no CR 701.22d event for "whenever you scry".
@@ -507,7 +508,7 @@ scryPromptSpec s registry = Spec.describe s "ScryPrompt" $ do
         Spec.assertEqWith s "CR 614.6: two cards were drawn" (S.handSize S.alice after) 2
         Spec.assertEqWith s "and the rest stayed put" (scryLibrary after) [mountain, forest]
         Spec.assertEqWith s "nothing was looked at" looked []
-        Spec.assertBool s (not (any (\e -> fmap PlayerActed.action (Game.actOf e) == Just PlayerAction.Scry) (S.eventsOf after))) "CR 614.6 no scry happened"
+        Spec.assertBool s (not (Foldable.any (\e -> fmap PlayerActed.action (Game.actOf e) == Just PlayerAction.Scry) (S.eventsOf after))) "CR 614.6 no scry happened"
       _ -> Spec.assertFailure s "expected four library cards"
   -- CR 701.22b: scry 0 is no scry event, so there is nothing for Kenessos to
   -- enlarge: nothing is looked at. Scry 1 is the pair's other half, enlarged to
@@ -521,7 +522,7 @@ scryPromptSpec s registry = Spec.describe s "ScryPrompt" $ do
               answering p = case p of
                 Prompt.ChooseScry _ _ cards -> State.modify' (<> [cards]) >> pure (cards, [])
                 _ -> pure (S.identityAnswer p)
-           in fmap length (State.execState (Engine.runGame answering withKenessos (scryN n)) [])
+           in fmap Foldable.length (State.execState (Engine.runGame answering withKenessos (scryN n)) [])
     Spec.assertEqWith s "scry 0: nothing looked at" (offered 0) []
     Spec.assertEqWith s "scry 1: two looked at" (offered 1) [2]
 
@@ -530,7 +531,7 @@ withScryRow :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Regist
 withScryRow s registry names board = do
   printings <- traverse (S.printingOf s registry) names
   let place (g, acc) printing = let (oid, g2) = S.addPermanent printing S.alice g in (g2, acc <> [oid])
-  pure (List.foldl' place (board, []) printings)
+  pure (Foldable.foldl' place (board, []) printings)
 
 -- Crystal Ball's scry, bottoming every card looked at in the order offered.
 -- Answers with the board and each ChooseScry's offered cards, in order.
@@ -583,7 +584,7 @@ surveilOpcodeBoard s registry stock = do
   mountain <- S.printingOf s registry "Mountain"
   let (sourceId, base) = S.addPermanent piker S.alice (S.landsInPlay island 1)
       deal (acc, gs) printing = let (oid, gs2) = S.addLibraryCard printing S.alice gs in (oid : acc, gs2)
-      (ids, stocked) = List.foldl' deal ([], base) (reverse (take stock [maiden, mountain]))
+      (ids, stocked) = Foldable.foldl' deal ([], base) (reverse (take stock [maiden, mountain]))
   pure
     ( ids,
       sourceId,
@@ -673,7 +674,7 @@ hakbalBoard s registry crowded = do
   spy <- S.printingOf s registry "Merfolk Spy"
   seer <- S.printingOf s registry "Merfolk Seer"
   myr <- S.printingOf s registry "Darksteel Myr"
-  printings <- mapM (S.printingOf s registry) ["Goblin Piker", "Mountain", "Bird Maiden", "Forest"]
+  printings <- traverse (S.printingOf s registry) ["Goblin Piker", "Mountain", "Bird Maiden", "Forest"]
   let (hakbalId, withHakbal) = S.addPermanent hakbal S.alice (Setup.emptyGame S.bothPlayers)
       (others, withOthers) =
         if crowded
@@ -686,7 +687,7 @@ hakbalBoard s registry crowded = do
       (_, withBob) = S.addPermanent spy S.bob withMyr
       -- addLibraryCard puts its card ON TOP, so the deepest is stocked first.
       deal gs printing = snd (S.addLibraryCard printing S.alice gs)
-      stocked = List.foldl' deal withBob (reverse printings)
+      stocked = Foldable.foldl' deal withBob (reverse printings)
   pure
     ( hakbalId,
       fst others,
@@ -799,7 +800,7 @@ orderPrompts gs =
   let recording :: Prompt.Prompt r -> State.State [(PlayerId.PlayerId, Int)] r
       recording p = case p of
         Prompt.OrderForEach _ pid _ group -> do
-          State.modify (<> [(pid, length group)])
+          State.modify (<> [(pid, Foldable.length group)])
           pure (S.identityAnswer p)
         _ -> pure (S.identityAnswer p)
    in State.execState (Engine.runGame recording gs (Engine.runStep >> Engine.priorityLoop)) []
@@ -810,11 +811,11 @@ orderPrompts gs =
 wildsBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> m GameState.GameState
 wildsBoard s registry deck = do
   wilds <- S.printingOf s registry "Into the Wilds"
-  printings <- mapM (S.printingOf s registry) deck
+  printings <- traverse (S.printingOf s registry) deck
   let (_, withWilds) = S.addPermanent wilds S.alice (Setup.emptyGame S.bothPlayers)
       -- addLibraryCard puts its card ON TOP, so the deepest is stocked first.
       deal gs printing = snd (S.addLibraryCard printing S.alice gs)
-   in pure (List.foldl' deal withWilds (reverse printings))
+   in pure (Foldable.foldl' deal withWilds (reverse printings))
 
 -- Begin alice's upkeep, place what triggers (CR 603.3) and resolve it.
 runWildsUpkeep :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
@@ -857,7 +858,7 @@ lookAtSpec s registry = Spec.describe s "LookAt" $ do
     let after = runWildsUpkeep (wildsAnswer OptionalDecision.Exercises) board
     Spec.assertEqWith s "the Forest left the library" (zoneNames Zone.Library after) ["Bird Maiden"]
     Spec.assertEqWith s "and is on the battlefield" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Forest")) S.alice after) 1
-    Spec.assertEqWith s "stack empty: the trigger resolved" (length (TurnRegisters.stack (GameState.turn after))) 0
+    Spec.assertEqWith s "stack empty: the trigger resolved" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
     -- The whole of CR 701.20e: a look is shown to one player, so it records
     -- nothing where CR 701.20a's reveal would have.
     Spec.assertEqWith s "nothing was revealed on the way" (revealedNames after) []
@@ -902,7 +903,7 @@ kinshipBoard s registry top = do
 -- Copies `wanted` at Clone's as-enters choice and takes every CR 603.5 "may".
 kinshipAnswer :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 kinshipAnswer wanted p = case p of
-  Prompt.ChooseCopyTarget _ _ _ legal -> if elem wanted legal then Just wanted else Nothing
+  Prompt.ChooseCopyTarget _ _ _ legal -> if Foldable.elem wanted legal then Just wanted else Nothing
   Prompt.ChooseOptional {} -> OptionalDecision.Exercises
   _ -> S.identityAnswer p
 
@@ -957,7 +958,7 @@ ponderBoard s registry = do
   let deal (acc, g) printing = let (oid, g2) = S.addLibraryCard printing S.alice g in (oid : acc, g2)
       -- addLibraryCard puts its card ON TOP, so the deepest is stocked first and
       -- `ids` comes back top-first.
-      (ids, stocked) = List.foldl' deal ([], S.landsInPlay island 1) [forest, mountain, maiden, piker]
+      (ids, stocked) = Foldable.foldl' deal ([], S.landsInPlay island 1) [forest, mountain, maiden, piker]
       (board, spellId) = S.handOne ponder stocked
   pure (ids, spellId, board)
 
@@ -1029,7 +1030,7 @@ namesInstead wanted p = case p of
 sacrifices :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 sacrifices wanted p = case p of
   Prompt.ChooseSacrifices _ _ _ candidates _ _ ->
-    if elem wanted candidates then Set.singleton wanted else Set.fromList (take 1 candidates)
+    if Foldable.elem wanted candidates then Set.singleton wanted else Set.fromList (take 1 candidates)
   Prompt.ChooseAnyNumber _ _ _ AnyNumberOf.ToSacrifice _ _ _ -> Set.empty
   Prompt.ChooseForTotalPower _ _ _ _ candidates _ -> Set.fromList (fmap fst candidates)
   _ -> S.identityAnswer p
@@ -1069,7 +1070,7 @@ playerSacrificesSpec s registry = Spec.describe s "PlayerSacrifices" $ do
         (hisPiker, g2) = S.addPermanent piker S.bob g1
         (hisRats, gs) = S.addPermanent rats S.bob g2
         after = S.runPure (namesInstead hers) gs (Resolve.applyEffect src src S.alice (Map.singleton slotTarget (Set.singleton (Recipient.ToPlayer S.bob))) (Map.singleton slotTarget (Set.singleton (Recipient.ToPlayer S.bob))) (Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (PlayerRef.EachInSlot slotTarget) Nothing creatureFilter (Quantity.Literal 1) Nothing CardSelection.ByChoice)))
-        bobsLeft = length (filter (\x -> S.onBattlefield x after) [hisPiker, hisRats])
+        bobsLeft = Foldable.length (filter (\x -> S.onBattlefield x after) [hisPiker, hisRats])
     Spec.assertBool s (S.onBattlefield hers after) "alice's creature is untouched"
     -- The edict still takes exactly one: an answer the engine refuses does not
     -- become an answer of "none". CR 609.3 caps it at what bob controls, and
@@ -1325,7 +1326,7 @@ optionalEffectSpec s registry =
                 "exactly one may was asked, and it was taken"
                 (filter isOptionalResponse transcript)
                 [Response.ChoseOptional OptionalDecision.Exercises]
-            abilities -> Spec.assertFailure s ("expected one cycling ability, got " <> show (length abilities))
+            abilities -> Spec.assertFailure s ("expected one cycling ability, got " <> show (Foldable.length abilities))
         -- CR 608.2b before CR 603.5: with its only target gone, the ability
         -- "doesn't resolve. It's removed from the stack" -- so there is nothing
         -- left for the "may" to decide and the prompt is never raised. The
@@ -1338,9 +1339,9 @@ optionalEffectSpec s registry =
                   placed = S.runPure takeOptional cycled Engine.settleForPriority
                   gone = S.runPure S.identityAnswer placed (Event.changeZone Settle.none piker Zone.Graveyard)
                   ((_, after), transcript) = Replay.record takeOptional gone Stack.resolveTop
-              Spec.assertEqWith s "the trigger left the stack" (length (TurnRegisters.stack (GameState.turn after))) (length (TurnRegisters.stack (GameState.turn placed)) - 1)
+              Spec.assertEqWith s "the trigger left the stack" (Foldable.length (TurnRegisters.stack (GameState.turn after))) (Foldable.length (TurnRegisters.stack (GameState.turn placed)) - 1)
               Spec.assertEqWith s "and no may was ever asked" (filter isOptionalResponse transcript) []
-            abilities -> Spec.assertFailure s ("expected one cycling ability, got " <> show (length abilities))
+            abilities -> Spec.assertFailure s ("expected one cycling ability, got " <> show (Foldable.length abilities))
         -- CR 608.2d over CR 608.2e's unit: a "may" covers the CLAUSE it is
         -- printed on, not the whole mode. Two clauses in one mode -- a mandatory
         -- Draw and an optional Draw -- and declining the second must still leave

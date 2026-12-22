@@ -6,9 +6,9 @@
 -- own spec is Parun.SlugSpec.
 module Parun.CardsSpec where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.IO.Class as MonadIO
 import qualified Data.ByteString as ByteString
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -50,15 +50,15 @@ spec s dataRoot = Spec.describe s "Parun.Cards" $ do
         without key value = case value of
           Value.Object o -> Value.Object (Object.MkObject (filter ((/= Text.pack key) . String.unwrap . Pair.name) (Object.unwrap o)))
           _ -> value
-        valid = null . Validate.validate Schema.document
+        valid = Foldable.null . Validate.validate Schema.document
     card <- parsed (root <> "/goblin-piker.json")
     scenario <- parsed (Load.rootIn dataRoot <> "/activate/arni-brokenbrow-boasts-alone-to-base-power-one.json")
     Spec.assertEqWith s "a card and a scenario match" (fmap valid card, fmap valid scenario) (Right True, Right True)
     Spec.assertEqWith s "neither matches the other's branch" (fmap (Validate.validate Schema.document {Define.root = Schema.scenario}) card == Right [], fmap (Validate.validate Schema.document {Define.root = Schema.card}) scenario == Right []) (False, False)
     Spec.assertEqWith s "a card without faces and a scenario without a description do not" (fmap (valid . without "faces") card, fmap (valid . without "description") scenario) (Right False, Right False)
 
-  Monad.forM_ paths $ \path ->
-    Spec.it s (reverse (drop (length ".json") (takeWhile (/= '/') (reverse path)))) $ do
+  Foldable.for_ paths $ \path ->
+    Spec.it s (reverse (drop (Foldable.length (".json" :: String)) (takeWhile (/= '/') (reverse path)))) $ do
       checkFile s root schema path
 
 checkFile :: (Stack.HasCallStack) => Spec.Spec IO n -> FilePath -> Define.Document -> FilePath -> IO ()
@@ -116,10 +116,10 @@ differences at left right =
           let fields o = fmap (\f -> (Text.unpack (String.unwrap (Pair.name f)), Pair.value f)) (Object.unwrap o)
               ls = fields l
               rs = fields r
-           in concatMap (\k -> side (at <> "." <> k) (lookup k ls) (lookup k rs)) (Set.toList (Set.fromList (fmap fst (ls <> rs))))
+           in Foldable.concatMap (\k -> side (at <> "." <> k) (lookup k ls) (lookup k rs)) (Set.toList (Set.fromList (fmap fst (ls <> rs))))
         (Value.Array l, Value.Array r) ->
           let ls = Array.unwrap l
               rs = Array.unwrap r
               index i = Maybe.listToMaybe . drop i
-           in concatMap (\i -> side (at <> "[" <> show i <> "]") (index i ls) (index i rs)) [0 .. max (length ls) (length rs) - 1]
+           in Foldable.concatMap (\i -> side (at <> "[" <> show i <> "]") (index i ls) (index i rs)) [0 .. max (Foldable.length ls) (Foldable.length rs) - 1]
         _ -> if left == right then [] else [(at, Just (Common.render left), Just (Common.render right))]

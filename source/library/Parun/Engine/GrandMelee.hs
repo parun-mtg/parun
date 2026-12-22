@@ -5,6 +5,7 @@
 -- markers' turns at once (CR 807.4b), each over its own stack (CR 807.5).
 module Parun.Engine.GrandMelee where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -84,7 +85,7 @@ eligible gs pid =
     -- CR 800.4j: a departed holder's marker stays at their seat until their
     -- turn ends (CR 807.4c).
     || Game.wasInRangeOf pid (TurnRegisters.activePlayer (GameState.turn gs)) gs
-    || any (\controller -> Game.inRangeOf pid controller gs) (Maybe.mapMaybe (\x -> View.controllerOf x gs) (TurnRegisters.stack (GameState.turn gs)))
+    || Foldable.any (\controller -> Game.inRangeOf pid controller gs) (Maybe.mapMaybe (\x -> View.controllerOf x gs) (TurnRegisters.stack (GameState.turn gs)))
 
 -- Every other seat, departed ones included, nearest `pid`'s left first.
 seatsLeftOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
@@ -94,7 +95,7 @@ seatsLeftOf pid gs =
 
 -- The still-playing players to `pid`'s left, nearest first, `pid` excluded.
 leftOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
-leftOf pid gs = filter (\x -> List.elem x (Game.stillPlaying gs)) (seatsLeftOf pid gs)
+leftOf pid gs = filter (\x -> Foldable.elem x (Game.stillPlaying gs)) (seatsLeftOf pid gs)
 
 -- The still-playing players to `pid`'s right, nearest first, `pid` excluded.
 rightOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
@@ -106,7 +107,7 @@ rightOf pid gs = reverse (leftOf pid gs)
 crowded :: (PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]) -> TurnMarker.TurnMarker -> GameState.GameState -> Bool
 crowded side marker gs =
   let near = take 3 (side (TurnMarker.holder marker) gs)
-   in any (\other -> TurnMarker.number other /= TurnMarker.number marker && List.elem (TurnMarker.holder other) near) (GameState.turnMarkers gs)
+   in Foldable.any (\other -> TurnMarker.number other /= TurnMarker.number marker && Foldable.elem (TurnMarker.holder other) near) (GameState.turnMarkers gs)
 
 -- | CR 807.4d: a marker whose holder can't begin their turn yet.
 blocked :: TurnMarker.TurnMarker -> GameState.GameState -> Bool
@@ -116,7 +117,7 @@ overMarker :: Natural.Type.Natural -> (TurnMarker.TurnMarker -> TurnMarker.TurnM
 overMarker n f gs = gs {GameState.turnMarkers = fmap (\m -> if TurnMarker.number m == n then f m else m) (GameState.turnMarkers gs)}
 
 markerNumbered :: Natural.Type.Natural -> GameState.GameState -> Maybe TurnMarker.TurnMarker
-markerNumbered n gs = List.find ((== n) . TurnMarker.number) (GameState.turnMarkers gs)
+markerNumbered n gs = Foldable.find ((== n) . TurnMarker.number) (GameState.turnMarkers gs)
 
 -- CR 807.4c: the marker goes to the player on its holder's left, whose turn
 -- under it is still to come.
@@ -141,7 +142,7 @@ designate times n gs
 -- (docs/decisions/whether-a-grand-melee-game-keeps-a-turn-marker.md).
 remove :: TurnMarker.TurnMarker -> GameState.GameState -> GameState.GameState
 remove marker gs
-  | length (GameState.turnMarkers gs) <= 1 = overMarker (TurnMarker.number marker) (\m -> m {TurnMarker.removals = 0}) gs
+  | Foldable.length (GameState.turnMarkers gs) <= 1 = overMarker (TurnMarker.number marker) (\m -> m {TurnMarker.removals = 0}) gs
   | otherwise =
       let removed = gs {GameState.turnMarkers = filter ((/= TurnMarker.number marker) . TurnMarker.number) (GameState.turnMarkers gs)}
        in case nearestRightOf (TurnMarker.holder marker) removed of
@@ -151,13 +152,13 @@ remove marker gs
 -- | The departed seats immediately to `pid`'s right, nearest first, up to the
 -- first player still in the game.
 departedRightOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
-departedRightOf pid gs = takeWhile (\x -> List.notElem x (Game.stillPlaying gs)) (reverse (seatsLeftOf pid gs))
+departedRightOf pid gs = takeWhile (\x -> Foldable.notElem x (Game.stillPlaying gs)) (reverse (seatsLeftOf pid gs))
 
 -- The marker nearest `pid`'s right, `pid`'s own seat looked at last.
 nearestRightOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe TurnMarker.TurnMarker
 nearestRightOf pid gs =
   let seats = reverse (seatsLeftOf pid gs) <> [pid]
-      heldBy seat = List.find ((== seat) . TurnMarker.holder) (GameState.turnMarkers gs)
+      heldBy seat = Foldable.find ((== seat) . TurnMarker.holder) (GameState.turnMarkers gs)
    in Maybe.listToMaybe (Maybe.mapMaybe heldBy seats)
 
 -- | CR 807.4c / 807.4e / 807.4f: the markers once these players have left
@@ -168,11 +169,11 @@ nearestRightOf pid gs =
 -- they name several. Nothing outside the variant.
 departed :: [PlayerId.PlayerId] -> GameState.GameState -> GameState.GameState
 departed pids gs
-  | not (GameSettings.grandMelee (MatchScope.settings (GameState.match gs))) || null (GameState.turnMarkers gs) = gs
+  | not (GameSettings.grandMelee (MatchScope.settings (GameState.match gs))) || Foldable.null (GameState.turnMarkers gs) = gs
   | otherwise =
       let candidates = List.sort (fmap TurnMarker.number (Maybe.mapMaybe (\x -> nearestRightOf x gs) pids))
-          leaving m = List.elem (TurnMarker.holder m) pids && not (TurnMarker.underWay m)
-          moved = List.foldl' (flip passLeft) gs (filter leaving (GameState.turnMarkers gs))
+          leaving m = Foldable.elem (TurnMarker.holder m) pids && not (TurnMarker.underWay m)
+          moved = Foldable.foldl' (flip passLeft) gs (filter leaving (GameState.turnMarkers gs))
        in case candidates of
             n : _ -> designate (cost pids gs) n moved
             _ -> moved
@@ -183,8 +184,8 @@ departed pids gs
 -- outside the variant, which has no markers.
 cost :: [PlayerId.PlayerId] -> GameState.GameState -> Natural.Type.Natural
 cost pids gs =
-  let counted = Natural.minusSaturating (Natural.length (GameState.turnMarkers gs)) (sum (fmap TurnMarker.removals (GameState.turnMarkers gs)))
-   in Natural.minusSaturating counted (markersFor (Natural.length (filter (\x -> List.notElem x pids) (Game.stillPlaying gs))))
+  let counted = Natural.minusSaturating (Natural.length (GameState.turnMarkers gs)) (Foldable.sum (fmap TurnMarker.removals (GameState.turnMarkers gs)))
+   in Natural.minusSaturating counted (markersFor (Natural.length (filter (\x -> Foldable.notElem x pids) (Game.stillPlaying gs))))
 
 -- | CR 901.14b: the marker numbered `n` stops carrying planar control.
 lapse :: Natural.Type.Natural -> GameState.GameState -> GameState.GameState
@@ -199,8 +200,8 @@ passTurn n gs = case markerNumbered n gs of
   Nothing -> gs
   Just marker ->
     let pid = TurnMarker.holder marker
-        playing = List.elem pid (Game.stillPlaying gs)
-        extra = any ((== pid) . ExtraTurn.taker) (GameState.extraTurns gs)
+        playing = Foldable.elem pid (Game.stillPlaying gs)
+        extra = Foldable.any ((== pid) . ExtraTurn.taker) (GameState.extraTurns gs)
         keep = overMarker (TurnMarker.number marker) (\m -> m {TurnMarker.underWay = False}) gs
         after
           | TurnMarker.removals marker > 0 = remove marker gs
@@ -223,7 +224,7 @@ nextMarker gs =
 begin :: TurnMarker.TurnMarker -> GameState.GameState -> (Maybe ExtraTurn.ExtraTurn, GameState.GameState)
 begin marker gs =
   let pid = TurnMarker.holder marker
-   in case List.find ((== pid) . ExtraTurn.taker) (GameState.extraTurns gs) of
+   in case Foldable.find ((== pid) . ExtraTurn.taker) (GameState.extraTurns gs) of
         Just entry ->
           ( Just entry,
             (overMarker (TurnMarker.number marker) (\m -> m {TurnMarker.underWay = True}) gs)

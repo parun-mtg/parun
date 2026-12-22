@@ -3,6 +3,7 @@
 module Parun.JsonCodec.CommonSpec where
 
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -382,7 +383,7 @@ spec s = Spec.describe s "Parun.JsonCodec.Common" $ do
         s
         ( Either.either
             (const False)
-            (not . null . Validate.validate (Define.run (Codec.schema codec)))
+            (not . Foldable.null . Validate.validate (Define.run (Codec.schema codec)))
             (Common.parse (Text.pack "{\"abc\":1}"))
         )
         "expected the schema to reject the key"
