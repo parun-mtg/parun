@@ -72,7 +72,8 @@ data AsCopy ability effect = MkAsCopy
     whenYouDo :: Seq.Seq effect,
     -- | CR 707.5's domain: the battlefield for "any creature on the
     -- battlefield" (Clone), every graveyard for "any creature card in a
-    -- graveyard" (Superior Spider-Man), the craft materials for "an exiled
+    -- graveyard" (Superior Spider-Man), all of exile for "a creature card in
+    -- exile" (The Master, Formed Anew), the craft materials for "an exiled
     -- creature card used to craft this Equipment" (Dinosaur Headdress).
     among :: CopyDomain.CopyDomain,
     -- | CR 611.2a: how long the copy lasts (Vesuvan Shapeshifter's "until this
