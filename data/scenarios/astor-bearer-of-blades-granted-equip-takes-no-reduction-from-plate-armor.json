@@ -53,7 +53,9 @@
       "refuse": {
         "Activate": {
           "ability": 0,
-          "mana": [],
+          "mana": [
+            null
+          ],
           "object": "$plate",
           "targets": [
             "$bears"
@@ -68,7 +70,8 @@
         "Activate": {
           "ability": 0,
           "mana": [
-            "$p1"
+            "$p1",
+            null
           ],
           "object": "$plate",
           "targets": [
@@ -116,7 +119,8 @@
         "Activate": {
           "ability": 1,
           "mana": [
-            "$p2"
+            "$p2",
+            null
           ],
           "object": "$plate",
           "targets": [
@@ -124,6 +128,14 @@
           ]
         }
       },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
