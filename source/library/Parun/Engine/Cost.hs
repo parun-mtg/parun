@@ -3412,7 +3412,8 @@ discardsBound settle pid cards = do
 -- already moved (CR 101.4: Parun.Engine.Resolve.Effect.payRehearsed); off the
 -- live board where no event is open. The scenario
 -- torment-of-hailfire-later-opponent-chooses-before-an-earlier-one-acts proves
--- it: another payer's sacrifice adds nothing to what this one offers.
+-- it: another payer's sacrifice adds nothing to what this one offers. For a
+-- discard it is a regression fence: no test has a payment fill another hand.
 offeredFrom :: (GameState.GameState -> [ObjectId.ObjectId]) -> Game.Type.Game [ObjectId.ObjectId]
 offeredFrom candidates = State.gets $ \live -> case Snapshots.enclosingEvent (GameState.snapshots live) of
   Nothing -> candidates live

@@ -1,6 +1,6 @@
 {
   "description": "CR 101.4: with three blight counters each opponent makes all three of their choices for Rottenmouth Viper before the next opponent makes any, and then everything happens at once",
-  "note": "The attack puts the third counter on. Bob sacrifices for two, both permanents picked together, and discards for the last, and his Archer sees the Bears die with it. Carol is told so counter by counter, discards for the first and declines the others: 8 from the Viper and 1 from the Archer. Bob takes 6 combat damage.",
+  "note": "The attack puts the third counter on. Bob sacrifices for two, both permanents picked together, and discards for the last, and his Archer sees the Bears die with it. Carol is told so counter by counter, declines the second and discards for the others, both cards picked together: 4 from the Viper and 1 from the Archer. Bob takes 6 combat damage.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -125,7 +125,11 @@
             "label": "forest"
           },
           {
-            "card": "Swamp"
+            "card": "Swamp",
+            "label": "cswamp"
+          },
+          {
+            "card": "Plains"
           }
         ]
       }
@@ -433,7 +437,7 @@
       "do": {
         "Answer": {
           "prompt": "ChooseToPay",
-          "with": "Declines"
+          "with": "Pays"
         }
       }
     },
@@ -445,7 +449,8 @@
         "Answer": {
           "prompt": "ChooseDiscard",
           "with": [
-            "$forest"
+            "$forest",
+            "$cswamp"
           ]
         }
       }
@@ -543,7 +548,7 @@
       "check": {
         "Life": {
           "player": "carol",
-          "life": 11
+          "life": 15
         }
       }
     },
@@ -578,6 +583,19 @@
           "player": "carol",
           "zone": "Graveyard",
           "card": "Forest",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PostcombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "player": "carol",
+          "zone": "Graveyard",
+          "card": "Swamp",
           "count": 1
         }
       }
