@@ -1,0 +1,100 @@
+{
+  "description": "CR 101.1 Roiling Horror's \"X can't be 0\" binds its suspend cost as The Face of Boe has it paid, so BBB casts nothing",
+  "note": "An offer would raise a prompt the timeline does not answer.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "life": 25,
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "BBB",
+        "battlefield": [
+          {
+            "card": "The Face of Boe",
+            "label": "boe",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Roiling Horror",
+            "label": "spell"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "object": "$boe"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    }
+  ],
+  "final": [
+    {
+      "Count": {
+        "card": "Roiling Horror",
+        "count": 1,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    }
+  ]
+}

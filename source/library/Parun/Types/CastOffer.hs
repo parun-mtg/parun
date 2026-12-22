@@ -4,8 +4,8 @@ module Parun.Types.CastOffer where
 
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
-import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.InsteadCost as InsteadCost
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaValuePayment as ManaValuePayment
@@ -39,13 +39,14 @@ import qualified Parun.Types.TurnUpEvent as TurnUpEvent
 -- (`payingManaValue` among them) are never meaningful together;
 -- Parun.Engine.Resolve.Effect.offerCastOnce reads `withoutPayingManaCost`, then
 -- `payingManaValue`, and no producer sets two. Rule 702.94a's
--- miracle and rule 702.35a's madness are what set `payingInstead`, carried here rather
--- than on the card for this type's own reason: the cost is not a characteristic,
--- and the same card cast any other way pays what it prints.
+-- miracle, rule 702.35a's madness and The Face of Boe set `payingInstead`, carried
+-- here rather than on the card for this type's own reason: which cost the cast
+-- pays is the offer's to say, and the same card cast any other way pays what it
+-- prints.
 data CastOffer = MkCastOffer
   { transformed :: Bool,
     withoutPayingManaCost :: Bool,
-    payingInstead :: Maybe (Cost.Cost Keyword.Keyword),
+    payingInstead :: Maybe InsteadCost.InsteadCost,
     -- | CR 118.9 / 202.3d: the mana value of the half being cast, paid as the
     -- payload says -- Parun.Types.PermissionCost's PayManaValue on an offer, and
     -- not a `payingInstead` cost, which is fixed before the half is known.

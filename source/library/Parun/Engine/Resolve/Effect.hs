@@ -49,6 +49,7 @@ import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
@@ -114,6 +115,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandActionPerformer as HandActionPerformer
+import qualified Parun.Types.InsteadCost as InsteadCost
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaCost as ManaCost
@@ -175,6 +177,8 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.StoredEffects as StoredEffects
+import qualified Parun.Types.Suspend as Suspend
+import qualified Parun.Types.SuspendCounters as SuspendCounters
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
@@ -446,11 +450,26 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             -- priced on its own board (CR 719.3a). The scenario
             -- anrakyr-the-traveller-casts-a-prototyped-blitz-automaton-for-3-life
             -- proves it.
-            appliedOne priced
+            -- CR 702.62a's "its suspend cost", read off the spell as proposed, so
+            -- each half prices its own. Its "X can't be 0" binds that cost's X
+            -- however it is paid (CR 101.1; docs/decisions/
+            -- suspend-x-floor-outside-the-special-action.md). A suspend granted
+            -- with no cost has none to pay, and the offer is no cast (CR 118.6).
+            -- That is also all The Face of Boe's "a spell with suspend" needs:
+            -- the scenario the-face-of-boe-casts-ancestral-vision-for-its-suspend-cost
+            -- proves a card with none is not offered at its mana cost.
+            insteadOn board instead = case instead of
+              InsteadCost.Stated c -> Just c
+              InsteadCost.SuspendCost -> fmap suspendPriced (Keyword.suspend (Map.keysSet (Cost.spellKeywords caster oid board)))
+            suspendPriced ability =
+              let c = Suspend.cost ability
+                  least = SuspendCounters.leastX (Suspend.counters ability)
+               in c {Cost.Type.components = Cost.Type.components c <> [CostComponent.VariableAtLeast least]}
+            appliedOne board priced
               | CastOffer.withoutPayingManaCost offer = Just (CandidateCost.plain (CastOffer.offeredBy offer) (Cost.withoutPayingManaCost priced))
               | Just payment <- CastOffer.payingManaValue offer = Just (CandidateCost.plain (CastOffer.offeredBy offer) (Cost.permissionCost (PermissionCost.PayManaValue payment) priced))
-              | otherwise = fmap (\c -> CandidateCost.plain (CastOffer.offeredBy offer) (c {Cost.Type.components = Cost.Type.components c <> Face.additionalCosts priced})) (CastOffer.payingInstead offer)
-            appliedOn board priced = fmap (Cost.withSpendRules priced) . Foldable.concatMap (Cost.withOptionalAdditions caster oid board) . Foldable.concatMap (Cost.withOffering (Map.keysSet (Cost.spellKeywords caster oid board)) caster oid board) $ Foldable.concatMap (Cost.choiceVariants priced) (Maybe.maybeToList (appliedOne priced))
+              | otherwise = fmap (\c -> CandidateCost.plain (CastOffer.offeredBy offer) (c {Cost.Type.components = Cost.Type.components c <> Face.additionalCosts priced})) (CastOffer.payingInstead offer >>= insteadOn board)
+            appliedOn board priced = fmap (Cost.withSpendRules priced) . Foldable.concatMap (Cost.withOptionalAdditions caster oid board) . Foldable.concatMap (Cost.withOffering (Map.keysSet (Cost.spellKeywords caster oid board)) caster oid board) $ Foldable.concatMap (Cost.choiceVariants priced) (Maybe.maybeToList (appliedOne board priced))
             applied =
               appliedOn proposed (pricedOn proposed)
                 <> do
@@ -472,7 +491,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             lessened candidate = candidate {CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (CastOffer.reduction offer)]) 0 Nothing]}
             priceable =
               (if CastOffer.reduction offer == 0 then id else fmap lessened)
-                (if Foldable.null applied then Cost.candidateCostsGiven True here (Cost.asSpellProjected caster oid proposed) caster name oid proposed else applied)
+                (if alternative then applied else Cost.candidateCostsGiven True here (Cost.asSpellProjected caster oid proposed) caster name oid proposed)
             -- The cast is handed the candidates the offer's quality admits rather
             -- than finding its own, so a prototyped cast that has it brings no
             -- normal one that lacks it. The scenario
