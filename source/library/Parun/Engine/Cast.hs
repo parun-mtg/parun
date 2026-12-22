@@ -4030,6 +4030,7 @@ ownPayingWays pid oid face gs =
             CastFromZone.spending = ManaSpending.AsProduced,
             CastFromZone.alternativeCost = alternative,
             CastFromZone.entersWith = entersWith,
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = exiled,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
@@ -4235,10 +4236,11 @@ bindUser spent spell gs =
             }
 
 -- CR 614.1d / 400.7h: "If you cast a spell this way, that creature enters with
--- a finality counter on it" (Leonardo, Sewer Samurai), the entry rider of the
--- permission the cast of `spell` was made under: one floating EntryR row naming
--- the spell, which Parun.Engine.Event.Carry.reenter follows onto the permanent it
--- becomes. Nothing for a cast made under no permission or one stating none.
+-- a finality counter on it" (Leonardo, Sewer Samurai) and "that artifact enters
+-- tapped" (Edgar, Master Machinist), the entry riders of the permission the cast
+-- of `spell` was made under: one floating EntryR row naming the spell per rider,
+-- which Parun.Engine.Event.Carry.reenter follows onto the permanent it becomes.
+-- Nothing for a cast made under no permission or one stating none.
 --
 -- STORED as the spell is cast, as Parun.Engine.Event.Leave.permissionRiders'
 -- rows are, so the rider outlives its source:
@@ -4250,10 +4252,13 @@ bindUser spent spell gs =
 -- reason: a spell resolves once, and the rider states no duration.
 installPermissionEntry :: PlayerId.PlayerId -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 installPermissionEntry caster permission spell gs = case permission of
-  Just (src, grant)
-    | Just counters <- CastFromZone.entersWith grant ->
-        snd (Replacement.replacementRow src caster Binding.castSpell spell (Replacement.entryRewriting Binding.castSpell (EntryRewrite.WithCounters counters)) gs)
-  _ -> gs
+  Nothing -> gs
+  Just (src, grant) ->
+    let install g rewrite = snd (Replacement.replacementRow src caster Binding.castSpell spell (Replacement.entryRewriting Binding.castSpell rewrite) g)
+        rewrites =
+          fmap EntryRewrite.WithCounters (Maybe.maybeToList (CastFromZone.entersWith grant))
+            <> fmap EntryRewrite.EntersTapState (filter (== TapState.Tapped) [CastFromZone.spellEnters grant])
+     in Foldable.foldl' install gs rewrites
 
 -- CR 614.1d / 601.2i: "If you do, that creature enters with that many
 -- additional +1/+1 counters on it" (Chorus of the Conclave), the payoff of each

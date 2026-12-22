@@ -38,6 +38,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
@@ -60,6 +61,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spending = ManaSpending.AsProduced,
             CastFromZone.alternativeCost = Nothing,
             CastFromZone.entersWith = Nothing,
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Nothing,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
@@ -84,6 +86,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spending = ManaSpending.AsProduced,
             CastFromZone.alternativeCost = Nothing,
             CastFromZone.entersWith = Nothing,
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Nothing,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
@@ -110,6 +113,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spending = ManaSpending.AsProduced,
             CastFromZone.alternativeCost = Nothing,
             CastFromZone.entersWith = Nothing,
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Nothing,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
@@ -135,6 +139,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spending = ManaSpending.AsProduced,
             CastFromZone.alternativeCost = Nothing,
             CastFromZone.entersWith = Nothing,
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Nothing,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
@@ -160,6 +165,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spending = ManaSpending.AsProduced,
             CastFromZone.alternativeCost = Nothing,
             CastFromZone.entersWith = Nothing,
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Nothing,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
@@ -184,6 +190,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spending = ManaSpending.AnyType,
             CastFromZone.alternativeCost = Nothing,
             CastFromZone.entersWith = Nothing,
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Nothing,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
@@ -208,6 +215,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spending = ManaSpending.AsProduced,
             CastFromZone.alternativeCost = Nothing,
             CastFromZone.entersWith = Nothing,
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Nothing,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
@@ -234,6 +242,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spending = ManaSpending.AsProduced,
             CastFromZone.alternativeCost = Nothing,
             CastFromZone.entersWith = Nothing,
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Nothing,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
@@ -259,6 +268,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spending = ManaSpending.AsProduced,
             CastFromZone.alternativeCost = Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])),
             CastFromZone.entersWith = Nothing,
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Nothing,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
@@ -284,6 +294,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spending = ManaSpending.AsProduced,
             CastFromZone.alternativeCost = Nothing,
             CastFromZone.entersWith = Just (WithCounters.one CounterKind.Finality (Quantity.Literal 1)),
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Nothing,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
@@ -292,6 +303,32 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
           }
       )
       " {\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"And\",\"value\":[]},\"entersWith\":[{\"kind\":{\"type\":\"Finality\"},\"count\":{\"type\":\"Literal\",\"value\":1}}]} "
+  -- Edgar, Master Machinist: an artifact cast this way enters tapped (CR
+  -- 614.1d).
+  Spec.it s "entering tapped" $
+    Common.assertCodec
+      s
+      CastFromZone.codec
+      ( CastFromZone.MkCastFromZone
+          { CastFromZone.from = Just (InZone.MkInZone {InZone.zone = Zone.Graveyard, InZone.player = PlayerRef.Relative PlayerRelation.You}),
+            CastFromZone.matching = Filter.HasCardType CardType.Artifact,
+            CastFromZone.limit = PermissionLimit.OnceEachOfYourTurns,
+            CastFromZone.verb = PermissionVerb.Cast,
+            CastFromZone.pool = PermissionPool.EveryCard,
+            CastFromZone.additionalCosts = [],
+            CastFromZone.reduction = 0,
+            CastFromZone.spending = ManaSpending.AsProduced,
+            CastFromZone.alternativeCost = Nothing,
+            CastFromZone.entersWith = Nothing,
+            CastFromZone.spellEnters = TapState.Tapped,
+            CastFromZone.exiledInstead = Nothing,
+            CastFromZone.amount = Nothing,
+            CastFromZone.creatureTypes = Set.empty,
+            CastFromZone.outsideTheGame = False,
+            CastFromZone.asThoughYours = False
+          }
+      )
+      " {\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"},\"limit\":\"OnceEachOfYourTurns\",\"spellEnters\":\"Tapped\"} "
   -- The Tomb of Aclazotz: a creature cast this way enters with a finality
   -- counter and is a Vampire in addition to its other types (CR 205.1b).
   Spec.it s "added creature types" $
@@ -309,6 +346,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spending = ManaSpending.AsProduced,
             CastFromZone.alternativeCost = Nothing,
             CastFromZone.entersWith = Just (WithCounters.one CounterKind.Finality (Quantity.Literal 1)),
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Nothing,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.singleton Subtype.Vampire,
@@ -334,6 +372,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spending = ManaSpending.AsProduced,
             CastFromZone.alternativeCost = Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [])),
             CastFromZone.entersWith = Nothing,
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Nothing,
             CastFromZone.amount = Just (Quantity.Literal 2),
             CastFromZone.creatureTypes = Set.empty,
@@ -359,6 +398,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spending = ManaSpending.AsProduced,
             CastFromZone.alternativeCost = Nothing,
             CastFromZone.entersWith = Nothing,
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Just PlayerRelation.AnyPlayer,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
@@ -384,6 +424,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spending = ManaSpending.AsProduced,
             CastFromZone.alternativeCost = Nothing,
             CastFromZone.entersWith = Nothing,
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Nothing,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
@@ -408,6 +449,7 @@ spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
             CastFromZone.spending = ManaSpending.AsProduced,
             CastFromZone.alternativeCost = Nothing,
             CastFromZone.entersWith = Nothing,
+            CastFromZone.spellEnters = TapState.Untapped,
             CastFromZone.exiledInstead = Nothing,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
