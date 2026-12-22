@@ -145,7 +145,9 @@ event context creature kinds c =
           [later {opening = Text.pack ("When you planeswalk to " <> self <> " and at ") <> rest, named = True}]
         TriggerCondition.AnyOf cs@(_ : _ : _) -> do
           parts <- traverse (selfEvent context creature) cs
-          let openings = if Foldable.all ((== ["When"]) . fst3) parts then ["When"] else recurring
+          let -- Free for events that each open "When": "When this creature
+              -- enters or dies" (Ashen Rider), "Whenever" (Undercellar Myconid).
+              openings = if Foldable.all ((== ["When"]) . fst3) parts then ["When", "Whenever"] else recurring
               -- Free for a one-shot event before a recurring one: "When this
               -- creature enters and whenever it attacks while saddled" (Autarch
               -- Mammoth).
