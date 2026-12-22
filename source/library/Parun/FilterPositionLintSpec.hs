@@ -3857,7 +3857,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- modes, whose bound counts the graveyard of each candidate's controller;
     -- and Entrancing Lyre, against power, on an ACTIVATED ability.
     --
-    -- Exactly, against the mana value: Chthonian Nightmare, Shelob, Dread
+    -- Exactly, against the mana value: HELIOS One, Chthonian Nightmare, Shelob, Dread
     -- Weaver, Ink-Eyes, Servant of Oni Avatar, Gelatinous Cube, Geth, Lord of the Vault, Likeness Looter, Lazav, the Multifarious, League Guildmage (a spell's), Linessa, Zephyr Mage (an activated ability's announced X), The Mycosynth Gardens, Rydia, Summoner of Mist, Tamiyo, Compleated Sage, Sorin, Vengeful Bloodlord (an activated ability's announced X), Synthetic Counted, Announced, Wide, Paired, Total and Divided
     -- Verdict, Synthetic Wide Muster on a modal trigger, Spell Blast, Detonate, Disembowel, Kaervek's Purge, Deepfire Elemental, Ent-Draught Basin, Gorilla Shaman, Hearth Kami and Plaguebearer (an activated ability's announced X), Molder, Lullmage's Domination, Entrancing Melody, Dominate and Stolen by the Fae in a slot, and Fear of Change and Ornate Imitations in a reference
     -- pick, at the top level and
@@ -3930,6 +3930,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each author's one operand is in the slot that names its bound"
       enclosingAmountCounts
       [ ("Celestine, the Living Saint", 1),
+        ("HELIOS One", 1),
         ("Puca's Covenant", 1),
         ("Puca's Mischief", 1),
         ("Kozilek's Command", 1),
