@@ -1,0 +1,188 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "FirstStrike"
+        },
+        {
+          "type": "Haste"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Sycorax Commander",
+      "oracleText": "First strike, haste\nSanctified Rules of Combat — When this creature enters, each opponent faces a villainous choice — That opponent discards all the cards in their hand, then draws that many cards minus one, or this creature deals damage to that player equal to the number of cards in their hand.",
+      "power": {
+        "type": "Literal",
+        "value": 4
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Discard",
+                        "value": {
+                          "type": "These",
+                          "value": {
+                            "cards": {
+                              "type": "EachCardInHiddenZone",
+                              "value": {
+                                "scope": {
+                                  "type": "InSlot",
+                                  "value": "thoseFacing"
+                                },
+                                "zone": "Hand"
+                              }
+                            },
+                            "discarded": "discarded"
+                          }
+                        }
+                      },
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "EachInSlot",
+                            "value": "thoseFacing"
+                          },
+                          "quantity": {
+                            "type": "NonNegative",
+                            "value": {
+                              "type": "Plus",
+                              "value": {
+                                "left": {
+                                  "type": "Count",
+                                  "value": {
+                                    "aggregation": {
+                                      "type": "Members"
+                                    },
+                                    "filter": {
+                                      "type": "HeldByRecipient",
+                                      "value": "Owner"
+                                    },
+                                    "scope": {
+                                      "type": "OverBound",
+                                      "value": "discarded"
+                                    }
+                                  }
+                                },
+                                "right": {
+                                  "type": "Literal",
+                                  "value": -1
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "orElse": {
+                      "chooser": {
+                        "type": "Relative",
+                        "value": "Opponent"
+                      },
+                      "siblings": [
+                        1
+                      ],
+                      "villainous": true
+                    }
+                  },
+                  {
+                    "effects": [
+                      {
+                        "type": "DealDamage",
+                        "value": {
+                          "parts": [
+                            {
+                              "quantity": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Members"
+                                  },
+                                  "filter": {
+                                    "type": "And",
+                                    "value": []
+                                  },
+                                  "scope": {
+                                    "type": "InZone",
+                                    "value": {
+                                      "player": {
+                                        "type": "InSlot",
+                                        "value": "thoseFacing"
+                                      },
+                                      "zone": "Hand"
+                                    }
+                                  }
+                                }
+                              },
+                              "ref": {
+                                "type": "InSlot",
+                                "value": "thoseFacing"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "orElse": {
+                      "chooser": {
+                        "type": "Relative",
+                        "value": "Opponent"
+                      },
+                      "siblings": [
+                        0
+                      ],
+                      "villainous": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Alien",
+          "Soldier"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

@@ -232,8 +232,9 @@ setStartingPlanes = do
 --
 -- A phenomenon leaving alone spares the ability, CR 901.10a naming a plane.
 -- Unobserved: a phenomenon is face up beside a planeswalking ability only after
--- a planeswalk in response to one, and the one card in data/cards that
--- planeswalks, Path of the Enigma, is a sorcery (2026-10-15).
+-- a planeswalk in response to one, and no nonplanar card in data/cards can
+-- planeswalk then: Path of the Enigma and Start the TARDIS are sorceries, and
+-- TARDIS planeswalks only as it attacks (2026-12-22).
 --
 -- The planeswalk walks away from the cards that left and, by CR 901.11c, from
 -- every plane still face up beside them. Parun.PlanechaseSpec's "CR 901.11c a
