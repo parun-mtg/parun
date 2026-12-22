@@ -715,7 +715,7 @@ clavilenoChain s registry swap = do
       -- would receive priority, and CR 603.3d chooses its target THERE rather
       -- than at resolution -- so the answerer that pins the victim rides this
       -- step and not the resolution below.
-      triggered = S.runPure (aimAtCreature victimId) attacked Engine.settleForPriority
+      triggered = S.runPure (aimAtObject victimId) attacked Engine.settleForPriority
       granted = S.runPure S.identityAnswer triggered Stack.resolveTop
       killed =
         S.runPure (aimAtCreature victimId) granted $ do

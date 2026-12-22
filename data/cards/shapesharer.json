@@ -62,7 +62,7 @@
                       "value": "Shapeshifter"
                     },
                     "pool": {
-                      "type": "Creatures"
+                      "type": "Permanents"
                     }
                   }
                 }

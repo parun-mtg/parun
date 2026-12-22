@@ -107,10 +107,6 @@
                           "value": "Goblin"
                         },
                         {
-                          "type": "HasCardType",
-                          "value": "Creature"
-                        },
-                        {
                           "type": "HeldBy",
                           "value": {
                             "holder": "Controller",

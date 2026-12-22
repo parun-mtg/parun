@@ -38,7 +38,7 @@
                   "value": "Cleric"
                 },
                 "pool": {
-                  "type": "Creatures"
+                  "type": "Permanents"
                 }
               }
             }

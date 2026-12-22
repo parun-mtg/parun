@@ -38,7 +38,7 @@
                   "value": "Wall"
                 },
                 "pool": {
-                  "type": "Creatures"
+                  "type": "Permanents"
                 }
               }
             }
