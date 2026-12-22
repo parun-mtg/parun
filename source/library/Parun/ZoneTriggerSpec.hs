@@ -1691,8 +1691,8 @@ representativeEvents cond =
         -- names -- the spell under `thatSpell`, the caster or copier under
         -- `thatPlayer` -- so the two sides agree on the pair. A Self subject binds
         -- nothing whichever ids the event names, since the spell IS the bearer.
-        TriggerCondition.SpellCast (SpellCast.MkSpellCast _ _ _ _ _ _ copies _) ->
-          let cast = noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Map.empty Set.empty Nothing []))
+        TriggerCondition.SpellCast (SpellCast.MkSpellCast _ _ _ _ _ _ copies _ _) ->
+          let cast = noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Map.empty Set.empty Nothing [] Nothing))
               copied = noTable (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied S.alice arrived))
            in case copies of
                 Copies.NoCopies -> cast :| []
@@ -1703,7 +1703,7 @@ representativeEvents cond =
         -- CR 601.2i / 602.2b / 603.3 / 707.10: each arrival, binding the object and
         -- its controller.
         TriggerCondition.PutOntoStack _ ->
-          noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Map.empty Set.empty Nothing []))
+          noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Map.empty Set.empty Nothing [] Nothing))
             :| [ noTable (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied S.alice arrived)),
                  noTable (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated S.alice (Just arrived) departed (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility (Set.singleton ProhibitedCost.EveryCost)) Nothing)),
                  noTable (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack S.alice arrived))
@@ -1906,7 +1906,7 @@ representativeEvents cond =
         TriggerCondition.PlayerLosesGame _ -> one (GameEvent.LostTheGame S.bob)
         TriggerCondition.PlacesSticker _ -> one (GameEvent.StickerPut StickerPut.MkStickerPut {StickerPut.placer = S.bob, StickerPut.object = departed, StickerPut.kind = StickerKind.Art})
         -- CR 305.1's own event, binding its player and land.
-        TriggerCondition.PlayerPlaysLand p -> one (GameEvent.LandPlayed (LandPlayed.MkLandPlayed S.bob departed (CastOrigin.FromZone (Maybe.fromMaybe Zone.Hand (PlaysLand.from p))) Nothing))
+        TriggerCondition.PlayerPlaysLand p -> one (GameEvent.LandPlayed (LandPlayed.MkLandPlayed S.bob departed (CastOrigin.FromZone (Maybe.fromMaybe Zone.Hand (PlaysLand.from p))) Nothing Nothing))
         -- TWO: CR 701.62b's manifest dread that binned nothing, and one that
         -- binned a card, which is what parts the floor from the ceiling.
         TriggerCondition.PlayerManifestsDread _ ->
@@ -2162,22 +2162,22 @@ everyTriggerCondition =
     -- eventBindings stamps for every event -- so an arm that had cased on the
     -- scope and stamped nothing under one of them would go unseen if only one
     -- were listed.
-    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing),
-    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent)) Nothing Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing),
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing False),
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent)) Nothing Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing False),
     -- And the zone axis, listed for the TurnScope pair's reason one field over:
     -- an arm that cased on the zone and stamped nothing when one was named would
     -- go unseen if every entry here left it Nothing.
-    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Just Zone.Hand) Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing),
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Just Zone.Hand) Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing False),
     -- And the ordinal axis, for the same reason again: Clarion Spirit's "your
     -- second spell each turn" narrows which cast fires the ability and stamps
     -- nothing of its own, which an entry leaving it Nothing could not show.
-    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing (Just 2) Comparison.Exactly Nothing Copies.NoCopies Nothing),
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing (Just 2) Comparison.Exactly Nothing Copies.NoCopies Nothing False),
     -- And the phase axis, Zuko, Firebending Master's "during combat".
-    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly (Just PhaseSelector.CombatPhase) Copies.NoCopies Nothing),
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly (Just PhaseSelector.CombatPhase) Copies.NoCopies Nothing False),
     -- And magecraft's "or copy", whose second event binds the same pair, and
     -- Curse of Shaken Faith's copy alone.
-    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly Nothing Copies.AlsoCopies Nothing),
-    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly Nothing Copies.OnlyCopies Nothing),
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly Nothing Copies.AlsoCopies Nothing False),
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly Nothing Copies.OnlyCopies Nothing False),
     TriggerCondition.SpellCast SpellCast.self,
     -- And Social Snub's "while", a state that stamps nothing of its own.
     TriggerCondition.SpellCast SpellCast.self {SpellCast.while = Just (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 0)))},
@@ -2325,9 +2325,9 @@ everyTriggerCondition =
     TriggerCondition.PlayerLosesGame (PlayerScope.Related PlayerRelation.AnyPlayer),
     TriggerCondition.PlayerLosesGame (PlayerScope.Related PlayerRelation.Opponent),
     TriggerCondition.PlayerLosesGame (PlayerScope.NamedBySource SourcePlayer.Chosen),
-    TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand PlayerRelation.You (Just Zone.Exile) (Filter.Type.And [])),
+    TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand PlayerRelation.You (Just Zone.Exile) (Filter.Type.And []) False),
     -- Fastbond's play from any zone.
-    TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand PlayerRelation.You Nothing (Filter.Type.And [])),
+    TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand PlayerRelation.You Nothing (Filter.Type.And []) False),
     TriggerCondition.PlayerManifestsDread PlayerRelation.You,
     TriggerCondition.PlayerManifestsDread PlayerRelation.Opponent,
     TriggerCondition.PlayerFacesDilemma PlayerRelation.You,

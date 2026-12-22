@@ -1589,7 +1589,7 @@ withLastTurn events gs =
 -- for.
 afterCasting :: Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 afterCasting n gs =
-  let spell = GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (TurnRegisters.activePlayer (GameState.turn gs)) noSource emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Map.empty Set.empty Nothing [])
+  let spell = GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (TurnRegisters.activePlayer (GameState.turn gs)) noSource emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Map.empty Set.empty Nothing [] Nothing)
    in withLastTurn (TurnRegisters.events (GameState.turn (withEvents (List.genericReplicate n spell) gs))) gs
 
 -- Each event gets its OWN EventGroup, which is what a hand-built list means: the

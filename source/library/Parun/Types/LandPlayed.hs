@@ -19,6 +19,9 @@ data LandPlayed = MkLandPlayed
     -- | CR 607.2a: the card's link to the object that exiled it, as it left
     -- exile, since CR 400.7 drops the row with the card (Voltaic Visionary's
     -- "a card exiled with this creature").
-    exiledWith :: Maybe ExileLink.ExileLink
+    exiledWith :: Maybe ExileLink.ExileLink,
+    -- | CR 305.1: the object whose permission the play was made under, as
+    -- Parun.Types.SpellWasCast.permission is.
+    permission :: Maybe ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)

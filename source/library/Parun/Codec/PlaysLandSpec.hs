@@ -23,15 +23,16 @@ spec s = Spec.describe s "Parun.Codec.PlaysLand" $ do
       ( PlaysLand.MkPlaysLand
           { PlaysLand.player = PlayerRelation.You,
             PlaysLand.from = Just Zone.Exile,
-            PlaysLand.filter = Filter.IsBound (SlotName.MkSlotName (Text.pack "exiled"))
+            PlaysLand.filter = Filter.IsBound (SlotName.MkSlotName (Text.pack "exiled")),
+            PlaysLand.thisWay = True
           }
       )
-      " {\"player\":\"You\",\"from\":\"Exile\",\"filter\":{\"type\":\"IsBound\",\"value\":\"exiled\"}} "
+      " {\"player\":\"You\",\"from\":\"Exile\",\"filter\":{\"type\":\"IsBound\",\"value\":\"exiled\"},\"thisWay\":true} "
   -- Fastbond's "whenever you play a land": no zone, so no key.
   Spec.it s "MkPlaysLand, from any zone" $
     Common.assertCodec
       s
       PlaysLand.codec
-      (PlaysLand.MkPlaysLand {PlaysLand.player = PlayerRelation.You, PlaysLand.from = Nothing, PlaysLand.filter = Filter.And []})
+      (PlaysLand.MkPlaysLand {PlaysLand.player = PlayerRelation.You, PlaysLand.from = Nothing, PlaysLand.filter = Filter.And [], PlaysLand.thisWay = False})
       " {\"player\":\"You\",\"filter\":{\"type\":\"And\",\"value\":[]}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s PlaysLand.codec

@@ -2123,7 +2123,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- exactly that incarnation. Its scope is @Relative AnyPlayer@ (CR 601.2i says nothing
         -- about whose turn it is, and no printing narrows its own cast by one), and a
         -- spell's own cast is the first of its kind, so its ordinal is one.
-        TriggerCondition.SpellCast (SpellCast.MkSpellCast subject scope fromZone ordinal comparison window copies while_) ->
+        TriggerCondition.SpellCast (SpellCast.MkSpellCast subject scope fromZone ordinal comparison window copies while_ thisWay) ->
           let -- What a cast and a copy are both asked: whose turn, which phase,
               -- which spell -- the bearer, or one the Filter admits as its
               -- controller sees it -- and the state the cast happens in.
@@ -2152,13 +2152,15 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 ActingPermanent.Self -> Just 1
                 ActingPermanent.Matching f -> castOrdinal bearerContext f fromZone caster spell gs
            in case event of
-                GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ castFrom _ _ _ link _) -> case Game.lookupObject spell gs of
+                GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ castFrom _ _ _ link _ permission) -> case Game.lookupObject spell gs of
                   Nothing -> False
                   Just _ ->
                     -- Curse of Shaken Faith's "or copies a spell" watches no cast, a
                     -- cast copy (CR 707.12) included.
                     copies /= Copies.OnlyCopies
                       && admits link caster spell
+                      -- CR 607.2h: cast under the bearer's own permission.
+                      && (not thisWay || permission == Just bearer)
                       -- CR 601.2a's zone, read off the EVENT and not off the spell: rule
                       -- 400.7 left the stack incarnation with no memory of it. A
                       -- condition that names no zone admits every cast, which is what
@@ -2883,6 +2885,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           GameEvent.LandPlayed played ->
             PlayerRelation.holds (Game.teams gs) (PlaysLand.player p) you (LandPlayed.player played)
               && Foldable.all ((== LandPlayed.from played) . CastOrigin.FromZone) (PlaysLand.from p)
+              -- CR 607.2h: played under the bearer's own permission.
+              && (not (PlaysLand.thisWay p) || LandPlayed.permission played == Just bearer)
               -- The land as it arrived (CR 400.7i), read the way a Matching Enters
               -- reads an entrant, so Fires of Mount Doom's Filter.IsBound names the
               -- permanent Cast.playLand's follow moved the binding onto.
