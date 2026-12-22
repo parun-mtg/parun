@@ -2255,6 +2255,7 @@ noCharacteristics =
       PC.hasFullText = False,
       PC.wordChanges = [],
       PC.textChangedKeywords = Map.empty,
+      PC.rewordedKeywords = Map.empty,
       PC.combatDamageAmount = Nothing,
       PC.combatDamageOptions = Map.empty,
       -- CR 702.184c: an ability on the stack grants nothing to its
@@ -2476,6 +2477,7 @@ baseCharacteristics printed oid gs = case printed of
               -- The seed is CR 613.1's starting point, before layer 3 has run.
               PC.wordChanges = [],
               PC.textChangedKeywords = Map.empty,
+              PC.rewordedKeywords = Map.empty,
               -- CR 613.1's starting point, before rules-changing effects.
               PC.combatDamageAmount = Nothing,
               PC.combatDamageOptions = Map.empty,
