@@ -1,0 +1,86 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "swamp",
+            "ready": true
+          },
+          {
+            "card": "Mystic Gate",
+            "label": "gate",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "celebrant"
+          },
+          {
+            "card": "Bog Initiate",
+            "label": "initiate"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Boros Swiftblade",
+            "label": "swiftblade"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 2,
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 119.4 at 2 life Blood Celebrant's {B}, pay 1 life is activated twice in one payment, on both sides of Mystic Gate",
+  "note": "The Swamp's {B} and 1 life buy {W} for Mystic Gate's {W}{W}; Bog Initiate makes one {B}, which with another life is Boros Swiftblade's {R}. The sibling holds 1 life.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $swiftblade",
+            "ActivateManaAbility $swamp",
+            "ActivateManaAbility $gate",
+            "ActivateManaAbility $celebrant",
+            "ActivateManaAbility $initiate"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

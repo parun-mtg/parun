@@ -1,0 +1,90 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "f1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f2",
+            "ready": true
+          },
+          {
+            "card": "Satyr Hedonist",
+            "label": "satyr",
+            "ready": true
+          },
+          {
+            "card": "Prismite",
+            "label": "prismite"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Boros Swiftblade",
+            "label": "swiftblade"
+          },
+          {
+            "card": "White Knight",
+            "label": "knight"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a a mana ability eating two mana is activated before and after another",
+  "note": "Two Forests buy Prismite's {R}, which buys Satyr Hedonist's {R}{R}{R}, two of them Prismite's {W}: Boros Swiftblade's {R}{W}. White Knight's {W}{W} would take a fourth red.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $swiftblade",
+            "ActivateManaAbility $f1",
+            "ActivateManaAbility $f2",
+            "ActivateManaAbility $satyr",
+            "ActivateManaAbility $prismite"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

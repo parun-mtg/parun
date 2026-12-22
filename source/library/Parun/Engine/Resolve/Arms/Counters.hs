@@ -175,6 +175,7 @@ import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
+import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.Settle as Settle
@@ -1759,11 +1760,14 @@ claimPrize :: PlayerId.PlayerId -> Game.Type.Game ()
 claimPrize controller = State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.ClaimPrize controller)))
 
 -- CR 701.61a: the resolving controller forages; the keyword action is
--- Parun.Engine.Forage.forage's, prompts and all. Every Food is a candidate:
+-- Parun.Engine.Forage.forage's, prompts and all. A Food is a candidate where
+-- this resolution can have it sacrificed (CR 608.2d; The Master, Multiplied):
 -- Yasharn, Implacable Earth's 2020-09-25 ruling leaves a resolving effect's
--- sacrifice alone.
-forage :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
-forage settle resolving controller = Monad.void (Forage.forage settle (const True) controller resolving)
+-- sacrifice alone. The treetop-sentries-forages-no-food scenario proves it.
+forage :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
+forage settle resolving source controller = do
+  admitted <- State.gets (flip (Common.sacrificeable Sacrificer.EffectController resolving source controller))
+  Monad.void (Forage.forage settle admitted controller resolving)
 
 -- CR 701.36a: the resolving controller populates; the keyword action is
 -- Parun.Engine.Populate.populate's, prompt and all. The slot binds every token

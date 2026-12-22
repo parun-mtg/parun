@@ -58,6 +58,7 @@ import qualified Parun.Engine.Resolve.Slots as Resolve.Slots
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Effect as Oracle.Effect
 import qualified Parun.Oracle.Replacement as Oracle.Replacement
@@ -195,7 +196,8 @@ offerOf namer gs prompt = case prompt of
   -- that offered it (CR 702.152a) or null; CR 101.4b: what earlier payers
   -- answered. CR 603.7g: the delayed ability each creates or null, where one
   -- does. CR 118.9: the object whose budgeted grant each spends or null, where
-  -- one does. CR 702.152b: the object whose effect granted the keyword instance
+  -- one does. CR 719.3: whether each casts the card prototyped, where some
+  -- keyword but prototype offers a prototyped one. CR 702.152b: the object whose effect granted the keyword instance
   -- offering each or null, where only that tells two apart.
   Prompt.ChooseCost _ _ source candidates earlier _ ->
     fields
@@ -209,6 +211,9 @@ offerOf namer gs prompt = case prompt of
                  [("arming", Reply.encode (Reply.list (Reply.maybeOf (Reply.viaCodec Codec.AbilityName.codec))) namer (fmap CandidateCost.arms candidates))]
              )
           <> (Monad.guard (Foldable.any (Maybe.isJust . CandidateCost.spends) candidates) *> [("spending", Reply.encode (Reply.list (Reply.maybeOf Reply.object)) namer (fmap (fmap fst . CandidateCost.spends) candidates))])
+          <> ( let apart candidate = Foldable.any (\prototype -> CandidateCost.keyword candidate /= Just (Keyword.Type.Prototype prototype)) (CandidateCost.prototyped candidate)
+                in Monad.guard (Foldable.any apart candidates) *> [("prototyped", Reply.encode (Reply.list (Reply.viaCodec Common.boolean)) namer (fmap (Maybe.isJust . CandidateCost.prototyped) candidates))]
+             )
           <> ( let granter which = case which of
                      KeywordInstance.Granted src _ _ -> Just src
                      KeywordInstance.Own _ -> Nothing

@@ -1,0 +1,220 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Reef Worm",
+      "oracleText": "When this creature dies, create a 3/3 blue Fish creature token with \"When this token dies, create a 6/6 blue Whale creature token with 'When this token dies, create a 9/9 blue Kraken creature token.'\"",
+      "power": {
+        "type": "Literal",
+        "value": 0
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Leaves",
+            "value": {
+              "destinations": [
+                {
+                  "zone": "Graveyard"
+                }
+              ]
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Create",
+                        "value": {
+                          "card": {
+                            "faces": [
+                              {
+                                "colorIndicator": [
+                                  "Blue"
+                                ],
+                                "name": "Fish Token",
+                                "power": {
+                                  "type": "Literal",
+                                  "value": 3
+                                },
+                                "toughness": {
+                                  "type": "Literal",
+                                  "value": 3
+                                },
+                                "triggeredAbilities": [
+                                  {
+                                    "condition": {
+                                      "type": "Leaves",
+                                      "value": {
+                                        "destinations": [
+                                          {
+                                            "zone": "Graveyard"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "modal": {
+                                      "modes": [
+                                        {
+                                          "clauses": [
+                                            {
+                                              "effects": [
+                                                {
+                                                  "type": "Create",
+                                                  "value": {
+                                                    "card": {
+                                                      "faces": [
+                                                        {
+                                                          "colorIndicator": [
+                                                            "Blue"
+                                                          ],
+                                                          "name": "Whale Token",
+                                                          "power": {
+                                                            "type": "Literal",
+                                                            "value": 6
+                                                          },
+                                                          "toughness": {
+                                                            "type": "Literal",
+                                                            "value": 6
+                                                          },
+                                                          "triggeredAbilities": [
+                                                            {
+                                                              "condition": {
+                                                                "type": "Leaves",
+                                                                "value": {
+                                                                  "destinations": [
+                                                                    {
+                                                                      "zone": "Graveyard"
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              },
+                                                              "modal": {
+                                                                "modes": [
+                                                                  {
+                                                                    "clauses": [
+                                                                      {
+                                                                        "effects": [
+                                                                          {
+                                                                            "type": "Create",
+                                                                            "value": {
+                                                                              "card": {
+                                                                                "faces": [
+                                                                                  {
+                                                                                    "colorIndicator": [
+                                                                                      "Blue"
+                                                                                    ],
+                                                                                    "name": "Kraken Token",
+                                                                                    "power": {
+                                                                                      "type": "Literal",
+                                                                                      "value": 9
+                                                                                    },
+                                                                                    "toughness": {
+                                                                                      "type": "Literal",
+                                                                                      "value": 9
+                                                                                    },
+                                                                                    "typeLine": {
+                                                                                      "subtypes": [
+                                                                                        "Kraken"
+                                                                                      ],
+                                                                                      "types": [
+                                                                                        "Creature"
+                                                                                      ]
+                                                                                    }
+                                                                                  }
+                                                                                ]
+                                                                              },
+                                                                              "quantity": {
+                                                                                "type": "Literal",
+                                                                                "value": 1
+                                                                              }
+                                                                            }
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              }
+                                                            }
+                                                          ],
+                                                          "typeLine": {
+                                                            "subtypes": [
+                                                              "Whale"
+                                                            ],
+                                                            "types": [
+                                                              "Creature"
+                                                            ]
+                                                          }
+                                                        }
+                                                      ]
+                                                    },
+                                                    "quantity": {
+                                                      "type": "Literal",
+                                                      "value": 1
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ],
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Fish"
+                                  ],
+                                  "types": [
+                                    "Creature"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Worm"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

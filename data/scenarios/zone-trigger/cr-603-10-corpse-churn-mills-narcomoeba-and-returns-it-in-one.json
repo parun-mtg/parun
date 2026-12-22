@@ -1,6 +1,6 @@
 {
   "description": "CR 603.10 Corpse Churn mills Narcomoeba and returns it in one resolution; the trigger still fires",
-  "note": "Corpse Churn mills alice's one-card library, Narcomoeba, and its \"you may return\" takes it straight back to hand in the same resolution. At the CR 117.5 boundary the graveyard holds Corpse Churn alone, so the trigger can only come from CR 608.2h last known information. Its source no longer exists (CR 400.7), so \"put it onto the battlefield\" finds nothing: the trigger resolves, does nothing, and the card stays in hand.",
+  "note": "Corpse Churn mills alice's one-card library, Narcomoeba, and its \"you may return\" takes it straight back to hand in the same resolution. At the CR 117.5 boundary the graveyard holds Corpse Churn alone, so the trigger can only come from CR 608.2h last known information. Its source no longer exists (CR 400.7), so \"put it onto the battlefield\" is not offered (CR 608.2d): the trigger resolves, does nothing, and the card stays in hand.",
   "board": {
     "seats": [
       {
@@ -22,11 +22,12 @@
   "timeline": [
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$corpse-churn", "mana": ["$swamp", "$swamp-2"] } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "ChooseOptional": "Exercises" }, "source": "Corpse Churn" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": ["trigger of Narcomoeba"] } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Corpse Churn", "count": 1 } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Narcomoeba", "count": 0 } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Swamp", "count": 0 } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Hand", "card": "Narcomoeba", "count": 1 } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "ChooseOptional": "Declines" } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Narcomoeba", "count": 0 } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Hand", "card": "Narcomoeba", "count": 1 } } },
     { "turn": 1, "step": "EndStep", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Hand", "card": "Narcomoeba", "count": 1 } } }

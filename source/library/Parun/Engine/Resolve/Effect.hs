@@ -440,35 +440,53 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             -- board itself offers. CR 702.48a's offering and an effect's optional
             -- addition are the others, which Cost.withOffering and
             -- Cost.withOptionalAdditions add the same way.
-            appliedOne
+            --
+            -- CR 719.3: and once more for a prototyped cast, an alternative cost
+            -- being one it may take (Blitz Automaton's ruling of 2022-10-14),
+            -- priced on its own board (CR 719.3a). The scenario
+            -- anrakyr-the-traveller-casts-a-prototyped-blitz-automaton-for-3-life
+            -- proves it.
+            appliedOne priced
               | CastOffer.withoutPayingManaCost offer = Just (CandidateCost.plain (CastOffer.offeredBy offer) (Cost.withoutPayingManaCost priced))
               | Just payment <- CastOffer.payingManaValue offer = Just (CandidateCost.plain (CastOffer.offeredBy offer) (Cost.permissionCost (PermissionCost.PayManaValue payment) priced))
               | otherwise = fmap (\c -> CandidateCost.plain (CastOffer.offeredBy offer) (c {Cost.Type.components = Cost.Type.components c <> Face.additionalCosts priced})) (CastOffer.payingInstead offer)
-            applied = fmap (Cost.withSpendRules priced) . Foldable.concatMap (Cost.withOptionalAdditions caster oid proposed) . Foldable.concatMap (Cost.withOffering (Map.keysSet (Cost.spellKeywords caster oid proposed)) caster oid proposed) $ Foldable.concatMap (Cost.choiceVariants priced) (Maybe.maybeToList appliedOne)
+            appliedOn board priced = fmap (Cost.withSpendRules priced) . Foldable.concatMap (Cost.withOptionalAdditions caster oid board) . Foldable.concatMap (Cost.withOffering (Map.keysSet (Cost.spellKeywords caster oid board)) caster oid board) $ Foldable.concatMap (Cost.choiceVariants priced) (Maybe.maybeToList (appliedOne priced))
+            applied =
+              appliedOn proposed (pricedOn proposed)
+                <> do
+                  (prototype, board) <- Cost.prototypedBoards here oid proposed
+                  fmap (Cost.asPrototyped prototype) (appliedOn board (Cost.prototypedFace prototype (pricedOn board)))
             -- CR 708.4: a cast proposed face down is measured against the
             -- face-down characteristics, so it is the stamped state's face that
             -- prices it and carries the additional costs -- none, CR 708.2a's 2/2
             -- printing no text.
             proposed = Cast.asProposed oid name facing gs
+            here = Projection.project oid proposed
             --
             -- CR 113.6d / 612.1: its costs as the spell states them
             -- (Projection.faceAsCast).
-            priced = Projection.faceAsCast (Cost.asSpellProjected caster oid proposed) (if Facing.isFaceDown facing then Maybe.fromMaybe face (Cast.proposedFace oid name proposed) else face)
+            pricedOn board = Projection.faceAsCast (Cost.asSpellProjected caster oid board) (if Facing.isFaceDown facing then Maybe.fromMaybe face (Cast.proposedFace oid name proposed) else face)
             -- CR 601.2f: the offer's own reduction (CastOffer.reduction) rides
             -- every candidate, the printed cost and an alternative alike, so it
-            -- applies after any increase. The cast is then handed these
-            -- candidates rather than finding its own, which are the same list.
+            -- applies after any increase.
             lessened candidate = candidate {CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (CastOffer.reduction offer)]) 0 Nothing]}
-            candidates
-              | CastOffer.reduction offer == 0 = if Foldable.null applied then Cost.candidateCostsGiven True (Projection.project oid proposed) (Cost.asSpellProjected caster oid proposed) caster name oid proposed else applied
-              | otherwise = fmap lessened (if Foldable.null applied then Cost.candidateCostsGiven True (Projection.project oid proposed) (Cost.asSpellProjected caster oid proposed) caster name oid proposed else applied)
-            announced = if CastOffer.reduction offer == 0 then applied else candidates
-            -- CR 601.3e: the spell this half would be, under its caster and the
-            -- continuous effects that would reach it there. The scenario
+            priceable =
+              (if CastOffer.reduction offer == 0 then id else fmap lessened)
+                (if Foldable.null applied then Cost.candidateCostsGiven True here (Cost.asSpellProjected caster oid proposed) caster name oid proposed else applied)
+            -- The cast is handed the candidates the offer's quality admits rather
+            -- than finding its own, so a prototyped cast that has it brings no
+            -- normal one that lacks it. The scenario
+            -- barals-expertise-casts-blitz-automaton-prototyped-and-not-at-mana-value-7
+            -- proves it.
+            candidates = filter atSomeValue priceable
+            -- CR 601.3e: the spell this half would be as `candidate` announces it
+            -- (CR 702.103d, 719.3a), under its caster and the continuous effects
+            -- that would reach it there. The scenario
             -- anrakyr-the-traveller-casts-a-creature-spell-encroaching-mycosynth-makes-an-artifact
             -- proves the effects; no scenario observes the move to the stack
             -- (Game.asSpell), kept because the rule states it.
-            faceView = Projection.viewOfSpell caster oid (Game.asSpell caster oid proposed)
+            boardFor candidate = Cast.proposedFor caster oid (CandidateCost.castAs candidate) proposed
+            faceView candidate = Projection.viewOfSpell caster oid (Game.asSpell caster oid (boardFor candidate))
             -- CR 702.85a's second condition, asked of THIS HALF: the offer may
             -- state a quality the resulting spell must have, and CR 709.3a makes
             -- that a per-half question like the two above. Against `faceView`
@@ -496,12 +514,11 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             -- electrodominance-takes-back-spoils-of-war-cast-at-an-opponent-s-x-past-it
             -- and its -control.
             admitsAt view = maybe True (Filter.matches context view) (CastOffer.restriction offer) && fits oid view
-            admitsAtValue manaValue = admitsAt faceView {Filter.manaValue = Just manaValue}
+            admitsAtValue candidate manaValue = admitsAt (faceView candidate) {Filter.manaValue = Just manaValue}
             atSomeValue candidate =
-              let board = Cast.proposedFor caster oid (CandidateCost.keyword candidate) proposed
-               in Foldable.any admitsAt (PlayerEffect.proposedViews faceView (Maybe.fromMaybe (Filter.Type.And []) (CastOffer.restriction offer)) oid (Cast.candidateChoice caster oid board candidate) board)
+              let board = boardFor candidate
+               in Foldable.any admitsAt (PlayerEffect.proposedViews (faceView candidate) (Maybe.fromMaybe (Filter.Type.And []) (CastOffer.restriction offer)) oid (Cast.candidateChoice caster oid board candidate) board)
          in if (Maybe.isNothing (CastOffer.restriction offer) || Exile.mayLookAt caster oid gs)
-              && Foldable.any atSomeValue candidates
               && Cast.castableWhenOffered (CastOffer.spending offer) caster oid name candidates proposed
               then
                 -- CR 118.8c, read off the same candidates the cast will be
@@ -512,7 +529,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
                 -- through. Parun.InvestigateSpec's "CR 118.8c an additional cost
                 -- another effect applies excuses the cast too" proves it.
                 let excused = Foldable.any ((\cost -> Cost.statesHiddenQuality (Cost.plusComponents (Cost.spellAdjustments (Cost.asSpellProjected caster oid proposed) (Cost.announcedRecords cost) Map.empty caster oid proposed) cost)) . CandidateCost.cost) candidates
-                 in Just (oid, name, announced, excused, admitsAtValue)
+                 in Just (oid, name, candidates, excused, admitsAtValue)
               else Nothing
       -- EVERY object the reference names, each contributing one entry per
       -- castable half (CR 709.3a) -- Shell of the Last Kappa's whole exiled pile
@@ -839,7 +856,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.Abandon -> Counters.abandon source
   Effect.SetInMotion ref -> Counters.setInMotion resolving source controller legal ref
   Effect.ClaimPrize -> Counters.claimPrize controller
-  Effect.Forage -> Counters.forage (settleWith runSubgame) resolving controller
+  Effect.Forage -> Counters.forage (settleWith runSubgame) resolving source controller
   Effect.Populate mSlot -> Counters.populate (settleWith runSubgame) resolving controller mSlot
   Effect.TimeTravel -> Counters.timeTravel resolving controller
   Effect.Recruit -> Counters.recruit (settleWith runSubgame) controller

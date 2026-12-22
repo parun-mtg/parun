@@ -1,0 +1,84 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest",
+            "ready": true
+          },
+          {
+            "card": "Satyr Hedonist",
+            "label": "satyr",
+            "ready": true
+          },
+          {
+            "card": "Skyshroud Elf",
+            "label": "elf"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Feather, the Redeemed",
+            "label": "feather"
+          },
+          {
+            "card": "Ayara, First of Locthwain",
+            "label": "ayara"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2g / 605.3c one mana ability buys a sacrifice for mana and filters what it makes",
+  "note": "The Forest's {G} buys the Elf's {R}, which buys Satyr Hedonist's {R}{R}{R}, two of them the Elf's {W}{W}: Feather, the Redeemed's {R}{W}{W}. Ayara's {B}{B}{B} needs a color nothing makes.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $feather",
+            "ActivateManaAbility $forest",
+            "ActivateManaAbility $satyr",
+            "ActivateManaAbility $elf"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

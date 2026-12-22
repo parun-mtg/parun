@@ -3828,7 +3828,7 @@ activatingNothing pid committed committedEnergy claimed gs =
 -- Two GROUPS are not mixed into one option but each offers its own, so a board
 -- takes both: Skyshroud Elf's "{T}: Add {G}" sits at an earlier position than
 -- its "{1}: Add {R} or {W}" and pays it (payableResolutionsGiven's
--- `orderings`). Two groups of one source drawing on one object -- a filter
+-- `formsOf`, or its `orderings` where the second is no conversion). Two groups of one source drawing on one object -- a filter
 -- land's two {T} routes -- contend like any two sources' claims, so each is
 -- taken 0 up to its ceiling and Claim.satisfiable refuses the board taking both.
 -- A resource no claim carries (CR 107.6's {Q}, counters on the source) is
@@ -3852,6 +3852,8 @@ data SourceOption = MkSourceOption
     optionClaims :: [Claim.Type.Claim],
     optionLife :: Natural.Type.Natural,
     optionEnergy :: Natural.Type.Natural,
+    -- | How many activations this is.
+    optionTimes :: Natural.Type.Natural,
     -- | CR 701.10f: one entry per activation that doubles the pool, each saying
     -- what one unit of a type in the pool becomes, in activation order.
     optionDoublings :: [Map.Map ManaType.ManaType [Supply]]
@@ -3995,6 +3997,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                       optionClaims = if exclusive then Foldable.concatMap (\(_, own, _) -> own) taken else Claim.scale k claims,
                       optionLife = k * life + Foldable.sum (fmap (\(_, _, owed) -> owed) ways),
                       optionEnergy = k * energy,
+                      optionTimes = k,
                       optionDoublings = if Map.null doubling then [] else List.genericReplicate k (fmap (fmap (rewriteSupply clauses . supplyOf admitting)) doubling)
                     }
       -- An exclusive group spending no mana, life or energy whose every yield
@@ -4168,6 +4171,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                         optionClaims = Foldable.concatMap (snd . blockOf blocks) assignment,
                         optionLife = 0,
                         optionEnergy = 0,
+                        optionTimes = Natural.length assignment,
                         optionDoublings = []
                       }
               pure
@@ -4229,15 +4233,32 @@ sourceOptions clauses admitting contends board demanded needs supplies =
       -- Taking a group no times is always a way to fill a pool, so a group the
       -- enumeration leaves empty offers that rather than ending every board. A
       -- FENCE: `resolutions` answers at least one way to pay every cost.
-      none = MkSourceOption {optionSupplies = [], optionDemands = [], optionClaims = [], optionLife = 0, optionEnergy = 0, optionDoublings = []}
+      none = MkSourceOption {optionSupplies = [], optionDemands = [], optionClaims = [], optionLife = 0, optionEnergy = 0, optionTimes = 0, optionDoublings = []}
    in fmap (\group@((_, _, _, _, lender), _) -> (lender, case ListUtils.nubOrd (optionsFor group) of [] -> [none]; some -> some)) groups
 
 -- The count of an ability whose cost only its mana limits (Orochi Leafcaller's
--- {G}), which repeatsWithin cuts to what a payment could use.
+-- {G}): a conversion's (`converts`), or cut by repeatsWithin to what a payment
+-- could use.
 --
 -- No payment reaches it: the walk lists a cost's demands one by one.
 unlimitedRepeats :: Natural.Type.Natural
 unlimitedRepeats = 2 ^ (32 :: Natural.Type.Natural)
+
+-- Whether a route is a CONVERSION: limited by nothing but the one mana it eats,
+-- and adding one (Skyshroud Elf's "{1}: Add {R} or {W}"). Activated any number
+-- of times at any point of the payment (CR 605.3a), it only widens what a mana
+-- could be, so payableResolutionsGiven gives it no option on a board.
+converts :: (Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations) -> Bool
+converts (activations, yield, manaCost, own) =
+  Activations.times activations == unlimitedRepeats
+    && Foldable.null (Activations.claims activations)
+    && Activations.life activations == 0
+    && Activations.energy activations == 0
+    && own == activations
+    && Map.null (yieldDoubling yield)
+    && Maybe.isNothing (yieldX yield)
+    && Natural.length (unitsOf (yieldMana yield)) == 1
+    && Foldable.all (\way@(_, _, life) -> life == 0 && demandSize way == 1) (resolutions ManaSpending.AsProduced manaCost)
 
 -- The mana one resolution of a cost asks for.
 demandSize :: ([Demand], Natural.Type.Natural, Natural.Type.Natural) -> Natural.Type.Natural
@@ -4250,15 +4271,16 @@ demandSize (demands, generic, _) = Natural.length demands + generic
 -- without a count; `wanted` is the most mana the cost being paid demands.
 --
 -- Exact where one activation adds one mana, as every printed repeatable route
--- does. Say each such mana hangs under the demand it pays. A payment with an
--- ability above itself pays for less by putting the lower activation where the
--- upper was, so in the least payment every line from the cost down holds an
--- ability once. Its activations are then at most the demands no repeatable
--- route makes, times what every other repeatable route eats; and, each
--- standing on mana of its own, at most the mana no repeatable route makes over
--- what one of them eats. The same exchange orders the abilities, so a group
--- taking all its activations at one position (payableResolutionsGiven) loses
--- no payment.
+-- does. Say each such mana hangs under the demand it pays, and cut the payment
+-- at every other route. A piece with an ability above itself pays for less by
+-- putting the lower activation where the upper was, so in the least payment
+-- every line through a piece holds an ability once. Its activations are then at
+-- most the demands no repeatable route makes, times what every other repeatable
+-- route eats; and, each standing on mana of its own, at most the mana no
+-- repeatable route makes over what one of them eats. The same exchange orders
+-- the abilities between two activations each adding more than one mana, so a
+-- group needs a second position only past one of those
+-- (payableResolutionsGiven's `blocks`).
 repeatsWithin :: Maybe Natural.Type.Natural -> Natural.Type.Natural -> [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]] -> [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]]
 repeatsWithin pool wanted per =
   let repeatable (activations, manaCost) = Activations.times activations > 1 && not (Foldable.null (ManaCost.unwrap manaCost))
@@ -4344,17 +4366,20 @@ boundedMultisets k xs = case (k, xs) of
     pure (List.genericReplicate n x <> more)
 
 -- Every ordering of these entries that differs in its KEYS, each entry once:
--- entries of one key are taken in the order given.
-distinctOrderings :: (Ord k) => [(k, a)] -> [[a]]
-distinctOrderings entries =
-  let go pending =
+-- entries of one key are taken in the order given. No more entries
+-- of a class than its limit (`classOf`) stand with no `branches` entry between.
+spacedOrderings :: (Ord k, Ord c) => (a -> Maybe (c, Natural.Type.Natural)) -> (a -> Bool) -> [(k, a)] -> [[a]]
+spacedOrderings classOf branches entries =
+  let go since pending =
         if Map.null pending
           then [[]]
           else do
             (key, entry : more) <- Map.toList pending
-            rest <- go (if Foldable.null more then Map.delete key pending else Map.insert key more pending)
+            let class_ = classOf entry
+            Monad.guard (maybe True (\(name, limit) -> Map.findWithDefault 0 name since < limit) class_)
+            rest <- go (if branches entry then Map.empty else maybe since (\(name, _) -> Map.insertWith (+) name 1 since) class_) (if Foldable.null more then Map.delete key pending else Map.insert key more pending)
             pure (entry : rest)
-   in go (Map.fromListWith (flip (<>)) (fmap (\(key, entry) -> (key, [entry])) entries))
+   in go Map.empty (Map.fromListWith (flip (<>)) (fmap (\(key, entry) -> (key, [entry])) entries))
 
 -- The resolutions of `cost` this player could actually pay right now, in
 -- `resolutions`' order -- so the head costs the least life of any of them, which
@@ -4657,13 +4682,45 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
           (not . Foldable.null)
           ( Map.fromList
               ( do
-                  key@(oid, lender) <- ListUtils.nubOrd (fmap fst (Foldable.concat options))
+                  key@(oid, lender) <- ListUtils.nubOrd (fmap fst (Foldable.concat options) <> fmap (\(key, _, _) -> key) conversions)
                   pure (key, sourceActivating swept oid lender)
               )
           )
       servesAt subjectAt position = case Map.lookup position subjectAt of
-        Just (PaymentSubject.Activating oid _ _ _ _, lender) | Just extra <- Map.lookup (oid, lender) activatingAt -> serves . rewriteSupply (clauses <> extra)
+        Just (PaymentSubject.Activating oid _ _ _ _, lender) -> servesFor (oid, lender)
         _ -> serves
+      servesFor key = maybe serves (\extra -> serves . rewriteSupply (clauses <> extra)) (Map.lookup key activatingAt)
+      -- Each conversion once per way to pay it and mana it makes: the source
+      -- activating, the one mana it eats, and the one it adds.
+      conversions =
+        ListUtils.nubOrd
+          ( do
+              (oid, supplies) <- zip sources convertingPer
+              let once activations = activations {Activations.times = 1}
+              (lender, each) <- optionsOf (fmap (\(activations, yield, manaCost, own) -> (once activations, yield, manaCost, once own)) supplies)
+              option <- each
+              demand <- optionDemands option
+              supply <- optionSupplies option
+              pure ((oid, lender), demand, supply)
+          )
+      numbered = Map.fromList (zip [0 :: Int ..] conversions)
+      -- The conversions one mana could go into: CR 106.6 asks each of its own
+      -- activation, as the walk does of a position's.
+      into supply = Map.keysSet (Map.filter (\(key@(oid, _), demand, _) -> Set.member (nestedSubject oid) (supplyAdmits supply) && servesFor key supply demand) numbered)
+      onward = fmap (\(_, _, supply) -> into supply) numbered
+      -- One mana as itself and as everything a chain of conversions could make
+      -- of it. Each activation resolves before the next (CR 605.3c), so a chain
+      -- needs no position. Memoized, the boards asking of the same few supplies.
+      formsOf supply = if Foldable.null conversions then [supply] else Map.findWithDefault (chained supply) supply formed
+      chained supply =
+        let close seen new =
+              let next = Set.difference (Set.unions (fmap (\index -> Map.findWithDefault Set.empty index onward) (Set.toList new))) seen
+               in if Set.null next then seen else close (Set.union seen next) next
+            start = into supply
+         in ListUtils.nubOrd (supply : fmap (\(_, _, made) -> made) (Map.elems (Map.restrictKeys numbered (close start start))))
+      formed = Map.fromSet chained (Set.fromList everySupply)
+      -- Every supply a board could hold before any conversion.
+      everySupply = pooled <> Foldable.concatMap (\(_, option) -> optionSupplies option <> Foldable.concatMap (Foldable.concat . Map.elems) (optionDoublings option)) (Foldable.concat options)
       pooled = fmap (rewriteSupply clauses . supplyOf admitting) (unitsOf (Game.poolOf pid gs))
       suppliesAt limit oid = suppliesWithLife (sourceLifeForSymbols swept) pid oid gs (manaSuppliesGiven limit capacity (sourceWatch swept) (sourceRewrites swept) pcs pid (sourceBorrowed swept oid) oid gs)
       -- CR 601.2b / 602.2b: a route announcing its own X (Wizard's Rockets)
@@ -4675,7 +4732,10 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- least X every unit serves a demand placed after it, and the last
       -- such activation has at most D to serve, the one before it D plus the
       -- last's X, and so on.
-      fixedPer = bounding (sourceSupplies swept)
+      fixedPer = bounding walkedPer
+      -- The conversions are kept off the boards, which would otherwise try each
+      -- at every position; `formsOf` reads them.
+      (convertingPer, walkedPer) = unzip (fmap (List.partition converts) (sourceSupplies swept))
       announced (_, yield, _, _) = Maybe.isJust (yieldX yield)
       xActivations =
         Foldable.sum
@@ -4691,7 +4751,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
               pure (Activations.times activations)
           )
       xCeiling = demandBoundOf fixedPer * 2 ^ (max 1 xActivations - 1)
-      suppliesPer = if xActivations == 0 then fixedPer else bounding (zipWith (\oid fixed -> if Foldable.any announced fixed then suppliesAt xCeiling oid else fixed) sources fixedPer)
+      suppliesPer = if xActivations == 0 then fixedPer else bounding (zipWith (\oid fixed -> if Foldable.any announced fixed then filter (not . converts) (suppliesAt xCeiling oid) else fixed) sources fixedPer)
       -- CR 605.3a: a mana-eating ability may be activated again and again, so
       -- its count is held to what this payment could use.
       bounding =
@@ -4730,6 +4790,8 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
           Monad.guard (not (Foldable.null (ManaCost.unwrap manaCost)))
           pure (Activations.times activations, resolutions ManaSpending.AsProduced (substituteX x manaCost))
       eatingResolutions = eatingOf suppliesPer
+      -- Any mana demanded could be a conversion's, and so its cost demanded too.
+      convertingResolutions = fmap (\(_, ways) -> (demandBound, ways)) (eatingOf convertingPer)
       demandBoundOf per = Foldable.foldl' max 0 (fmap demandSize costResolutions) + Foldable.sum (fmap (\(times, ways) -> times * Foldable.foldl' max 0 (fmap demandSize ways)) (eatingOf per))
       demandBound = demandBoundOf suppliesPer
       -- For each type, how many typed demands could take it at most: the
@@ -4745,7 +4807,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
               pure ((manaType, demandActual demand), 1 :: Natural.Type.Natural)
           )
       mostOf ways = Foldable.foldl' (Map.unionWith max) Map.empty (fmap needsOf ways)
-      typedNeeds = Map.unionsWith (+) (mostOf costResolutions : fmap (\(times, ways) -> fmap (* times) (mostOf ways)) eatingResolutions)
+      typedNeeds = Map.unionsWith (+) (mostOf costResolutions : fmap (\(times, ways) -> fmap (* times) (mostOf ways)) (eatingResolutions <> convertingResolutions))
       -- CR 116.2c: Channel's life for mana is one more group, with no activation
       -- behind it: taken k times it adds k mana and pays k times its price, which
       -- CR 119.4's clause below holds against the rest of the board. Never more
@@ -4755,8 +4817,9 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- Cost.greatestPayableX's climb, demandBound growing with X, so lifting
       -- both loops it; lifting one takeWhile changes nothing.
       lifeForManaOptions =
-        fmap (\(oid, life, mana) -> fmap (\k -> ((oid, Nothing), MkSourceOption {optionSupplies = List.genericReplicate k (rewriteSupply clauses (supplyOf admitting (lifeForManaUnit mana))), optionDemands = [], optionClaims = [], optionLife = k * life, optionEnergy = 0, optionDoublings = []})) (takeWhile (affordable . (* life)) [0 .. demandBound])) (sourceLifeForMana swept)
-      options = lifeForManaOptions <> Foldable.concat (zipWith (\oid supplies -> fmap (\(lender, each) -> fmap ((,) (oid, lender)) each) (sourceOptions clauses (admitting . producedDuring subject) (Claim.contends contested) board demandBound typedNeeds supplies)) sources suppliesPer)
+        fmap (\(oid, life, mana) -> fmap (\k -> ((oid, Nothing), MkSourceOption {optionSupplies = List.genericReplicate k (rewriteSupply clauses (supplyOf admitting (lifeForManaUnit mana))), optionDemands = [], optionClaims = [], optionLife = k * life, optionEnergy = 0, optionTimes = k, optionDoublings = []})) (takeWhile (affordable . (* life)) [0 .. demandBound])) (sourceLifeForMana swept)
+      optionsOf = sourceOptions clauses (admitting . producedDuring subject) (Claim.contends contested) board demandBound typedNeeds
+      options = lifeForManaOptions <> Foldable.concat (zipWith (\oid supplies -> fmap (\(lender, each) -> fmap ((,) (oid, lender)) each) (optionsOf supplies)) sources suppliesPer)
       -- One option taken from each group, appended to the pool: `sequenceA` over
       -- the list applicative is that product, and it is [[]] -- one board, the
       -- pool alone -- when the player controls no source at all. Each board
@@ -4786,12 +4849,14 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       orderings taken = case taken of
         [] -> [[]]
         [_] -> [taken]
-        _ -> distinctOrderings (fmap (\entry -> (placed entry, entry)) taken)
+        _ -> spacedOrderings fst (branching . snd . snd) (fmap (\entry@(class_, each) -> ((class_, placed each), entry)) taken)
+      -- An option adding more than one mana an activation, or doubling the pool.
+      branching option = ordered option && (Natural.length (optionSupplies option) > optionTimes option || not (Foldable.null (optionDoublings option)))
       -- What a position reads of the option holding it: its supplies, demands
       -- and doublings, and of its payment (`subjectAt`) only CR 609.4b's
       -- clauses about it (`servesAt`) and which supplies admit it (`admits`).
       subjectOf = nestedSubject
-      admitSets = Set.toList (Set.fromList (fmap supplyAdmits (pooled <> Foldable.concatMap (\(_, option) -> optionSupplies option <> Foldable.concatMap (Foldable.concat . Map.elems) (optionDoublings option)) (Foldable.concat options))))
+      admitSets = Set.toList (Set.fromList (fmap supplyAdmits (everySupply <> fmap (\(_, _, supply) -> supply) conversions)))
       standing (oid, lender) = (Map.lookup (oid, lender) activatingAt, fmap (Set.member (subjectOf oid)) admitSets)
       placed (key, option) = (standing key, optionSupplies option, optionDemands option, optionDoublings option)
       -- Groups INTERCHANGEABLE to every board, so a board need take only the
@@ -4817,7 +4882,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       ample =
         Set.fromList
           ( do
-              (oid, printed, supplies) <- List.zip3 sources (sourceSupplies swept) suppliesPer
+              (oid, printed, supplies) <- List.zip3 sources walkedPer suppliesPer
               let eating = filter (\(_, (_, _, manaCost, _)) -> not (Foldable.null (ManaCost.unwrap manaCost))) (zip printed supplies)
               Monad.guard (not (Foldable.null eating))
               Monad.guard (Foldable.all (\((before, _, _, _), (after, _, _, _)) -> Activations.times after < Activations.times before) eating)
@@ -4830,21 +4895,49 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
         some -> Foldable.minimum some
       -- A class's members' options are aligned, so a multiset of indices is
       -- one option for each member, the most of the first index first as
-      -- sourceOptions orders them.
-      choose members = case members of
-        [one] -> fmap pure one
-        first : _ -> do
-          picks <- boundedMultisets (Natural.length members) (fmap (\(index, _) -> (index, Natural.length members)) (zip [0 :: Int ..] first))
-          pure (Foldable.concat (zipWith (\member index -> take 1 (drop index member)) members picks))
+      -- sourceOptions orders them. A class taking several `blocks` a member
+      -- holds them together to the activations its members have between them.
+      choose blocksOf members = case members of
         [] -> [[]]
+        first : _ -> case blocksOf first of
+          1 | Foldable.null (drop 1 members) -> fmap pure first
+          each -> do
+            let slots = each * Natural.length members
+            picks <- boundedMultisets slots (fmap (\(index, _) -> (index, slots)) (zip [0 :: Int ..] first))
+            let taken = Foldable.concat (zipWith (\member index -> take 1 (drop index member)) (cycle members) picks)
+            Monad.guard (each == 1 || Foldable.sum (fmap (optionTimes . snd) taken) <= Natural.length members * timesOf first)
+            pure taken
+      -- Each option taken of a class spread over positions under its class and
+      -- its members' count, the most the orderings let stand together.
+      chooseTagged blocksOf (index, class_) =
+        let members = sparing class_
+            tag = if Foldable.any ((> 1) . blocksOf) (take 1 members) then Just (index, Natural.length members) else Nothing
+         in fmap (fmap ((,) tag)) (choose blocksOf members)
+      timesOf group = Foldable.foldl' max 0 (fmap (optionTimes . snd) group)
+      -- How many positions a group's activations are spread over: a mana-eating
+      -- ability is worth going back to only once another activation has made
+      -- more than one mana (repeatsWithin), so one more than there are of those.
+      --
+      -- Unprinted: a mana-eating ability that can be activated twice in one
+      -- payment and claims objects would need its claims shared out over the
+      -- positions; it is held to one.
+      blocks group
+        | Foldable.any (\(_, option) -> not (Foldable.null (optionDemands option)) && Foldable.null (optionClaims option)) group = max 1 (min (timesOf group) (1 + branchings))
+        | otherwise = 1
+      branchings = Foldable.sum (fmap timesOf (filter (Foldable.any (branching . snd)) options))
       -- WHOSE payment each position is, carried alongside: position k is the
       -- k-th eating option's source activating (CR 602.2b), and `costPosition`
       -- is the payment this walk was asked about. That map is CR 106.6's other
       -- half -- `admits` pairs a demand with the payment it belongs to before
       -- asking whether the mana admits it. Each payment carries the card that
       -- lent its ability (CR 613.1f), which `servesAt` reads.
-      boards = do
-        taken <- Foldable.concat <$> traverse (choose . sparing) classes
+      --
+      -- Every group at one position first: the walk stops at the first board that
+      -- pays, and those are the fewer.
+      boards = boardsOver (const 1) <> (if Foldable.any ((> 1) . blocks) options then boardsOver blocks else [])
+      boardsOver blocksOf = do
+        chosen <- Foldable.concat <$> traverse (chooseTagged blocksOf) (zip [0 :: Int ..] classes)
+        let taken = fmap snd chosen
         -- CR 119.4 and the count `matched` holds a board to, asked of the least
         -- any resolution of the cost needs before the board is ordered: most
         -- boards of a repeated ability fail one or the other.
@@ -4856,12 +4949,15 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
         -- two Synthetic Dynamo Conduits at three energy are three activations
         -- between them, not six.
         Monad.guard (committedEnergy + Foldable.sum (fmap (optionEnergy . snd) taken) <= energyHeld)
-        let (eating, free) = List.partition (ordered . snd) taken
-        order <- orderings eating
+        let (eating, free) = List.partition (ordered . snd . snd) chosen
+        -- A class spread over positions the orderings below could not space.
+        let spread = Map.fromListWith (+) (Maybe.mapMaybe (\(class_, _) -> fmap (\each -> (each, 1 :: Natural.Type.Natural)) class_) eating)
+        Monad.guard (Foldable.all (\((_, limit), count) -> count <= limit * (1 + Foldable.sum (fmap optionTimes (filter branching (fmap (snd . snd) eating))))) (Map.toList spread))
+        order <- fmap (fmap snd) (orderings eating)
         let ranked = zip [1 :: Natural.Type.Natural ..] order
         let costPosition = 1 + Natural.length eating
         pure
-          ( fmap ((,) (0 :: Natural.Type.Natural)) (pooled <> Foldable.concatMap (optionSupplies . snd) free)
+          ( fmap ((,) (0 :: Natural.Type.Natural)) (pooled <> Foldable.concatMap (optionSupplies . snd . snd) free)
               <> Foldable.concatMap (\(k, (_, option)) -> fmap ((,) k) (optionSupplies option)) ranked,
             Foldable.concatMap (\(k, (_, option)) -> fmap ((,) k) (optionDemands option)) ranked,
             costPosition,
@@ -4920,17 +5016,17 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                   -- this is (CR 605.3a). Parun.ManaSpec's "CR 106.6 the restricted
                   -- seven cannot pay a mana ability's own {1}" and its two Omen
                   -- Hawker siblings are the pair that proves both directions.
-                  admits (from, supply) (wantedAt, demand) =
-                    (if wantedAt == costPosition then servesCost else servesAt subjectAt wantedAt) supply demand
-                      && from < wantedAt
-                      && maybe False ((\y -> Set.member y (supplyAdmits supply)) . fst) (Map.lookup wantedAt subjectAt)
+                  admits (from, forms) (wantedAt, demand) =
+                    from < wantedAt
+                      && Foldable.any (\supply -> (if wantedAt == costPosition then servesCost else servesAt subjectAt wantedAt) supply demand && maybe False ((\y -> Set.member y (supplyAdmits supply)) . fst) (Map.lookup wantedAt subjectAt)) forms
+                  held = zip [0 :: Int ..] (fmap (fmap formsOf) supplies)
                   -- Hall's condition, asked as the matching it is equivalent to
                   -- (Claim.fillable): every eating option's demands sit at a
                   -- position of their own, so asking every subset of them is
                   -- 2^n (#9226).
                   servers wanted =
                     Set.fromList
-                      (fmap fst (filter (\(_, supply) -> admits supply wanted) (zip [0 :: Int ..] supplies)))
+                      (fmap fst (filter (\(_, supply) -> admits supply wanted) held))
                   hallHolds = Claim.fillable (const 1) (fmap (Bifunctor.first servers) (Map.toList (Map.fromListWith (+) (fmap (\each -> (each, 1 :: Natural.Type.Natural)) wanted_))))
                in affordable (committed + life + spent)
                     -- A cheap necessary condition, and nothing more: Hall's own
@@ -4973,7 +5069,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                      in if Map.null reached then Nothing else Just (Foldable.maximum (Map.elems reached))
                   count :: [a] -> Integer
                   count = toInteger . Foldable.length
-                  admits supply subset = Set.member subject (supplyAdmits supply) && Foldable.any (servesCost supply) subset
+                  admits supply subset = Foldable.any (\form -> Set.member subject (supplyAdmits form) && Foldable.any (servesCost form) subset) (formsOf supply)
                   servedBy subset = count . filter (\y -> admits y subset)
                   demandedIn subset = count (filter (\y -> Foldable.elem y subset) wanted_)
                   hallBound subset = maybe False (\most -> demandedIn subset <= servedBy subset pooled + most) (best (servedBy subset . optionSupplies))
@@ -4997,17 +5093,19 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
             -- only the first is what CR 701.10f copies: under Celestial Dawn a
             -- white mana's copy is white and spends as any colour, and never
             -- as the colorless a red copy would.
+            --
+            -- A conversion waits until after a doubling: both the mana and its
+            -- copy can still go into it.
             walked supplies eaten costPosition subjectAt doublings =
               let wanted_ = demands <> List.genericReplicate generic anyTypeDemand
-                  named = Set.unions (fmap demandTypes (filter (/= anyTypeDemand) (wanted_ <> fmap snd eaten)))
+                  named = Set.unions (fmap demandTypes (filter (/= anyTypeDemand) (wanted_ <> fmap snd eaten <> fmap (\(_, demand, _) -> demand) conversions)))
                   admitsAt k supply = maybe False ((\y -> Set.member y (supplyAdmits supply)) . fst) (Map.lookup k subjectAt)
                   serve k pools demand =
                     Set.fromList
                       ( do
                           pool <- Set.toList pools
                           supply <- ListUtils.nubOrd pool
-                          Monad.guard (admitsAt k supply)
-                          Monad.guard (servesAt subjectAt k supply demand)
+                          Monad.guard (Foldable.any (\form -> admitsAt k form && servesAt subjectAt k form demand) (formsOf supply))
                           pure (List.delete supply pool)
                       )
                   settle doubling supply =
@@ -5045,7 +5143,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                           )
                       )
                   left = Foldable.foldl' step start [1 .. costPosition - 1]
-                  hallHolds pool subset = Foldable.length (filter (\y -> Foldable.elem y subset) wanted_) <= Foldable.length (filter (\supply -> admitsAt costPosition supply && Foldable.any (servesCost supply) subset) pool)
+                  hallHolds pool subset = Foldable.length (filter (\y -> Foldable.elem y subset) wanted_) <= Foldable.length (filter (Foldable.any (\form -> admitsAt costPosition form && Foldable.any (servesCost form) subset) . formsOf) pool)
                in Foldable.any (\pool -> Foldable.all (hallHolds pool) (List.subsequences (Set.toList (Set.fromList wanted_)))) left
          in (not searching || doubles || bounded) && Foldable.any fits boards
    in filter payable costResolutions
