@@ -112,7 +112,6 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
 import qualified Parun.Types.ExchangeOwnership as ExchangeOwnership
-import qualified Parun.Types.ExchangeSides as ExchangeSides
 import qualified Parun.Types.ExchangeValues as ExchangeValues
 import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedValue as ExchangedValue
@@ -2368,7 +2367,7 @@ gainLife settle resolving source controller legal (PlayerQuantity.MkPlayerQuanti
 -- given a higher total this way and a player who can't lose life can't be
 -- given a lower one, and CR 119.7-8 both say what happens then -- "the
 -- exchange won't happen", the WHOLE exchange, which is CR 701.12a's
--- all-or-nothing again. Asked through `barred` below, so nothing here cases on
+-- all-or-nothing again. Asked through Common.lifeExchange, so nothing here cases on
 -- an effect. data/scenarios/zone-change/cr-119-7-*.json are the proof.
 --
 -- CR 810.9e needs nothing: teammates sharing a total (Game.lifeSharers) hold
@@ -2384,40 +2383,19 @@ exchangeLifeTotals settle resolving source controller legal (LifeExchange.MkLife
   let tallied lost = Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot resolving source slot (Integer.toNaturalSaturating lost))
    in do
         gs <- State.get
-        let twoSides = case sides of
-              ExchangeSides.WithController slot -> case Slots.legalOne slot legal of
-                Just (Recipient.ToPlayer other) -> Just (controller, other)
-                _ -> Nothing
-              ExchangeSides.BetweenTargets slot -> case Slots.legalMany slot legal of
-                [Recipient.ToPlayer one, Recipient.ToPlayer two] -> Just (one, two)
-                _ -> Nothing
-        case twoSides of
-          Just (this, that) -> do
-            let lifeOf pid = maybe 0 Player.life (Map.lookup pid (GameState.players gs))
-                thisLife = lifeOf this
-                thatLife = lifeOf that
-                -- CR 119.7 / 119.8: would this seat's new total be one a "can't"
-                -- forbids it reaching? Read off the same pre-exchange `gs` the
-                -- deltas are, so both sides are judged against the totals CR
-                -- 701.12c's "previous life total" names.
-                barred pid delta
-                  | delta > 0 = PlayerEffect.prohibitsGainingLife pid gs
-                  | delta < 0 = PlayerEffect.prohibitsLosingLife pid gs
-                  | otherwise = False
+        case Common.lifeExchange controller legal gs sides of
+          Just ((this, thisDelta), (that, thatDelta)) -> do
             -- CR 608.2f's bracket: an exchange is ONE action taken on two players --
             -- CR 701.12a's "the entire exchange", which either happens or does not --
             -- so the gain and the loss it decomposes into share one
             -- Parun.Types.EventGroup rather than reading as two events in sequence.
-            lost <-
-              if barred this (thatLife - thisLife) || barred that (thisLife - thatLife)
-                then pure 0
-                else Event.simultaneously $ do
-                  thisChange <- Common.changeLifeByDelta settle this (thatLife - thisLife)
-                  thatChange <- Common.changeLifeByDelta settle that (thisLife - thatLife)
-                  pure
-                    ( Foldable.sum
-                        (fmap (\(_, change) -> negate change) (filter (\(pid, change) -> (pid == controller) && (change < 0)) [(this, thisChange), (that, thatChange)]))
-                    )
+            lost <- Event.simultaneously $ do
+              thisChange <- Common.changeLifeByDelta settle this thisDelta
+              thatChange <- Common.changeLifeByDelta settle that thatDelta
+              pure
+                ( Foldable.sum
+                    (fmap (\(_, change) -> negate change) (filter (\(pid, change) -> (pid == controller) && (change < 0)) [(this, thisChange), (that, thatChange)]))
+                )
             tallied lost
           -- CR 701.12a: if the entire exchange can't be completed, no part of it
           -- occurs.
@@ -2444,11 +2422,7 @@ exchangeValues settle resolving source controller legal (ExchangeValues.MkExchan
         ExchangedValue.LifeTotal ref -> do
           pid <- single (Slots.playerRefPlayers legal resolving source controller gs ref)
           life <- Player.life <$> Map.lookup pid (GameState.players gs)
-          let barred new
-                | new > life = PlayerEffect.prohibitsGainingLife pid gs
-                | new < life = PlayerEffect.prohibitsLosingLife pid gs
-                | otherwise = False
-          pure (life, \new -> if barred new then Nothing else Just (Monad.void (Common.changeLifeByDelta settle pid (new - life))))
+          pure (life, \new -> if Common.barsLifeChange gs pid (new - life) then Nothing else Just (Monad.void (Common.changeLifeByDelta settle pid (new - life))))
         ExchangedValue.Power ref -> creature ref Projection.powerOf (\new -> SetBasePowerToughness.MkSetBasePowerToughness (Just new) Nothing)
         ExchangedValue.Toughness ref -> creature ref Projection.toughnessOf (SetBasePowerToughness.MkSetBasePowerToughness Nothing . Just)
       creature ref characteristic setting = do
@@ -2621,10 +2595,7 @@ redistributeLifeTotals settle source controller = do
         -- total is: a taker whose new total would rise while they can't gain
         -- life, or fall while they can't lose it, is not a taker this
         -- permutation may name.
-        reachable (taker, giver) = case compare (lifeOf giver) (lifeOf taker) of
-          GT -> not (PlayerEffect.prohibitsGainingLife taker gs)
-          LT -> not (PlayerEffect.prohibitsLosingLife taker gs)
-          EQ -> True
+        reachable (taker, giver) = not (Common.barsLifeChange gs taker (lifeOf giver - lifeOf taker))
         oneEach =
           Foldable.and
             ( do
