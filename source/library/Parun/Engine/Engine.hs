@@ -891,10 +891,10 @@ reacts = Maybe.isJust . (Event.abilityTriggeredOf . LoggedEvent.event . NonEmpty
 -- reflexive entries fired at the batch's first gather, which spent them.
 --
 -- `samples` are the CR 603.10 samples the first round was gathered over, kept
--- for `triggeredEvent` past their clearing, and `boards` the games those events
+-- for `recordTriggered` past their clearing, and `boards` the games those events
 -- left (Snapshots.boardAfterEvent), kept likewise for it and the round's own
--- gather; a later round's events are records of abilities triggering, which
--- `triggeredEvent` reads no sample for.
+-- gather. A later round is handed none: it holds abilities that triggered off
+-- another ability triggering, which no condition watches.
 reactions :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> Map.Map EventGroup.EventGroup GameState.GameState -> [PendingTrigger.PendingTrigger] -> Game.Type.Game [PendingTrigger.PendingTrigger]
 reactions samples boards incoming = do
   before <- State.get
@@ -908,7 +908,7 @@ reactions samples boards incoming = do
       -- around the lot: a batch is "the abilities that have triggered since the
       -- last time a player received priority" (CR 603.3b), which can have
       -- triggered off different events at different moments.
-      State.modify' (\g -> Foldable.foldl' (flip Event.recordEvent) g (fmap (triggeredEvent samples boards before) batch))
+      State.modify' (\g -> Foldable.foldl' (flip (recordTriggered samples boards before)) g batch)
       -- The per-GAME rider's own record, written beside the log because the log
       -- is cleared at the turn handoff. Only that rider's bearers are stored, so
       -- the record stays the size of the rider's use rather than the game's.
@@ -940,6 +940,25 @@ reactions samples boards incoming = do
         )
       rest <- reactions Map.empty Map.empty (fresh <> fromDelayed)
       pure (batch <> rest)
+
+-- CR 603.2 / 603.10: write `triggeredEvent`'s record, filed over the boards the
+-- event that fired the ability left, since the ability triggered then and not
+-- when this batch is gathered: a watcher state-based actions have since buried
+-- saw it, and one that entered since did not. Proved by data/scenarios's
+-- aboleth-spawn-copies-an-ability-triggered-by-the-entry-that-killed-it and
+-- strict-proctor-ignores-an-ability-that-triggered-before-it-entered, and for
+-- `boards`, which CR 603.2d's count reads,
+-- roaming-throne-makes-aboleth-spawn-trigger-twice-for-the-entry-that-killed-it.
+-- The live board answers for an ability no event fired (a state trigger, a
+-- reflexive one).
+recordTriggered :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> Map.Map EventGroup.EventGroup GameState.GameState -> GameState.GameState -> PendingTrigger.PendingTrigger -> GameState.GameState -> GameState.GameState
+recordTriggered samples boards before pending gs =
+  let event = triggeredEvent samples boards before pending
+      firedIn = fmap (LoggedEvent.group . NonEmpty.head) (PendingTrigger.firedBy pending)
+      filed = Foldable.foldr Event.fileBoardAfter gs (flip Map.lookup boards =<< firedIn)
+   in case flip Map.lookup samples =<< firedIn of
+        Nothing -> Event.recordEvent event filed
+        Just sample -> Event.recordEventOver sample event filed
 
 -- CR 603.3b's record of one ability triggering: what it hangs on (CR 113.7), its
 -- controller as it triggered (CR 603.3a) and WHICH ABILITY it is. Every pending
