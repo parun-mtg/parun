@@ -43,7 +43,7 @@
       "check": {
         "View": {
           "is": [
-            "trigger of Bloodghast"
+            "trigger of $ghast"
           ],
           "of": "Stack"
         }

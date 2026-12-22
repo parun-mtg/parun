@@ -62,7 +62,12 @@
     {
       "check": {
         "View": {
-          "is": [],
+          "is": [
+            [
+              "alice",
+              "ChooseManaSource"
+            ]
+          ],
           "of": "Asked"
         }
       },

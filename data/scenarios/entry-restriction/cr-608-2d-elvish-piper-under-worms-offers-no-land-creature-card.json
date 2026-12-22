@@ -72,11 +72,11 @@
           "is": {
             "kind": "ChooseCardInHand",
             "offer": {
+              "source": "$piper",
               "options": [
                 "$bears",
                 "$giant"
-              ],
-              "source": "$piper"
+              ]
             }
           },
           "of": "Prompt"

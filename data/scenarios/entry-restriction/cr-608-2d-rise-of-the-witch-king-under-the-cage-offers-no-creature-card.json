@@ -90,11 +90,12 @@
           "is": {
             "kind": "ChooseCardInGraveyard",
             "offer": {
+              "source": "Rise of the Witch-king",
+              "earlier": [],
               "options": [
                 "$plains",
                 "$mountain"
-              ],
-              "source": "$rise"
+              ]
             }
           },
           "of": "Prompt"
