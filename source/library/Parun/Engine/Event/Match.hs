@@ -1864,11 +1864,15 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- control. Parun.ScenarioSpec's "CR 106.12a alice taps bob's Dryad Arbor
         -- under Piracy" proves both seats.
         --
-        -- LIVE, the arm above's reason and not the PermanentSacrificed arm's: nothing
-        -- has moved, and Parun.Engine.Cost.applyManaTriggers records this event with
-        -- the permanent standing tapped on the battlefield. viewWithLastKnown all the
-        -- same, so a permanent that left between the tap and the gather is answered
-        -- for rather than silently missed.
+        -- Both off `board` (CR 603.10), since the rest of the cost the mana pays (CR
+        -- 601.2h) may move the permanent, the bearer or what changes them before the
+        -- gather: data/scenarios's c-a-m-p-triggers-though pair and
+        -- scald-burns-for-a-land-that-was-an-island-only-until-its-cast-sacrificed-stormtide-leviathan
+        -- prove it. A permanent its own mana ability's cost sacrificed is not on
+        -- `board`: a Matching subject reads its last known information, and an
+        -- Attached one is attached to nothing by then (CR 701.3d), as
+        -- wild-growth-adds-nothing-for-crystal-vein-sacrificed-for-its-own-mana
+        -- proves.
         -- CR 605.1b's first alternative read off the bearer's own mana ability:
         -- Tyvar the Bellicose's "whenever a mana ability of this creature
         -- resolves". Self-scoped, so the whole match is an id comparison -- CR
@@ -1885,10 +1889,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           GameEvent.TappedForMana tapped
             | PlayerRelation.holds (Game.teams gs) relation you (TappedForMana.player tapped) && producedSpecified gs bearer specified (TappedForMana.mana tapped) ->
                 case subject of
-                  TappedPermanent.Attached -> Game.hostOf bearer gs == Just (TappedForMana.permanent tapped)
-                  TappedPermanent.Matching f -> case Projection.viewWithLastKnown (TappedForMana.permanent tapped) gs (TappedForMana.permanent tapped) of
-                    Nothing -> False
-                    Just view -> Filter.matches bearerContext view f
+                  TappedPermanent.Attached -> maybe False (Set.member bearer . BattlefieldCandidate.attached) (Map.lookup (TappedForMana.permanent tapped) board)
+                  TappedPermanent.Matching f -> maybe False (\view -> Filter.matches bearerContext view f) (Event.Binding.postEventView board atEvent gs (TappedForMana.permanent tapped))
             | otherwise -> False
           _ -> False
         -- CR 605.1b's "mana being added to a player's mana pool", read by a
@@ -1901,9 +1903,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         TriggerCondition.AbilityAddsMana (AbilityAddsMana.MkAbilityAddsMana relation f specified) -> case event of
           GameEvent.ManaAdded added
             | PlayerRelation.holds (Game.teams gs) relation you (ManaAdded.player added) && producedSpecified gs bearer specified (ManaAdded.mana added) ->
-                case Projection.viewWithLastKnown (ManaAdded.source added) gs (ManaAdded.source added) of
-                  Nothing -> False
-                  Just view -> Filter.matches bearerContext view f
+                maybe False (\view -> Filter.matches bearerContext view f) (Event.Binding.postEventView board atEvent gs (ManaAdded.source added))
             | otherwise -> False
           _ -> False
         -- CR 701.6a: a spell or ability of the payload's kind was countered, by a
