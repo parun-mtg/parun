@@ -165,6 +165,7 @@ codec =
           Arm.payload "StateBasedActionDoesntApply" sbaExemption (uncurry PlayerEffect.StateBasedActionDoesntApply) (\x -> case x of PlayerEffect.StateBasedActionDoesntApply y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "CantSetSchemesInMotion" PlayerEffect.CantSetSchemesInMotion,
           Arm.nullary "BlankPlanarDieRollsAreChaos" PlayerEffect.BlankPlanarDieRollsAreChaos,
+          Arm.nullary "DrawsFromBottom" PlayerEffect.DrawsFromBottom,
           Arm.nullary "PhasesReversed" PlayerEffect.PhasesReversed,
           Arm.nullary "TurnOrderReversed" PlayerEffect.TurnOrderReversed,
           Arm.payload "DrawsDuringDrawSteps" PlayerRelation.codec PlayerEffect.DrawsDuringDrawSteps (\x -> case x of PlayerEffect.DrawsDuringDrawSteps y -> Just y; _ -> Nothing),
@@ -236,6 +237,7 @@ tagOf x = case x of
   PlayerEffect.StateBasedActionDoesntApply {} -> "StateBasedActionDoesntApply"
   PlayerEffect.CantSetSchemesInMotion {} -> "CantSetSchemesInMotion"
   PlayerEffect.BlankPlanarDieRollsAreChaos {} -> "BlankPlanarDieRollsAreChaos"
+  PlayerEffect.DrawsFromBottom {} -> "DrawsFromBottom"
   PlayerEffect.PhasesReversed {} -> "PhasesReversed"
   PlayerEffect.TurnOrderReversed {} -> "TurnOrderReversed"
   PlayerEffect.DrawsDuringDrawSteps {} -> "DrawsDuringDrawSteps"

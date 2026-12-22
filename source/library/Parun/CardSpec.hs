@@ -2840,6 +2840,7 @@ reservedSlots =
         Binding.departedPermanent,
         Binding.sparedPermanent,
         Binding.causingSource,
+        Binding.undrawnCard,
         Binding.causingController,
         Binding.earthbentLand,
         Binding.airbentObjects,
@@ -5065,6 +5066,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.CantSetSchemesInMotion -> []
   PlayerEffect.PhasesReversed -> []
   PlayerEffect.BlankPlanarDieRollsAreChaos -> []
+  PlayerEffect.DrawsFromBottom -> []
   PlayerEffect.TurnOrderReversed -> []
   PlayerEffect.DrawsDuringDrawSteps _ -> []
   PlayerEffect.EntriesTrigger e -> [EntriesTrigger.entrants e, EntriesTrigger.bearers e]

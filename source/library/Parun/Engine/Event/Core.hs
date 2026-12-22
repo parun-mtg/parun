@@ -3260,7 +3260,7 @@ apply settle batch applied batchPrevented candidate event =
       -- player may pay 2 life. If a player does, put that card into its owner's
       -- graveyard. Otherwise, that player draws a card."
       --
-      -- The top card is revealed (CR 701.20a), then every player but the drawer
+      -- That card is revealed (CR 701.20a), then every player but the drawer
       -- is asked in APNAP order, each told the answers before theirs (CR 101.4,
       -- 101.4b), and every player who agreed pays (Dash Hopes' ruling: the
       -- remaining players still get the option). A player who cannot pay is not
@@ -3277,7 +3277,7 @@ apply settle batch applied batchPrevented candidate event =
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         let source = ReplacementCandidate.source candidate
-            revealed = Maybe.listToMaybe (Game.cardsIn Zone.Library pid gs)
+            revealed = nextDraw pid gs
             cost = Cost.MkCost Nothing [CostComponent.PayLife (CostAmount.Fixed n)]
             ask earlier payer = do
               now <- State.get
@@ -3488,7 +3488,8 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- CR 113.7: the source of the spell or ability causing the draw is bound
       -- under Binding.causingSource, Unpredictable Cyclone's "the cycled card".
-      -- CR 614.6: the would-be drawer under Binding.triggerPlayer, Uba Mask's
+      -- CR 614.6: the would-be drawer under Binding.triggerPlayer and the card
+      -- the draw would have taken, if any, under Binding.undrawnCard, Uba Mask's
       -- "that player exiles that card".
       --
       -- CR 614.5: the queued effects carry the rows spent on the draw
@@ -3501,6 +3502,7 @@ apply settle batch applied batchPrevented candidate event =
         gs <- State.get
         let causedFrom =
               maybe id (Map.insert Binding.causingSource . Set.singleton . Recipient.ToObject . Cause.source) replaced
+                . maybe id (Map.insert Binding.undrawnCard . Set.singleton . Recipient.ToObject) (nextDraw pid gs)
                 . Map.insert Binding.triggerPlayer (Set.singleton (Recipient.ToPlayer pid))
                 . Map.insert Binding.triggerSource (Set.singleton (Recipient.ToObject (ReplacementCandidate.source candidate)))
         answer <-
@@ -6571,6 +6573,17 @@ drawCardSpentReturning kind settle spent pid = do
         -- data/scenarios/cr-504-1-orcish-bowmasters-shoots-on-bob-s-draw-step-draw-carol-s-plagiarize-takes.json.
         Just (drawer, drawn) -> performDraw settle (drawn == DrawKind.TurnBased drawer) drawer
 
+-- The CARD a draw by this player would take: their library's top one (CR 121.1),
+-- or its bottom one where an effect says so (River Song). A token shuffled in
+-- waits there for CR 704.5d (CR 111.7) and is no card. Proved by
+-- data/scenarios/game-outcome/cr-111-7-lich-s-mirror-draws-seven-cards-past-a-token-it-shuffled-in.json.
+-- Read too by the rewrites that name that card, Zur's Weirding's and Uba
+-- Mask's; one that prints "the top card" reads the library itself.
+nextDraw :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
+nextDraw pid gs =
+  let cards = Game.cardsIn Zone.Library pid gs
+   in Maybe.listToMaybe (if PlayerEffect.drawsFromBottom pid gs then reverse cards else cards)
+
 -- The draw itself, once CR 616.1's loop has left it standing. Split out so that
 -- rule 614.11's ordering is visible: the proposal above runs BEFORE the library
 -- is looked at, which is what makes a row apply "even if no cards could be drawn
@@ -6578,15 +6591,12 @@ drawCardSpentReturning kind settle spent pid = do
 performDraw :: Settle.Settle -> Bool -> PlayerId.PlayerId -> Game.Type.Game (Maybe ObjectId.ObjectId)
 performDraw settle turnBased pid = do
   gs <- State.get
-  -- The top CARD (CR 121.1): a token shuffled in waits there for CR 704.5d (CR
-  -- 111.7) and is no card. Proved by
-  -- data/scenarios/game-outcome/cr-111-7-lich-s-mirror-draws-seven-cards-past-a-token-it-shuffled-in.json.
-  case Game.cardsIn Zone.Library pid gs of
-    [] -> do
+  case nextDraw pid gs of
+    Nothing -> do
       State.put gs {GameState.drewFromEmpty = Set.insert pid (GameState.drewFromEmpty gs)}
       pure Nothing
-    top : _ -> do
-      moved <- changeZoneReturning settle top Zone.Hand
+    Just next -> do
+      moved <- changeZoneReturning settle next Zone.Hand
       -- ONE card, which is what a draw is (CR 121.1) -- the funnel answers with
       -- more than one arrival only for a melded permanent leaving the
       -- battlefield (CR 713.8), and this move starts in a library. CR 713.8a
