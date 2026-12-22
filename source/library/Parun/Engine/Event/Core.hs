@@ -5393,6 +5393,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                     -- "escaped" ask of the permanent. BATTLEFIELD ONLY, `paidCosts`'
                     -- gate and for its reason.
                     Object.castUsing = if resolvedOnto then Object.castUsing obj else Nothing,
+                    Object.castInstance = if resolvedOnto then Object.castInstance obj else Nothing,
                     -- CR 400.7d again: the zone the spell was cast from and who
                     -- cast it (`under`, CR 110.2b), what Myojin of Night's Reach's
                     -- and Nine-Lives Familiar's CR 614.1c rewrites ask of the

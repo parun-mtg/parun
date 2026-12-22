@@ -5668,8 +5668,8 @@ designates designator keyword = case designator of
 -- | CR 118.9 / 607.5: does a designator name the ability whose alternative cost
 -- a spell was cast for (Object.castUsing)? `designates`, except that of an
 -- object's identical instances only the first is the one paid for: one
--- alternative cost is chosen (CR 601.2b), and which of two alike it came from
--- is indistinguishable.
+-- alternative cost is chosen (CR 601.2b). Which of two alike it came from, where
+-- the permanent has lost one, is not implemented (#14084).
 designatesCast :: KeywordDesignator.KeywordDesignator Keyword.Keyword -> Keyword.Keyword -> Bool
 designatesCast designator keyword =
   designates designator keyword && case designator of
@@ -5677,6 +5677,15 @@ designatesCast designator keyword =
     KeywordDesignator.OfFamily _ -> True
     KeywordDesignator.OfKeyword _ -> True
     KeywordDesignator.Printed _ -> True
+
+-- | CR 702.152b: does a spell cast for this keyword's alternative cost record
+-- which instance offered it (Object.castInstance), so that of two alike the
+-- caster says which is paid? A wildcard, optionalCost's reason. Warp's
+-- instances need no telling apart: CR 400.7g keeps a granted one on the spell.
+castPerInstance :: Keyword.Keyword -> Bool
+castPerInstance keyword = case keyword of
+  Keyword.Blitz _ -> True
+  _ -> False
 
 -- | Is this keyword's payment (Object.castUsing) recorded, and asked about by
 -- the ability it mints, in the words it was printed with? A text change leaves

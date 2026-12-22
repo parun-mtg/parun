@@ -2096,8 +2096,10 @@ indexed shown request =
         "ChooseCost" -> do
           costs <- Protocol.field "costs" offer >>= Protocol.arrayOf
           let keywords = foldMap (fmap (Offer.decoded Codec.Keyword.codec)) (Protocol.field "keywords" offer >>= Protocol.arrayOf) <> repeat Nothing
-              named cost keyword = Offer.candidateName self cost <> foldMap (\k -> Text.pack " (" <> Wording.spaced (Text.pack (Codec.Keyword.tagOf k)) <> Text.pack ")") keyword
-          Just (Text.pack "Choose how to pay for " <> self <> Text.pack ".", zipWith named costs keywords)
+              -- CR 702.152b: whose effect granted the instance, where the offer says.
+              granters = foldMap (fmap (\granter -> Text.pack " from " <> Offer.objectName shown granter <$ Offer.objectOf granter)) (Protocol.field "granters" offer >>= Protocol.arrayOf) <> repeat Nothing
+              named cost keyword granter = Offer.candidateName self cost <> foldMap (\k -> Text.pack " (" <> Wording.spaced (Text.pack (Codec.Keyword.tagOf k)) <> Foldable.fold granter <> Text.pack ")") keyword
+          Just (Text.pack "Choose how to pay for " <> self <> Text.pack ".", zipWith3 named costs keywords granters)
         _ -> Nothing
 
 -- | Card options in a stated order and the line saying it: as the seat's

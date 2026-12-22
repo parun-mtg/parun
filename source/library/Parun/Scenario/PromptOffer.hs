@@ -91,6 +91,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandActionIndex as HandActionIndex
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LandOrNonland as LandOrNonland
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -192,7 +193,8 @@ offerOf namer gs prompt = case prompt of
   -- that offered it (CR 702.152a) or null; CR 101.4b: what earlier payers
   -- answered. CR 603.7g: the delayed ability each creates or null, where one
   -- does. CR 118.9: the object whose budgeted grant each spends or null, where
-  -- one does.
+  -- one does. CR 702.152b: the object whose effect granted the keyword instance
+  -- offering each or null, where only that tells two apart.
   Prompt.ChooseCost _ _ source candidates earlier _ ->
     fields
       ( [ ("source", object namer source),
@@ -205,6 +207,13 @@ offerOf namer gs prompt = case prompt of
                  [("arming", Reply.encode (Reply.list (Reply.maybeOf (Reply.viaCodec Codec.AbilityName.codec))) namer (fmap CandidateCost.arms candidates))]
              )
           <> (Monad.guard (Foldable.any (Maybe.isJust . CandidateCost.spends) candidates) *> [("spending", Reply.encode (Reply.list (Reply.maybeOf Reply.object)) namer (fmap (fmap fst . CandidateCost.spends) candidates))])
+          <> ( let granter which = case which of
+                     KeywordInstance.Granted src _ _ -> Just src
+                     KeywordInstance.Own _ -> Nothing
+                   alike = fmap (\candidate -> candidate {CandidateCost.instanced = Nothing}) candidates
+                in Monad.guard (Foldable.length (ListUtils.nubOrd alike) < Foldable.length alike)
+                     *> [("granters", Reply.encode (Reply.list (Reply.maybeOf Reply.object)) namer (fmap (granter Monad.<=< CandidateCost.instanced) candidates))]
+             )
       )
   Prompt.PayLifeForMana _ _ life mana -> fields [("life", natural life), ("mana", Reply.encode (Reply.viaCodec Codec.ManaType.codec) namer mana)]
   Prompt.ChooseManaYield _ _ source options -> fields [("source", object namer source), ("yields", Reply.encode (Reply.list (Reply.list (Reply.viaCodec Codec.ManaType.codec))) namer (fmap (fmap ManaUnit.manaType . Mana.yieldUnits) (Foldable.toList options)))]

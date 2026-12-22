@@ -914,6 +914,11 @@ data Object = MkObject
     -- and blitz's record and drops escape's (CR 702.138b) and web-slinging's --
     -- Parun.Engine.Keyword.copiedCastUsing.
     castUsing :: Maybe Keyword.Keyword,
+    -- | CR 702.152b: which of the spell's instances of `castUsing` was paid
+    -- for, where Parun.Types.CandidateCost's `instanced` says. Carried,
+    -- cleared and copied with `castUsing`. Read by Parun.Engine.Stack's
+    -- armBecame.
+    castInstance :: Maybe KeywordInstance.KeywordInstance,
     -- | CR 400.7: the rule-702 keyword whose ability's effect put this
     -- permanent onto the battlefield -- Malfegor Avatar's "if it was unearthed"
     -- (CR 702.84a). Stamped by Parun.Engine.Resolve.Arms.Zones's
@@ -1210,6 +1215,7 @@ new o s z t =
       -- CR 400.7d's exception is written back by
       -- Parun.Engine.Event.Core.changeZoneAttaching's mkObj.
       castUsing = Nothing,
+      castInstance = Nothing,
       enteredUsing = Nothing,
       -- CR 400.7g's carry ends with the spell: the rule names the object the
       -- card became ON THE STACK, and nothing writes it back.

@@ -7362,7 +7362,7 @@ keywordsGiven pcs oid gs = PC.keywords (projectGiven pcs oid gs)
 -- CR 612.1: what Object.castUsing records for a spell cast for `keyword`: for a
 -- Keyword.paidAsPrinted one, the words that ability was printed with. Of two
 -- the spell words alike, one whose words changed: asking which is paid is not
--- implemented (#14033).
+-- implemented (#14084).
 paidWording :: Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Keyword.Type.Keyword
 paidWording keyword oid gs
   | Keyword.paidAsPrinted keyword = maybe keyword fst (Map.lookupMin =<< Map.lookup keyword (PC.rewordedKeywords (project oid gs)))
@@ -7373,7 +7373,7 @@ paidWording keyword oid gs
 -- each named by that effect's source and timestamp, and its own for the rest.
 -- Own first, then the grants in KeywordInstance order.
 --
--- A grant's share is what the fold LOSES without that grant's GainKeyword parts,
+-- A grant's share is what the fold LOSES without that grant's keyword parts,
 -- rather than a count of the grants whose affected set holds `oid`, so CR
 -- 613.7's order with a later "loses" effect and CR 613.8's dependencies answer
 -- as the fold does: a grant a removal swept away gives nothing.
@@ -7387,6 +7387,8 @@ keywordInstances keyword oid gs =
       total = held cands
       grants keyed c = case gModification c of
         Modification.GainKeyword k -> k == keyword && keyed (gSource c, gTimestamp c)
+        -- One pricing the keyword otherwise loses the fold no `keyword`.
+        Modification.GainKeywordAtManaCost k -> Keyword.familyOf (Keyword.withCost k (Cost.MkCost Nothing [])) == Keyword.familyOf keyword && keyed (gSource c, gTimestamp c)
         _ -> False
       origins =
         Set.toAscList

@@ -1080,6 +1080,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                         Nothing
                         []
                         []
+                        Nothing
                  in Foldable.concatMap
                       (\emerge -> fmap (offer emerge) (victims (Maybe.fromMaybe (Filter.Type.HasCardType CardType.Creature) (Emerge.quality emerge))))
                       (Keyword.emergeCosts onStack)
@@ -1398,6 +1399,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                                 Nothing
                                 []
                                 []
+                                Nothing
                             tappingNone cost = CandidateCost.plain (Just (Keyword.Type.Harmonize cost)) (withAdditional cost)
                          in Foldable.concatMap
                               (\cost -> tappingNone cost : fmap (tappingOne cost) tappable)
