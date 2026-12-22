@@ -158,7 +158,8 @@ rewriteAffected pairs =
         { Children.affectedObjects = pure,
           Children.affectedFilter = Identity.Identity . WordSwap.rewrite pairs,
           Children.affectedDuration = pure,
-          Children.affectedOrdinal = pure
+          Children.affectedOrdinal = pure,
+          Children.affectedAmount = Identity.Identity . rewriteQuantity pairs
         }
 
 -- CR 612.1's word swap over a PlayerEffect, rewriteModification's sibling

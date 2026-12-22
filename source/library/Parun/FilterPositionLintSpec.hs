@@ -1097,7 +1097,8 @@ cantPayKeywordCostTag = Text.pack "CantPayKeywordCost"
 -- whose values carry the same two keys, and a combat
 -- restriction's affected set beside its "amount" (Parun.Types.AffectedUnless,
 -- Ensnaring Bridge), and an enter-as-copy offer's eligible filter beside its
--- (Parun.Types.AsCopy, Mockingbird). Only that position's own subtree is
+-- (Parun.Types.AsCopy, Mockingbird), and an off-battlefield affected set beside
+-- its (Parun.Types.Affected, Abaddon the Despoiler). Only that position's own subtree is
 -- counted, which is sound because neither holds a target slot, a reference pick
 -- or a restriction: nothing nests below it to be double-counted.
 amountedSlotAtoms :: Value.Value -> Int
@@ -1115,9 +1116,10 @@ amountedSlotAtoms value = case value of
         -- takes it for a slot and reads its absent "filter": counted here alone.
         castFromAtoms = Foldable.sum (fmap (amountedAtoms "matching") (if tagged ["CastFrom", "CantCastMatching"] then keyed "value" else []))
         asCopyAtoms = Foldable.sum (fmap (amountedAtoms "eligible") (if tagged ["AsCopy"] then keyed "value" else []))
+        affectedAtoms = Foldable.sum (fmap (amountedAtoms "matching") (if tagged ["MatchingOffBattlefield"] then keyed "value" else []))
         here =
           if Foldable.null (keyed "pool") || Foldable.null (keyed "amount")
-            then referenceAtoms + restrictionAtoms + pairwiseAtoms + freeCastAtoms + castFromAtoms + asCopyAtoms
+            then affectedAtoms + referenceAtoms + restrictionAtoms + pairwiseAtoms + freeCastAtoms + castFromAtoms + asCopyAtoms
             else Foldable.sum (fmap (jsonAtoms enclosingAmountTag) (keyed "filter"))
      in here + Foldable.sum (fmap (amountedSlotAtoms . Pair.value) pairs)
   Value.String _ -> 0
@@ -1128,8 +1130,9 @@ amountedSlotAtoms value = case value of
 -- A conjure reference pick's value, a combat restriction's
 -- (Parun.Types.AffectedUnless or Parun.Types.CantBeBlockedBy), a free-cast grant's (Parun.Types.FreeCast),
 -- a cast permission's (Parun.Types.CastFromZone), a cast ban's
--- (Parun.Types.PlayerEffect's CantCastMatching) or an enter-as-copy offer's
--- (Parun.Types.AsCopy): the atoms of its subtree at `key` where an
+-- (Parun.Types.PlayerEffect's CantCastMatching), an enter-as-copy offer's
+-- (Parun.Types.AsCopy) or an off-battlefield affected set's
+-- (Parun.Types.Affected): the atoms of its subtree at `key` where an
 -- "amount" sits beside it, and none where it does not.
 amountedAtoms :: String -> Value.Value -> Int
 amountedAtoms key value = case value of
@@ -1140,7 +1143,7 @@ amountedAtoms key value = case value of
   _ -> 0
 
 -- How many CR 202.3 computed-bound operands this card carries in a target slot,
--- reference pick, combat restriction, free-cast grant, cast permission, cast ban or enter-as-copy offer that names an amount, and how many
+-- reference pick, combat restriction, free-cast grant, cast permission, cast ban, enter-as-copy offer or off-battlefield affected set that names an amount, and how many
 -- anywhere else. The second
 -- number is the offence; the first is what Celestine, the Living Saint
 -- legitimately has one of.
@@ -1148,9 +1151,10 @@ amountedAtoms key value = case value of
 -- Parun.Engine.Target.slotContext fills Filter.Context.slotAmount off the SLOT's
 -- own Quantity (Parun.Engine.CombatRestriction.amountFrame off a restriction's,
 -- Parun.Engine.PlayerEffect.amountFramed off a free-cast grant's, a cast
--- permission's or a cast ban's, Parun.Engine.Event.Copy.becomeCopyAs off an enter-as-copy offer's),
--- so the operand in a slot that names none -- or in a Count filter, a static
--- ability's affected set, a search filter, a cost criterion -- is a silent False
+-- permission's or a cast ban's, Parun.Engine.Event.Copy.becomeCopyAs off an enter-as-copy offer's,
+-- Parun.Engine.Projection.affectsCandidate off an affected set's),
+-- so the operand in a slot that names none -- or in a Count filter, a
+-- battlefield affected set, a search filter, a cost criterion -- is a silent False
 -- rather than a rejected card. This is where that is made loud.
 enclosingAmountCounts :: CardSpec.Surveyed -> (Int, Int)
 enclosingAmountCounts card
@@ -3772,8 +3776,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Filter.Context.slotAmount off the target slot's own Quantity, so an
   -- EnclosingAmount operand in a slot naming no amount -- or anywhere that is not
   -- a target slot, a conjure's or a copy's reference pick, a combat restriction's affected
-  -- set or blockers, a free-cast grant's spells, a cast permission's criterion or an
-  -- enter-as-copy offer's eligible filter at all --
+  -- set or blockers, a free-cast grant's spells, a cast permission's criterion, an
+  -- enter-as-copy offer's eligible filter or an off-battlefield affected set at all --
   -- is a silent False. See enclosingAmountCounts.
   Spec.it s "CR 202.3 no card compares against an enclosing amount outside a slot that names one" $ do
     let offenders = fmap fst (filter (Foldable.any enclosingAmountOffends . snd) pool)
@@ -3977,7 +3981,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Dimension X Pizzasaur", 1),
         ("Scrap Welder", 1),
         ("Unforgiving One", 1),
-        ("Beguiler of Wills", 1)
+        ("Beguiler of Wills", 1),
+        ("Abaddon the Despoiler", 1)
       ]
     -- The rejected side, which the sweep above cannot show while the pool has no
     -- offender: the SAME atom, buried under all three combinators, in a target
@@ -4031,6 +4036,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         banning = (S.combinedFace lavinia) {Face.playerAbilities = fmap unbounded (Face.playerAbilities (S.combinedFace lavinia))}
     Spec.assertEqWith s "Lavinia's cast ban is accepted" (enclosingAmountCounts (CardSpec.survey (S.combinedFace lavinia))) (1, 0)
     Spec.assertEqWith s "a cast ban naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey banning)) (0, 1)
+    -- And at the sixth: an off-battlefield affected set, Abaddon's own with its
+    -- amount struck.
+    abaddon <- S.printingOf s registry "Abaddon the Despoiler"
+    let uncounted ability = case StaticAbility.affected ability of
+          Affected.MatchingOffBattlefield f onlyNth _ -> ability {StaticAbility.affected = Affected.MatchingOffBattlefield f onlyNth Nothing}
+          _ -> ability
+        granting = (S.combinedFace abaddon) {Face.staticAbilities = fmap uncounted (Face.staticAbilities (S.combinedFace abaddon))}
+    Spec.assertEqWith s "Abaddon's affected set is accepted" (enclosingAmountCounts (CardSpec.survey (S.combinedFace abaddon))) (1, 0)
+    Spec.assertEqWith s "an affected set naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey granting)) (0, 1)
   -- CR 608.2d's other-candidates operand is answerable only where a choice,
   -- a bound group's matches, a leaves trigger or a static ability's set
   -- gathers a pool. See otherCandidateCounts.

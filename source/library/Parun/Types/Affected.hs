@@ -7,6 +7,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 
 -- | What a continuous effect applies to. CR 611.2c: a resolution effect's set is
@@ -75,7 +76,12 @@ data Affected
     -- Given an ordinal, only the spell that is the turn's nth cast matching the
     -- Filter, on a turn the scope admits, as Parun.Types.CostModifier.onlyNth
     -- reads (TARDIS Bay).
-    MatchingOffBattlefield (Filter.Filter Keyword.Keyword) (Maybe TurnOrdinal.TurnOrdinal)
+    --
+    -- Given an amount, the number the Filter's EnclosingAmount operand compares
+    -- against, read for the SOURCE at each projection (CR 611.3a) --
+    -- Parun.Types.AffectedUnless's `amount` on a static ability (Abaddon the
+    -- Despoiler).
+    MatchingOffBattlefield (Filter.Filter Keyword.Keyword) (Maybe TurnOrdinal.TurnOrdinal) (Maybe Quantity.Quantity)
   | -- | CR 303.4m: the object this ability's SOURCE is attached to -- "enchanted
     -- creature". Neither a fixed id set nor a predicate over candidates:
     -- TheseObjects is fixed at resolution (CR 611.2c) and the three Matching arms
