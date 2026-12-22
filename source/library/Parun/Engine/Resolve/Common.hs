@@ -4020,10 +4020,12 @@ effectIsImpossible asked resolving source controller legal gs effect =
             _ -> False
         -- CR 608.2d: "remove three" is not an option where fewer are there. "Up to"
         -- and "any number" always are, none being an answer, and "all" takes what
-        -- is there.
+        -- is there. A player the slot names counts too (CR 122.1), which the
+        -- scenario etched-slith-removes-the-chosen-kind-of-counter-from-an-opponent
+        -- proves.
         Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count fromRef which _) -> case count of
           RemovalCount.Exactly quantity -> case Quantity.evaluateFor viewOf context gs resolving source quantity of
-            Just n | n > 0 -> toInteger (Foldable.sum (fmap Foldable.sum (removableAmong gs which (Slots.objectRefObjects legal resolving controller source gs fromRef)))) < n
+            Just n | n > 0 -> toInteger (Foldable.sum (fmap Foldable.sum (removableAmong gs which (Slots.objectRefObjects legal resolving controller source gs fromRef))) + Foldable.sum (fmap Foldable.sum (removableFromPlayers gs legal which fromRef))) < n
             _ -> False
           RemovalCount.UpTo _ -> False
           RemovalCount.AnyNumber -> False
@@ -4851,6 +4853,17 @@ bindPlayerSlot holder slot players gs =
 -- kind, the ones carrying none dropped.
 removableAmong :: GameState.GameState -> WhichCounters.WhichCounters Keyword.Type.Keyword -> [ObjectId.ObjectId] -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
 removableAmong gs which candidates = Map.filter (not . Map.null) (Map.fromList (fmap (\candidate -> (candidate, Cost.removableCounters which candidate gs)) candidates))
+
+-- CR 122.1: removableAmong for the players a target slot names. Only a removal
+-- of any kind reaches them, a CounterKind being an object's alone.
+removableFromPlayers :: GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> WhichCounters.WhichCounters Keyword.Type.Keyword -> ObjectRef.ObjectRef -> Map.Map PlayerId.PlayerId (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural)
+removableFromPlayers gs legal which fromRef = case (which, fromRef) of
+  (WhichCounters.OfAnyKind, ObjectRef.InSlot slot) ->
+    Map.filter (not . Map.null) . Map.fromList $ do
+      Recipient.ToPlayer pid <- Set.toList (Map.findWithDefault Set.empty slot legal)
+      Just player <- [Map.lookup pid (GameState.players gs)]
+      pure (pid, Map.filter (> 0) (Player.counters player))
+  _ -> Map.empty
 
 -- CR 608.2d: does this answer divide the total among offered permanents, each
 -- one it names getting at least one?
