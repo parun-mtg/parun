@@ -110,7 +110,7 @@ damageEvent gs kind cause source target amount =
             DamageEvent.dealtBySupertypes = PC.supertypes characteristics,
             DamageEvent.dealtByColors = PC.colors characteristics,
             DamageEvent.dealtByNames = PC.names characteristics,
-            DamageEvent.dealtFromZone = Game.zoneOf source gs,
+            DamageEvent.dealtFromZone = maybe (Game.zoneOf source gs) (Just . LastKnown.zone) (Game.lastKnownOf source gs),
             -- CR 608.2h: a spell countered before it deals the damage aims as it
             -- last did.
             DamageEvent.dealtByTargets = maybe (Projection.targetSlotsOfStackObject gs source) LastKnown.targets (Game.lastKnownOf source gs),

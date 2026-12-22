@@ -89,12 +89,26 @@
                             "type": "Or",
                             "value": [
                               {
-                                "type": "HasSubtype",
-                                "value": "Giant"
-                              },
-                              {
-                                "type": "HasSubtype",
-                                "value": "Wizard"
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "Or",
+                                    "value": [
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Giant"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Wizard"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "IsInZone",
+                                    "value": "Battlefield"
+                                  }
+                                ]
                               },
                               {
                                 "type": "IsInZone",

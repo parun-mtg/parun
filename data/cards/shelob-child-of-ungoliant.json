@@ -138,6 +138,10 @@
                               "value": "Spider"
                             },
                             {
+                              "type": "IsInZone",
+                              "value": "Battlefield"
+                            },
+                            {
                               "type": "HeldBy",
                               "value": {
                                 "holder": "Controller",
