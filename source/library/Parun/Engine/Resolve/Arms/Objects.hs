@@ -1056,6 +1056,10 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                         -- the reader, and data/scenarios/copy's Forsworn Paladin
                         -- case the proof.
                         Object.manaSpent = Mana.Type.MkMana [],
+                        -- CR 707.10 likewise of the share of it spent on {X}.
+                        -- data/scenarios/soul-burn's "sacrificing K'rrik" copy
+                        -- is the proof.
+                        Object.manaSpentOnX = Nothing,
                         -- CR 601.2b's record of how many Phyrexian symbols were
                         -- announced for life, dropped for a reason of its own rather
                         -- than the one above: rule 702.150a's compleated asks about

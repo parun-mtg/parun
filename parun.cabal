@@ -3508,6 +3508,7 @@ library
     Parun.Types.ManaInstead
     Parun.Types.ManaNarrowing
     Parun.Types.ManaOption
+    Parun.Types.ManaPayment
     Parun.Types.ManaProducer
     Parun.Types.ManaProduction
     Parun.Types.ManaR

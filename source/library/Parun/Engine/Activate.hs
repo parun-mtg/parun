@@ -580,7 +580,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   -- (Cost.paySubstituting). The bindings the substitution makes are
                   -- dropped -- no printing reads back which permanents a waterbend
                   -- cost tapped, where CR 702.51c's convoke does.
-                  (payment, _) <- Cost.paySubstituting (refused . completedBy) (Resolve.performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp paying) (Just abilId) ManaSpending.AsProduced pid srcId (Cost.announceSubstitutions Cost.statedSubstitutions pid srcId) (Cost.substitutesOffered Cost.statedSubstitutions pid srcId paidCost) paidCost
+                  (payment, _, manaPayment) <- Cost.paySubstituting (refused . completedBy) (Resolve.performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp paying) (Just abilId) ManaSpending.AsProduced pid srcId (Cost.announceSubstitutions Cost.statedSubstitutions pid srcId) (Cost.substitutesOffered Cost.statedSubstitutions pid srcId paidCost) paidCost
                   completed <- State.gets completedBy
                   case payment of
                     -- CR 602.2b / 601.2i: record that the ability has become
@@ -604,7 +604,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                       -- (Object.manaSpentOnX), split off CR 601.2f's total the mana
                       -- was spent against, an increase's included.
                       xNow <- State.gets (Game.lookupObject abilId >=> (Binding.amountOf Binding.variableX . Object.bindings))
-                      Cost.recordXShares (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp paying) ManaSpending.AsProduced pid abilId (Slots.hasRead StaticRead.ReadsManaSpentOnX (Modal.allEffects (ActivatedAbility.modal ability))) (Maybe.listToMaybe =<< ((\x paid -> Cost.splitX Nothing x CostAdjustments.Engine.noAdjustments paid paid) <$> xNow <*> Cost.Type.mana paidCost))
+                      Cost.recordXShares manaPayment pid abilId (Slots.hasRead StaticRead.ReadsManaSpentOnX (Modal.allEffects (ActivatedAbility.modal ability))) (Maybe.listToMaybe =<< ((\x paid -> Cost.splitX Nothing x CostAdjustments.Engine.noAdjustments paid paid) <$> xNow <*> Cost.Type.mana paidCost))
                       -- CR 602.5b: record that THIS ability of this permanent has now
                       -- been activated, which is the whole of both counted riders'
                       -- storage -- see ActivationRestriction.recordActivation, the
