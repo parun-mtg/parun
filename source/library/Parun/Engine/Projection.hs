@@ -1672,13 +1672,15 @@ affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
       -- CR 601.2i: the candidate is the turn's nth cast matching the Filter, on a
       -- turn the scope admits, as Parun.Engine.PlayerEffect.nthCast reads
       -- CostModifier.onlyNth: each earlier cast as it was cast (CR 608.2i), and
-      -- POSITIONALLY (Game.castsBefore), so a spell never cast matches nothing.
+      -- POSITIONALLY (Game.castsBefore). A spell still being cast (Object.castFrom,
+      -- CR 601.2a) follows every cast the log holds, so CR 601.2b offers a granted
+      -- cost; a spell never cast (CR 707.10) matches nothing.
       -- Only casts the Filter admits count, as Wild-Magic Sorcerer's ruling
       -- (2021-07-23) reads the construction: its first spell from exile each
       -- turn has cascade "even if it's not the first spell you've cast that
       -- turn". data/scenarios/planechase/tardis-bay-* prove it, the heir
       -- planar controller's one the turn scope.
-      nthCastFor framed f (TurnOrdinal.MkTurnOrdinal scope n) = case Game.castsBefore oid gs of
+      nthCastFor framed f (TurnOrdinal.MkTurnOrdinal scope n) = case Foldable.asum [Game.castsBefore oid gs, Foldable.toList (Game.castsInLog (Turn.eventsThisTurn gs)) <$ (Object.castFrom =<< Game.lookupObject oid gs)] of
         Nothing -> False
         Just earlier ->
           let active = TurnRegisters.activePlayer (GameState.turn gs)
@@ -2163,7 +2165,9 @@ pairwiseContext gs creature =
 -- (Event.Match.gameAfter), since Combat.removeChanged runs before the scan;
 -- data/scenarios's
 -- coveted-jewel-changes-hands-though-the-unblocked-attacker-returns-to-its-owner
--- proves it.
+-- proves it. So does its pairing, since Soulbond.endWhenBroken runs before the
+-- scan too; data/scenarios's
+-- donna-noble-hits-for-the-lethal-damage-its-partner-took proves it.
 sampledView :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics -> GameState.GameState -> Filter.View
 sampledView board atEvent oid candidate gs =
   let pc = BattlefieldCandidate.characteristics candidate
@@ -2173,13 +2177,13 @@ sampledView board atEvent oid candidate gs =
       view = case Game.lastKnownOf oid gs of
         Just lk -> Count.lastKnownView (viewWithLastKnownAnywhere gs) oid gs lk {LastKnown.characteristics = pc, LastKnown.controller = controller, LastKnown.counters = counters}
         Nothing -> View.viewOfCharacteristics (viewWithLastKnownAnywhere gs) oid pc (Just controller) counters gs
-   in inCombatAt atEvent oid view {Filter.attachedViews = Maybe.mapMaybe attacher (Set.toList (BattlefieldCandidate.attached candidate))}
+   in standingAt atEvent oid view {Filter.attachedViews = Maybe.mapMaybe attacher (Set.toList (BattlefieldCandidate.attached candidate))}
 
--- CR 603.10 / 506.4: `view` with its standing in combat read off `atEvent`, for
--- a permanent on that game's battlefield. Each field is lazy, so a filter
--- asking none of them projects nothing.
-inCombatAt :: GameState.GameState -> ObjectId.ObjectId -> Filter.View -> Filter.View
-inCombatAt atEvent oid view
+-- CR 603.10 / 506.4 / 702.95e: `view` with its standing in combat and its
+-- pairing read off `atEvent`, for a permanent on that game's battlefield. Each
+-- field is lazy, so a filter asking none of them projects nothing.
+standingAt :: GameState.GameState -> ObjectId.ObjectId -> Filter.View -> Filter.View
+standingAt atEvent oid view
   | Set.member oid (GameState.battlefield atEvent) =
       let stood = viewOfObject oid atEvent
        in view
@@ -2194,7 +2198,8 @@ inCombatAt atEvent oid view
               Filter.blockers = Filter.blockers stood,
               Filter.blocked = Filter.blocked stood,
               Filter.bandmates = Filter.bandmates stood,
-              Filter.blockedViews = Filter.blockedViews stood
+              Filter.blockedViews = Filter.blockedViews stood,
+              Filter.paired = Filter.paired stood
             }
   | otherwise = view
 

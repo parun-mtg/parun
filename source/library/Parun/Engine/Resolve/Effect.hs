@@ -839,7 +839,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.Abandon -> Counters.abandon source
   Effect.SetInMotion ref -> Counters.setInMotion resolving source controller legal ref
   Effect.ClaimPrize -> Counters.claimPrize controller
-  Effect.Forage -> Counters.forage (settleWith runSubgame) resolving controller
+  Effect.Forage -> Counters.forage (settleWith runSubgame) resolving source controller
   Effect.Populate mSlot -> Counters.populate (settleWith runSubgame) resolving controller mSlot
   Effect.TimeTravel -> Counters.timeTravel resolving controller
   Effect.Recruit -> Counters.recruit (settleWith runSubgame) controller

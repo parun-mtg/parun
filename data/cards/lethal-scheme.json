@@ -35,27 +35,6 @@
               {
                 "effects": [
                   {
-                    "type": "BindObjects",
-                    "value": {
-                      "objects": {
-                        "type": "EachMatching",
-                        "value": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            },
-                            {
-                              "type": "ConvokedSourceThisTurn"
-                            }
-                          ]
-                        }
-                      },
-                      "slot": "convokers"
-                    }
-                  },
-                  {
                     "type": "Destroy",
                     "value": {
                       "ref": {
@@ -74,7 +53,7 @@
                       },
                       "ref": {
                         "type": "InSlot",
-                        "value": "convokers"
+                        "value": "thoseThatConvokedIt"
                       }
                     }
                   }

@@ -75,9 +75,10 @@ foodCandidates pid gs =
 -- evidence; what refuses the offer is CR 608.2d's "the player can't choose an
 -- option that's illegal or impossible".
 --
--- `admitted` says which Foods the sacrifice half may take: every one for an
--- effect's forage, and for a cost's those CR 101.2 leaves sacrificeable
--- (Parun.Engine.Cost.withoutForbiddenPayments' Yasharn, Implacable Earth).
+-- `admitted` says which Foods the sacrifice half may take, those CR 101.2 leaves
+-- sacrificeable: for an effect's forage Parun.Engine.Resolve.Common.sacrificeable,
+-- for a cost's Parun.Engine.Cost.withoutForbiddenPayments' (Yasharn, Implacable
+-- Earth).
 canForage :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Bool
 canForage admitted pid gs = Foldable.length (exileCandidates pid gs) >= 3 || Foldable.any admitted (foodCandidates pid gs)
 

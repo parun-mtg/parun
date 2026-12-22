@@ -63,17 +63,8 @@
                       "type": "MoveToZone",
                       "value": {
                         "ref": {
-                          "type": "TopOfLibrary",
-                          "value": {
-                            "count": {
-                              "type": "Literal",
-                              "value": 1
-                            },
-                            "player": {
-                              "type": "InSlot",
-                              "value": "thatPlayer"
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "thatUndrawnCard"
                         },
                         "zone": "Exile"
                       }

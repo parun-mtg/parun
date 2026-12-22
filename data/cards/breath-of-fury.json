@@ -84,7 +84,8 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "thatDamager"
-                          }
+                          },
+                          "sacrificed": "sacrificed"
                         }
                       }
                     ]
@@ -92,40 +93,44 @@
                   {
                     "effects": [
                       {
-                        "type": "ChoosePermanents",
+                        "type": "AttachTarget",
                         "value": {
-                          "permanents": {
-                            "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "IsInZone",
-                                  "value": "Battlefield"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
+                          "filter": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Controller",
+                                  "relation": "You"
                                 }
-                              ]
-                            }
+                              }
+                            ]
                           },
-                          "slot": "newHost"
+                          "slot": "self"
                         }
-                      },
-                      {
-                        "type": "Attach",
-                        "value": "newHost"
                       }
                     ]
                   },
                   {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtLeast",
+                        "measured": {
+                          "type": "InSlot",
+                          "value": "sacrificed"
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 1
+                        }
+                      }
+                    },
                     "effects": [
                       {
                         "type": "Untap",

@@ -89,7 +89,6 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
-import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ClassLevel as ClassLevel
@@ -2411,10 +2410,8 @@ mentor source controller legal slot = case Slots.legalOne slot legal >>= Recipie
 -- time this runs.
 --
 -- The marker is recorded on the sacrifice and names the pair rule 702.110b
--- does. Unconditional given a victim, Mentor's posture: a sacrifice is not a
--- destruction and CR 701.21a can refuse this one only for a permanent this
--- controller does not control, which the sweep's Filter.HeldBy Holder.Controller has just
--- excluded.
+-- does. Unconditional given a victim, Mentor's posture: Common.exploitable
+-- offers only what CR 701.21a and CR 101.2 let this controller sacrifice.
 --
 -- The sacrifice and the marker are ONE event (Event.simultaneously): rule
 -- 702.110b makes the sacrifice the exploit, so CR 603.10a's look-back offers
@@ -2422,14 +2419,7 @@ mentor source controller legal slot = case Slots.legalOne slot legal >>= Recipie
 exploit :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()
 exploit settle resolving source controller legal = do
   gs <- State.get
-  let candidates =
-        Slots.battlefieldMatching
-          legal
-          resolving
-          controller
-          source
-          gs
-          (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
+  let candidates = Common.exploitable legal resolving source controller gs
   victims <- Maybe.maybeToList <$> Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who source pool Seq.empty Nothing) controller candidates
   Foldable.for_ victims $ \victim -> Event.simultaneously $ do
     Event.sacrifice settle controller victim

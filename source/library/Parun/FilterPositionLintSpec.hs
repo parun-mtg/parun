@@ -3404,6 +3404,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Pyromancer Ascension", 1), -- its cast trigger's spell filter, at AnyGraveyardCard held by the caster
         ("Dragonlord Kolaghan", 1), -- its cast trigger's spell filter, at AnyGraveyardCard held by the caster
         ("Creeping Dread", 1), -- its life loss amount's Count filter, CardType at AnyBound
+        ("Everything Comes to Dust", 1), -- its exile's filter, negated, CreatureType at AnyBound against its convokers
         ("Cryptic Gateway", 1), -- its hand choice's filter, CreatureType at EachBound against its tapped creatures
         ("Tibalt's Trickery", 2), -- its exile-until filter and its cast offer's filter, against its countered target
         ("Mondassian Colony Ship", 2), -- its pump's power and toughness Count filters, Controller at AnyPermanent
@@ -3832,7 +3833,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- exactly as an ordinary trigger's is); Venerable
     -- Warsinger, whose X is CR 603.2's own event amount; Stir the Grave, the first
     -- on a SPELL, whose X CR 601.2b announces one step before CR 601.2c chooses the
-    -- target, and Blue Sun's Twilight, Confront the Past and Profane Command (in one mode) and Agadeem's
+    -- target, and Blue Sun's Twilight, Confront the Past, Profane Command and Kozilek's Command (each in one mode) and Agadeem's
     -- Awakening (in an any-number slot) likewise; Dune Drifter, on an ENTERS trigger, whose X CR 107.3m inherits
     -- from the spell that became its source, as does Kinetic Ooze's in an
     -- up-to-one slot, and Thieving Skydiver, whose X is its kicker's; Synthetic Borrowed Exhumation, the first whose slot is also JOINTLY
@@ -3924,6 +3925,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [ ("Celestine, the Living Saint", 1),
         ("Puca's Covenant", 1),
         ("Puca's Mischief", 1),
+        ("Kozilek's Command", 1),
         ("Moseo, Vein's New Dean", 1),
         ("Ratchet, Field Medic", 1),
         ("Venerable Warsinger", 1),

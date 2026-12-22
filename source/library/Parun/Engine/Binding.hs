@@ -932,6 +932,21 @@ copiedObject = SlotName.MkSlotName (Text.pack "thatCopiedObject")
 tappedForTotalPower :: SlotName.SlotName
 tappedForTotalPower = SlotName.MkSlotName (Text.pack "thatTappedForTotalPower")
 
+-- CR 702.51c: the reserved slot under which the creatures that convoked a spell
+-- are bound, off the substitutes its payment made (Parun.Engine.Cast) --
+-- Everything Comes to Dust's "a creature that convoked this spell". An ordinary
+-- slot, so each reads as it exists or last existed (CR 608.2h), and a copy of
+-- the spell names the original's (CR 707.10), where Filter.ConvokedSourceThisTurn
+-- asks only the permanents still there.
+--
+-- Bound only on a spell whose text reads it, arrivalsIfRead's reason: unread,
+-- the convokers would be sources the spell refers to (CR 609.7a).
+--
+-- Not a target (CR 115.10a), so the same "no card's targetSlots may name it"
+-- sweep as tappedPermanent above.
+convokers :: SlotName.SlotName
+convokers = SlotName.MkSlotName (Text.pack "thoseThatConvokedIt")
+
 -- CR 601.2h, for the component that CHOOSES a card and moves nothing:
 -- the cards a CostComponent.RevealCardsFromHand payment revealed -- "the revealed
 -- card" in Living Destiny's "you gain life equal to the revealed card's mana
@@ -1254,6 +1269,13 @@ departedCard = SlotName.MkSlotName (Text.pack "thatDepartedCard")
 -- the hand as the cost was paid.
 causingSource :: SlotName.SlotName
 causingSource = SlotName.MkSlotName (Text.pack "thatCausingSource")
+
+-- CR 614.6: the reserved slot under which the card a draw a
+-- DrawRewrite.RunEffects replaced would have taken is bound, still in the
+-- library -- Uba Mask's "exiles that card". Unbound for an empty library. Not a
+-- target, so `causingSource`'s posture and sweep.
+undrawnCard :: SlotName.SlotName
+undrawnCard = SlotName.MkSlotName (Text.pack "thatUndrawnCard")
 
 -- CR 609.1: the reserved slot under which the CONTROLLER of the spell or
 -- ability whose effect caused a CausedBy condition's event is bound -- Karmic

@@ -220,6 +220,9 @@ data PlayerEffect
   | -- | CR 504.1 / 613.11 / Teferi, Who Slows the Sunset's emblem: this player
     -- draws a card during the draw step of each player in this relation to them.
     DrawsDuringDrawSteps PlayerRelation.PlayerRelation
+  | -- | CR 121.1 / 613.11 / River Song: this player draws the bottom card of
+    -- their library rather than the top.
+    DrawsFromBottom
   | -- | CR 603.6a / 603.2d / 700.4 / 508.3 / 601.2i / 121.1 / 613.11 / Hushwing Gryff, Yarok,
     -- the Desecrated, Hushbringer, Teysa Karlov, The Masamune, Windcrag Siege,
     -- Veyran, Voice of Duality, Krang, the All-Powerful: how entries, deaths,

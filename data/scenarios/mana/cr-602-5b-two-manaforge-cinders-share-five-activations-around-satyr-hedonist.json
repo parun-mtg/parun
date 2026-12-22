@@ -1,0 +1,91 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest",
+            "ready": true
+          },
+          {
+            "card": "Satyr Hedonist",
+            "label": "s1",
+            "ready": true
+          },
+          {
+            "card": "Satyr Hedonist",
+            "label": "s2",
+            "ready": true
+          },
+          {
+            "card": "Manaforge Cinder",
+            "label": "c1"
+          },
+          {
+            "card": "Manaforge Cinder",
+            "label": "c2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Phyrexian Obliterator",
+            "label": "obliterator"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 602.5b two alike abilities, each three times a turn, pay together on both sides of another",
+  "note": "One Cinder activation buys the {R} for Satyr Hedonist, the second Hedonist's from the first's: five red, four of which take four more activations for Phyrexian Obliterator's {B}{B}{B}{B}, more than either Cinder has.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $obliterator",
+            "ActivateManaAbility $forest",
+            "ActivateManaAbility $s1",
+            "ActivateManaAbility $s2",
+            "ActivateManaAbility $c1",
+            "ActivateManaAbility $c2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
