@@ -3296,7 +3296,10 @@ namedTokens =
       CardName.MkCardName (Text.pack "Young Hero"),
       -- Great Unclean One's and Nurgle's Rot's "a 1/3 black Demon creature token
       -- named Plaguebearer of Nurgle".
-      CardName.MkCardName (Text.pack "Plaguebearer of Nurgle")
+      CardName.MkCardName (Text.pack "Plaguebearer of Nurgle"),
+      -- Ral and the Implicit Maze's "a Spellgorger Weird token", CR 111.11's
+      -- token by name.
+      CardName.MkCardName (Text.pack "Spellgorger Weird")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
