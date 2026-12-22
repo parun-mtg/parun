@@ -1903,15 +1903,17 @@ pooledAtom atom = case atom of
 -- and Parun.Engine.Resolve.Arms.Damage's AddMana arm. An activated ability's
 -- is not, Mana.manaOptionsOfGiven reading its count in a bare source context.
 framedNameCounts :: CardSpec.Surveyed -> (Int, Int)
-framedNameCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> framedNameAtoms (atomJson f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.InTargetSlot, CardSpec.SearchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.SourceHostFramed, CardSpec.InterveningFramed, CardSpec.ClauseGateFramed, CardSpec.RepeatGateFramed, CardSpec.StoredPlayerEffectFramed] == wanted) (CardSpec.surveyedFilters card)))
-      inside =
-        Foldable.sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card) <> triggeredManaCounts (CardSpec.surveyedFace card)))
-          + Foldable.sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card) <> offerRestrictionCriteria (CardSpec.surveyedFace card)))
-          + Foldable.sum (fmap (\(_, f) -> permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.AffectedSetFramed) . fst) (CardSpec.surveyedFilters card)))
-          + Foldable.sum (fmap (\(_, f) -> castPoolAtoms (atomJson f) + permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.PlayerEffectFramed) . fst) (CardSpec.surveyedFilters card)))
-          + Foldable.sum (fmap (pooledAtoms . atomJson) (grantedShared (CardSpec.surveyedFace card)))
-   in (total True + inside, total False - inside)
+framedNameCounts card
+  | CardSpec.surveyedAtoms (Text.pack "Shares") card == 0 = (0, 0)
+  | otherwise =
+      let total wanted = Foldable.sum (fmap (\(_, f) -> framedNameAtoms (atomJson f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.InTargetSlot, CardSpec.SearchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.SourceHostFramed, CardSpec.InterveningFramed, CardSpec.ClauseGateFramed, CardSpec.RepeatGateFramed, CardSpec.StoredPlayerEffectFramed] == wanted) (CardSpec.surveyedFilters card)))
+          inside =
+            Foldable.sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card) <> triggeredManaCounts (CardSpec.surveyedFace card)))
+              + Foldable.sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card) <> offerRestrictionCriteria (CardSpec.surveyedFace card)))
+              + Foldable.sum (fmap (\(_, f) -> permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.AffectedSetFramed) . fst) (CardSpec.surveyedFilters card)))
+              + Foldable.sum (fmap (\(_, f) -> castPoolAtoms (atomJson f) + permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.PlayerEffectFramed) . fst) (CardSpec.surveyedFilters card)))
+              + Foldable.sum (fmap (pooledAtoms . atomJson) (grantedShared (CardSpec.surveyedFace card)))
+       in (total True + inside, total False - inside)
 
 -- CR 702.16a's "protection from each color among permanents you control"
 -- granted by a STATIC ability, a bare Shares Color quality at AnyObject's
@@ -2749,6 +2751,8 @@ assertAuthors s registry pool label counts authors = do
   let facesCount faces = Foldable.foldl' (\(a, b) (c, d) -> (a + c, b + d)) (0, 0) (fmap counts faces)
       authored = facesCount . fmap CardSpec.survey . Foldable.toList . Card.Type.faces . Printing.card
       filed = Registry.filedAs . Printing.card
+      -- Bound once: `counts` over the pool is what this costs.
+      tallies = fmap (\(p, faces) -> (p, uncurry (+) (facesCount faces))) pool
   printings <- traverse (S.printingOf s registry . fst) authors
   Spec.assertEqWith s label (zip (fmap fst authors) (fmap authored printings)) (fmap (\(name, n) -> (name, (n, 0))) authors)
   -- Named before the total, so a new author's failure says which card to list.
@@ -2756,9 +2760,9 @@ assertAuthors s registry pool label counts authors = do
   Spec.assertEqWith
     s
     "and they are the pool's only ones: unlisted authors"
-    (fmap (\(p, _) -> filed p) (filter (\(p, faces) -> (uncurry (+) (facesCount faces) > 0) && Set.notMember (filed p) listed) pool))
+    (fmap (\(p, _) -> filed p) (filter (\(p, n) -> n > 0 && Set.notMember (filed p) listed) tallies))
     []
-  Spec.assertEqWith s "and they are the pool's only ones" (Foldable.sum (fmap (uncurry (+) . facesCount . snd) pool)) (Foldable.sum (fmap snd authors))
+  Spec.assertEqWith s "and they are the pool's only ones" (Foldable.sum (fmap snd tallies)) (Foldable.sum (fmap snd authors))
 
 -- Every ProductionTag payload under that key in a card's encoding, by
 -- Parun.Codec.ProductionTag's keyed spelling: the one-key object

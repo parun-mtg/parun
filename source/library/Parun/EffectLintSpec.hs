@@ -3562,7 +3562,6 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- keeps that half honest. Parun.Types.ChosenCardInHand's onePer is
   -- too, and Only I Know What Awaits keeps that half honest.
   Spec.it s "no chosen card states a total its pick cannot read" $ do
-    ps <- S.allPrintings s corpus
     let capped ref = case ref of
           ObjectRef.ChosenCardFromAmong chosen -> Maybe.isJust (ChosenCardFromAmong.total chosen)
           _ -> False
@@ -3611,18 +3610,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         choosing effect = case effect of
           Effect.ChoosePermanents choice -> Just (ChoosePermanents.permanents choice)
           _ -> Nothing
-        refs = Foldable.concatMap (fmap snd . effectObjectRefs) . CardSpec.cardAuthoredEffects
-        choices = Maybe.mapMaybe choosing . CardSpec.cardAuthoredEffects
-        offenders = filter (CardSpec.anyFace (\face -> Foldable.any offends (refs face) || Foldable.any misreads (choices face)) . Printing.card) ps
-    Spec.assertBool s (Foldable.any (CardSpec.anyFace (Foldable.any (Maybe.isJust . ChosenPermanents.total) . choices) . Printing.card) ps) "the pool has a card capping a choice of permanents' total"
-    Spec.assertBool s (Foldable.any (CardSpec.anyFace (Foldable.any capped . refs) . Printing.card) ps) "the pool has a card capping a choice's total"
-    Spec.assertBool s (Foldable.any (CardSpec.anyFace (Foldable.any cappedInGraveyard . refs) . Printing.card) ps) "the pool has a card capping a graveyard choice's total"
-    Spec.assertBool s (Foldable.any (CardSpec.anyFace (Foldable.any apartInGraveyard . refs) . Printing.card) ps) "the pool has a card keeping a graveyard choice's picks apart"
-    Spec.assertBool s (Foldable.any (CardSpec.anyFace (Foldable.any (bounded byColor) . refs) . Printing.card) ps) "the pool has a card bounding a choice by color"
-    Spec.assertBool s (Foldable.any (CardSpec.anyFace (Foldable.any (bounded (not . byColor)) . refs) . Printing.card) ps) "the pool has a card bounding a choice by card type"
-    Spec.assertBool s (Foldable.any (CardSpec.anyFace (Foldable.any boundedInHand . refs) . Printing.card) ps) "the pool has a card bounding a choice from hand"
-    Spec.assertBool s (Foldable.any (CardSpec.anyFace (Foldable.any keptApart . refs) . Printing.card) ps) "the pool has a card keeping a choice's picks apart"
-    Spec.assertBool s (Foldable.any (CardSpec.anyFace (Foldable.any apartPermanents . choices) . Printing.card) ps) "the pool has a card keeping a choice of permanents' picks apart"
+        -- Each printing's references and choices, bound once for the guards
+        -- below to share.
+        gathered = fmap (fmap (\faces -> let effects = Foldable.concatMap CardSpec.surveyedAuthoredEffects faces in (Foldable.concatMap (fmap snd . effectObjectRefs) effects, Maybe.mapMaybe choosing effects))) pool
+        refs = Foldable.concatMap (fst . snd) gathered
+        choices = Foldable.concatMap (snd . snd) gathered
+        offenders = fmap fst (filter (\(_, (rs, cs)) -> Foldable.any offends rs || Foldable.any misreads cs) gathered)
+    Spec.assertBool s (Foldable.any (Maybe.isJust . ChosenPermanents.total) choices) "the pool has a card capping a choice of permanents' total"
+    Spec.assertBool s (Foldable.any capped refs) "the pool has a card capping a choice's total"
+    Spec.assertBool s (Foldable.any cappedInGraveyard refs) "the pool has a card capping a graveyard choice's total"
+    Spec.assertBool s (Foldable.any apartInGraveyard refs) "the pool has a card keeping a graveyard choice's picks apart"
+    Spec.assertBool s (Foldable.any (bounded byColor) refs) "the pool has a card bounding a choice by color"
+    Spec.assertBool s (Foldable.any (bounded (not . byColor)) refs) "the pool has a card bounding a choice by card type"
+    Spec.assertBool s (Foldable.any boundedInHand refs) "the pool has a card bounding a choice from hand"
+    Spec.assertBool s (Foldable.any keptApart refs) "the pool has a card keeping a choice's picks apart"
+    Spec.assertBool s (Foldable.any apartPermanents choices) "the pool has a card keeping a choice of permanents' picks apart"
     Spec.assertEqWith s "a total beside a count that cannot read it" (fmap (S.nameOf . Printing.card) offenders) []
   -- Unprinted: Parun.Engine.Resolve.Common.chosenPermanents' random pick asks
   -- no seat and draws an "up to" count's whole ceiling, so a chooser other than
@@ -4320,12 +4322,12 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- the codec accepts. See phasePatternOffends for why a card cannot name a
   -- player, and for why this is a lint rather than a type split (#437).
   Spec.it s "no card pairs an instruction with a rewrite the engine cannot carry out" $ do
-    ps <- S.allPrintings s corpus
-    let rowsOf = CardSpec.anyFace (Foldable.any isInstructionR . CardSpec.cardReplacementEffects) . Printing.card
+    let -- Bound once: inside the guard's predicate it is a sweep per name.
+        printers = fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any isInstructionR . CardSpec.surveyedReplacementEffects) . snd) pool)
         offenders = fmap fst (filter (Foldable.any (Foldable.any instructionRowOffends . CardSpec.surveyedReplacementEffects) . snd) pool)
     -- Guards against a vacuous sweep: these cards printing an InstructionR are
     -- all swept.
-    Spec.assertEqWith s "the pool's instruction rows include these" (filter (\y -> Foldable.notElem y (fmap (S.nameOf . Printing.card) (filter rowsOf ps))) (fmap (CardName.MkCardName . Text.pack) ["Bruvac the Grandiloquent", "Eligeth, Crossroads Augur", "Kenessos, Priest of Thassa", "Krark's Thumb", "Leader, Super-Genius", "Pokey, the Scallywagg", "Quantum Riddler", "Retriever Phoenix", "Steamflogger Boss", "Tekuthal, Inquiry Dominus", "The Valeyard", "Twinning Staff", "Twists and Turns"])) []
+    Spec.assertEqWith s "the pool's instruction rows include these" (filter (\y -> Foldable.notElem y printers) (fmap (CardName.MkCardName . Text.pack) ["Bruvac the Grandiloquent", "Eligeth, Crossroads Augur", "Kenessos, Priest of Thassa", "Krark's Thumb", "Leader, Super-Genius", "Pokey, the Scallywagg", "Quantum Riddler", "Retriever Phoenix", "Steamflogger Boss", "Tekuthal, Inquiry Dominus", "The Valeyard", "Twinning Staff", "Twists and Turns"])) []
     Spec.assertEqWith s "every instruction row is one its funnel carries out" (fmap (S.nameOf . Printing.card) offenders) []
   -- The rejecting direction, against Eligeth's and Krark's Thumb's real rows with
   -- one field changed, never a card file -- Eon Hub's posture below.
