@@ -651,9 +651,10 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
     Binding.setTriggerPlayer (PlayerActed.player acted) Map.empty
   -- And a counted act, with its count under the event amount: Curator of Sun's
   -- Creation's "for the same value", The Temporal Anchor's "that many", Farideh,
-  -- Devil's Chosen's highest result of a numbered roll.
+  -- Devil's Chosen's highest result of a numbered roll, whose total goes under
+  -- Binding.rollTotal.
   (TriggerCondition.PlayerActs _, GameEvent.CountedAct counted) ->
-    Binding.setTriggerPlayer (CountedAct.player counted) (Binding.setEventAmount (CountedAct.value counted) Map.empty)
+    Binding.setTriggerPlayer (CountedAct.player counted) (Binding.setRollTotal (CountedAct.total counted) (Binding.setEventAmount (CountedAct.value counted) Map.empty))
   -- CR 601.2c / 603.2c: becomesTargetedSlots' slots, off the announcement
   -- matched.
   (TriggerCondition.BecomesTargeted c, GameEvent.BecameTarget t) -> becomesTargetedBindings c t
@@ -2395,10 +2396,11 @@ eventBindingSlotsSometimes cond = case cond of
   -- data/cards/paranormal-analyst.json is the reader, and finding nothing there
   -- is the rule's own answer.
   TriggerCondition.PlayerManifestsDread _ -> Set.singleton Binding.became
-  -- CR 706.2's highest result of a numbered roll (Common.recordRoll), which
-  -- the planar die has none of (CR 901.9d). data/cards/farideh-devils-chosen.json
-  -- is the reader.
-  TriggerCondition.PlayerActs t | PlayerActed.action (PlayerActsTrigger.acted t) == PlayerAction.RollDice -> Set.singleton Binding.eventAmount
+  -- CR 706.2's highest result of a numbered roll and its results' total
+  -- (Common.rolledDice), which the planar die has none of (CR 901.9d).
+  -- data/cards/farideh-devils-chosen.json reads the one and
+  -- data/cards/vexing-puzzlebox.json the other.
+  TriggerCondition.PlayerActs t | PlayerActed.action (PlayerActsTrigger.acted t) == PlayerAction.RollDice -> Set.fromList [Binding.eventAmount, Binding.rollTotal]
   TriggerCondition.BecomesTargeted c -> snd (becomesTargetedSlots c)
   -- The holder a counter trigger watching players too names: the permanent
   -- under `became`, the player under `triggerPlayer`, whichever got the

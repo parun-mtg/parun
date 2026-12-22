@@ -660,9 +660,10 @@ isMainPhase phase = case phase of
 
 -- CR 122: the holder, count before and count after of a counter event moving
 -- the trigger's kind (any kind for WhichCounters.OfAnyKind, CR 122.1) its way,
--- CR 122.6a's putter read against `you`; Nothing for every other event. A
--- player holder is admitted by OfAnyKind or by its own kind on the Left (CR
--- 107.14's energy), WhichCounters naming object kinds only
+-- CR 122.6a's putter, or the remover a removal's motion asks for, read against
+-- `you`; Nothing for every other event. A player holder is admitted by
+-- OfAnyKind or by its own kind on the Left (CR 107.14's energy), WhichCounters
+-- naming object kinds only
 -- (Parun.Types.PlayerCounterKind is disjoint from them).
 --
 -- CR 122.6: a placement off the battlefield is not "counters put on" anything,
@@ -676,8 +677,8 @@ countersMoved gs you counterTrigger event =
           | wanted kind && ObjectSnapshot.zone snapshot == Zone.Battlefield && PlayerRelation.holds (Game.teams gs) relation you putter -> Just (Right oid, before, after)
         (CounterMotion.Put relation, GameEvent.PlayerCountersPut (PlayerCountersPlaced.MkPlayerCountersPlaced putter pid kind before after))
           | admitsPlayerKind (CounterTrigger.kind counterTrigger) kind && PlayerRelation.holds (Game.teams gs) relation you putter -> Just (Left pid, before, after)
-        (CounterMotion.Removed, GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after _))
-          | wanted kind -> Just (Right oid, before, after)
+        (CounterMotion.Removed relation, GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after _ remover))
+          | wanted kind && Foldable.all (\admitted -> maybe False (PlayerRelation.holds (Game.teams gs) admitted you) remover) relation -> Just (Right oid, before, after)
         _ -> Nothing
 
 -- CR 122.1: whether a counter of this kind on an object is one the trigger
@@ -2083,7 +2084,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (_, Nothing, _) -> True
                 (CounterMotion.Put _, Just n, Right oid) -> Saga.chapterTriggers (Saga.readAheadRestricted (Projection.project oid gs) gs oid) before after n
                 (CounterMotion.Put _, Just n, Left _) -> before < n && n <= after
-                (CounterMotion.Removed, Just n, _) -> after <= n && n < before
+                (CounterMotion.Removed _, Just n, _) -> after <= n && n < before
               -- "If it's the first time counters have been put on that creature this
               -- turn" (CR 603.4) asks about the triggering event, so it reads the same
               -- on resolution and is matched here, as "for the first time each turn"

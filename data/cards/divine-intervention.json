@@ -110,7 +110,8 @@
                 }
               },
               "motion": {
-                "type": "Removed"
+                "type": "Removed",
+                "value": "You"
               },
               "threshold": 0
             }

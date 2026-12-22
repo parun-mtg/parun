@@ -724,7 +724,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.CountersMovedThisTurn CounterMotion.Removed Nothing)
+      (Filter.CountersMovedThisTurn (CounterMotion.Removed Nothing) Nothing)
       " {\"type\":\"CountersMovedThisTurn\",\"value\":{\"motion\":{\"type\":\"Removed\"}}} "
   Spec.it s "DealtDamageTo" $
     Common.assertCodec

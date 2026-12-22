@@ -4,6 +4,7 @@ module Parun.Engine.Filter where
 
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
@@ -543,12 +544,13 @@ data View = MkView
     -- CrewedThisTurn.
     tappedToPayThisTurn :: Set.Set (ObjectId.ObjectId, Maybe KeywordFamily.KeywordFamily),
     -- CR 122: how many counters of each kind moved on this candidate earlier
-    -- this turn, each kind beside its putter (CR 122.6a) or Nothing for a
-    -- removal, which CR 122 gives no actor? Every GameEvent.CountersPut and
-    -- GameEvent.CountersRemoved naming it, summed, LAZY for `crewedThisTurn`'s
-    -- reason; countersMoved relates the putter to the perspective, which the
+    -- this turn, each kind beside its putter (CR 122.6a) on the Right or, for a
+    -- removal, its CounterChange.remover on the Left? Every
+    -- GameEvent.CountersPut and GameEvent.CountersRemoved naming it, summed,
+    -- LAZY for `crewedThisTurn`'s
+    -- reason; countersMoved relates the mover to the perspective, which the
     -- builders that fill this field do not hold.
-    countersMovedThisTurn :: Map.Map (Maybe PlayerId.PlayerId, CounterKind.CounterKind Keyword.Type.Keyword) Natural.Natural,
+    countersMovedThisTurn :: Map.Map (Either (Maybe PlayerId.PlayerId) PlayerId.PlayerId, CounterKind.CounterKind Keyword.Type.Keyword) Natural.Natural,
     -- CR 120.1 / 608.2i: whom did this candidate deal damage to earlier this
     -- turn? Every recipient of a GameEvent.DamageDealt it was the source of,
     -- each beside that event's CR 510 / 608 kind and the recipient's card types
@@ -2352,19 +2354,20 @@ contextIn gs p s = (contextFor (GameSettings.teams (MatchScope.settings (GameSta
 
 -- CR 122.6 / 122.6a: how many counters of this kind, or of any kind for
 -- Nothing, moved this way on the candidate earlier this turn, a put's putter
--- answered against the perspective as IsAttackingPlayer's seat is. The field
--- holds the candidate's own id's moves, so CR 400.7's new object starts with
--- none. A put is vacuously 0 for a match no perspective frames; a removal
--- names no player to frame. Filter.CountersMovedThisTurn asks whether it is
--- positive, Quantity.CountersMovedThisTurn reads it.
+-- or a removal's remover answered against the perspective as
+-- IsAttackingPlayer's seat is. The field holds the candidate's own id's moves,
+-- so CR 400.7's new object starts with none. A motion naming a player is
+-- vacuously 0 for a match no perspective frames; a removal naming none needs no
+-- frame. Filter.CountersMovedThisTurn asks whether it is positive,
+-- Quantity.CountersMovedThisTurn reads it.
 countersMoved :: Context -> CounterMotion.CounterMotion -> Maybe (CounterKind.CounterKind Keyword.Type.Keyword) -> View -> Natural.Natural
 countersMoved context motion kind view =
   let moved admits = Foldable.sum (Map.filterWithKey (\(mover, placed) _ -> Foldable.all (== placed) kind && admits mover) (countersMovedThisTurn view))
+      related relation mover = maybe False (\you -> relationHolds context relation you mover) (perspective context)
    in case motion of
-        CounterMotion.Put relation -> case perspective context of
-          Just you -> moved (maybe False (relationHolds context relation you))
-          Nothing -> 0
-        CounterMotion.Removed -> moved Maybe.isNothing
+        CounterMotion.Put relation -> moved (either (const False) (related relation))
+        CounterMotion.Removed Nothing -> moved Either.isLeft
+        CounterMotion.Removed (Just relation) -> moved (either (maybe False (related relation)) (const False))
 
 -- | PlayerRelation.holds against the context's perspective, the relation as
 -- 'readRelation' reads it.

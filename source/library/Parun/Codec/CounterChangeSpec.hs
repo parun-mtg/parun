@@ -30,11 +30,12 @@ spec s = Spec.describe s "Parun.Codec.CounterChange" $ do
             CounterChange.kind = CounterKind.Lore,
             CounterChange.before = 1,
             CounterChange.after = 3,
-            CounterChange.snapshot = ObjectSnapshot.MkObjectSnapshot (ObjectId.MkObjectId 1) ProjectedCharacteristicsSpec.testCharacteristics (Just (PlayerId.MkPlayerId 0)) (PlayerId.MkPlayerId 0) Zone.Battlefield Zone.Battlefield Set.empty
+            CounterChange.snapshot = ObjectSnapshot.MkObjectSnapshot (ObjectId.MkObjectId 1) ProjectedCharacteristicsSpec.testCharacteristics (Just (PlayerId.MkPlayerId 0)) (PlayerId.MkPlayerId 0) Zone.Battlefield Zone.Battlefield Set.empty,
+            CounterChange.remover = Just (PlayerId.MkPlayerId 2)
           }
       )
       ( " {\"object\":1,\"kind\":{\"type\":\"Lore\"},\"before\":1,\"after\":3,\"snapshot\":{\"object\":1,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
-          <> ",\"controller\":0,\"owner\":0,\"zone\":\"Battlefield\"}} "
+          <> ",\"controller\":0,\"owner\":0,\"zone\":\"Battlefield\"},\"remover\":2} "
       )
   Spec.it s "has a schema" $ Common.assertHasSchema s CounterChange.codec

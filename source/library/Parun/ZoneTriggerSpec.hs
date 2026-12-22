@@ -1679,8 +1679,8 @@ representativeEvents cond =
               onPermanent = case (motion, threshold) of
                 (CounterMotion.Put _, Just n) -> GameEvent.CountersPut (CountersPlaced.MkCountersPlaced S.alice departed kind 0 n (S.permanentSnapshot departed S.alice 0))
                 (CounterMotion.Put _, Nothing) -> GameEvent.CountersPut (CountersPlaced.MkCountersPlaced S.alice departed kind 0 1 (S.permanentSnapshot departed S.alice 0))
-                (CounterMotion.Removed, Just n) -> GameEvent.CountersRemoved (CounterChange.MkCounterChange departed kind (n + 2) n (S.permanentSnapshot departed S.alice 0))
-                (CounterMotion.Removed, Nothing) -> GameEvent.CountersRemoved (CounterChange.MkCounterChange departed kind 3 1 (S.permanentSnapshot departed S.alice 0))
+                (CounterMotion.Removed _, Just n) -> GameEvent.CountersRemoved (CounterChange.MkCounterChange departed kind (n + 2) n (S.permanentSnapshot departed S.alice 0) (Just S.alice))
+                (CounterMotion.Removed _, Nothing) -> GameEvent.CountersRemoved (CounterChange.MkCounterChange departed kind 3 1 (S.permanentSnapshot departed S.alice 0) (Just S.alice))
               onPlayer playerKind = GameEvent.PlayerCountersPut (PlayerCountersPlaced.MkPlayerCountersPlaced S.alice S.bob playerKind 0 (Maybe.fromMaybe 1 threshold))
            in case (holder, motion, which) of
                 (CounterHolder.Permanent _ (Just _), CounterMotion.Put _, Right WhichCounters.OfAnyKind) -> noTable onPermanent :| [noTable (onPlayer PlayerCounterKind.Poison)]
@@ -1898,13 +1898,13 @@ representativeEvents cond =
         -- that stamped CR 109.5's "you" instead of the acting player would still
         -- agree with eventBindingSlots here if the two coincided.
         -- A counted act is its own event, carrying the count: CR 701.57b's N.
-        TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _) | Set.member (PlayerActed.action watched) Game.countedActions -> one (GameEvent.CountedAct (CountedAct.MkCountedAct (PlayerActed.action watched) S.bob 3))
+        TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _) | Set.member (PlayerActed.action watched) Game.countedActions -> one (GameEvent.CountedAct (CountedAct.MkCountedAct (PlayerActed.action watched) S.bob 3 Nothing))
         -- TWO for a roll: the planar die's, which has no number (CR 901.9d), and
-        -- a numbered roll's, carrying its highest result.
+        -- a numbered roll's, carrying its highest result and their total.
         TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _)
           | PlayerActed.action watched == PlayerAction.RollDice ->
               noTable (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice S.bob))
-                :| [noTable (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.bob 13))]
+                :| [noTable (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.bob 13 (Just 21)))]
         TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _) -> one (GameEvent.PlayerActed (PlayerActed.MkPlayerActed (PlayerActed.action watched) S.bob))
         -- CR 603.9's own event, the PlayerActs arm's shape and reasoning.
         TriggerCondition.PlayerLosesGame _ -> one (GameEvent.LostTheGame S.bob)
@@ -2148,9 +2148,9 @@ everyTriggerCondition =
     -- Great Goblin's kind-free one and Stalwart Successor's first-time one.
     TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Lore)) (CounterMotion.Put PlayerRelation.AnyPlayer) CounterHolder.Self (Just 1) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
     TriggerCondition.SelfBecomesClassLevel (ClassLevel.MkClassLevel 2),
-    TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Defense)) CounterMotion.Removed CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
-    TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Loyalty)) CounterMotion.Removed CounterHolder.Self Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
-    TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.PlusOnePlusOne)) CounterMotion.Removed CounterHolder.Self Nothing CounterGrouping.EachCounter TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
+    TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Defense)) (CounterMotion.Removed Nothing) CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
+    TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Loyalty)) (CounterMotion.Removed Nothing) CounterHolder.Self Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
+    TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.PlusOnePlusOne)) (CounterMotion.Removed Nothing) CounterHolder.Self Nothing CounterGrouping.EachCounter TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
     TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.MinusOneMinusOne)) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Type.And []) Nothing) Nothing CounterGrouping.EachBatch TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
     TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.MinusOneMinusOne)) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Type.And []) Nothing) Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
     TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.MinusOneMinusOne)) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Type.And []) Nothing) Nothing CounterGrouping.EachCounter TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),

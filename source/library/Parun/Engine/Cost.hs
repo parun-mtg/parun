@@ -146,12 +146,10 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAddition as CostAddition
 import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.CostAmount as CostAmount
-import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostDirection as CostDirection
-import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostScale as CostScale
 import qualified Parun.Types.CostStep as CostStep
@@ -522,7 +520,7 @@ ownPermissionOpens zone pid oid face gs =
 -- Embrace), an alternative cost (Squee, Dubious Monarch), entry counters
 -- (Hundred-Battle Veteran) or an exile rider (Glimpse the Cosmos) -- and so is
 -- a way of its own
--- (Parun.Engine.Cast.ownPayingWays).
+-- (Parun.Engine.Cast.ownGraveyardWays).
 addsToItsCast :: CastingPermission.CastingPermission -> Bool
 addsToItsCast permission = case permission of
   CastingPermission.CastFrom _ _ _ additional entersWith alternative exiled -> not (Foldable.null additional) || Maybe.isJust entersWith || Maybe.isJust alternative || Maybe.isJust exiled
@@ -4853,21 +4851,13 @@ manaActivationsFor grants rows effects pcs off pid gs =
 -- manaActivationsFor's for the pid and the board this is called with.
 manaActivationsOn :: [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)] -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Mana.Sources -> Mana.Capacity
 manaActivationsOn grants rows effects sources measure pcs pid oid printedCost restrictions ability gs =
-  let -- A supply is measured with no reduction reaching only the nth activation
-      -- of a turn (Tezzeret, Betrayer of Flesh): each route asked alone would
-      -- take it, and one activation can. Counting it for that one is not
-      -- implemented (#14382).
+  let -- A supply is charged no reduction reaching only the nth activation of a
+      -- turn (Tezzeret, Betrayer of Flesh): each route asked alone would take
+      -- it, and one activation can. `chargedNext` is what that one is charged.
+      (nth, always) = List.partition (PlayerEffect.reducesNthActivation . snd) effects
       counted = case measure of
         Mana.ForOffer -> effects
-        Mana.ForSupply -> filter (not . reducesNth . snd) effects
-      reducesNth effect = case effect of
-        PlayerEffect.Type.ModifyCost modifier -> Maybe.isJust (CostModifier.onlyNth modifier) && isReduction (CostModifier.change modifier)
-        _ -> False
-      isReduction change = case change of
-        CostChange.Reduce _ -> True
-        CostChange.Increase _ -> False
-        CostChange.Add _ -> False
-        CostChange.AtLeast _ -> False
+        Mana.ForSupply -> always
       adjustments = manaActivationAdjustmentsGiven counted pid ability oid gs
       riderGrants = PlayerEffect.keywordRiderGrantsGiven effects (ActivatedAbility.keyword =<< ability) oid gs
       -- The COMPONENT half of CR 601.2f, applied here so every conjunct below
@@ -4894,7 +4884,14 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
       -- double-charge the route and recurse forever -- an Altar asking whether
       -- its own {B} is payable by a walk that asks the same of the Altar. CR
       -- 118.6's Nothing is still unpayable under both.
-      charged = foldMap (ListUtils.nubOrd . totalManas adjustments . Mana.substituteX 0) (Cost.mana cost)
+      charged = chargedUnder adjustments
+      chargedUnder adjusting = foldMap (ListUtils.nubOrd . totalManas adjusting . Mana.substituteX 0) (Cost.mana cost)
+      chargedNext = case measure of
+        Mana.ForOffer -> []
+        Mana.ForSupply
+          | Foldable.null nth || reduced == charged -> []
+          | otherwise -> reduced
+      reduced = chargedUnder (manaActivationAdjustmentsGiven effects pid ability oid gs)
       payable = case measure of
         Mana.ForOffer -> manaPartPayable sources pcs charged pid oid (ActivatedAbility.name =<< ability) (manaAbilityNarrowing ability) cost gs
         Mana.ForSupply -> Maybe.isJust (Cost.mana cost)
@@ -4950,10 +4947,11 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
               Activations.energy = energyOwedBy (Cost.components cost),
               Activations.takes = counterClaimsOf Map.empty pid oid (Cost.components cost) gs,
               Activations.charges = charged,
+              Activations.chargesNext = chargedNext,
               Activations.counters = 0,
               Activations.carried = 0
             }
-        else Activations.MkActivations {Activations.times = 0, Activations.claims = [], Activations.life = 0, Activations.energy = 0, Activations.takes = [], Activations.charges = [], Activations.counters = 0, Activations.carried = 0}
+        else Mana.noActivations
 
 -- CR 601.2f's adjustments for a MANA ability's activation cost, gathered where
 -- CR 605.3b leaves no stack window for Parun.Engine.Activate to gather them in.
@@ -9993,7 +9991,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- combineLoyalty this is CR 606.5's one combined cost, so the amount is what
   -- was paid, an announced X and Carth the Lion's [+1] included.
   CostComponent.RemoveLoyaltyFromThis amount -> paidAnnounced amount $ \n -> do
-    Event.removeCounters oid CounterKind.Loyalty n
+    Event.removeCounters (Just pid) oid CounterKind.Loyalty n
     pure (Payment.Paid (Map.singleton Binding.loyaltyRemoved (Binding.toAmount n)))
   -- CR 118.1's removal as a cost, through Event.removeCounters -- CR 122's
   -- removal funnel, RemoveLoyaltyFromThis' road above and for its reason: what
@@ -10007,7 +10005,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.RemoveCountersFromThis removal -> paidAnnounced (CountersOnThis.count removal) $ \n -> case counterHolder slots oid removal of
     Nothing -> pure Payment.Unpaid
     Just holder -> do
-      Event.removeCounters holder (CountersOnThis.kind removal) n
+      Event.removeCounters (Just pid) holder (CountersOnThis.kind removal) n
       pure bindsNothing
   -- The same removal aimed at ANOTHER permanent, so the payer chooses which one
   -- and this is a prompt -- elided at exactly one candidate, where the rules
@@ -10042,7 +10040,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents ObjectCount.Every which criterion _ partner) -> do
     gs <- State.get
     let flat = flattenMixed (mixedRemovalCandidates slots pid oid which partner criterion gs)
-    Foldable.for_ (Map.toList flat) (\((chosen, kind), taken) -> Event.removeCounters chosen kind taken)
+    Foldable.for_ (Map.toList flat) (\((chosen, kind), taken) -> Event.removeCounters (Just pid) chosen kind taken)
     pure (Payment.Paid (Map.singleton Binding.removedCounters (Binding.toAmount (Foldable.sum flat))))
   CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly amount) which criterion spread partner) -> paidAnnounced amount $ \n -> do
     gs <- State.get
@@ -10064,12 +10062,12 @@ payPayable perform moment paidFor slots pid oid component = case component of
         if dividesMixedRemoval spread n offered division
           then do
             let flat = flattenMixed division
-            Foldable.for_ (Map.toList flat) (\((chosen, kind), taken) -> Event.removeCounters chosen kind taken)
+            Foldable.for_ (Map.toList flat) (\((chosen, kind), taken) -> Event.removeCounters (Just pid) chosen kind taken)
             pure (removed (Foldable.sum flat))
           else pure Payment.Unpaid
       WhichCounters.OfKind kind -> do
         let removeDivision division = do
-              Foldable.for_ (Map.toList (Map.filter (> 0) division)) (\(chosen, taken) -> Event.removeCounters chosen kind taken)
+              Foldable.for_ (Map.toList (Map.filter (> 0) division)) (\(chosen, taken) -> Event.removeCounters (Just pid) chosen kind taken)
               pure (removed (Foldable.sum division))
         case spread of
           CounterSpread.FromOne -> case counterRemovalCandidates slots pid oid n which partner criterion gs of
@@ -10082,7 +10080,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
                 second : more -> Game.choose (Prompt.ChooseCounterRemoval decider pid oid (first :| (second : more)))
               if Foldable.elem chosen candidates
                 then do
-                  Event.removeCounters chosen kind n
+                  Event.removeCounters (Just pid) chosen kind n
                   pure (removed n)
                 else pure Payment.Unpaid
           CounterSpread.FromAmong -> do

@@ -28,7 +28,7 @@ spec s = Spec.describe s "Parun.Codec.CounterTrigger" $ do
     Common.assertCodec
       s
       CounterTrigger.codec
-      (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Loyalty)) CounterMotion.Removed CounterHolder.Self Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
+      (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Loyalty)) (CounterMotion.Removed Nothing) CounterHolder.Self Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
       " {\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"Loyalty\"}},\"motion\":{\"type\":\"Removed\"}} "
   -- CR 715.2b's chapter III.
   Spec.it s "a threshold writes its key" $

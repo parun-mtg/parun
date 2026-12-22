@@ -157,10 +157,10 @@ data Scried = MkScried [ObjectId.ObjectId] [ObjectId.ObjectId] Natural.Type.Natu
 completeScry :: PlayerId.PlayerId -> Maybe Scried -> GameState.GameState -> GameState.GameState
 completeScry pid decided =
   let bottomed = case decided of
-        Just (MkScried _ _ n) | n > 0 -> Record.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.ScryToBottom pid n))
+        Just (MkScried _ _ n) | n > 0 -> Record.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.ScryToBottom pid n Nothing))
         _ -> id
       lookedAt = maybe 0 (\(MkScried looked _ _) -> List.genericLength looked) decided :: Natural.Type.Natural
-   in bottomed . Record.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry pid lookedAt)) . maybe id (\(MkScried looked whole _) -> reorderLibrary pid looked whole) decided
+   in bottomed . Record.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry pid lookedAt Nothing)) . maybe id (\(MkScried looked whole _) -> reorderLibrary pid looked whole) decided
 
 -- Repair a look-and-split answer into the two groups the effect then moves: the
 -- cards going AWAY from the top, and the cards staying on top in reading order.

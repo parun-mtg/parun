@@ -271,11 +271,11 @@ applyInertly candidate rewrite event = do
     -- removal is the additional effect, and it is AMOUNT-INDEPENDENT -- the rule
     -- removes one counter per application whatever it prevented, here nothing --
     -- so it is the half of the clause that survives unpreventable damage.
-    DamageRewrite.PreventRemovingShieldCounter -> Counters.removeCounters (ReplacementCandidate.source candidate) CounterKind.Shield 1
+    DamageRewrite.PreventRemovingShieldCounter -> Counters.removeCounters (ReplacementCandidate.controller candidate) (ReplacementCandidate.source candidate) CounterKind.Shield 1
     -- Rock Hydra's ruling: "you still remove a +1/+1 counter from it for each 1
     -- damage dealt". `removeCounters` stops at the counters there are.
     DamageRewrite.PreventRemovingCounters kind -> case event of
-      ProposedEvent.WouldDealDamage de -> Counters.removeCounters (ReplacementCandidate.source candidate) kind (DamageEvent.amount de)
+      ProposedEvent.WouldDealDamage de -> Counters.removeCounters (ReplacementCandidate.controller candidate) (ReplacementCandidate.source candidate) kind (DamageEvent.amount de)
       _ -> pure ()
     -- CR 615.7's countdown shield has no additional effect of its own; its
     -- remaining amount is exactly the "existing damage prevention shield" the
