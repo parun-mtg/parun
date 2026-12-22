@@ -20,7 +20,7 @@ SHM has 286 whole card names. The census counted 221 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/shm/` holds only
+None was committed: decks are optional, so `data/decks/sets/shm/` held only
 the set list, 286 names.
 
 ## How it went

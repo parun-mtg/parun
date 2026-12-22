@@ -1,0 +1,128 @@
+1 Angel of Despair
+1 Archon of the Triumvirate
+1 Auger Spree
+1 Avatar of Discord
+1 Azorius Chancery
+1 Azorius Charm
+1 Azorius Guildmage
+1 Azorius Herald
+1 Azorius Justiciar
+1 Azorius Keyrune
+1 Azorius Signet
+1 Belfry Spirit
+1 Birds of Paradise
+1 Borborygmos
+1 Burning-Tree Emissary
+1 Burning-Tree Shaman
+1 Cackling Flames
+1 Carnival Hellsteed
+1 Cloudfin Raptor
+1 Coiling Oracle
+1 Court Hussar
+1 Crypt Champion
+1 Cytoplast Root-Kin
+1 Deathpact Angel
+1 Debtors' Knell
+1 Demonfire
+1 Detention Sphere
+1 Dovescape
+1 Dramatic Rescue
+1 Dreadbore
+1 Elusive Krasis
+1 Experiment Kraj
+1 Experiment One
+1 Fathom Mage
+1 Forest
+1 Ghor-Clan Rampager
+1 Ghost Council of Orzhova
+1 Giant Solifuge
+1 Gruul Charm
+1 Gruul Signet
+1 Gruul Turf
+1 Gyre Sage
+1 Hover Barrier
+1 Island
+1 Isperia the Inscrutable
+1 Isperia, Supreme Judge
+1 Jagged Poppet
+1 Judge's Familiar
+1 Keening Banshee
+1 Lavinia of the Tenth
+1 Lyev Skyknight
+1 Lyzolda, the Blood Witch
+1 Martyred Rusalka
+1 Master of Cruelties
+1 Miming Slime
+1 Momir Vig, Simic Visionary
+1 Mountain
+1 Nimbus Swimmer
+1 Omnibian
+1 One Thousand Lashes
+1 Orzhov Basilica
+1 Orzhov Charm
+1 Orzhov Pontiff
+1 Orzhov Signet
+1 Pillory of the Sleepless
+1 Pit Fight
+1 Plagued Rusalka
+1 Plains
+1 Plaxcaster Frogling
+1 Pontiff of Blight
+1 Pride of the Clouds
+1 Progenitor Mimic
+1 Protean Hulk
+1 Rakdos Cackler
+1 Rakdos Carnarium
+1 Rakdos Charm
+1 Rakdos Guildmage
+1 Rakdos Keyrune
+1 Rakdos Pit Dragon
+1 Rakdos Shred-Freak
+1 Rakdos Signet
+1 Rakdos the Defiler
+1 Rakdos's Return
+1 Rakdos, Lord of Riots
+1 Rapid Hybridization
+1 Render Silent
+1 Riot Spikes
+1 Rubblebelt Raiders
+1 Rubblehulk
+1 Rumbling Slum
+1 Ruric Thar, the Unbowed
+1 Savage Twister
+1 Savageborn Hydra
+1 Scab-Clan Mauler
+1 Simic Growth Chamber
+1 Simic Signet
+1 Simic Sky Swallower
+1 Sin Collector
+1 Skarrgan Firebird
+1 Skarrgan Pit-Skulk
+1 Skeletal Vampire
+1 Sky Hussar
+1 Skymark Roc
+1 Sphinx's Revelation
+1 Splatter Thug
+1 Stab Wound
+1 Stoic Ephemera
+1 Swamp
+1 Teysa, Orzhov Scion
+1 Thrill-Kill Assassin
+1 Treasury Thrull
+1 Trygon Predator
+1 Ulasht, the Hate Seed
+1 Ultimate Price
+1 Urban Evolution
+1 Utvara Hellkite
+1 Vinelasher Kudzu
+1 Vizkopa Guildmage
+1 Voidslime
+1 Vorel of the Hull Clade
+1 Wasteland Viper
+1 Windreaver
+1 Wrecking Ball
+1 Wurmweaver Coil
+1 Zameck Guildmage
+1 Zegana, Utopian Speaker
+1 Zhur-Taa Druid
+1 Zhur-Taa Swine

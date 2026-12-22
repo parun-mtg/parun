@@ -59,10 +59,10 @@ import qualified Parun.Types.TapState as TapState
 -- player spends to cast spells that way". One permission, one card, one player,
 -- so the rider expires exactly when the permission does and needs no sweep of
 -- its own. CR 609.4b is the limit on what it may do -- it changes neither the
--- cost nor what mana was actually spent. Parun.Engine.Cast.spendingFor is the one
--- place that reads this field -- joined there with an offer's own rider
--- (Parun.Types.CastOffer.spending) by Parun.Engine.Cast.spendingWith -- and
--- Parun.Engine.Mana.relax is what acts on the value it hands back.
+-- cost nor what mana was actually spent. Parun.Engine.Cast reads
+-- this field, in spendingFor for the gate and in castProposed, each joining it
+-- with an offer's own rider (Parun.Types.CastOffer.spending), and
+-- Parun.Engine.Mana.relax is what acts on the value.
 --
 -- `alternativeCost` is CR 118.9's alternative cost said of the cards this
 -- permission covers, printed in the same sentence as the permission itself

@@ -30,6 +30,7 @@ import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
+import qualified Parun.Engine.LoopTally as LoopTally
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -93,6 +94,8 @@ resolveTopWith :: Game.Type.Game Result.Result -> Game.Type.Game ()
 resolveTopWith runSubgame = do
   top <- State.gets (TurnRegisters.stack . GameState.turn)
   Foldable.for_ (take 1 top) (State.modify' . beginResolutionControl)
+  -- CR 104.4b: what this resolution leads to is one link past it.
+  Foldable.for_ (take 1 top) (State.modify' . Game.overBookkeeping . LoopTally.resolving)
   -- CR 807.5b: what the resolution does, the resolving object caused.
   Game.byStackObject (resolveOneWith runSubgame)
   State.modify' endResolutionControl

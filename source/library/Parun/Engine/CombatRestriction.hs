@@ -551,7 +551,28 @@ blockedLimits defending attackers gs =
           let named = if Foldable.null changes then affected else Projection.rewriteAffected changes affected
            in fmap (\attacker -> (attacker, bounds)) (filter (\attacker -> Projection.affectsOn pcs grants source attacker named gs) attackers)
         _ -> []
-   in Map.fromListWith (<>) (Foldable.concatMap fromRestriction (filter (reachesDeclarer defending gs) (inForce defending gs)))
+      -- CR 611.2a: a stored row allowing some blockers, `storedEvasions`' class.
+      --
+      -- Unprinted: a row allowing some of the blockers a filter describes would
+      -- count only those; Parun.EffectLintSpec's "CR 509.1b no card allows some
+      -- of the blockers a filter describes" keeps it out of card data.
+      fromStored active
+        | ActiveEvasion.allowed active == 0 = []
+        | otherwise = do
+            attacker <- evadingAttackers attackers gs active
+            pure (attacker, MkCounted (Map.singleton Nothing (boundsOf Comparison.AtMost (ActiveEvasion.allowed active))))
+   in Map.fromListWith
+        (<>)
+        ( Foldable.concatMap fromRestriction (filter (reachesDeclarer defending gs) (inForce defending gs))
+            <> Foldable.concatMap fromStored (StoredEffects.evasions (GameState.stored gs))
+        )
+
+-- CR 611.2c: the attackers a stored evasion's class matches now, against its
+-- stored controller.
+evadingAttackers :: [ObjectId.ObjectId] -> GameState.GameState -> ActiveEvasion.ActiveEvasion -> [ObjectId.ObjectId]
+evadingAttackers attackers gs active =
+  let context = Projection.sourceContext gs (Just (ActiveEvasion.controller active)) (ActiveEvasion.source active)
+   in filter (\oid -> Filter.matches context (Projection.viewOfObject oid gs) (ActiveEvasion.affected active)) attackers
 
 -- The selectors, written out rather than a wildcard: an exhaustive case is what
 -- makes a new arm a compile error at every site that would have to decide about
@@ -979,7 +1000,7 @@ gathered gs =
       -- CR 114.4: "abilities of emblems function in the command zone", which is
       -- what makes CR 701.54c's restriction on the emblem named The Ring do
       -- anything at all. Parun.Engine.Projection.gatherGiven walks the same zone
-      -- for the same rule, and this branch takes its posture for the gates: no
+      -- for the same rule. This branch asks no
       -- liveness gate, no CR 612.1 text change and no minted rows, since the
       -- pool's CR 613.1f removers and text changers reach creatures on the
       -- battlefield and none of an emblem (CR 114.5), a vanguard card (CR 313.2)
@@ -1341,8 +1362,8 @@ withReach = Map.insertWith max Keyword.Type.Reach 1
 -- resolution-generated "can't be blocked" forbids -- Veiling Oddity's
 -- "creatures can't be blocked this turn". Every blocker the row's blocker filter
 -- matches is barred from an attacker its class matches, both re-read against
--- the LIVE board
--- here, so a creature that entered after the effect began is inside it:
+-- the LIVE board here, so a creature that entered after the effect began is
+-- inside it:
 -- `storedSubjects`'s Matching arm and for its reasons, CR 109.5's "you" the
 -- STORED controller among them. Parun.CombatSpec's StoredEvasion group is the
 -- proof.
@@ -1356,17 +1377,17 @@ withReach = Map.insertWith max Keyword.Type.Reach 1
 -- by creatures in the same sector" compares each blocker with the attacker it
 -- would block.
 -- data/scenarios/space-sculptor/cr-702-158e-the-plus-1-lets-a-creature-be-blocked-only-from-its-own-sector.json
--- is the proof.
+-- is the proof. A row allowing some blockers bars no pair: `blockedLimits`
+-- reads it.
 storedEvasions :: Set.Set (ObjectId.ObjectId, ObjectId.ObjectId) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
 storedEvasions reaching blockers attackers gs =
   let evading active =
-        let context = Projection.sourceContext gs (Just (ActiveEvasion.controller active)) (ActiveEvasion.source active)
-            barredFrom attacker = filter (\blocker -> Filter.matches (Projection.pairwiseContext gs attacker) (blockerView reaching blocker attacker gs) (ActiveEvasion.blockers active)) blockers
+        let barredFrom attacker = filter (\blocker -> Filter.matches (Projection.pairwiseContext gs attacker) (blockerView reaching blocker attacker gs) (ActiveEvasion.blockers active)) blockers
          in do
-              attacker <- filter (\oid -> Filter.matches context (Projection.viewOfObject oid gs) (ActiveEvasion.affected active)) attackers
+              attacker <- evadingAttackers attackers gs active
               blocker <- barredFrom attacker
               pure (blocker, attacker)
-   in Set.fromList (Foldable.concatMap evading (StoredEffects.evasions (GameState.stored gs)))
+   in Set.fromList (Foldable.concatMap evading (filter ((== 0) . ActiveEvasion.allowed) (StoredEffects.evasions (GameState.stored gs))))
 
 -- CR 509.1b: which (blocker, attacker) pairs a restriction written from the
 -- BLOCKER's side forbids -- Brassclaw Orcs' "can't block creatures with power 2

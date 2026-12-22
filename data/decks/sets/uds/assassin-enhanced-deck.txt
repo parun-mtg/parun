@@ -1,0 +1,29 @@
+Name: Assassin - Enhanced Deck
+
+4 Polluted Mire
+3 Stalking Stones
+14 Swamp
+1 Volrath's Stronghold
+4 Bone Shredder
+2 Claws of Gix
+4 Dark Ritual
+4 Duress
+1 Eradicate
+2 Mobile Fort
+1 Nightmare
+4 Order of Yawgmoth
+1 Powder Keg
+4 Ravenous Rats
+1 Soul Feast
+4 Stupor
+2 Thrull Surgeon
+1 Vampiric Tutor
+1 Wheel of Torture
+2 Yawgmoth's Bargain
+
+Sideboard
+3 Bottle Gnomes
+4 Dread of Night
+2 Engineered Plague
+4 Perish
+2 Yawgmoth's Bargain

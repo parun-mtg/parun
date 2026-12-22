@@ -1,0 +1,27 @@
+Name: Golgari Swarm
+
+10 Forest
+4 Golgari Guildgate
+1 Overgrown Tomb
+10 Swamp
+1 Assassin's Trophy
+1 Casualties of War
+2 Deathsprout
+2 District Guide
+1 Find // Finality
+3 Gift of Strength
+4 Glowspore Shaman
+2 Golgari Findbroker
+1 Izoni, Thousand-Eyed
+1 Kraul Foragers
+2 Kraul Harpooner
+2 Leyline Prowler
+2 Lotleth Giant
+1 Midnight Reaper
+1 Molderhulk
+2 Plaguecrafter
+2 Rhizome Lurcher
+2 Status // Statue
+1 Swarm Guildmage
+1 Undercity Uprising
+1 Underrealm Lich

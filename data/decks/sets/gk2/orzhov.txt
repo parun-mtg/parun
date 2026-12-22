@@ -1,0 +1,39 @@
+Name: Orzhov
+
+4 Orzhov Basilica
+4 Orzhov Guildgate
+8 Plains
+8 Swamp
+1 Angel of Despair
+1 Basilica Bell-Haunt
+1 Belfry Spirit
+1 Consecrate // Consume
+1 Deathpact Angel
+1 Debtors' Knell
+1 Ethereal Absolution
+1 Final Payment
+1 Ghost Council of Orzhova
+2 Imperious Oligarch
+1 Keening Banshee
+1 Martyred Rusalka
+1 Ministrant of Obligation
+1 Mortify
+1 One Thousand Lashes
+1 Orzhov Charm
+1 Orzhov Enforcer
+1 Orzhov Pontiff
+2 Orzhov Signet
+1 Pillory of the Sleepless
+1 Pitiless Pontiff
+1 Plagued Rusalka
+1 Pontiff of Blight
+1 Sin Collector
+1 Skeletal Vampire
+1 Smothering Tithe
+1 Stab Wound
+1 Teysa Karlov
+1 Teysa, Orzhov Scion
+1 Treasury Thrull
+1 Ultimate Price
+1 Vindictive Vampire
+2 Vizkopa Guildmage

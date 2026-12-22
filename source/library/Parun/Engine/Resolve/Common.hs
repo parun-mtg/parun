@@ -60,6 +60,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.LinkReaders as LinkReaders
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
 import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Plane as Plane
@@ -72,8 +73,10 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Restamp as Restamp
+import qualified Parun.Engine.Ring as Ring
 import qualified Parun.Engine.Room as Room
 import qualified Parun.Engine.Sba as Sba
+import qualified Parun.Engine.Soulbond as Soulbond
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Star as Star
 import qualified Parun.Engine.Sticker as Sticker
@@ -689,7 +692,7 @@ fallShort = State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkee
 -- Resolve.recordTaken's "If you do". Yes when it recorded a game event, or when
 -- the board changed. The board is every field but GameState.bookkeeping (what
 -- an instruction may write whether or not it happened: supplies, caches,
--- lastChoice, repeatPicks, undone, fellShort) and GameState.snapshots (the
+-- loop tallies, repeatPicks, undone, fellShort) and GameState.snapshots (the
 -- event log's CR 603.10 samples, the control sample and last known
 -- information, written as the board changes). Both are skipped whole, so a
 -- field added to either is not a difference; a field added anywhere else is.
@@ -735,7 +738,7 @@ fallShort = State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkee
 -- Proved: GameState.bookkeeping's skip by "CR 701.28f / 603.12 an ignored
 -- convert arms no reflexive" (nextTimestamp), Parun.ResolveSpec's Victimize
 -- case (nextEventGroup, fellShort) and the scenario "CR 608.2c Djinn of Wishes
--- exiles the revealed card when its controller doesn't play it" (lastChoice);
+-- exiles the revealed card when its controller doesn't play it" (sinceQuestion);
 -- GameState.snapshots' by the ResolveSpec case (controlSample) and
 -- Parun.AuraSpec's "CR 603.12 Thorin's Equipment go to its target, which then
 -- deals damage equal to its power" (boardAtControlSample). The state half: the
@@ -3090,18 +3093,16 @@ recordExilePile before gs =
 -- Synthetic Raising Truce scenarios prove it.
 checkWithoutPriority :: (Game.Type.Game Result.Result -> PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Game.Type.Game ()
 checkWithoutPriority runDamageRewriteEffect runReplacementEffects runSubgame =
-  let go passes = do
-        begun <- State.gets (Bookkeeping.lastChoice . GameState.bookkeeping)
+  let go = do
         held <- State.gets (Snapshots.heldBoards . GameState.snapshots)
         board <- State.gets (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = []}})
         performed <- fst <$> Sba.performStateBasedActions (runDamageRewriteEffect runSubgame) held
         Monad.when performed (State.modify' (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = held <> [board]}}))
         runReplacementEffects runSubgame
-        passed <- Departure.passesSince begun passes
-        Departure.checkMandatoryLoop passed
+        Departure.checkAfterPass
         ended <- State.gets (Maybe.isJust . GameState.result)
-        Monad.when (performed && not ended) (go passed)
-   in go 0
+        Monad.when (performed && not ended) go
+   in Departure.countingPasses go
 
 -- CR 725.1b: how one object leaves the stack when an effect ends the turn. A card
 -- or a token is EXILED, which is a zone change like any other; an ability is not
@@ -5999,7 +6000,7 @@ installControl legal resolving controller source recipient duration ref mSlot gs
           -- control never changed.
           Nothing -> gs
           -- CR 613.1b / 608.2h: the new controller is baked in now. CR 302.6
-          -- re-Sicks what moved once the action is over (observeControl).
+          -- re-Sicks what moved once the action is over (observeAction).
           Just expiry -> objectsBound resolving mSlot targets (Cost.storeControl source recipient expiry targets gs)
 
 -- CR 608.2f / 613.7b: the control effects stored since `before`, by one action
@@ -6014,31 +6015,55 @@ asOneControlEffect before gs =
         | otherwise = eff
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = fmap stamp (StoredEffects.continuousEffects (GameState.stored gs))}}
 
--- What a change of controller an action made ends or triggers, observed before
--- the next action can make another. Nothing while an event is open
--- (Event.eventOpen): the members of one action change hands simultaneously (CR
--- 608.2f), so a board partway through never exists, and whoever closes the event
+-- What an action's events end, return or start a clock on, observed before the
+-- next action reads the board (CR 608.2c), and what a cost paid on resolution
+-- does (Resolve.Effect.payOffers). Nothing while an event is open
+-- (Event.eventOpen): the members of one action act simultaneously (CR 608.2f),
+-- so a board partway through never exists, and whoever closes the event
 -- observes. data/scenarios's four the-fall-of-lord-konda-* Control Magic
--- scenarios prove it, one per sample. `resolving` is Expiry.sweepConditional's.
-observeControl :: Maybe ObjectId.ObjectId -> Game.Type.Game ()
-observeControl resolving = do
+-- scenarios prove it for control, one per sample. `resolving` is
+-- Expiry.sweepConditional's.
+--
+-- Repeated until nothing more ends or returns, since each can end another: what
+-- comes back is observed as an event of its own. Done as no effect of
+-- `resolving` (Event.causedBy): CR 610.3's and 610.4's second effects are the
+-- first one's, and CR 800.4c's exile is a rule's.
+observeAction :: Settle.Settle -> Maybe ObjectId.ObjectId -> Game.Type.Game ()
+observeAction settle resolving = do
   open <- State.gets Event.eventOpen
-  Monad.unless open $ do
-    -- CR 611.2b: a "for as long as" duration this action ended, ended
-    -- before the next one reads the board, and before the samples below, so the
-    -- control it handed back is observed; one this resolution stored that has
-    -- yet to begin, begun or held off the board likewise.
-    Monad.void (Expiry.sweepConditional resolving)
-    -- CR 603.2 / 603.10d: the control change itself.
-    Monad.void Event.sampleControl
-    -- CR 302.6: a permanent its controller has not held continuously.
-    Monad.void Summoning.checkControlContinuity
-    -- CR 506.4: a combatant moved to another controller, or no longer a
-    -- creature, leaves combat before the board is filed (Trigger.fileBoards).
-    -- data/scenarios's
-    -- glyph-of-life-gains-nothing-from-a-fighting-attacker-that-just-returned-to-its-owner
-    -- proves it.
-    State.modify' Combat.removeChanged
+  let observe = do
+        -- CR 611.2b: a "for as long as" duration this action ended, ended
+        -- before the next one reads the board, and before the samples below, so the
+        -- control it handed back is observed; one this resolution stored that has
+        -- yet to begin, begun or held off the board likewise.
+        swept <- Expiry.sweepConditional resolving
+        -- CR 704.5k: what became world by this action, ahead of what the returns
+        -- below put down. The scenario
+        -- cr-704-5k-of-two-world-enchantments-eureka-puts-down-in-turn-the-later-stays
+        -- proves it.
+        Sba.sampleWorldSince =<< State.gets Projection.projectAll
+        -- CR 800.4c: "as soon as the control-changing effect ends".
+        orphaned <- Departure.exileOrphanedByEndedControl
+        -- CR 603.2 / 603.10d: the control change itself.
+        Monad.void Event.sampleControl
+        -- CR 302.6: a permanent its controller has not held continuously.
+        Monad.void Summoning.checkControlContinuity
+        -- CR 506.4: a combatant moved to another controller, or no longer a
+        -- creature, leaves combat before the board is filed (Trigger.fileBoards).
+        -- data/scenarios's
+        -- glyph-of-life-gains-nothing-from-a-fighting-attacker-that-just-returned-to-its-owner
+        -- proves it.
+        State.modify' Combat.removeChanged
+        -- CR 702.95e: a pair broken now is unpaired for good.
+        unpaired <- Soulbond.endWhenBroken
+        -- CR 701.54a: so is a Ring-bearer another player gained control of.
+        Monad.void Ring.endOnControlChange
+        -- CR 610.3 / 610.4: "immediately after the specified event", so after the
+        -- samples above of the board that event left.
+        returned <- MoveDuration.returnDue settle
+        phasedIn <- State.state Phasing.phaseInDue
+        Monad.when (swept || orphaned || unpaired || returned || phasedIn) observe
+  Monad.unless open (Event.causedBy Nothing observe)
 
 -- CR 101.2: `oids` less what `gainer` can't gain control of (Guardian Beast) --
 -- installControl's narrowing and effectIsImpossible's, so the "may" offered and
@@ -6149,6 +6174,15 @@ payerAnswerOf :: GameState.GameState -> (Seq.Seq (a, Cost.Type.Cost Keyword.Type
 payerAnswerOf gs (attempts, paid) = case (Seq.viewr attempts, paid) of
   (_ :> (_, cost, _), Just bound) -> PayerAnswer.Paid cost (publicObjectsOf gs bound)
   _ -> PayerAnswer.Declined
+
+-- One of a loop's offers out of the one payment a payer made for them all: the
+-- answer to an offer agreed to at `cost`. The objects are every such offer's
+-- together, so only an option that sacrifices names them, not one that
+-- discards beside it (Rottenmouth Viper).
+narrowedTo :: PayerAnswer.PayerAnswer -> Cost.Type.Cost Keyword.Type.Keyword -> PayerAnswer.PayerAnswer
+narrowedTo answer cost = case answer of
+  PayerAnswer.Declined -> PayerAnswer.Declined
+  PayerAnswer.Paid _ objects -> PayerAnswer.Paid cost (if Foldable.any ((== Just CausedAct.Sacrifice) . Cost.causedActOf) (Cost.Type.components cost) then objects else Set.empty)
 
 -- The objects a payment bound (foldPaid's slots) that are in a public zone of
 -- `gs`, payerAnswerOf's reading.

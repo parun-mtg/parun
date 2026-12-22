@@ -1,0 +1,33 @@
+Name: Daniel Zink - White-Blue-Green Wake
+
+2 Elfhame Palace
+2 Flooded Strand
+4 Forest
+7 Island
+4 Krosan Verge
+4 Plains
+4 Skycloud Expanse
+1 Circular Logic
+3 Compulsion
+3 Cunning Wish
+2 Decree of Justice
+4 Deep Analysis
+4 Mana Leak
+1 Mirari
+3 Mirari's Wake
+3 Moment's Peace
+3 Renewed Faith
+2 Vengeful Dreams
+4 Wrath of God
+
+Sideboard
+3 Anurid Brushhopper
+1 Circular Logic
+2 Exalted Angel
+1 Hunting Pack
+1 Krosan Reclamation
+1 Ray of Distortion
+3 Ray of Revelation
+1 Renewed Faith
+1 Vengeful Dreams
+1 Wing Shards

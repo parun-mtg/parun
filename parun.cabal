@@ -2,7 +2,7 @@ cabal-version: 3.4
 -- cabal-gild: version
 -- Generated with cabal-gild version 1.8.4.2
 name: parun
-version: 0.2026.12.20
+version: 0.2026.12.22
 synopsis: Magic: The Gathering rules engine
 description:
   Parun is a Magic: The Gathering rules engine.
@@ -1344,6 +1344,8 @@ library
     Parun.Codec.LoopMembersSpec
     Parun.Codec.LoopPick
     Parun.Codec.LoopPickSpec
+    Parun.Codec.LoopTally
+    Parun.Codec.LoopTallySpec
     Parun.Codec.Loyalty
     Parun.Codec.LoyaltyClause
     Parun.Codec.LoyaltyClauseSpec
@@ -2512,6 +2514,7 @@ library
     Parun.Engine.Ledger
     Parun.Engine.Limit
     Parun.Engine.LinkReaders
+    Parun.Engine.LoopTally
     Parun.Engine.Loyalty
     Parun.Engine.Mana
     Parun.Engine.ManaAbility
@@ -3550,6 +3553,7 @@ library
     Parun.Types.Looked
     Parun.Types.LoopMembers
     Parun.Types.LoopPick
+    Parun.Types.LoopTally
     Parun.Types.LoopTrail
     Parun.Types.LossCause
     Parun.Types.Loyalty

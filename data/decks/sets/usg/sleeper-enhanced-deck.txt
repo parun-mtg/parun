@@ -1,0 +1,36 @@
+Name: Sleeper - Enhanced Deck
+
+4 Drifting Meadow
+10 Forest
+6 Plains
+4 Slippery Karst
+4 Argothian Enchantress
+3 Brilliant Halo
+2 Citanul Centaurs
+2 Clear
+1 Disenchant
+4 Endless Wurm
+1 Fortitude
+2 Harrow
+1 Hidden Ancients
+1 Hidden Guerrillas
+1 Hidden Herd
+2 Hidden Predators
+2 Hidden Stag
+3 Humble
+1 Hurricane
+1 Lhurgoyf
+1 Oath of Lieges
+3 Pariah
+1 Worship
+
+Sideboard
+3 Disenchant
+1 Feldon's Cane
+1 Hurricane
+2 Light of Day
+1 Rune of Protection: Black
+2 Rune of Protection: Red
+2 Scragnoth
+2 Spreading Algae
+1 Worship

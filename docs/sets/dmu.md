@@ -27,7 +27,7 @@ a second face, so the set list holds all 271. 195 faces were missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/dmu/` holds only
+None was committed: decks are optional, so `data/decks/sets/dmu/` held only
 the set list, 271 names.
 
 ## How it went

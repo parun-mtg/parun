@@ -1,0 +1,80 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Captain Janeway, Endgame",
+            "label": "janeway",
+            "ready": true,
+            "tapped": true
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "elves",
+            "ready": true
+          },
+          {
+            "card": "Priest of Yawgmoth",
+            "label": "priest",
+            "ready": true
+          },
+          {
+            "card": "Signal Pest",
+            "label": "pest",
+            "ready": true
+          },
+          {
+            "card": "Bonesplitter",
+            "label": "bonesplitter",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2h Captain Janeway taps Signal Pest where the other untapped creatures made the mana",
+  "note": "The {2} is Llanowar Elves tapping and Priest of Yawgmoth sacrificing Bonesplitter, so Signal Pest must stay to be tapped.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $janeway",
+            "Activate $bonesplitter",
+            "ActivateManaAbility $elves",
+            "ActivateManaAbility $priest"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -23,7 +23,7 @@ were already in the pool).
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/ody/` holds only
+None was committed: decks are optional, so `data/decks/sets/ody/` held only
 the set list, 335 names.
 
 ## How it went

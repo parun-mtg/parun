@@ -36,6 +36,7 @@ module Parun.RangeOfInfluenceSpec where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -46,6 +47,7 @@ import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.LoopTally as LoopTally
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Setup as Setup
@@ -83,7 +85,7 @@ spec s registry =
   let -- Parun.GameSpec's loopBoard at six seats: alice, active, in her precombat
       -- main phase, with Sporemound and a tapped Forest entering, `limbOwner`'s
       -- Life and Limb, `flashOwner`'s Aether Flash, and whatever `extra` adds
-      -- given Sporemound's id. Seeded ten events short of the limit.
+      -- given Sporemound's id. Seeded ten links short of the limit.
       loopBoard flash limb sporemound forest extra limbOwner flashOwner =
         let base = Setup.emptyGame (S.alice :| [S.bob, S.carol, S.dave, erin, frank])
             (_, gs1) = S.addPermanent flash flashOwner base
@@ -96,14 +98,9 @@ spec s registry =
                     (GameState.turn gs4)
                       { TurnRegisters.phase = Phase.PrecombatMain,
                         TurnRegisters.remaining = Seq.empty
-                      },
-                  GameState.bookkeeping =
-                    (GameState.bookkeeping gs4)
-                      { Bookkeeping.nextTimestamp = Timestamp.MkTimestamp (Departure.mandatoryLoopLimit - 10),
-                        Bookkeeping.lastChoice = Timestamp.MkTimestamp 0
                       }
                 }
-         in S.tapObject forestId seeded
+         in S.tapObject forestId (S.runningFor (LoopTally.mandatoryLoopLimit - 10) seeded)
       erin = PlayerId.MkPlayerId 4
       frank = PlayerId.MkPlayerId 5
       resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
@@ -381,16 +378,15 @@ spec s registry =
           Spec.assertEqWith s "CR 104.4b at an unlimited range the game is a draw" (GameState.result (looped S.bob id)) (Just Result.Drawn)
 
         -- CR 801.16's "involved in that loop", at the guard itself: carol's stamp
-        -- predates the gap's later half, which a loop's every cycle reaches, so it
-        -- was a lead-in rather than the loop. Only alice's players draw.
+        -- predates the tally's getting halfway, which a loop's every cycle outlasts,
+        -- so it was a lead-in rather than the loop. Only alice's players draw.
         Spec.it s "CR 801.16 a player stamped only before the loop is not in it" $ do
-          let limit = Departure.mandatoryLoopLimit
-              board =
-                (S.withRange 1 S.fourPlayerGame)
-                  { GameState.bookkeeping = (GameState.bookkeeping (S.withRange 1 S.fourPlayerGame)) {Bookkeeping.nextTimestamp = Timestamp.MkTimestamp limit, Bookkeeping.lastChoice = Timestamp.MkTimestamp 0},
-                    GameState.loopInvolvement = Map.fromList [(S.alice, Timestamp.MkTimestamp (limit - 1)), (S.carol, Timestamp.MkTimestamp (div limit 2 - 1))]
-                  }
-              after = S.runPure S.identityAnswer board (Departure.checkMandatoryLoop 0)
+          let half = div LoopTally.mandatoryLoopLimit 2
+              passing n gs = List.genericIndex (iterate (Game.overBookkeeping LoopTally.passed) gs) n
+              at now = Game.overBookkeeping (\x -> x {Bookkeeping.nextTimestamp = Timestamp.MkTimestamp now})
+              leadIn = passing (half - 1) (Game.involve S.carol (at 19 (S.withRange 1 S.fourPlayerGame)))
+              board = Game.involve S.alice (passing (half + 1) (at 20 leadIn))
+              after = S.runPure S.identityAnswer board Departure.checkMandatoryLoop
           Spec.assertEqWith s "CR 801.16 carol, the last one playing, wins" (GameState.result after) (Just (Result.Won S.carol))
 
 -- Dave's Lightning Bolt cast at alice on `base`, then alice's `name` cast at

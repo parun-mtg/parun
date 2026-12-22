@@ -1,0 +1,24 @@
+Name: Ride Like the Wind
+
+12 Mountain
+12 Plains
+1 Agility
+1 Alarum
+2 Aleatory
+2 Blistering Barrier
+3 Burning Shield Askari
+1 Crimson Roc
+2 Favorable Destiny
+3 Femeref Knight
+1 Iron Tusk Elephant
+1 Melesse Spirit
+3 Mtenda Herder
+3 Searing Spear Askari
+1 Shadowbane
+1 Sidar Jabari
+2 Spitting Earth
+1 Telim'Tor
+2 Telim'Tor's Darts
+1 Vigilant Martyr
+2 Zhalfirin Commander
+3 Zhalfirin Knight

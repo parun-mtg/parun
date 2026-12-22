@@ -242,7 +242,8 @@ chosenDefendingPlayers = SlotName.MkSlotName (Text.pack "chosenDefendingPlayers"
 -- Resolve's legalSlot answers True for any slot that declares no target. `you`'s
 -- "no card's targetSlots may name it" rule applies here too, under the same
 -- sweep, and Parun.CardSpec's dataflow lint answers a read of it only for a mode
--- one of whose clauses states a gate.
+-- one of whose clauses states a gate. A loop over numbers with a gate binds
+-- it for its own body alone (Parun.Types.ForEachNumber).
 gatePlayers :: SlotName.SlotName
 gatePlayers = SlotName.MkSlotName (Text.pack "thosePlayers")
 

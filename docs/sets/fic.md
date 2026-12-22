@@ -31,7 +31,7 @@ Sagas and the one missing Adventure, so `parun read` never read them.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/fic/` holds only
+None was committed: decks are optional, so `data/decks/sets/fic/` held only
 the set list, 339 names, each of its three Adventure cards by the joined name
 MTGJSON writes.
 

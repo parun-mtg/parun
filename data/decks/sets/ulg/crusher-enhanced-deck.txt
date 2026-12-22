@@ -1,0 +1,39 @@
+Name: Crusher - Enhanced Deck
+
+4 Brushland
+2 City of Brass
+11 Forest
+2 Gaea's Cradle
+4 Plains
+4 Armageddon
+1 Clear
+2 Cradle Guard
+1 Darkwatch Elves
+1 Disenchant
+1 Eladamri, Lord of Leaves
+2 Elvish Lyrist
+1 Harrow
+2 Humble
+2 Hurricane
+2 Lhurgoyf
+4 Llanowar Elves
+1 Might of Oaks
+1 Overrun
+2 Priest of Titania
+1 Scragnoth
+2 Spike Feeder
+1 Symbiosis
+2 Wall of Blossoms
+4 Weatherseed Treefolk
+
+Sideboard
+1 Darkwatch Elves
+3 Disenchant
+1 Light of Day
+1 Multani's Presence
+1 Repopulate
+1 Rune of Protection: Black
+2 Rune of Protection: Red
+2 Scragnoth
+1 Spreading Algae
+2 Worship

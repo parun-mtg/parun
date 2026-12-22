@@ -1,0 +1,18 @@
+Name: Crag Hydra
+
+22 Mountain
+1 Detonate
+4 Disintegrate
+4 Fireball
+4 Inferno
+2 Lightning Bolt
+4 Mana Flare
+4 Onulet
+4 Power Surge
+2 Shivan Dragon
+2 Soul Net
+3 The Hive
+4 Wall of Fire
+
+Sideboard
+1 Red Elemental Blast

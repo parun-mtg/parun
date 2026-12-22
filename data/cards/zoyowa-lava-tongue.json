@@ -64,10 +64,7 @@
                     "type": "And",
                     "value": [
                       {
-                        "type": "Not",
-                        "value": {
-                          "type": "IsToken"
-                        }
+                        "type": "IsCard"
                       },
                       {
                         "type": "Or",

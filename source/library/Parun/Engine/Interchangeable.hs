@@ -709,7 +709,7 @@ aimedAtNames oid aimed = case aimed of
 
 evasionNames :: ObjectId.ObjectId -> ActiveEvasion.ActiveEvasion -> Bool
 evasionNames oid row = case row of
-  ActiveEvasion.MkActiveEvasion source _controller _timestamp expiry affected barred ->
+  ActiveEvasion.MkActiveEvasion source _controller _timestamp expiry affected barred _allowed ->
     source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || Monoid.getAny (Mentions.filterNames (unread oid) affected) || Monoid.getAny (Mentions.filterNames (unread oid) barred)
 
 ruleWaiverNames :: ObjectId.ObjectId -> ActiveRuleWaiver.ActiveRuleWaiver -> Bool

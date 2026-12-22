@@ -1,0 +1,77 @@
+1 Ageless Entity
+1 Agonizing Demise
+1 Ajani Vengeant
+1 Ajani's Mantra
+1 Ajani's Pridemate
+1 Behemoth Sledge
+1 Blazing Specter
+1 Brackwater Elemental
+1 Briarhorn
+1 Canyon Wildcat
+1 Countersquall
+1 Cruel Ultimatum
+1 Crumbling Necropolis
+1 Deep Analysis
+1 Dimir Cutpurse
+1 Elder Mastery
+1 Essence Warden
+1 Evolving Wilds
+1 Fire-Field Ogre
+1 Firemane Angel
+1 Fleetfoot Panther
+1 Forest
+1 Graypelt Refuge
+1 Grazing Gladehart
+1 Griffin Guide
+1 Grixis Charm
+1 Hellfire Mongrel
+1 Icy Manipulator
+1 Igneous Pouncer
+1 Island
+1 Jade Mage
+1 Jhessian Zombies
+1 Jungle Shrine
+1 Kazandu Refuge
+1 Kird Ape
+1 Lead the Stampede
+1 Lightning Helix
+1 Loam Lion
+1 Loxodon Hierarch
+1 Marisi's Twinclaws
+1 Morgue Toad
+1 Moroii
+1 Mountain
+1 Nacatl Hunt-Pride
+1 Naya Charm
+1 Nicol Bolas, Planeswalker
+1 Nightscape Familiar
+1 Obelisk of Grixis
+1 Ogre Savant
+1 Pain // Suffering
+1 Plains
+1 Pride of Lions
+1 Profane Command
+1 Qasali Pridemage
+1 Recoil
+1 Recumbent Bliss
+1 Rise // Fall
+1 Rupture Spire
+1 Sapseep Forest
+1 Searing Meditation
+1 Shriekmaw
+1 Slave of Bolas
+1 Slavering Nulls
+1 Spite // Malice
+1 Spitemare
+1 Steamcore Weird
+1 Surveilling Sprite
+1 Swamp
+1 Sylvan Bounty
+1 Sylvan Ranger
+1 Terramorphic Expanse
+1 Titanic Ultimatum
+1 Undermine
+1 Vapor Snag
+1 Vitu-Ghazi, the City-Tree
+1 Wild Nacatl
+1 Woolly Thoctar

@@ -646,6 +646,34 @@ chooseLegendVictims (controller, candidates) = do
   kept <- Game.chooseAmong Prompt.ChooseLegend controller (NonEmpty.toList candidates)
   pure (filter ((/= kept) . Just) (NonEmpty.toList candidates))
 
+-- CR 704.5k asks how long each permanent has "had the world supertype", and
+-- world-ness is DERIVED (layer 4, CR 613.1d) while the clock must be STORED -- so
+-- this samples it into Object.worldSince, as Summoning.checkControlContinuity samples
+-- control, at every settle and after every action of a resolution
+-- (Resolve.Common.observeAction). Unlike that one it both WRITES and CLEARS, the
+-- sample being taken BEFORE the rule reads it; a stamp-only version would latch,
+-- leaving a permanent that lost the supertype and regained it claiming the older
+-- clock. ONE fresh timestamp for the whole pass, CR 704.5k's tie clause making
+-- permanents that became world simultaneously compare equal, and no special case
+-- for a PRINTED world supertype -- seeding from Object.timestamp would make one
+-- clock an ENTRY instant and the other a sample. `pcs` is the current state's
+-- whole-board projection.
+sampleWorldSince :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Game ()
+sampleWorldSince pcs = do
+  gs <- State.get
+  let isWorld oid = maybe False (Set.member Supertype.World . PC.supertypes) (Map.lookup oid pcs)
+      isStamped oid = Maybe.isJust (Game.lookupObject oid gs >>= Object.worldSince)
+      ids = Set.toList (GameState.battlefield gs)
+      toStamp = filter (\oid -> isWorld oid && not (isStamped oid)) ids
+      toClear = filter (\oid -> isStamped oid && not (isWorld oid)) ids
+      write since = Foldable.foldr (Map.adjust (\obj -> obj {Object.worldSince = since}))
+      cleared = write Nothing (GameState.objects gs) toClear
+  case toStamp of
+    [] -> Monad.unless (Foldable.null toClear) (State.put gs {GameState.objects = cleared})
+    _ -> do
+      let (ts, gs1) = Game.freshTimestamp gs
+      State.put gs1 {GameState.objects = write (Just ts) cleared toStamp}
+
 -- CR 704.5k: with two or more world permanents, all but the one that has been
 -- world for the shortest time are put into their owners' graveyards, and on a tie
 -- for shortest all of them are. So: every world permanent but the last one to
@@ -661,8 +689,8 @@ chooseLegendVictims (controller, candidates) = do
 --    two players each with a world permanent -- a board the legend rule leaves
 --    alone -- is exactly the case this rule fires on.
 -- 3. It has no tie clause; this one does, and the tie is REACHABLE:
---    Engine.sampleWorldSince stamps everything that became world in one settle
---    pass with ONE timestamp, so two permanents made world simultaneously compare
+--    sampleWorldSince stamps everything that became world since the last
+--    sample with ONE timestamp, so two permanents made world simultaneously compare
 --    equal and both are buried.
 --
 -- The CLOCK is Object.worldSince -- when the permanent became world -- and NOT
@@ -673,13 +701,9 @@ chooseLegendVictims (controller, candidates) = do
 -- "CR 704.5k the clock is when it became world, not when it entered" is that
 -- board.
 --
--- An unstamped world permanent is not a candidate. Engine.sampleWorldSince runs
--- ahead of every pass Engine.performSettle makes, so anything world there has a
--- stamp. The CR 725.1c and 725.2c passes (Resolve.Effect's EndTurn and
--- EndCombatPhase arms) sample nothing, so a permanent that became world earlier
--- in the same resolution would go unjudged until the next settle. No card does
--- that: MTGJSON AtomicCards.json `[Ee]nd the (turn|combat phase)`, 2026-10-20,
--- none of whose hits makes a permanent world. Deliberately NOT defaulted to
+-- An unstamped world permanent is not a candidate. sampleWorldSince runs after
+-- every action of a resolution and ahead of every pass Engine.performSettle
+-- makes, so anything world has a stamp. Deliberately NOT defaulted to
 -- Object.timestamp, which would restore the proxy on exactly the boards the clock
 -- exists for.
 --

@@ -45,9 +45,9 @@ spec s = Spec.describe s "Parun.Codec.PutIntoZoneTrigger" $ do
       s
       PutIntoZoneTrigger.codec
       (PutIntoZoneTrigger.self Zone.Exile)
-        { PutIntoZoneTrigger.card = ActingPermanent.Matching (Filter.Not Filter.IsToken),
+        { PutIntoZoneTrigger.card = ActingPermanent.Matching Filter.IsCard,
           PutIntoZoneTrigger.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You),
           PutIntoZoneTrigger.batching = Batching.OneOrMore
         }
-      " {\"card\":{\"type\":\"Matching\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"IsToken\"}}},\"to\":\"Exile\",\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"batching\":\"OneOrMore\"} "
+      " {\"card\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsCard\"}},\"to\":\"Exile\",\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"batching\":\"OneOrMore\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s PutIntoZoneTrigger.codec

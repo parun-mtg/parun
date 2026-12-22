@@ -462,9 +462,9 @@ unblockable =
 -- | That whoever the words before name can't be blocked, in the words given.
 unblocked :: Grammar SlotName.SlotName -> String -> Grammar Effect
 unblocked who literal =
-  let make (slot, f) = Effect.ForbidBeingBlocked ForbidBeingBlocked.MkForbidBeingBlocked {ForbidBeingBlocked.duration = Duration.UntilEndOfTurn, ForbidBeingBlocked.affected = Filter.IsBound slot, ForbidBeingBlocked.blockers = f}
+  let make (slot, f) = Effect.ForbidBeingBlocked ForbidBeingBlocked.MkForbidBeingBlocked {ForbidBeingBlocked.duration = Duration.UntilEndOfTurn, ForbidBeingBlocked.affected = Filter.IsBound slot, ForbidBeingBlocked.blockers = f, ForbidBeingBlocked.allowed = 0}
       match e = case e of
-        Effect.ForbidBeingBlocked f | Filter.IsBound slot <- ForbidBeingBlocked.affected f -> Just (slot, ForbidBeingBlocked.blockers f)
+        Effect.ForbidBeingBlocked f | Filter.IsBound slot <- ForbidBeingBlocked.affected f, ForbidBeingBlocked.allowed f == 0 -> Just (slot, ForbidBeingBlocked.blockers f)
         _ -> Nothing
       excepting = Grammar.admitting (const (\f -> case f of Filter.Not _ -> True; _ -> False)) blockers
    in Grammar.embed make match $

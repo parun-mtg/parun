@@ -1,0 +1,73 @@
+1 Abolish
+1 Aether Spellbomb
+1 Angel of Salvation
+1 Arcbound Worker
+1 Argivian Restoration
+1 Assembly-Worker
+1 Blinding Beam
+1 Burrenton Bombardier
+1 Catapult Master
+1 Celestial Crusader
+1 Clockwork Condor
+1 Clockwork Hydra
+1 Conclave Equenaut
+1 Conclave Phalanx
+1 Contagion Clasp
+1 Crusade
+1 Darksteel Citadel
+1 Daru Encampment
+1 Echoing Truth
+1 Elite Vanguard
+1 Elixir of Immortality
+1 Elspeth, Knight-Errant
+1 Energy Chamber
+1 Esperzoa
+1 Everflowing Chalice
+1 Faerie Mechanist
+1 Foil
+1 Frogmite
+1 Glory Seeker
+1 Goldmeadow Harrier
+1 Infantry Veteran
+1 Island
+1 Journey to Nowhere
+1 Juggernaut
+1 Kabira Crossroads
+1 Kemba's Skyguard
+1 Kor Aeronaut
+1 Kor Hookmaster
+1 Kor Skyfisher
+1 Loyal Sentry
+1 Master of Etherium
+1 Mighty Leap
+1 Mishra's Factory
+1 Moonglove Extract
+1 Mosquito Guard
+1 Pentavus
+1 Plains
+1 Qumulox
+1 Raise the Alarm
+1 Razor Barrier
+1 Razormane Masticore
+1 Runed Servitor
+1 Rustic Clachan
+1 Saltblast
+1 Seasoned Marshal
+1 Seat of the Synod
+1 Serrated Biskelion
+1 Silver Myr
+1 Stalking Stones
+1 Steel Overseer
+1 Steel Wall
+1 Stormfront Riders
+1 Sunlance
+1 Swell of Courage
+1 Swords to Plowshares
+1 Synod Centurion
+1 Temple Acolyte
+1 Tezzeret the Seeker
+1 Thirst for Knowledge
+1 Thoughtcast
+1 Trinket Mage
+1 Trip Noose
+1 Triskelion

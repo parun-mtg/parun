@@ -1,0 +1,19 @@
+Name: Cleric
+
+21 Plains
+4 Amrou Kithkin
+4 Benalish Hero
+3 Disenchant
+3 Holy Armor
+4 Holy Strength
+3 Meekstone
+4 Mesa Pegasus
+2 Pikemen
+2 Samite Healer
+2 Savannah Lions
+4 Swords to Plowshares
+4 Tawnos's Weaponry
+
+Sideboard
+1 Conversion
+1 Karma

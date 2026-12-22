@@ -1,0 +1,27 @@
+Name: Tom van de Logt - Machine Head
+
+6 Mountain
+4 Rishadan Port
+4 Sulfurous Springs
+6 Swamp
+4 Urborg Volcano
+4 Blazing Specter
+2 Crypt Angel
+4 Dark Ritual
+4 Duress
+2 Flametongue Kavu
+3 Phyrexian Scuta
+4 Plague Spitter
+3 Skizzik
+4 Terminate
+3 Urza's Rage
+3 Vendetta
+
+Sideboard
+3 Addle
+1 Crypt Angel
+1 Flametongue Kavu
+2 Persecute
+3 Phyrexian Arena
+1 Pyroclasm
+4 Scoria Cat

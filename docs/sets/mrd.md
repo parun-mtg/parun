@@ -24,7 +24,7 @@ MRD has 291 whole card names; the census counted 190 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/mrd/` holds only
+None was committed: decks are optional, so `data/decks/sets/mrd/` held only
 the set list, 291 names.
 
 ## How it went

@@ -13,7 +13,8 @@ import qualified Parun.Types.RuleWaiver as RuleWaiver
 -- 'affected' describes, for 'duration'. Johan's "attacking doesn't cause
 -- creatures you control to tap this combat if Johan is untapped" is
 -- @WaiveRule UntilEndOfCombat (creatures you control) AttackTap (Johan
--- untapped)@.
+-- untapped)@. One creature is named by a bound slot or the source: Mirror
+-- Wall's Defender, Valor Made Real's BlockLimit.
 --
 -- An effect rather than a granted Parun.Types.RulePermission, for
 -- Parun.Types.ForbidBeingBlocked's reason: it modifies no characteristic, so a

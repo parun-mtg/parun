@@ -1,0 +1,24 @@
+Name: Selesnya Conclave
+
+10 Forest
+10 Plains
+4 Selesnya Guildgate
+1 Temple Garden
+1 Assure // Assemble
+2 Centaur Peacemaker
+3 Conclave Cavalier
+1 Conclave Guildmage
+3 Conclave Tribunal
+1 Emmara, Soul of the Accord
+3 Flower // Flourish
+3 Healer's Hawk
+3 Hunted Witness
+1 Knight of Autumn
+1 March of the Multitudes
+2 Might of the Masses
+3 Paradise Druid
+2 Pledge of Unity
+2 Rosemane Centaur
+2 Take Heart
+1 Tolsimir, Friend to Wolves
+1 Venerated Loxodon

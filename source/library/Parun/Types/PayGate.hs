@@ -66,7 +66,8 @@ data PayGate = MkPayGate
     --
     -- Whichever players the gate's answer selects are bound under
     -- Parun.Engine.Binding.gatePlayers, so the clause's own instructions can say
-    -- "they" -- see Parun.Engine.Resolve.payGateAdmits.
+    -- "they" -- see Parun.Engine.Resolve.payGateAdmits, and a loop over
+    -- numbers' body likewise (Parun.Engine.Resolve.Arms.Zones.forEachNumber).
     payer :: PlayerRef.PlayerRef,
     -- | Whether the players `payer` names are offered the cost each alone or
     -- together. Severally is every gate but My Forces Are Innumerable's "your

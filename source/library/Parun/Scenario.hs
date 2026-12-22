@@ -1815,7 +1815,7 @@ happened verb before after = case verb of
 
 -- | Whether a state is the one a move was taken on, but for the bookkeeping
 -- written whatever the move did: who has passed and holds priority (CR
--- 117.3c), CR 104.4b's last optional action, the counters that allocate
+-- 117.3c), CR 104.4b's loop tallies, the counters that allocate
 -- event groups, timestamps and object ids, which a reversal need not rewind,
 -- the board the last control sample read, retaken at every check, and CR
 -- 734.1's note of why a reversal happened (Bookkeeping.undone).
@@ -1830,7 +1830,8 @@ untouched before after =
                 },
             GameState.bookkeeping =
               (GameState.bookkeeping gs)
-                { Bookkeeping.lastChoice = Bookkeeping.lastChoice (GameState.bookkeeping before),
+                { Bookkeeping.sinceQuestion = Bookkeeping.sinceQuestion (GameState.bookkeeping before),
+                  Bookkeeping.sinceChoice = Bookkeeping.sinceChoice (GameState.bookkeeping before),
                   Bookkeeping.nextEventGroup = Bookkeeping.nextEventGroup (GameState.bookkeeping before),
                   Bookkeeping.nextTimestamp = Bookkeeping.nextTimestamp (GameState.bookkeeping before),
                   Bookkeeping.nextObjectId = Bookkeeping.nextObjectId (GameState.bookkeeping before),

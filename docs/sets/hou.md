@@ -35,7 +35,7 @@ missing, 9 of the 10 aftermath cards among them.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/hou/` holds only
+None was committed: decks are optional, so `data/decks/sets/hou/` held only
 the set list, 199 names.
 
 ## How it went

@@ -45,10 +45,7 @@
                       "value": "Creature"
                     },
                     {
-                      "type": "Not",
-                      "value": {
-                        "type": "IsToken"
-                      }
+                      "type": "IsCard"
                     }
                   ]
                 },

@@ -33,7 +33,7 @@ counted 222 missing, 31 of them transform double-faced.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/soi/` holds only
+None was committed: decks are optional, so `data/decks/sets/soi/` held only
 the set list, 287 names, a transform card by its whole name.
 
 ## How it went

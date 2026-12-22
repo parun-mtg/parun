@@ -1,0 +1,26 @@
+Name: Simic Combine
+
+1 Breeding Pool
+10 Forest
+10 Island
+4 Simic Guildgate
+3 Aeromunculus
+3 Applied Biomancy
+1 Benthic Biomancer
+1 Biomancer's Familiar
+1 Chillbringer
+2 Combine Guildmage
+2 Growth Spiral
+2 Gyre Engineer
+1 Hydroid Krasis
+2 Incubation // Incongruity
+1 Incubation Druid
+2 Kasmina's Transmutation
+2 Merfolk Skydiver
+1 Pteramander
+1 Repudiate // Replicate
+2 Sauroform Hybrid
+3 Sharktocrab
+2 Stony Strength
+2 Titanic Brawl
+1 Zegana, Utopian Speaker

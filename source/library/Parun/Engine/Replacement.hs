@@ -5560,8 +5560,9 @@ allocatedOut :: Allowances -> ReplacementCandidate.ReplacementCandidate -> Bool
 allocatedOut allowances candidate = fmap mostOf (Map.lookup (ReplacementCandidate.identity candidate) allowances) == Just 0
 
 -- A damage batch's record so far: the preventions CR 615.13 reports, and what
--- each CR 615.10 floor or half let through (a Passage: the row, and the event
--- as it left that row). A redirect can land a second event of one source on one
+-- each CR 615.10 floor or half, and each row taking damage whole (`takesWhole`),
+-- let through (a Passage: the row, and the event as it left that row, of 0 where
+-- it took it). A redirect can land a second event of one source on one
 -- recipient at one time, which
 -- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md
 -- makes one event, so a row's amount spans both (`ceilingLeft`, `floorLeft`,
@@ -5661,15 +5662,15 @@ halfLeft rounding (earlier, passed) candidate de =
         Rounding.Down -> div whole 2
    in min (DamageEvent.amount de) (half - min half stopped)
 
--- CR 615.10 / 615.1a / 614.9: what a floor, half or optional row just let
--- through of `before` to its recipient, read off the event before and after as
--- `preventionBy` reads a prevention; Nothing for any other row (`floorLeft`,
--- `halfLeft`, `earlierAnswer`). Damage an optional redirection moved elsewhere
--- (Blood of the Martyr) was not let through, so it counts 0.
+-- CR 615.10 / 615.1a / 614.9: what a floor, half, optional row or one taking
+-- damage whole (`takesWhole`) just let through of `before` to its recipient,
+-- read off the event before and after as `preventionBy` reads a prevention;
+-- Nothing for any other row (`floorLeft`, `halfLeft`, `earlierAnswer`, `tookEarlier`). Damage a redirection moved
+-- elsewhere (Blood of the Martyr) was not let through, so it counts 0.
 passageBy :: ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe ProposedEvent.ProposedEvent -> Maybe Passage
 passageBy candidate before after = case (ReplacementCandidate.effect candidate, before) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ optional), ProposedEvent.WouldDealDamage de)
-    | tallied rewrite || optional ->
+    | tallied rewrite || takesWhole rewrite || optional ->
         Just (ReplacementCandidate.identity candidate, de {DamageEvent.amount = maybe 0 DamageEvent.amount (Monad.mfilter ((== DamageEvent.target de) . DamageEvent.target) (after >>= asDamageEvent))})
   _ -> Nothing
 
@@ -5709,8 +5710,63 @@ earlierAnswer (earlier, passed) candidate event = case (ReplacementCandidate.eff
 declinedEarlier :: Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Bool
 declinedEarlier tally candidate event = earlierAnswer tally candidate event == Just False
 
--- Does `passageBy` record this row's passages? No wildcard, so a later rewrite
--- spanning a batch is asked here.
+-- Is this a floating row good for one use (CR 614.3)?
+isOneUse :: ReplacementCandidate.ReplacementCandidate -> Bool
+isOneUse candidate = fmap snd (ReplacementCandidate.lifetime candidate) == Just Uses.Once
+
+-- Did this row take damage off a recipient whole earlier in the batch? Such a
+-- passage is of 0 (`passageBy`).
+tookEarlier :: Tally -> ReplacementCandidate.ReplacementCandidate -> Bool
+tookEarlier (_, passed) candidate = Foldable.any (\(by, left) -> by == ReplacementCandidate.identity candidate && DamageEvent.amount left == 0) passed
+
+-- CR 616.1: the rows offered for this event, without each one-use row passed
+-- over for another earlier in the batch. A one-use row that took one hit takes
+-- every simultaneous hit it reaches, so a second row that reached the hit taken
+-- is left nothing of this one, and keeps its use. One answer covers one
+-- chooser's hits, and another player's are theirs to choose for:
+-- docs/decisions/which-simultaneous-hits-the-chosen-of-two-one-use-replacements-covers.md.
+--
+-- The earlier hit is asked about at this event's amount, its own being recorded
+-- as 0.
+withoutPassedOver :: GameState.GameState -> Tally -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> [ReplacementCandidate.ReplacementCandidate]
+withoutPassedOver gs (_, passed) event rows = case event of
+  ProposedEvent.WouldDealDamage de ->
+    let offered = Set.fromList (fmap ReplacementCandidate.identity (filter isOneUse rows))
+        taken = filter (\(by, left) -> Set.member by offered && DamageEvent.amount left == 0 && chooser left == chooser de) passed
+        chooser = chooserOf gs . ProposedEvent.WouldDealDamage
+        viewOf = Projection.viewsOf gs
+        grants = Projection.controlGrants gs
+        reached row (_, left) = applies viewOf grants gs (ProposedEvent.WouldDealDamage left {DamageEvent.amount = DamageEvent.amount de}) row
+        passedOver row =
+          isOneUse row
+            && Foldable.any takesWhole (damageRewriteOf row)
+            && Foldable.notElem (ReplacementCandidate.identity row) (fmap fst taken)
+            && Foldable.any (reached row) taken
+     in if Foldable.null taken then rows else filter (not . passedOver) rows
+  _ -> rows
+
+-- Does this rewrite take all of an event's damage off its recipient: preventing
+-- it, moving it or running effects instead? The rows `withoutPassedOver` weighs.
+takesWhole :: Rewrite -> Bool
+takesWhole rewrite = case rewrite of
+  DamageRewrite.PreventAll -> True
+  DamageRewrite.Redirect _ -> True
+  DamageRewrite.RunEffects _ _ -> True
+  DamageRewrite.RedirectMatching _ -> False
+  DamageRewrite.RedirectNext _ _ -> False
+  DamageRewrite.PreventAllBut _ -> False
+  DamageRewrite.PreventHalf _ -> False
+  DamageRewrite.PreventRemovingShieldCounter -> False
+  DamageRewrite.PreventRemovingCounters _ -> False
+  DamageRewrite.PreventNext _ -> False
+  DamageRewrite.PreventUpTo _ _ -> False
+  DamageRewrite.Scale _ -> False
+  DamageRewrite.TurnFaceUp -> False
+  DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.HealSourceFirst -> False
+
+-- Does `passageBy` record what this row lets through, `takesWhole` aside? No
+-- wildcard, so a later rewrite spanning a batch is asked here.
 tallied :: Rewrite -> Bool
 tallied rewrite = case rewrite of
   DamageRewrite.PreventAllBut _ -> True
@@ -5778,13 +5834,13 @@ askOne batch (pid, positions) = do
       pure (fmap (\(i, e) -> Map.findWithDefault e i moved) (zip [0 ..] batch))
 
 -- The batch positions one chooser's whole-event resources -- CR 122.1c's shield
--- counters, CR 614.3's use count -- have to be ordered across, one entry per
--- chooser, in CR 616.1's APNAP order.
+-- counters, what an "If you can't" row's effects draw on -- have to be ordered
+-- across, one entry per chooser, in CR 616.1's APNAP order.
 --
 -- A resource is CONTESTED when it admits two or more of the batch's events (CR
 -- 615.7) and cannot cover all of them -- the comparison being made in the unit
 -- its OWN rule counts, which `contestedResource` below supplies: whole events
--- for CR 122.1c's shield counters, applications for CR 614.3's use count. One
+-- for CR 122.1c's shield counters, runs for an "If you can't" row. One
 -- large enough to cover the lot takes all of it whatever the order, so there is
 -- nothing to ask.
 --
@@ -5848,7 +5904,7 @@ contested gs threads =
         (\(pid, positions) -> (pid, Set.toAscList (Set.fromList positions)))
         (List.sortOn (seatOf (Game.apnapOrder gs) . fst) (Map.toList merged))
 
--- CR 122.1c / 614.3: a prevention that a batch can exhaust in WHOLE EVENTS or
+-- CR 122.1c / 101.4c: a row that a batch can exhaust in WHOLE EVENTS or
 -- applications, as the pair (what it has left, what a set of events would demand
 -- of it). Nothing for an effect no batch can run out of, and Nothing for the two
 -- countdowns counted in POINTS, which `allocations` divides instead.
@@ -5900,25 +5956,19 @@ contestedResource gs candidate = case ReplacementCandidate.effect candidate of
     DamageRewrite.Scale _ -> Nothing
     DamageRewrite.Redirect _ -> Nothing
     DamageRewrite.RedirectMatching _ -> Nothing
-    -- CR 614.3's use count is what a run-effects rewrite spends, and it is
-    -- counted in APPLICATIONS -- CR 122.1c's unit above, not CR 615.7's -- so a
-    -- ONCE row meeting two simultaneous events it admits is exhausted by either
-    -- and the shielded object's controller chooses which (CR 616.1). Kill-Suit
-    -- Cultist's "the next time" is such a row.
+    -- Fog's answer above: a floating row replaces every simultaneous event it
+    -- admits, a ONCE one (Kill-Suit Cultist's "the next time") included, its
+    -- effects running once for them all, so the order cannot matter. Nothing for
+    -- a permanent's static replacement ability too, which carries no lifetime.
     --
-    -- An UNLIMITED one has nothing to allocate, Fog's answer above: it replaces
-    -- every event it admits and the order cannot matter. Nothing for a
-    -- permanent's static replacement ability too, which carries no lifetime at
-    -- all and whose `consume` is a no-op.
-    --
-    -- Unless the row says what happens where it "can't": then its events'
+    -- Unless the static row says what happens where it "can't": then its events'
     -- effects draw on one supply, each judged against what the earlier left,
     -- so the order they run in is the affected player's to choose (CR 101.4c;
     -- docs/decisions/in-what-order-simultaneous-events-replaced-by-one-if-you-cant-row-run.md).
     -- Every two such events are asked about: what the effects can do is
     -- Resolve's question (Common.clauseIsImpossible), not this layer's.
     DamageRewrite.RunEffects _ ifCant -> case fmap snd (ReplacementCandidate.lifetime candidate) of
-      Just Uses.Once -> Just (1, Int.toNaturalSaturating . Foldable.length)
+      Just Uses.Once -> Nothing
       Just Uses.Unlimited -> Nothing
       Nothing
         | Foldable.null ifCant -> Nothing

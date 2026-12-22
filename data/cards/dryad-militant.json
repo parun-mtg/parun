@@ -30,15 +30,23 @@
               "destination": "Exile",
               "matching": {
                 "whatObject": {
-                  "type": "Or",
+                  "type": "And",
                   "value": [
                     {
-                      "type": "HasCardType",
-                      "value": "Instant"
+                      "type": "IsCard"
                     },
                     {
-                      "type": "HasCardType",
-                      "value": "Sorcery"
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Instant"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Sorcery"
+                        }
+                      ]
                     }
                   ]
                 },

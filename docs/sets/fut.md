@@ -22,7 +22,7 @@ missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/fut/` holds only
+None was committed: decks are optional, so `data/decks/sets/fut/` held only
 the set list, 180 names.
 
 ## How it went

@@ -1,0 +1,29 @@
+Name: Janosch Kühn - Red-White-Blue Speed Control
+
+1 City of Brass
+6 Island
+6 Mountain
+4 Plains
+4 Thawing Glaciers
+1 Undiscovered Paradise
+3 Abeyance
+4 Counterspell
+2 Disenchant
+2 Disintegrate
+4 Force of Will
+4 Frenetic Efreet
+2 Hammer of Bogardan
+4 Impulse
+4 Incinerate
+1 Pillage
+4 Swords to Plowshares
+4 Wildfire Emissary
+
+Sideboard
+2 Circle of Protection: Black
+3 Circle of Protection: Red
+2 Disenchant
+2 Earthquake
+1 Kjeldoran Outpost
+2 Political Trickery
+3 Pyroblast

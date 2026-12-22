@@ -20,7 +20,7 @@ SOK has 165 whole card names. The census counted 139 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/sok/` holds only
+None was committed: decks are optional, so `data/decks/sets/sok/` held only
 the set list, 165 names.
 
 ## How it went

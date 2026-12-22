@@ -2988,6 +2988,7 @@ removes claim = case Claim.Type.axis claim of
   ClaimAxis.Untapping -> False
   ClaimAxis.Unattaching -> False
   ClaimAxis.Controlling -> False
+  ClaimAxis.Staying -> False
 
 --
 -- `board` is every group's claims on the board, each under its shape
@@ -3885,7 +3886,110 @@ supplySourcesGiven capacity grants pcs off pid gs =
 -- exact: `Cost.canPay` asks this before any part of the cost is paid.
 payableResolutionsGiven :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
 payableResolutionsGiven subject spending costClauses swept pcs pid committed committedEnergy committedCounters claimed cost gs =
-  let sources = sourceIds swept
+  let walk = payableSparing False subject spending costClauses swept pcs pid committed committedEnergy
+      keeping (kept, lost) = walk kept (losingCounters lost committedCounters) (losing lost claimed) cost gs
+   in case keepings swept committedCounters claimed of
+        [(kept, lost)] | Set.null kept, Set.null lost -> walk kept committedCounters claimed cost gs
+        choices ->
+          let found = fmap keeping choices
+           in filter (\resolution -> Foldable.any (Foldable.elem resolution) found) (resolutions spending cost)
+
+-- The cost's claims with `lost` gone before it is paid: nothing but a removal
+-- is paid with what has left (CR 118.3), and those contend with the mana
+-- abilities' own as claims do.
+losing :: Set.Set ObjectId.ObjectId -> [Claim.Type.Claim] -> [Claim.Type.Claim]
+losing lost = fmap (\claim -> if removes claim then claim else Foldable.foldr Claim.without claim (Set.intersection lost (Claim.Type.pool claim)))
+
+losingCounters :: Set.Set ObjectId.ObjectId -> [CounterClaim.CounterClaim Keyword.Keyword] -> [CounterClaim.CounterClaim Keyword.Keyword]
+losingCounters lost = fmap (\claim -> claim {CounterClaim.carried = Map.filterWithKey (\(oid, _) _ -> Set.notMember oid lost) (CounterClaim.carried claim)})
+
+-- What a source could still add with these objects kept from every mana
+-- ability's removal.
+sparingKept :: Set.Set ObjectId.ObjectId -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
+sparingKept kept supplies =
+  let reached claim = removes claim && not (Set.disjoint kept (Claim.Type.pool claim))
+      spare activations
+        | Foldable.any reached (Activations.claims activations) =
+            let claims = fmap (\claim -> if reached claim then Foldable.foldr Claim.without claim kept else claim) (Activations.claims activations)
+             in activations {Activations.claims = claims, Activations.times = min (Activations.times activations) (if Claim.satisfiable claims then Claim.repeats claims else 0)}
+        | otherwise = activations
+      sparing (activations, yield, manaCost, own) = (spare activations, yield, manaCost, spare own)
+      open (activations, _, _, own) = Activations.times activations > 0 && Activations.times own > 0
+   in if Set.null kept then supplies else filter open (fmap sparing supplies)
+
+-- Every object some mana ability among these could take out of its zone.
+takeable :: Sources -> Set.Set ObjectId.ObjectId
+takeable = Set.unions . fmap Claim.Type.pool . filter removes . Foldable.concatMap (\(_, _, _, own) -> Activations.claims own) . Foldable.concat . sourceSupplies
+
+-- The cost is paid after every mana ability activated for it has resolved (CR
+-- 601.2g, 601.2h), so an object one of them removed is not there for the cost
+-- to tap, take counters from or read (CR 118.3): each way to say which of the
+-- objects both could use are kept for the cost, beside the ones that are not.
+-- The empty set alone where there is no such object.
+--
+-- Only the least sets the cost could be paid with are tried, a larger one
+-- leaving the mana abilities less, unless they spend something else the cost
+-- would then take in place of the object left out (`rivalled`). Objects alike
+-- to every claim, and alike as sources, are counted rather than named.
+keepings :: Sources -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> [(Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId)]
+keepings swept committedCounters claimed =
+  let supplied = zip (sourceIds swept) (sourceSupplies swept)
+      claimsIn (_, _, _, own) = Activations.claims own
+      spendings = filter (not . removes) (Foldable.concatMap (Foldable.concatMap claimsIn . snd) supplied)
+      staying = filter (not . removes) claimed
+      holders = Set.map fst . Map.keysSet . CounterClaim.carried
+      used = Set.unions (fmap Claim.Type.pool staying <> fmap holders committedCounters)
+      shared = if Set.null used then Set.empty else Set.intersection used (takeable swept)
+      holds kept =
+        let lost = Set.difference shared kept
+         in Claim.satisfiable (losing lost staying) && Claim.countersSatisfiable (losingCounters lost committedCounters)
+      -- A source tapping or removing itself alone, its mana told apart from no
+      -- other's; any other source is itself.
+      lenders = Set.fromList (Maybe.mapMaybe (\(_, yield, _, _) -> yieldLender yield) (Foldable.concatMap snd supplied))
+      plainly oid supplies = Set.notMember oid lenders && Foldable.all (\(activations, _, _, own) -> Foldable.all (\each -> not (eatsMana each) && Foldable.null (Activations.takes each) && Foldable.all (\claim -> Claim.Type.pool claim == Set.singleton oid && Maybe.isNothing (Claim.Type.selection claim)) (Activations.claims each)) [activations, own]) supplies
+      (plain, named) = List.partition (uncurry plainly) supplied
+      unnamed activations = activations {Activations.claims = fmap (\claim -> claim {Claim.Type.pool = Set.empty}) (Activations.claims activations)}
+      plainAs = Map.fromList (fmap (fmap (fmap (\(activations, yield, manaCost, own) -> (unnamed activations, yield, manaCost, unnamed own)))) plain)
+      namedIds = Set.union lenders (Set.fromList (fmap fst named))
+      telling = ListUtils.nubOrd (claimed <> Foldable.concatMap (Foldable.concatMap claimsIn . snd) named)
+      alikeKey oid =
+        ( if Set.member oid namedIds then Just oid else Nothing,
+          Map.lookup oid plainAs,
+          fmap (\claim -> (Set.member oid (Claim.Type.pool claim), fmap (Claim.featureOf oid) (Claim.Type.selection claim))) telling,
+          fmap (Map.filterWithKey (\(holder, _) _ -> holder == oid) . CounterClaim.carried) (if Foldable.any (Set.member oid . holders) committedCounters then committedCounters else [])
+        )
+      -- Any the cost cannot do without is in every set.
+      (forced, chosen) = List.partition (\oid -> not (holds (Set.delete oid shared))) (Set.toList shared)
+      alike = Map.elems (Map.fromListWith (flip (<>)) (fmap (\oid -> (alikeKey oid, [oid])) chosen))
+      -- The most objects the cost could use.
+      most = Foldable.sum (fmap (\claim -> maybe (Claim.Type.count claim) (const (Natural.length (Claim.Type.pool claim))) (Claim.Type.selection claim)) staying) + Foldable.sum (fmap CounterClaim.count committedCounters)
+      draws room groups = case groups of
+        [] -> [[]]
+        members : rest -> do
+          drawn <- List.inits (List.genericTake room members)
+          fmap (drawn <>) (draws (Natural.minusSaturating room (Natural.length drawn)) rest)
+      sets = filter holds (fmap (Set.fromList . (forced <>)) (List.sortOn Foldable.length (draws (Natural.minusSaturating most (Natural.length forced)) alike)))
+      least found kept = if Foldable.any (\each -> Set.isSubsetOf each kept) found then found else kept : found
+      picking = filter (\claim -> Maybe.isJust (Claim.Type.selection claim) || Claim.Type.count claim < Natural.length (Claim.Type.pool claim)) staying
+      kinds = Set.size (Set.fromList (fmap Claim.Type.axis picking)) + (if Foldable.null committedCounters then 0 else 1)
+      rivalled =
+        Foldable.any (\claim -> not (Set.disjoint (holders claim) (Set.unions (fmap holders committedCounters)))) (Foldable.concatMap (Foldable.concatMap (\(_, _, _, own) -> Activations.takes own) . snd) supplied)
+          || Foldable.any
+            ( \claim ->
+                let within_ = if kinds > 1 then Claim.Type.pool claim else Set.difference (Claim.Type.pool claim) shared
+                 in Foldable.any (\spent -> Claim.Type.axis spent == Claim.Type.axis claim && not (Set.disjoint within_ (Claim.Type.pool spent))) spendings
+            )
+            picking
+      tried = if rivalled then sets else reverse (Foldable.foldl' least [] sets)
+   in if Set.null shared then [(Set.empty, Set.empty)] else fmap (\kept -> (kept, Set.difference shared kept)) tried
+
+-- The walk with `reserved` out of every mana ability's reach (`keepings`).
+-- `loosely`, a source taking objects for no mana may take them once it has left
+-- itself: a relaxation, which refuses nothing the walk would not.
+payableSparing :: Bool -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Set.Set ObjectId.ObjectId -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
+payableSparing loosely subject spending costClauses unspared pcs pid committed committedEnergy reserved committedCounters claimed cost gs =
+  let swept = unspared {sourceSupplies = fmap (sparingKept reserved) (sourceSupplies unspared)}
+      sources = sourceIds swept
       capacity = sourceCapacity swept
       -- EVERY payment a board can hold, and not just the one this walk is for:
       -- the outer cost's, plus each source's own activation cost, which CR
@@ -3981,7 +4085,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
           ( do
               (oid, supplies) <- zip sources convertingPer
               let once activations = activations {Activations.times = 1, Activations.chargesNext = []}
-              (lender, each) <- optionsOf (fmap (\(activations, yield, manaCost, own) -> (once activations, yield, manaCost, once own)) supplies)
+              (lender, each) <- optionsOf oid (fmap (\(activations, yield, manaCost, own) -> (once activations, yield, manaCost, once own)) supplies)
               option <- each
               demand <- optionDemands option
               supply <- optionSupplies option
@@ -4014,7 +4118,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- Every supply a board could hold before any conversion.
       everySupply = pooled <> Foldable.concatMap (\(_, option) -> optionSupplies option <> Foldable.concatMap (Foldable.concat . Map.elems) (optionDoublings option)) (Foldable.concat options)
       pooled = fmap (rewriteSupply clauses . supplyOf admitting) (Production.unitsOf (Game.poolOf pid gs))
-      suppliesAt limit oid = fmap withoutNext (suppliesWithLife (sourceLifeForSymbols swept) pid oid gs (manaSuppliesGiven limit capacity (sourceWatch swept) (sourceRewrites swept) pcs pid (sourceBorrowed swept oid) oid gs))
+      suppliesAt limit oid = fmap withoutNext (sparingKept reserved (suppliesWithLife (sourceLifeForSymbols swept) pid oid gs (manaSuppliesGiven limit capacity (sourceWatch swept) (sourceRewrites swept) pcs pid (sourceBorrowed swept oid) oid gs)))
       -- CR 601.2b / 602.2b: a route announcing its own X (Wizard's Rockets)
       -- is priced at every X up to D * 2^(m - 1), where D is what the cost and
       -- every other mana-eating group demand at most and m how many such
@@ -4148,8 +4252,14 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- both loops it; lifting one takeWhile changes nothing.
       lifeForManaOptions =
         fmap (\(oid, life, mana) -> fmap (\k -> ((oid, Nothing), MkSourceOption {optionSupplies = List.genericReplicate k (rewriteSupply clauses (supplyOf admitting (lifeForManaUnit mana))), optionDemands = [], optionClaims = [], optionLife = k * life, optionEnergy = 0, optionCounters = [], optionTimes = k, optionDoublings = [], optionEach = [], optionNext = False, optionRooted = False})) (takeWhile (affordable . (* life)) [0 .. demandBound])) (sourceLifeForMana swept)
-      optionsOf = sourceOptions clauses (admitting . producedDuring subject) (Claim.contends contested) board demandBound typedNeeds
-      options = lifeForManaOptions <> Foldable.concatMap (\(oid, supplies) -> fmap (\(lender, each) -> fmap ((,) (oid, lender)) each) (optionsOf supplies)) (zip sources suppliesPer <> nextPer)
+      -- An activation taking an object at risk (`atRisk`) can be left out, where
+      -- its own source could be taken too: neither can then go last.
+      optionsOf oid supplies =
+        let owners = Set.unions (fmap (\(_, yield, _, _) -> ownersOf (oid, yieldLender yield)) supplies)
+            exposed = not (Set.disjoint atRisk owners)
+            risky claim = removes claim && not (Set.disjoint atRisk (Claim.Type.pool claim))
+         in sourceOptions clauses (admitting . producedDuring subject) (\claims -> Claim.contends contested claims || exposed && Foldable.any risky claims) board demandBound typedNeeds supplies
+      options = lifeForManaOptions <> Foldable.concatMap (\(oid, supplies) -> fmap (\(lender, each) -> fmap ((,) (oid, lender)) each) (optionsOf oid supplies)) (zip sources suppliesPer <> nextPer)
       -- The objects an activation reads its ability from: its source, and the
       -- card that lent it (CR 613.1f).
       ownersOf (oid, lender) = Set.fromList (oid : Maybe.maybeToList lender)
@@ -4161,7 +4271,10 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- sacrificing a lone Skyshroud Elf pays for one {R} and not for {R}{W}.
       -- One whose cost needs the source there (Activations.rooted) resolves no
       -- more, that cost being paid after the window (CR 601.2h, 118.3).
-      atRisk =
+      --
+      -- And the owners of one eating no mana that takes objects itself
+      -- (`takers`), which opens no window and so resolves no more either.
+      (atRisk, takersAtRisk) =
         let repeated =
               Set.unions
                 ( do
@@ -4171,8 +4284,23 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                     Monad.guard ((repeatable || Activations.rooted activations) && eatsMana activations)
                     pure (if repeatable then ownersOf (oid, yieldLender yield) else Set.singleton oid)
                 )
-            taking = Foldable.concatMap (\(_, _, _, own) -> filter removes (Activations.claims own)) (Foldable.concat suppliesPer)
-         in if Set.null repeated then Set.empty else Set.intersection repeated (Set.unions (fmap Claim.Type.pool taking))
+            takenBy (_, _, _, own) = Set.unions (fmap Claim.Type.pool (filter removes (Activations.claims own)))
+            taken = Set.unions (fmap takenBy (Foldable.concat suppliesPer))
+            -- Each source taking objects for no mana, what its ability is read
+            -- from, and which objects but itself it could take.
+            takers = do
+              (oid, supplies) <- zip sources suppliesPer
+              supply@(activations, yield, _, _) <- supplies
+              let reached = Set.delete oid (Set.intersection taken (takenBy supply))
+              Monad.guard (not (eatsMana activations) && not (Set.null reached))
+              pure (Set.intersection taken (ownersOf (oid, yieldLender yield)), reached)
+            -- One taking nothing at risk but itself goes ahead of whatever takes
+            -- it, itself last, so its own leaving is no risk.
+            settled risked =
+              let kept_ = Set.union (Set.intersection repeated taken) (Set.unions (fmap fst (filter (not . Set.disjoint risked . snd) takers)))
+               in if kept_ == risked then risked else settled kept_
+            every = settled (Set.union (Set.intersection repeated taken) (Set.unions (fmap fst takers)))
+         in if loosely then (Set.intersection repeated taken, Set.empty) else (every, Set.difference every repeated)
       -- An option that could take one of them, and so is worth a position.
       perilous option = not (Set.null atRisk) && Foldable.any (\claim -> removes claim && not (Set.disjoint atRisk (Claim.Type.pool claim))) (optionClaims option)
       -- One option taken from each group, appended to the pool: `sequenceA` over
@@ -4443,10 +4571,14 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
         | Maybe.isNothing (entryLate entry) && Maybe.isJust (makingOf (entryOption entry)) = Set.empty
         | otherwise = ownersOf (fst (entryOption entry))
       -- The object an entry's activations can't resolve without, once it has
-      -- left: the source of a mana-eating one needing it (`optionRooted`).
+      -- left: the source of a mana-eating one needing it (`optionRooted`), and
+      -- whatever one eating none is read from, which has no window to be open
+      -- in (CR 601.2g).
       rootOf entry =
-        let ((oid, _), option) = entryOption entry
-         in if optionRooted option && not (Foldable.null (optionDemands option)) then Set.singleton oid else Set.empty
+        let (key@(oid, _), option) = entryOption entry
+         in if Foldable.null (optionDemands option)
+              then ownersOf key
+              else if optionRooted option then Set.singleton oid else Set.empty
       -- Whether the first of two entries can only come after the second: an
       -- object's leaving after any activation needing it there (`rootOf`); and,
       -- by `opens`, after more than one activation of an ability of its own, and
@@ -4466,13 +4598,17 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- Whether an entry has a reason to wait for the one before it. Taking away
       -- an object no conversion is of costs only that object's own later
       -- activations, so where it eats no mana it goes ahead of any other's; two
-      -- such swap to the same board and stand in one order. A late conversion,
-      -- or an object one is of, keeps its place, being nested (`opens`).
+      -- such swap to the same board and stand in one order, but where one takes
+      -- the other's source. A late conversion, or an object one is of, keeps its
+      -- place, being nested (`opens`).
       prompt latest = case latest of
         entry : previous : _
-          | idle entry && idle previous -> entryGone previous < entryGone entry
+          | idle entry && idle previous -> follows entry previous
           | idle entry -> awaits entry previous
         _ -> True
+      -- Whether an idle entry may stand right after an idle one: in their one
+      -- order, or because it takes what the other needs there.
+      follows entry previous = entryGone previous < entryGone entry || entryGone previous /= entryGone entry && not (Set.disjoint (entryGone entry) (rootOf previous))
       -- Whether an idle entry could only come here because of the one before.
       awaits entry previous = Maybe.isJust (entryLate previous) || not (Set.null (entryGone previous)) || not (Set.disjoint (entryGone entry) (heldBy previous))
       -- Whether `prompt` will refuse some entry left wherever it comes: the
@@ -4482,7 +4618,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- takes most of a minute without it.
       stranded latest left = case List.sortOn entryGone (filter idle left) of
         [] -> False
-        first : _ -> not (Foldable.any (\each -> if idle each then entryGone each < entryGone first else awaits first each) (latest : left))
+        first : _ -> not (Foldable.any (\each -> if idle each then follows first each else awaits first each) (latest : left))
       idle entry =
         not (Set.null (entryGone entry))
           && Foldable.null (optionDemands (snd (entryOption entry)))
@@ -4815,7 +4951,12 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                in Foldable.all hallHolds (List.subsequences (Set.toList (Set.fromList wanted_)))
             wanted_ = demands <> List.genericReplicate generic anyTypeDemand
          in (not searching || doubles || bounded) && (Foldable.any (fitsSome False) boards || not (Set.null atRisk) && Foldable.any (fitsSome True) boards)
-   in filter payable costResolutions
+      -- Two cheaper walks settle most costs, their orders being far the fewer:
+      -- one with none of the sources at risk for what they take themselves ever
+      -- taken, whose every payment is one here; and the relaxation (`loosely`).
+      simply = if Set.null takersAtRisk then [] else payableSparing False subject spending costClauses unspared pcs pid committed committedEnergy (Set.union reserved takersAtRisk) committedCounters claimed cost gs
+      possibly = if Set.null takersAtRisk then costResolutions else payableSparing True subject spending costClauses unspared pcs pid committed committedEnergy reserved committedCounters claimed cost gs
+   in filter (\resolution -> Foldable.elem resolution simply || Foldable.elem resolution possibly && payable resolution) costResolutions
 
 -- Whether some resolution of this cost pays life, which is the one thing
 -- `spend`'s and `plan`'s budget gates: where none does, every budget answers

@@ -82,10 +82,7 @@
                           "value": "Artifact"
                         },
                         {
-                          "type": "Not",
-                          "value": {
-                            "type": "IsToken"
-                          }
+                          "type": "IsCard"
                         },
                         {
                           "type": "HeldBy",

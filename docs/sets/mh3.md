@@ -53,8 +53,9 @@ Finished 2026-12-22.
   (#14387).
 - Filed along the way, outside the tracker: #14211 (X counters removed by a
   mana ability, since closed), #14225 (cost changes on counted mana abilities,
-  since closed); still open: #14297, #14342, #14385 and #14404 (slow or wrong
-  payment walks on corner boards).
+  since closed), #14342 (a sacrificed source used again, since closed); still
+  open: #14297, #14385 and #14404 (slow or wrong payment walks on corner
+  boards).
 - Audits: 4 of 12 capability PRs by subagent and 5 of 6 fix PRs; the other 9
   were reviewed inline, clean.
   - #14160: X shares read after payment (#14182), and a {B}-costing mana

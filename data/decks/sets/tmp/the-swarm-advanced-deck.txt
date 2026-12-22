@@ -1,0 +1,32 @@
+Name: The Swarm - Advanced Deck
+
+4 Brushland
+11 Forest
+4 Quicksand
+2 Vec Townships
+1 Aluren
+2 Arctic Wolves
+3 Armageddon
+2 Birds of Paradise
+1 Force of Nature
+1 Hurricane
+2 Lhurgoyf
+4 Llanowar Elves
+4 Llanowar Sentinel
+4 Muscle Sliver
+3 Nature's Resurgence
+4 River Boa
+1 Sacred Guide
+2 Skyshroud Elf
+1 Spirit Link
+1 Trained Armodon
+3 Uktabi Orangutan
+
+Sideboard
+1 Armageddon
+2 Blossoming Wreath
+3 City of Solitude
+4 Disenchant
+1 Feral Instinct
+2 Light of Day
+2 Spirit Link
