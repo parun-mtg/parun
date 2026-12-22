@@ -3835,11 +3835,12 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.Engine.Resolve reads each arm on ONE opcode: the Create arm hands the
   -- host EntryHost.Specified names to Event.createTokens, and the MoveToZone arm
   -- narrows CR 303.4f's choice by EntryHost.Chosen's filter or to the objects
-  -- EntryHost.Specified names (moveOne), and the CreateCopy arm draws a
-  -- reference original's host at random by EntryHost.Chosen's filter. So a
-  -- Chosen on a Create, either on a move anywhere but the battlefield, or on a
-  -- CreateCopy a Specified, a chosen host, or a host for an object in the game
-  -- would say something nothing performs.
+  -- EntryHost.Specified names (moveOne), and the CreateCopy arm reads
+  -- EntryHost.Specified as Create's does and draws a reference original's host
+  -- at random by EntryHost.Chosen's filter. So a Chosen on a Create, either on a
+  -- move anywhere but the battlefield, or on a CreateCopy a host a player
+  -- chooses or one drawn for an object in the game would say something nothing
+  -- performs.
   --
   -- The CreateCopy's other fields are the "no CreateCopy carries an entry rider
   -- but ..." lint below.
@@ -3856,12 +3857,16 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> chosenAmong riders
           Effect.CreateCopy (CreateCopy.MkCreateCopy _ original riders _ _ _ _ _) -> case (EntryRiders.attachedTo riders, original) of
             (Nothing, _) -> False
+            (Just (EntryHost.Specified _), _) -> False
             (_, CopyOriginal.OfObject _) -> True
             (Just (EntryHost.Chosen CardSelection.AtRandom Nothing _), _) -> False
             (Just _, _) -> True
           _ -> False
         copies effect = case effect of
           Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> chosenAmong riders
+          _ -> False
+        copiesOnto effect = case effect of
+          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> specified riders
           _ -> False
         creates effect = case effect of
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _) -> specified riders
@@ -3921,10 +3926,12 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Guards against a vacuous sweep, one per arm: Preston Garvey, Minuteman
     -- creates a token attached to a target, Nomad Mythmaker moves an Aura card
     -- attached to a creature its controller controls, Necrotic Plague and
-    -- Eagle's Rescue return themselves attached to a target, and Peacekeeper
-    -- Avatar copies Arrest onto a random host.
+    -- Eagle's Rescue return themselves attached to a target, Peacekeeper
+    -- Avatar copies Arrest onto a random host, and Arna Kennerüd, Skycaptain
+    -- copies attachments onto the attacking creature.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any creates . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card creating a token attached to something"
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any copies . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card creating a copy token attached to a host it describes"
+    Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any copiesOnto . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card creating a copy token attached to a host a slot names"
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any moves . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card moving an Aura attached to a host it describes"
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any (\effect -> case effect of Effect.MoveToZone m -> specified (MoveToZone.riders m); _ -> False) . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card moving an Aura attached to a host a slot names"
     Spec.assertEqWith s "each attachment rider is on the opcode that reads it (CR 303.4f, 303.4i)" (fmap (S.nameOf . Printing.card) offenders) []

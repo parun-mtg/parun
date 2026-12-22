@@ -223,7 +223,8 @@ import qualified Parun.Types.TapState as TapState
 -- 303.4f, whose whole content is that the effect did NOT name one. A slot naming
 -- several is Dunbarrow Revivalist's "attached to one of them", where the effect
 -- names the group and CR 608.2d has its controller pick one. Read by the CREATE
--- (Parun.Engine.Resolve's Create arm and Event.createTokens) and by a MOVETOZONE
+-- and the CREATECOPY (Parun.Engine.Resolve.Arms.Objects's specifiedHosts, judged
+-- by Event.createTokens) and by a MOVETOZONE
 -- onto the battlefield (Parun.Engine.Resolve.Arms.Zones's moveOne, Necrotic Plague's
 -- "attached to that creature").
 --
