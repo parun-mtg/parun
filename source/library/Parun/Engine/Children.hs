@@ -445,6 +445,7 @@ import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerCostAction as PlayerCostAction
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerCounters as PlayerCounters
+import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
 import qualified Parun.Types.PlayerDesignationTally as PlayerDesignationTally
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerEffect as PlayerEffect
@@ -1395,8 +1396,8 @@ effectChildren c effect = case effect of
           CounterKindsFrom.KindsOn objects -> CounterKindsFrom.KindsOn <$> onObjectRef c objects
           CounterKindsFrom.KindsBound named -> CounterKindsFrom.KindsBound <$> onSlot c named
      in fmap Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind <$> kinds <*> onObjectRef c ref)
-  Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters who kind quantity) ->
-    fmap Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters <$> onPlayer c who <*> pure kind <*> onQuantity c quantity)
+  Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters who kind quantity also) ->
+    fmap Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters <$> onPlayer c who <*> pure kind <*> onQuantity c quantity <*> traverse (playerCountersPartChildren c) also)
   Effect.RemovePlayerCounters (RemovePlayerCounters.MkRemovePlayerCounters who kind quantity tally) ->
     fmap Effect.RemovePlayerCounters (RemovePlayerCounters.MkRemovePlayerCounters <$> onPlayer c who <*> pure kind <*> onQuantity c quantity <*> traverse (onSlot c) tally)
   Effect.PayAny (PayAny.MkPayAny resource named linked payer upTo) -> fmap Effect.PayAny (PayAny.MkPayAny resource <$> onSlot c named <*> pure linked <*> onPlayer c payer <*> traverse (onQuantity c) upTo)
@@ -1621,6 +1622,11 @@ damagePartChildren c part = case part of
 putCountersPartChildren :: (Applicative f) => EffectChildren card ability f -> PutCountersPart.PutCountersPart -> f PutCountersPart.PutCountersPart
 putCountersPartChildren c part = case part of
   PutCountersPart.MkPutCountersPart kind alternatives quantity ref -> PutCountersPart.MkPutCountersPart <$> onCounterKind c kind <*> traverse (onCounterKind c) alternatives <*> onQuantity c quantity <*> onObjectRef c ref
+
+-- | One kind of player counter's children: its amount.
+playerCountersPartChildren :: (Applicative f) => EffectChildren card ability f -> PlayerCountersPart.PlayerCountersPart -> f PlayerCountersPart.PlayerCountersPart
+playerCountersPartChildren c part = case part of
+  PlayerCountersPart.MkPlayerCountersPart kind quantity -> fmap (PlayerCountersPart.MkPlayerCountersPart kind) (onQuantity c quantity)
 
 -- | An attachment's children: the attached slot and its destination's Filter.
 attachTargetChildren :: (Applicative f) => EffectChildren card ability f -> AttachTarget.AttachTarget -> f AttachTarget.AttachTarget
