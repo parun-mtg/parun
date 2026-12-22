@@ -1763,6 +1763,8 @@ library
     Parun.Codec.PutCounters
     Parun.Codec.PutCountersFrom
     Parun.Codec.PutCountersFromSpec
+    Parun.Codec.PutCountersPart
+    Parun.Codec.PutCountersPartSpec
     Parun.Codec.PutCountersSpec
     Parun.Codec.PutIntoZoneTrigger
     Parun.Codec.PutIntoZoneTriggerSpec
@@ -2570,8 +2572,6 @@ library
     Parun.Extra.EitherSpec
     Parun.Extra.Exception
     Parun.Extra.ExceptionSpec
-    Parun.Extra.Generics
-    Parun.Extra.GenericsSpec
     Parun.Extra.Int
     Parun.Extra.Integer
     Parun.Extra.IntegerSpec
@@ -3752,6 +3752,7 @@ library
     Parun.Types.PutCounterOfEachKind
     Parun.Types.PutCounters
     Parun.Types.PutCountersFrom
+    Parun.Types.PutCountersPart
     Parun.Types.PutIntoZoneTrigger
     Parun.Types.PutSticker
     Parun.Types.QualityChooser

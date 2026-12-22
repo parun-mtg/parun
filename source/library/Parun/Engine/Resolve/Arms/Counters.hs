@@ -165,6 +165,7 @@ import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
@@ -281,34 +282,45 @@ counter settle resolving source controller legal (Counter.MkCounter ref mSlot mS
     Monad.unless (Foldable.null permanents) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList permanents)))
 
 putCounters :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutCounters.PutCounters -> Game.Type.Game ()
-putCounters resolving source controller legal chosen (PutCounters.MkPutCounters kind alternatives quantity ref totalAtMost mSlot mPutter) = do
-  -- CR 608.2c: the set is swept as this instruction is reached, and an
-  -- illegal slot (CR 608.2b) or a player recipient answers with nobody. A
-  -- CR 608.2d choice is asked through askingObjects, ModifyTarget's reason:
-  -- Phylactery Lich's "put a phylactery counter on an artifact you control".
-  targets <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
-  gs <- State.get
-  let viewOf = Slots.effectViewOf resolving source legal gs
-      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      -- HOW MANY, read per recipient against the one pre-effect state, so a
-      -- division's part (Quantity.Share, Effect.Divide's) is each member's
-      -- own: DealDamage's amountFor. Every other quantity reads the same for
-      -- every recipient, CR 608.2h's one evaluation for the whole set. An
-      -- unevaluable or zero amount places nothing on that recipient.
-      amountFor target =
-        let sharing = context {Filter.shares = Binding.sharesOf (Recipient.ToObject target) (Slots.slotBindings resolving gs)}
-         in Monad.mfilter (> 0) (Quantity.evaluateFor viewOf sharing gs resolving source quantity)
-      amounts = Maybe.mapMaybe (\target -> fmap ((,) target . Integer.toNaturalSaturating) (amountFor target)) targets
-      offered = ListUtils.nubOrd (kind : alternatives)
-  -- PutCounters.alternatives: the controller's kind for each permanent, every
-  -- one chosen before any counter lands (CR 608.2d), FILTERED, NOT TRUSTED
-  -- (Game.chooseAmong), and not asked where one kind is offered.
-  placements <- Traversable.for amounts $ \(target, n) ->
-    fmap (\picked -> (target, Maybe.fromMaybe kind picked, n)) (Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.PlacedOn target)) controller offered)
+putCounters resolving source controller legal chosen put@PutCounters.MkPutCounters {PutCounters.totalAtMost = totalAtMost, PutCounters.slot = mSlot, PutCounters.putter = mPutter} = do
+  -- Every part's objects, amounts and kinds are settled before any counter
+  -- lands (CR 608.2d, 608.2h), so a part reads nothing an earlier one placed.
+  asked <- fmap Foldable.fold . Traversable.for (PutCounters.parts put) $ \(PutCountersPart.MkPutCountersPart kind alternatives quantity ref) -> do
+    -- CR 608.2c: the set is swept as this instruction is reached, and an
+    -- illegal slot (CR 608.2b) or a player recipient answers with nobody. A
+    -- CR 608.2d choice is asked through askingObjects, ModifyTarget's reason:
+    -- Phylactery Lich's "put a phylactery counter on an artifact you control".
+    targets <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
+    gs <- State.get
+    let viewOf = Slots.effectViewOf resolving source legal gs
+        context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+        -- HOW MANY, read per recipient against the one pre-effect state, so a
+        -- division's part (Quantity.Share, Effect.Divide's) is each member's
+        -- own: DealDamage's amountFor. Every other quantity reads the same for
+        -- every recipient, CR 608.2h's one evaluation for the whole set. An
+        -- unevaluable or zero amount places nothing on that recipient.
+        amountFor target =
+          let sharing = context {Filter.shares = Binding.sharesOf (Recipient.ToObject target) (Slots.slotBindings resolving gs)}
+           in Monad.mfilter (> 0) (Quantity.evaluateFor viewOf sharing gs resolving source quantity)
+        amounts = Maybe.mapMaybe (\target -> fmap ((,) target . Integer.toNaturalSaturating) (amountFor target)) targets
+        offered = ListUtils.nubOrd (kind : alternatives)
+    -- PutCounters.alternatives: the controller's kind for each permanent, every
+    -- one chosen before any counter lands (CR 608.2d), FILTERED, NOT TRUSTED
+    -- (Game.chooseAmong), and not asked where one kind is offered.
+    Traversable.for amounts $ \(target, n) ->
+      fmap (\picked -> ((target, Maybe.fromMaybe kind picked), n)) (Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.PlacedOn target)) controller offered)
+  -- Parts putting one kind on one permanent are one placement of the sum
+  -- (docs/decisions/a-dragon-chosen-for-two-colours-gets-its-counters-in-one-placement.md),
+  -- so Hardened Scales adds one counter to a River Heralds' Boon whose two
+  -- targets are one Merfolk (CR 614.5). The scenario
+  -- river-heralds-boon-on-one-merfolk-is-one-placement-under-hardened-scales
+  -- proves it.
+  let summed = Map.fromListWith (+) asked
+      placements = Maybe.mapMaybe (\key@(target, placedKind) -> fmap ((,,) target placedKind) (Map.lookup key summed)) (ListUtils.nubOrd (fmap fst asked))
   -- CR 122.6's funnel per recipient, so CR 614's counter replacements apply
   -- against each placement.
   --
-  -- ONE event for the PLACEMENTS, which is the Event.simultaneously
+  -- ONE event for the PLACEMENTS, every part's, which is the Event.simultaneously
   -- bracket: CR 608.2f processes an action taken on multiple objects
   -- simultaneously, and one written instruction is one such action however
   -- many permanents the ref swept. CR 603.2c's batch conditions are what a
@@ -333,6 +345,7 @@ putCounters resolving source controller legal chosen (PutCounters.MkPutCounters 
   -- player puts", and Promise of Loyalty's "each player puts", one placement
   -- per iteration. A putter naming nobody, or several where no printing
   -- writes one, puts nothing (Common.oneSeat).
+  gs <- State.get
   mCause <- traverse (State.gets . Event.resolvingCounterCause) (maybe (Just controller) (Common.oneSeat legal resolving source controller gs) mPutter)
   placed <- case mCause of
     Just cause
@@ -1330,7 +1343,11 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
   -- "move ... If you do" is CR 118.12's cost, and CR 122.5's move a put.
   cause <- State.gets (Event.resolvingCounterCause controller)
   let place to (kind, n) = fmap (min n) (Event.putCounters cause to kind n)
-  moved <- case recipients of
+  -- One written instruction is one CR 608.2f action, whatever the kinds that
+  -- cross, so the whole move is one bracket: Captain Marvel, Apex Avenger sees
+  -- Fate Transfer's two kinds arrive at once. The scenario
+  -- cr-122-5-every-kind-moved-arrives-in-one-event proves it.
+  moved <- Event.simultaneously $ case recipients of
     [to] -> do
       taken <- fmap (Map.unionsWith (+)) (traverse (movePair to) froms)
       fmap Foldable.sum (traverse (place to) (Map.toList taken))

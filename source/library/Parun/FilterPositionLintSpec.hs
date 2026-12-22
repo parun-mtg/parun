@@ -249,6 +249,7 @@ import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Regenerability as Regenerability
@@ -4977,7 +4978,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- traversal that has to reach it. An arm that stops digging names itself.
         walked =
           [ ("EntryRiders' kinds", holds (CardSpec.riderFilters CardSpec.Unframed riders)),
-            ("Effect.PutCounters' kind", holds (CardSpec.effectFilters (Effect.PutCounters (PutCounters.MkPutCounters kind [] one anywhere Nothing Nothing Nothing)))),
+            ("Effect.PutCounters' kind", holds (CardSpec.effectFilters (Effect.PutCounters (PutCounters.MkPutCounters kind [] one anywhere Nothing Nothing Nothing [])))),
+            ("Effect.PutCounters' further kind", holds (CardSpec.effectFilters (Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] one anywhere Nothing Nothing Nothing [PutCountersPart.MkPutCountersPart kind [] one anywhere])))),
             ("Effect.RemoveCounters' kind", holds (CardSpec.effectFilters (Effect.RemoveCounters (RemoveCounters.MkRemoveCounters kind one (ObjectRef.InSlot slot) Nothing)))),
             ("Effect.RemoveCountersAmong' kind", holds (CardSpec.effectFilters (Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong (RemovalCount.Exactly one) anywhere (WhichCounters.OfKind kind) Nothing)))),
             ("Effect.MoveCounters' kinds", holds (CardSpec.effectFilters (Effect.MoveCounters (MoveCounters.MkMoveCounters anywhere (MovedKinds.Named kind one) Nothing anywhere)))),
@@ -5096,7 +5098,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- TOP-LEVEL: the same keyword, the same atom, handed back by
         -- counterKindFilters as its own (KeywordFramed, f) pair -- the route that
         -- used to disagree.
-        topLevel = Foldable.concatMap CardSpec.framedSlotsReadSingly (CardSpec.effectFilters (Effect.PutCounters (PutCounters.MkPutCounters kind [] one anywhere Nothing Nothing Nothing)))
+        topLevel = Foldable.concatMap CardSpec.framedSlotsReadSingly (CardSpec.effectFilters (Effect.PutCounters (PutCounters.MkPutCounters kind [] one anywhere Nothing Nothing Nothing [])))
     -- Ordered FIRST, and the assertion this case exists for.
     Spec.assertEqWith s "both routes to a keyword's own Filter read no slot" (nested, topLevel) ([], [])
     -- NOT vacuous, and the pair differing in exactly ONE thing: the same atom in

@@ -110,6 +110,7 @@ import qualified Parun.Codec.ProtectionSpec
 import qualified Parun.Codec.PrototypeSpec
 import qualified Parun.Codec.PutCounterOfEachKindSpec
 import qualified Parun.Codec.PutCountersFromSpec
+import qualified Parun.Codec.PutCountersPartSpec
 import qualified Parun.Codec.PutCountersSpec
 import qualified Parun.Codec.PutIntoZoneTriggerSpec
 import qualified Parun.Codec.QualityChooserSpec
@@ -223,6 +224,7 @@ spec s = do
   Parun.Codec.PrototypeSpec.spec s
   Parun.Codec.PutCountersFromSpec.spec s
   Parun.Codec.PutCounterOfEachKindSpec.spec s
+  Parun.Codec.PutCountersPartSpec.spec s
   Parun.Codec.PutCountersSpec.spec s
   Parun.Codec.QuantitySpec.spec s
   Parun.Codec.PlaneswalkAwaySpec.spec s

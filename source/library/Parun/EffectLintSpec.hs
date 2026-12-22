@@ -310,6 +310,7 @@ import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -2040,7 +2041,7 @@ effectObjectRefs effect =
         Effect.ExchangeBlocks {} -> []
         Effect.Counter (Counter.MkCounter ref _ _ _) -> read_ [ref]
         -- Only the one permanent Phylactery Lich chooses: no test reaches "up to".
-        Effect.PutCounters (PutCounters.MkPutCounters _ _ _ ref _ _ _) -> [([OnePermanent], ref)]
+        Effect.PutCounters put -> fmap (\part -> ([OnePermanent], PutCountersPart.ref part)) (Foldable.toList (PutCounters.parts put))
         -- A READ: which of the swept objects get a part is asked of the
         -- answer (Prompt.ChooseDistribution), not of the ref.
         Effect.Divide divide -> read_ [Divide.among divide]

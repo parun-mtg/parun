@@ -80,7 +80,8 @@ permanentInstructions =
               PutCounters.ref = ref,
               PutCounters.totalAtMost = Nothing,
               PutCounters.slot = Nothing,
-              PutCounters.putter = Nothing
+              PutCounters.putter = Nothing,
+              PutCounters.also = []
             }
         : fmap becomes borgArtifactCreature
 

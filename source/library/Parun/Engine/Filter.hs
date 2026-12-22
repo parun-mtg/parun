@@ -25,7 +25,6 @@ import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.Sector as Sector
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Turn as Turn
-import qualified Parun.Extra.Generics as Generics
 import qualified Parun.Extra.Natural as Natural.Extra
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -2404,15 +2403,10 @@ measuresOf :: View -> Map.Map Measure.Measure Integer
 measuresOf view =
   Map.fromList
     ( do
-        measure <- everyMeasure
+        measure <- Measure.every
         Just n <- [measureOf measure view]
         pure (measure, n)
     )
-
--- | Every Measure, each keyword family's total among them, derived from the
--- type: Parun.FilterSpec's "measuresOf" case proves none is left out.
-everyMeasure :: [Measure.Measure]
-everyMeasure = Generics.every
 
 -- CR 608.2d: the candidates a choice or a trigger offers for a Filter that may compare each
 -- against every other one (Operand.OfEachOtherCandidate) -- "the greatest power
@@ -3891,7 +3885,7 @@ matches context view predicate = case predicate of
   -- CR 601.2b either way: an optional additional cost declared, or the
   -- alternative cost the candidate was cast for (Henzie "Toolbox" Torre's
   -- "blitz costs you pay").
-  Filter.Paid designator -> Keyword.timesPaid designator (paidCosts view) > 0 || Foldable.any (Keyword.designatesCast (Map.keysSet (keywords view)) designator) (castUsing view)
+  Filter.Paid designator -> Keyword.timesPaid designator (paidCosts view) > 0 || Foldable.any (Keyword.designatesCast designator) (castUsing view)
   -- CR 400.7: a stamp written as the object arrived, so it answers the same way
   -- for as long as the object lasts, and off LastKnown once it has left.
   Filter.EnteredUsing designator -> Foldable.any (Keyword.designates designator) (enteredUsing view)

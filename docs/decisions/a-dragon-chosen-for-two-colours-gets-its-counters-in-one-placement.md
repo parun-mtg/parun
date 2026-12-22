@@ -14,5 +14,8 @@
   apply twice to one object's counters from one instruction.
 - **Site**: `data/cards/call-the-spirit-dragons.json`'s summed quantity, proved
   by the scenario
-  `call-the-spirit-dragons-puts-a-two-color-dragons-counters-in-one-placement`.
+  `call-the-spirit-dragons-puts-a-two-color-dragons-counters-in-one-placement`;
+  and `Parun.Engine.Resolve.Arms.Counters.putCounters`, which sums one
+  instruction's parts by permanent and kind, proved by the scenario
+  `river-heralds-boon-on-one-merfolk-is-one-placement-under-hardened-scales`.
 - **Issue**: #7697.

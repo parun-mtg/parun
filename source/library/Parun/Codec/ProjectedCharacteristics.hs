@@ -106,6 +106,7 @@ codec =
       <*> Fields.defaulted "hasFullText" False Common.boolean PC.hasFullText
       <*> Fields.defaulted "wordChanges" [] (Common.list ChangeWord.codec) PC.wordChanges
       <*> Fields.defaulted "textChangedKeywords" Map.empty (Common.multiset Keyword.codec) PC.textChangedKeywords
+      <*> Fields.defaulted "rewordedKeywords" Map.empty (Common.keyedList (Common.keyValue Keyword.codec (Common.multiset Keyword.codec))) PC.rewordedKeywords
       <*> Fields.defaulted "combatDamageAmount" Nothing (Common.maybe CombatDamageAmount.codec) PC.combatDamageAmount
       <*> Fields.defaulted "combatDamageOptions" Map.empty (Common.keyedList (Common.keyValue CombatDamageOption.codec CombatDamageObligation.codec)) PC.combatDamageOptions
       <*> Fields.defaulted "controllerGrants" Set.empty (Common.set ControllerGrant.codec) PC.controllerGrants

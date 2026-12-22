@@ -18,7 +18,6 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.WordSwap as WordSwap
-import qualified Parun.Extra.Generics as Generics
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -562,8 +561,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertEq s (Filter.measureOf (Measure.TotalKeywordValue KeywordFamily.Crew) vehicle) (Just 3)
       Spec.assertEq s (Filter.measureOf (Measure.TotalKeywordValue KeywordFamily.Crew) (withKeyword (Keyword.Toxic 2))) (Just 0)
 
-    -- What Context.sourceMeasures and slotMeasures hold: a Measure left out of
-    -- Filter.everyMeasure finds no value for a Filter.Measures comparison.
+    -- What Context.sourceMeasures and slotMeasures hold: a Measure left out
+    -- finds no value for a Filter.Measures comparison.
     Spec.it s "measuresOf answers every Measure" $ do
       let view =
             blackCreature
@@ -571,7 +570,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
                 Filter.modesChosen = Just 2,
                 Filter.castOrdinal = Just 1
               }
-      Spec.assertEq s (Map.keysSet (Filter.measuresOf view)) (Set.fromList Generics.every)
+      Spec.assertEq s (Map.keysSet (Filter.measuresOf view)) (Set.fromList Measure.every)
 
     -- CR 702.14a's generic term, and the reason the exact atom had to survive:
     -- Quagmire is "creatures with SWAMPWALK", not creatures with landwalk, and

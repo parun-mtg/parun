@@ -6,6 +6,7 @@
 module Parun.Oracle.Effect where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -89,6 +90,7 @@ import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounters as PutCounters
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
@@ -757,48 +759,23 @@ instructions context es = case es of
         let more = Maybe.mapMaybe (fmap ModifyTarget.modification . modifyTarget) run
         p <- modified context m more <> becoming context m more
         fmap (p :) (instructions (noting context (e : run)) others)
-  -- Placements on one object, as Oracle text puts them in one: "Put a +1/+1
-  -- counter and a trample counter on target creature" (Champion of Dusan),
-  -- "Put a flying counter, a deathtouch counter, and a lifelink counter on
-  -- target creature" (Qarsi Revenant). Free: the first apart, below.
+  -- One instruction's placements, on one object: "Put a +1/+1 counter and a
+  -- trample counter on target creature" (Champion of Dusan); or on several,
+  -- the verb shared: "put a +1/+1 counter on each creature you control and a
+  -- loyalty counter on each planeswalker you control" (Brokers Ascendancy).
   e@(Effect.PutCounters p) : rest
-    | Maybe.isNothing (PutCounters.totalAtMost p),
-      Maybe.isNothing (PutCounters.putter p),
-      Foldable.null (PutCounters.alternatives p),
-      (run, others) <- span (placedOn p) rest,
-      not (Foldable.null run) ->
-        let together = do
-              ref <- Target.object context Target.Each (PutCounters.ref p)
-              each' <- traverse (\q -> Object.counters (Target.keyword context) (PutCounters.kind q) (PutCounters.quantity q)) (p : Maybe.mapMaybe putCounters run)
-              let put = Text.pack "put " <> Prose.listing "and" each' <> Text.pack " on " <> Target.wording ref
-              pure (Predicate.MkPredicate Nothing put [] (Target.mentions ref) Nothing False)
-            apart = do
-              pe <- effect context e
-              fmap (pe :) (instructions (noting context [e]) rest)
-         in ( do
-                pt <- together
-                fmap (pt :) (instructions (noting context (e : run)) others)
-            )
-              <> apart
-  -- Placements on two or more objects, the verb shared: "put a +1/+1 counter
-  -- on each creature you control and a loyalty counter on each planeswalker
-  -- you control" (Brokers Ascendancy), "put a -1/-1 counter on target
-  -- creature, two -1/-1 counters on another target creature, and three -1/-1
-  -- counters on a third target creature" (Raven's Run). Free: the first two
-  -- or more together, the most first, or the first apart, below.
-  e@(Effect.PutCounters p) : rest
-    | unlimited p,
-      run@(_ : _) <- spread p rest ->
-        let together k = do
-              let placing = e : fmap Effect.PutCounters (take k run)
-              (items, mentioned) <- placements context (p : take k run)
-              let put = Text.pack "put " <> Prose.listing "and" items
-              pt <- [Predicate.MkPredicate Nothing put [] mentioned Nothing False]
-              fmap (pt :) (instructions (noting context placing) (drop (Foldable.length placing) (e : rest)))
-            apart = do
-              pe <- effect context e
-              fmap (pe :) (instructions (noting context [e]) rest)
-         in Foldable.concatMap together [Foldable.length run, Foldable.length run - 1 .. 1] <> apart
+    | not (Foldable.null (PutCounters.also p)) -> do
+        Monad.guard (Maybe.isNothing (PutCounters.totalAtMost p) && Maybe.isNothing (PutCounters.putter p) && Foldable.all (Foldable.null . PutCountersPart.alternatives) (PutCounters.parts p))
+        let parts = Foldable.toList (PutCounters.parts p)
+            ref = PutCounters.ref p
+        (items, mentioned) <-
+          if Foldable.all ((== ref) . PutCountersPart.ref) parts
+            then do
+              on <- Target.object context Target.Each ref
+              these <- traverse (\q -> Object.counters (Target.keyword context) (PutCountersPart.kind q) (PutCountersPart.quantity q)) parts
+              pure (Prose.listing "and" these <> Text.pack " on " <> Target.wording on, Target.mentions on)
+            else fmap (Bifunctor.first (Prose.listing "and")) (placements context parts)
+        fmap (Predicate.MkPredicate Nothing (Text.pack "put " <> items) [] mentioned Nothing False :) (instructions (noting context [e]) rest)
   -- Shields alike but for their recipients, as Oracle text puts them in one:
   -- "Prevent the next 1 damage that would be dealt to each creature and each
   -- player this turn" (Kitsune Palliator). Free: the pair together, or apart.
@@ -885,7 +862,7 @@ objectsOf e = case e of
   Effect.Destroy d -> [Destroy.ref d]
   Effect.Counter c -> [Counter.ref c]
   Effect.MoveToZone m -> [MoveToZone.ref m]
-  Effect.PutCounters p -> [PutCounters.ref p]
+  Effect.PutCounters p -> fmap PutCountersPart.ref (Foldable.toList (PutCounters.parts p))
   Effect.Tap t -> [Tap.ref t]
   Effect.Untap r -> [r]
   Effect.GainControl g -> [GainControl.ref g]
@@ -921,42 +898,18 @@ returnOf context e =
               Just (NonEmpty.toList refs)
         _ -> Nothing
 
--- | The instruction's continuous effect, if it is one.
--- | Whether an instruction is an unlimited placement of counters on the
--- object this placement puts them on.
-placedOn :: PutCounters.PutCounters -> Effect.Effect card ability -> Bool
-placedOn p e = case e of
-  Effect.PutCounters q -> PutCounters.ref q == PutCounters.ref p && Maybe.isNothing (PutCounters.totalAtMost q) && Maybe.isNothing (PutCounters.putter q) && Foldable.null (PutCounters.alternatives q)
-  _ -> False
-
--- | Whether a placement is unlimited, of one kind, by the instruction's
--- controller.
-unlimited :: PutCounters.PutCounters -> Bool
-unlimited p = Maybe.isNothing (PutCounters.totalAtMost p) && Maybe.isNothing (PutCounters.putter p) && Foldable.null (PutCounters.alternatives p)
-
--- | The plain placements following one, each on another object than the
--- one before it.
-spread :: PutCounters.PutCounters -> [Effect.Effect card ability] -> [PutCounters.PutCounters]
-spread p es = case es of
-  f@(Effect.PutCounters q) : rest | unlimited q, not (placedOn p f) -> q : spread q rest
-  _ -> []
-
 -- | Each placement as "[counters] on [object]", each object named in the
 -- context of those before it, and every object mentioned.
-placements :: Target.Context -> [PutCounters.PutCounters] -> [([Text.Text], [SlotName.SlotName])]
+placements :: Target.Context -> [PutCountersPart.PutCountersPart] -> [([Text.Text], [SlotName.SlotName])]
 placements context ps = case ps of
   [] -> [([], [])]
   p : rest -> do
-    ref <- Target.object context Target.Each (PutCounters.ref p)
-    these <- Object.counters (Target.keyword context) (PutCounters.kind p) (PutCounters.quantity p)
-    (items, mentioned) <- placements (noting context [Effect.PutCounters p]) rest
+    ref <- Target.object context Target.Each (PutCountersPart.ref p)
+    these <- Object.counters (Target.keyword context) (PutCountersPart.kind p) (PutCountersPart.quantity p)
+    (items, mentioned) <- placements context {Target.earlier = Target.earlier context <> [PutCountersPart.ref p]} rest
     pure (these <> Text.pack " on " <> Target.wording ref : items, Target.mentions ref <> mentioned)
 
-putCounters :: Effect.Effect card ability -> Maybe PutCounters.PutCounters
-putCounters e = case e of
-  Effect.PutCounters q -> Just q
-  _ -> Nothing
-
+-- | The instruction's continuous effect, if it is one.
 modifyTarget :: Effect.Effect card ability -> Maybe (ModifyTarget.ModifyTarget ability)
 modifyTarget e = case e of
   Effect.ModifyTarget m -> Just m

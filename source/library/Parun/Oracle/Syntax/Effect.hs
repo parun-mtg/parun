@@ -9,6 +9,7 @@ import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Cost as Cost
@@ -76,6 +77,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.PutCounters as PutCounters
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Replace as Replace
@@ -113,7 +115,7 @@ data Mood
 -- | One instruction or more said in one breath.
 instruction :: Mood -> Grammar [Effect]
 instruction mood =
-  let commands = [only (Grammar.choice [move, status, stack]), counters, mana]
+  let commands = [only (Grammar.choice [move, status, stack, counters]), mana]
       statements = [only (damage mood), change mood, players mood]
    in Grammar.choice $ case mood of
         Stated -> only prohibited : statements <> commands
@@ -266,31 +268,40 @@ regenerated e = case e of
     _ -> Nothing
   _ -> Nothing
 
--- | "Put two +1/+1 counters on target creature" (CR 122).
-counters :: Grammar [Effect]
+-- | "Put two +1/+1 counters on target creature" (CR 122), or a placement on
+-- each of two objects, one instruction all the same (CR 608.2f): "put a +1/+1
+-- counter on that creature and a +1/+1 counter on this creature".
+counters :: Grammar Effect
 counters =
-  let pair = Grammar.partial (\(a, b) -> Just [a, b]) (\es -> case es of [a, b] -> Just (a, b); _ -> Nothing)
-   in Grammar.before "put " (Grammar.choice [only placed, pair (Grammar.both placed (Grammar.before " and " placed))])
+  let putting (part, also) =
+        Effect.PutCounters
+          PutCounters.MkPutCounters
+            { PutCounters.kind = PutCountersPart.kind part,
+              PutCounters.alternatives = PutCountersPart.alternatives part,
+              PutCounters.quantity = PutCountersPart.quantity part,
+              PutCounters.ref = PutCountersPart.ref part,
+              PutCounters.totalAtMost = Nothing,
+              PutCounters.slot = Nothing,
+              PutCounters.putter = Nothing,
+              PutCounters.also = also
+            }
+      parts e = case e of
+        Effect.PutCounters p | part NonEmpty.:| also <- PutCounters.parts p -> Just (part, also)
+        _ -> Nothing
+      alone :: Grammar (PutCountersPart.PutCountersPart, [PutCountersPart.PutCountersPart])
+      alone = Grammar.embed (\part -> (part, [])) (Just . fst) placed
+      paired :: Grammar (PutCountersPart.PutCountersPart, [PutCountersPart.PutCountersPart])
+      paired = Grammar.embed (fmap pure) (traverse Maybe.listToMaybe) (Grammar.both placed (Grammar.before " and " placed))
+   in Grammar.embed putting parts (Grammar.before "put " (Grammar.choice [alone, paired]))
 
 -- | "A +1/+1 counter on it".
-placed :: Grammar Effect
+placed :: Grammar PutCountersPart.PutCountersPart
 placed =
   let kinded kind =
         let counterWord = Foldable.concatMap Text.unpack (take 1 (Cost.counterWord (const []) kind))
          in Grammar.embed
-              ( \(n, r) ->
-                  Effect.PutCounters
-                    PutCounters.MkPutCounters
-                      { PutCounters.kind = kind,
-                        PutCounters.alternatives = [],
-                        PutCounters.quantity = n,
-                        PutCounters.ref = r,
-                        PutCounters.totalAtMost = Nothing,
-                        PutCounters.slot = Nothing,
-                        PutCounters.putter = Nothing
-                      }
-              )
-              (\e -> case e of Effect.PutCounters p -> Just (PutCounters.quantity p, PutCounters.ref p); _ -> Nothing)
+              (uncurry (PutCountersPart.MkPutCountersPart kind []))
+              (\part -> Just (PutCountersPart.quantity part, PutCountersPart.ref part))
               ( Grammar.both
                   (Grammar.after (Number.counted (counterWord <> " counter") (counterWord <> " counters")) " on ")
                   Reference.bearer

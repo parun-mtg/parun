@@ -165,12 +165,14 @@ created context c
   | otherwise = []
 
 -- | "Put [counters] on [object]" (CR 122.6). A limit on the total, a choice
--- of kinds and a named putter have no wording yet, so each renders nothing.
+-- of kinds, a named putter and further placements have no wording here, so
+-- each renders nothing; Parun.Oracle.Effect words the last.
 placed :: Target.Context -> PutCounters.PutCounters -> [Predicate.Predicate]
 placed context p
   | Maybe.isNothing (PutCounters.totalAtMost p),
     Maybe.isNothing (PutCounters.putter p),
-    Foldable.null (PutCounters.alternatives p) =
+    Foldable.null (PutCounters.alternatives p),
+    Foldable.null (PutCounters.also p) =
       ( do
           ref <- Target.object context Target.Each (PutCounters.ref p)
           a <- Target.amounts context (PutCounters.quantity p)

@@ -317,6 +317,16 @@ wordSwapsOf src gs m = case m of
     _ -> []
   _ -> []
 
+-- The object with only the keywords `kept` admits, every instance of a refused
+-- one going together, and its printed words with it. The second is a regression
+-- fence: no test takes a reworded evoke away by name.
+keepingKeywords :: (Keyword.Type.Keyword -> Bool) -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+keepingKeywords kept pc =
+  pc
+    { PC.keywords = Map.filterWithKey (\keyword _ -> kept keyword) (PC.keywords pc),
+      PC.rewordedKeywords = Map.filterWithKey (\keyword _ -> kept keyword) (PC.rewordedKeywords pc)
+    }
+
 -- CR 612.1 / 612.2: a text-changing effect's swaps, applied to the subtype words
 -- in the type line, the rules text, the keywords (CR 702.14a) and the CDA (CR
 -- 208.2a / 604.3), and to the colour words in the rules text and keywords.
@@ -325,6 +335,11 @@ applyWordSwaps :: [ChangeWord.ChangeWord] -> PC.ProjectedCharacteristics -> PC.P
 applyWordSwaps swaps pc =
   let pairs = fmap (\c -> (ChangeWord.from c, ChangeWord.to c)) swaps
       keywords = Map.mapKeysWith (+) (WordSwap.rewriteKeyword pairs) (PC.keywords pc)
+      -- Each keyword now worded otherwise than printed, under its present words.
+      reworded =
+        Map.filter
+          (not . Map.null)
+          (Map.mapWithKey Map.delete (Map.mapKeysWith (Map.unionWith (+)) (WordSwap.rewriteKeyword pairs) (Keyword.wordings (PC.rewordedKeywords pc) (PC.keywords pc))))
       pc2 =
         pc
           { PC.keywords = keywords,
@@ -342,7 +357,8 @@ applyWordSwaps swaps pc =
             PC.playerAbilities = fmap (Rewrite.rewritePlayerStaticAbility pairs) (PC.playerAbilities pc),
             PC.ruleAbilities = Rewrite.rewriteRuleAbilities pairs (PC.ruleAbilities pc),
             PC.wordChanges = PC.wordChanges pc <> swaps,
-            PC.textChangedKeywords = keywords
+            PC.textChangedKeywords = keywords,
+            PC.rewordedKeywords = reworded
           }
       swapSubtype types (from, to) = case (from, to) of
         (TextWord.SubtypeWord old, TextWord.SubtypeWord new)
@@ -734,6 +750,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
               wiped xs = if nonMana then mempty else xs
            in pc
                 { PC.keywords = wiped (PC.keywords pc),
+                  PC.rewordedKeywords = wiped (PC.rewordedKeywords pc),
                   -- data/scenarios/agatha-s-soul-cauldron-s-lent-keyword-ability-is-lost-with-all-abilities.json
                   -- proves it.
                   PC.lentKeywords = wiped (PC.lentKeywords pc),
@@ -809,7 +826,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- back, which is CR 613.7 and not this arm. Keyword.removedWith adds
         -- CR 702.22b's "bands with other" abilities to banding.
         Modification.LoseKeyword k ->
-          pc {PC.keywords = Map.filterWithKey (\held _ -> not (Keyword.removedWith k held)) (PC.keywords pc), PC.lentKeywords = filter (not . Keyword.removedWith k . LentKeyword.keyword) (PC.lentKeywords pc)}
+          (keepingKeywords (not . Keyword.removedWith k) pc) {PC.lentKeywords = filter (not . Keyword.removedWith k . LentKeyword.keyword) (PC.lentKeywords pc)}
         -- CR 613.1f layer 6, scoped to CR 702.14a's generic term rather than to
         -- one written instance: every key whose family matches goes, so
         -- Hammerheim takes forestwalk and swampwalk off a Stalker Hag together.
@@ -819,13 +836,12 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- Keyword.familyOf answers Nothing for a nullary keyword, which the Just
         -- here keeps out: flying has no family, so no family removal reaches it.
         Modification.LoseKeywordFamily f ->
-          pc {PC.keywords = Map.filterWithKey (\k _ -> Keyword.familyOf k /= Just f) (PC.keywords pc), PC.lentKeywords = filter ((/= Just f) . Keyword.familyOf . LentKeyword.keyword) (PC.lentKeywords pc)}
+          (keepingKeywords ((/= Just f) . Keyword.familyOf) pc) {PC.lentKeywords = filter ((/= Just f) . Keyword.familyOf . LentKeyword.keyword) (PC.lentKeywords pc)}
         -- CR 113.11: the object loses the keyword, as the two arms above take
         -- it, and `granting` adds it no more for as long as this applies.
         Modification.CantHaveKeyword d ->
-          pc
-            { PC.keywords = Map.filterWithKey (\k _ -> not (Keyword.designates d k)) (PC.keywords pc),
-              PC.lentKeywords = filter (not . Keyword.designates d . LentKeyword.keyword) (PC.lentKeywords pc),
+          (keepingKeywords (not . Keyword.designates d) pc)
+            { PC.lentKeywords = filter (not . Keyword.designates d . LentKeyword.keyword) (PC.lentKeywords pc),
               PC.barredKeywords = Set.insert d (PC.barredKeywords pc)
             }
         -- An absent half is not set at all (CR 613.4b's "and/or").
@@ -1336,6 +1352,9 @@ exchangeTextBoxFrom from pc =
       -- the one producer's test board uses two literal power/toughness boxes.
       PC.characteristicPT = PC.characteristicPT from,
       PC.textChangedKeywords = PC.keywords from,
+      -- A regression fence: a payment is asked about as the permanent enters,
+      -- before an exchange can reach it.
+      PC.rewordedKeywords = PC.rewordedKeywords from,
       PC.staticAbilities = PC.staticAbilities from,
       PC.playerAbilities = PC.playerAbilities from,
       PC.specialActions = PC.specialActions from,
@@ -1443,6 +1462,7 @@ setLandSubtypeTo types s pc
       pc
         { PC.subtypes = Set.insert s (Set.filter (not . Subtype.isLandType) (PC.subtypes pc)),
           PC.keywords = Map.empty,
+          PC.rewordedKeywords = Map.empty,
           -- Unproven: no board in the pool makes Vecna a land.
           PC.lentKeywords = [],
           PC.characteristicPT = Nothing,
@@ -7311,6 +7331,15 @@ keywordsOf = keywordsGiven Map.empty
 keywordsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Map.Map Keyword.Type.Keyword Natural.Type.Natural
 keywordsGiven pcs oid gs = PC.keywords (projectGiven pcs oid gs)
 
+-- CR 612.1: what Object.castUsing records for a spell cast for `keyword`: for a
+-- Keyword.paidAsPrinted one, the words that ability was printed with. Of two
+-- the spell words alike, one whose words changed: asking which is paid is not
+-- implemented (#14033).
+paidWording :: Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Keyword.Type.Keyword
+paidWording keyword oid gs
+  | Keyword.paidAsPrinted keyword = maybe keyword fst (Map.lookupMin =<< Map.lookup keyword (PC.rewordedKeywords (project oid gs)))
+  | otherwise = keyword
+
 -- CR 611.3a / 613.7a: which of `oid`'s instances of `keyword` it has right
 -- now, as many as keywordsOf counts: those a grant applying to it is giving,
 -- each named by that effect's source and timestamp, and its own for the rest.
@@ -8499,7 +8528,7 @@ triggeredAbilitiesOf oid gs = PC.triggeredAbilities (project oid gs)
 -- summarizes, and a keyword's own written word (champion's quality) was already
 -- swapped at layer 3 (CR 702.1, 612.1).
 mintedTriggeredAbilitiesOf :: PC.ProjectedCharacteristics -> [TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
-mintedTriggeredAbilitiesOf pc = Keyword.triggeredAbilitiesOf (PC.keywords pc) <> Keyword.lentTriggeredAbilitiesOf (PC.lentKeywords pc)
+mintedTriggeredAbilitiesOf pc = Keyword.triggeredAbilitiesOf (Keyword.withPrintedPayments (PC.rewordedKeywords pc) (PC.keywords pc)) <> Keyword.lentTriggeredAbilitiesOf (PC.lentKeywords pc)
 
 -- CR 702.5a / 613 layer 6: the object's enchant abilities after the fold --
 -- printed and granted together, which is what Modification.GainEnchant exists to

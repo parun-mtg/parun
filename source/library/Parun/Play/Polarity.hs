@@ -28,6 +28,7 @@ import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Polarity as Polarity
 import qualified Parun.Types.PutCounters as PutCounters
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Tap as Tap
@@ -67,7 +68,7 @@ polarity slot effect =
         Effect.ModifyTarget m
           | names (ModifyTarget.ref m) -> modification (ModifyTarget.modification m)
         Effect.PutCounters p
-          | names (PutCounters.ref p) -> counterKind (PutCounters.kind p)
+          | Just part <- Foldable.find (names . PutCountersPart.ref) (PutCounters.parts p) -> counterKind (PutCountersPart.kind part)
         Effect.Draw d -> helps (player (Draw.player d))
         Effect.GainLife q -> helps (player (PlayerQuantity.player q))
         Effect.LoseLife l -> harms (player (LifeLoss.player l))

@@ -80,48 +80,44 @@
                       {
                         "type": "PutCounters",
                         "value": {
+                          "also": [
+                            {
+                              "kind": {
+                                "type": "Keyword",
+                                "value": {
+                                  "type": "FirstStrike"
+                                }
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              },
+                              "ref": {
+                                "type": "InSlot",
+                                "value": "target"
+                              }
+                            },
+                            {
+                              "kind": {
+                                "type": "Keyword",
+                                "value": {
+                                  "type": "Lifelink"
+                                }
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              },
+                              "ref": {
+                                "type": "InSlot",
+                                "value": "target"
+                              }
+                            }
+                          ],
                           "kind": {
                             "type": "Keyword",
                             "value": {
                               "type": "Flying"
-                            }
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "target"
-                          }
-                        }
-                      },
-                      {
-                        "type": "PutCounters",
-                        "value": {
-                          "kind": {
-                            "type": "Keyword",
-                            "value": {
-                              "type": "FirstStrike"
-                            }
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "target"
-                          }
-                        }
-                      },
-                      {
-                        "type": "PutCounters",
-                        "value": {
-                          "kind": {
-                            "type": "Keyword",
-                            "value": {
-                              "type": "Lifelink"
                             }
                           },
                           "quantity": {

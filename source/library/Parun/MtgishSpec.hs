@@ -104,6 +104,8 @@ import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
+import qualified Parun.Types.PutCounters as PutCounters
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
@@ -412,6 +414,14 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
     Spec.assertEq s (Right ()) (accepts fallOfTheHammer)
     let filters = fmap TargetSlot.filter (Map.elems (spellSlotMap (translated fallOfTheHammer)))
     Spec.assertEq s [Just (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)), Just (Filter.Not (Filter.IsBound (SlotName.MkSlotName (Text.pack "target1"))))] filters
+
+  -- CR 608.2f: one instruction's two placements are one PutCounters.
+  Spec.it s "reads counters put on two targets at once as one instruction" $ do
+    Spec.assertEq s (Right ()) (accepts standTogether)
+    let named = do
+          Effect.PutCounters p <- spellEffects (translated standTogether)
+          pure (fmap PutCountersPart.ref (Foldable.toList (PutCounters.parts p)))
+    Spec.assertEq s [fmap (ObjectRef.InSlot . SlotName.MkSlotName . Text.pack) ["target1", "target2"]] named
 
   -- CR 700.2: two modes each targeting name their slot "target", which would
   -- fuse their targets (Parun.CardSpec's "no card's modes share a target slot
@@ -851,6 +861,13 @@ millstone :: (String, String)
 millstone =
   ( "{\"_OracleCard\":\"Card\",\"Name\":\"Millstone\",\"Typeline\":{\"Supertypes\":[],\"Cardtypes\":[\"Artifact\"],\"Subtypes\":[]},\"ManaCost\":[{\"_ManaSymbol\":\"ManaCostGeneric\",\"args\":2}],\"Rules\":[{\"_Rule\":\"Activated\",\"args\":[{\"_Cost\":\"And\",\"args\":[{\"_Cost\":\"PayMana\",\"args\":[{\"_ManaSymbol\":\"ManaCostGeneric\",\"args\":2}]},{\"_Cost\":\"TapPermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}}]},{\"_Actions\":\"Targeted\",\"args\":[[{\"_Target\":\"TargetPlayer\",\"args\":{\"_Players\":\"AnyPlayer\"}}],{\"_Actions\":\"ActionList\",\"args\":[{\"_Action\":\"PlayerAction\",\"args\":[{\"_Player\":\"Ref_TargetPlayer\"},{\"_Action\":\"MillNumberCards\",\"args\":{\"_GameNumber\":\"Integer\",\"args\":2}}]}]}]}]}]}",
     "{2}, {T}: Target player mills two cards."
+  )
+
+-- | Stand Together's AST, and its Oracle text.
+standTogether :: (String, String)
+standTogether =
+  ( "{\"_OracleCard\":\"Card\",\"Name\":\"Stand Together\",\"Typeline\":{\"Supertypes\":[],\"Cardtypes\":[\"Instant\"],\"Subtypes\":[]},\"ManaCost\":[{\"_ManaSymbol\":\"ManaCostGeneric\",\"args\":3},{\"_ManaSymbol\":\"ManaCostG\"},{\"_ManaSymbol\":\"ManaCostG\"}],\"Rules\":[{\"_Rule\":\"SpellActions\",\"args\":{\"_Actions\":\"Targeted\",\"args\":[[{\"_Target\":\"TargetPermanent\",\"args\":{\"_Permanents\":\"IsCardtype\",\"args\":\"Creature\"}},{\"_Target\":\"TargetPermanent\",\"args\":{\"_Permanents\":\"And\",\"args\":[{\"_Permanents\":\"Other\",\"args\":{\"_Permanent\":\"Ref_TargetPermanent1\"}},{\"_Permanents\":\"IsCardtype\",\"args\":\"Creature\"}]}}],{\"_Actions\":\"ActionList\",\"args\":[{\"_Action\":\"PutCounters\",\"args\":[{\"_PutCountersAction\":\"NumberCountersOfTypeOnPermanent\",\"args\":[{\"_GameNumber\":\"Integer\",\"args\":2},{\"_CounterType\":\"PTCounter\",\"args\":[1,1]},{\"_Permanent\":\"Ref_TargetPermanent1\"}]},{\"_PutCountersAction\":\"NumberCountersOfTypeOnPermanent\",\"args\":[{\"_GameNumber\":\"Integer\",\"args\":2},{\"_CounterType\":\"PTCounter\",\"args\":[1,1]},{\"_Permanent\":\"Ref_TargetPermanent2\"}]}]}]}]}}]}",
+    "Put two +1/+1 counters on target creature and two +1/+1 counters on another target creature."
   )
 
 -- | Second Guess's AST, and its Oracle text.
