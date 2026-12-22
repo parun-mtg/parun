@@ -1,0 +1,55 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Petalmane Baku",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "ki"
+                },
+                "value": 4
+              }
+            ],
+            "label": "b1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Woolly Thoctar",
+            "label": "spell"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3: one Petalmane Baku's four ki counters and an Island make no {R}{G}{W}",
+  "note": "Three activations eat three mana, and one Island and four counters make five. The sibling's second Baku has the counters.",
+  "timeline": [
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$spell"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

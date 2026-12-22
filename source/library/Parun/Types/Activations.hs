@@ -29,6 +29,12 @@ data Activations = MkActivations
     -- | CR 119.4: the life one activation pays.
     life :: Natural.Natural,
     -- | CR 107.14: the energy one activation pays.
-    energy :: Natural.Natural
+    energy :: Natural.Natural,
+    -- | CR 107.3a: the counters this activation, at the X it announces, takes
+    -- off its source; 0 for a cost fixing its own number, which `times` counts.
+    counters :: Natural.Natural,
+    -- | CR 118.3: the counters the source carries for every activation taking
+    -- `counters` to share; 0 where that is 0.
+    carried :: Natural.Natural
   }
   deriving (Eq, Ord, Show)
