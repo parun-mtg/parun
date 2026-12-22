@@ -49,7 +49,7 @@ data CastOffer = MkCastOffer
     payingInstead :: Maybe InsteadCost.InsteadCost,
     -- | CR 118.9 / 202.3d: the mana value of the half being cast, paid as the
     -- payload says -- Parun.Types.PermissionCost's PayManaValue on an offer, and
-    -- not a `payingInstead` cost, which is fixed before the half is known.
+    -- not a `payingInstead` cost, which names no amount computed from the half.
     payingManaValue :: Maybe ManaValuePayment.ManaValuePayment,
     -- | CR 118.14's "and mana of any type can be spent to cast that spell",
     -- printed on Tinybones, the Pickpocket beside the offer itself.

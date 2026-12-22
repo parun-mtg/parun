@@ -4536,8 +4536,9 @@ splices keywords =
 -- the same breath.
 --
 -- A wildcard, and ONE ability per card (the ascending-least). No printing has
--- two. A granted suspend prints neither half, so it is skipped: it has no
--- special action to offer.
+-- two. A suspend granted with no cost prints neither half, so it is skipped: it
+-- has no special action to offer and no suspend cost for an offer to have paid
+-- (Parun.Types.InsteadCost).
 suspend :: Set.Set Keyword.Keyword -> Maybe (Suspend.Suspend Keyword.Keyword)
 suspend keywords =
   let abilityOf keyword = case keyword of

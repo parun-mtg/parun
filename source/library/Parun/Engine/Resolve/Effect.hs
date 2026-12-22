@@ -321,7 +321,8 @@ instructionGatePaid runSubgame resolving source controller legal gate = do
 --      CR 702.162a's or CR 702.146a's alternative cost is the only road to, when
 --      this offer states an alternative cost of its own (CR 118.9a).
 --   3. WHAT IT COSTS (CR 118.9): `withoutPayingManaCost`, the half's own mana
---      value (`payingManaValue`) or a stated `payingInstead` (CR 702.94a);
+--      value (`payingManaValue`), or `payingInstead`'s stated cost (CR 702.94a)
+--      or the half's own suspend cost (CR 702.62a);
 --      otherwise CR 601.2b's own candidates, and
 --      how mana may be spent toward it (CR 118.14's `spending`).
 --   4. MAY IT BE CAST AT ALL -- Cast.castableWhenOffered, asked BEFORE the
