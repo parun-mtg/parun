@@ -2060,6 +2060,8 @@ data KeywordChildren f = MkKeywordChildren
     -- | Where a count's tally looks, whole; scopeChildren visits a damage
     -- look-back's recipients through keywordPlayer and keywordFilter.
     keywordScope :: Scope.Scope Keyword.Keyword -> f (Scope.Scope Keyword.Keyword),
+    -- | The kind of counter a count reads off the keyword's object (CR 122.1), whole.
+    keywordCounterKind :: CounterKind.CounterKind Keyword.Keyword -> f (CounterKind.CounterKind Keyword.Keyword),
     -- | The player whose counters a count reads (CR 122.1).
     keywordPlayer :: PlayerRef.PlayerRef -> f PlayerRef.PlayerRef,
     -- | The events the engine looks back over to expand or pay the keyword.
@@ -2075,6 +2077,7 @@ keywordLeaves =
       keywordNested = pure,
       keywordSubtype = pure,
       keywordScope = pure,
+      keywordCounterKind = pure,
       keywordPlayer = pure,
       keywordLooksBack = const (pure ())
     }
@@ -2168,7 +2171,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Exalted -> pure keyword_
   Keyword.Unearth cost -> fmap Keyword.Unearth (keywordCost c cost)
   Keyword.Cascade -> pure keyword_
-  Keyword.Annihilator _natural -> pure keyword_
+  Keyword.Annihilator n -> fmap Keyword.Annihilator (keywordCountChildren c n)
   Keyword.LevelUp cost -> fmap Keyword.LevelUp (keywordCost c cost)
   Keyword.Infect -> pure keyword_
   Keyword.BattleCry -> pure keyword_
@@ -2297,8 +2300,8 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Harmonize cost -> fmap Keyword.Harmonize (keywordCost c cost)
   Keyword.BeamMeUp (BeamMeUp.MkBeamMeUp cost unreturnable) -> fmap Keyword.BeamMeUp (BeamMeUp.MkBeamMeUp <$> keywordCost c cost <*> traverse (keywordFilter c) unreturnable)
 
--- | A keyword's N (CR 702.21b, 702.30a, 702.181a, 702.189a): only a tally, a player
--- count and a life total hold children.
+-- | A keyword's N (CR 702.21b, 702.30a, 702.86a, 702.181a, 702.189a): only a
+-- printed number and the object's own power hold no children.
 keywordCountChildren :: (Applicative f) => KeywordChildren f -> KeywordCount.KeywordCount Keyword.Keyword -> f (KeywordCount.KeywordCount Keyword.Keyword)
 keywordCountChildren c n = case n of
   KeywordCount.Fixed _ -> pure n
@@ -2306,6 +2309,7 @@ keywordCountChildren c n = case n of
   KeywordCount.Tally (KeywordTally.MkKeywordTally within filter_) -> fmap KeywordCount.Tally (KeywordTally.MkKeywordTally <$> scopeChildren (keywordScope c) (keywordPlayer c) (keywordFilter c) within <*> keywordFilter c filter_)
   KeywordCount.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally whose kind) -> fmap (\counted -> KeywordCount.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally counted kind)) (keywordPlayer c whose)
   KeywordCount.LifeTotal whose -> fmap KeywordCount.LifeTotal (keywordPlayer c whose)
+  KeywordCount.ObjectCounters kind -> fmap KeywordCount.ObjectCounters (keywordCounterKind c kind)
 
 -- | One visitor per kind of child a Cost holds (CR 118.1). Its own record:
 -- a cost is generic in its keyword, and its children (a counter kind, a

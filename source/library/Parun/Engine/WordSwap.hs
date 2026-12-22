@@ -103,8 +103,8 @@ rewriteCounterKind pairs kind = case kind of
 -- swampwalk has its Swamp swapped and keeps its Snow. Every Cost takes
 -- rewriteCost: rule 702 states those costs as part of the keyword, printed in
 -- the text box exactly as an activation cost is (Parun.ActivateSpec's Dark
--- Heart of the Wood proves rewriteCost itself). A gift's creature type is CR
--- 612.2a's word naming the token
+-- Heart of the Wood proves rewriteCost itself), and a count's counter kind
+-- rewriteCounterKind. A gift's creature type is CR 612.2a's word naming the token
 -- (docs/decisions/what-a-gift-does-after-a-text-change-swaps-its-creature-type.md).
 --
 -- Left as written: backup's printed abilities, compared against the COPIABLE
@@ -117,6 +117,7 @@ rewriteKeyword pairs =
     . Children.keywordChildren
       Children.keywordLeaves
         { Children.keywordFilter = Identity.Identity . rewrite pairs,
+          Children.keywordCounterKind = Identity.Identity . rewriteCounterKind pairs,
           Children.keywordCost = Identity.Identity . rewriteCost pairs,
           Children.keywordSubtype = Identity.Identity . TextWord.subtypeAfter pairs
         }

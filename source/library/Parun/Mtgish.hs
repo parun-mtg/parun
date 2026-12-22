@@ -708,7 +708,7 @@ numbered =
     ("Absorb", Keyword.Absorb),
     ("Frenzy", Keyword.Frenzy),
     ("Poisonous", Keyword.Poisonous),
-    ("Annihilator", Keyword.Annihilator),
+    ("Annihilator", Keyword.Annihilator . KeywordCount.Fixed),
     ("Tribute", Keyword.Tribute),
     ("Renown", Keyword.Renown),
     ("Fabricate", Keyword.Fabricate),

@@ -3481,7 +3481,7 @@ keywordFilters keyword = case keyword of
   Keyword.Equip (Equip.MkEquip cost choices _ mQuality _ _) -> keywordFramed (foldMap costFilters (cost : Foldable.concatMap NonEmpty.toList choices)) <> mintedTargetSlot (Maybe.maybeToList mQuality)
   _ -> keywordFramed (keywordPayloadFilters keyword)
 
--- The Filter a keyword's N carries: a tally's, and nothing else.
+-- The Filters a keyword's N carries: a tally's, and a keyword counter's.
 keywordCountFilters :: KeywordCount.KeywordCount Keyword.Keyword -> [Filter.Type.Filter Keyword.Keyword]
 keywordCountFilters n = case n of
   KeywordCount.Tally tally -> [KeywordTally.filter tally]
@@ -3489,6 +3489,7 @@ keywordCountFilters n = case n of
   KeywordCount.Power -> []
   KeywordCount.PlayerCounters _ -> []
   KeywordCount.LifeTotal _ -> []
+  KeywordCount.ObjectCounters kind -> fmap snd (counterKindFilters kind)
 
 keywordPayloadFilters :: Keyword.Keyword -> [Filter.Type.Filter Keyword.Keyword]
 keywordPayloadFilters keyword = case keyword of
@@ -3731,7 +3732,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Teamwork _ -> []
   -- CR 702.86a names no quality either: "N permanents" is written into the
   -- ability Parun.Engine.Keyword mints, not into the keyword.
-  Keyword.Annihilator _ -> []
+  Keyword.Annihilator n -> keywordCountFilters n
   -- CR 702.181a's and CR 702.189a's N is a count whose Filter the card may
   -- write (Avenger of the Fallen's creature cards); the Warrior token and the
   -- {R} are written into the abilities Parun.Engine.Keyword mints.
