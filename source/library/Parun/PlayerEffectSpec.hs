@@ -101,8 +101,8 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
-import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Stack as Stack
@@ -426,23 +426,23 @@ adjustmentSpec s =
       Spec.assertEqWith
         s
         "{W/U} offers {W} and {U}"
-        (Mana.hybridHalvesOf (ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored Color.White) (ManaType.Colored Color.Blue))))
+        (Production.hybridHalvesOf (ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored Color.White) (ManaType.Colored Color.Blue))))
         (Just [white, blue])
       Spec.assertEqWith
         s
         "{2/B} offers {B} and {2}"
-        (Mana.hybridHalvesOf (ManaSymbol.MonocoloredHybrid (ManaType.Colored Color.Black)))
+        (Production.hybridHalvesOf (ManaSymbol.MonocoloredHybrid (ManaType.Colored Color.Black)))
         (Just [black, ManaSymbol.Generic 2])
 
     -- CR 107.4f's hybrid Phyrexian symbol offers its two colours and not its 2
-    -- life (Mana.hybridHalvesOf says why). The scenarios
+    -- life (Production.hybridHalvesOf says why). The scenarios
     -- cr-118-7e-a-g-u-p-reduction-* and cr-118-7e-the-same-g-u-p-reduction-*
     -- prove each half against Synthetic Hybrid Phyrexian Discount.
     Spec.it s "CR 118.7e a hybrid Phyrexian reduction offers its two colours" $
       Spec.assertEqWith
         s
         "{G/U/P} offers {G} and {U}"
-        (Mana.hybridHalvesOf (ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian Color.Green Color.Blue)))
+        (Production.hybridHalvesOf (ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian Color.Green Color.Blue)))
         (Just [green, blue])
 
     -- The symbols CR 118.7e does NOT reach, and each for its own reason: a
@@ -451,10 +451,10 @@ adjustmentSpec s =
     -- and CR 118.7g makes an {S} reduction generic mana. A Just here would put a
     -- prompt in front of a player with nothing to decide.
     Spec.it s "a symbol with no halves is not asked about" $ do
-      Spec.assertEqWith s "{1}" (Mana.hybridHalvesOf (ManaSymbol.Generic 1)) Nothing
-      Spec.assertEqWith s "{G}" (Mana.hybridHalvesOf green) Nothing
-      Spec.assertEqWith s "{G/P}" (Mana.hybridHalvesOf phyrexianGreen) Nothing
-      Spec.assertEqWith s "{S}" (Mana.hybridHalvesOf ManaSymbol.Snow) Nothing
+      Spec.assertEqWith s "{1}" (Production.hybridHalvesOf (ManaSymbol.Generic 1)) Nothing
+      Spec.assertEqWith s "{G}" (Production.hybridHalvesOf green) Nothing
+      Spec.assertEqWith s "{G/P}" (Production.hybridHalvesOf phyrexianGreen) Nothing
+      Spec.assertEqWith s "{S}" (Production.hybridHalvesOf ManaSymbol.Snow) Nothing
 
     -- Parun.Types.ManaSymbol calls `Hybrid t t` degenerate rather than illegal,
     -- and no card prints one. Both halves are the same symbol, so there is
@@ -464,7 +464,7 @@ adjustmentSpec s =
       Spec.assertEqWith
         s
         "{W/W} offers {W}"
-        (Mana.hybridHalvesOf (ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored Color.White) (ManaType.Colored Color.White))))
+        (Production.hybridHalvesOf (ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored Color.White) (ManaType.Colored Color.White))))
         (Just [white])
 
     -- Both halves of a colour/colour hybrid really do bite a cost that prints

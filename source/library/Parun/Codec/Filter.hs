@@ -52,6 +52,7 @@ import qualified Parun.Codec.ParityOperand as ParityOperand
 import qualified Parun.Codec.PermanentAction as PermanentAction
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
+import qualified Parun.Codec.ProducedType as ProducedType
 import qualified Parun.Codec.ProductionTag as ProductionTag
 import qualified Parun.Codec.ProhibitedCost as ProhibitedCost
 import qualified Parun.Codec.SlotName as SlotName
@@ -116,7 +117,7 @@ codec keywordCodec =
       Arm.payload "HasColor" Color.codec Filter.HasColor (\x -> case x of Filter.HasColor y -> Just y; _ -> Nothing),
       Arm.payload "HasSubtype" Subtype.codec Filter.HasSubtype (\x -> case x of Filter.HasSubtype y -> Just y; _ -> Nothing),
       Arm.payload "ProducesColorOf" SlotName.codec Filter.ProducesColorOf (\x -> case x of Filter.ProducesColorOf y -> Just y; _ -> Nothing),
-      Arm.payload "CouldProduceTypeOf" SlotName.codec Filter.CouldProduceTypeOf (\x -> case x of Filter.CouldProduceTypeOf y -> Just y; _ -> Nothing),
+      Arm.payload "CouldProduceTypeOf" ProducedType.codec Filter.CouldProduceTypeOf (\x -> case x of Filter.CouldProduceTypeOf y -> Just y; _ -> Nothing),
       Arm.payload "HasName" CardName.codec Filter.HasName (\x -> case x of Filter.HasName y -> Just y; _ -> Nothing),
       Arm.payload "HasNameOriginallyPrintedIn" Expansion.codec Filter.HasNameOriginallyPrintedIn (\x -> case x of Filter.HasNameOriginallyPrintedIn y -> Just y; _ -> Nothing),
       Arm.payload "NameWordsAtLeast" Common.natural Filter.NameWordsAtLeast (\x -> case x of Filter.NameWordsAtLeast y -> Just y; _ -> Nothing),

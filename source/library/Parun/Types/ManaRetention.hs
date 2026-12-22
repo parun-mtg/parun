@@ -19,7 +19,7 @@ module Parun.Types.ManaRetention where
 --
 -- Not a Parun.Types.ProductionTag. Parun.Types.ManaUnit's haddock draws that line:
 -- a production tag is an observable fact about the production EVENT that
--- Parun.Engine.Mana.productionTagsGiven decides from the source's properties,
+-- Parun.Engine.Production.productionTagsGiven decides from the source's properties,
 -- and retention comes from the effect's wording instead. A snow source makes
 -- snow mana however the ability is worded; Shizuko's mana is retained because
 -- the card says so and for no other reason.

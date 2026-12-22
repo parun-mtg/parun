@@ -45,7 +45,7 @@ import qualified Parun.Engine.Event.Action as Event
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
-import qualified Parun.Engine.Mana as Mana
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Setup as Setup
@@ -2697,7 +2697,7 @@ reversingSome wanted decide p =
           (queue, asked) <- State.get
           State.put (queue, asked <> [NonEmpty.toList sources])
           pure (decide (Foldable.length asked) (NonEmpty.head sources))
-        Prompt.ChooseManaYield _ _ _ candidates -> pure (Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find ((==) wanted . fmap ManaUnit.manaType . Mana.yieldUnits) (NonEmpty.toList candidates)))
+        Prompt.ChooseManaYield _ _ _ candidates -> pure (Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find ((==) wanted . fmap ManaUnit.manaType . Production.yieldUnits) (NonEmpty.toList candidates)))
         Prompt.AnnounceHybridHalf _ _ _ _ offers -> pure (Maybe.fromMaybe (NonEmpty.head offers) (Foldable.find (\x -> Foldable.elem x wanted) (NonEmpty.toList offers)))
         _ -> pure (S.identityAnswer p)
 

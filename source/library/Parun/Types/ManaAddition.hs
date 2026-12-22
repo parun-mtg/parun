@@ -61,7 +61,7 @@ data ManaAddition = MkManaAddition
     -- A Quantity and not a number, because the count is as often read off the
     -- board as printed: Cabal Coffers' "Add {B} for each Swamp you control" is
     -- one instruction whose size CR 106.3 settles as it is carried out. Both
-    -- readers evaluate it -- Parun.Engine.Mana.manaOptionsOfGiven for CR 605.3b's
+    -- readers evaluate it -- Parun.Engine.Production.manaOptionsOfGiven for CR 605.3b's
     -- inline payment and Parun.Engine.Resolve.Arms.Damage's AddMana arm for one that
     -- resolves off the stack -- so the offered yield and the mana actually added
     -- measure the same board.

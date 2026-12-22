@@ -190,7 +190,7 @@ restrictionMet pid srcId ability gs restriction =
         -- somewhere it offers abilities from.
         --
         -- CR 605.3a's mana window asks this too, off the ability
-        -- Parun.Engine.Mana.manaRoutesOfGiven carries onto the route -- Loot, the
+        -- Parun.Engine.Production.manaRoutesOfGiven carries onto the route -- Loot, the
         -- Pathfinder's "{G}, {T}: Add three mana of any one color", which
         -- data/scenarios/mana's Loot boards prove. Nothing is CR 305.6's intrinsic
         -- route alone, which prints no rider, so the answer below is unreachable rather

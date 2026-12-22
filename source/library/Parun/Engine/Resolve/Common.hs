@@ -5073,7 +5073,7 @@ noSubgame = pure Result.Drawn
 -- color" of mana added (ManaAddition.choosesColor) -- each put back on `source`
 -- as it stood on `before`, the board the ability began resolving on. Such a
 -- choice is no "the chosen color" another ability of the source refers to, nor
--- one a later unit of its mana carries (Mana.sourceChoicesOf); a linked one
+-- one a later unit of its mana carries (Production.sourceChoicesOf); a linked one
 -- (ChooseQuality.linked) stands. Parun.Engine.Cost.tapForManaWith ends a mana
 -- ability's the same way. Proved by data/scenarios/mana-source's Distorting
 -- Lens, Scuttlemutt and Synthetic Prism Myr scenarios; Shapeshifter's proves

@@ -42,9 +42,9 @@ import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Keyword as Keyword.Engine
-import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Target as Target
@@ -254,6 +254,7 @@ import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounters as PutCounters
@@ -408,6 +409,9 @@ sourceFramed framing = case framing of
   CardSpec.SlotPoolFramed -> False
   -- Unframed's posture likewise, kept when it was split off for CR 205.3m's.
   CardSpec.ChosenEntryHostFramed -> False
+  -- Unframed's posture likewise, kept when it was split off for CR 106.7's
+  -- could-produce atom.
+  CardSpec.SelfReductionFramed -> False
   -- Conservative, Unframed's posture: matched through
   -- Projection.sourceContext, which reads the source's CR 607.2d choices live,
   -- not as the resolution saw them (CR 608.2h); the bake fixes only colours.
@@ -1461,25 +1465,23 @@ couldBeTargetedByOffends card =
 couldProduceTypeOfTag :: Text.Text
 couldProduceTypeOfTag = Text.pack "CouldProduceTypeOf"
 
--- How many could-produce atoms this card carries in an effect's ref, and how
--- many anywhere else. The second number is the offence.
+-- How many could-produce atoms this card carries in a target slot, an effect's
+-- ref or a spell's reduction of its own cost, and how many anywhere else. The
+-- second number is the offence.
 couldProduceTypeOfCounts :: CardSpec.Surveyed -> (Int, Int)
 couldProduceTypeOfCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms couldProduceTypeOfTag f) (filter (\(framing, _) -> (framing == CardSpec.SourceHostFramed) == wanted) (CardSpec.surveyedFilters card)))
+  let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms couldProduceTypeOfTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.InTargetSlot, CardSpec.SourceHostFramed, CardSpec.SelfReductionFramed] == wanted) (CardSpec.surveyedFilters card)))
    in (total True, total False)
 
--- Filter.CouldProduceTypeOf is answered only by
--- Parun.Engine.Mana.bakeCouldProduce, which bakes an applied effect's object
--- references; anywhere else it is a silent False. canAttachToSubjectOffends'
--- two offences, and a third: an atom the bake's own walk does not reach
--- (Mana.couldProduceReached), which an effect's ref frames too -- its
--- quantity's Filter, say.
+-- Filter.CouldProduceTypeOf is answerable only where Filter.Context's
+-- couldProduce is filled: Parun.Engine.Target.slotContext,
+-- Parun.Engine.Resolve.Slots.effectContext and
+-- Parun.Engine.Cost.selfReductions. Anywhere else it is a silent False.
+-- canAttachToSubjectOffends' two offences.
 couldProduceTypeOfOffends :: CardSpec.Surveyed -> Bool
 couldProduceTypeOfOffends card =
   let (framed, unframedCount) = couldProduceTypeOfCounts card
-      total = CardSpec.surveyedAtoms couldProduceTypeOfTag card
-      reached = Foldable.length (Foldable.concatMap Mana.couldProduceReached (CardSpec.surveyedAuthoredEffects card))
-   in unframedCount /= 0 || framed + unframedCount /= total || reached /= total
+   in unframedCount /= 0 || framed + unframedCount /= CardSpec.surveyedAtoms couldProduceTypeOfTag card
 
 -- The CR 205.2a subject's-host tag, spelled once.
 hostOfSubjectCardTypeTag :: Text.Text
@@ -1790,7 +1792,7 @@ hasChosenSubtypeCounts card =
 
 -- CR 205.2a's chosen card type in the source-framed positions and a granted
 -- bare protection quality (grantedChosen, Serra's Emissary): no mana unit
--- bakes it (Parun.Engine.Mana.sourceChoicesOf), so a restriction cannot
+-- bakes it (Parun.Engine.Production.sourceChoicesOf), so a restriction cannot
 -- answer it.
 hasChosenCardTypeCounts :: CardSpec.Surveyed -> (Int, Int)
 hasChosenCardTypeCounts card =
@@ -1998,7 +2000,7 @@ pooledAtom atom = case atom of
 -- triggeredManaCounts), which both its readers frame by the trigger's
 -- bindings: Parun.Engine.Mana.triggerAdds for a triggered mana ability's yield
 -- and Parun.Engine.Resolve.Arms.Damage's AddMana arm. An activated ability's
--- is not, Mana.manaOptionsOfGiven reading its count in a bare source context.
+-- is not, Production.manaOptionsOfGiven reading its count in a bare source context.
 framedNameCounts :: CardSpec.Surveyed -> (Int, Int)
 framedNameCounts card
   | CardSpec.surveyedAtoms (Text.pack "Shares") card == 0 = (0, 0)
@@ -2941,13 +2943,13 @@ producedByOffends face =
    in go (CardSpec.encodeFace face {Face.alternativeCosts = [], Face.castingRestrictions = filter (not . spendRule) (Face.castingRestrictions face)})
 
 -- A face asking about mana from a supertype, subtype or card type
--- Parun.Engine.Mana.productionTagsGiven never stamps, which would answer 0
+-- Parun.Engine.Production.productionTagsGiven never stamps, which would answer 0
 -- however the spell was paid for.
 untaggedTagOffends :: CardSpec.Surveyed -> Bool
 untaggedTagOffends face =
-  let stampedSupertypes = fmap (Codec.encode Supertype.Codec.codec) (Set.toList Mana.taggedSupertypes)
-      stampedSubtypes = fmap (Codec.encode Subtype.Codec.codec) (Set.toList Mana.taggedSubtypes)
-      stampedCardTypes = fmap (Codec.encode CardType.Codec.codec) (Set.toList Mana.taggedCardTypes)
+  let stampedSupertypes = fmap (Codec.encode Supertype.Codec.codec) (Set.toList Production.taggedSupertypes)
+      stampedSubtypes = fmap (Codec.encode Subtype.Codec.codec) (Set.toList Production.taggedSubtypes)
+      stampedCardTypes = fmap (Codec.encode CardType.Codec.codec) (Set.toList Production.taggedCardTypes)
    in Foldable.any (\x -> Foldable.notElem x stampedSupertypes) (productionTagPayloads "Supertype" face)
         || Foldable.any (\x -> Foldable.notElem x stampedSubtypes) (productionTagPayloads "Subtype" face)
         || Foldable.any (\x -> Foldable.notElem x stampedCardTypes) (productionTagPayloads "CardType" face)
@@ -3144,23 +3146,18 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.CouldBeTargetedBy (SlotName.MkSlotName (Text.pack "thatSpell")))) Nothing]}
     Spec.assertBool s (couldBeTargetedByOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
     Spec.assertEqWith s "counted outside the admitted position" (couldBeTargetedByCounts (CardSpec.survey restricted)) (2, 1)
-  Spec.it s "CR 106.7 no card asks CouldProduceTypeOf outside an effect's ref" $ do
+  Spec.it s "CR 106.7 no card asks CouldProduceTypeOf outside a target slot, an effect's ref or a spell's own cost reduction" $ do
     let offenders = fmap fst (filter (Foldable.any couldProduceTypeOfOffends . snd) pool)
-    Spec.assertEqWith s "the atom sits only in an effect's ref" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atom is framed by its effect's ref" couldProduceTypeOfCounts [("Mana Web", 1)]
+    Spec.assertEqWith s "the atom sits only where the context answers it" (fmap (S.nameOf . Printing.card) offenders) []
+    -- One author per admitted position: Break the Ice's slot and its overloaded
+    -- ref, Mana Web's ref, Obsidian Charmaw's count.
+    assertAuthors s registry pool "each author's atoms are framed" couldProduceTypeOfCounts [("Break the Ice", 2), ("Mana Web", 1), ("Obsidian Charmaw", 1)]
     -- The lint's own proof: the same atom in a static restriction's affected set.
     web <- S.printingOf s registry "Mana Web"
     let face = S.combinedFace web
-        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.CouldProduceTypeOf (SlotName.MkSlotName (Text.pack "thatManaSource")))) Nothing]}
+        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.CouldProduceTypeOf (ProducedType.OfSlot (SlotName.MkSlotName (Text.pack "thatManaSource"))))) Nothing]}
     Spec.assertBool s (couldProduceTypeOfOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
     Spec.assertEqWith s "counted outside the admitted position" (couldProduceTypeOfCounts (CardSpec.survey restricted)) (1, 1)
-    -- And in a position an effect's ref frames but the bake never enters: the
-    -- quantity of a ref's own count.
-    let counted = Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.CouldProduceTypeOf (SlotName.MkSlotName (Text.pack "thatManaSource"))) Aggregation.Members)
-        revealed = Effect.Reveal (Reveal.MkReveal (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) counted Nothing LibraryPosition.Top)) Nothing Nothing)
-        unreached = face {Face.triggeredAbilities = fmap (\ability -> CardSpec.oneEffectTrigger (TriggeredAbility.condition ability) revealed) (Face.triggeredAbilities face)}
-    Spec.assertEqWith s "framed as an effect's ref" (couldProduceTypeOfCounts (CardSpec.survey unreached)) (1, 0)
-    Spec.assertBool s (couldProduceTypeOfOffends (CardSpec.survey unreached)) "the atom the bake does not reach offends"
   -- CR 201.4's chosen name is CR 701.3a's atom in nearly the same frame:
   -- answerable only where the resolution's own context is built
   -- (Parun.Engine.Resolve.Slots.effectContext), and a silent False everywhere
@@ -5345,7 +5342,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         (CardSpec.StoredClassFramed, [bound]),
         (CardSpec.StoredBlockersFramed, [bound]),
         (CardSpec.ChosenSourceFramed, [bound]),
-        (CardSpec.ChosenEntryHostFramed, [bound])
+        (CardSpec.ChosenEntryHostFramed, [bound]),
+        (CardSpec.SelfReductionFramed, [bound])
       ]
   -- A comparison against the SOURCE's measures, names (CR 702.60a's ripple),
   -- colours (CR 702.78a's conspire) or creature types (CR 702.38a's amplify) is
@@ -7148,8 +7146,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 ]
             }
     Spec.assertEqWith s "and one in an affected set is seen" (yoursCounts (CardSpec.survey planted), yoursOffends (CardSpec.survey planted)) ((0, 1), True)
-  -- CR 106.3: a unit records only the supertypes Mana.taggedSupertypes,
-  -- subtypes Mana.taggedSubtypes and card types Mana.taggedCardTypes list, so a
+  -- CR 106.3: a unit records only the supertypes Production.taggedSupertypes,
+  -- subtypes Production.taggedSubtypes and card types Production.taggedCardTypes list, so a
   -- card asking about mana from any other would read 0 for every payment.
   Spec.it s "CR 106.3 no card asks about mana from a supertype, subtype or card type the engine does not stamp" $ do
     let offenders = fmap fst (filter (Foldable.any untaggedTagOffends . snd) pool)

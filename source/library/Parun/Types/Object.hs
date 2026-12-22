@@ -283,7 +283,7 @@ data Object = MkObject
     -- Quantity.ChosenSubtypes, a count, and by
     -- Modification.ChosenSubtype and Filter.HasChosenSubtype off the
     -- effect's SOURCE -- in a CR 106.6 restriction through the value
-    -- Parun.Engine.Mana.sourceChoicesOf bakes onto a mana unit at production.
+    -- Parun.Engine.Production.sourceChoicesOf bakes onto a mana unit at production.
     -- A sibling of chosenColors rather than one generalized
     -- choice map, whose sum-typed value every reader would have to re-narrow. Not
     -- a copiable value and per-incarnation, for that field's reasons.

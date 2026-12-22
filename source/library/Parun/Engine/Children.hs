@@ -476,6 +476,7 @@ import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 import qualified Parun.Types.Prevention as Prevention
 import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
+import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
@@ -676,7 +677,8 @@ filterChildren children predicate = case predicate of
   Filter.Shares trait anchor -> fmap (Filter.Shares trait) (anchorChildren children anchor)
   Filter.HasSubtype _ -> pure predicate
   Filter.ProducesColorOf name -> fmap Filter.ProducesColorOf (slot children SlotArity.One name)
-  Filter.CouldProduceTypeOf name -> fmap Filter.CouldProduceTypeOf (slot children SlotArity.One name)
+  Filter.CouldProduceTypeOf (ProducedType.OfType _) -> pure predicate
+  Filter.CouldProduceTypeOf (ProducedType.OfSlot name) -> fmap (Filter.CouldProduceTypeOf . ProducedType.OfSlot) (slot children SlotArity.One name)
   Filter.HasName _ -> pure predicate
   Filter.HasNameOriginallyPrintedIn _ -> pure predicate
   Filter.NameWordsAtLeast _ -> pure predicate

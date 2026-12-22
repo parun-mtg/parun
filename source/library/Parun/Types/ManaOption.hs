@@ -60,7 +60,7 @@ data ManaOption = MkManaOption
     -- pools.
     --
     -- Keyed by the REFERENCE and not by a resolved PlayerId, because an option
-    -- is enumerated off the card (Parun.Engine.Mana.manaOptionsOfGiven) and the
+    -- is enumerated off the card (Parun.Engine.Production.manaOptionsOfGiven) and the
     -- roster it names is a fact about the board at the moment the ability is
     -- activated. Parun.Engine.Mana.recipientsOf is the one resolver both the
     -- payment (Parun.Engine.Cost.tapForManaWith) and the supply model
@@ -86,7 +86,7 @@ data ManaOption = MkManaOption
     -- the same reason the cost is: the option is what the player was offered,
     -- and two routes alike in cost and yield but not in what else they do are
     -- two options rather than one (ListUtils.nubOrd in
-    -- Parun.Engine.Mana.manaOptionsOfGiven compares this too).
+    -- Parun.Engine.Production.manaOptionsOfGiven compares this too).
     steps :: [(Clause.Clause Card.Card (GrantedAbility.GrantedAbility Card.Card), Map.Map PlayerRef.PlayerRef Mana.Mana)]
   }
   deriving (Eq, Ord, Show)

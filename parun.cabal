@@ -1790,6 +1790,8 @@ library
     Parun.Codec.PrintingSpec
     Parun.Codec.PrintingTable
     Parun.Codec.PrintingTableSpec
+    Parun.Codec.ProducedType
+    Parun.Codec.ProducedTypeSpec
     Parun.Codec.ProductionTag
     Parun.Codec.ProductionTagSpec
     Parun.Codec.Prohibit
@@ -2528,6 +2530,7 @@ library
     Parun.Engine.Populate
     Parun.Engine.PregameExile
     Parun.Engine.Prepare
+    Parun.Engine.Production
     Parun.Engine.Projection
     Parun.Engine.Projection.Rewrite
     Parun.Engine.Projection.View
@@ -3810,6 +3813,7 @@ library
     Parun.Types.PrintingId
     Parun.Types.PrintingTable
     Parun.Types.PriorityWindow
+    Parun.Types.ProducedType
     Parun.Types.ProductionTag
     Parun.Types.Program
     Parun.Types.Prohibit

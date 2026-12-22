@@ -58,9 +58,9 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.GrandMelee as GrandMelee
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Ledger as Ledger
-import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.PlayerView as PlayerView
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Resolve.Effect as Resolve
@@ -2020,12 +2020,12 @@ answerActionChoice key verb choices asked =
         -- A miss names every yield offered, whole units and all: a unit's
         -- production tags (an artifact's Artifact) are easy to leave out.
         Prompt.Type.ChooseManaYield _ _ _ candidates ->
-          let offeredYields = fmap (Mana.Type.MkMana . Mana.yieldUnits) (NonEmpty.toList candidates)
+          let offeredYields = fmap (Mana.Type.MkMana . Production.yieldUnits) (NonEmpty.toList candidates)
               unmatched = failWith (Failure.MkUnexpectedActionChoice key verb kind (fmap (Common.render . Codec.encode Codec.Mana.codec) offeredYields))
            in case Seq.viewl (Choices.manaYields choices) of
                 Seq.EmptyL -> unmatched
                 -- Recipient-blind: the yield is matched on its units alone.
-                wanted :< rest -> case filter ((== Mana.Type.unwrap wanted) . Mana.yieldUnits) (NonEmpty.toList candidates) of
+                wanted :< rest -> case filter ((== Mana.Type.unwrap wanted) . Production.yieldUnits) (NonEmpty.toList candidates) of
                   [option] -> do
                     updateChoices (\current -> current {Choices.manaYields = rest})
                     pure option

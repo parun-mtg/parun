@@ -3149,7 +3149,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
 -- CR 607.2d's link is resolved by reading Object.chosenColors off the BEARER,
 -- which is the object the triggered ability is on: Gauntlet of Power's "of the
 -- chosen color" means the colour its own "As this artifact enters, choose a
--- color" settled. Parun.Engine.Mana.produced resolves ManaProduction.Chosen
+-- color" settled. Parun.Engine.Production.produced resolves ManaProduction.Chosen
 -- the same way and off the same field, and a permanent with nothing chosen
 -- narrows to nothing here for that function's reason -- a colour the engine
 -- invented would be a player's choice made for them.
