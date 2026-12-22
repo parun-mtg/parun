@@ -296,6 +296,7 @@ board seats active step =
               Board.turn = 1,
               Board.phase = step,
               Board.crowns = Map.empty,
+              Board.initiative = Nothing,
               Board.attackOption = Just AttackOption.MultiplePlayers,
               Board.brawl = False,
               Board.sharedTeamTurns = False,

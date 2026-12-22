@@ -2026,6 +2026,8 @@ library
     Parun.Codec.SlotNameSpec
     Parun.Codec.SlotStep
     Parun.Codec.SlotStepSpec
+    Parun.Codec.SoleDesignation
+    Parun.Codec.SoleDesignationSpec
     Parun.Codec.Source
     Parun.Codec.SourceChoices
     Parun.Codec.SourceChoicesSpec
@@ -3955,6 +3957,7 @@ library
     Parun.Types.SlotName
     Parun.Types.SlotStep
     Parun.Types.Snapshots
+    Parun.Types.SoleDesignation
     Parun.Types.Source
     Parun.Types.SourceChoices
     Parun.Types.SourceDealtDamage

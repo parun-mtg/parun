@@ -100,6 +100,7 @@ import qualified Parun.Codec.SlotChooserSpec
 import qualified Parun.Codec.SlotCountSpec
 import qualified Parun.Codec.SlotNameSpec
 import qualified Parun.Codec.SlotStepSpec
+import qualified Parun.Codec.SoleDesignationSpec
 import qualified Parun.Codec.SourceChoicesSpec
 import qualified Parun.Codec.SourceDealtDamageSpec
 import qualified Parun.Codec.SourcePlayerSpec
@@ -238,6 +239,7 @@ spec s = do
   Parun.Codec.SlotCountSpec.spec s
   Parun.Codec.SlotNameSpec.spec s
   Parun.Codec.SlotStepSpec.spec s
+  Parun.Codec.SoleDesignationSpec.spec s
   Parun.Codec.SourceChoicesSpec.spec s
   Parun.Codec.SourceDealtDamageSpec.spec s
   Parun.Codec.SourcePlayerSpec.spec s

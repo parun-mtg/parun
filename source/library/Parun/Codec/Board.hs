@@ -25,6 +25,7 @@ codec =
       <*> Fields.defaulted "turn" 1 Common.natural Board.turn
       <*> Fields.required "step" Phase.flat Board.phase
       <*> Crown.holders Label.codec Board.crowns
+      <*> Fields.defaulted "initiative" Nothing (Common.maybe Label.codec) Board.initiative
       <*> Fields.defaulted "attackOption" (Just AttackOption.MultiplePlayers) (Common.maybe Arm.enum) Board.attackOption
       <*> Fields.defaulted "brawl" False Common.boolean Board.brawl
       <*> Fields.defaulted "sharedTeamTurns" False Common.boolean Board.sharedTeamTurns

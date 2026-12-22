@@ -69,6 +69,7 @@ import qualified Parun.Types.AttackCount as AttackCount
 import qualified Parun.Types.AttackLimitUnless as AttackLimitUnless
 import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.AttackTrigger as AttackTrigger
+import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
@@ -2060,7 +2061,15 @@ attackTriggerChildren c trigger = case trigger of
   AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger who attacked attackers) ->
     fmap
       AttackTrigger.Attacked
-      (AttackedTrigger.MkAttackedTrigger who attacked <$> traverse (attackCountChildren c) attackers)
+      ( AttackedTrigger.MkAttackedTrigger who
+          <$> ( case attacked of
+                  AttackedSubject.Related _ _ -> pure attacked
+                  AttackedSubject.NamedBySource _ -> pure attacked
+                  AttackedSubject.Source -> pure attacked
+                  AttackedSubject.PlayerWho condition -> fmap AttackedSubject.PlayerWho (triggerState c condition)
+              )
+          <*> traverse (attackCountChildren c) attackers
+      )
   AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger who attackers frequency while_) ->
     fmap
       AttackTrigger.Declaration

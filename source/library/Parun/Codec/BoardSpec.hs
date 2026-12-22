@@ -35,6 +35,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.turn = 1,
           Board.Type.phase = Phase.Type.Combat CombatStep.Type.DeclareAttackers,
           Board.Type.crowns = Map.empty,
+          Board.Type.initiative = Nothing,
           Board.Type.attackOption = Just AttackOption.Type.MultiplePlayers,
           Board.Type.brawl = False,
           Board.Type.sharedTeamTurns = False,
@@ -45,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.ante = False
         }
       " {\"seats\":[{\"name\":\"alice\"},{\"name\":\"bob\"}],\"active\":\"alice\",\"step\":\"DeclareAttackers\"} "
-  Spec.it s "a monarch" $
+  Spec.it s "a monarch, and who has the initiative" $
     Common.assertCodec
       s
       Board.codec
@@ -56,6 +57,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.turn = 1,
           Board.Type.phase = Phase.Type.PrecombatMain,
           Board.Type.crowns = Map.singleton Crown.Monarch (Label.Type.MkLabel (Text.pack "bob")),
+          Board.Type.initiative = Just (Label.Type.MkLabel (Text.pack "alice")),
           Board.Type.attackOption = Just AttackOption.Type.MultiplePlayers,
           Board.Type.brawl = False,
           Board.Type.sharedTeamTurns = False,
@@ -65,7 +67,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.alternatingTeams = False,
           Board.Type.ante = False
         }
-      " {\"seats\":[{\"name\":\"alice\"},{\"name\":\"bob\"}],\"active\":\"alice\",\"step\":\"PrecombatMain\",\"monarch\":\"bob\"} "
+      " {\"seats\":[{\"name\":\"alice\"},{\"name\":\"bob\"}],\"active\":\"alice\",\"step\":\"PrecombatMain\",\"monarch\":\"bob\",\"initiative\":\"alice\"} "
   Spec.it s "an attack option, and none" $ do
     Common.assertCodec
       s
@@ -77,6 +79,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.turn = 1,
           Board.Type.phase = Phase.Type.PrecombatMain,
           Board.Type.crowns = Map.empty,
+          Board.Type.initiative = Nothing,
           Board.Type.attackOption = Just AttackOption.Type.Leftward,
           Board.Type.brawl = False,
           Board.Type.sharedTeamTurns = False,
@@ -97,6 +100,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.turn = 1,
           Board.Type.phase = Phase.Type.PrecombatMain,
           Board.Type.crowns = Map.empty,
+          Board.Type.initiative = Nothing,
           Board.Type.attackOption = Nothing,
           Board.Type.brawl = False,
           Board.Type.sharedTeamTurns = False,
@@ -118,6 +122,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.turn = 1,
           Board.Type.phase = Phase.Type.PrecombatMain,
           Board.Type.crowns = Map.empty,
+          Board.Type.initiative = Nothing,
           Board.Type.attackOption = Just AttackOption.Type.MultiplePlayers,
           Board.Type.brawl = True,
           Board.Type.sharedTeamTurns = True,
@@ -139,6 +144,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.turn = 2,
           Board.Type.phase = Phase.Type.PrecombatMain,
           Board.Type.crowns = Map.empty,
+          Board.Type.initiative = Nothing,
           Board.Type.attackOption = Just AttackOption.Type.MultiplePlayers,
           Board.Type.brawl = False,
           Board.Type.sharedTeamTurns = False,
@@ -160,6 +166,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
           Board.Type.turn = 1,
           Board.Type.phase = Phase.Type.PrecombatMain,
           Board.Type.crowns = Map.empty,
+          Board.Type.initiative = Nothing,
           Board.Type.attackOption = Just AttackOption.Type.MultiplePlayers,
           Board.Type.brawl = False,
           Board.Type.sharedTeamTurns = False,

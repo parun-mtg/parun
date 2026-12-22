@@ -131,6 +131,7 @@ import qualified Parun.Types.AttackLimitUnless as AttackLimitUnless
 import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackTrigger as AttackTrigger
+import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
@@ -4835,6 +4836,12 @@ triggerConditionFilters triggerCondition =
                   Just count <- [AttackedTrigger.attackers t]
                   pure (AttackCount.filter count)
               )
+              <> foldMap
+                (frame Unframed . conditionFilters)
+                ( do
+                    AttackedSubject.PlayerWho condition <- [AttackedTrigger.attacked t]
+                    pure condition
+                )
           AttackTrigger.Declaration t ->
             unframed
               ( do

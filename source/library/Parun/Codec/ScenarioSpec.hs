@@ -43,6 +43,7 @@ spec s = Spec.describe s "Parun.Codec.Scenario" $ do
                   Board.Type.turn = 1,
                   Board.Type.phase = Phase.Type.PrecombatMain,
                   Board.Type.crowns = Map.empty,
+                  Board.Type.initiative = Nothing,
                   Board.Type.attackOption = Just AttackOption.Type.MultiplePlayers,
                   Board.Type.brawl = False,
                   Board.Type.sharedTeamTurns = False,
