@@ -1,0 +1,374 @@
+{
+  "faces": [
+    {
+      "name": "Urza's Saga",
+      "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — This Saga gains \"{T}: Add {C}.\"\nII — This Saga gains \"{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'\"\nIII — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "CountersChange",
+            "value": {
+              "kind": {
+                "type": "OfKind",
+                "value": {
+                  "type": "Lore"
+                }
+              },
+              "motion": {
+                "type": "Put",
+                "value": "AnyPlayer"
+              },
+              "threshold": 1
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Indefinite"
+                          },
+                          "modification": {
+                            "type": "GainAbility",
+                            "value": {
+                              "type": "Activated",
+                              "value": {
+                                "cost": {
+                                  "components": [
+                                    {
+                                      "type": "TapThis"
+                                    }
+                                  ],
+                                  "mana": []
+                                },
+                                "modal": {
+                                  "modes": [
+                                    {
+                                      "clauses": [
+                                        {
+                                          "effects": [
+                                            {
+                                              "type": "AddMana",
+                                              "value": {
+                                                "production": {
+                                                  "type": "OfType",
+                                                  "value": {
+                                                    "type": "Colorless"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "CountersChange",
+            "value": {
+              "kind": {
+                "type": "OfKind",
+                "value": {
+                  "type": "Lore"
+                }
+              },
+              "motion": {
+                "type": "Put",
+                "value": "AnyPlayer"
+              },
+              "threshold": 2
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "Indefinite"
+                          },
+                          "modification": {
+                            "type": "GainAbility",
+                            "value": {
+                              "type": "Activated",
+                              "value": {
+                                "cost": {
+                                  "components": [
+                                    {
+                                      "type": "TapThis"
+                                    }
+                                  ],
+                                  "mana": [
+                                    {
+                                      "type": "Generic",
+                                      "value": 2
+                                    }
+                                  ]
+                                },
+                                "modal": {
+                                  "modes": [
+                                    {
+                                      "clauses": [
+                                        {
+                                          "effects": [
+                                            {
+                                              "type": "Create",
+                                              "value": {
+                                                "card": {
+                                                  "faces": [
+                                                    {
+                                                      "name": "Construct Token",
+                                                      "power": {
+                                                        "type": "Literal",
+                                                        "value": 0
+                                                      },
+                                                      "staticAbilities": [
+                                                        {
+                                                          "affected": {
+                                                            "type": "Matching",
+                                                            "value": {
+                                                              "type": "IsSource"
+                                                            }
+                                                          },
+                                                          "modifications": [
+                                                            {
+                                                              "type": "ModifyPowerToughness",
+                                                              "value": {
+                                                                "power": {
+                                                                  "type": "Count",
+                                                                  "value": {
+                                                                    "aggregation": {
+                                                                      "type": "Members"
+                                                                    },
+                                                                    "filter": {
+                                                                      "type": "And",
+                                                                      "value": [
+                                                                        {
+                                                                          "type": "HasCardType",
+                                                                          "value": "Artifact"
+                                                                        },
+                                                                        {
+                                                                          "type": "HeldBy",
+                                                                          "value": {
+                                                                            "holder": "Controller",
+                                                                            "relation": "You"
+                                                                          }
+                                                                        }
+                                                                      ]
+                                                                    },
+                                                                    "scope": {
+                                                                      "type": "InZone",
+                                                                      "value": {
+                                                                        "player": {
+                                                                          "type": "Relative",
+                                                                          "value": "AnyPlayer"
+                                                                        },
+                                                                        "zone": "Battlefield"
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                },
+                                                                "toughness": {
+                                                                  "type": "Count",
+                                                                  "value": {
+                                                                    "aggregation": {
+                                                                      "type": "Members"
+                                                                    },
+                                                                    "filter": {
+                                                                      "type": "And",
+                                                                      "value": [
+                                                                        {
+                                                                          "type": "HasCardType",
+                                                                          "value": "Artifact"
+                                                                        },
+                                                                        {
+                                                                          "type": "HeldBy",
+                                                                          "value": {
+                                                                            "holder": "Controller",
+                                                                            "relation": "You"
+                                                                          }
+                                                                        }
+                                                                      ]
+                                                                    },
+                                                                    "scope": {
+                                                                      "type": "InZone",
+                                                                      "value": {
+                                                                        "player": {
+                                                                          "type": "Relative",
+                                                                          "value": "AnyPlayer"
+                                                                        },
+                                                                        "zone": "Battlefield"
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      ],
+                                                      "toughness": {
+                                                        "type": "Literal",
+                                                        "value": 0
+                                                      },
+                                                      "typeLine": {
+                                                        "subtypes": [
+                                                          "Construct"
+                                                        ],
+                                                        "types": [
+                                                          "Artifact",
+                                                          "Creature"
+                                                        ]
+                                                      }
+                                                    }
+                                                  ]
+                                                },
+                                                "quantity": {
+                                                  "type": "Literal",
+                                                  "value": 1
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "CountersChange",
+            "value": {
+              "kind": {
+                "type": "OfKind",
+                "value": {
+                  "type": "Lore"
+                }
+              },
+              "motion": {
+                "type": "Put",
+                "value": "AnyPlayer"
+              },
+              "threshold": 3
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Search",
+                        "value": {
+                          "destination": "Battlefield",
+                          "filter": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Artifact"
+                              },
+                              {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasManaCost",
+                                    "value": [
+                                      {
+                                        "type": "Generic",
+                                        "value": 0
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "HasManaCost",
+                                    "value": [
+                                      {
+                                        "type": "Generic",
+                                        "value": 1
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "owner": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "searcher": {
+                            "type": "Relative",
+                            "value": "You"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Urzas",
+          "Saga"
+        ],
+        "types": [
+          "Enchantment",
+          "Land"
+        ]
+      }
+    }
+  ]
+}
