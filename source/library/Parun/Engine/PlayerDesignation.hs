@@ -11,11 +11,12 @@
 -- Where it DIVERGES from speed is that neither rule is a state-based action.
 -- Both are static abilities -- "any time you control ... you have ..." -- so the
 -- check runs in Engine.performSettle beside Parun.Engine.Daytime's, which is there
--- for the same reason: CR 704.3 makes "whenever a player would get priority" the
--- coarsest moment anything could observe the condition, so settling there is
--- indistinguishable from checking continuously. CR 702.131d and CR 702.195c both
--- put the reapplication of continuous effects after the gain and before the
--- trigger check, which is where performSettle's loop already puts it.
+-- for the same reason: CR 704.3's "whenever a player would get priority" is when
+-- most of what reads a mark next looks. Not implemented: a mark gained partway
+-- through a resolution, which a later instruction of it reads (#14626). CR 702.131d
+-- and CR 702.195c both put the reapplication of continuous effects after the
+-- gain and before the trigger check, which is where performSettle's loop already
+-- puts it.
 --
 -- CR 702.131a is the third check here, and the one that is NOT continuous:
 -- ascend on an instant or sorcery is a SPELL ability, performed once as the spell

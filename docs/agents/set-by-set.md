@@ -263,6 +263,12 @@ A stale transcription looks exactly like a missing capability: grep
 `data/cards/` for a card already using it before concluding. Having fixed one
 card, sweep the corpus for its siblings.
 
+An "instead" or "otherwise" is decided once. Two clauses with opposite
+conditions ask twice: where the first can make the second's hold (a dredged
+draw, a card moved into the zone counted), bind the number first with
+`BindAmount` (Visions of Beyond). `NoneTaken` is not "otherwise": it asks
+whether the named clause's instructions ran, as a cost (CR 118.12).
+
 A hand-written card runs `parun oracle` and then `-p Parun.Ingest -p
 Parun.Engine.Card.Lint -p Parun.Cards` before the push (`CLAUDE.md`):
 `parun oracle` gives a

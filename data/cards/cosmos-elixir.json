@@ -32,16 +32,30 @@
               {
                 "clauses": [
                   {
+                    "effects": [
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "LifeTotal",
+                            "value": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
+                          },
+                          "slot": "life"
+                        }
+                      }
+                    ]
+                  },
+                  {
                     "condition": {
                       "type": "Compares",
                       "value": {
                         "comparison": "GreaterThan",
                         "measured": {
-                          "type": "LifeTotal",
-                          "value": {
-                            "type": "Relative",
-                            "value": "You"
-                          }
+                          "type": "InSlot",
+                          "value": "life"
                         },
                         "threshold": {
                           "type": "StartingLifeTotal",
@@ -74,11 +88,8 @@
                       "value": {
                         "comparison": "AtMost",
                         "measured": {
-                          "type": "LifeTotal",
-                          "value": {
-                            "type": "Relative",
-                            "value": "You"
-                          }
+                          "type": "InSlot",
+                          "value": "life"
                         },
                         "threshold": {
                           "type": "StartingLifeTotal",

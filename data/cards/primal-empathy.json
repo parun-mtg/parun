@@ -46,6 +46,128 @@
               {
                 "clauses": [
                   {
+                    "effects": [
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              },
+                              "scope": {
+                                "type": "InZone",
+                                "value": {
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "AnyPlayer"
+                                  },
+                                  "zone": "Battlefield"
+                                }
+                              }
+                            }
+                          },
+                          "slot": "mine"
+                        }
+                      },
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "Plus",
+                            "value": {
+                              "left": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Greatest",
+                                    "value": {
+                                      "type": "Measure",
+                                      "value": "Power"
+                                    }
+                                  },
+                                  "filter": {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  "scope": {
+                                    "type": "InZone",
+                                    "value": {
+                                      "player": {
+                                        "type": "Relative",
+                                        "value": "AnyPlayer"
+                                      },
+                                      "zone": "Battlefield"
+                                    }
+                                  }
+                                }
+                              },
+                              "right": {
+                                "type": "Negate",
+                                "value": {
+                                  "type": "Count",
+                                  "value": {
+                                    "aggregation": {
+                                      "type": "Greatest",
+                                      "value": {
+                                        "type": "Measure",
+                                        "value": "Power"
+                                      }
+                                    },
+                                    "filter": {
+                                      "type": "And",
+                                      "value": [
+                                        {
+                                          "type": "HasCardType",
+                                          "value": "Creature"
+                                        },
+                                        {
+                                          "type": "HeldBy",
+                                          "value": {
+                                            "holder": "Controller",
+                                            "relation": "You"
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "scope": {
+                                      "type": "InZone",
+                                      "value": {
+                                        "player": {
+                                          "type": "Relative",
+                                          "value": "AnyPlayer"
+                                        },
+                                        "zone": "Battlefield"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "slot": "behind"
+                        }
+                      }
+                    ]
+                  },
+                  {
                     "condition": {
                       "type": "All",
                       "value": [
@@ -54,38 +176,8 @@
                           "value": {
                             "comparison": "AtLeast",
                             "measured": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Members"
-                                },
-                                "filter": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Creature"
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "You"
-                                      }
-                                    }
-                                  ]
-                                },
-                                "scope": {
-                                  "type": "InZone",
-                                  "value": {
-                                    "player": {
-                                      "type": "Relative",
-                                      "value": "AnyPlayer"
-                                    },
-                                    "zone": "Battlefield"
-                                  }
-                                }
-                              }
+                              "type": "InSlot",
+                              "value": "mine"
                             },
                             "threshold": {
                               "type": "Literal",
@@ -96,70 +188,14 @@
                         {
                           "type": "Compares",
                           "value": {
-                            "comparison": "AtLeast",
+                            "comparison": "Exactly",
                             "measured": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Greatest",
-                                  "value": {
-                                    "type": "Measure",
-                                    "value": "Power"
-                                  }
-                                },
-                                "filter": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Creature"
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "You"
-                                      }
-                                    }
-                                  ]
-                                },
-                                "scope": {
-                                  "type": "InZone",
-                                  "value": {
-                                    "player": {
-                                      "type": "Relative",
-                                      "value": "AnyPlayer"
-                                    },
-                                    "zone": "Battlefield"
-                                  }
-                                }
-                              }
+                              "type": "InSlot",
+                              "value": "behind"
                             },
                             "threshold": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Greatest",
-                                  "value": {
-                                    "type": "Measure",
-                                    "value": "Power"
-                                  }
-                                },
-                                "filter": {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                "scope": {
-                                  "type": "InZone",
-                                  "value": {
-                                    "player": {
-                                      "type": "Relative",
-                                      "value": "AnyPlayer"
-                                    },
-                                    "zone": "Battlefield"
-                                  }
-                                }
-                              }
+                              "type": "Literal",
+                              "value": 0
                             }
                           }
                         }
@@ -188,40 +224,10 @@
                         {
                           "type": "Compares",
                           "value": {
-                            "comparison": "AtMost",
+                            "comparison": "Exactly",
                             "measured": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Members"
-                                },
-                                "filter": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Creature"
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "You"
-                                      }
-                                    }
-                                  ]
-                                },
-                                "scope": {
-                                  "type": "InZone",
-                                  "value": {
-                                    "player": {
-                                      "type": "Relative",
-                                      "value": "AnyPlayer"
-                                    },
-                                    "zone": "Battlefield"
-                                  }
-                                }
-                              }
+                              "type": "InSlot",
+                              "value": "mine"
                             },
                             "threshold": {
                               "type": "Literal",
@@ -232,70 +238,14 @@
                         {
                           "type": "Compares",
                           "value": {
-                            "comparison": "LessThan",
+                            "comparison": "AtLeast",
                             "measured": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Greatest",
-                                  "value": {
-                                    "type": "Measure",
-                                    "value": "Power"
-                                  }
-                                },
-                                "filter": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Creature"
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "You"
-                                      }
-                                    }
-                                  ]
-                                },
-                                "scope": {
-                                  "type": "InZone",
-                                  "value": {
-                                    "player": {
-                                      "type": "Relative",
-                                      "value": "AnyPlayer"
-                                    },
-                                    "zone": "Battlefield"
-                                  }
-                                }
-                              }
+                              "type": "InSlot",
+                              "value": "behind"
                             },
                             "threshold": {
-                              "type": "Count",
-                              "value": {
-                                "aggregation": {
-                                  "type": "Greatest",
-                                  "value": {
-                                    "type": "Measure",
-                                    "value": "Power"
-                                  }
-                                },
-                                "filter": {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                "scope": {
-                                  "type": "InZone",
-                                  "value": {
-                                    "player": {
-                                      "type": "Relative",
-                                      "value": "AnyPlayer"
-                                    },
-                                    "zone": "Battlefield"
-                                  }
-                                }
-                              }
+                              "type": "Literal",
+                              "value": 1
                             }
                           }
                         }

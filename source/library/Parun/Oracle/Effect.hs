@@ -254,8 +254,9 @@ unridden c = c {Clause.ifTaken = Nothing, Clause.condition = Nothing, Clause.orE
 -- 601.2c): a slot named twice, or never, means the text is not the mode's.
 -- A spell's sentences are separated as the context's breaks allow.
 mode :: Target.Context -> Mode.Mode Card.Card Continuous.Ability -> [Text.Text]
-mode context m =
-  let inner = context {Target.slots = Mode.targetSlots m}
+mode context printed =
+  let m = printed {Mode.clauses = decidedOnce (Mode.clauses printed)}
+      inner = context {Target.slots = Mode.targetSlots m}
       clauses' = zip (fmap ClauseIndex.MkClauseIndex [0 ..]) (Foldable.toList (Mode.clauses m))
       named' = do
         rendered <- steps inner clauses'
@@ -289,6 +290,27 @@ mode context m =
         separator <- Target.breaks context
         [Prose.sentence (Text.pack "choose " <> Target.wording announced) <> separator <> body]
    in named' <> chosen
+
+-- | A count bound ahead of the clauses gated on it, so that no clause can
+-- change it for the next (CR 608.2h), read in their gates themselves: "instead"
+-- prints no counting of its own (Rancid Earth, Glimmer Seeker). Only where each
+-- of the two gates is one comparison of it and no clause names another by its
+-- place.
+decidedOnce :: Seq.Seq (Clause.Clause Card.Card Continuous.Ability) -> Seq.Seq (Clause.Clause Card.Card Continuous.Ability)
+decidedOnce clauses =
+  let reading slot quantity x = case Clause.condition x of
+        Just (Condition.Compares compares)
+          | Compares.measured compares == Quantity.InSlot slot -> Just x {Clause.condition = Just (Condition.Compares compares {Compares.measured = quantity})}
+        _ -> Nothing
+   in case Foldable.toList clauses of
+        bound : c : d : rest
+          | [Effect.BindAmount (BindAmount.MkBindAmount quantity slot)] <- Foldable.toList (Clause.effects bound),
+            bound == unridden bound,
+            Foldable.all (\x -> Maybe.isNothing (Clause.ifTaken x) && Maybe.isNothing (Clause.orElse x)) (c : d : rest),
+            Just c' <- reading slot quantity c,
+            Just d' <- reading slot quantity d ->
+              Seq.fromList (c' : d' : rest)
+        _ -> clauses
 
 -- | Whether two gates are a count at most N and the same count at least N + 1,
 -- in either order: "If you have 5 or less life, create five of those tokens
