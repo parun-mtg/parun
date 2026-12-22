@@ -322,6 +322,7 @@ import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.WhichCounters as WhichCounters
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Types.ZoneScope as ZoneScope
@@ -2766,8 +2767,19 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
       offerable = case selection of
         CardSelection.ByChoice -> possibleAmong offered gs
         CardSelection.AtRandom -> id
+      -- CR 731.3c / 713.8c: Binding.became holds what departed permanents
+      -- became, so a pick there is of a permanent: the first of its cards stands
+      -- for all of them in the offer, and the pick names each. Any other slot
+      -- holds cards, each its own (CR 713.8e). Proved by the scenarios
+      -- rinoa-angel-wing-returns-every-card-of-a-merged-attacker and
+      -- rinoa-angel-wing-picks-a-melded-attacker-over-another-and-returns-both-cards.
+      parents = Game.departures WhichTurn.ThisGame gs
+      permanentOf oid = Map.findWithDefault oid oid parents
+      (leads, whole)
+        | slot == Binding.became = (ListUtils.nubOrdOn permanentOf, foldMap (\oid -> filter ((== permanentOf oid) . permanentOf) matching))
+        | otherwise = (id, id)
   fmap named $ case pileChooser of
-    Nothing -> pick AnyNumberOf.CardsFromAmong (offerable matching)
+    Nothing -> fmap whole (pick AnyNumberOf.CardsFromAmong (leads (offerable matching)))
     -- CR 700.3: the chooser separates and the pile chooser takes a pile --
     -- Fact or Fiction. Proved by the scenario "CR 700.3 Sphinx of Uthuun".
     Just pileRef -> do
