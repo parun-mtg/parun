@@ -1389,14 +1389,14 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
             -- cr-614-6-chaos-is-my-plaything-puts-the-rest-beneath-the-land-it-sacrificed
             -- prove it.
             --
-            -- CR 608.2f: and what the pass's control changes end or trigger is
+            -- CR 608.2f: and what the pass ends, returns or triggers is
             -- observed then too, no member's before the last one's, and the
             -- board the pass left is filed (CR 603.4). Regression fences: no
             -- test reads either between two actions of one loop, and after the
             -- last the instruction holding the loop does both.
             afterPass = do
               Settle.entryEffects settle (const True)
-              Common.observeControl (Just resolving)
+              Common.observeAction settle (Just resolving)
               State.modify' Trigger.fileBoards
             actionMajor state0 =
               Foldable.foldlM

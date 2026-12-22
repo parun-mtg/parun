@@ -392,7 +392,7 @@ lastKnownFrom gs oid obj =
 --     607.2n).
 --
 -- Only an entry whose KEY is the departing object goes. One whose VALUE names it
--- stays: a source-leaves watch then returns its object at the next settle, which
+-- stays: a source-leaves watch then returns its object once the event is over, which
 -- is what rule 610.3 asks for; rule 702.55b keeps naming the object a haunt
 -- ability targeted after it is gone; CR 702.99c's encoding is checked where it
 -- is read; and CR 607.2a's link keeps naming the object whose ability exiled a

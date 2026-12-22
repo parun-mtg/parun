@@ -1,6 +1,6 @@
 {
-  "description": "CR 610.3d bob sacrifices his Banisher Priest to Heart-Shaped Herb and then becomes the monarch in one resolution, so the Priest's prisoner returns before the Palace Jailer's and only it sees the other enter",
-  "note": "alice's Palace Jailer holds carol's Warden; bob's Banisher Priest holds alice's. The Herb's sacrifice is a cost paid at resolution (CR 118.12), and CR 400.7j lets the return find the Priest in the graveyard; it comes back with three counters. The Priest leaving and the crowning are two events with no settle between, so alice's Warden returns first and sees carol's: alice gains 1 and carol nothing. Reversed, carol would gain 1 and alice nothing; as one event, both would. Each Warden has its own controller, so no seat orders two triggers when the Herb resolves.",
+  "description": "CR 610.3d bob sacrifices his Banisher Priest to Heart-Shaped Herb and then becomes the monarch in one resolution, so the Priest's prisoner returns ahead of the returning Priest and the Palace Jailer's prisoner and sees both enter",
+  "note": "alice's Palace Jailer holds carol's Warden; bob's Banisher Priest holds alice's. The Herb's sacrifice is a cost paid at resolution (CR 118.12), and CR 400.7j lets the return find the Priest in the graveyard; it comes back with three counters. Alice's Warden returns as the Priest leaves (CR 610.3), so it sees the Priest and then carol's Warden enter: alice gains 2 and carol nothing. Held until the resolution ended, it would miss the Priest and alice would gain 1. Each Warden has its own controller, so no seat orders two triggers when the Herb resolves.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -59,7 +59,7 @@
     { "turn": 2, "step": "PrecombatMain", "player": "bob", "do": { "Activate": { "object": "$herb", "mana": ["$q4", "$q5"] } } },
     { "turn": 2, "step": "PrecombatMain", "player": "bob", "do": { "ChooseToPay": { "decision": "Pays" } } },
     { "turn": 2, "step": "PrecombatMain", "player": "bob", "do": { "ChooseTargets": { "target": ["Palace Jailer"] } }, "source": "Banisher Priest" },
-    { "turn": 2, "step": "BeginningOfCombat", "player": "bob", "check": { "Life": { "player": "alice", "life": 23 } } },
+    { "turn": 2, "step": "BeginningOfCombat", "player": "bob", "check": { "Life": { "player": "alice", "life": 24 } } },
     { "turn": 2, "step": "BeginningOfCombat", "player": "bob", "check": { "Life": { "player": "carol", "life": 21 } } },
     { "turn": 2, "step": "BeginningOfCombat", "player": "bob", "check": { "Monarch": { "player": "bob" } } },
     { "turn": 2, "step": "BeginningOfCombat", "player": "bob", "check": { "Counters": { "object": "Banisher Priest", "kind": { "type": "PlusOnePlusOne" }, "count": 3 } } },

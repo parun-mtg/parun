@@ -171,7 +171,6 @@ import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
-import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -517,38 +516,6 @@ advanceControlClock pid = do
         ControlClock.SinceLastUpkeep -> Nothing
       tick obj = obj {Object.controlClock = Map.update step pid (Object.controlClock obj)}
   State.put gs {GameState.objects = Foldable.foldr (Map.adjust tick) (GameState.objects gs) (Set.toList (GameState.battlefield gs))}
-
--- CR 704.5k asks how long each permanent has "had the world supertype", and
--- world-ness is DERIVED (layer 4, CR 613.1d) while the clock must be STORED -- so
--- this samples it into Object.worldSince, as Summoning.checkControlContinuity samples
--- control. Unlike that one it both WRITES and CLEARS, the sample being taken
--- BEFORE the rule reads it; a stamp-only version would latch, leaving a permanent
--- that lost the supertype and regained it claiming the older clock. ONE fresh
--- timestamp for the whole pass, CR 704.5k's tie clause making permanents that
--- became world simultaneously compare equal, and no special case for a PRINTED
--- world supertype -- seeding from Object.timestamp would make one clock an ENTRY
--- instant and the other a SETTLE. `pcs` is the current state's whole-board
--- projection.
-sampleWorldSince :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Game ()
-sampleWorldSince pcs = do
-  gs <- State.get
-  let isWorld oid = case Map.lookup oid pcs of
-        Nothing -> False
-        Just pc -> Set.member Supertype.World (PC.supertypes pc)
-      isStamped oid = case Map.lookup oid (GameState.objects gs) of
-        Nothing -> False
-        Just obj -> Maybe.isJust (Object.worldSince obj)
-      ids = Set.toList (GameState.battlefield gs)
-      toStamp = filter (\oid -> isWorld oid && not (isStamped oid)) ids
-      toClear = filter (\oid -> isStamped oid && not (isWorld oid)) ids
-      unstamp obj = obj {Object.worldSince = Nothing}
-      cleared = Foldable.foldr (Map.adjust unstamp) (GameState.objects gs) toClear
-  case toStamp of
-    [] -> State.put gs {GameState.objects = cleared}
-    _ -> do
-      let (ts, gs1) = Game.freshTimestamp gs
-          stamp obj = obj {Object.worldSince = Just ts}
-      State.put gs1 {GameState.objects = Foldable.foldr (Map.adjust stamp) cleared toStamp}
 
 -- CR 514.1's cleanup discard -- NOT CR 514.2, the sweep beside it. The choice is
 -- the player's: trimming front-of-hand would be the engine choosing what to
@@ -1551,7 +1518,7 @@ settleHanding = snd <$> performSettleHanding
 -- long as" effects, perform state-based actions, then -- on a pass that performed
 -- none -- put triggered abilities on the stack, repeating until none of the three
 -- does anything. Every pass also pays a sample of derived state for each rule
--- that stores what a projection answers live -- sampleWorldSince for CR 704.5k,
+-- that stores what a projection answers live -- Sba.sampleWorldSince for CR 704.5k,
 -- Event.sampleControl for CR 603.2, Exile.accrueLookers for CR 406.3,
 -- Summoning.checkControlContinuity for CR 302.6, Combat.removeChanged for CR 506.4,
 -- Ring.endOnControlChange for CR 701.54a, PlayerEffect.sampleTurnOrder for CR
@@ -1643,7 +1610,7 @@ settlePasses passes boards = do
   designated <- PlayerDesignation.settle board1
   -- Also before the SBA pass: a permanent that just became world must be stamped
   -- before CR 704.5k reads the clock. No reason to loop.
-  sampleWorldSince =<< if designated then State.gets Projection.projectAll else pure board1
+  Sba.sampleWorldSince =<< if designated then State.gets Projection.projectAll else pure board1
   -- Before placePendingTriggers, whose CR 603.3b order is the turn order.
   -- Stamp-only, and a departure the SBA pass makes is seen on the pass it
   -- forces.

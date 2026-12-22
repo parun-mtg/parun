@@ -396,10 +396,11 @@ isOrphaned status = case status of
 
 -- | CR 610.4: the second one-shot effect, for every Until row whose stated
 -- event has happened -- each permanent phases in, and CR 702.26g's indirect
--- riders with it. Run in the settle loop beside
--- Parun.Engine.MoveDuration.returnDue, rule 610.3's twin, and for that
--- function's reasons: no player can observe the board between the event and
--- the next settle, and the phase-in is not a triggered ability.
+-- riders with it. Run beside Parun.Engine.MoveDuration.returnDue, rule 610.3's
+-- twin, after every action of a resolution and at every settle, and like it no
+-- triggered ability. Austere Command's scenario
+-- cr-610-4-austere-command-destroys-the-creature-its-first-mode-phased-in-from-oubliette
+-- proves the first.
 --
 -- CR 610.4d: the phase-ins created after one event are one event, so they are
 -- batched by the event group their ending happened in
