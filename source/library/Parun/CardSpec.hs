@@ -7643,9 +7643,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "no roll binds an other result it cannot name" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 608.2f, kept as a rule rather than as a card's default, in both
   -- directions. An action that can't be processed simultaneously makes its loop
-  -- owe ForEach.individually: a draw (CR 121.2) and a repeated read of one
-  -- library's top, rule 608.2f's own Soulfire Eruption example. A read of the
-  -- loop's own member's library is not one, each member's being another library.
+  -- owe ForEach.individually: a draw (CR 121.2) and a repeated read or mill (CR
+  -- 701.17a) of one library's top, rule 608.2f's own Soulfire Eruption example.
+  -- The loop's own member's library is not one, each member's being another
+  -- library.
   -- Every other action is processed for every member at once, so a loop saying
   -- `individually` owes one of those, another action taken in sequence, or
   -- ForEach.startingWith.
@@ -7655,13 +7656,15 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "a ForEach is individually processed exactly where its body is not simultaneous" $ do
     ps <- S.allPrintings s corpus
     let loopsOf face = Maybe.mapMaybe (\effect -> case effect of Effect.ForEach loop -> Just loop; _ -> Nothing) (cardResolutionEffects face)
+        notTheMember loop player = player /= PlayerRef.InSlot (ForEach.slot loop)
         sharedLibrary loop ref = case ref of
-          ObjectRef.TopOfLibrary top -> TopOfLibrary.player top /= PlayerRef.InSlot (ForEach.slot loop)
-          ObjectRef.TopOfLibraryUntil top -> TopOfLibraryUntil.player top /= PlayerRef.InSlot (ForEach.slot loop)
+          ObjectRef.TopOfLibrary top -> notTheMember loop (TopOfLibrary.player top)
+          ObjectRef.TopOfLibraryUntil top -> notTheMember loop (TopOfLibraryUntil.player top)
           _ -> False
         sequentialAction loop effect = case effect of
           Effect.Draw {} -> True
           Effect.MoveToZone move -> sharedLibrary loop (MoveToZone.ref move)
+          Effect.Mill mill -> notTheMember loop (Mill.player mill)
           _ -> False
         -- Sequential by a ruling or by the action itself: Liege of the
         -- Hollows' payments (2008-04-01), Hive Mind's copies, put on the stack
