@@ -113,9 +113,11 @@ import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganOffer as MulliganOffer
@@ -977,6 +979,29 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "Still yours after you pass") (reminder [cast]))) "and with nothing lapsing, nothing is headed"
     Spec.assertBool s (Text.isInfixOf (Text.pack "Gone once you pass or end the turn</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Playing\x2026\">Play Mountain</button></div><h3 class=\"subhead\">Still yours after you pass</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Casting\x2026\">Cast Shock</button>") (reminder [cast, Action.Play land Nothing])) "CR 305.1: the land play lapses, the instant under the other heading"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "you can still") (reminder [cast, Action.Play land Nothing]))) "the buttons are the reminder: no banner repeats them"
+
+  Spec.it s "CR 106.4 / 500.5 the unspent mana reminder names only the mana that empties" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    omnath <- S.printingOf s registry "Omnath, Locus of Mana"
+    upwelling <- S.printingOf s registry "Upwelling"
+    kruphix <- S.printingOf s registry "Kruphix, God of Horizons"
+    let green = ManaUnit.plain (ManaType.Colored Color.Green)
+        blue = ManaUnit.plain (ManaType.Colored Color.Blue)
+        said phase units printing =
+          let (_, gs) = S.addPermanent printing S.alice (Setup.emptyGame S.bothPlayers)
+              floated = gs {GameState.manaPool = Map.singleton S.alice (Mana.Type.MkMana units), GameState.turn = (GameState.turn gs) {TurnRegisters.phase = phase}}
+              view = Question.Web.view Wording.unnamed (requestFor floated (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) Question.Web.blank
+           in filter (Text.isInfixOf (Text.pack "unspent") . snd) (fmap (\p -> (glyphs p, Html.content p)) (Html.elements (Text.pack "p") view))
+        -- The symbols drawn, then the words around them.
+        reminder symbols window = [(fmap (\symbol -> Text.pack ("#ms-" <> symbol)) symbols, Text.pack ("You have  unspent. It empties when this " <> window <> " ends."))]
+        inMainPhase = said Phase.PrecombatMain [green, green, blue]
+        combatLong step = said (Phase.Combat step) [green {ManaUnit.retention = ManaRetention.UntilEndOfCombat}, blue] bears
+    Spec.assertEqWith s "Grizzly Bears: all of it" (inMainPhase bears) (reminder ["g", "g", "u"] "phase")
+    Spec.assertEqWith s "Omnath: only the blue" (inMainPhase omnath) (reminder ["u"] "phase")
+    Spec.assertEqWith s "Upwelling: none of it" (inMainPhase upwelling) []
+    Spec.assertEqWith s "CR 614.1a Kruphix: none, it becomes colorless" (inMainPhase kruphix) []
+    Spec.assertEqWith s "mana kept until end of combat outlasts the declare attackers step" (combatLong CombatStep.DeclareAttackers) (reminder ["u"] "step")
+    Spec.assertEqWith s "CR 500.5a and empties with the end of combat step" (combatLong CombatStep.EndOfCombat) (reminder ["g", "u"] "step")
 
   Spec.it s "an answering button says what it does while the engine works: Casting, Activating, Passing" $ do
     shock <- S.printingOf s registry "Shock"

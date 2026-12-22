@@ -1966,6 +1966,19 @@ emptiedManaPools answers gs =
         kept -> Just (Mana.MkMana kept)
    in gs {GameState.manaPool = Map.mapMaybeWithKey retain (GameState.manaPool gs)}
 
+-- CR 500.5: the units of this player's pool that would leave it were the current
+-- step or phase to end now, as they stand once the durations ending with it have
+-- (CR 500.5a), in Engine.endPhase's order. A unit a replacement keeps as another
+-- type (CR 614.1a) does not leave.
+emptying :: PlayerId.PlayerId -> GameState.GameState -> [ManaUnit.ManaUnit]
+emptying pid gs =
+  let phase = TurnRegisters.phase (GameState.turn gs)
+      endPhase ending = endRetentionAtEndOf ending . Expiry.dropAtEndOf ending
+      expired = maybe id endPhase (Turn.phaseEndingAt phase) (Expiry.dropAtEndOf (PhaseSelector.Step phase) gs)
+      unkept = filter (not . keepsAtStepEnd expired pid) (unitsOf (Game.poolOf pid expired))
+   in -- Views are built often, so an empty pool sweeps nothing.
+      if Foldable.null (unitsOf (Game.poolOf pid gs)) then [] else snd (partitionLoss (replacedLoss Map.empty pid expired) unkept)
+
 -- CR 500.5: does either retention carrier keep this unit as a step or phase
 -- ends?
 keepsAtStepEnd :: GameState.GameState -> PlayerId.PlayerId -> ManaUnit.ManaUnit -> Bool

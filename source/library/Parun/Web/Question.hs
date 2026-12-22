@@ -47,7 +47,6 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
-import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
@@ -1514,16 +1513,15 @@ form naming request texts picked focused typed =
                     | Just p <- controlled, yours = Text.unpack (Wording.player naming p) <> "'s turn, which you control. Play something for them, or pass to move on."
                     | yours = "Your turn. Play something, or pass to move on."
                     | otherwise = "Their turn. Respond, or pass."
-                  -- Unspent mana empties as the step ends (CR 106.4, 500.5) unless
-                  -- it is kept longer.
+                  -- CR 106.4 / 500.5: the mana lost if the step ends now.
                   floating = do
                     seat <- PlayerView.seats shown
                     Monad.guard (SeatView.player seat == PlayerView.viewer shown)
-                    u <- Mana.Type.unwrap (SeatView.manaPool seat)
-                    Monad.guard (ManaUnit.retention u == ManaRetention.Ordinary)
-                    pure u
+                    Mana.Type.unwrap (SeatView.emptying seat)
+                  -- CR 505.2: a main phase has no steps.
+                  ending = if Foldable.elem (PlayerView.phase shown) [Phase.PrecombatMain, Phase.PostcombatMain] then "phase" else "step"
                   nudges =
-                    Monad.guard (not (Foldable.null floating)) *> [nudge (Text.pack "You have " <> foldMap (\u -> Text.pack "{" <> Wording.manaType (ManaUnit.manaType u) <> Text.pack "}") floating <> Text.pack " unspent. It empties when this step ends.")]
+                    Monad.guard (not (Foldable.null floating)) *> [nudge (Text.pack "You have " <> foldMap (\u -> Text.pack "{" <> Wording.manaType (ManaUnit.manaType u) <> Text.pack "}") floating <> Text.pack (" unspent. It empties when this " <> ending <> " ends."))]
                   -- What passing gives up, the offer's `lapses`, under a heading of
                   -- its own above the rest, so the buttons are the reminder; passing
                   -- to the turn's end gives up at least as much.
