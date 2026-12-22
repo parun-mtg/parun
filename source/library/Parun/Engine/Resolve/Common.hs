@@ -3537,23 +3537,26 @@ retargetOne reaim picked source oid = do
 -- change of target that draws a card the spell refuses leaves the old target,
 -- so the spell resolves" proves the refused draw.
 --
--- `onto` narrows every new target, under either count, to the recipients it
--- admits (Ricochet's "to the player with the lowest result"); Nothing admits
--- any. The scenario "CR 115.7a Ricochet moves both of Ashling's Command's
--- target words off the one player" proves the narrowed CR 115.7a change.
+-- `named` narrows every new target, under either count, to the recipients it
+-- admits (Ricochet's "to the player with the lowest result", Chef's Kiss's
+-- "can't be you or a permanent you control"). The scenario "CR 115.7a Ricochet
+-- moves both of Ashling's Command's target words off the one player" proves the
+-- narrowed CR 115.7a change.
 --
 -- AtRandom under Every draws each slot's targets among every recipient legal
 -- in it now, the current ones included, one Prompt.RandomTarget per target,
 -- and asks no one (Grip of Chaos's rulings of 2004-10-04: the original may be
 -- drawn again, and a lone legal target is kept). A slot offering fewer than
--- its count, or a draw CR 601.2c's joint check refuses, leaves every target
--- unchanged, as above: REGRESSION FENCES, since a target with no legal
--- recipient left fizzles its object either way and Grip's lone slot reads no
--- other. data/scenarios/grip-of-chaos proves the draw. Unprinted:
+-- its count keeps its targets while the others are redrawn (Chef's Kiss's
+-- rulings of 2021-06-18: each instance of "target" is reselected, and one with
+-- no new legal target "will remain unchanged"). A draw that makes the final set
+-- jointly illegal leaves every target unchanged, a REGRESSION FENCE: no
+-- test drives it. data/scenarios/grip-of-chaos and
+-- data/scenarios/chefs-kiss prove the draw. Unprinted:
 -- AtRandom under One; Parun.EffectLintSpec's "no card changes one target at
 -- random" keeps it out of card data.
-changeTargetsFor :: ChangeCount.ChangeCount -> Maybe (Recipient.Recipient -> Bool) -> CardSelection.CardSelection -> ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
-changeTargetsFor count onto selection source chooser controller oid = do
+changeTargetsFor :: ChangeCount.ChangeCount -> (Recipient.Recipient -> Bool) -> CardSelection.CardSelection -> ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+changeTargetsFor count named selection source chooser controller oid = do
   gs <- State.get
   Foldable.for_ (Game.lookupObject oid gs) $ \obj -> do
     let slots = Slots.stackTargetSlots obj oid gs
@@ -3562,7 +3565,9 @@ changeTargetsFor count onto selection source chooser controller oid = do
         aimer = Maybe.fromMaybe oid (Game.abilitySourceOf oid gs)
         fresh = Target.withoutItself oid (Target.legalSets (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Slots.resolvingRequirements oid gs) (Just controller) False seed aimer slots gs)
         another old = Set.filter (\r -> not (Foldable.any (Recipient.sameReferent r) old))
-        named = Maybe.fromMaybe (const True) onto
+        refused = Target.jointlyIllegal (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Slots.resolvingRequirements oid gs) (Just controller) seed aimer slots
+        already = refused current gs
+        causes picked = Foldable.or (Map.mapWithKey (\slot r -> not (Set.isSubsetOf r (Map.findWithDefault Set.empty slot already))) (refused picked gs))
         rebind divide picked = do
           rebound <- divide (Object.bindings obj) picked
           Foldable.for_ rebound $ \bindings -> do
@@ -3588,10 +3593,7 @@ changeTargetsFor count onto selection source chooser controller oid = do
       -- takes the first, Game.chooseAmong's posture. The Spellskite scenario
       -- answering its targets unchanged proves it.
       ChangeCount.One -> do
-        let refused = Target.jointlyIllegal (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Slots.resolvingRequirements oid gs) (Just controller) seed aimer slots
-            already = refused current gs
-            causes picked = Foldable.or (Map.mapWithKey (\slot r -> not (Set.isSubsetOf r (Map.findWithDefault Set.empty slot already))) (refused picked gs))
-            swapsIn slot olds = Set.filter named (Target.inChooserRange source chooser gs (another olds (Map.findWithDefault Set.empty slot fresh)))
+        let swapsIn slot olds = Set.filter named (Target.inChooserRange source chooser gs (another olds (Map.findWithDefault Set.empty slot fresh)))
             options =
               Set.toList . Set.fromList $
                 do
@@ -3610,11 +3612,12 @@ changeTargetsFor count onto selection source chooser controller oid = do
             rebind (reaimDivisions chooser oid Map.empty) (if Foldable.elem answer options then answer else first)
       ChangeCount.Every | selection == CardSelection.AtRandom -> do
         let offer slot old = (Natural.length old, Set.toAscList (Target.inChooserRange source chooser gs (Set.filter named (Map.findWithDefault Set.empty slot fresh))))
-            asked = Map.mapWithKey offer current
-        Monad.when (not (Map.null asked) && Foldable.all (\(n, offered) -> Natural.length offered >= n) asked) $ do
-          drawn <- traverse (\(n, offered) -> fmap Set.fromList (Game.drawDistinct Prompt.RandomTarget n offered)) asked
-          let coherent = Foldable.all Set.null (Target.jointlyIllegal (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Slots.resolvingRequirements oid gs) (Just controller) seed aimer slots drawn gs)
-          Monad.when coherent (rebind (changeDivisions chooser oid) drawn)
+            asked = Map.filter (\(n, offered) -> Natural.length offered >= n) (Map.mapWithKey offer current)
+        drawn <- traverse (\(n, offered) -> fmap Set.fromList (Game.drawDistinct Prompt.RandomTarget n offered)) asked
+        -- A slot redrawn onto its own targets is left out: changeDivisions
+        -- refuses one, and with it every other slot. A REGRESSION FENCE.
+        let moved = Map.filterWithKey (\slot new -> Map.lookup slot current /= Just new) drawn
+        Monad.unless (causes (Map.union moved current)) (rebind (changeDivisions chooser oid) moved)
       ChangeCount.Every -> do
         let -- CR 406.4's draws capped at the slot's count, chooseNewTargetsFor's
             -- cap. A REGRESSION FENCE: no test drives a pile through this road.

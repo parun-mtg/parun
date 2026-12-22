@@ -23,4 +23,5 @@ codec =
       <$> Fields.required "objects" ObjectRef.codec ChangeTargets.objects
       <*> Fields.defaulted "count" ChangeCount.Every ChangeCount.codec ChangeTargets.count
       <*> Fields.defaulted "onto" Nothing (Common.maybe RecipientRef.codec) ChangeTargets.onto
+      <*> Fields.defaulted "barred" [] (Common.list RecipientRef.codec) ChangeTargets.barred
       <*> Fields.defaulted "selection" CardSelection.ByChoice CardSelection.codec ChangeTargets.selection

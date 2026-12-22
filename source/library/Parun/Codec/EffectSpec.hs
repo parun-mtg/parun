@@ -3102,33 +3102,40 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       (Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "winner")))))
       " {\"type\":\"ChooseNewTargets\",\"value\":{\"chooser\":{\"type\":\"InSlot\",\"value\":\"winner\"},\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"}}} "
   -- CR 115.7a / 115.7b: Deflection's "change the target of target spell",
-  -- Mizzium Meddler's "change a target ... to this creature", and Ricochet's
-  -- "to the player with the lowest result".
-  Spec.it s "ChangeTargets round-trips each count, with and without a named new target, by choice or at random" $ do
+  -- Mizzium Meddler's "change a target ... to this creature", Ricochet's
+  -- "to the player with the lowest result", and a barred player, Chef's Kiss's
+  -- "can't be you".
+  Spec.it s "ChangeTargets round-trips each count, with and without a named or a barred new target, by choice or at random" $ do
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every Nothing CardSelection.AtRandom))
+      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every Nothing [] CardSelection.AtRandom))
       " {\"type\":\"ChangeTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"selection\":\"AtRandom\"}} "
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every Nothing CardSelection.ByChoice))
+      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every Nothing [] CardSelection.ByChoice))
       " {\"type\":\"ChangeTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"}}} "
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.One (Just (RecipientRef.Permanents (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))) CardSelection.ByChoice))
+      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.One (Just (RecipientRef.Permanents (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))) [] CardSelection.ByChoice))
       " {\"type\":\"ChangeTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"count\":\"One\",\"onto\":{\"type\":\"Permanents\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}}}} "
     Common.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every (Just (RecipientRef.Players (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "lowest"))))) CardSelection.ByChoice))
+      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every (Just (RecipientRef.Players (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "lowest"))))) [] CardSelection.ByChoice))
       " {\"type\":\"ChangeTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"onto\":{\"type\":\"Players\",\"value\":{\"type\":\"InSlot\",\"value\":\"lowest\"}}}} "
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) ChangeCount.Every Nothing [RecipientRef.Players (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "lowest")))] CardSelection.AtRandom))
+      " {\"type\":\"ChangeTargets\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"barred\":[{\"type\":\"Players\",\"value\":{\"type\":\"InSlot\",\"value\":\"lowest\"}}],\"selection\":\"AtRandom\"}} "
   -- CR 701.36a: rule 701.36a fixes the quality, the count and the chooser, so
   -- the only thing an author writes is the slot binding the token.
   Spec.it s "Populate" $
