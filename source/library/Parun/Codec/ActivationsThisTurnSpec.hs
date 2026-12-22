@@ -22,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.ActivationsThisTurn" $ do
       ( ActivationsThisTurn.MkActivationsThisTurn
           { ActivationsThisTurn.activator = PlayerRef.Relative PlayerRelation.You,
             ActivationsThisTurn.source = Filter.And [],
-            ActivationsThisTurn.criteria = ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Nothing, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost}
+            ActivationsThisTurn.criteria = ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Nothing, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost, ActivationCriteria.thisAbility = False}
           }
       )
       " {\"activator\":{\"type\":\"Relative\",\"value\":\"You\"},\"source\":{\"type\":\"And\",\"value\":[]},\"criteria\":{}} "

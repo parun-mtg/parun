@@ -893,26 +893,26 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing ProhibitedCost.EveryCost))
+      (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing ProhibitedCost.EveryCost False))
       " {\"type\":\"IsActivatedAbility\"} "
   Spec.it s "IsActivatedAbility with a loyalty kind" $
     Common.assertCodec
       s
       codec
-      (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria Nothing Nothing (Just LoyaltyKind.LoyaltyAbility) Nothing ProhibitedCost.EveryCost))
+      (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria Nothing Nothing (Just LoyaltyKind.LoyaltyAbility) Nothing ProhibitedCost.EveryCost False))
       " {\"type\":\"IsActivatedAbility\",\"value\":{\"whichLoyalty\":\"LoyaltyAbility\"}} "
   -- Imprison's shape: CR 605.1a's kind and CR 107.5's tap symbol.
   Spec.it s "IsActivatedAbility with a kind and a cost" $
     Common.assertCodec
       s
       codec
-      (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria Nothing (Just AbilityKind.NonManaAbility) Nothing Nothing ProhibitedCost.WithTapSymbol))
+      (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria Nothing (Just AbilityKind.NonManaAbility) Nothing Nothing ProhibitedCost.WithTapSymbol False))
       " {\"type\":\"IsActivatedAbility\",\"value\":{\"whichCost\":\"WithTapSymbol\",\"whichKind\":\"NonManaAbility\"}} "
   Spec.it s "IsActivatedAbility with a keyword" $
     Common.assertCodec
       s
       codec
-      (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria (Just (KeywordDesignator.OfKeyword Keyword.Boast)) Nothing Nothing Nothing ProhibitedCost.EveryCost))
+      (Filter.IsActivatedAbility (ActivationCriteria.MkActivationCriteria (Just (KeywordDesignator.OfKeyword Keyword.Boast)) Nothing Nothing Nothing ProhibitedCost.EveryCost False))
       " {\"type\":\"IsActivatedAbility\",\"value\":{\"grantedBy\":{\"type\":\"OfKeyword\",\"value\":{\"type\":\"Boast\"}}}} "
   Spec.it s "IsAbility" $
     Common.assertCodec

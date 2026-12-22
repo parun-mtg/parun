@@ -2637,7 +2637,7 @@ nthCast pid source criterion aimedAt oid gs (TurnOrdinal.MkTurnOrdinal scope n) 
 alternativeActivationCosts :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Keyword.Type.Keyword -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 alternativeActivationCosts effects pid srcId stamp gs =
   let admitted (source, AlternativeKeywordCost.MkAlternativeKeywordCost granted criterion onlyFirst amount) =
-        if maybe True (nthActivation pid source criterion ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Just granted, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost} Nothing gs . firstOf) onlyFirst
+        if maybe True (nthActivation pid source criterion ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Just granted, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost, ActivationCriteria.thisAbility = False} Nothing gs . firstOf) onlyFirst
           then Just amount
           else Nothing
    in Maybe.mapMaybe admitted (alternativeKeywordRows effects pid srcId stamp gs)
@@ -2723,6 +2723,14 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
       -- as Parun.Engine.Filter's source, which is what makes Filter.IsSource read
       -- "this creature" here, and with `targetPerspective`'s "you".
       matchingTargets source wanted = filter (\oid -> matchesObjectFor (targetPerspective pid source gs) source wanted oid gs) (Set.toList targets)
+      -- CR 602.1b: an instruction of the source's own ability misses one another
+      -- object lent it, whatever name or keyword they share; the lent one's
+      -- comes under the lender's name (Projection.lentCostRows). The scenario
+      -- agatha-s-soul-cauldron-lends-a-drain-its-holder-s-own-drain-does-not-cheapen
+      -- proves it.
+      lentByAnother criteria =
+        not (Foldable.any Binding.isAcquired (ActivationCriteria.whichAbility criteria))
+          && Foldable.any (/= srcId) (Binding.acquiredSource =<< AbilityFacts.name facts)
       -- The source filter, then the facts about the ABILITY being activated
       -- that no source filter can answer (Filter.abilityMeets). Then Professor
       -- Hojo's "first", asked with the same criteria.
@@ -2731,6 +2739,7 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
           let criterion = CostModifier.matching modifier
            in matchesObjectFrom source criterion srcId gs
                 && Filter.abilityMeets criteria facts
+                && not (Filter.ofThisAbility criteria && lentByAnother criteria)
                 && maybe True (nthActivation pid source criterion criteria (CostModifier.whichTargets modifier) gs) (CostModifier.onlyNth modifier)
         -- Thalia and Sapphire Medallion, turned away by the SUBJECT and not by
         -- their Filters, which is what keeps a noncreature permanent's activated

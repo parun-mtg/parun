@@ -97,7 +97,8 @@
                   "grantedBy": {
                     "type": "OfFamily",
                     "value": "Equip"
-                  }
+                  },
+                  "thisAbility": true
                 }
               }
             }

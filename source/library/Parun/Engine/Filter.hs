@@ -4019,18 +4019,24 @@ roleHolders context role = case role of
 -- the ability on the stack (IsActivatedAbility), a past activation
 -- (Parun.Engine.Count.activationMeets) and one in progress
 -- (Parun.Engine.PlayerEffect.activationCostAdjustmentsGiven). A name is
--- compared as written (Binding.asWritten), so The Dominion Bracelet's "this
--- ability" finds the ability it lends under the lender's name; its cost
--- scenario cr-607-2a-fear-of-abduction-* proves it.
+-- compared as written (Binding.asWritten), so a lent ability counting its own
+-- activations finds them, unless the criterion was itself renamed for a lender
+-- (Parun.Engine.Projection.lentCostRow), when it means that ability alone.
 -- EveryCost reaches every ability whatever its facts list, as reachesCost
 -- answers it, so a decoded event's facts without it still meet the default.
 abilityMeets :: ActivationCriteria.ActivationCriteria Keyword.Type.Keyword -> AbilityFacts.AbilityFacts -> Bool
 abilityMeets criteria facts =
   maybe True (\g -> Foldable.any (Keyword.designates g) (AbilityFacts.keyword facts)) (ActivationCriteria.grantedBy criteria)
-    && maybe True ((== Binding.asWritten (AbilityFacts.name facts)) . Just) (ActivationCriteria.whichAbility criteria)
+    && maybe True (\wanted -> Just wanted == (if Binding.isAcquired wanted then id else Binding.asWritten) (AbilityFacts.name facts)) (ActivationCriteria.whichAbility criteria)
     && maybe True (== AbilityFacts.kind facts) (ActivationCriteria.whichKind criteria)
     && maybe True (== AbilityFacts.loyalty facts) (ActivationCriteria.whichLoyalty criteria)
     && (ActivationCriteria.whichCost criteria == ProhibitedCost.EveryCost || Set.member (ActivationCriteria.whichCost criteria) (AbilityFacts.costs facts))
+
+-- | CR 602.1b: whether a cost modifier with these criteria is an instruction
+-- of the one ability they name, part of that ability, rather than an ability of
+-- its source.
+ofThisAbility :: ActivationCriteria.ActivationCriteria keyword -> Bool
+ofThisAbility criteria = ActivationCriteria.thisAbility criteria || Maybe.isJust (ActivationCriteria.whichAbility criteria)
 
 -- | CR 123.6-123.9: a sticker's kind, from what it says.
 stickerKindOf :: StickerContent.StickerContent -> StickerKind.StickerKind
