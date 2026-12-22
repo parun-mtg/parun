@@ -1923,9 +1923,9 @@ lookAt resolving source controller legal chosen (LookAt.MkLookAt ref slot looker
 -- CR 608.2c: Parun.Types.Guess. `right` is cleared first, so where no guess is
 -- made neither "guessed right" nor "guessed wrong" holds: bindAmountSlot writes
 -- the source too, where an earlier resolution's outcome (a double striker's
--- first trigger) would otherwise be read. A fence: Master of Predicaments' cast
--- reads the cards' slot, empty then, and every later clause of The Toymaker's
--- Trap hangs off its "If you do", so no board in the pool observes the clear.
+-- first trigger) would otherwise be read. A fence: every later clause of The
+-- Toymaker's Trap hangs off its "If you do", so no board in the pool observes
+-- the clear.
 --
 -- Cards are named first and bound -- Master of Predicaments' "choose a card in
 -- your hand" is the ref's CR 608.2d question, asked through askingObjects like
@@ -1934,7 +1934,9 @@ lookAt resolving source controller legal chosen (LookAt.MkLookAt ref slot looker
 -- Pendulum's controller decides whether to reveal knowing it, and the truth is
 -- read off the cards once the answer is in: GuessOver.AnyCard holds when any
 -- matches, so Liar's Pendulum's guess over an empty hand is still made. Under
--- GuessOver.TheCard, no card, or several, is no guess (CR 609.3).
+-- GuessOver.TheCard no guess about no card is right, whatever the answer
+-- (Gollum, Scheming Guide's ruling on an empty library), so the outcome is wrong
+-- and nobody is asked; several cards are no guess (CR 609.3).
 --
 -- A secret number is revealed once the guess is in, or with nobody to guess,
 -- and none left unrevealed is no guess (CR 609.3). The numbers chosen before it
@@ -1949,20 +1951,20 @@ guess resolving source controller legal chosen (Guess.MkGuess subject guesser ri
     GuessSubject.Cards (CardGuess.MkCardGuess cards over slot proposition) -> do
       named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen cards
       Common.bindObjects resolving (Just slot) named
-      let made = case over of
-            GuessOver.TheCard -> Foldable.length named == 1
-            GuessOver.AnyCard -> True
-      Monad.when made $ do
-        asked <- Common.askedChooser resolving source controller legal guesser
-        Foldable.for_ asked $ \pid -> do
-          before <- State.get
-          answer <- Game.choose (Prompt.ChooseGuess (Decide.deciderFor pid before) pid source proposition)
-          Event.announce pid source [AnnouncedChoice.MkGuess answer]
-          gs <- State.get
-          let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-              matching = Foldable.any (\view -> Filter.matches context view proposition) . Slots.effectViewOf resolving source legal gs
-              holds = Foldable.any matching named
-          outcome ((answer == GuessAnswer.Holds) == holds)
+      case (over, named) of
+        (GuessOver.TheCard, []) -> outcome False
+        (GuessOver.TheCard, _ : _ : _) -> pure ()
+        _ -> do
+          asked <- Common.askedChooser resolving source controller legal guesser
+          Foldable.for_ asked $ \pid -> do
+            before <- State.get
+            answer <- Game.choose (Prompt.ChooseGuess (Decide.deciderFor pid before) pid source proposition)
+            Event.announce pid source [AnnouncedChoice.MkGuess answer]
+            gs <- State.get
+            let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+                matching = Foldable.any (\view -> Filter.matches context view proposition) . Slots.effectViewOf resolving source legal gs
+                holds = Foldable.any matching named
+            outcome ((answer == GuessAnswer.Holds) == holds)
     GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most slot) -> do
       before <- State.get
       let acquisition = Game.readingAcquisition resolving source before source
