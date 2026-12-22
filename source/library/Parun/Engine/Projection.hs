@@ -7391,11 +7391,16 @@ keywordsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Object
 keywordsGiven pcs oid gs = PC.keywords (projectGiven pcs oid gs)
 
 -- CR 612.1: what Object.castUsing records for a spell cast for `keyword`: for a
--- Keyword.paidAsPrinted one, the words that ability was printed with. Of two
--- the spell words alike, one whose words changed: asking which is paid is not
--- implemented (#14084).
-paidWording :: Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Keyword.Type.Keyword
-paidWording keyword oid gs
+-- Keyword.paidAsPrinted one, the words that ability was printed with. A granted
+-- instance (`instanced`, Object.castInstance) has the words it was granted with,
+-- a text change reaching no granted ability (CR 612.3). The scenarios
+-- cr-612-1-a-blue-endurance-evoked-for-* prove it.
+--
+-- Unprinted: a card with two evokes a text change words alike would need asking
+-- which is paid.
+paidWording :: Maybe KeywordInstance.KeywordInstance -> Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Keyword.Type.Keyword
+paidWording instanced keyword oid gs
+  | Just KeywordInstance.Granted {} <- instanced = keyword
   | Keyword.paidAsPrinted keyword = maybe keyword fst (Map.lookupMin =<< Map.lookup keyword (PC.rewordedKeywords (project oid gs)))
   | otherwise = keyword
 
@@ -7432,6 +7437,23 @@ keywordInstances keyword oid gs =
         n <- [1 .. shareOf (src, ts)]
         pure (KeywordInstance.Granted src ts n)
    in fmap KeywordInstance.Own [1 .. Natural.minusSaturating total (Natural.length granted)] <> granted
+
+-- CR 702.152b: does `oid` have right now the instance Object.castInstance names
+-- of the keyword Object.castUsing records? One of its own is counted among the
+-- instances worded as printed, `castUsing`'s words; a granted one has the words
+-- it was granted with (paidWording). True where no instance was recorded.
+hasCastInstance :: ObjectId.ObjectId -> GameState.GameState -> Bool
+hasCastInstance oid gs = Maybe.fromMaybe True $ do
+  obj <- Game.lookupObject oid gs
+  keyword <- Object.castUsing obj
+  which <- Object.castInstance obj
+  let pc = project oid gs
+      isGranted instanced = case instanced of
+        KeywordInstance.Own _ -> False
+        KeywordInstance.Granted {} -> True
+      granted = filter isGranted (keywordInstances keyword oid gs)
+      worded = Map.findWithDefault 0 keyword (Keyword.withPrintedPayments (PC.rewordedKeywords pc) (PC.keywords pc))
+  pure (if isGranted which then Foldable.elem which granted else worded > Natural.length granted)
 
 -- CR 105.2 / 613.1e: an object's colours after the layer fold. The sole read
 -- point -- the closed half never reads Face.manaCost for colour.

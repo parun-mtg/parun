@@ -42,6 +42,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilitySticker as AbilitySticker
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Affected as Affected
@@ -73,6 +74,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Mana as Mana
@@ -2006,12 +2008,31 @@ staticTimestampOf carrier obj gs
 staticAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card)]
 staticAbilitiesOf carrier gs =
   let oid = textBoxHolderOf carrier gs
+      isOwn which = case which of
+        KeywordInstance.Own _ -> True
+        KeywordInstance.Granted {} -> False
+      -- CR 607.5: a copy effect that reached it since it entered brought
+      -- abilities linked to no payment. The scenarios
+      -- data/scenarios/copy/cr-607-5-*-then-cytoshaped-into-another-loses-haste
+      -- prove it.
+      linked keyword = not (Keyword.linksCastPayment keyword) || Game.acquisitionOf carrier gs == Acquisition.Own
+      minted = Keyword.mintedStaticAbilitiesOf . Set.filter (\keyword -> linked keyword && mintsPaidStatics isOwn keyword carrier gs)
    in case carriedOrFaceOf carrier oid gs of
-        Right snapshot -> PC.staticAbilities snapshot <> Keyword.mintedStaticAbilitiesOf (Map.keysSet (PC.keywords snapshot))
+        Right snapshot -> PC.staticAbilities snapshot <> minted (Map.keysSet (PC.keywords snapshot))
         -- The printed read reaches a copied Room too, and has to: copiableSnapshotOf
         -- above answers Nothing for one, and Game.faceOf answers with the copied card's
         -- halves subtracted by THIS object's designations (CR 709.5).
-        Left printed -> foldMap (\face -> Face.staticAbilities face <> Keyword.mintedStaticAbilitiesOf (Face.keywordSet face)) printed
+        Left printed -> foldMap (\face -> Face.staticAbilities face <> minted (Face.keywordSet face)) printed
+
+-- CR 702.152b: does this instance of `keyword` on `oid` mint the static
+-- abilities conditioned on its cost having been paid? Not where the payment was
+-- for an equal instance (Object.castInstance), which mints its own. `isPaid`
+-- says whether the instance recorded is this one. The scenarios
+-- cr-702-152b-a-yotian-soldier-blitzed-* prove it.
+mintsPaidStatics :: (KeywordInstance.KeywordInstance -> Bool) -> Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
+mintsPaidStatics isPaid keyword oid gs = case Game.lookupObject oid gs of
+  Just obj | Object.castUsing obj == Just keyword -> maybe True isPaid (Object.castInstance obj)
+  _ -> True
 
 -- CR 613.1f / 113.3d: the static abilities stored layer-6 grants give `oid`
 -- (Streetwise Negotiator's backup), each with the timestamp of the grant, oldest
@@ -2038,10 +2059,9 @@ staticAbilitiesOf carrier gs =
 -- blitz {3} and Henzie "Toolbox" Torre's. A perpetual grant stays unpriced
 -- wherever it goes, so it is priced here: on a permanent cast for that
 -- keyword's family, as the instance paid, which a copy effect repricing the
--- grant leaves it (CR 702.152b); at the copiable mana cost otherwise. Where a
--- copiable or stored instance equals the one paid, that instance took the
--- payment and the grant mints nothing, its only minted statics being blitz's
--- while-paid ones, which a second would grant twice. The scenarios
+-- grant leaves it (CR 702.152b); at the copiable mana cost otherwise. Where
+-- another instance took the payment the grant mints nothing (mintsPaidStatics).
+-- The scenarios
 -- riveteers-provocateur-perpetually-gives-a-creature-card-in-hand-blitz-at-its-own-mana-cost,
 -- riveteers-provocateur-s-blitz-stays-paid-when-cytoshape-reprices-it and
 -- riveteers-provocateur-s-blitz-beside-henzie-s-draws-once prove the three.
@@ -2052,27 +2072,20 @@ grantedStaticAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [(Timest
 grantedStaticAbilitiesOf oid gs =
   let grant eff = case (ContinuousEffect.modification eff, ContinuousEffect.affected eff) of
         (Modification.GainAbility (GrantedAbility.Static sa), Affected.TheseObjects held) | Set.member oid held -> [(ContinuousEffect.timestamp eff, sa)]
-        (Modification.GainKeyword keyword, Affected.TheseObjects held) | Set.member oid held -> fmap ((,) (ContinuousEffect.timestamp eff)) (Keyword.mintedStaticAbilitiesOf (Set.singleton keyword))
-        (Modification.GainKeywordAtManaCost keyword, Affected.TheseObjects held) | Set.member oid held -> fmap ((,) (ContinuousEffect.timestamp eff)) (foldMap (Keyword.mintedStaticAbilitiesOf . Set.singleton) (pricedAtManaCost keyword))
+        (Modification.GainKeyword keyword, Affected.TheseObjects held) | Set.member oid held -> minted eff keyword
+        (Modification.GainKeywordAtManaCost keyword, Affected.TheseObjects held) | Set.member oid held -> minted eff (pricedAtManaCost keyword)
         _ -> []
-      copiable = copiableCharacteristics oid gs
-      otherInstances =
-        Map.keysSet (PC.keywords copiable)
-          <> Set.fromList
-            ( do
-                eff <- StoredEffects.continuousEffects (GameState.stored gs)
-                Modification.GainKeyword keyword <- [ContinuousEffect.modification eff]
-                Affected.TheseObjects held <- [ContinuousEffect.affected eff]
-                Monad.guard (Set.member oid held)
-                pure keyword
-            )
+      minted eff keyword
+        | mintsPaidStatics (isFrom eff) keyword oid gs = fmap ((,) (ContinuousEffect.timestamp eff)) (Keyword.mintedStaticAbilitiesOf (Set.singleton keyword))
+        | otherwise = []
+      isFrom eff which = case which of
+        KeywordInstance.Own _ -> False
+        KeywordInstance.Granted src ts _ -> src == ContinuousEffect.source eff && ts == ContinuousEffect.timestamp eff
       pricedAtManaCost keyword =
-        let current = Keyword.withCost keyword (Cost.MkCost (PC.manaCost copiable) [])
+        let current = Keyword.withCost keyword (Cost.MkCost (PC.manaCost (copiableCharacteristics oid gs)) [])
          in case Object.castUsing =<< Game.lookupObject oid gs of
-              Just paid
-                | Keyword.familyOf paid == Keyword.familyOf current ->
-                    if Set.member paid otherInstances then Nothing else Just paid
-              _ -> Just current
+              Just paid | Keyword.familyOf paid == Keyword.familyOf current -> paid
+              _ -> current
       stickered = case Game.lookupObject oid gs of
         Just obj
           | not (Seq.null (Object.stickers obj)) ->

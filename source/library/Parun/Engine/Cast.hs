@@ -5118,7 +5118,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- CR 601.2b: which keyword's candidate this is, for CR 702.74a's
               -- "if its evoke cost was paid" and CR 702.138b's "escaped".
               -- An evoke is recorded as printed (Keyword.paidAsPrinted).
-              State.modify' (\g -> stampCastUsing (fmap (\keyword -> Projection.paidWording keyword sid g) castFor) sid g)
+              State.modify' (\g -> stampCastUsing (fmap (\keyword -> Projection.paidWording (CandidateCost.instanced chosenCandidate) keyword sid g) castFor) sid g)
               State.modify' (stampCastInstance (CandidateCost.instanced chosenCandidate) sid)
               -- CR 400.7g: and, where that keyword was GRANTED rather than
               -- printed, the spell keeps the ability itself. Stamped HERE and not
