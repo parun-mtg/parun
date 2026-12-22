@@ -46,7 +46,8 @@
           }
         ],
         "manaPool": "UUUUUUUUUUUUUUU",
-        "name": "alice"
+        "name": "alice",
+        "team": 1
       },
       {
         "battlefield": [
@@ -93,12 +94,50 @@
             "card": "Island"
           }
         ],
-        "name": "bob"
+        "name": "bob",
+        "team": 2
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Serra Angel",
+            "label": "mate"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "carol",
+        "team": 1
       }
     ],
     "step": "PrecombatMain"
   },
   "description": "CR 603.12: casting a big colorless spell lets Ugin's Binding exile itself from the graveyard and return every nonland permanent its controller doesn't control",
+  "note": "Carol is alice's teammate: \"you don't control\" reaches her permanent.",
   "timeline": [
     {
       "do": {
@@ -234,6 +273,19 @@
           "count": 1,
           "player": "alice",
           "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Serra Angel",
+          "count": 1,
+          "player": "carol",
+          "zone": "Hand"
         }
       },
       "player": "alice",
