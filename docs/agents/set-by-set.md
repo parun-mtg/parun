@@ -256,9 +256,12 @@ a signature. A hand-built combat board needs `S.combatBoardOf`, or
 ### Cards
 
 Fetch and diff every card's Oracle text yourself (`CLAUDE.md`); for a
-double-faced card read `card_faces`. A clause the DSL cannot express makes the
-card stricter or weaker than printed: weaker in its controller's favour
-disqualifies it; stricter is admissible with an issue and an inline `(#N)`.
+double-faced card read `card_faces`. Then compare its data with every ruling
+it has (`docs/agents/card-data-tools.md`); one that a plain board would not
+show and no scenario covers earns a scenario. A clause the DSL cannot
+express makes the card stricter or weaker than printed: weaker in its
+controller's favour disqualifies it; stricter is admissible with an issue and
+an inline `(#N)`.
 A stale transcription looks exactly like a missing capability: grep
 `data/cards/` for a card already using it before concluding. Having fixed one
 card, sweep the corpus for its siblings.
