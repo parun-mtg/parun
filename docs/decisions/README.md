@@ -41,6 +41,7 @@ exist and on an entry the index misses.
 - [What a creature an effect makes block may block](what-a-creature-an-effect-makes-block-may-block.md)
 - [Whether a control effect ending is gaining control](whether-a-control-effect-ending-is-gaining-control.md)
 - [Where a player's event team comes from](where-a-players-event-team-comes-from.md)
+- [Whether an alternative cost only the announced X gives a spell is offered](whether-an-alternative-cost-only-the-announced-x-gives-a-spell-is-offered.md)
 - [Who is the active player while a turn is skipped](who-is-the-active-player-while-a-turn-is-skipped.md)
 - [What "since your last turn ended" spans before your first turn](what-since-your-last-turn-ended-spans-before-your-first-turn.md)
 - [Whether a mulligan-time action can be repeated before declaring](whether-a-mulligan-time-action-can-be-repeated-before-declaring.md)
