@@ -1114,10 +1114,11 @@ effectPlayerRefs effect = case effect of
   Effect.Rethrow -> []
   Effect.RerollStoredResults _ -> []
   Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _ _) -> [ref]
-  -- The seat that picks -- Pale Wayfarer's "its controller".
+  -- The seat that picks -- Pale Wayfarer's "its controller" -- or the seats
+  -- that each do, Expert-Level Safe's "you and target opponent".
   Effect.ChooseQuality choice -> case ChooseQuality.chooser choice of
     QualityChooser.Player ref -> [ref]
-    QualityChooser.EachPlayer _ -> []
+    QualityChooser.EachPlayer ref _ -> [ref]
   Effect.Bolster {} -> []
   Effect.Adapt {} -> []
   Effect.Amass (Amass.Type.MkAmass ref _ _ _) -> [ref]

@@ -59,10 +59,8 @@ import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.ManifestDread as ManifestDread
 import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.Phasing as Phasing
-import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
-import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Populate as Populate
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -578,14 +576,16 @@ chooseQuality :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> 
 chooseQuality resolving source controller legal choice = do
   gs <- State.get
   let acquisition = Game.readingAcquisition resolving source gs source
+      seats ref = Common.apnapDecidersOf ref legal resolving source controller gs
   case (ChooseQuality.chooser choice, ChooseQuality.quality choice) of
-    (QualityChooser.EachPlayer distinct, ChosenQuality.Word offered) -> Event.chooseWordEach (Players.table (Plane.rangePerspective source controller gs) gs) distinct offered acquisition source
-    (QualityChooser.EachPlayer _, quality@ChosenQuality.Subtype {}) -> Event.chooseSubtypeEach (Players.table (Plane.rangePerspective source controller gs) gs) quality (Slots.resolvingAbilityName resolving gs) acquisition source
-    -- Menacing Ogre's "each player secretly chooses a number".
-    (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat, ChosenQuality.Number least most CardSelection.ByChoice ChoiceDistinct.MayRepeat)
-      | ChooseQuality.secret choice -> Event.chooseNumberEach (Players.table (Plane.rangePerspective source controller gs) gs) least most acquisition source
+    (QualityChooser.EachPlayer ref distinct, ChosenQuality.Word offered) -> Event.chooseWordEach (seats ref) distinct offered acquisition source
+    (QualityChooser.EachPlayer ref _, quality@ChosenQuality.Subtype {}) -> Event.chooseSubtypeEach (seats ref) quality (Slots.resolvingAbilityName resolving gs) acquisition source
+    -- Menacing Ogre's "each player secretly chooses a number", Expert-Level
+    -- Safe's "you and target opponent each secretly choose".
+    (QualityChooser.EachPlayer ref ChoiceDistinct.MayRepeat, ChosenQuality.Number least most CardSelection.ByChoice ChoiceDistinct.MayRepeat)
+      | ChooseQuality.secret choice -> Event.chooseNumberEach (seats ref) least most acquisition source
     -- Unprinted (ChooseQuality.chooser): each player choosing another quality.
-    (QualityChooser.EachPlayer _, _) -> pure ()
+    (QualityChooser.EachPlayer _ _, _) -> pure ()
     -- CR 608.2d: the one seat the reference names, CR 800.4g's substitute
     -- for a departed one (Common.askedChooser); announced, unless secret.
     --

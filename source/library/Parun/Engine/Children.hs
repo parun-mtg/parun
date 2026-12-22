@@ -2877,11 +2877,11 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.RunEffects run effects -> EntryRewrite.RunEffects run <$> traverse (replacementEffect c) effects
   EntryRewrite.InOrder rewrites -> EntryRewrite.InOrder <$> traverse (entryRewriteChildren c) rewrites
 
--- | The seat a Parun.Types.QualityChooser names.
+-- | The seat or seats a Parun.Types.QualityChooser names.
 qualityChooserChildren :: (Applicative f) => (PlayerRef.PlayerRef -> f PlayerRef.PlayerRef) -> QualityChooser.QualityChooser -> f QualityChooser.QualityChooser
 qualityChooserChildren onSeat chooser = case chooser of
   QualityChooser.Player ref -> QualityChooser.Player <$> onSeat ref
-  QualityChooser.EachPlayer distinct -> pure (QualityChooser.EachPlayer distinct)
+  QualityChooser.EachPlayer ref distinct -> (\seats -> QualityChooser.EachPlayer seats distinct) <$> onSeat ref
 
 -- | The subtypes a choice of a quality lists or excludes (CR 205.3), the colours
 -- it lists (CR 105.1) and the Filter a choice of an exiled card or a card name states: its

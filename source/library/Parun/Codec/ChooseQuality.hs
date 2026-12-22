@@ -28,13 +28,13 @@ codec =
   let printed choice = case (ChooseQuality.chooser choice, ChooseQuality.quality choice) of
         (_, ChosenQuality.Type.CardName _) -> Left (Text.pack "ChooseQuality: a card name chosen as an effect resolves is ChooseCardName's")
         (QualityChooser.Type.Player _, _) -> Right choice
-        (QualityChooser.Type.EachPlayer _, ChosenQuality.Type.Word _)
+        (QualityChooser.Type.EachPlayer _ _, ChosenQuality.Type.Word _)
           | not (ChooseQuality.secret choice) -> Right choice
-        (QualityChooser.Type.EachPlayer ChoiceDistinct.MayRepeat, ChosenQuality.Type.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat _ _ _)
+        (QualityChooser.Type.EachPlayer _ ChoiceDistinct.MayRepeat, ChosenQuality.Type.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat _ _ _)
           | not (ChooseQuality.secret choice) -> Right choice
-        (QualityChooser.Type.EachPlayer ChoiceDistinct.MayRepeat, ChosenQuality.Type.Number _ _ CardSelection.ByChoice ChoiceDistinct.MayRepeat)
+        (QualityChooser.Type.EachPlayer _ ChoiceDistinct.MayRepeat, ChosenQuality.Type.Number _ _ CardSelection.ByChoice ChoiceDistinct.MayRepeat)
           | ChooseQuality.secret choice -> Right choice
-        (QualityChooser.Type.EachPlayer _, _) -> Left (Text.pack "ChooseQuality: each player chooses only a word or one subtype in the open, or a number in secret")
+        (QualityChooser.Type.EachPlayer _ _, _) -> Left (Text.pack "ChooseQuality: each player chooses only a word or one subtype in the open, or a number in secret")
    in Fields.objectWith printed $
         ChooseQuality.MkChooseQuality
           <$> Fields.required "quality" (ChosenQuality.codec Keyword.codec) ChooseQuality.quality
