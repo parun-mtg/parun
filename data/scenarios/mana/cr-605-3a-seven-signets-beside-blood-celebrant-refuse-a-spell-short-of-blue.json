@@ -1,0 +1,133 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "m1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m3",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m4",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "celebrant"
+          },
+          {
+            "card": "Boros Signet",
+            "label": "boros",
+            "ready": true
+          },
+          {
+            "card": "Gruul Signet",
+            "label": "gruul",
+            "ready": true
+          },
+          {
+            "card": "Selesnya Signet",
+            "label": "selesnya",
+            "ready": true
+          },
+          {
+            "card": "Izzet Signet",
+            "label": "izzet",
+            "ready": true
+          },
+          {
+            "card": "Rakdos Signet",
+            "label": "rakdos",
+            "ready": true
+          },
+          {
+            "card": "Boros Signet",
+            "label": "boros2",
+            "ready": true
+          },
+          {
+            "card": "Gruul Signet",
+            "label": "gruul2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Patron Wizard",
+            "label": "wizard"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a seven Signets beside Blood Celebrant are walked in time for a spell they cannot pay",
+  "note": "Izzet Signet's {U} and the Celebrant's from Rakdos Signet's {B} are two of Patron Wizard's {U}{U}{U}. Trying each order the Signets could be activated in takes a walk past the suite's timeout.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $m1",
+            "ActivateManaAbility $m2",
+            "ActivateManaAbility $m3",
+            "ActivateManaAbility $m4",
+            "ActivateManaAbility $celebrant",
+            "ActivateManaAbility $boros",
+            "ActivateManaAbility $gruul",
+            "ActivateManaAbility $selesnya",
+            "ActivateManaAbility $izzet",
+            "ActivateManaAbility $rakdos",
+            "ActivateManaAbility $boros2",
+            "ActivateManaAbility $gruul2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "swamp",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "forest",
+            "ready": true
+          },
+          {
+            "card": "Transmogrant Altar",
+            "label": "altar",
+            "ready": true
+          },
+          {
+            "card": "Prismite",
+            "label": "prismite"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Boros Swiftblade",
+            "label": "swiftblade"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3c Prismite is activated once, not twice, with the mana of the Transmogrant Altar that sacrifices it",
+  "note": "The Swamp pays for the Altar, and its {C}{C}{C} with the Forest's {G} would pay for both of Boros Swiftblade's colors, but the Prismite has left. The control has another Forest: the Prismite makes {R} from the two before it goes.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $altar",
+            "ActivateManaAbility $swamp",
+            "ActivateManaAbility $forest",
+            "ActivateManaAbility $altar",
+            "ActivateManaAbility $prismite"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
