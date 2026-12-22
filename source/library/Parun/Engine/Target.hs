@@ -3379,11 +3379,10 @@ bakeSlot players slot =
       TargetSlot.divided = fmap (Quantity.bakeBound players Map.empty) (TargetSlot.divided slot),
       TargetSlot.total = fmap (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap (Quantity.bakeBound players Map.empty weight) (Quantity.bakeBound players Map.empty most)) (TargetSlot.total slot),
       -- CR 601.2c's count reads a Quantity of its own, so it is baked beside the
-      -- bound for that field's reason. A REGRESSION FENCE rather than a proved
-      -- behaviour: no committed count holds a PlayerRef.InSlot -- Mogis's
-      -- Marauder's devotion names a PlayerRef.Relative, which baking leaves
-      -- alone, and Rumbling Crescendo's verse counters name no PlayerRef at all
-      -- -- so no board today tells the two readings apart.
+      -- bound for that field's reason: Mysterious Stranger's counts the instant
+      -- and sorcery cards in "that graveyard", its perPlayer copy's player's. The
+      -- scenario "cr-601-2c-mysterious-stranger-exiles-a-spell-card-from-each-
+      -- graveyard-with-one-and-copies-one" proves it.
       TargetSlot.count = SlotCount.mapQuantity (Quantity.bakeBound players Map.empty) (TargetSlot.count slot)
     }
 
@@ -3398,8 +3397,10 @@ bakeSlot players slot =
 -- An "up to one" copy with nothing to target is asked nothing (askChooser). A
 -- required one cannot be filled, so the mode is unfillable and the spell
 -- uncastable or the trigger removed (CR 601.2c, 603.3d; Vaevictis Asmadi's
--- 2018-07-13 ruling). Parun.TargetPerPlayerSpec proves the first, the
--- target-per-player scenarios the second.
+-- 2018-07-13 ruling). A copy whose computed count is zero for its player needs
+-- no target and takes none ("each graveyard with an instant or sorcery card in
+-- it", Mysterious Stranger). Parun.TargetPerPlayerSpec proves the first, the
+-- target-per-player scenarios the others.
 announcedSlots :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 announcedSlots controller source gs =
   splitPerPlayer (\_ each -> List.filter (PlayerRelation.holds (Game.teams gs) (PlayerSlot.players each) controller) (Players.table (Plane.rangePerspective source controller gs) gs))

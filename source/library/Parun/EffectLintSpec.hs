@@ -2171,8 +2171,8 @@ effectObjectRefs effect =
         Effect.GrantCopyCast {} -> []
         -- Word of Command's "choose a card from it", out of the hand it looked at.
         -- And Arcane Savant's "a card you exiled with cards named Arcane Savant",
-        -- chosen in exile.
-        Effect.OfferCast offer -> fmap (\ref -> ([CardFromAmong, OffBattlefield], ref)) (Maybe.maybeToList (OfferCast.ref offer))
+        -- chosen in exile, and Mysterious Stranger's "choose one of them at random".
+        Effect.OfferCast offer -> fmap (\ref -> ([CardFromAmong, OffBattlefield, RandomAmong], ref)) (Maybe.maybeToList (OfferCast.ref offer))
         Effect.GrantPlayFromExile grant -> read_ [GrantPlayFromExile.ref grant]
         -- Shimian Specter's "You choose a nonland card from it" and Sylvan Library's
         -- "choose two cards in your hand", asked by
