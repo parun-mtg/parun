@@ -2493,6 +2493,12 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     let beneath = Maybe.mapMaybe ObjectView.beneathCopy (PlayerView.Type.battlefield (PlayerView.viewFor S.alice (Stop.state stop)))
     Spec.assertEq s beneath [CardName.MkCardName (Text.pack "Clone")]
 
+  Spec.it s "CR 708.5 a look at a face-down Delver of Secrets that Displaced Dinosaurs shaped shows the 1/1 card" $ do
+    -- Entry 3 follows the manifest.
+    stop <- replayed dataRoot s registry "displaced-dinosaurs/cr-701-27c-a-manifested-delver-of-secrets-turned-up-transforms-into-a-7-7-dinosaur" 3
+    let looks = Maybe.mapMaybe ObjectView.face (PlayerView.Type.battlefield (PlayerView.viewFor S.alice (Stop.state stop)))
+    Spec.assertEq s (fmap ProjectedCharacteristics.power looks) [Just 1]
+
   Spec.it s "CR 607.2d a permanent's choice shows on its tile and sheet to every seat" $ do
     -- Each stop follows the choice's answer.
     let cases :: [(String, Natural.Type.Natural, String, String, String)]
