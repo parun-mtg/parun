@@ -681,8 +681,8 @@ body.busy #app .step-buttons button {
 /* And the builder's Add buttons on the search's rows and the basic lands,
    whose rows keep their shape as cards are added (Parun.Web.Builder's
    "copies"), so a quick tap queued meanwhile adds its card too. */
-body.busy #app .builder-search .result button.add,
-body.busy #app .builder-search .basics button {
+body.busy #app .card-search .result button.add,
+body.busy #app .card-search .basics button {
   pointer-events: auto;
 }
 
@@ -5571,7 +5571,7 @@ main.builder {
   }
 }
 
-.builder-search {
+.card-search {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -5634,8 +5634,8 @@ main.builder {
 }
 
 @media (max-width: 899px) {
-  main.builder .filters:not(.open),
-  .builder-body.deck-shown .builder-search,
+  .card-search .filters:not(.open),
+  .builder-body.deck-shown .card-search,
   .builder-body:not(.deck-shown) .builder-deck {
     display: none;
   }
@@ -5677,7 +5677,7 @@ main.builder {
 /* The search's filters: the colours as the Decks screen draws them, the
    mana value as its menus, and each card type a chip, pressed in the act's
    tint. */
-main.builder .filters,
+.card-search .filters,
 .basics {
   display: flex;
   flex-wrap: wrap;
@@ -5726,15 +5726,15 @@ main.builder .filters,
   font-size: 13px;
 }
 
-/* The results, a row each in a panel: name, cost, type line, how many
-   are in the deck or left in the pool, and Add. */
-.builder-search .results {
+/* The results, a row each in a panel: name, cost and type line, and in the
+   builder how many are in the deck or left in the pool, and Add. */
+.card-search .results {
   display: flex;
   flex-direction: column;
   padding: 4px 16px;
 }
 
-.builder-search .result {
+.card-search .result {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -5743,11 +5743,11 @@ main.builder .filters,
   border-top: 1px solid var(--line);
 }
 
-.builder-search .result:first-child {
+.card-search .result:first-child {
   border-top: 0;
 }
 
-.builder-search .result .type-line {
+.card-search .result .type-line {
   flex: 1;
   min-width: 0;
   padding-bottom: 0;
@@ -5759,7 +5759,7 @@ main.builder .filters,
   text-overflow: ellipsis;
 }
 
-.builder-search .result .copies {
+.card-search .result .copies {
   min-width: 1.6em;
   white-space: nowrap;
   padding: 2px 8px;
@@ -5772,11 +5772,11 @@ main.builder .filters,
   text-align: center;
 }
 
-.builder-search .result .copies:empty {
+.card-search .result .copies:empty {
   display: none;
 }
 
-.builder-search .result .left {
+.card-search .result .left {
   color: var(--muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
