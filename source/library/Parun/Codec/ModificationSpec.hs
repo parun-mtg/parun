@@ -51,6 +51,7 @@ import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.NameInsertion as NameInsertion
+import qualified Parun.Types.NameSource as NameSource
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -414,8 +415,8 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     Common.assertCodec
       s
       codec
-      (Modification.SetName (CardName.MkCardName (Text.pack "Legitimate Businessperson")))
-      " {\"type\":\"SetName\",\"value\":\"Legitimate Businessperson\"} "
+      (Modification.SetName (NameSource.Printed (CardName.MkCardName (Text.pack "Legitimate Businessperson"))))
+      " {\"type\":\"SetName\",\"value\":{\"type\":\"Printed\",\"value\":\"Legitimate Businessperson\"}} "
   Spec.it s "InsertNameWords carries the word and its position" $
     Common.assertCodec
       s

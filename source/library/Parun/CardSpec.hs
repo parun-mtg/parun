@@ -5168,7 +5168,6 @@ entryOptionFilters option = Foldable.concatMap keywordFilters (Set.toList (Entry
 entryRewriteFilters :: EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 entryRewriteFilters entryRewrite = case entryRewrite of
   EntryRewrite.ChooseCardNames f -> unframed [f]
-  EntryRewrite.ChooseCardName f -> unframed [f]
   -- The price's criterion over a card in hand or a beheld object, unframed, and
   -- the waiver's Condition (Fortified Beachhead's "you control a Soldier").
   EntryRewrite.OrTapped (OrTapped.MkOrTapped price unless_ counters) -> entryPriceFilters price <> foldMap conditionFilters unless_ <> foldMap withCountersFilters counters
@@ -6050,6 +6049,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.Word _ -> []
   ChosenQuality.Letter -> []
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
+  ChosenQuality.CardName names -> unframed [names]
 
 outsideTheGameFramed :: [Filter.Type.Filter Keyword.Keyword] -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 outsideTheGameFramed = fmap ((,) OutsideTheGameFramed)

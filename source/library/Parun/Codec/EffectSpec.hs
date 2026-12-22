@@ -2805,6 +2805,11 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\",\"ordinal\":\"Second\"}}}} ")))
       "expected a decode failure"
+  Spec.it s "ChooseQuality refuses a card name, ChooseCardName's" $
+    Spec.assertBool
+      s
+      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"quality\":{\"type\":\"CardName\",\"value\":{\"type\":\"And\",\"value\":[]}}}} ")))
+      "expected a decode failure"
   -- Menacing Ogre: each player secretly chooses a number.
   Spec.it s "ChooseQuality by each player in secret" $
     Common.assertJsonCodec

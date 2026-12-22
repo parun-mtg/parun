@@ -6,7 +6,6 @@ import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.AbilityKind as AbilityKind
 import qualified Parun.Codec.AbilityName as AbilityName
 import qualified Parun.Codec.CardAbilities as CardAbilities
-import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.CastingPermission as CastingPermission
 import qualified Parun.Codec.ChangeMode as ChangeMode
@@ -28,6 +27,7 @@ import qualified Parun.Codec.LentKeyword as LentKeyword
 import qualified Parun.Codec.LethalDamage as LethalDamage
 import qualified Parun.Codec.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Codec.NameInsertion as NameInsertion
+import qualified Parun.Codec.NameSource as NameSource
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.SetBasePowerToughness as SetBasePowerToughness
@@ -142,7 +142,7 @@ codec abilityCodec =
           Arm.nullary "ExchangeTextBoxes" Modification.ExchangeTextBoxes,
           Arm.payload "AddNamesMatching" (Filter.codec Keyword.codec) Modification.AddNamesMatching (\x -> case x of Modification.AddNamesMatching y -> Just y; _ -> Nothing),
           Arm.payload "HasFullText" (FullText.codec abilityCodec) Modification.HasFullText (\x -> case x of Modification.HasFullText y -> Just y; _ -> Nothing),
-          Arm.payload "SetName" CardName.codec Modification.SetName (\x -> case x of Modification.SetName y -> Just y; _ -> Nothing),
+          Arm.payload "SetName" NameSource.codec Modification.SetName (\x -> case x of Modification.SetName y -> Just y; _ -> Nothing),
           Arm.payload "InsertNameWords" NameInsertion.codec Modification.InsertNameWords (\x -> case x of Modification.InsertNameWords y -> Just y; _ -> Nothing),
           Arm.nullary "SwitchPowerToughness" Modification.SwitchPowerToughness,
           Arm.payload "AssignCombatDamage" CombatDamageAmount.codec Modification.AssignCombatDamage (\x -> case x of Modification.AssignCombatDamage y -> Just y; _ -> Nothing),

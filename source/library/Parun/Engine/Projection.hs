@@ -146,6 +146,7 @@ import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.NameInsertion as NameInsertion
+import qualified Parun.Types.NameSource as NameSource
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
@@ -1042,8 +1043,14 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
           let matching = Map.keysSet (Map.filter (\face -> Filter.matches context (View.viewOfCard face) f) (Game.referenceFaces gs))
               referenced = Map.findWithDefault Set.empty f (Bookkeeping.referenceNames (GameState.bookkeeping gs))
            in pc {PC.names = Set.unions [matching, referenced, PC.names pc]}
-        -- CR 612.8: the object loses its names and has only this one.
-        Modification.SetName named -> pc {PC.names = Set.singleton named}
+        -- CR 612.8: the object loses its names and has only this one. A name
+        -- chosen for the source is read off it as ChosenSubtype's type is, an
+        -- unchosen source setting nothing.
+        Modification.SetName naming -> case naming of
+          NameSource.Printed named -> pc {PC.names = Set.singleton named}
+          NameSource.Chosen -> case fmap (Set.unions . Map.elems) (Game.currentChoice Chosen.Names src gs) of
+            Just named | not (Set.null named) -> pc {PC.names = named}
+            _ -> pc
         -- CR 123.6b-c / 612.9: the sticker's word after the first @k@ words of
         -- each name the fold has reached
         -- (docs/decisions/where-a-name-stickers-word-goes-in-an-object-with-several-names.md),
@@ -2540,6 +2547,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.ExchangeTextBoxes -> Just m
         -- The filter is judged against card faces, not quantities.
         Modification.AddNamesMatching _ -> Just m
+        -- Nothing frozen: no resolution stores a chosen name.
         Modification.SetName _ -> Just m
         Modification.InsertNameWords _ -> Just m
         -- The extra text's own quantities are its own, GainAbility's reason.
