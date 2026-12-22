@@ -2588,7 +2588,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.TriggeredAbilityResolved _ -> Map.empty
         GameEvent.TriggeredAbilityFinished _ -> Map.empty
         GameEvent.CardArrived _ -> Map.empty
-      forOne board logged (oid, (sampled, abilities)) =
+      forOne board arrived logged (oid, (sampled, abilities)) =
         let event = LoggedEvent.event logged
             -- CR 603.3a's "at the time it triggered" is, for a look-back ability
             -- (CR 603.10), immediately before the event, so a bearer standing
@@ -2625,8 +2625,15 @@ eventTriggersGiven scope standing events gs =
             -- `matched` asks it of `cond` or of one branch of it, for the
             -- controller `cond` answers to.
             matched cond branch = Foldable.any (\you -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid you branch event) (Plane.planarYous oid (controllerFor cond) gs)
+            -- CR 603.10a: a permanent the event's own group put onto the
+            -- battlefield was not there immediately before it, so its look-back
+            -- conditions see nothing of that group, `notYetThere`'s reading one
+            -- zone over. Asked of the match alone, so the pending trigger keeps
+            -- the printed condition its bindings are read by. The Goblin Welder
+            -- scenarios with Magnetic Mine and Ichor Wellspring prove it.
+            witnessed cond = if Set.member oid arrived && Map.member oid board then withoutLookBack cond else Just cond
             fires (cond, ab) =
-              matched cond cond
+              Foldable.any (matched cond) (witnessed cond)
                 && eventWithinRange board gs (Plane.rangePerspective oid (controllerFor cond) gs) event
                 && Match.bearerTriggers gs (controllerFor cond) oid ab (LoggedEvent.group logged) (looksBack cond)
             -- CR 400.7d: an ability of a permanent may read what costs were
@@ -2751,12 +2758,7 @@ eventTriggersGiven scope standing events gs =
       -- comes last so the bias hands them the id: each offers the stated
       -- abilities the scan would, plus its keyword-minted ones.
       candidates onBattlefield logged later same graveyard = let event = LoggedEvent.event logged in Map.toAscList (restrict (Map.unions [lookedBackAt onBattlefield logged, onBattlefield, leftBattlefield event, later, same, walkedAwayFrom event, chaosEnsuedOn event, cycledCard event, spellCast event, revealedInHand event, graveyard, inCommand, Map.unionWith (\(c, a) (_, b) -> (c, a <> b)) inExile (exiledForMadness event), inStatedZones]))
-      -- CR 603.10a: a permanent the event's own group put onto the battlefield
-      -- was not there immediately before it, so its look-back conditions see
-      -- nothing of that group, `notYetThere`'s reading one zone over. Goblin
-      -- Welder's Magnetic Mine scenario proves it.
-      newcomersAhead arrived = Map.mapWithKey (\oid entry -> if Set.member oid arrived then fmap (Maybe.mapMaybe (\(cond, ab) -> fmap (\kept -> (kept, ab)) (withoutLookBack cond))) entry else entry)
-      scanOne board arrived later same graveyard logged = Foldable.concatMap (forOne board logged) (candidates (newcomersAhead arrived (onBattlefieldOf (restrict board))) logged later same graveyard)
+      scanOne board arrived later same graveyard logged = Foldable.concatMap (forOne board arrived logged) (candidates (onBattlefieldOf (restrict board)) logged later same graveyard)
       -- The battlefield reading is per GROUP and so is hoisted out of the block:
       -- every event in one group happened at the same time, so they share it. A
       -- group with no events cannot occur, which `eventGroups` states in the type.
