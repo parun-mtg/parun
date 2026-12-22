@@ -413,13 +413,15 @@ several = Monad.mfilter ((> 1) . Foldable.length) . Just
 -- | "A +1/+1 counter on it".
 placed :: Grammar PutCountersPart.PutCountersPart
 placed =
-  let kinded kind =
-        let counterWord = Foldable.concatMap Text.unpack (take 1 (Cost.counterWord (const []) kind))
-         in Grammar.embed
-              (\(n, r) -> PutCountersPart.MkPutCountersPart {PutCountersPart.kind = kind, PutCountersPart.alternatives = [], PutCountersPart.quantity = Count.sourced n, PutCountersPart.ref = r})
-              (\part -> Just (Count.unsourced (PutCountersPart.quantity part), PutCountersPart.ref part))
-              (let on = Grammar.both (Grammar.after (Number.counted (counterWord <> " counter") (counterWord <> " counters")) " on ") Reference.bearer in Grammar.choice [on, Count.perEach on])
-   in Grammar.choice (fmap kinded Syntax.Cost.counterKinds)
+  let on =
+        Grammar.partial
+          (\((n, kind), r) -> Just (n, (kind, r)))
+          (\(n, (kind, r)) -> Just ((n, kind), r))
+          (Grammar.both (Grammar.after Syntax.Cost.tallied " on ") Reference.bearer)
+   in Grammar.embed
+        (\(n, (kind, r)) -> PutCountersPart.MkPutCountersPart {PutCountersPart.kind = kind, PutCountersPart.alternatives = [], PutCountersPart.quantity = Count.sourced n, PutCountersPart.ref = r})
+        (\part -> Just (Count.unsourced (PutCountersPart.quantity part), (PutCountersPart.kind part, PutCountersPart.ref part)))
+        (Grammar.choice [on, Count.perEach on])
 
 -- | "Counter target spell" (CR 701.6).
 stack :: Grammar Effect

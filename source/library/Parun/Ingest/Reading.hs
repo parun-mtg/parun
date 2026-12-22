@@ -23,6 +23,7 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Modal as Modal
@@ -100,9 +101,11 @@ add f ability =
           | ManaAbility.isManaAbility a && not (forgets (ActivatedAbility.modal a)) -> misplaced
           | otherwise -> Right f {Face.activatedAbilities = Face.activatedAbilities f <> [a]}
         Ability.Triggered t -> Right f {Face.triggeredAbilities = Face.triggeredAbilities f <> [t]}
-        Ability.Static s -> lasting f {Face.staticAbilities = Face.staticAbilities f <> Static.changes s, Face.combatRestrictions = Face.combatRestrictions f <> Static.restrictions s}
+        Ability.Static s -> lasting f {Face.staticAbilities = Face.staticAbilities f <> Static.changes s, Face.combatRestrictions = Face.combatRestrictions f <> Static.restrictions s, Face.attackRequirements = Face.attackRequirements f <> Static.requirements s, Face.untapRestrictions = Face.untapRestrictions f <> Static.untapping s}
         Ability.Entering r -> lasting f {Face.replacementEffects = Face.replacementEffects f <> [r]}
         Ability.Rule r -> lasting f {Face.playerAbilities = Face.playerAbilities f <> [r]}
+        -- A spell on the stack has it (CR 113.6g).
+        Ability.Uncounterable c -> Right f {Face.counterability = Counterability.CantBeCountered c}
         Ability.Defining p t -> do
           -- One ability defining one box is written into both, as
           -- Parun.Codec.Face writes it; the number printed in the other wins.
