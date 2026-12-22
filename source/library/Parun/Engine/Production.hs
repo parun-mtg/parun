@@ -494,7 +494,7 @@ producingRoutesOfGiven everyAbility pc oid gs =
           else []
    in fromSubtypes <> fromAbilities <> fromTriggers
 
--- CR 608.2n: `gs` as an ability from `source` that `controller` controls begins
+-- CR 106.7: `gs` as an ability from `source` that `controller` controls begins
 -- to resolve, and the ability's id there: on the stack, its resolution filed as
 -- Parun.Engine.Resolve.recordAbilityResolution files one. For a condition read
 -- hypothetically; no trigger looks at the entry.
