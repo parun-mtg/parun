@@ -121,10 +121,8 @@
                                 {
                                   "type": "Not",
                                   "value": {
-                                    "type": "HasAttached",
-                                    "value": {
-                                      "type": "IsSource"
-                                    }
+                                    "type": "IsBound",
+                                    "value": "thatAttackingCreature"
                                   }
                                 }
                               ]

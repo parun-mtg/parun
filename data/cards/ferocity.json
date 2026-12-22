@@ -71,22 +71,17 @@
                             "value": 1
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "HasAttached",
-                                  "value": {
-                                    "type": "IsSource"
-                                  }
-                                }
-                              ]
-                            }
+                            "type": "AllOf",
+                            "value": [
+                              {
+                                "type": "InSlot",
+                                "value": "thatAttackingCreature"
+                              },
+                              {
+                                "type": "InSlot",
+                                "value": "thatBlocker"
+                              }
+                            ]
                           }
                         }
                       }
