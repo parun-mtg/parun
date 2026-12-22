@@ -5,30 +5,30 @@
       {
         "battlefield": [
           {
-            "card": "Captain Janeway, Endgame",
-            "label": "janeway",
-            "ready": true,
-            "tapped": true
-          },
-          {
-            "card": "Llanowar Elves",
-            "label": "elves",
-            "ready": true
-          },
-          {
             "card": "Priest of Yawgmoth",
             "label": "priest",
             "ready": true
           },
           {
-            "card": "Memnite",
-            "label": "memnite",
+            "card": "Phyrexian Altar",
+            "label": "altar",
+            "ready": true
+          },
+          {
+            "card": "Izzet Signet",
+            "label": "signet",
             "ready": true
           },
           {
             "card": "Bonesplitter",
             "label": "bonesplitter",
             "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Mantis Rider",
+            "label": "rider"
           }
         ],
         "library": [
@@ -55,18 +55,19 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.2h Captain Janeway taps Memnite where every other untapped creature made the mana",
-  "note": "The {2} is Llanowar Elves tapping and Priest of Yawgmoth sacrificing Bonesplitter, so Memnite must stay to be tapped.",
+  "description": "CR 605.3a Priest of Yawgmoth sacrifices Bonesplitter and spares the Signet its mana feeds",
+  "note": "Only Bonesplitter's {B} can feed Izzet Signet and leave Phyrexian Altar to make {W} from the Priest. The Signet and the Altar have the larger mana values.",
   "timeline": [
     {
       "check": {
         "View": {
           "is": [
             "Pass",
-            "Activate $janeway",
+            "Cast $rider",
             "Activate $bonesplitter",
-            "ActivateManaAbility $elves",
-            "ActivateManaAbility $priest"
+            "ActivateManaAbility $priest",
+            "ActivateManaAbility $altar",
+            "ActivateManaAbility $signet"
           ],
           "of": "Offered",
           "player": "alice"

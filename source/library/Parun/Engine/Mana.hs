@@ -4253,14 +4253,12 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
       lifeForManaOptions =
         fmap (\(oid, life, mana) -> fmap (\k -> ((oid, Nothing), MkSourceOption {optionSupplies = List.genericReplicate k (rewriteSupply clauses (supplyOf admitting (lifeForManaUnit mana))), optionDemands = [], optionClaims = [], optionLife = k * life, optionEnergy = 0, optionCounters = [], optionTimes = k, optionDoublings = [], optionEach = [], optionNext = False, optionRooted = False})) (takeWhile (affordable . (* life)) [0 .. demandBound])) (sourceLifeForMana swept)
       -- An activation taking an object at risk (`atRisk`) can be left out, where
-      -- its own source could be taken too: neither can then go last. And which
-      -- object at risk it takes is told apart, as a rival's claim would.
+      -- its own source could be taken too: neither can then go last.
       optionsOf oid supplies =
         let owners = Set.unions (fmap (\(_, yield, _, _) -> ownersOf (oid, yieldLender yield)) supplies)
             exposed = not (Set.disjoint atRisk owners)
             risky claim = removes claim && not (Set.disjoint atRisk (Claim.Type.pool claim))
-            risks = (Nothing, Foldable.concatMap (\claim -> fmap (\each -> claim {Claim.Type.pool = Set.singleton each, Claim.Type.count = 1, Claim.Type.selection = Nothing}) (Set.toList (Set.intersection atRisk (Claim.Type.pool claim)))) (ListUtils.nubOrd (filter removes (Foldable.concatMap (\(_, _, _, own) -> Activations.claims own) supplies))))
-         in sourceOptions clauses (admitting . producedDuring subject) (\claims -> Claim.contends contested claims || exposed && Foldable.any risky claims) (if exposed then risks : board else board) demandBound typedNeeds supplies
+         in sourceOptions clauses (admitting . producedDuring subject) (\claims -> Claim.contends contested claims || exposed && Foldable.any risky claims) board demandBound typedNeeds supplies
       options = lifeForManaOptions <> Foldable.concatMap (\(oid, supplies) -> fmap (\(lender, each) -> fmap ((,) (oid, lender)) each) (optionsOf oid supplies)) (zip sources suppliesPer <> nextPer)
       -- The objects an activation reads its ability from: its source, and the
       -- card that lent it (CR 613.1f).
