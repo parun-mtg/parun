@@ -17,3 +17,8 @@ the incidents behind them are in git history.
   per platform: list a run's with `gh api
   repos/parun-mtg/parun/actions/runs/<id>/artifacts`, and `jq '.cases |
   sort_by(-.nanoseconds) | .[:20]' test-results.json` lists the 20 slowest.
+
+- CI fails a test case that runs past 30 seconds, in an optimized build. For a
+  case that walks the whole pool, time it as CI does before the push: `cabal
+  run --enable-optimization --builddir=DIR parun -- test --timeout=30s -p
+  PATTERN`, DIR outside the checkout.
