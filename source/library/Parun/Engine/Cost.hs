@@ -1740,7 +1740,7 @@ spellAdjustments spell announced aiming pid oid gs =
 --
 -- Unprinted: an increase no target waives on a graveyard card, kept out of
 -- card data by Parun.EffectLintSpec's "no play permission outside exile
--- carries keywords, a budget or an unwaived increase".
+-- carries keywords, a land play's or per-type budget, or an unwaived increase".
 --
 -- Asked of the PRE-MOVE card, Commander.tax's reason: the permission is on the
 -- card in exile and CR 400.7's spell on the stack has none, so this answers the
@@ -1780,7 +1780,7 @@ permissionCostChanges permission = case ExilePlayPermission.increaseUnless permi
 --
 -- Unprinted: the keywords on a graveyard card, kept out of card data by
 -- Parun.EffectLintSpec's "no play permission outside exile carries keywords,
--- a budget or an unwaived increase".
+-- a land play's or per-type budget, or an unwaived increase".
 permissionKeywords :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Keyword.Type.Keyword]
 permissionKeywords pid oid gs = foldMap ExilePlayPermission.keywords (castPermission [Zone.Exile] pid oid gs)
 
