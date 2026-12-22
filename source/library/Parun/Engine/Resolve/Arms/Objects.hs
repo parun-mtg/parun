@@ -258,18 +258,11 @@ create settle resolving source controller legal chosen (Create.MkCreate quantity
         [attacker] -> Just (BlockChoice.SpecifiedAttacker attacker)
         _ -> Nothing
   -- CR 303.4i's "attached to", read ONCE ahead of the minting loop for
-  -- mBlocked's reason and through the same reader: Nothing where the effect
-  -- named no host, and otherwise every object the slot names -- none for rule
-  -- 303.4i's undefined object (Preston Garvey, Minuteman at zero targets),
-  -- several for Dunbarrow Revivalist's "one of them", whose CR 608.2d choice
-  -- among the legal hosts Event.createTokens makes once the token exists.
+  -- mBlocked's reason.
   --
   -- EntryHost.Chosen is MoveToZone's (moveOne) and CreateCopy's, which
   -- Parun.EffectLintSpec fences, so a Create reads it as naming no host.
-  mAttached <- case EntryRiders.attachedTo entry of
-    Nothing -> pure Nothing
-    Just (EntryHost.Chosen {}) -> pure Nothing
-    Just (EntryHost.Specified slot) -> Just . fmap Recipient.ToObject <$> Common.fromAmongMembers legal resolving chosen slot
+  mAttached <- specifiedHosts resolving legal chosen entry
   -- CR 508.4's rider, read ONCE ahead of the minting loop for mBlocked's
   -- reason.
   let mAttack = Common.entryAttack legal resolving entry gs
@@ -539,6 +532,18 @@ conjure settle resolving source controller legal payload =
         conjured <- batch (Foldable.concat <$> traverse (conjureFor gs payload) conjurers)
         Common.bindObjects resolving (Conjure.slot payload) conjured
 
+-- | CR 303.4i / 301.5e: the hosts an entry rider's slot names, for
+-- Event.createTokens to judge: Nothing where the effect specified none, and
+-- otherwise every object the slot names -- none for the rules' undefined object
+-- (Preston Garvey, Minuteman at zero targets), several for Dunbarrow
+-- Revivalist's "one of them", whose CR 608.2d choice among the legal hosts
+-- Event.createTokens makes once the token exists.
+specifiedHosts :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> EntryRiders.EntryRiders count ability -> Game.Type.Game (Maybe [Recipient.Recipient])
+specifiedHosts resolving legal chosen entry = case EntryRiders.attachedTo entry of
+  Nothing -> pure Nothing
+  Just (EntryHost.Chosen {}) -> pure Nothing
+  Just (EntryHost.Specified slot) -> Just . fmap Recipient.ToObject <$> Common.fromAmongMembers legal resolving chosen slot
+
 createCopy :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CreateCopy.CreateCopy Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 createCopy settle resolving source controller legal chosen (CreateCopy.MkCreateCopy quantity original entry mSlot exceptions creator linked linkExiled) = do
   -- CR 108.1: a reference original is looked up, or picked, before the board
@@ -587,6 +592,9 @@ createCopy settle resolving source controller legal chosen (CreateCopy.MkCreateC
       pure $ case named of
         [attacker] -> Just (BlockChoice.SpecifiedAttacker attacker)
         _ -> Nothing
+  -- CR 303.4i's specified host, read the way Create's arm reads it (Arna
+  -- Kennerüd, Skycaptain's "attached to that creature").
+  mSpecified <- specifiedHosts resolving legal chosen entry
   -- The count is Create's, read the same way and off the same `gs` (CR 707.1).
   minted <- case Quantity.evaluateFor viewOf context gs resolving source quantity of
     Just n
@@ -650,7 +658,7 @@ createCopy settle resolving source controller legal chosen (CreateCopy.MkCreateC
                 let offered = Maybe.mapMaybe Recipient.objectOf (Attach.entryHostsFor creating subject board)
                 drawn <- Game.drawAmong Prompt.RandomObject (Slots.matchingFromAmong legal resolving controller source gs filter_ offered)
                 pure (Just (fmap Recipient.ToObject (Maybe.maybeToList drawn)))
-              _ -> pure Nothing
+              _ -> pure mSpecified
             case NonEmpty.nonEmpty (Maybe.mapMaybe shapeOf originals) of
               Nothing -> pure []
               -- CR 508.4 / 509.4, Create's road.
