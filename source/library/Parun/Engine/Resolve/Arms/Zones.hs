@@ -1460,15 +1460,18 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
 -- creature chosen this way" names every vote's pick, and the scenario
 -- cr-701-38d-elrond-s-two-fellowship-votes-by-one-voter-are-two-picks proves
 -- it.
-forEachNumber :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game [Natural.Type.Natural]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEachNumber.ForEachNumber (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+forEachNumber :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game [(Natural.Type.Natural, Set.Set PlayerId.PlayerId)]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEachNumber.ForEachNumber (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 forEachNumber applyLoopBody numberOffers runSubgame resolving source controller legal chosen (ForEachNumber.MkForEachNumber upTo slot body gate) = do
   gs0 <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs0
       context = Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)
       count = maybe 0 Integer.toNaturalSaturating (Common.evaluateForRecipient viewOf context gs0 resolving source controller upTo)
   -- CR 118.12a per number, ForEach's: every offer is made before the first
-  -- body runs, and a number whose gate's branch selects nobody runs none.
-  numbers <- maybe (pure [1 .. count]) (numberOffers runSubgame resolving source controller legal [1 .. count]) gate
+  -- body runs, and a number whose gate's branch selects nobody runs none. The
+  -- players it selects are the body's "they" (Binding.gatePlayers), scoped to
+  -- the number as ForEach's member is: Rottenmouth Viper's "each opponent loses
+  -- 4 life unless that player ...", once per blight counter.
+  numbers <- maybe (pure (fmap (flip (,) Map.empty) [1 .. count])) (fmap (fmap (fmap (Map.singleton Binding.gatePlayers . Set.map Recipient.ToPlayer))) . numberOffers runSubgame resolving source controller legal [1 .. count]) gate
   gs1 <- State.get
   let bodyDefined = foldMap Slots.boundSlots body
       rescope = Common.rescopeRun resolving bodyDefined gs1
@@ -1478,9 +1481,9 @@ forEachNumber applyLoopBody numberOffers runSubgame resolving source controller 
       onOneBoard = case Common.loopActions (Foldable.toList body) of
         [(_, Just action)] -> Common.onOneBoard action
         _ -> id
-  runs <- Event.simultaneously . Event.together . onOneBoard . Traversable.for numbers $ \n -> do
+  runs <- Event.simultaneously . Event.together . onOneBoard . Traversable.for numbers $ \(n, they) -> do
     State.modify' (Common.bindAmountSlot resolving source slot n . rescope)
-    applyLoopBody runSubgame resolving source controller legal chosen bodyDefined body
+    applyLoopBody runSubgame resolving source controller (Map.union they legal) (Map.union they chosen) bodyDefined body
     State.gets produced
   State.modify' (Common.overHolderBindings resolving (Map.union (Map.unionsWith Common.joinAcross runs)) . rescope)
 

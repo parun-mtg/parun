@@ -150,8 +150,9 @@
     },
     {
       "do": {
-        "ChooseToPay": {
-          "decision": "Pays"
+        "Answer": {
+          "prompt": "ChooseToPay",
+          "with": "Pays"
         }
       },
       "player": "alice",
@@ -171,8 +172,9 @@
     },
     {
       "do": {
-        "ChooseToPay": {
-          "decision": "Pays"
+        "Answer": {
+          "prompt": "ChooseToPay",
+          "with": "Pays"
         }
       },
       "player": "bob",
