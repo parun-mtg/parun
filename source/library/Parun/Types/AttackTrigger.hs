@@ -5,8 +5,7 @@ module Parun.Types.AttackTrigger where
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
-import qualified Parun.Types.Filter as Filter
-import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 
 -- | CR 508.3: a trigger on attackers being declared, by the arity it fires at.
 data AttackTrigger
@@ -16,7 +15,7 @@ data AttackTrigger
     Attacked AttackedTrigger.AttackedTrigger
   | -- | CR 508.3c / 508.3d: once per declaration.
     Declaration DeclarationTrigger.DeclarationTrigger
-  | -- | CR 508.3f / 509.1h: "attacks and isn't blocked", once per attacker the
-    -- Filter admits.
-    Unblocked (Filter.Filter Keyword.Keyword)
+  | -- | CR 508.3f / 509.3g: "attacks and isn't blocked", once per attacker or,
+    -- batched, per attacking player.
+    Unblocked UnblockedTrigger.UnblockedTrigger
   deriving (Eq, Ord, Show)

@@ -146,6 +146,7 @@ import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
+import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.WatchedAbility as WatchedAbility
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
@@ -1108,6 +1109,11 @@ batchPartition cond bindings =
         -- data/scenarios/garruk-curse-breaker-triggers-once-per-opponent-attacked.json
         -- proves the split.
         TriggerCondition.Attacks (AttackTrigger.Attacked _) -> seat Binding.triggerPlayer
+        -- CR 603.2c: "one or more creatures an opponent controls" is one occurrence
+        -- per attacking player (CR 805.10a allows several).
+        -- data/scenarios/coveted-jewel-triggers-once-for-each-attacking-opponent.json
+        -- proves the split.
+        TriggerCondition.Attacks (AttackTrigger.Unblocked _) -> seat Binding.attackingPlayer
         -- CR 603.2c: "a player discards one or more cards" is one occurrence per
         -- discarder -- Tinybones, Pocket Nuisance's enters trigger making bob and
         -- carol discard at once is two.
@@ -1313,7 +1319,8 @@ admitsAttacker board gs bearer you f oid = maybe False (\view -> Filter.matches 
 -- player, and CR 508.3e's attacking player beside it (Archnemesis' "attach
 -- this Aura to that player") and the creatures attacking it (Garruk, Curse
 -- Breaker's "those creatures"); and the declaring player, with the creatures a
--- count admitted (Tyvar the Bellicose's "they").
+-- count admitted (Tyvar the Bellicose's "they"). A batch of unblocked attackers
+-- names their controller alone (Coveted Jewel's "that player").
 attackSlots :: AttackTrigger.AttackTrigger -> Set.Set SlotName.SlotName
 attackSlots trigger = case trigger of
   AttackTrigger.Attacker _ -> Set.fromList [Binding.attackingCreature, Binding.triggerPlayer]
@@ -1332,7 +1339,9 @@ attackSlots trigger = case trigger of
   AttackTrigger.Declaration t -> case DeclarationTrigger.attackers t of
     Nothing -> Set.singleton Binding.attackingPlayer
     Just _ -> Set.fromList [Binding.attackingPlayer, Binding.attackingCreatures]
-  AttackTrigger.Unblocked _ -> Set.fromList [Binding.attackingCreature, Binding.triggerPlayer]
+  AttackTrigger.Unblocked t -> case UnblockedTrigger.batching t of
+    Batching.EachOccurrence -> Set.fromList [Binding.attackingCreature, Binding.triggerPlayer]
+    Batching.OneOrMore -> Set.singleton Binding.attackingPlayer
 
 -- Whether every target the subject admits is a player, so that "that player"
 -- is bound for each match. A Related subject a planeswalker answers (Rigo,
@@ -1689,8 +1698,11 @@ attackBindings board gs bearer you trigger event = case (trigger, event) of
   (AttackTrigger.Declaration t, GameEvent.AttackersDeclared attacker) -> case DeclarationTrigger.attackers t of
     Nothing -> Binding.setAttackingPlayer attacker Map.empty
     Just count -> Binding.setAttackingPlayer attacker (Binding.setAttackingCreatures (admittedAttackers board gs bearer you (AttackCount.filter count) (declaringFor gs bearer you (DeclarationTrigger.player t) attacker)) Map.empty)
-  (AttackTrigger.Unblocked _, GameEvent.AttackerUnblocked u) ->
-    Binding.setTriggerPlayer (AttackerUnblocked.defender u) (Binding.setAttackingCreature (AttackerUnblocked.attacker u) Map.empty)
+  (AttackTrigger.Unblocked t, GameEvent.AttackerUnblocked u) -> case UnblockedTrigger.batching t of
+    Batching.EachOccurrence -> Binding.setTriggerPlayer (AttackerUnblocked.defender u) (Binding.setAttackingCreature (AttackerUnblocked.attacker u) Map.empty)
+    -- The controller off the sample the matcher read the Filter through,
+    -- which batchPartition splits by.
+    Batching.OneOrMore -> maybe id Binding.setAttackingPlayer (Filter.controller =<< postEventView board gs (AttackerUnblocked.attacker u)) Map.empty
   _ -> Map.empty
 
 -- CR 508.3: the creatures whose attacking was `event`, as `condition` reads
