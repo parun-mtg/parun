@@ -205,6 +205,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaOption as ManaOption
+import qualified Parun.Types.ManaPayment as ManaPayment
 import qualified Parun.Types.ManaSegment as ManaSegment
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -2105,12 +2106,38 @@ chosenSplit chosen splits = case splits of
   [only] -> Just only
   _ -> Foldable.find (\(rest, onX) -> chosen == Just (ManaCost.MkManaCost (ManaCost.unwrap rest <> ManaCost.unwrap onX))) splits
 
+-- A `splitX` split narrowed to the part of the total that mana paid: `paid`,
+-- what CR 702.51a's substitutes and life for a symbol left of it. A
+-- substitute for one of the confined X's symbols takes that symbol. Where
+-- nothing confines X its mana is generic beside the rest's, and which of the
+-- two a substitute paid is unsaid, so every split comes back. No test observes
+-- that last part: Soul Burn is the one spell reading its share.
+paidSplits :: ManaCost.ManaCost -> (ManaCost.ManaCost, ManaCost.ManaCost) -> [(ManaCost.ManaCost, ManaCost.ManaCost)]
+paidSplits paid (rest, onX) =
+  let isConfined symbol = case symbol of
+        ManaSymbol.ConfinedX _ -> True
+        _ -> False
+      generic = Foldable.sum . fmap genericOf . ManaCost.unwrap
+      (confined, others) = List.partition isConfined (ManaCost.unwrap paid)
+      substituted = Natural.minusSaturating (generic rest + generic onX) (generic paid)
+      unconfined n = (withoutMana (ManaSymbol.Generic 0) n paid, ManaCost.MkManaCost [ManaSymbol.Generic n])
+   in if Foldable.any isConfined (ManaCost.unwrap onX)
+        then [(ManaCost.MkManaCost others, ManaCost.MkManaCost confined)]
+        else fmap unconfined [Natural.minusSaturating (generic onX) substituted .. min (generic onX) (generic paid)]
+
 -- CR 107.3 / 601.2h: Object.manaSpentOnX for `oid`, once its payment has
 -- settled -- the share of what it records as spent that paid the `onX` half of
--- a total split by `splitX`. Under the clauses that payment was made under (CR
--- 609.4b), read off the board it settled on, and the cast's own `spending`
--- (data/scenarios/soul-burn's "Soul Burn cast through Kotose" proves it).
--- Nothing to write for a cost with no X.
+-- a total split by `splitX`. Nothing to write for a cost with no X.
+--
+-- Read off `payment` and never the board, which the cost's other parts have
+-- changed since. data/scenarios/soul-burn proves it for CR 609.4b's clauses
+-- ("sacrificing Chromatic Orrery"), life for a symbol ("sacrificing K'rrik"),
+-- substitutes ("improvised off its generic", "off its X") and the cast's own
+-- permission ("Soul Burn cast through Kotose").
+--
+-- An assisting player's mana is on the record and not in `payment`, and paid
+-- generic mana (CR 702.132a), so that much is put back. No test observes it: no
+-- spell with assist reads its share.
 --
 -- No rule assigns mana to symbols, so where the payment leaves several shares
 -- the split is the payer's, asked here and stored once (Illusionary Mask's
@@ -2119,15 +2146,12 @@ chosenSplit chosen splits = case splits of
 -- (Resolve.Slots.hasRead): otherwise no share is distinguishable from another,
 -- and the first is stored. data/scenarios/soul-burn's "Soul Burn under an
 -- opponent's Tainted Remedy" proves the answer is the payer's.
-recordXShares :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool -> Maybe (ManaCost.ManaCost, ManaCost.ManaCost) -> Game.Type.Game ()
-recordXShares subject spending pid oid readsIt split = Foldable.for_ split $ \(rest, onX) -> do
-  gs <- State.get
-  let clauses = PlayerEffect.spendManaAsThoughFor pid subject gs
-      -- A symbol paid with life took no mana (CR 107.4f), and the amount spent
-      -- says how many were: data/scenarios/krrik-son-of-yawgmoth's Soul Burn
-      -- proves it.
-      colors = lifeForSymbols pid subject gs
-      shares = foldMap (Mana.xShares clauses (Mana.spendingWithLife colors spending) (Mana.payableWithLife colors rest) onX . Object.manaSpent) (Game.lookupObject oid gs)
+recordXShares :: Maybe ManaPayment.ManaPayment -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool -> Maybe (ManaCost.ManaCost, ManaCost.ManaCost) -> Game.Type.Game ()
+recordXShares payment pid oid readsIt split = Foldable.for_ ((,) <$> payment <*> split) $ \(paid, halves) -> do
+  recorded <- State.gets (maybe (Mana.Type.MkMana []) Object.manaSpent . Game.lookupObject oid)
+  let assisted = Natural.minusSaturating (Natural.length (Mana.Type.unwrap recorded)) (Natural.length (ManaPayment.units paid))
+      byMana = ManaCost.MkManaCost (ManaCost.unwrap (ManaPayment.cost paid) <> [ManaSymbol.Generic assisted])
+      shares = ListUtils.nubOrd (Foldable.concatMap (\(rest, onX) -> Mana.xShares (ManaPayment.clauses paid) (ManaPayment.spending paid) rest onX recorded) (paidSplits byMana halves))
   chosen <-
     if readsIt
       then Game.chooseAmong (\decider who -> Prompt.ChooseManaSpentOnX decider who oid) pid shares
@@ -7242,7 +7266,7 @@ substitutesOfferedReading slots substituting pid oid cost gs = case Cost.mana co
 -- CR 701.67a's taps are offered (`statedSubstitutions`), `canPay`'s offer, so
 -- the gate and the payment agree about a waterbend cost.
 pay :: ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game Payment.Payment
-pay perform began moment subject announced spending pid oid cost = fmap fst (paySubstituting (const False) perform began [] moment subject announced spending pid oid (announceSubstitutions statedSubstitutions pid oid) (substitutesOffered statedSubstitutions pid oid cost) cost)
+pay perform began moment subject announced spending pid oid cost = fmap (\(payment, _, _) -> payment) (paySubstituting (const False) perform began [] moment subject announced spending pid oid (announceSubstitutions statedSubstitutions pid oid) (substitutesOffered statedSubstitutions pid oid cost) cost)
 
 -- CR 116's special actions pay their costs here, every one of them, in the
 -- rules' order: gate at the least X (`actionPayableAt`), name CR 107.3d's X
@@ -7315,7 +7339,7 @@ payReading slots perform began moment subject spending pid oid cost = Monad.join
 
 -- `payReading` split at its mana window (`paySubstitutingReadingThen`).
 payReadingThen :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Game.Type.Game Payment.Payment)
-payReadingThen slots perform began moment subject spending pid oid cost = fmap (fmap (\(payment, _, spent) -> case payment of Payment.Paid bound -> Payment.Paid (Binding.setPaidMana (Mana.Type.MkMana spent) bound); Payment.Unpaid -> Payment.Unpaid)) (paySubstitutingReadingThen (const False) slots perform began [] moment subject Nothing spending pid oid (announceSubstitutionsReading slots statedSubstitutions pid oid) (substitutesOfferedReading slots statedSubstitutions pid oid cost) cost)
+payReadingThen slots perform began moment subject spending pid oid cost = fmap (fmap (\(payment, _, spent) -> case payment of Payment.Paid bound -> Payment.Paid (Binding.setPaidMana (Mana.Type.MkMana (foldMap ManaPayment.units spent)) bound); Payment.Unpaid -> Payment.Unpaid)) (paySubstitutingReadingThen (const False) slots perform began [] moment subject Nothing spending pid oid (announceSubstitutionsReading slots statedSubstitutions pid oid) (substitutesOfferedReading slots statedSubstitutions pid oid cost) cost)
 
 -- `pay` with CR 702.51a's, CR 702.66a's and CR 702.126a's substitution offered
 -- INSIDE the mana window rather than ahead of it, and the components it adds
@@ -7358,15 +7382,15 @@ payReadingThen slots perform began moment subject spending pid oid cost = fmap (
 -- `follows` asks of the board whether `substituting` could still pay some of
 -- the cost once the window shuts (`substitutesOffered`): where it could not, a
 -- payer shutting it short leaves `announced` unpaid (Prompt.ChooseManaSource).
-paySubstituting :: (GameState.GameState -> Bool) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding)
+paySubstituting :: (GameState.GameState -> Bool) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding, Maybe ManaPayment.ManaPayment)
 paySubstituting refuses perform began earlier moment subject announced spending pid oid substituting follows cost = do
   slots <- State.gets (announcedSlots announced)
   paySubstitutingReading refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost
 
 -- `paySubstituting` with the slot map its component criteria read handed in
 -- rather than read off `announced` (`payReading`).
-paySubstitutingReading :: (GameState.GameState -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding)
-paySubstitutingReading refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost = fmap (\(payment, convoked, _) -> (payment, convoked)) (Monad.join (paySubstitutingReadingThen refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost))
+paySubstitutingReading :: (GameState.GameState -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding, Maybe ManaPayment.ManaPayment)
+paySubstitutingReading refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost = Monad.join (paySubstitutingReadingThen refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost)
 
 -- CR 118.5: no symbol, or only {0}s, asks for no mana, so no window opens
 -- (docs/decisions/whether-a-total-cost-of-0-opens-a-mana-window.md). The
@@ -7379,14 +7403,14 @@ requiresNoMana = Foldable.all (== ManaSymbol.Generic 0) . ManaCost.unwrap
 -- of the payment handed back unrun (`payManaWindowThen`): what
 -- Parun.Engine.Resolve.Effect.payGatePaid needs to run every payer's window
 -- ahead of the one event their payments are (CR 101.4).
-paySubstitutingReadingThen :: (GameState.GameState -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding, [ManaUnit.ManaUnit]))
+paySubstitutingReadingThen :: (GameState.GameState -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding, Maybe ManaPayment.ManaPayment))
 paySubstitutingReadingThen refuses slots perform began earlier moment subject announced spending pid oid substituting follows cost =
   case Cost.mana cost of
     -- CR 118.6: attempting to pay an unpayable cost is an illegal action, and
     -- CR 734.1 reverses it with no window to ask about.
     Nothing -> pure $ do
       Monad.void (reverseIllegal earlier began)
-      pure (Payment.Unpaid, Map.empty, [])
+      pure (Payment.Unpaid, Map.empty, Nothing)
     -- CR 601.2g: the window PROMPTS for which sources to activate, so it is
     -- monadic, and it hands back how to reverse itself rather than reversing
     -- itself -- one question has to cover the components below too.
@@ -7410,7 +7434,7 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
       entry <- State.get
       settle <-
         if requiresNoMana manaCost
-          then pure (fmap (\(_, extra) -> (True, extra, ManaWindow.MkManaWindow {ManaWindow.payer = pid, ManaWindow.activated = [], ManaWindow.segments = [], ManaWindow.spent = [], ManaWindow.opened = entry, ManaWindow.closed = entry, ManaWindow.unreversible = False})) (announceMana manaCost))
+          then pure (fmap (\(residual, extra) -> (True, extra, ManaWindow.MkManaWindow {ManaWindow.payer = pid, ManaWindow.activated = [], ManaWindow.segments = [], ManaWindow.payment = Just ManaPayment.MkManaPayment {ManaPayment.units = [], ManaPayment.cost = residual, ManaPayment.spending = spending, ManaPayment.clauses = []}, ManaWindow.opened = entry, ManaWindow.closed = entry, ManaWindow.unreversible = False})) (announceMana manaCost))
           else payManaWindowThen perform Set.empty announced subject spending pid (Just (oid, \gs -> lifeOwedBy pid oid gs (Cost.components cost))) announceMana (\gs -> announced <* Monad.guard (not (follows gs))) manaCost
       pure $ do
         (paidMana, substitutes, own) <- settle
@@ -7457,17 +7481,18 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
             | refused -> do
                 Monad.void (reverseIllegal (earlier <> [own]) began)
                 Game.noteUndoing pid Undoing.RepeatedLoop
-                pure (Payment.Unpaid, Map.empty, [])
+                pure (Payment.Unpaid, Map.empty, Nothing)
           -- The components' bound slots ride out unchanged: the mana window
           -- above binds none, and a caller that has a binding environment to
           -- write them into is the only thing between here and CR 608.2h. The
-          -- units the window spent ride beside them, for payReadingThen.
-          Payment.Paid _ -> pure (outcome, substituted, ManaWindow.spent own)
+          -- window's payment rides beside them, for payReadingThen and
+          -- recordXShares.
+          Payment.Paid _ -> pure (outcome, substituted, ManaWindow.payment own)
           -- CR 734.1: the action is reversed back to `began`, and each window is
           -- its payer's to keep.
           Payment.Unpaid -> do
             Monad.void (reverseIllegal (earlier <> [own]) began)
-            pure (Payment.Unpaid, Map.empty, [])
+            pure (Payment.Unpaid, Map.empty, Nothing)
 
 -- CR 508.1h-508.1j and CR 509.1d-509.1f: pay a COMBAT TOLL -- the costs to attack
 -- or to block that one declaration incurred, each tagged with the permanent that
@@ -7738,7 +7763,7 @@ unreversibleStretch pid oid opened closed =
     { ManaWindow.payer = pid,
       ManaWindow.activated = [ManaActivation.MkManaActivation {ManaActivation.sources = oid :| [], ManaActivation.spent = [], ManaActivation.added = [], ManaActivation.reversible = True}],
       ManaWindow.segments = [ManaSegment.MkManaSegment {ManaSegment.activation = 0, ManaSegment.opened = opened, ManaSegment.closed = closed}],
-      ManaWindow.spent = [],
+      ManaWindow.payment = Nothing,
       ManaWindow.opened = opened,
       ManaWindow.closed = closed,
       ManaWindow.unreversible = True
@@ -8396,16 +8421,17 @@ payManaWindowThen perform inFlight record subject spending pid paidFor substitut
         -- CR 106.6: the payment sees only the mana it may spend, and the rest of
         -- the pool goes back beside what it leaves (CR 106.4 -- unspent mana stays
         -- unspent, it does not vanish because one cost could not use it).
-        let shutWindow = ManaWindow.MkManaWindow {ManaWindow.payer = pid, ManaWindow.activated = activated, ManaWindow.segments = segments, ManaWindow.spent = [], ManaWindow.opened = entry, ManaWindow.closed = closed, ManaWindow.unreversible = False}
+        let shutWindow = ManaWindow.MkManaWindow {ManaWindow.payer = pid, ManaWindow.activated = activated, ManaWindow.segments = segments, ManaWindow.payment = Nothing, ManaWindow.opened = entry, ManaWindow.closed = closed, ManaWindow.unreversible = False}
             (available, withheld) = Mana.spendableFor subject cost pid gs
             (colors, budget) = lifeForSymbolsWithin gs
+            clauses = PlayerEffect.spendManaAsThoughFor pid subject gs
         (residual, residualSpending, chosenLife) <- case paidFor of
-          Just (oid, _) | not (Set.null colors) -> Mana.chooseLifeForSymbols colors (PlayerEffect.spendManaAsThoughFor pid subject gs) spending budget pid oid (Mana.Type.MkMana available) unsubstituted
+          Just (oid, _) | not (Set.null colors) -> Mana.chooseLifeForSymbols colors clauses spending budget pid oid (Mana.Type.MkMana available) unsubstituted
           _ -> pure (unsubstituted, spending, 0)
-        case Mana.plan (PlayerEffect.spendManaAsThoughFor pid subject gs) residualSpending (if Mana.spendsLife residualSpending residual then Maybe.fromMaybe 0 (Mana.lifeNeeded subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) residualSpending pid residual gs) else 0) residual (Mana.Type.MkMana available) of
+        case Mana.plan clauses residualSpending (if Mana.spendsLife residualSpending residual then Maybe.fromMaybe 0 (Mana.lifeNeeded subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) residualSpending pid residual gs) else 0) residual (Mana.Type.MkMana available) of
           Nothing -> pure (False, extra, shutWindow)
           Just (steps, life) -> do
-            (Mana.Type.MkMana left, spent) <- Mana.spendChosen pid (Mana.withSpending residualSpending (PlayerEffect.spendManaAsThoughFor pid subject gs)) steps (Mana.Type.MkMana available)
+            (Mana.Type.MkMana left, spent) <- Mana.spendChosen pid (Mana.withSpending residualSpending clauses) steps (Mana.Type.MkMana available)
             -- Three writes in the order the one composed `State.modify'` they
             -- replace applied them in: the pool goes back, then the life is paid,
             -- then CR 400.7d's record of what was spent. Event.payLife is monadic
@@ -8413,7 +8439,7 @@ payManaWindowThen perform inFlight record subject spending pid paidFor substitut
             State.modify' (Mana.setPool pid (Mana.Type.MkMana (withheld <> left)))
             _ <- Event.payLife (ManaAbilityPerformer.settle perform) pid (life + chosenLife)
             State.modify' (recordSpent spent)
-            pure (True, extra, shutWindow {ManaWindow.spent = Mana.Type.unwrap spent})
+            pure (True, extra, shutWindow {ManaWindow.payment = Just ManaPayment.MkManaPayment {ManaPayment.units = Mana.Type.unwrap spent, ManaPayment.cost = residual, ManaPayment.spending = residualSpending, ManaPayment.clauses = clauses}})
       -- CR 400.7d's cost record for the MANA, kept where CR 107.4h's third
       -- sentence can be asked about it afterwards -- "the {S} symbol can also be
       -- used to refer to mana of any type produced by a snow source spent to pay a
@@ -9164,7 +9190,7 @@ payActivation perform inFlight pid oid named narrowing cost = do
   -- nested activations that stand -- every one of a paid window's, and what
   -- the payer chose to keep of a refused one's -- and the mana is what the
   -- payment took from the pool, which CR 734.1's "unless" clause reads.
-  pure (if settled then outcome else Payment.Unpaid, standing, if settled then foldMap ManaWindow.spent windows else [])
+  pure (if settled then outcome else Payment.Unpaid, standing, if settled then foldMap (foldMap ManaPayment.units . ManaWindow.payment) windows else [])
 
 -- Which way this source is tapped -- which mana ability, in which mode, and
 -- which colour each of that mode's AddMana effects makes -- asked as ONE
