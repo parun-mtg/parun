@@ -176,8 +176,8 @@ data Filter keyword
   | -- | CR 603.2 / 115.1: the candidate's holder is the PLAYER BOUND at this
     -- slot -- Trygon Predator's "that player controls", Hurkyl's Recall's
     -- "artifacts target player owns". Answered by rewriting
-    -- (Parun.Engine.Filter.bakeBound), and vacuously False if it survives to a
-    -- match.
+    -- (Parun.Engine.Filter.bakeBound) or off the Context's slotPlayers, and
+    -- vacuously False where neither names one player.
     HeldByBound Holder.Holder SlotName.SlotName
   | -- | The atom above with its player resolved: the candidate's holder IS this
     -- player. Runtime-only -- Parun.CardSpec lints the pool against a card
