@@ -29,6 +29,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
           { PlayerSacrifices.players = PlayerRef.EachInSlot (SlotName.MkSlotName (Text.pack "player")),
             PlayerSacrifices.who = Nothing,
             PlayerSacrifices.filter = Filter.HasCardType CardType.Creature,
+            PlayerSacrifices.also = [],
             PlayerSacrifices.quantity = Quantity.Literal 1,
             PlayerSacrifices.permanents = Nothing,
             PlayerSacrifices.selection = CardSelection.ByChoice
@@ -44,6 +45,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
           { PlayerSacrifices.players = PlayerRef.EachInSlot (SlotName.MkSlotName (Text.pack "player")),
             PlayerSacrifices.who = Nothing,
             PlayerSacrifices.filter = Filter.HasCardType CardType.Creature,
+            PlayerSacrifices.also = [],
             PlayerSacrifices.quantity = Quantity.Literal 1,
             PlayerSacrifices.permanents = Just (SlotName.MkSlotName (Text.pack "sacrificed")),
             PlayerSacrifices.selection = CardSelection.ByChoice
@@ -59,6 +61,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
           { PlayerSacrifices.players = PlayerRef.Relative PlayerRelation.AnyPlayer,
             PlayerSacrifices.who = Just (Filter.TappedForManaThisTurn (Filter.HasCardType CardType.Land)),
             PlayerSacrifices.filter = Filter.HasCardType CardType.Land,
+            PlayerSacrifices.also = [],
             PlayerSacrifices.quantity = Quantity.Literal 1,
             PlayerSacrifices.permanents = Nothing,
             PlayerSacrifices.selection = CardSelection.ByChoice
@@ -74,10 +77,26 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
           { PlayerSacrifices.players = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")),
             PlayerSacrifices.who = Nothing,
             PlayerSacrifices.filter = Filter.And [],
+            PlayerSacrifices.also = [],
             PlayerSacrifices.quantity = Quantity.Literal 1,
             PlayerSacrifices.permanents = Just (SlotName.MkSlotName (Text.pack "sacrificed")),
             PlayerSacrifices.selection = CardSelection.AtRandom
           }
       )
       " {\"players\":{\"type\":\"InSlot\",\"value\":\"target\"},\"filter\":{\"type\":\"And\",\"value\":[]},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"permanents\":\"sacrificed\",\"selection\":\"AtRandom\"} "
+  Spec.it s "MkPlayerSacrifices, with also" $
+    Common.assertCodec
+      s
+      PlayerSacrifices.codec
+      ( PlayerSacrifices.MkPlayerSacrifices
+          { PlayerSacrifices.players = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")),
+            PlayerSacrifices.who = Nothing,
+            PlayerSacrifices.filter = Filter.HasCardType CardType.Creature,
+            PlayerSacrifices.also = [Filter.HasCardType CardType.Land],
+            PlayerSacrifices.quantity = Quantity.Literal 1,
+            PlayerSacrifices.permanents = Nothing,
+            PlayerSacrifices.selection = CardSelection.ByChoice
+          }
+      )
+      " {\"players\":{\"type\":\"InSlot\",\"value\":\"target\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"also\":[{\"type\":\"HasCardType\",\"value\":\"Land\"}],\"quantity\":{\"type\":\"Literal\",\"value\":1}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s PlayerSacrifices.codec

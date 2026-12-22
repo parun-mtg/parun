@@ -19,6 +19,11 @@ data PlayerSacrifices = MkPlayerSacrifices
     -- -- Desolation's "each player who tapped a land for mana this turn".
     who :: Maybe (Filter.Filter Keyword.Keyword),
     filter :: Filter.Filter Keyword.Keyword,
+    -- | CR 101.4 / 608.2f: the further kinds sacrificed in the same action,
+    -- `quantity` of each and no permanent for two kinds -- Perilous
+    -- Predicament's "an artifact creature and a nonartifact creature". Elided
+    -- rather than written empty.
+    also :: [Filter.Filter Keyword.Keyword],
     quantity :: Quantity.Quantity,
     -- | Where the PERMANENTS CR 701.21a sacrificed are written as a group, under
     -- the ids they held on the battlefield, so a later effect reads them off CR

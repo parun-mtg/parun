@@ -946,6 +946,8 @@ library
     Parun.Codec.EmergeSpec
     Parun.Codec.Emperors
     Parun.Codec.EmperorsSpec
+    Parun.Codec.EnclosingEvent
+    Parun.Codec.EnclosingEventSpec
     Parun.Codec.EndingStep
     Parun.Codec.EndingStepSpec
     Parun.Codec.EndTurnSignal
@@ -1829,8 +1831,6 @@ library
     Parun.Codec.RepeatPicksSpec
     Parun.Codec.RepeatSpec
     Parun.Codec.Replace
-    Parun.Codec.ReplacedDestruction
-    Parun.Codec.ReplacedDestructionSpec
     Parun.Codec.ReplacementEffect
     Parun.Codec.ReplacementEffectSpec
     Parun.Codec.ReplacementOrigin
@@ -3271,6 +3271,7 @@ library
     Parun.Types.Effect
     Parun.Types.Emerge
     Parun.Types.Emperors
+    Parun.Types.EnclosingEvent
     Parun.Types.EndingStep
     Parun.Types.EndTurnSignal
     Parun.Types.Enlisted
@@ -3798,7 +3799,6 @@ library
     Parun.Types.RepeatIf
     Parun.Types.RepeatPicks
     Parun.Types.Replace
-    Parun.Types.ReplacedDestruction
     Parun.Types.ReplacementBucket
     Parun.Types.ReplacementCandidate
     Parun.Types.ReplacementEffect

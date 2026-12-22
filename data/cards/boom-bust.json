@@ -26,18 +26,17 @@
                     "type": "Destroy",
                     "value": {
                       "ref": {
-                        "type": "InSlot",
-                        "value": "yours"
-                      },
-                      "regenerability": "Regenerable"
-                    }
-                  },
-                  {
-                    "type": "Destroy",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "theirs"
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "InSlot",
+                            "value": "yours"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "theirs"
+                          }
+                        ]
                       },
                       "regenerability": "Regenerable"
                     }

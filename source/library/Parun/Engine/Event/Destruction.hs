@@ -15,13 +15,13 @@ import qualified Parun.Engine.Event.Damage as Damage
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Types.DestructionCause as DestructionCause
+import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Removal as Removal
-import qualified Parun.Types.ReplacedDestruction as ReplacedDestruction
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -71,9 +71,10 @@ resolveDestruction asOf cause regenerability oid = do
 -- Parun.Types.DestructionCause: a caller with a whole event of its own to destroy in
 -- is a resolving spell or ability (CR 609.1), and CR 122.1c's shield reads that.
 -- The rules' own destructions come through destroyInBatch, which asks. The one
--- exception is a destruction among what replaced another (asPartOf): it is part
--- of that event, so it takes that event's board and cause (Hyena Umbra's ruling
--- has the game rules destroy the Aura in place of a lethal-damage destruction).
+-- exception is a destruction among what replaced another, or one member's of a
+-- loop's action (asPartOf): it is part of that event, so it takes that event's
+-- board and cause (Hyena Umbra's ruling has the game rules destroy the Aura in
+-- place of a lethal-damage destruction).
 destroy :: Settle.Settle -> Regenerability.Regenerability -> [ObjectId.ObjectId] -> Game.Type.Game ()
 destroy settle regenerability oids = Monad.void (destroyReturning settle regenerability oids)
 
@@ -98,8 +99,8 @@ destroy settle regenerability oids = Monad.void (destroyReturning settle regener
 -- posture: only the Destroy opcode's bound slots use the answer.
 destroyReturning :: Settle.Settle -> Regenerability.Regenerability -> [ObjectId.ObjectId] -> Game.Type.Game [(ObjectId.ObjectId, Seq.Seq ObjectId.ObjectId)]
 destroyReturning settle regenerability oids = do
-  replaced <- State.gets (Snapshots.replacedDestruction . GameState.snapshots)
-  destroyIn settle (ReplacedDestruction.board <$> replaced) (maybe DestructionCause.ByEffect ReplacedDestruction.cause replaced) regenerability oids
+  replaced <- State.gets (Snapshots.enclosingEvent . GameState.snapshots)
+  destroyIn settle (EnclosingEvent.board <$> replaced) (maybe DestructionCause.ByEffect EnclosingEvent.cause replaced) regenerability oids
 
 -- destroy for a batch that is one PART of a larger simultaneous event, whose board
 -- is `asOf`. CR 704.3's state-based-action check is that event, and Sba is the

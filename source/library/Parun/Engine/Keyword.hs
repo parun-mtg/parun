@@ -6309,6 +6309,7 @@ annihilator n =
               (PlayerRef.EachInSlot Binding.triggerPlayer)
               Nothing
               (Filter.And [])
+              []
               (Quantity.Literal (toInteger n))
               Nothing
               CardSelection.ByChoice

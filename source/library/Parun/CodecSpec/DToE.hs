@@ -82,6 +82,7 @@ import qualified Parun.Codec.EchoSpec
 import qualified Parun.Codec.EffectSpec
 import qualified Parun.Codec.EmergeSpec
 import qualified Parun.Codec.EmperorsSpec
+import qualified Parun.Codec.EnclosingEventSpec
 import qualified Parun.Codec.EndTurnSignalSpec
 import qualified Parun.Codec.EndingStepSpec
 import qualified Parun.Codec.EnlistedSpec
@@ -145,6 +146,7 @@ import qualified Parun.Spec as Spec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
+  Parun.Codec.EnclosingEventSpec.spec s
   Parun.Codec.EntersTriggerSpec.spec s
   Parun.Codec.EntriesTriggerSpec.spec s
   Parun.Codec.EntryTriggeringSpec.spec s

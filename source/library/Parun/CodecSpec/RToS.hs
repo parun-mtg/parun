@@ -23,7 +23,6 @@ import qualified Parun.Codec.RepeatIfSpec
 import qualified Parun.Codec.RepeatPicksSpec
 import qualified Parun.Codec.RepeatSpec
 import qualified Parun.Codec.ReplaceSpec
-import qualified Parun.Codec.ReplacedDestructionSpec
 import qualified Parun.Codec.ReplacementEffectSpec
 import qualified Parun.Codec.ReplacementOriginSpec
 import qualified Parun.Codec.ReplacementProvenanceSpec
@@ -179,7 +178,6 @@ spec s = do
   Parun.Codec.ReplacementOriginSpec.spec s
   Parun.Codec.ReplacementProvenanceSpec.spec s
   Parun.Codec.ReplaceSpec.spec s
-  Parun.Codec.ReplacedDestructionSpec.spec s
   Parun.Codec.RequireAttackSpec.spec s
   Parun.Codec.RequireBlockSpec.spec s
   Parun.Codec.RequiredDefenderSpec.spec s

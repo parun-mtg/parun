@@ -86,38 +86,37 @@
                         "type": "Destroy",
                         "value": {
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "HasAttached",
-                                  "value": {
-                                    "type": "IsSource"
-                                  }
+                            "type": "AllOf",
+                            "value": [
+                              {
+                                "type": "EachMatching",
+                                "value": {
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Creature"
+                                    },
+                                    {
+                                      "type": "HasAttached",
+                                      "value": {
+                                        "type": "IsSource"
+                                      }
+                                    }
+                                  ]
                                 }
-                              ]
-                            }
-                          },
-                          "regenerability": "Regenerable"
-                        }
-                      },
-                      {
-                        "type": "Destroy",
-                        "value": {
-                          "ref": {
-                            "type": "EachCardFromAmong",
-                            "value": {
-                              "filter": {
-                                "type": "And",
-                                "value": []
                               },
-                              "slot": "thoseBlockCreatures"
-                            }
+                              {
+                                "type": "EachCardFromAmong",
+                                "value": {
+                                  "filter": {
+                                    "type": "And",
+                                    "value": []
+                                  },
+                                  "slot": "thoseBlockCreatures"
+                                }
+                              }
+                            ]
                           },
                           "regenerability": "Regenerable"
                         }

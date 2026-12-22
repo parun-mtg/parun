@@ -601,7 +601,7 @@ blankSnapshots =
       Snapshots.controlBarred = Map.empty,
       Snapshots.heldBoards = [],
       Snapshots.boardAsCast = Map.empty,
-      Snapshots.replacedDestruction = Nothing,
+      Snapshots.enclosingEvent = Nothing,
       Snapshots.unbegunRows = Nothing
     }
 

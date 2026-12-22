@@ -23,6 +23,7 @@ codec =
       <$> Fields.required "players" PlayerRef.codec PlayerSacrifices.players
       <*> Fields.defaulted "who" Nothing (Common.maybe (Filter.codec Keyword.codec)) PlayerSacrifices.who
       <*> Fields.required "filter" (Filter.codec Keyword.codec) PlayerSacrifices.filter
+      <*> Fields.defaulted "also" [] (Common.list (Filter.codec Keyword.codec)) PlayerSacrifices.also
       <*> Fields.required "quantity" Quantity.codec PlayerSacrifices.quantity
       <*> Fields.defaulted "permanents" Nothing (Common.maybe SlotName.codec) PlayerSacrifices.permanents
       <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec PlayerSacrifices.selection
