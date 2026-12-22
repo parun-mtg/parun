@@ -3170,6 +3170,7 @@ library
     Parun.Types.Counterability
     Parun.Types.CounterCause
     Parun.Types.CounterChange
+    Parun.Types.CounterClaim
     Parun.Types.CounterDestination
     Parun.Types.CounteredEnd
     Parun.Types.CounteredKind

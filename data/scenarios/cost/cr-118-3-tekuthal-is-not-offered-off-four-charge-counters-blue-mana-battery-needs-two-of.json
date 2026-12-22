@@ -1,0 +1,60 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Tekuthal, Inquiry Dominus",
+            "label": "tekuthal",
+            "ready": true
+          },
+          {
+            "card": "Blue Mana Battery",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "charge"
+                },
+                "value": 4
+              }
+            ],
+            "label": "battery",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          }
+        ],
+        "life": 1,
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 Tekuthal is not offered off four charge counters Blue Mana Battery needs two of",
+  "note": "At 1 life each {U/P} is {U}, so the Battery removes two for {U}{U}{U}, leaving two of the three Tekuthal removes. The sibling holds five.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $battery"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
