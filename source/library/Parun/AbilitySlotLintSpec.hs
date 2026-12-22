@@ -309,7 +309,7 @@ scopeOffends scope = case scope of
 
 cardOffendsSharedZoneScope :: Face.Face Card.Type.Card -> Bool
 cardOffendsSharedZoneScope card =
-  any (scopeOffends . Count.Type.scope) (CardSpec.cardCounts card)
+  Foldable.any (scopeOffends . Count.Type.scope) (CardSpec.cardCounts card)
 
 -- CR 601.2c's OTHER dataflow question, asked of the same modes: a slot whose
 -- count may exceed one holds a set of recipients, and only a reader that takes a
@@ -332,8 +332,8 @@ modalCountsOffend modal =
         let read_ = Resolve.modeSlots mode
             plural targetSlot = SlotCount.plural (TargetSlot.count targetSlot)
             offends slot targetSlot = plural targetSlot && Map.lookup slot read_ == Just SlotArity.One
-         in or (Map.elems (Map.mapWithKey offends (Mode.targetSlots mode)))
-   in any modeOffends (Modal.modes modal)
+         in Foldable.or (Map.elems (Map.mapWithKey offends (Mode.targetSlots mode)))
+   in Foldable.any modeOffends (Modal.modes modal)
 
 -- The TRIGGERED-ability half of the D4 dataflow lint: every slot one of a
 -- triggered ability's effects READS must be a slot something binds for that
@@ -531,7 +531,7 @@ activatedAbilityOffendsGiven armed ability =
           then Set.singleton Binding.removedCounters
           else Set.empty
       defining =
-        if any (Maybe.isJust . DefinedX.choice) (ActivatedAbility.definedX ability)
+        if Foldable.any (Maybe.isJust . DefinedX.choice) (ActivatedAbility.definedX ability)
           then Set.singleton Binding.definingCard
           else Set.empty
       -- Binding.setGranter's condition: a name acquiredFrom gave.
@@ -559,7 +559,7 @@ tapsForTotalPowerAsCost =
   let isThresholdTap component = case component of
         CostComponent.TapForTotalPower payload -> TapForTotalPower.act payload == TotalPowerAct.Tap
         _ -> False
-   in any isThresholdTap . Cost.Type.components
+   in Foldable.any isThresholdTap . Cost.Type.components
 
 -- Does this cost put an exiled card into a graveyard? Parun.CardSpec's
 -- exilesCardAsCost's shape:
@@ -572,7 +572,7 @@ graveyardsExiledAsCost =
   let isGraveyarding component = case component of
         CostComponent.PutExiledIntoGraveyard _ -> True
         _ -> False
-   in any isGraveyarding . Cost.Type.components
+   in Foldable.any isGraveyarding . Cost.Type.components
 
 -- Does this cost mill? graveyardsExiledAsCost's shape: CR 601.2h's payment binds
 -- Binding.milledCard (Cost.payComponent's MoveTopOfLibrary arm, folded on by
@@ -584,7 +584,7 @@ millsAsCost =
   let isMill component = case component of
         CostComponent.MoveTopOfLibrary move -> MoveTopOfLibrary.destination move == Zone.Graveyard
         _ -> False
-   in any isMill . Cost.Type.components
+   in Foldable.any isMill . Cost.Type.components
 
 -- Does this cost exile cards to reach a THRESHOLD? CardSpec.exilesPermanentsAsCost's
 -- shape: CR 601.2h's payment binds Binding.totalledExiles (Cost.payComponent's
@@ -595,7 +595,7 @@ exilesTotallingAsCost =
   let isExile component = case component of
         CostComponent.ExileCardsTotalling {} -> True
         _ -> False
-   in any isExile . Cost.Type.components
+   in Foldable.any isExile . Cost.Type.components
 
 -- Does this cost exile cards Parun.Engine.Cost.linkPaidExiles links to its
 -- source on the activated road (CR 607.2a)? Its ExilePermanents,
@@ -611,7 +611,7 @@ linksExilesAsCost =
         CostComponent.CollectEvidence {} -> True
         CostComponent.CollectEvidenceOfTargets -> True
         _ -> False
-   in any links . Cost.Type.components
+   in Foldable.any links . Cost.Type.components
 
 -- CR 607.2a / 605.1a: does a face pair a mana ability whose cost exiles cards
 -- (linksExilesAsCost) with a reader of the pile it would link -- its own
@@ -630,7 +630,7 @@ manaExileLinkOffends surveyed =
         Filter.Type.IsExiledWithSource ExiledPile.LastChosen -> [True]
         Filter.Type.IsExiledWithSource (ExiledPile.OfAbility name) -> [Set.member name names]
         _ -> []
-   in not (null exiling) && any (or . FilterPositionLintSpec.filterAtomsOf readsPile . snd) (CardSpec.surveyedFilters surveyed)
+   in not (Foldable.null exiling) && Foldable.any (Foldable.or . FilterPositionLintSpec.filterAtomsOf readsPile . snd) (CardSpec.surveyedFilters surveyed)
 
 -- CR 608.2b: does a face write IllegalTarget.StillResolves on a spell's slot
 -- (an Aura's enchant slot among them), or on an ability's slot beside any other
@@ -646,8 +646,8 @@ stillResolvesOffends face =
       abilities = drop 1 (CardSpec.faceModals face) <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face)
       shared modal =
         let slots = foldMap (Map.elems . Mode.targetSlots) (Modal.modes modal)
-         in any rides slots && (length (Modal.modes modal) /= 1 || length slots /= 1)
-   in any rides (Face.enchant face) || any rides (Modal.allTargetSlots (Face.spell face)) || any shared abilities
+         in Foldable.any rides slots && (Foldable.length (Modal.modes modal) /= 1 || Foldable.length slots /= 1)
+   in Foldable.any rides (Face.enchant face) || Foldable.any rides (Modal.allTargetSlots (Face.spell face)) || Foldable.any shared abilities
 
 -- CR 601.2b / 107.3c: does a face's own defined X (Face.definedX) read one of
 -- its spell's target slots (an Aura's enchant slot among them), by any path
@@ -658,7 +658,7 @@ stillResolvesOffends face =
 -- activated ability alone (Reflecting Mirror). Scryfall `mana:{X} o:"X is"
 -- o:target (t:instant or t:sorcery)`, 2026-12-20, no such spell.
 spellXReadsTargetOffends :: Face.Face Card.Type.Card -> Bool
-spellXReadsTargetOffends face = any (\quantity -> not (Set.null (Set.intersection (QuantitySlot.allSlots quantity) (Map.keysSet (Card.allTargetSlots face))))) (Face.definedX face)
+spellXReadsTargetOffends face = Foldable.any (\quantity -> not (Set.null (Set.intersection (QuantitySlot.allSlots quantity) (Map.keysSet (Card.allTargetSlots face))))) (Face.definedX face)
 
 -- CR 601.2b / 107.3c: does an activated ability's defined X
 -- (ActivatedAbility.definedX) read one of its target slots by a path
@@ -672,7 +672,7 @@ activatedXReadsUnboundTargetOffends :: ActivatedAbility.ActivatedAbility Card.Ty
 activatedXReadsUnboundTargetOffends ability =
   let targets = Map.keysSet (Modal.allTargetSlots (ActivatedAbility.modal ability))
       unbound quantity = Set.difference (Set.intersection (QuantitySlot.allSlots quantity) targets) (Quantity.objectSlots quantity)
-   in not (all (Set.null . unbound . DefinedX.quantity) (ActivatedAbility.definedX ability))
+   in not (Foldable.all (Set.null . unbound . DefinedX.quantity) (ActivatedAbility.definedX ability))
 
 -- CR 601.2f: does a face write CostComponent.PayManaCostOf naming the moved
 -- card anywhere but beside exactly one MoveCardsFromGraveyard component moving
@@ -686,12 +686,12 @@ movedManaCostOffends :: CardSpec.Surveyed -> Bool
 movedManaCostOffends surveyed =
   let face = CardSpec.surveyedFace surveyed
       costs = fmap ActivatedAbility.cost (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face)
-      naming = filter (elem (CostComponent.PayManaCostOf ManaCostSource.OfMovedCard) . Cost.Type.components) costs
+      naming = filter (Foldable.elem (CostComponent.PayManaCostOf ManaCostSource.OfMovedCard) . Cost.Type.components) costs
       moving cost = do
         CostComponent.MoveCardsFromGraveyard exile <- Cost.Type.components cost
         pure (MoveCardsFromGraveyard.count exile)
-      written = sum (fmap (length . filter (== CostComponent.PayManaCostOf ManaCostSource.OfMovedCard) . Cost.Type.components) naming)
-   in any (\cost -> moving cost /= [ObjectCount.Exactly (CostAmount.Fixed 1)]) naming || written /= CardSpec.surveyedAtoms (Text.pack "OfMovedCard") surveyed
+      written = Foldable.sum (fmap (Foldable.length . filter (== CostComponent.PayManaCostOf ManaCostSource.OfMovedCard) . Cost.Type.components) naming)
+   in Foldable.any (\cost -> moving cost /= [ObjectCount.Exactly (CostAmount.Fixed 1)]) naming || written /= CardSpec.surveyedAtoms (Text.pack "OfMovedCard") surveyed
 
 -- CR 605.1a / 601.2h: does a mana ability's yield read a slot its cost's payment
 -- binds (manaPaymentSlots) that Parun.Engine.Mana.pricedCostSlots does not
@@ -720,11 +720,11 @@ manaYieldSlotOffends ability =
 manaYieldBindingOffends :: ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 manaYieldBindingOffends ability =
   let offends mode =
-        let effects = concatMap (Foldable.toList . Clause.effects) (Mode.clauses mode)
+        let effects = Foldable.concatMap (Foldable.toList . Clause.effects) (Mode.clauses mode)
             readOf addition = Map.keysSet (Resolve.quantitySlots (ManaAddition.count addition)) <> Map.keysSet (Resolve.productionSlots (ManaAddition.production addition))
             offending = Set.intersection (foldMap readOf (Maybe.mapMaybe ManaAbility.manaProduced effects)) (foldMap Resolve.boundSlots effects)
          in not (Set.null offending) && Just offending /= fmap (Set.singleton . fst) (Mana.pricedEffectSlot effects)
-   in ManaAbility.isManaAbility ability && any offends (Modal.modes (ActivatedAbility.modal ability))
+   in ManaAbility.isManaAbility ability && Foldable.any offends (Modal.modes (ActivatedAbility.modal ability))
 
 -- The slots Parun.Engine.Cost.payComponent's arms bind.
 manaPaymentSlots :: Set.Set SlotName.SlotName
@@ -807,7 +807,7 @@ onsetOffends card =
           | Resolve.namesOwnTurn (ArmDelayedTrigger.onset arm) ->
               maybe False (not . Event.controllerTurnScoped . TriggeredAbility.condition) (Game.carriedDelayedAbility arm)
         _ -> False
-   in not (all scoped (Set.toList (Resolve.onsetGatedAbilities (CardSpec.cardAuthoredEffects card)))) || any carriedOffends (CardSpec.cardAuthoredEffects card)
+   in not (Foldable.all scoped (Set.toList (Resolve.onsetGatedAbilities (CardSpec.cardAuthoredEffects card)))) || Foldable.any carriedOffends (CardSpec.cardAuthoredEffects card)
 
 -- modalActivated's TRIGGERED twin, so the per-mode lint can be shown to hand
 -- `abilityBound` -- the condition's event slots and CR 109.5's `you` -- to EVERY
@@ -886,10 +886,10 @@ armingTargetSlots card =
 -- triggered ability and it is the one that arms.
 armingEventSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 armingEventSlots card =
-  let armsAnother ability = arms (concatMap CardSpec.effectWithNested (Modal.allEffects (TriggeredAbility.modal ability)))
+  let armsAnother ability = arms (Foldable.concatMap CardSpec.effectWithNested (Modal.allEffects (TriggeredAbility.modal ability)))
       arms effects =
         not
-          ( null
+          ( Foldable.null
               ( do
                   Effect.ArmDelayedTrigger _ <- effects
                   pure ()
@@ -917,7 +917,7 @@ armingEventSlots card =
             -- arms -- Feather, the Redeemed's return of the exiled card.
             <> do
               ReplacementEffect.ZoneChangeR zoneChange <- CardSpec.cardReplacementEffects card
-              Monad.guard (arms (concatMap CardSpec.effectWithNested (ZoneChangeR.riders zoneChange)))
+              Monad.guard (arms (Foldable.concatMap CardSpec.effectWithNested (ZoneChangeR.riders zoneChange)))
               pure (Set.fromList [Binding.departedPermanent, Binding.became])
         )
 
@@ -1009,13 +1009,13 @@ siblingBoundOffends mode =
         Scope.OverBound _ name -> Set.member name declared
         _ -> False
       bounds slot = Maybe.maybeToList (TargetSlot.amount slot) <> Maybe.maybeToList (SlotCount.quantity (TargetSlot.count slot)) <> Maybe.maybeToList (TargetSlot.divided slot)
-      offends slot = any (any foldsSibling . QuantitySlot.nestedCounts) (bounds slot) && Maybe.isNothing (Target.membersGauge declared slots slot)
-   in any offends slots
+      offends slot = Foldable.any (Foldable.any foldsSibling . QuantitySlot.nestedCounts) (bounds slot) && Maybe.isNothing (Target.membersGauge declared slots slot)
+   in Foldable.any offends slots
 
 -- Every modal a face carries, printed or granted.
 siblingBoundCardOffends :: Face.Face Card.Type.Card -> Bool
 siblingBoundCardOffends face =
-  any (any siblingBoundOffends . Modal.modes) (CardSpec.faceModals face <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face))
+  Foldable.any (Foldable.any siblingBoundOffends . Modal.modes) (CardSpec.faceModals face <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face))
 
 -- Does this mode count a slot by a sibling whose own count reads a slot, in a
 -- chain or a loop (Target.siblingCountOffered's Unprinted paragraph)?
@@ -1024,12 +1024,12 @@ chainedSiblingCountOffends mode =
   let slots = Mode.targetSlots mode
       countReads slot = Set.intersection (Map.keysSet slots) (foldMap QuantitySlot.allSlots (SlotCount.quantity (TargetSlot.count slot)))
       counted = Map.keysSet (Map.filter (not . Set.null . countReads) slots)
-   in not (all (Set.disjoint counted . countReads) slots)
+   in not (Foldable.all (Set.disjoint counted . countReads) slots)
 
 -- Every modal a face carries, printed or granted, against chainedSiblingCountOffends.
 chainedSiblingCountCardOffends :: Face.Face Card.Type.Card -> Bool
 chainedSiblingCountCardOffends face =
-  any (any chainedSiblingCountOffends . Modal.modes) (CardSpec.faceModals face <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face))
+  Foldable.any (Foldable.any chainedSiblingCountOffends . Modal.modes) (CardSpec.faceModals face <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face))
 
 -- Does a spell or activated ability of this face, printed or granted, have a
 -- mode reading a sibling mode's target slot (Target.crossModeReads)? Only a
@@ -1038,7 +1038,7 @@ chainedSiblingCountCardOffends face =
 -- one: "each mode must target a different player" is printed on triggers only.
 crossModeCardOffends :: Face.Face Card.Type.Card -> Bool
 crossModeCardOffends face =
-  any Target.crossModeReads (Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face))
+  Foldable.any Target.crossModeReads (Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face))
 
 -- Does this face pick modes at random somewhere the draw never runs? Only a
 -- trigger's placement draws them, and only for a settled instruction that is
@@ -1056,8 +1056,8 @@ randomModesCardOffends face =
         ModeSelection.ChooseInstead ci -> underMay (ChooseInstead.ordinary ci) || underMay (ChooseInstead.instead ci)
         ModeSelection.ChooseOptionally inner -> picks inner
         _ -> False
-   in any (picks . Modal.selection) (Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face))
-        || any (underMay . Modal.selection . TriggeredAbility.modal) (Face.triggeredAbilities face <> CardSpec.grantedTriggeredAbilities face)
+   in Foldable.any (picks . Modal.selection) (Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face))
+        || Foldable.any (underMay . Modal.selection . TriggeredAbility.modal) (Face.triggeredAbilities face <> CardSpec.grantedTriggeredAbilities face)
 
 -- Does this mode write an apart or crowded joint check
 -- Parun.Engine.Cast.castAimable prices only up to Target.subsetBudget
@@ -1077,14 +1077,14 @@ cappedWalkOffends mode =
       differing slot = case TargetSlot.together slot of
         Just (Together.Differing _) -> True
         _ -> False
-   in ((not (Set.null (Target.apartSlots split slots)) || not (null (Target.crowdedPairs declared slots))) && any wide (Map.keys slots))
-        || (Map.size slots > 1 && any (\(name, slot) -> differing slot && wide name) (Map.toList slots))
+   in ((not (Set.null (Target.apartSlots split slots)) || not (Foldable.null (Target.crowdedPairs declared slots))) && Foldable.any wide (Map.keys slots))
+        || (Map.size slots > 1 && Foldable.any (\(name, slot) -> differing slot && wide name) (Map.toList slots))
 
 -- A face's spell against cappedWalkOffends: castAimable prices a spell's
 -- aimings alone, so an ability's slots (Yosei, the Morning Star's trigger)
 -- never reach the capped walk.
 cappedWalkCardOffends :: Face.Face Card.Type.Card -> Bool
-cappedWalkCardOffends face = any cappedWalkOffends (Modal.modes (Face.spell face))
+cappedWalkCardOffends face = Foldable.any cappedWalkOffends (Modal.modes (Face.spell face))
 
 -- Does this face write an OfChosenSubtype slot Target.announceChosenSubtype
 -- cannot record: on an ability, which would record on its source, or two on
@@ -1098,11 +1098,11 @@ chosenSubtypeCardOffends face =
       count mode = Map.size (Map.filter chosen (Mode.targetSlots mode))
       spell = Face.spell face
       printed = Seq.fromList (fmap ModeIndex.MkModeIndex [0 .. Modal.modeCount spell - 1])
-      entwined = Monad.guard (not (null (Keyword.Engine.entwineCosts (Map.keysSet (Face.keywords face))))) *> [printed]
+      entwined = Monad.guard (not (Foldable.null (Keyword.Engine.entwineCosts (Map.keysSet (Face.keywords face))))) *> [printed]
       together = Modal.selections (Set.fromList (Foldable.toList printed)) (Modal.selection spell) <> entwined
-      counted picked = sum (fmap count (Maybe.mapMaybe (\x -> Modal.modeAtIndex x spell) (Foldable.toList picked)))
+      counted picked = Foldable.sum (fmap count (Maybe.mapMaybe (\x -> Modal.modeAtIndex x spell) (Foldable.toList picked)))
       abilities = drop 1 (CardSpec.faceModals face) <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face)
-   in any ((> 1) . counted) together || any (any ((> 0) . count) . Modal.modes) abilities
+   in Foldable.any ((> 1) . counted) together || Foldable.any (Foldable.any ((> 0) . count) . Modal.modes) abilities
 
 abilitySlotLintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
 abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
@@ -1139,11 +1139,11 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 603.7a every arm inside a quoted ability carries its delayed ability" $ do
     ps <- S.allPrintings s corpus
     let quotedEffects card =
-          concatMap CardSpec.effectWithNested (concatMap (Modal.allEffects . ActivatedAbility.modal) (CardSpec.grantedActivatedAbilities card) <> concatMap (Modal.allEffects . TriggeredAbility.modal) (CardSpec.grantedTriggeredAbilities card))
+          Foldable.concatMap CardSpec.effectWithNested (Foldable.concatMap (Modal.allEffects . ActivatedAbility.modal) (CardSpec.grantedActivatedAbilities card) <> Foldable.concatMap (Modal.allEffects . TriggeredAbility.modal) (CardSpec.grantedTriggeredAbilities card))
         namesOnly effect = case effect of
           Effect.ArmDelayedTrigger arm -> Maybe.isNothing (ArmDelayedTrigger.ability arm)
           _ -> False
-        cardOffends card = any namesOnly (quotedEffects card)
+        cardOffends card = Foldable.any namesOnly (quotedEffects card)
         offenders = filter (CardSpec.anyFace cardOffends . Printing.card) ps
     Spec.assertEqWith s "no quoted arm naming its delayed ability" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 603.7: what an arm carries is a delayed TRIGGERED ability, the only kind
@@ -1156,7 +1156,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             Just _ -> True
             Nothing -> False
           _ -> False
-        cardOffends card = any notTriggered (CardSpec.cardAuthoredEffects card)
+        cardOffends card = Foldable.any notTriggered (CardSpec.cardAuthoredEffects card)
         offenders = filter (CardSpec.anyFace cardOffends . Printing.card) ps
     Spec.assertEqWith s "no carried ability of another kind" (fmap (S.nameOf . Printing.card) offenders) []
   -- See selfRegeneratesUndelayed.
@@ -1178,7 +1178,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- comes.
   Spec.it s "CR 603.7a every ability a spend trigger names is reflexive" $ do
     ps <- S.allPrintings s corpus
-    let cardOffends card = any (\name -> fmap TriggeredAbility.condition (Map.lookup name (Face.delayedAbilities card)) /= Just TriggerCondition.Reflexive) (Set.toList (spendArmedAbilities card))
+    let cardOffends card = Foldable.any (\name -> fmap TriggeredAbility.condition (Map.lookup name (Face.delayedAbilities card)) /= Just TriggerCondition.Reflexive) (Set.toList (spendArmedAbilities card))
         offenders = filter (CardSpec.anyFace cardOffends . Printing.card) ps
     Spec.assertEqWith s "no spend trigger waiting on another event" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint above joins names WITHIN a card; this one keeps that namespace clear
@@ -1224,7 +1224,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Filter.HasAbility is the last (namedHasAbilityReads), naming an ability
   -- the face grants: Musician's "If it doesn't have".
   Spec.it s "CR 613.1f/607.2a/601.2f every named removal, exile reference or cost reduction names an ability its face declares, and every named ability is read" $ do
-    let offenders = fmap fst (filter (any abilityNameOffends . snd) pool)
+    let offenders = fmap fst (filter (Foldable.any abilityNameOffends . snd) pool)
     Spec.assertEqWith s "no dangling or unused ability names" (fmap (S.nameOf . Printing.card) offenders) []
   -- The case above's exile half in every position a pile can be written --
   -- a Quantity, a Filter and a CR 601.3 permission pool -- on a fixture whose
@@ -1282,7 +1282,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     licid <- S.printingOf s registry "Gliding Licid"
     let music = AbilityName.MkAbilityName (Text.pack "music")
         renamed = (S.combinedFace licid) {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.name = fmap (const music) (ActivatedAbility.name a)}) (Face.activatedAbilities (S.combinedFace licid))}
-        surveyedPool = concatMap (\(p, faces) -> fmap (\surveyed -> (S.nameOf (Printing.card p), surveyed)) faces) pool
+        surveyedPool = Foldable.concatMap (\(p, faces) -> fmap (\surveyed -> (S.nameOf (Printing.card p), surveyed)) faces) pool
     Spec.assertEqWith
       s
       "the pool has no collision, and the doctored pair does"
@@ -1314,9 +1314,9 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- mana ability's cost exiles, proves it on that card and deletes the lint.
   Spec.it s "CR 607.2a no card writes a mana ability whose cost exiles cards beside a reader of their pile" $ do
     ps <- S.allPrintings s corpus
-    let exiling face = any (\ability -> ManaAbility.isManaAbility ability && linksExilesAsCost (ActivatedAbility.cost ability)) (Face.activatedAbilities face)
-        offenders = fmap fst (filter (any manaExileLinkOffends . snd) pool)
-    Spec.assertBool s (any (CardSpec.anyFace exiling . Printing.card) ps) "the pool has a mana ability whose cost exiles cards"
+    let exiling face = Foldable.any (\ability -> ManaAbility.isManaAbility ability && linksExilesAsCost (ActivatedAbility.cost ability)) (Face.activatedAbilities face)
+        offenders = fmap fst (filter (Foldable.any manaExileLinkOffends . snd) pool)
+    Spec.assertBool s (Foldable.any (CardSpec.anyFace exiling . Printing.card) ps) "the pool has a mana ability whose cost exiles cards"
     Spec.assertEqWith s "no mana ability's cost exiles are read" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Cryptex given "{3}: Draw a card for each
   -- card exiled with" it. Each pile its mana ability would link is rejected;
@@ -1345,8 +1345,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- moved card for that shape in Parun.Engine.Cost.withManaCostsOf, proves it
   -- on that card and deletes the lint.
   Spec.it s "CR 601.2f no card writes a moved card's mana cost paid but beside one move of one card in an activation's cost" $ do
-    let offenders = fmap fst (filter (any movedManaCostOffends . snd) pool)
-    Spec.assertBool s (any (any (\surveyed -> CardSpec.surveyedAtoms (Text.pack "OfMovedCard") surveyed > 0) . snd) pool) "the pool pays a moved card's mana cost"
+    let offenders = fmap fst (filter (Foldable.any movedManaCostOffends . snd) pool)
+    Spec.assertBool s (Foldable.any (Foldable.any (\surveyed -> CardSpec.surveyedAtoms (Text.pack "OfMovedCard") surveyed > 0) . snd) pool) "the pool pays a moved card's mana cost"
     Spec.assertEqWith s "every moved card's mana cost is paid beside one move of one card" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Back from the Brink: its own cost is
   -- accepted; one moving two cards, one moving none, and a spell's additional
@@ -1385,7 +1385,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         riding rider mode = mode {Mode.targetSlots = fmap (\t -> t {TargetSlot.illegal = rider}) (Mode.targetSlots mode)}
         beside rider mode = mode {Mode.targetSlots = Map.union (Mode.targetSlots mode) (Map.mapKeys (const (SlotName.MkSlotName (Text.pack "other"))) (Mode.targetSlots (riding rider mode)))}
         twoModes modal = modal {Modal.modes = Modal.modes modal <> fmap (\mode -> mode {Mode.targetSlots = Map.empty}) (Modal.modes modal)}
-        asSpell = face {Face.spell = foldr (const . TriggeredAbility.modal) (Face.spell face) (Face.triggeredAbilities face), Face.triggeredAbilities = []}
+        asSpell = face {Face.spell = Foldable.foldr (const . TriggeredAbility.modal) (Face.spell face) (Face.triggeredAbilities face), Face.triggeredAbilities = []}
     Spec.assertBool s (not (stillResolvesOffends face)) "the real Gilded Drake is accepted"
     Spec.assertBool s (stillResolvesOffends (onTrigger (onModes (beside IllegalTarget.Removes)))) "a still-resolves slot beside another is rejected"
     Spec.assertBool s (not (stillResolvesOffends (onTrigger (onModes (beside IllegalTarget.Removes . riding IllegalTarget.Removes))))) "the two slots without the rider are accepted"
@@ -1417,7 +1417,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 601.2b no card writes an activated ability whose defined X reads a target it does not bind first" $ do
     ps <- S.allPrintings s corpus
     let abilities face = Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face
-        offenders = filter (CardSpec.anyFaceOrMinted (any activatedXReadsUnboundTargetOffends . abilities) . Printing.card) ps
+        offenders = filter (CardSpec.anyFaceOrMinted (Foldable.any activatedXReadsUnboundTargetOffends . abilities) . Printing.card) ps
     Spec.assertEqWith s "no activated ability's defined X reads an unbound target" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Reflecting Mirror whose X counts the cards
   -- in the hand of a player its spell slot names, or the permanents bound to
@@ -1438,7 +1438,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 605.1a no card writes a mana ability whose yield reads an unpriced payment of its cost" $ do
     ps <- S.allPrintings s corpus
     let abilities face = Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face
-        offenders = filter (CardSpec.anyFace (any manaYieldSlotOffends . abilities) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (Foldable.any manaYieldSlotOffends . abilities) . Printing.card) ps
     Spec.assertEqWith s "no mana ability's yield reads an unpriced payment" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Priest of Yawgmoth ("Sacrifice an artifact:
   -- Add an amount of {B} equal to the sacrificed artifact's mana value") and a
@@ -1447,7 +1447,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     priest <- S.printingOf s registry "Priest of Yawgmoth"
     battery <- S.printingOf s registry "Red Mana Battery"
     let manaOf printing = filter ManaAbility.isManaAbility (Face.activatedAbilities (S.combinedFace printing))
-        onComponents f ability = ability {ActivatedAbility.cost = (ActivatedAbility.cost ability) {Cost.Type.components = concatMap f (Cost.Type.components (ActivatedAbility.cost ability))}}
+        onComponents f ability = ability {ActivatedAbility.cost = (ActivatedAbility.cost ability) {Cost.Type.components = Foldable.concatMap f (Cost.Type.components (ActivatedAbility.cost ability))}}
         onYields f ability =
           let modal = ActivatedAbility.modal ability
            in ability {ActivatedAbility.modal = modal {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap f (Clause.effects clause)}) (Mode.clauses mode)}) (Modal.modes modal)}}
@@ -1480,7 +1480,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 405.6c no card writes a mana ability whose other effects read an object its cost paid" $ do
     ps <- S.allPrintings s corpus
     let abilities face = Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face
-        offenders = filter (CardSpec.anyFace (any manaEffectSlotOffends . abilities) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (Foldable.any manaEffectSlotOffends . abilities) . Printing.card) ps
     Spec.assertEqWith s "no mana ability's other effects read a paid object" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Springjack Pasture ("{T}, Sacrifice X
   -- Goats: Add X mana of any one color. You gain X life.") whose life reads
@@ -1512,7 +1512,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 605.3a no card writes a mana ability whose yield reads an unpriced slot its effect binds" $ do
     ps <- S.allPrintings s corpus
     let abilities face = Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face
-        offenders = filter (CardSpec.anyFace (any manaYieldBindingOffends . abilities) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (Foldable.any manaYieldBindingOffends . abilities) . Printing.card) ps
     Spec.assertEqWith s "no mana ability's yield reads an unpriced effect binding" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Sacellum Godspeaker ("Reveal any number of
   -- creature cards with power 5 or greater from your hand. Add {G} for each
@@ -1563,7 +1563,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         split face =
           face
             { Face.staticAbilities =
-                concat
+                Foldable.concat
                   ( do
                       a <- Face.staticAbilities face
                       part <- [NonEmpty.filter (not . isPlayerGrant) (StaticAbility.modifications a), NonEmpty.filter isPlayerGrant (StaticAbility.modifications a)]
@@ -1638,7 +1638,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- announced, and a slot Event.eventBindingSlots names is bound by the
         -- match rather than available to it.
         conditionOffends bound ability = not (Set.isSubsetOf (Set.fromList (CardSpec.triggerConditionSlots (TriggeredAbility.condition ability))) bound)
-        cardOffends card = any (\ability -> abilityOffends card ability || conditionOffends (cardBound card) ability) (CardSpec.delayedDeclarations card)
+        cardOffends card = Foldable.any (\ability -> abilityOffends card ability || conditionOffends (cardBound card) ability) (CardSpec.delayedDeclarations card)
         sweeps = CardSpec.anyFaceOrMinted cardOffends
         offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted cardOffends . snd) pool)
         watching slot = modalTrigger (TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger ControlDirection.Loses (ControlSubject.Bound slot))) [CardSpec.lintMode [] []]
@@ -1806,15 +1806,15 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- (Katara, Seeking Revenge).
         inherited face =
           Set.unions
-            [ if any CardSpec.collectsEvidenceAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.collectedEvidence else Set.empty,
-              if any CardSpec.waterbendsAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.waterbendCost else Set.empty,
+            [ if Foldable.any CardSpec.collectsEvidenceAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.collectedEvidence else Set.empty,
+              if Foldable.any CardSpec.waterbendsAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.waterbendCost else Set.empty,
               -- CR 702.82b: what the permanent devoured rides on each
               -- ability it triggers that reads it
               -- (Event.Trigger.devouredRecord). Not
               -- Binding.sacrificedAsEntered: a trigger's slot objects are
               -- its own, so only the permanent's static abilities read that
               -- record (SourceContext.staticContext).
-              Set.fromList (concatMap sacrificeSlots (fmap PrintedReplacement.effect (Face.replacementEffects face) <> concatMap (\k -> KeywordExpansion.replacements (Keyword.Engine.expansionOf k) 1) (Map.keys (Face.keywords face))))
+              Set.fromList (Foldable.concatMap sacrificeSlots (fmap PrintedReplacement.effect (Face.replacementEffects face) <> Foldable.concatMap (\k -> KeywordExpansion.replacements (Keyword.Engine.expansionOf k) 1) (Map.keys (Face.keywords face))))
             ]
         sacrificeSlots effect = case effect of
           ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeAnyNumber row)) -> case SacrificeAnyNumber.cause row of
@@ -1826,12 +1826,12 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- whose spell cost declares X may read it there (Pin Collection);
         -- CR 107.3i's cast trigger likewise (Genesis Hydra).
         enteredX face ability =
-          if elem (TriggeredAbility.condition ability) [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.SpellCast SpellCast.self] && any CardSpec.declaresVariable (CardSpec.spellCostsOf face)
+          if Foldable.elem (TriggeredAbility.condition ability) [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.SpellCast SpellCast.self] && Foldable.any CardSpec.declaresVariable (CardSpec.spellCostsOf face)
             then Set.singleton Binding.variableX
             else Set.empty
         -- Per face over withMinted, so a minted face inherits only what its OWN
         -- costs bound.
-        cardOffends face = any (\ability -> triggeredAbilityOffendsGiven (CardSpec.armedReads face) (inherited face <> enteredX face ability) ability) (Face.triggeredAbilities face)
+        cardOffends face = Foldable.any (\ability -> triggeredAbilityOffendsGiven (CardSpec.armedReads face) (inherited face <> enteredX face ability) ability) (Face.triggeredAbilities face)
         sweeps = CardSpec.anyFaceOrMinted cardOffends
         offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted cardOffends . snd) pool)
         -- Rule 702.70a's shape, as a targetless read of "that player".
@@ -1881,7 +1881,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "and under a combat-damage trigger it is accepted"
     Spec.assertBool
       s
-      (not (any triggeredAbilityOffends (Face.triggeredAbilities (S.combinedFace roaches))))
+      (not (Foldable.any triggeredAbilityOffends (Face.triggeredAbilities (S.combinedFace roaches))))
       "the real card's dies trigger is accepted"
   -- The same equality, on the read that is NOT an effect's operand: CR 603.2's
   -- "that player" may be named by a target slot's own FILTER (Trygon Predator),
@@ -1905,7 +1905,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "and under a combat-damage trigger it is accepted"
     Spec.assertBool
       s
-      (not (any triggeredAbilityOffends (Face.triggeredAbilities (S.combinedFace trygon))))
+      (not (Foldable.any triggeredAbilityOffends (Face.triggeredAbilities (S.combinedFace trygon))))
       "the real card's own trigger is accepted"
   -- CR 601.2c's exemption for a sibling MODE's slot (modalSlotsOffend's
   -- withoutExclusions) is a target filter's Not (IsBound _) conjunct and no
@@ -1922,9 +1922,9 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         creatorDraws mode = mode {Mode.clauses = Mode.clauses mode |> Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot creator) (Quantity.Type.Literal 1) Nothing Nothing)))}
         sameAsCreator mode = mode {Mode.targetSlots = Map.adjust (\slot -> slot {TargetSlot.filter = Just (Filter.Type.IsBound creator)}) drawer (Mode.targetSlots mode)}
         triggers = Face.triggeredAbilities (S.combinedFace shadrix)
-    Spec.assertBool s (not (any triggeredAbilityOffends triggers)) "the real card's exclusions are accepted"
-    Spec.assertBool s (any (triggeredAbilityOffends . doctored creatorDraws) triggers) "an effect reading the sibling's slot is rejected"
-    Spec.assertBool s (any (triggeredAbilityOffends . doctored sameAsCreator) triggers) "and so is a filter reading it other than as an exclusion"
+    Spec.assertBool s (not (Foldable.any triggeredAbilityOffends triggers)) "the real card's exclusions are accepted"
+    Spec.assertBool s (Foldable.any (triggeredAbilityOffends . doctored creatorDraws) triggers) "an effect reading the sibling's slot is rejected"
+    Spec.assertBool s (Foldable.any (triggeredAbilityOffends . doctored sameAsCreator) triggers) "and so is a filter reading it other than as an exclusion"
   -- The gate exemption itself (CardSpec.modalSlotsOffend's modeOffends), on a
   -- doctored Oath of Lieges whose unread target its controller announces: a
   -- slot judged from a bound player gates only when that player announces it.
@@ -1935,8 +1935,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               unchosen slot = slot {TargetSlot.chooser = Nothing}
            in ability {TriggeredAbility.modal = modal {Modal.modes = fmap (\mode -> mode {Mode.targetSlots = fmap unchosen (Mode.targetSlots mode)}) (Modal.modes modal)}}
         triggers = Face.triggeredAbilities (S.combinedFace lieges)
-    Spec.assertBool s (not (any triggeredAbilityOffends triggers)) "the real card's gate is accepted"
-    Spec.assertBool s (any (triggeredAbilityOffends . doctored) triggers) "the controller's announcement of it is rejected"
+    Spec.assertBool s (not (Foldable.any triggeredAbilityOffends triggers)) "the real card's gate is accepted"
+    Spec.assertBool s (Foldable.any (triggeredAbilityOffends . doctored) triggers) "the controller's announcement of it is rejected"
   -- CR 700.2a: a modal spell or activated ability whose modes exclude each
   -- other's targets would be offered with selections no announcement
   -- completes, Target.announceableSelections running for triggers alone.
@@ -1951,8 +1951,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         modals = fmap TriggeredAbility.modal (Face.triggeredAbilities face)
         activated modal = (CardSpec.modalActivated []) {ActivatedAbility.modal = modal}
     Spec.assertBool s (not (crossModeCardOffends face)) "the real card's trigger is accepted"
-    Spec.assertBool s (any (\modal -> crossModeCardOffends face {Face.spell = modal}) modals) "its modes as a spell are rejected"
-    Spec.assertBool s (any (\modal -> crossModeCardOffends face {Face.activatedAbilities = [activated modal]}) modals) "and as an activated ability"
+    Spec.assertBool s (Foldable.any (\modal -> crossModeCardOffends face {Face.spell = modal}) modals) "its modes as a spell are rejected"
+    Spec.assertBool s (Foldable.any (\modal -> crossModeCardOffends face {Face.activatedAbilities = [activated modal]}) modals) "and as an activated ability"
   -- CR 700.2a/700.2b: modes picked at random are drawn as a trigger is put on
   -- the stack and nowhere else (gap #14011).
   Spec.it s "no spell or activated ability picks its modes at random" $ do
@@ -1968,8 +1968,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         activated modal = (CardSpec.modalActivated []) {ActivatedAbility.modal = modal}
         optional modal = modal {Modal.selection = ModeSelection.ChooseOptionally (Modal.selection modal)}
     Spec.assertBool s (not (randomModesCardOffends face)) "the real card's trigger is accepted"
-    Spec.assertBool s (any (\modal -> randomModesCardOffends face {Face.spell = modal}) modals) "its modes as a spell are rejected"
-    Spec.assertBool s (any (\modal -> randomModesCardOffends face {Face.activatedAbilities = [activated modal]}) modals) "and as an activated ability"
+    Spec.assertBool s (Foldable.any (\modal -> randomModesCardOffends face {Face.spell = modal}) modals) "its modes as a spell are rejected"
+    Spec.assertBool s (Foldable.any (\modal -> randomModesCardOffends face {Face.activatedAbilities = [activated modal]}) modals) "and as an activated ability"
     Spec.assertBool s (randomModesCardOffends face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = optional (TriggeredAbility.modal ability)}) abilities}) "and under a may"
     let granting ability = StaticAbility.MkStaticAbility (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) Nothing Set.empty Nothing Nothing False (NonEmpty.singleton (Modification.GainAbility (GrantedAbility.Triggered ability)))
         granted f = face {Face.triggeredAbilities = [], Face.staticAbilities = fmap (\ability -> granting ability {TriggeredAbility.modal = f (TriggeredAbility.modal ability)}) abilities}
@@ -2120,7 +2120,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     yosei <- S.printingOf s registry "Yosei, the Morning Star"
     let face = NonEmpty.head (Card.Type.faces (Printing.card yosei))
         trigger = fmap TriggeredAbility.modal (Face.triggeredAbilities face)
-    Spec.assertBool s (any (any cappedWalkOffends . Modal.modes) trigger) "Yosei's trigger writes a wide slot filtered by a sibling"
+    Spec.assertBool s (Foldable.any (Foldable.any cappedWalkOffends . Modal.modes) trigger) "Yosei's trigger writes a wide slot filtered by a sibling"
     Spec.assertBool s (not (cappedWalkCardOffends face)) "which no cast prices, so its face is accepted"
     Spec.assertBool s (cappedWalkCardOffends (maybe face (\modal -> face {Face.spell = modal}) (Maybe.listToMaybe trigger))) "and the same mode on its spell is rejected"
   -- Target.announceChosenSubtype records the caster's choice on the spell,
@@ -2166,7 +2166,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "and under a combat-damage trigger it is accepted"
     Spec.assertBool
       s
-      (not (any triggeredAbilityOffends (Face.triggeredAbilities (S.combinedFace inertia))))
+      (not (Foldable.any triggeredAbilityOffends (Face.triggeredAbilities (S.combinedFace inertia))))
       "the real card's own trigger is accepted"
   -- The same equality on a read that is not an effect's operand, a target slot's
   -- pool, its filter or its bound: CR 701.46a's per-clause "if". CR 608.2c lets a
@@ -2276,8 +2276,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         respellMode mode = mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap respell (Clause.effects clause)}) (Mode.clauses mode)}
         respellAbility ability = ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap respellMode (Modal.modes (TriggeredAbility.modal ability))}}
         unlooped = Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "opponent")) (Just Binding.chosenForOthers) False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You))
-    Spec.assertBool s (not (any triggeredAbilityOffends (Face.triggeredAbilities dack))) "Dack Fayden, Helping Hand's exclusion inside its ForEach is accepted"
-    Spec.assertBool s (any (triggeredAbilityOffends . respellAbility) (Face.triggeredAbilities dack)) "a misspelt exclusion slot is rejected"
+    Spec.assertBool s (not (Foldable.any triggeredAbilityOffends (Face.triggeredAbilities dack))) "Dack Fayden, Helping Hand's exclusion inside its ForEach is accepted"
+    Spec.assertBool s (Foldable.any (triggeredAbilityOffends . respellAbility) (Face.triggeredAbilities dack)) "a misspelt exclusion slot is rejected"
     Spec.assertBool s (triggeredAbilityOffends (modalTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) [CardSpec.lintMode [unlooped] []])) "the loop's reserved slot outside a ForEach is rejected"
   -- The same equality one field further out: CR 118.12's gate multiplier
   -- (Parun.Types.PayGate.perEach), which is a Quantity a clause carries outside
@@ -2383,27 +2383,27 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         faceAbilities face = fmap ((,) face) (Face.activatedAbilities face <> fmap baked (CardSpec.grantedActivatedAbilities face))
         -- Over withMinted, each ability against what its own activation binds:
         -- the Clue a card creates is activated as the Clue's.
-        cardAbilities card = concatMap faceAbilities (CardSpec.withMinted (Card.combined card))
+        cardAbilities card = Foldable.concatMap faceAbilities (CardSpec.withMinted (Card.combined card))
         abilitiesOf p = fmap ((,) (Face.name (S.combinedFace p))) (cardAbilities (Printing.card p))
-        abilities = concatMap abilitiesOf ps
-        readsAnySlot (_, ab) = not (all (Map.null . Resolve.slotsOf) (Modal.allEffects (ActivatedAbility.modal ab)))
+        abilities = Foldable.concatMap abilitiesOf ps
+        readsAnySlot (_, ab) = not (Foldable.all (Map.null . Resolve.slotsOf) (Modal.allEffects (ActivatedAbility.modal ab)))
         offends (face, ab) = activatedAbilityOffendsGiven (CardSpec.armedReads face) ab
-        sweeps = any offends . cardAbilities
+        sweeps = Foldable.any offends . cardAbilities
         tokenDrawing slot = (CardSpec.vanillaFace "Token" CardSpec.instantLine) {Face.activatedAbilities = [CardSpec.oneEffectActivated Nothing (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot slot) (Quantity.Type.Literal 1) Nothing Nothing))]}
     Spec.assertBool s (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing Binding.triggerPlayer))) "a token's ability reading thatPlayer is caught"
     Spec.assertBool s (not (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing Binding.you)))) "and one reading you is accepted"
     -- Guards the sweep against passing vacuously, in both directions: an empty
     -- pool of abilities, and a pool in which none reads a slot at all (where
     -- every ability would pass on an empty read side whatever the lint said).
-    Spec.assertBool s (not (null abilities)) "the pool has activated abilities"
-    Spec.assertBool s (any (readsAnySlot . snd) abilities) "and one of them reads a slot"
+    Spec.assertBool s (not (Foldable.null abilities)) "the pool has activated abilities"
+    Spec.assertBool s (Foldable.any (readsAnySlot . snd) abilities) "and one of them reads a slot"
     Spec.assertEqWith s "no dangling activated-ability slot" (fmap fst (filter (offends . snd) abilities)) []
     -- A slot gated by asCast is read by its own announcement (CR 602.2b); the
     -- same slot stripped of it is a target the ability ignores.
     let unGated modal = modal {Modal.modes = fmap (\mode -> mode {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.asCast = Nothing}) (Mode.targetSlots mode)}) (Modal.modes modal)}
         keepers = fmap (snd . snd) (filter ((== CardName.MkCardName (Text.pack "Keeper of the Mind")) . fst) abilities)
-    Spec.assertBool s (not (null keepers)) "Keeper of the Mind is in the pool"
-    Spec.assertBool s (all (\ability -> activatedAbilityOffendsGiven (const Set.empty) ability {ActivatedAbility.modal = unGated (ActivatedAbility.modal ability)}) keepers) "its slot stripped of asCast is an ignored target"
+    Spec.assertBool s (not (Foldable.null keepers)) "Keeper of the Mind is in the pool"
+    Spec.assertBool s (Foldable.all (\ability -> activatedAbilityOffendsGiven (const Set.empty) ability {ActivatedAbility.modal = unGated (ActivatedAbility.modal ability)}) keepers) "its slot stripped of asCast is an ignored target"
   -- Unprinted: see granterUnreachedOffends.
   Spec.it s "no granted ability names its granter in a target filter or a quoted ability" $ do
     Spec.assertEqWith s "no granter named where the bake cannot reach" (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted granterUnreachedOffends . snd) pool)) []
@@ -2426,7 +2426,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (granterUnreachedOffends (onGrant quoting)) "its granter in a token's quoted ability is rejected"
   -- Unprinted: see creatorUnreachedOffends.
   Spec.it s "no token names its creator outside a characteristic-defining ability" $ do
-    Spec.assertEqWith s "no creator named where the bake cannot reach" (fmap (S.nameOf . Printing.card . fst) (filter (any (creatorUnreachedOffends . CardSpec.surveyedFace) . snd) pool)) []
+    Spec.assertEqWith s "no creator named where the bake cannot reach" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (creatorUnreachedOffends . CardSpec.surveyedFace) . snd) pool)) []
   -- Gutter Grime, whose Ooze names its creator in its characteristic-defining
   -- ability, against a token quoting "Tap Gutter Grime".
   Spec.it s "the lint itself catches a token naming its creator outside a characteristic-defining ability" $ do
@@ -2443,11 +2443,11 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 Face.spell face
                   : fmap ActivatedAbility.modal (Face.activatedAbilities face)
                     <> fmap TriggeredAbility.modal (Face.triggeredAbilities face)
-        modals = concatMap carriers ps
+        modals = Foldable.concatMap carriers ps
         takesSeveral (_, modal) =
-          any (any (SlotCount.plural . TargetSlot.count) . Mode.targetSlots) (Modal.modes modal)
+          Foldable.any (Foldable.any (SlotCount.plural . TargetSlot.count) . Mode.targetSlots) (Modal.modes modal)
     -- The pool must actually contain one, or the sweep says nothing.
-    Spec.assertBool s (any takesSeveral modals) "the pool has a slot that takes more than one target"
+    Spec.assertBool s (Foldable.any takesSeveral modals) "the pool has a slot that takes more than one target"
     Spec.assertEqWith s "no multi-target slot is read one at a time" (fmap fst (filter (modalCountsOffend . snd) modals)) []
   -- The rejecting direction, which the sweep above cannot show: a mode whose slot
   -- takes two targets and whose only reader is Effect.BecomesBlocked, a bare SlotName.
@@ -2628,7 +2628,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "Longtusk Cub, Prodigal Sorcerer, Cinder Elemental and Brothers of Fire are all accepted"
-      (fmap (any activatedAbilityOffends . Face.activatedAbilities . S.combinedFace) [longtuskCub, sorcerer, cinderElemental, brothers])
+      (fmap (Foldable.any activatedAbilityOffends . Face.activatedAbilities . S.combinedFace) [longtuskCub, sorcerer, cinderElemental, brothers])
       [False, False, False, False]
   -- CR 701.17c: Binding.milledCard answers a read through a production's filter
   -- (Resolve.productionSlots' ManaCostOf arm) only where the cost mills.
@@ -2743,7 +2743,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Resolve.slotsOf reports both.
     Spec.assertBool
       s
-      (not (any activatedAbilityOffends (Face.activatedAbilities (S.combinedFace denethor))))
+      (not (Foldable.any activatedAbilityOffends (Face.activatedAbilities (S.combinedFace denethor))))
       "Denethor, Stone Seer's two-slot ability is accepted"
     Spec.assertBool s (not (activatedAbilityOffends (CardSpec.modalActivated inSlot))) "a slot read only by a chosen graveyard card's scope is accepted"
     Spec.assertBool s (activatedAbilityOffends (CardSpec.modalActivated scoped)) "and the same effect over a scope naming no slot leaves that slot unread"
@@ -2808,7 +2808,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 611.2b no card writes a chosen player in a stored condition" $ do
     ps <- S.allPrintings s corpus
     let offenders = filter (CardSpec.anyFace chosenPlayerStoredOffends . Printing.card) ps
-    Spec.assertBool s (any (CardSpec.anyFace (not . null . storedConditions) . Printing.card) ps) "the pool has a card storing a condition"
+    Spec.assertBool s (Foldable.any (CardSpec.anyFace (not . Foldable.null . storedConditions) . Printing.card) ps) "the pool has a card storing a condition"
     Spec.assertEqWith s "no stored condition reads a chosen player" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces: the condition on each of
   -- the two carriers Condition.bakeBound bakes.
@@ -2828,7 +2828,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 602.1b no card grants an activated ability whose activator names other than you" $ do
     ps <- S.allPrintings s corpus
     let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted grantedActivatorOffends . snd) pool)
-    Spec.assertBool s (any (CardSpec.anyFace (not . null . grantedActivators) . Printing.card) ps) "the pool has a grant naming who may activate it"
+    Spec.assertBool s (Foldable.any (CardSpec.anyFace (not . Foldable.null . grantedActivators) . Printing.card) ps) "the pool has a grant naming who may activate it"
     Spec.assertEqWith s "every granted activator is a resolving grant's you" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against faces planted on Martyrdom's own grant:
   -- its activator widened, and the same ability granted by a static ability.
@@ -2950,7 +2950,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 613.1f, swept over the pool. See resolvingTriggeredLendOffends.
   Spec.it s "CR 608.2h no card writes a static lend of bound objects" $ do
     let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted staticBoundLendOffends . snd) pool)
-    Spec.assertBool s (any (CardSpec.anySurveyedOrMinted (any ((== LentCards.Bound) . CardAbilities.from) . resolvingLends) . snd) pool) "the pool has a resolving lend of bound objects"
+    Spec.assertBool s (Foldable.any (CardSpec.anySurveyedOrMinted (Foldable.any ((== LentCards.Bound) . CardAbilities.from) . resolvingLends) . snd) pool) "the pool has a resolving lend of bound objects"
     Spec.assertEqWith s "no static lend lends bound objects" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on Koh, the Face Stealer's static lend doctored to lend
   -- bound objects. Havengul Lich's resolving one is accepted.
@@ -2967,7 +2967,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
 
   Spec.it s "CR 613.1f no card writes a resolving lend of triggered abilities" $ do
     let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted resolvingTriggeredLendOffends . snd) pool)
-    Spec.assertBool s (any (CardSpec.anySurveyedOrMinted (not . null . resolvingLends) . snd) pool) "the pool has a resolving lend"
+    Spec.assertBool s (Foldable.any (CardSpec.anySurveyedOrMinted (not . Foldable.null . resolvingLends) . snd) pool) "the pool has a resolving lend"
     Spec.assertEqWith s "no resolving lend lends triggered abilities" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on Quicksilver Elemental's resolving lend doctored to
   -- lend triggered abilities too. Koh, the Face Stealer's static lend of them
@@ -3092,11 +3092,11 @@ slotReads =
 -- resolving lend reads them (Resolve.Common's expandGrant, Havengul Lich).
 staticBoundLendOffends :: Face.Face Card.Type.Card -> Bool
 staticBoundLendOffends face =
-  let printed = concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities face)
+  let printed = Foldable.concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities face)
       granted = do
-        GrantedAbility.Static a <- concatMap CardSpec.modificationAbilities (CardSpec.grantedModifications face)
+        GrantedAbility.Static a <- Foldable.concatMap CardSpec.modificationAbilities (CardSpec.grantedModifications face)
         NonEmpty.toList (StaticAbility.modifications a)
-   in elem LentCards.Bound $ do
+   in Foldable.elem LentCards.Bound $ do
         Modification.GainCardAbilities lend <- printed <> granted
         pure (CardAbilities.from lend)
 
@@ -3106,7 +3106,7 @@ staticBoundLendOffends face =
 -- printing resolves a lend of triggered abilities, so this keeps it out of card
 -- data.
 resolvingTriggeredLendOffends :: Face.Face Card.Type.Card -> Bool
-resolvingTriggeredLendOffends = any CardAbilities.triggered . resolvingLends
+resolvingTriggeredLendOffends = Foldable.any CardAbilities.triggered . resolvingLends
 
 -- Every GainCardAbilities a resolution applies, off Parun.Engine.Children's
 -- traversal, so an opcode gaining a Modification is swept without an arm here.
@@ -3114,7 +3114,7 @@ resolvingLends :: Face.Face Card.Type.Card -> [CardAbilities.CardAbilities]
 resolvingLends face =
   let stored = Const.getConst . Children.effectChildren Children.effectLeaves {Children.onModification = \modification -> Const.Const [modification]}
    in do
-        Modification.GainCardAbilities lend <- concatMap stored (CardSpec.cardAuthoredEffects face)
+        Modification.GainCardAbilities lend <- Foldable.concatMap stored (CardSpec.cardAuthoredEffects face)
         pure lend
 
 -- Unprinted: a granted ability naming its granter (Binding.grantingPermanent)
@@ -3126,15 +3126,15 @@ granterUnreachedOffends :: Face.Face Card.Type.Card -> Bool
 granterUnreachedOffends face =
   let granted = CardSpec.grantedAbilities face
       modalOffends modal =
-        any (any (Map.member Binding.grantingPermanent . Resolve.targetSlotSlots) . Mode.targetSlots) (Modal.modes modal)
-          || any (any (any names . quoted) . CardSpec.effectWithNested) (Modal.allEffects modal)
+        Foldable.any (Foldable.any (Map.member Binding.grantingPermanent . Resolve.targetSlotSlots) . Mode.targetSlots) (Modal.modes modal)
+          || Foldable.any (Foldable.any (Foldable.any names . quoted) . CardSpec.effectWithNested) (Modal.allEffects modal)
       quoted effect =
-        fmap ability (concatMap CardSpec.modificationAbilities (CardSpec.effectGrants effect))
+        fmap ability (Foldable.concatMap CardSpec.modificationAbilities (CardSpec.effectGrants effect))
           <> Const.getConst (Children.effectChildren Children.effectLeaves {Children.onCard = card, Children.onConjured = card, Children.onMelded = card, Children.onAbility = \a -> Const.Const [ability a]} effect)
       ability = Codec.encode (GrantedAbility.Codec.codec Card.Codec.codec)
       card c = Const.Const [Codec.encode Card.Codec.codec c]
       names = (> 0) . FilterPositionLintSpec.jsonAtoms (SlotName.unwrap Binding.grantingPermanent)
-   in any
+   in Foldable.any
         modalOffends
         ( ( do
               GrantedAbility.Activated a <- granted
@@ -3155,7 +3155,7 @@ creatorUnreachedOffends face =
         CardSpec.MintedToken -> minted {Face.characteristicPT = Nothing}
         _ -> minted
       names = (> 0) . FilterPositionLintSpec.jsonAtoms (SlotName.unwrap Binding.grantingPermanent) . CardSpec.encodeFace . reachable
-   in any names (CardSpec.mintedFacesTagged face)
+   in Foldable.any names (CardSpec.mintedFacesTagged face)
 
 -- CR 611.2b / 702.174a: Parun.Engine.Quantity.bakePlayerRef leaves
 -- PlayerRef.ChosenPlayerOfBound standing in a stored condition, where no slot
@@ -3165,7 +3165,7 @@ creatorUnreachedOffends face =
 -- spot.
 chosenPlayerStoredOffends :: Face.Face Card.Type.Card -> Bool
 chosenPlayerStoredOffends =
-  any ((/= 0) . FilterPositionLintSpec.jsonAtoms (Text.pack "ChosenPlayerOfBound") . Codec.encode Condition.Codec.codec) . storedConditions
+  Foldable.any ((/= 0) . FilterPositionLintSpec.jsonAtoms (Text.pack "ChosenPlayerOfBound") . Codec.encode Condition.Codec.codec) . storedConditions
 
 -- Every condition a resolution stores, the two Parun.Engine.Condition.bakeBound
 -- bakes: a "for as long as" duration's (Parun.Engine.Expiry.arm) and an exile
@@ -3179,7 +3179,7 @@ storedConditions card =
       permitted effect = case effect of
         Effect.GrantPlayFromExile grant -> Maybe.maybeToList (GrantPlayFromExile.condition grant)
         _ -> []
-   in concatMap (\effect -> concatMap held (durations effect) <> permitted effect) (CardSpec.cardAuthoredEffects card)
+   in Foldable.concatMap (\effect -> Foldable.concatMap held (durations effect) <> permitted effect) (CardSpec.cardAuthoredEffects card)
 
 -- Unprinted: Parun.Engine.Resolve.Arms.Damage.modifyTarget fixes a granted
 -- activated ability's Activator.Player (CR 109.5 / 602.1b: the grant's text,
@@ -3191,9 +3191,9 @@ grantedActivatorOffends face =
   let staticGrant ability = do
         Modification.GainAbility (GrantedAbility.Activated activated) <- NonEmpty.toList (StaticAbility.modifications ability)
         pure activated
-      fromStatic = concatMap staticGrant (Face.staticAbilities face <> CardSpec.grantedStaticAbilities face)
-   in any (/= PlayerRef.Relative PlayerRelation.You) (grantedActivators face)
-        || any (Maybe.isJust . activatorPlayer) fromStatic
+      fromStatic = Foldable.concatMap staticGrant (Face.staticAbilities face <> CardSpec.grantedStaticAbilities face)
+   in Foldable.any (/= PlayerRef.Relative PlayerRelation.You) (grantedActivators face)
+        || Foldable.any (Maybe.isJust . activatorPlayer) fromStatic
 
 -- The Activator.Player reference of every activated ability a face grants.
 grantedActivators :: Face.Face Card.Type.Card -> [PlayerRef.PlayerRef]
@@ -3216,8 +3216,8 @@ namedRemovals surveyed =
         Modification.LoseNamedAbility name -> [name]
         _ -> []
    in Set.fromList
-        ( concatMap removals (concatMap printed (Face.staticAbilities (CardSpec.surveyedFace surveyed)))
-            <> concatMap removals (concatMap stored (CardSpec.surveyedAuthoredEffects surveyed))
+        ( Foldable.concatMap removals (Foldable.concatMap printed (Face.staticAbilities (CardSpec.surveyedFace surveyed)))
+            <> Foldable.concatMap removals (Foldable.concatMap stored (CardSpec.surveyedAuthoredEffects surveyed))
         )
 
 -- Every AbilityName a face's Filter.HasAbility atoms read (Musician's "If it
@@ -3227,15 +3227,15 @@ namedHasAbilityReads = Set.fromList . hasAbilityNames . CardSpec.surveyedEncodin
 
 hasAbilityNames :: Value.Value -> [AbilityName.AbilityName]
 hasAbilityNames value =
-  let tagged o = elem (Pair.MkPair (Json.String.MkString (Text.pack "type")) (Value.String (Json.String.MkString (Text.pack "HasAbility")))) (Json.Object.unwrap o)
+  let tagged o = Foldable.elem (Pair.MkPair (Json.String.MkString (Text.pack "type")) (Value.String (Json.String.MkString (Text.pack "HasAbility")))) (Json.Object.unwrap o)
       here = case value of
         Value.Object o | tagged o -> case Codec.decode (Filter.Codec.codec Keyword.Codec.codec) value of
           Right (Filter.Type.HasAbility (Just name)) -> [name]
           _ -> []
         _ -> []
    in here <> case value of
-        Value.Array a -> concatMap hasAbilityNames (Json.Array.unwrap a)
-        Value.Object o -> concatMap (hasAbilityNames . Pair.value) (Json.Object.unwrap o)
+        Value.Array a -> Foldable.concatMap hasAbilityNames (Json.Array.unwrap a)
+        Value.Object o -> Foldable.concatMap (hasAbilityNames . Pair.value) (Json.Object.unwrap o)
         _ -> []
 
 -- The cards whose Filter.HasAbility reads a name another card declares.
@@ -3243,7 +3243,7 @@ foreignNameReaders :: [(CardName.CardName, CardSpec.Surveyed)] -> [CardName.Card
 foreignNameReaders surveyed =
   let declares sv = Set.union (declaredAbilityNames (CardSpec.surveyedFace sv)) (declaredIgnorableAbilityNames (CardSpec.surveyedFace sv))
       readers = filter (not . Set.null . snd) (fmap (fmap namedHasAbilityReads) surveyed)
-      collides (name, wanted) = any (\(other, sv) -> other /= name && not (Set.disjoint wanted (declares sv))) surveyed
+      collides (name, wanted) = Foldable.any (\(other, sv) -> other /= name && not (Set.disjoint wanted (declares sv))) surveyed
    in Set.toList (Set.fromList (fmap fst (filter collides readers)))
 
 -- Musician's grant, doctored: the ModifyTarget its activated ability resolves.
@@ -3278,7 +3278,7 @@ abilityNameOffends surveyed =
       activatedOnly = Set.union (namedExileReferences surveyed) (namedActivationCriteria face)
       targetedSlots = namedTargetedReferences surveyed
       targeted = Set.map fst targetedSlots
-      declaresTarget (name, slot) = any (\t -> TriggeredAbility.name t == Just name && Map.member slot (Modal.allTargetSlots (TriggeredAbility.modal t))) (Face.triggeredAbilities face)
+      declaresTarget (name, slot) = Foldable.any (\t -> TriggeredAbility.name t == Just name && Map.member slot (Modal.allTargetSlots (TriggeredAbility.modal t))) (Face.triggeredAbilities face)
       held = namedHasAbilityReads surveyed
       readNames = Set.unions [removed, activatedOnly, targeted, held, ignoredAbilityNames face, namedGrantedActivationCriteria face]
       grantOffends ability =
@@ -3289,9 +3289,9 @@ abilityNameOffends surveyed =
    in not (Set.isSubsetOf (Set.unions [removed, activatedOnly, held]) declared)
         || declared /= readNames
         || not (Set.isSubsetOf activatedOnly (Set.fromList (Maybe.mapMaybe ActivatedAbility.name (Face.activatedAbilities face))))
-        || not (all declaresTarget targetedSlots)
-        || any grantOffends (Face.staticAbilities face)
-        || any (printedUnreadCarrier face) (Set.toList held)
+        || not (Foldable.all declaresTarget targetedSlots)
+        || Foldable.any grantOffends (Face.staticAbilities face)
+        || Foldable.any (printedUnreadCarrier face) (Set.toList held)
 
 -- CR 113.1a: does one of the face's printed static, player or rule abilities
 -- carry this name? Count.characteristicsHaveNamedAbility reads none of them,
@@ -3299,8 +3299,8 @@ abilityNameOffends surveyed =
 printedUnreadCarrier :: Face.Face Card.Type.Card -> AbilityName.AbilityName -> Bool
 printedUnreadCarrier face name =
   let rules = Projection.View.ruleAbilitiesOfFace face
-   in elem (Just name) (fmap StaticAbility.name (Face.staticAbilities face))
-        || elem (Just name) (fmap PlayerStaticAbility.name (Face.playerAbilities face))
+   in Foldable.elem (Just name) (fmap StaticAbility.name (Face.staticAbilities face))
+        || Foldable.elem (Just name) (fmap PlayerStaticAbility.name (Face.playerAbilities face))
         || RuleAbilities.Engine.keepNamed (/= Just name) rules /= rules
 
 -- Every AbilityName a static ability's GRANTED cost modifier narrows to through
@@ -3353,7 +3353,7 @@ namedExileReferences surveyed =
   let named atom = case atom of
         Filter.Type.IsExiledWithSource (ExiledPile.OfAbility name) -> [name]
         _ -> []
-   in Set.fromList (concatMap (FilterPositionLintSpec.filterAtomsOf named . snd) (CardSpec.surveyedFilters surveyed))
+   in Set.fromList (Foldable.concatMap (FilterPositionLintSpec.filterAtomsOf named . snd) (CardSpec.surveyedFilters surveyed))
 
 -- Every ability and slot a PlayerChoice.Targeted on the face names, off its
 -- encoding: the tag is PlayerChoice's alone, and the walk reaches every
@@ -3372,8 +3372,8 @@ namedTargetedReferences =
                 Value.String name <- field "ability" (Json.Object.unwrap payload)
                 Value.String slot <- field "slot" (Json.Object.unwrap payload)
                 pure (AbilityName.MkAbilityName (Json.String.unwrap name), SlotName.MkSlotName (Json.String.unwrap slot))
-           in here <> concatMap (go . Pair.value) pairs
-        Value.Array a -> concatMap go (Json.Array.unwrap a)
+           in here <> Foldable.concatMap (go . Pair.value) pairs
+        Value.Array a -> Foldable.concatMap go (Json.Array.unwrap a)
         _ -> []
    in Set.fromList . go . CardSpec.surveyedEncoding
 
@@ -3405,7 +3405,7 @@ declaredAbilityNames face =
             <> Maybe.mapMaybe TriggeredAbility.name (Face.triggeredAbilities face)
             <> Maybe.mapMaybe PrintedReplacement.name (Face.replacementEffects face)
             <> Maybe.mapMaybe StaticAbility.name (Face.staticAbilities face)
-            <> concatMap grantedNames (concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities face))
+            <> Foldable.concatMap grantedNames (Foldable.concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities face))
             -- A triggered ability the face grants, by a static ability or a
             -- resolution, carries its own name, which a Filter.HasAbility reads
             -- (Musician).
@@ -3444,4 +3444,4 @@ spec s registry corpus pool = Spec.describe s "Parun.Engine.Card" $ do
 -- resolution that armed the ability (CR 603.7), so such an ability matches
 -- nothing.
 selfRegeneratesUndelayed :: Face.Face Card.Type.Card -> Bool
-selfRegeneratesUndelayed face = any ((== TriggerCondition.SelfRegenerates) . TriggeredAbility.condition) (Face.triggeredAbilities face <> CardSpec.grantedTriggeredAbilities face)
+selfRegeneratesUndelayed face = Foldable.any ((== TriggerCondition.SelfRegenerates) . TriggeredAbility.condition) (Face.triggeredAbilities face <> CardSpec.grantedTriggeredAbilities face)

@@ -152,7 +152,7 @@ equipmentSpec s registry = Spec.describe s "Equipment" $ do
         (withSpell, spellId) = S.handOne leechcraft g3
         triggered = S.runPure S.identityAnswer (S.runPure S.identityAnswer (S.runPure (aimedAtObject enchanted) withSpell (S.cast S.alice spellId)) Stack.resolveTop) Engine.settleForPriority
         auras = Set.toList (Game.attachments enchanted triggered)
-        destroyed = List.foldl' (\g aura -> S.runPure S.identityAnswer g (Event.changeZone Settle.none aura Zone.Graveyard)) triggered auras
+        destroyed = Foldable.foldl' (\g aura -> S.runPure S.identityAnswer g (Event.changeZone Settle.none aura Zone.Graveyard)) triggered auras
         resolved = S.runPure S.identityAnswer destroyed Stack.resolveTop
         tappedOf oid g = fmap Object.tapped (Game.lookupObject oid g)
         alike = Interchangeable.objects (Projection.projectAll destroyed) destroyed
@@ -160,7 +160,7 @@ equipmentSpec s registry = Spec.describe s "Equipment" $ do
     Spec.assertEqWith s "while the trigger waits, the enchanted Piker is not alike with the bystander" (alike enchanted bystander, alike bystander enchanted) (False, False)
     Spec.assertEqWith s "control leg: two Pikers the Aura never touched are alike" (alike bystander untouched) True
     Spec.assertEqWith s "CR 608.2h the departed Aura's view names the host it had" (fmap (fmap (Recipient.objectOf <=< Filter.attachedTo) . Projection.viewWithLastKnownAnywhere destroyed) auras) [Just (Just enchanted)]
-    Spec.assertEqWith s "setup: one Aura, gone, its trigger waiting, the Piker untapped" (length auras, any (\x -> Set.member x (GameState.battlefield destroyed)) auras, length (TurnRegisters.stack (GameState.turn destroyed)), tappedOf enchanted destroyed) (1, False, 1, Just TapState.Untapped)
+    Spec.assertEqWith s "setup: one Aura, gone, its trigger waiting, the Piker untapped" (Foldable.length auras, Foldable.any (\x -> Set.member x (GameState.battlefield destroyed)) auras, Foldable.length (TurnRegisters.stack (GameState.turn destroyed)), tappedOf enchanted destroyed) (1, False, 1, Just TapState.Untapped)
   -- CR 704.5n: "If an Equipment or Fortification is attached to an illegal
   -- permanent or to a player, it becomes unattached from that permanent or
   -- player. It REMAINS ON THE BATTLEFIELD." The shape difference from an
@@ -268,7 +268,7 @@ fortificationSpec s registry = Spec.describe s "Fortification" $ do
                in S.runPure (aimAtOffered arborId) activated Stack.resolveTop
         Spec.assertEqWith s "the fortify resolved onto nothing" (fmap Object.attachedTo (Game.lookupObject garrisonId after)) (Just Nothing)
         Spec.assertBool s (Projection.hasKeyword protectionFromArtifacts arborId protected) "the land had the protection when the fortify resolved"
-      abilities -> Spec.assertFailure s ("expected one fortify ability and two Tower abilities, got " <> show (fmap length abilities))
+      abilities -> Spec.assertFailure s ("expected one fortify ability and two Tower abilities, got " <> show (fmap Foldable.length abilities))
   -- CR 301.6: "It can't legally be attached to an object that isn't a land."
   -- CR 704.5n's illegal-host conjunct, the Equipment group's CR 301.5 case with
   -- the card types swapped. Hand-built, because rule 702.67a's own target slot
@@ -636,7 +636,7 @@ auraSpec s registry = Spec.describe s "Aura" $ do
         bounced = S.runPure S.identityAnswer cast (Event.changeZone Settle.none creature Zone.Hand)
         after = snd (Engine.runGamePure S.identityAnswer bounced Stack.resolveTop)
     Spec.assertEqWith s "nothing attached on the battlefield" (filter (\o -> Object.zone o == Zone.Battlefield && Maybe.isJust (Object.attachedTo o)) (Map.elems (GameState.objects after))) []
-    Spec.assertEqWith s "the Aura is in its owner's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+    Spec.assertEqWith s "the Aura is in its owner's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
   -- CR 704.5m, and CR 704.3's repeat. SBAs are simultaneous, so the pass that
   -- buries the creature judged the Aura against a state in which that creature was
   -- still there; the Aura falls off on the NEXT pass. Asserting both passes is the
@@ -659,7 +659,7 @@ auraSpec s registry = Spec.describe s "Aura" $ do
     Spec.assertEqWith s "the creature is gone after pass one" (Game.lookupObject creature pass1) Nothing
     Spec.assertBool s (Set.member aura (GameState.battlefield pass1)) "the Aura is still on the battlefield after pass one"
     Spec.assertBool s (not (Set.member aura (GameState.battlefield pass2))) "the Aura is gone from the battlefield after pass two"
-    Spec.assertEqWith s "and is in its OWNER's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice pass2)) 1
+    Spec.assertEqWith s "and is in its OWNER's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice pass2)) 1
   -- CR 704.5m's remaining clause: unattached. Its third clause -- attached to an
   -- object the enchant slot no longer admits (CR 303.4c) -- is reached two ways:
   -- by a CONTROL change (the Control Magic and Setessan Training case below), and
@@ -853,7 +853,7 @@ attachRestrictionSpec s registry = Spec.describe s "AttachRestriction" $ do
     Spec.assertBool s (Set.member auraId (GameState.battlefield (S.settleSba wearing))) "before any choice the Aura is legally attached"
     Spec.assertBool s (not (Set.member auraId (GameState.battlefield choseAlice))) "CR 702.16k / 704.5m alice was chosen, so her Aura is off the battlefield after one pass"
     Spec.assertBool s (Set.member auraId (GameState.battlefield choseCarol)) "and with carol chosen instead the same Aura stays where it is"
-    Spec.assertEqWith s "CR 704.5m in its owner's graveyard, and alice owns it" (length (Game.zoneMembers Zone.Graveyard S.alice choseAlice)) 1
+    Spec.assertEqWith s "CR 704.5m in its owner's graveyard, and alice owns it" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice choseAlice)) 1
 
 -- Answers every target slot with one fixed recipient, deferring everything else
 -- to S.identityAnswer. These cases mix a
@@ -972,7 +972,7 @@ topOfStack gs = case TurnRegisters.stack (GameState.turn gs) of
 castingFor :: [ManaSymbol.ManaSymbol] -> ObjectId.ObjectId -> Prompt.Prompt r -> r
 castingFor wanted host p = case p of
   Prompt.ChooseCost _ _ _ candidates _ _ ->
-    Maybe.fromMaybe (Cost.firstOffered candidates) (List.find ((== Just (ManaCost.MkManaCost wanted)) . Cost.Type.mana . CandidateCost.cost) candidates)
+    Maybe.fromMaybe (Cost.firstOffered candidates) (Foldable.find ((== Just (ManaCost.MkManaCost wanted)) . Cost.Type.mana . CandidateCost.cost) candidates)
   Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((== Just host) . Recipient.objectOf) . snd) sets
   _ -> S.identityAnswer p
 
@@ -1013,15 +1013,15 @@ licidSpec s registry = Spec.describe s "Licid" $ do
         withRemoval name = S.withEffectAt lic (Timestamp.MkTimestamp 500) (Modification.LoseNamedAbility (AbilityName.MkAbilityName (Text.pack name))) ready
         matching = withRemoval "animate"
         mismatched = withRemoval "no ability has this name"
-        activatableOn gs = any (\ability -> Activatable.activatable S.alice lic ability gs) (Projection.abilitiesOf lic gs)
+        activatableOn gs = Foldable.any (\ability -> Activatable.activatable S.alice lic ability gs) (Projection.abilitiesOf lic gs)
     -- The CONTROL first: with no removal at all the ability is there and usable,
     -- so neither board below can be reading a Licid that never had it.
     Spec.assertBool s (activatableOn ready) "CR 602.2: with no removal alice may activate it"
     -- THE discriminating pair.
     Spec.assertBool s (activatableOn mismatched) "and a removal naming no ability of this card leaves it activatable"
     Spec.assertBool s (not (activatableOn matching)) "while the removal naming it takes it away"
-    Spec.assertEqWith s "which is one ability gone rather than every ability" (length (Projection.abilitiesOf lic matching)) 0
-    Spec.assertEqWith s "and none gone on the mismatched board" (length (Projection.abilitiesOf lic mismatched)) 1
+    Spec.assertEqWith s "which is one ability gone rather than every ability" (Foldable.length (Projection.abilitiesOf lic matching)) 0
+    Spec.assertEqWith s "and none gone on the mismatched board" (Foldable.length (Projection.abilitiesOf lic mismatched)) 1
 
 -- CR 301.5c: living weapon's create doubled by Doubling Season. The ordinary
 -- living-weapon cases (CR 702.92a, 702.163a, 702.182a, 701.3b, 707.5) are
@@ -1051,7 +1051,7 @@ equipmentTokenSpec s registry = Spec.describe s "EquipmentToken" $ do
         resolved = S.runPure equipLastOffered placed Stack.resolveTop
         settled = S.runPure equipLastOffered resolved Engine.settleForPriority
         minted = List.sort (S.tokensOf resolved)
-    Spec.assertEqWith s "CR 614.16: the replacement really doubled living weapon's create" (length minted) 2
+    Spec.assertEqWith s "CR 614.16: the replacement really doubled living weapon's create" (Foldable.length minted) 2
     -- The gameplay-level assertion: the Germ the controller named is the one
     -- wearing the Husk, so it is a 1/1, and the other 0/0 is buried (CR 704.5f).
     Spec.assertEqWith s "CR 301.5c: the SECOND Germ was named, so only it survives as a 1/1" (fmap (\oid -> S.powerToughnessOf oid settled) minted) [Nothing, Just (1, 1)]
@@ -1144,9 +1144,9 @@ auraTokenSpec s registry =
               -- CR 613.1f: the token's own static ability reaches the land only
               -- through the attachment, so this is the attachment read off the
               -- board a player sees rather than off Object.attachedTo.
-              Spec.assertBool s (length (Projection.abilitiesOf mountainId settled) > length (Projection.abilitiesOf forestId settled)) "the enchanted land has an activated ability the other land has not"
+              Spec.assertBool s (Foldable.length (Projection.abilitiesOf mountainId settled) > Foldable.length (Projection.abilitiesOf forestId settled)) "the enchanted land has an activated ability the other land has not"
               Spec.assertBool s (Set.member token (GameState.battlefield settled)) "CR 704.5m: legally attached, so the token survives the state-based actions"
-            other -> Spec.assertFailure s ("expected exactly one Aura token, got " <> show (length other))
+            other -> Spec.assertFailure s ("expected exactly one Aura token, got " <> show (Foldable.length other))
 
 -- Animate Dead {1}{B} Enchantment -- Aura -- "Enchant creature card in a
 -- graveyard / When this Aura enters, if it's on the battlefield, it loses
@@ -1187,12 +1187,12 @@ animateDeadSpec s registry = Spec.describe s "Animate Dead" $ do
       "the Piker is back under alice's control, Animate Dead on it, at 1 power"
       (fmap (\creature -> (Projection.controllerOf creature returned, enchantedBy creature, Projection.powerOf creature returned)) creatures)
       [(Just S.alice, [Just animateName], Just 1)]
-    let gone = S.settleSba (step (Foldable.traverse_ (\oid -> Event.changeZone Settle.none oid Zone.Graveyard) (concatMap (\x -> attachedTo x returned) creatures)) returned)
+    let gone = S.settleSba (step (Foldable.traverse_ (\oid -> Event.changeZone Settle.none oid Zone.Graveyard) (Foldable.concatMap (\x -> attachedTo x returned) creatures)) returned)
         sacrificed = S.settleSba (step Stack.resolveTop (step (Engine.placePendingTriggers []) gone))
     Spec.assertEqWith
       s
       "the leaves trigger sacrifices it into bob's graveyard"
-      (named pikerName Zone.Battlefield S.bob sacrificed, length (named pikerName Zone.Graveyard S.bob sacrificed))
+      (named pikerName Zone.Battlefield S.bob sacrificed, Foldable.length (named pikerName Zone.Graveyard S.bob sacrificed))
       ([], 1)
 
 -- Effect.AttachAll: every permanent an ObjectRef names moves to ONE destination
@@ -1282,7 +1282,7 @@ groupAttachSpec s registry =
               after = S.runPure answer (settle answer entered) Stack.resolveTop
           Spec.assertEqWith s "both Auras stay on the Brigade" (hostOf strength after, hostOf pacified after) (Just victim, Just victim)
           Spec.assertEqWith s "the Apostle took nothing" (S.powerToughnessOf warded after) (Just (2, 1))
-          Spec.assertEqWith s "and the trigger did resolve" (length (TurnRegisters.stack (GameState.turn after))) 0
+          Spec.assertEqWith s "and the trigger did resolve" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
 
 -- CR 702.65 / 701.12d: aura swap. Arcanum Wings {1}{U} Enchantment -- Aura,
 -- "Enchant creature" / "Enchanted creature has flying." / "Aura swap {2}{U}"
@@ -1300,7 +1300,7 @@ auraSwapSpec s registry =
       answer wanted wrongHost p = case p of
         Prompt.ChooseOptional {} -> OptionalDecision.Exercises
         Prompt.ChooseCardInHand {} -> wanted
-        Prompt.ChooseAttachment _ _ _ offered | List.elem wrongHost (NonEmpty.toList offered) -> wrongHost
+        Prompt.ChooseAttachment _ _ _ offered | Foldable.elem wrongHost (NonEmpty.toList offered) -> wrongHost
         _ -> S.identityAnswer p
       run :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> Maybe (GameState.GameState, [Response.Response])
       run answerer wingsId gs = case Projection.abilitiesOf wingsId gs of
@@ -1308,7 +1308,7 @@ auraSwapSpec s registry =
           let ((_, after), responses) = Replay.record answerer gs (Activate.activateAbility S.alice wingsId ability >> Stack.resolveTop)
            in Just (after, responses)
         _ -> Nothing
-      hostPrompts = length . filter (\r -> case r of Response.ChoseAttachment _ -> True; _ -> False)
+      hostPrompts = Foldable.length . filter (\r -> case r of Response.ChoseAttachment _ -> True; _ -> False)
       hostOf oid gs = Game.lookupObject oid gs >>= Object.attachedTo >>= Recipient.objectOf
       namedOnBattlefield name gs = filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just (CardName.MkCardName (Text.pack name))) (Set.toList (GameState.battlefield gs))
       sorted = List.sort . fmap (CardName.MkCardName . Text.pack)
@@ -1427,8 +1427,8 @@ textChangedSwap s registry (firstName, secondName) (from, to) = do
         Prompt.ChooseOptional {} -> pure OptionalDecision.Exercises
         Prompt.ChooseCardInHand _ _ _ offered -> do
           State.modify' (<> [NonEmpty.toList offered])
-          pure (minimum offered)
-        Prompt.ChoosePlayer _ _ _ offered -> pure (if List.elem S.bob (NonEmpty.toList offered) then S.bob else NonEmpty.head offered)
+          pure (Foldable.minimum offered)
+        Prompt.ChoosePlayer _ _ _ offered -> pure (if Foldable.elem S.bob (NonEmpty.toList offered) then S.bob else NonEmpty.head offered)
         _ -> pure (S.identityAnswer p)
   pure . (,,) wingsId evolved $ case Projection.abilitiesOf wingsId evolved of
     [ability] ->

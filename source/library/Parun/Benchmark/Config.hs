@@ -3,8 +3,8 @@
 -- | What `parun bench`'s command line asks for.
 module Parun.Benchmark.Config where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Parun.Benchmark.Flag as Flag
 import qualified Parun.CommandLine as CommandLine
@@ -29,7 +29,7 @@ initial = MkConfig {patterns = [], json = Nothing, dataRoot = CommandLine.defaul
 
 -- | The config the flags ask for, each in turn over 'initial'.
 fromFlags :: (Catch.MonadThrow m) => [Flag.Flag] -> m Config
-fromFlags = Monad.foldM applyFlag initial
+fromFlags = Foldable.foldlM applyFlag initial
 
 applyFlag :: (Catch.MonadThrow m) => Config -> Flag.Flag -> m Config
 applyFlag config flag = case flag of

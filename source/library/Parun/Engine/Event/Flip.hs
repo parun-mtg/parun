@@ -11,6 +11,7 @@ import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Coin as Coin
 import qualified Parun.Engine.Decide as Decide
@@ -110,7 +111,7 @@ substitutes candidate = case ReplacementCandidate.controller candidate of
 -- neither a new flip nor called again.
 settleCoins :: (PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> Throw.Throw -> Maybe CoinFace.CoinFace -> [StatedFlip.StatedFlip] -> Game.Type.Game [(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]
 settleCoins reflip flipper settled called stated = do
-  landed <- Monad.forM (Foldable.toList (Throw.units settled)) $ \coins -> do
+  landed <- Traversable.for (Foldable.toList (Throw.units settled)) $ \coins -> do
     call <- case called of
       Just face -> pure (Just face)
       Nothing
@@ -120,26 +121,26 @@ settleCoins reflip flipper settled called stated = do
         | otherwise -> pure Nothing
     faces <- Monad.replicateM (Natural.toIntSaturating coins) (Game.ask Prompt.FlipCoin)
     pure (call, faces)
-  let calls = concatMap (\(call, faces) -> fmap (const call) faces) landed
+  let calls = Foldable.concatMap (\(call, faces) -> fmap (const call) faces) landed
       reflipping faces = do
         let coins = zip calls (NonEmpty.toList faces)
-            places = fmap fst (filter (\(place, coin) -> notElem coin (List.genericTake place coins)) (zip [0 :: Natural.Type.Natural ..] coins))
+            places = fmap fst (filter (\(place, coin) -> Foldable.notElem coin (List.genericTake place coins)) (zip [0 :: Natural.Type.Natural ..] coins))
         again <- reflip flipper faces places
         case again of
           Nothing -> pure (NonEmpty.toList faces)
           Just place -> do
             face <- Game.ask Prompt.FlipCoin
             reflipping (NonEmpty.zipWith (\at old -> if at == place then face else old) (0 :| [1 ..]) faces)
-  settledFaces <- maybe (pure []) reflipping (NonEmpty.nonEmpty (concatMap snd landed))
+  settledFaces <- maybe (pure []) reflipping (NonEmpty.nonEmpty (Foldable.concatMap snd landed))
   -- Each unit takes back its own coins, in order.
   let regroup faces units = case units of
         [] -> []
-        (call, flippedFaces) : rest -> let (own, later) = List.splitAt (length flippedFaces) faces in (call, own) : regroup later rest
+        (call, flippedFaces) : rest -> let (own, later) = List.splitAt (Foldable.length flippedFaces) faces in (call, own) : regroup later rest
       flips = regroup settledFaces landed
-  kept <- Monad.forM flips $ \(call, faces) -> do
+  kept <- Traversable.for flips $ \(call, faces) -> do
     face <- keepCoin flipper faces
     pure (call, Maybe.fromMaybe face (Coin.statedFace stated))
-  let wins = any StatedFlip.wins stated
+  let wins = Foldable.any StatedFlip.wins stated
       -- CR 705.2's win or loss where a call was made; otherwise its first
       -- sentence, no outcome, save CR 705.3's stated win.
       outcomes = do

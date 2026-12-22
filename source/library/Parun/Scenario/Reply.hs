@@ -190,7 +190,7 @@ indexed options =
           x : _ -> Done x
           [] -> Failed (Text.pack ("expected an index below " <> show (Natural.length options)))
     )
-    (\namer x -> maybe R.Null (encode natural namer . fst) (List.find ((== x) . snd) (zip [0 :: Natural.Type.Natural ..] options)))
+    (\namer x -> maybe R.Null (encode natural namer . fst) (Foldable.find ((== x) . snd) (zip [0 :: Natural.Type.Natural ..] options)))
 
 unsupported :: Text.Text -> Shape a
 unsupported what = MkShape (const (Failed (Text.pack "no Answer for " <> what))) (\_ _ -> R.Null)

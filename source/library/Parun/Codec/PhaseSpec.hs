@@ -2,6 +2,7 @@
 
 module Parun.Codec.PhaseSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Phase as Phase
@@ -63,6 +64,6 @@ spec s = Spec.describe s "Parun.Codec.Phase" $ do
               <> fmap Phase.Ending [minBound .. maxBound]
           encoded = fmap (Common.render . Codec.encode Phase.flat) phases
       Spec.assertEq s (traverse (Codec.decode Phase.flat . Codec.encode Phase.flat) phases) (Right phases)
-      Spec.assertEq s (length (Set.fromList encoded)) (length phases)
+      Spec.assertEq s (Foldable.length (Set.fromList encoded)) (Foldable.length phases)
     Spec.it s "has a schema" $
       Common.assertHasSchema s Phase.flat

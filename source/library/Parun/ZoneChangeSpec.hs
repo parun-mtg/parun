@@ -10,6 +10,7 @@
 module Parun.ZoneChangeSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -149,7 +150,7 @@ wheelScourBoard s registry reversing = do
   let base = S.landsInPlay island 1
       (wheelId, withWheel) = S.addPermanent wheel S.alice base
       enchanting = S.attachTo wheelId (Recipient.ToPlayer S.bob) withWheel
-      stocked = List.foldl' (\g printing -> snd (S.addLibraryCard printing S.bob g)) enchanting pile
+      stocked = Foldable.foldl' (\g printing -> snd (S.addLibraryCard printing S.bob g)) enchanting pile
       (gs, spellId) = S.handOne scour stocked
       answer :: Prompt.Prompt r -> r
       answer p = case p of
@@ -173,7 +174,7 @@ wheelCurateBoard s registry reversing = do
   let base = S.landsInPlay island 2
       (wheelId, withWheel) = S.addPermanent wheel S.alice base
       enchanting = S.attachTo wheelId (Recipient.ToPlayer S.alice) withWheel
-      stocked = List.foldl' (\g printing -> snd (S.addLibraryCard printing S.alice g)) enchanting pile
+      stocked = Foldable.foldl' (\g printing -> snd (S.addLibraryCard printing S.alice g)) enchanting pile
       (gs, spellId) = S.handOne curate stocked
       answer :: Prompt.Prompt r -> r
       answer p = case p of
@@ -210,7 +211,7 @@ shapeshifterScourBoard s registry order arrange = do
   pile <- traverse (S.printingOf s registry) ["Goblin Piker", "Mountain", "Swamp", "Island", "Plains", "Ogre Sentry"]
   let base = maybe id (Game.setGraveyardOrder S.bob) order (S.landsInPlay island 1)
       (shifterId, withShifter) = S.addPermanent shapeshifter S.bob base
-      stocked = List.foldl' (\g printing -> snd (S.addLibraryCard printing S.bob g)) withShifter pile
+      stocked = Foldable.foldl' (\g printing -> snd (S.addLibraryCard printing S.bob g)) withShifter pile
       (gs, spellId) = S.handOne scour stocked
       answer :: Prompt.Prompt r -> r
       answer p = case p of
@@ -249,7 +250,7 @@ curateBoard s registry = do
   curate <- S.printingOf s registry "Curate"
   pile <- traverse (S.printingOf s registry) ["Goblin Piker", "Island", "Plains"]
   let base = Game.setGraveyardOrder S.alice GraveyardOrder.Matters (S.landsInPlay island 2)
-      stocked = List.foldl' (\g printing -> snd (S.addLibraryCard printing S.alice g)) base pile
+      stocked = Foldable.foldl' (\g printing -> snd (S.addLibraryCard printing S.alice g)) base pile
       (gs, spellId) = S.handOne curate stocked
       answer :: Prompt.Prompt r -> r
       answer p = case p of
@@ -296,12 +297,12 @@ handCards printing pid k gs =
               { GameState.objects = Map.insert oid obj (GameState.objects g1),
                 GameState.hand = Map.insertWith (<>) pid (Seq.singleton oid) (GameState.hand g1)
               }
-   in List.foldl' (\g _ -> addOne g) gs [1 .. k]
+   in Foldable.foldl' (\g _ -> addOne g) gs [1 .. k]
 
 -- Put k cards of a printing into pid's library, each on top of the last, for a
 -- draw to find.
 stockLibrary :: Printing.Printing -> PlayerId.PlayerId -> Int -> GameState.GameState -> GameState.GameState
-stockLibrary printing pid k gs = List.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 .. k]
+stockLibrary printing pid k gs = Foldable.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 .. k]
 
 -- Who drew, in the order they drew, read off the turn-scoped event log. CR
 -- 121.1 makes a draw one library-to-hand move, and a library and a hand each
@@ -333,7 +334,7 @@ zoneChangeSpec s registry = Spec.describe s "ZoneChange" $ do
     visionSkeins <- S.printingOf s registry "Vision Skeins"
     let -- S.landsInPlay builds its own two-seat game, so the {1}{U} goes on
         -- a three-seat board one Island at a time.
-        withMana = List.foldl' (\g _ -> snd (S.addPermanent island S.alice g)) S.threePlayerGame [1 .. (2 :: Int)]
+        withMana = Foldable.foldl' (\g _ -> snd (S.addPermanent island S.alice g)) S.threePlayerGame [1 .. (2 :: Int)]
         withLibs = stockLibrary piker S.carol 2 (stockLibrary piker S.bob 2 (stockLibrary piker S.alice 2 withMana))
         (gs0, spellId) = S.handOne visionSkeins withLibs
         -- handOne hands alice the turn along with the card, so bob takes the
@@ -428,7 +429,7 @@ zoneChangeSpec s registry = Spec.describe s "ZoneChange" $ do
     reversed <- judgmentBoard s registry reversedBatch
     kept <- judgmentBoard s registry (GraveyardArrangement.InOrder . zipWith const [0 ..])
     Spec.assertEqWith s "reversed is kept, the other way up" (namesIn Zone.Graveyard S.bob reversed) (reverse (namesIn Zone.Graveyard S.bob kept))
-    Spec.assertEqWith s "two cards" (length (namesIn Zone.Graveyard S.bob kept)) 2
+    Spec.assertEqWith s "two cards" (Foldable.length (namesIn Zone.Graveyard S.bob kept)) 2
   -- A surveil's answer already orders the cards it puts into the graveyard
   -- (Prompt.ChooseSurveil), so alice is not asked again: her reversing
   -- answerer leaves the Plains, put first, under the Island, and Curate on top
@@ -506,7 +507,7 @@ setLifeTotalSpec s registry =
       castAndTrigger :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
       castAndTrigger answer spellId gs =
         let step board = S.runPure answer (S.runPure answer board Engine.settleForPriority) Stack.resolveTop
-         in List.foldl' (\board _ -> step board) (S.runPure answer gs (S.cast S.alice spellId)) [1 .. 6 :: Int]
+         in Foldable.foldl' (\board _ -> step board) (S.runPure answer gs (S.cast S.alice spellId)) [1 .. 6 :: Int]
       -- Pinned, not searched: the trigger's target slot takes `who` and nothing
       -- else, so a mutation cannot be repaired by an answerer that goes looking
       -- for a legal option. Three players and a count of one, so there is a real
@@ -522,11 +523,11 @@ setLifeTotalSpec s registry =
       -- fires. `lands` is the mana base the spell needs; everything else is
       -- shared by all four cases.
       setBoard lands pridemate mindcrank filler spell aliceLife bobLife carolLife =
-        let withLands = List.foldl' (\board (printing, n) -> S.landsFor printing S.alice n board) S.threePlayerGame lands
+        let withLands = Foldable.foldl' (\board (printing, n) -> S.landsFor printing S.alice n board) S.threePlayerGame lands
             (aliceMate, withAliceMate) = S.addPermanent pridemate S.alice withLands
             (bobMate, withBobMate) = S.addPermanent pridemate S.bob withAliceMate
             (_, withCrank) = S.addPermanent mindcrank S.alice withBobMate
-            stocked = List.foldl' (\board pid -> stockLibrary filler pid 30 board) withCrank [S.alice, S.bob, S.carol]
+            stocked = Foldable.foldl' (\board pid -> stockLibrary filler pid 30 board) withCrank [S.alice, S.bob, S.carol]
             at pid n = Map.adjust (\pl -> pl {Player.life = n}) pid
             lifed = stocked {GameState.players = at S.alice aliceLife (at S.bob bobLife (at S.carol carolLife (GameState.players stocked)))}
             (gs, spellId) = S.handOne spell lifed
@@ -588,7 +589,7 @@ redistributeLifeTotalsSpec s registry =
       castAndTrigger :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
       castAndTrigger answer spellId gs =
         let step board = S.runPure answer (S.runPure answer board Engine.settleForPriority) Stack.resolveTop
-         in List.foldl' (\board _ -> step board) (S.runPure answer gs (S.cast S.alice spellId)) [1 .. 6 :: Int]
+         in Foldable.foldl' (\board _ -> step board) (S.runPure answer gs (S.cast S.alice spellId)) [1 .. 6 :: Int]
       -- PINNED, not searched: the answer is exactly these pairs whatever the
       -- prompt offers, so a mutation to the engine's own handling cannot be
       -- repaired by an answerer that goes hunting for a legal permutation.
@@ -611,7 +612,7 @@ redistributeLifeTotalsSpec s registry =
             (_, g2) = S.addPermanent pridemate S.bob g1
             (_, g3) = S.addPermanent pridemate S.carol g2
             (_, g4) = S.addPermanent mindcrank S.bob g3
-            stocked = List.foldl' (\board pid -> stockLibrary piker pid 40 board) g4 [S.alice, S.bob, S.carol]
+            stocked = Foldable.foldl' (\board pid -> stockLibrary piker pid 40 board) g4 [S.alice, S.bob, S.carol]
             at pid n = Map.adjust (\pl -> pl {Player.life = n}) pid
             lifed = stocked {GameState.players = at S.alice 27 (at S.bob 4 (at S.carol 13 (GameState.players stocked)))}
             (gs, spellId) = S.handOne sands lifed
@@ -708,7 +709,7 @@ anyNumberDiscardSpec s registry =
         Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, offered) -> Set.filter (\r -> Recipient.objectOf r == Just wallId) offered) sets
         _ -> S.identityAnswer p
       askedForTargets :: [Response.Response] -> Bool
-      askedForTargets = any (\r -> case r of Response.ChoseTargets _ -> True; _ -> False)
+      askedForTargets = Foldable.any (\r -> case r of Response.ChoseTargets _ -> True; _ -> False)
       sortedNames zone pid gs = List.sort (namesIn zone pid gs)
    in Spec.describe s "CR 107.1c discard any number of cards" $ do
         -- Borborygmos and Fblthp {2}{G}{U}{R}: "whenever Borborygmos and Fblthp
@@ -731,7 +732,7 @@ anyNumberDiscardSpec s registry =
               swamp <- S.printingOf s registry "Swamp"
               piker <- S.printingOf s registry "Goblin Piker"
               wall <- S.printingOf s registry "Wall of Stone"
-              let lands = List.foldl' (\g land -> snd (S.addPermanent land S.alice g)) (Setup.emptyGame S.bothPlayers) [forest, island, mountain, swamp, swamp]
+              let lands = Foldable.foldl' (\g land -> snd (S.addPermanent land S.alice g)) (Setup.emptyGame S.bothPlayers) [forest, island, mountain, swamp, swamp]
                   (wallId, withWall) = S.addPermanent wall S.bob lands
                   staged = withHand (handCards piker S.alice 1 . handCards mountain S.alice 3) (S.handOne borborygmos (stockLibrary piker S.alice 3 withWall))
               pure (wallId, staged, S.printingName mountain, S.printingName piker)
@@ -753,7 +754,7 @@ anyNumberDiscardSpec s registry =
           Spec.assertEqWith s "the wall took nothing" (fmap Object.damage (Game.lookupObject wallId after)) (Just 0)
           Spec.assertBool s (not (askedForTargets responses)) "and no reflexive trigger asked for a target"
           Spec.assertEqWith s "nothing discarded" (namesIn Zone.Graveyard S.alice after) []
-          Spec.assertBool s (any (\r -> case r of Response.ChoseAnyNumberToDiscard _ -> True; _ -> False) responses) "though the choice was put to alice"
+          Spec.assertBool s (Foldable.any (\r -> case r of Response.ChoseAnyNumberToDiscard _ -> True; _ -> False) responses) "though the choice was put to alice"
 
 -- Random discards that need more than the discard itself.
 -- Checked against api.scryfall.com, 2026-09-28:
@@ -781,7 +782,7 @@ randomDiscardProcessSpec s registry = Spec.describe s "CR 701.9b random discards
             (pikerId, withPiker) = S.addPermanent piker S.alice lands
             (elvesId, withElves) = S.addPermanent elves S.bob withPiker
             (withRites, ritesId) = S.handOne ritesCard withElves
-            stocked = List.foldl' (\gs p -> snd (S.addHandCard p S.alice gs)) withRites held
+            stocked = Foldable.foldl' (\gs p -> snd (S.addHandCard p S.alice gs)) withRites held
             named_ :: Natural.Natural
             named_ = number
             answer :: Prompt.Prompt r -> r

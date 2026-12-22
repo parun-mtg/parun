@@ -125,7 +125,7 @@ jumpAt victim p = case p of
 -- spell target, then its copy's CR 707.10c re-aim.
 aimedAmong :: [Recipient.Recipient] -> Prompt.Prompt r -> r
 aimedAmong recipients p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (\x -> elem x recipients) . snd) sets
+  Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter (\x -> Foldable.elem x recipients) . snd) sets
   _ -> S.identityAnswer p
 
 -- alice's Aviator and a Goblin Piker against bob, with one Island to pay the
@@ -177,7 +177,7 @@ spec s registry =
           let start = Staged.state built
           Spec.assertBool s (not (isPrepared aviatorId start)) "before: the Aviator is not prepared"
           Spec.assertEqWith s "before: nothing in exile" (prepareCopies start) []
-          Spec.assertBool s (notElem jumpName (namesOffered start)) "before: no Jump is offered"
+          Spec.assertBool s (Foldable.notElem jumpName (namesOffered start)) "before: no Jump is offered"
           (_, attacked) <- S.runScriptOrFail s attackScript built S.combatGame
           Spec.assertBool s (isPrepared aviatorId attacked) "CR 723.3a: the Aviator is prepared"
           case prepareCopies attacked of
@@ -193,7 +193,7 @@ spec s registry =
               -- table.
               Spec.assertBool s (Cast.castable S.alice copyId jumpName Facing.FaceUp attacked) "CR 723.3c: alice may cast the copy"
               Spec.assertBool s (not (Cast.castable S.bob copyId jumpName Facing.FaceUp attacked)) "and bob may not"
-              Spec.assertBool s (elem jumpName (namesOffered attacked)) "after: Jump is offered"
+              Spec.assertBool s (Foldable.elem jumpName (namesOffered attacked)) "after: Jump is offered"
               Spec.assertBool s (not (Projection.hasKeyword Keyword.Flying pikerId attacked)) "the Piker does not have flying yet"
               let cast = S.runPure (jumpAt pikerId) attacked (Cast.castSpell S.manaPerformer S.alice copyId jumpName Facing.FaceUp)
                   resolved = S.runPure (jumpAt pikerId) cast Stack.resolveTop
@@ -202,7 +202,7 @@ spec s registry =
               Spec.assertBool s (Projection.hasKeyword Keyword.Flying pikerId resolved) "CR 723.3c: the cast copy gives the Piker flying"
               Spec.assertBool s (not (isPrepared aviatorId resolved)) "CR 601.2i: the Aviator is no longer prepared"
               Spec.assertEqWith s "and no copy is left in exile" (prepareCopies resolved) []
-            other -> Spec.assertFailure s ("expected exactly one copy in exile, got " <> show (length other))
+            other -> Spec.assertFailure s ("expected exactly one copy in exile, got " <> show (Foldable.length other))
         -- CR 723.3d: "if a prepare spell is copied, the copy is also a prepare spell.
         -- Any rule or effect that refers to a spell cast as a prepare spell refers to
         -- the copy as well." Codie, Ravenous Codex's "a prepared spell" is that
@@ -232,7 +232,7 @@ spec s registry =
                       Spec.assertBool s (prepared twinId copied) "CR 723.3d: the copy is a prepared spell too"
                     other -> Spec.assertFailure s ("expected the copy above the cast Jump, got " <> show other)
                 other -> Spec.assertFailure s ("expected the cast Jump alone on the stack, got " <> show other)
-            other -> Spec.assertFailure s ("expected exactly one copy in exile, got " <> show (length other))
+            other -> Spec.assertFailure s ("expected exactly one copy in exile, got " <> show (Foldable.length other))
         -- CR 723.3c's residency condition, the half CR 704.5e's exception is scoped to:
         -- "this copy remains in exile for as long as the prepared permanent remains on
         -- the battlefield and has the prepared designation." The Aviator is put into its
@@ -241,7 +241,7 @@ spec s registry =
           built <- S.buildBoardOrFail s registry aviatorDuel
           aviatorId <- aliasOrFail s built "aviator"
           (_, attacked) <- S.runScriptOrFail s attackScript built S.combatGame
-          Spec.assertEqWith s "the copy is there to lose" (length (prepareCopies attacked)) 1
+          Spec.assertEqWith s "the copy is there to lose" (Foldable.length (prepareCopies attacked)) 1
           let bounced = S.runPure S.identityAnswer attacked (Event.changeZone Settle.none aviatorId Zone.Hand)
               swept = S.runPure S.identityAnswer bounced (Sba.checkStateBasedActions S.insteadOfLoss)
           Spec.assertEqWith s "CR 704.5e: the copy has ceased to exist" (prepareCopies swept) []
@@ -251,8 +251,8 @@ spec s registry =
         -- choose it, judged by either card's Seed Suture face. The scenario
         -- cr-723-5-null-chamber-names-seed-suture-... plays that choice out.
         Spec.it s "CR 723.4 / 723.5 a prepare spell two cards share is no deck list's card, and still a name to choose" $ do
-          holders <- mapM (S.cardOf s registry) ["Blossom-Blessed Angel", "Emergency Phytomedic"]
-          Spec.assertBool s (all (Maybe.isJust . Card.faceNamed seedSuture) holders) "both pool cards hold Seed Suture"
+          holders <- traverse (S.cardOf s registry) ["Blossom-Blessed Angel", "Emergency Phytomedic"]
+          Spec.assertBool s (Foldable.all (Maybe.isJust . Card.faceNamed seedSuture) holders) "both pool cards hold Seed Suture"
           listed <- DeckList.parse registry (Text.pack "1 Seed Suture\n")
           Spec.assertEqWith s "CR 723.4: a deck list naming it finds no card" (fmap (either Just (const Nothing) . DeckList.sound) listed) (Right (Just [DeckList.NoSuchCard 1 seedSuture]))
           chosen <- Interpreter.chosenFace registry seedSuture

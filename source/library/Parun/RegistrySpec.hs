@@ -9,9 +9,9 @@
 module Parun.RegistrySpec where
 
 import qualified Control.Exception as Exception
-import qualified Control.Monad as Monad
 import qualified Data.ByteString as ByteString
 import qualified Data.ByteString.Char8 as ByteString.Char8
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
@@ -187,9 +187,9 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
     waxWane <- S.waxWaneJson dataRoot
     withCorpus "malformed" [("goblin-piker.json", piker), ("wax-wane.json", waxWane), ("bird-maiden.json", Text.pack "{oh no")] $ \root registry -> do
       problems <- problemsOf s "malformed" (Registry.named registry "Bird Maiden")
-      Spec.assertEqWith s "one problem, for the one bad file" (length problems) 1
-      Spec.assertBool s (any (List.isInfixOf (root <> "/bird-maiden.json")) problems) ("names the path: " <> show problems)
-      Spec.assertBool s (not (any (List.isInfixOf "goblin-piker") problems)) ("and not the good file: " <> show problems)
+      Spec.assertEqWith s "one problem, for the one bad file" (Foldable.length problems) 1
+      Spec.assertBool s (Foldable.any (List.isInfixOf (root <> "/bird-maiden.json")) problems) ("names the path: " <> show problems)
+      Spec.assertBool s (not (Foldable.any (List.isInfixOf "goblin-piker") problems)) ("and not the good file: " <> show problems)
       byName <- found (Registry.named registry "Goblin Piker")
       Spec.assertEqWith s "a card filed under its own name still loads" byName (Right True)
       byLeft <- found (Registry.named registry "Wax")
@@ -203,9 +203,9 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   Spec.it s "a lookup that falls back to the whole root names every malformed file, not just the first" $ do
     withCorpus "malformed-two" [("bird-maiden.json", Text.pack "{oh no"), ("wax-wane.json", Text.pack "[also no")] $ \root registry -> do
       problems <- problemsOf s "malformed-two" (Registry.named registry "Shivan Dragon")
-      Spec.assertEqWith s "one problem per bad file" (length problems) 2
-      Spec.assertBool s (any (List.isInfixOf (root <> "/bird-maiden.json")) problems) ("names the first: " <> show problems)
-      Spec.assertBool s (any (List.isInfixOf (root <> "/wax-wane.json")) problems) ("names the second: " <> show problems)
+      Spec.assertEqWith s "one problem per bad file" (Foldable.length problems) 2
+      Spec.assertBool s (Foldable.any (List.isInfixOf (root <> "/bird-maiden.json")) problems) ("names the first: " <> show problems)
+      Spec.assertBool s (Foldable.any (List.isInfixOf (root <> "/wax-wane.json")) problems) ("names the second: " <> show problems)
 
   -- Enumeration reaches every file, so it is refused over a root holding one
   -- that will not parse rather than quietly listing the rest.
@@ -213,7 +213,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
     piker <- S.pikerJson dataRoot
     withCorpus "cards-malformed" [("goblin-piker.json", piker), ("bird-maiden.json", Text.pack "{oh no")] $ \root registry -> do
       problems <- problemsOf s "cards-malformed" (Registry.cards registry)
-      Spec.assertBool s (any (List.isInfixOf (root <> "/bird-maiden.json")) problems) ("names the path: " <> show problems)
+      Spec.assertBool s (Foldable.any (List.isInfixOf (root <> "/bird-maiden.json")) problems) ("names the path: " <> show problems)
     withCorpus "cards-sound" [("goblin-piker.json", piker)] $ \_ registry -> do
       listed <- Registry.cards registry
       Spec.assertEqWith s "and listed over a sound one" (fmap (fmap S.nameOf) listed) (Right [CardName.MkCardName (Text.pack "Goblin Piker")])
@@ -237,9 +237,9 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
     waxWane <- S.waxWaneJson dataRoot
     withCorpus "ambiguous" [("wax-wane.json", waxWane), ("wane-wax.json", waxWane)] $ \root registry -> do
       problems <- problemsOf s "ambiguous" (Registry.named registry "Wax")
-      Spec.assertBool s (any (List.isInfixOf "wax") problems) ("names the ambiguous name: " <> show problems)
-      Spec.assertBool s (any (List.isInfixOf (root <> "/wax-wane.json")) problems) ("names the first claimant: " <> show problems)
-      Spec.assertBool s (any (List.isInfixOf (root <> "/wane-wax.json")) problems) ("names the second claimant: " <> show problems)
+      Spec.assertBool s (Foldable.any (List.isInfixOf "wax") problems) ("names the ambiguous name: " <> show problems)
+      Spec.assertBool s (Foldable.any (List.isInfixOf (root <> "/wax-wane.json")) problems) ("names the first claimant: " <> show problems)
+      Spec.assertBool s (Foldable.any (List.isInfixOf (root <> "/wane-wax.json")) problems) ("names the second claimant: " <> show problems)
 
   -- CR 723.4: a preparation card has only its normal characteristics, so its
   -- prepare spell's name is not one it has, and the card that does have it
@@ -287,12 +287,12 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
         selfRepeating = Text.Extra.replace ('"' :| "name\": \"Wane\"") (Text.pack "\"name\": \"Wax\"") waxWane
     withCorpus "self-repeating" [("wax-wane.json", selfRepeating)] $ \root registry -> do
       problems <- problemsOf s "self-repeating" (Registry.named registry "Wax")
-      Spec.assertBool s (any (List.isInfixOf (root <> "/wax-wane.json")) problems) ("names the file: " <> show problems)
+      Spec.assertBool s (Foldable.any (List.isInfixOf (root <> "/wax-wane.json")) problems) ("names the file: " <> show problems)
       -- Legibility, not just correctness: the message must say the ONE file
       -- was claimed twice rather than rendering it as though two different
       -- claimants happened to share a path (#649).
-      Spec.assertBool s (any (List.isInfixOf "wax is claimed by") problems) ("names the repeated name: " <> show problems)
-      Spec.assertBool s (any (List.isInfixOf "its own faces") problems) ("says it is a self-repeat, not a collision: " <> show problems)
+      Spec.assertBool s (Foldable.any (List.isInfixOf "wax is claimed by") problems) ("names the repeated name: " <> show problems)
+      Spec.assertBool s (Foldable.any (List.isInfixOf "its own faces") problems) ("says it is a self-repeat, not a collision: " <> show problems)
 
   -- CR 400.1: "each player has their own library, hand, and graveyard. The
   -- other zones are shared by all players." A count scoped to one player's
@@ -320,8 +320,8 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       Spec.assertEqWith s "the undivided card loads" whole (Right True)
     withCorpus "shared-zone-divided" [("nightmare.json", divided)] $ \root registry -> do
       problems <- problemsOf s "shared-zone-divided" (Registry.named registry "Nightmare")
-      Spec.assertBool s (any (List.isInfixOf (root <> "/nightmare.json")) problems) ("names the file: " <> show problems)
-      Spec.assertBool s (any (List.isInfixOf "Battlefield") problems) ("names the shared zone: " <> show problems)
+      Spec.assertBool s (Foldable.any (List.isInfixOf (root <> "/nightmare.json")) problems) ("names the file: " <> show problems)
+      Spec.assertBool s (Foldable.any (List.isInfixOf "Battlefield") problems) ("names the shared zone: " <> show problems)
 
   -- The filename is a filing convention with no standing in the rules (#649),
   -- so it decides where a file LIVES and never what a lookup may ask for. No
@@ -339,11 +339,11 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
     . withInvalidUtf8Corpus "invalid-utf8"
     $ \root registry -> do
       problems <- problemsOf s "invalid-utf8" (Registry.named registry "Goblin Piker")
-      Spec.assertBool s (any (List.isInfixOf (root <> "/goblin-piker.json")) problems) ("names the path: " <> show problems)
+      Spec.assertBool s (Foldable.any (List.isInfixOf (root <> "/goblin-piker.json")) problems) ("names the path: " <> show problems)
       -- Specifically the decodeUtf8' failure, not merely any problem: an
       -- incomplete JSON payload (this file's contents) would fail for an
       -- unrelated reason once decoded, so this pins the decode branch.
-      Spec.assertBool s (any (List.isInfixOf "not valid UTF-8") problems) ("names the decode failure: " <> show problems)
+      Spec.assertBool s (Foldable.any (List.isInfixOf "not valid UTF-8") problems) ("names the decode failure: " <> show problems)
 
   -- (b) A mistyped --cards-dir should fail once, at startup, rather than
   -- once per card looked up (#167). It is the one failure of CONSTRUCTING a
@@ -370,11 +370,11 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
         loaded <- Registry.loadRoot root
         Spec.assertEqWith s "ascending, .json only" (fmap fst loaded) [root <> "/bird-maiden.json", root <> "/goblin-piker.json"]
         Spec.assertEqWith s "the good one parsed" (Maybe.mapMaybe (\entry -> case snd entry of Right c -> Just (Face.name (Card.combined c)); Left _ -> Nothing) loaded) [CardName.MkCardName $ Text.pack "Goblin Piker"]
-        Spec.assertEqWith s "and the bad one is reported, not thrown" (length (Maybe.mapMaybe (\entry -> case snd entry of Left reason -> Just reason; Right _ -> Nothing) loaded)) 1
+        Spec.assertEqWith s "and the bad one is reported, not thrown" (Foldable.length (Maybe.mapMaybe (\entry -> case snd entry of Left reason -> Just reason; Right _ -> Nothing) loaded)) 1
 
   Spec.it s "CR 612.7 characteristics judge a type-line filter as the whole cards do" $ do
     let files = ["avian-changeling.json", "delver-of-secrets-insectile-aberration.json", "eldrazi-skyspawner.json", "marvin-murderous-mimic.json", "prodigal-sorcerer.json", "spy-kit.json", "wax-wane.json"]
-    contents <- mapM (S.committedJson dataRoot) files
+    contents <- traverse (S.committedJson dataRoot) files
     S.withCorpusDir "characteristics" (zip files contents) $ \root -> do
       read' <- Registry.readRoot root
       let registry :: Registry.Registry IO
@@ -390,10 +390,10 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
             ]
       whole <- Registry.cards registry
       characteristics <- Registry.characteristics registry
-      Monad.forM_ filters $ \f -> do
+      Foldable.for_ filters $ \f -> do
         Spec.assertBool s (Engine.Filter.readsCharacteristicsOnly f) ("judged by characteristics: " <> show f)
         Spec.assertEqWith s (show f) (names f characteristics) (names f whole)
-      Spec.assertEqWith s "no abilities read" (fmap (concatMap (concatMap Face.activatedAbilities . NonEmpty.toList . Card.Type.faces)) characteristics) (Right [])
+      Spec.assertEqWith s "no abilities read" (fmap (Foldable.concatMap (Foldable.concatMap Face.activatedAbilities . NonEmpty.toList . Card.Type.faces)) characteristics) (Right [])
 
   Spec.it s "loadBundle answers what loadRoot does over the same files" $ do
     piker <- S.pikerJson dataRoot

@@ -52,7 +52,7 @@
 -- watching one resolution.
 module Parun.CrewSpec where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Action as Action
@@ -91,7 +91,7 @@ board :: Printing.Printing -> [Printing.Printing] -> (ObjectId.ObjectId, [Object
 board dreadnought crewers =
   let (vehicleId, gs0) = S.addPermanent dreadnought S.alice S.threePlayerGame
       add (ids, g) p = let (oid, g1) = S.addPermanent p S.alice g in (ids <> [oid], g1)
-      (crewIds, gs1) = List.foldl' add ([], gs0) crewers
+      (crewIds, gs1) = Foldable.foldl' add ([], gs0) crewers
    in ( vehicleId,
         crewIds,
         gs1
@@ -210,4 +210,4 @@ cantCrewSpec s registry = Spec.describe s "CantCrew" $ do
 offersCast :: Printing.Printing -> GameState.GameState -> Bool
 offersCast printing gs =
   let (withSpell, oid) = S.handOne printing gs
-   in any (S.isCastOf oid) (Action.legalActions S.alice withSpell)
+   in Foldable.any (S.isCastOf oid) (Action.legalActions S.alice withSpell)

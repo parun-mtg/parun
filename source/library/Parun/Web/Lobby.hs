@@ -174,14 +174,14 @@ invitedFor lobby = case playingOn lobby of
   Just table ->
     let game = begun table
         wanted = do
-          place <- [0 .. length (places table) - 1]
+          place <- [0 .. Foldable.length (places table) - 1]
           let pid = PlayerId.MkPlayerId (Int.toNaturalSaturating place)
           Monad.guard (pid /= Link.host game)
           Monad.guard (Link.fillingAt game pid == Link.MkFilledByInvite)
           pure place
         kept = Map.restrictKeys (invites lobby) (Set.fromList wanted)
         added = filter (\x -> Map.notMember x kept) wanted
-     in lobby {invites = kept <> Map.fromList (zip added (fmap newInvite [nextLink lobby ..])), nextLink = nextLink lobby + length added}
+     in lobby {invites = kept <> Map.fromList (zip added (fmap newInvite [nextLink lobby ..])), nextLink = nextLink lobby + Foldable.length added}
 
 -- | The game to play on, with the lobby's names and clock; Nothing for a
 -- new game.
@@ -236,7 +236,7 @@ seatedOn event typed table =
   let game = begun table
       seat place = PlayerId.MkPlayerId (Int.toNaturalSaturating place)
       filled place f = table {begun = game {Link.fillings = Map.insert (seat place) f (Link.fillings game)}}
-      other place = place >= 0 && place < length (places table) && seat place /= Link.host game
+      other place = place >= 0 && place < Foldable.length (places table) && seat place /= Link.host game
       named nameOf = Opponent.named nameOf (Text.unpack typed)
       picked =
         Maybe.listToMaybe
@@ -346,7 +346,7 @@ archenemyGame = Maybe.isJust . archenemy . options
 -- | Whether the game is played between teams (CR 808.1), so each seat
 -- chooses one: every variant but Free-for-All and Grand Melee (CR 807.1).
 teamed :: Lobby -> Bool
-teamed lobby = notElem (variantOf lobby) [MkFreeForAll, MkGrandMelee]
+teamed lobby = Foldable.notElem (variantOf lobby) [MkFreeForAll, MkGrandMelee]
 
 -- | Whether the game may choose the deploy creatures option: it is played
 -- between teams, and not as Emperor, which always uses it (CR 804.1).
@@ -358,7 +358,7 @@ deployOffered lobby = teamed lobby && variantOf lobby /= MkEmperor
 -- Two-Headed Giant always uses it (CR 810.2), and Alternating Teams seats no
 -- teammates together (CR 811.3).
 sharedTurnsOffered :: Lobby -> Bool
-sharedTurnsOffered lobby = elem (variantOf lobby) [MkTeamVsTeam, MkEmperor]
+sharedTurnsOffered lobby = Foldable.elem (variantOf lobby) [MkTeamVsTeam, MkEmperor]
 
 -- | Whether the game uses the shared team turns option ('sharedTurnsOffered').
 sharesTurns :: Lobby -> Bool
@@ -395,7 +395,7 @@ membersOf lobby team = filter ((== team) . teamAt lobby) [0 .. Natural.toIntSatu
 emperorOf :: Lobby -> Natural.Type.Natural -> Maybe Int
 emperorOf lobby team =
   let members = membersOf lobby team
-   in Foldable.asum [Monad.mfilter (\x -> elem x members) (Map.lookup team (emperors lobby)), Maybe.listToMaybe (drop (div (length members) 2) members)]
+   in Foldable.asum [Monad.mfilter (\x -> Foldable.elem x members) (Map.lookup team (emperors lobby)), Maybe.listToMaybe (drop (div (Foldable.length members) 2) members)]
 
 -- | The teams some seat is on, in order.
 teamsSeated :: Lobby -> [Natural.Type.Natural]
@@ -446,7 +446,7 @@ multiplayer count = count >= 3
 -- own (CR 809.3, 807.2), and in an Archenemy game, which uses no option but
 -- CR 904.2's.
 chosesAttacks :: Lobby -> Bool
-chosesAttacks lobby = multiplayer (seatCount lobby) && notElem (variantOf lobby) [MkTwoHeadedGiant, MkEmperor, MkGrandMelee] && not (archenemyGame lobby)
+chosesAttacks lobby = multiplayer (seatCount lobby) && Foldable.notElem (variantOf lobby) [MkTwoHeadedGiant, MkEmperor, MkGrandMelee] && not (archenemyGame lobby)
 
 -- | How many seats the game has: yours and each other.
 seatCount :: Lobby -> Natural.Type.Natural
@@ -484,7 +484,7 @@ settings lobby =
       sizes = Map.elems (Map.fromListWith (+) (fmap (\team -> (team, 1 :: Int)) (Map.elems (Teams.unwrap teams'))))
       seats = Command.idOf 1 :| fmap Command.idOf [2 .. count]
       together' settings'
-        | length sizes < 2 = Left "Put the seats on two teams or more."
+        | Foldable.length sizes < 2 = Left "Put the seats on two teams or more."
         | Maybe.isJust (Seating.misseated (Setup.gameWith settings' seats)) = Left "Seat each team together: teammates side by side."
         | otherwise = Right settings'
    in if archenemyGame lobby
@@ -501,7 +501,7 @@ settings lobby =
             | otherwise -> together' plain {GameSettings.teams = teams', GameSettings.twoHeadedGiant = True, GameSettings.sharedTeamTurns = True, GameSettings.sharedTeamLife = True}
           MkAlternatingTeams -> maybe (Left "Alternating Teams is teams of equal size, no one beside a teammate.") (Right . MatchScope.settings . GameState.match) (AlternatingTeams.setUp teams' (Setup.gameWith free seats))
           MkEmperor
-            | length sizes < 2 -> Left "Put the seats on two teams or more."
+            | Foldable.length sizes < 2 -> Left "Put the seats on two teams or more."
             | otherwise -> maybe (Left "Emperor is teams of equal size, each sitting together with its emperor in the middle, no emperor within another's reach.") (Right . MatchScope.settings . GameState.match) (Emperor.setUp teams' (seatEmperors lobby) (Setup.gameWith plain {GameSettings.sharedTeamTurns = sharesTurns lobby} seats))
           MkGrandMelee -> Right (MatchScope.settings (GameState.match (GrandMelee.setUp (Setup.gameWith plain seats))))
 
@@ -790,7 +790,7 @@ shuffledBy :: (Monad m) => (Int -> m Int) -> [a] -> m [a]
 shuffledBy pick among = case among of
   [] -> pure []
   _ -> do
-    i <- pick (length among)
+    i <- pick (Foldable.length among)
     case splitAt i among of
       (before, chosen' : after) -> (chosen' :) <$> shuffledBy pick (before <> after)
       (before, []) -> pure before
@@ -801,7 +801,7 @@ shuffledBy pick among = case among of
 planarHand :: [(CardName.CardName, Bool)] -> Maybe ([CardName.CardName], [(CardName.CardName, Bool)])
 planarHand =
   let go hand phenomena passed rest
-        | length hand == 10 = Just (reverse hand, reverse passed <> rest)
+        | Foldable.length hand == 10 = Just (reverse hand, reverse passed <> rest)
         | otherwise = case rest of
             [] -> Nothing
             card@(name, phenomenon) : more
@@ -836,8 +836,8 @@ seatLabel seat@(name, _) = DeckBrowser.label (DeckBrowser.titleIn seat) name
 -- pool runs short.
 planarDealt :: (Monad m) => ([(CardName.CardName, Bool)] -> m [(CardName.CardName, Bool)]) -> Options -> [(CardName.CardName, Bool)] -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> m (Either Text.Text (NonEmpty.NonEmpty (Text.Text, Text.Text)))
 planarDealt shuffle chosen' pool seats =
-  let brings = not . null . sideNames SideDeck.Planar . snd
-      short = Text.pack ("The pool's " <> show (length pool) <> " planes and phenomena can't deal " <> (if singlePlanarDeck chosen' then "one planar deck for " <> show (length seats) <> " players" else "every seat a planar deck") <> ": turn the single planar deck off, or seat fewer players.")
+  let brings = not . Foldable.null . sideNames SideDeck.Planar . snd
+      short = Text.pack ("The pool's " <> show (Foldable.length pool) <> " planes and phenomena can't deal " <> (if singlePlanarDeck chosen' then "one planar deck for " <> show (Foldable.length seats) <> " players" else "every seat a planar deck") <> ": turn the single planar deck off, or seat fewer players.")
    in if not (planechase chosen')
         then pure $ case filter brings (NonEmpty.toList seats) of
           seat : _ -> Left (Text.concat [Text.pack "Planechase is off, but ", seatLabel seat, Text.pack " brings a planar deck: turn Planechase on, or drop its Planar Deck section."])
@@ -856,8 +856,8 @@ planarDealt shuffle chosen' pool seats =
                       Monad.guard (Set.notMember name brought)
                       pure card
                   )
-              pure (sequence (snd (Traversable.mapAccumL step order seats)))
-            else sequence <$> traverse (\seat -> if brings seat then pure (Right seat) else maybe (Left short) (\(hand, _) -> Right (withSide SideDeck.Planar hand seat)) . planarHand <$> shuffle pool) seats
+              pure (sequenceA (snd (Traversable.mapAccumL step order seats)))
+            else sequenceA <$> traverse (\seat -> if brings seat then pure (Right seat) else maybe (Left short) (\(hand, _) -> Right (withSide SideDeck.Planar hand seat)) . planarHand <$> shuffle pool) seats
 
 -- | A card a scheme deck may hold (CR 904.3): its name; nothing for any
 -- other card, or a synthetic one.
@@ -882,8 +882,8 @@ schemeDeckSize = 20
 schemeDealt :: (Monad m) => ([CardName.CardName] -> m [CardName.CardName]) -> Options -> [CardName.CardName] -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> m (Either Text.Text (NonEmpty.NonEmpty (Text.Text, Text.Text)))
 schemeDealt shuffle chosen' pool seats =
   let names = ListUtils.nubOrd pool
-      brings = not . null . sideNames SideDeck.Scheme . snd
-      short = Text.pack ("The pool's " <> show (length names) <> " schemes can't deal a scheme deck of " <> show schemeDeckSize <> ", two of a name at most: bring one in the archenemy's list.")
+      brings = not . Foldable.null . sideNames SideDeck.Scheme . snd
+      short = Text.pack ("The pool's " <> show (Foldable.length names) <> " schemes can't deal a scheme deck of " <> show schemeDeckSize <> ", two of a name at most: bring one in the archenemy's list.")
    in case archenemy chosen' of
         Nothing -> pure $ case filter brings (NonEmpty.toList seats) of
           seat : _ -> Left (Text.concat [Text.pack "Archenemy is off, but ", seatLabel seat, Text.pack " brings a scheme deck: turn Archenemy on, or drop its Scheme Deck section."])
@@ -900,7 +900,7 @@ schemeDealt shuffle chosen' pool seats =
             let deck = take schemeDeckSize order
                 deal i seat
                   | i /= place || brings seat = Right seat
-                  | length deck < schemeDeckSize = Left short
+                  | Foldable.length deck < schemeDeckSize = Left short
                   | otherwise = Right (withSide SideDeck.Scheme deck seat)
             pure (traverse (uncurry deal) (NonEmpty.zip (0 :| [1 ..]) seats))
 
@@ -934,7 +934,7 @@ deckColours colours contents = foldMap colours (Set.fromList (fmap snd (entries 
 -- | How many cards a deck list's main deck holds: its lines before any
 -- other section's header, and those under the main deck's.
 mainCount :: Text.Text -> Natural.Type.Natural
-mainCount = sum . fmap fst . mainEntries
+mainCount = Foldable.sum . fmap fst . mainEntries
 
 -- | A deck list's main deck ('entries'): its lines before any other
 -- section's header, and those under the main deck's.
@@ -950,7 +950,7 @@ sectioned contents =
   let step (section, kept) line = case DeckList.sectionNamed (Text.strip line) of
         Just next -> (next, kept)
         Nothing -> (section, kept <> fmap (\(n, card) -> (section, n, card)) (entries line))
-   in snd (List.foldl' step (DeckList.Main, []) (Text.lines contents))
+   in snd (Foldable.foldl' step (DeckList.Main, []) (Text.lines contents))
 
 -- | A deck list's lines that name a card ("4 Forest", "1 Shock (M19) 156"),
 -- each as its count and the card; other lines skipped.
@@ -1038,7 +1038,7 @@ newGameUpdated event typed lobby =
         MkBrowse e -> browsed (DeckBrowser.update e typed) lobby
         MkRandom -> lobby
         MkAdd occupant ->
-          let i = length (theirs lobby)
+          let i = Foldable.length (theirs lobby)
            in if i < mostOthers
                 then
                   let added = lobby {theirs = theirs lobby <> [Nothing], choosing = MkTheirs i}
@@ -1103,7 +1103,7 @@ newGameUpdated event typed lobby =
           | place >= 0 && Int.toNaturalSaturating place < seatCount lobby, Just n <- Read.readMaybe (Text.unpack typed), Just team <- Integer.toNatural n, team < teamChoices lobby -> lobby {teams = Map.insert place team (teams lobby)}
           | otherwise -> lobby
         MkEmperorSeat team
-          | variantOf lobby == MkEmperor, Just place <- Read.readMaybe (Text.unpack typed), elem place (membersOf lobby team) -> lobby {emperors = Map.insert team place (emperors lobby)}
+          | variantOf lobby == MkEmperor, Just place <- Read.readMaybe (Text.unpack typed), Foldable.elem place (membersOf lobby team) -> lobby {emperors = Map.insert team place (emperors lobby)}
           | otherwise -> lobby
 
 -- | Whether the seat at this place at the table is named here: yours
@@ -1119,7 +1119,7 @@ nameable lobby place =
 
 -- | Whether a game played on has a seat at this place at the table.
 inTable :: PlayOn -> Int -> Bool
-inTable table place = place >= 0 && place < length (places table)
+inTable table place = place >= 0 && place < Foldable.length (places table)
 
 -- | Each bot's seat named, or the goldfish's in a game played on, that has
 -- no name, each drawn by `draw`, given how many there are to draw from, of
@@ -1127,10 +1127,10 @@ inTable table place = place >= 0 && place < length (places table)
 botsNamed :: (Monad m) => (Int -> m Int) -> Lobby -> m Lobby
 botsNamed draw lobby =
   let botPlaces = case playingOn lobby of
-        Nothing -> fmap (\i -> i + 1) (filter (\i -> Map.notMember i (invites lobby) && Map.notMember i (locals lobby)) [0 .. length (theirs lobby) - 1])
+        Nothing -> fmap (\i -> i + 1) (filter (\i -> Map.notMember i (invites lobby) && Map.notMember i (locals lobby)) [0 .. Foldable.length (theirs lobby) - 1])
         Just table ->
           do
-            place <- [0 .. length (places table) - 1]
+            place <- [0 .. Foldable.length (places table) - 1]
             Monad.guard (place /= yourPlace lobby)
             Monad.guard
               ( case Link.fillingAt (begun table) (PlayerId.MkPlayerId (Int.toNaturalSaturating place)) of
@@ -1142,16 +1142,16 @@ botsNamed draw lobby =
             pure place
       name current place = do
         let held = seatNames current
-        r <- draw (length (Name.free held))
+        r <- draw (Foldable.length (Name.free held))
         pure (maybe current (\named -> current {naming = Map.insert place named (naming current)}) (Name.drawn r held))
-   in Monad.foldM name lobby (filter (\x -> Map.notMember x (naming lobby)) botPlaces)
+   in Foldable.foldlM name lobby (filter (\x -> Map.notMember x (naming lobby)) botPlaces)
 
 -- | Each seat's name, by its place at the table: an invited player's their
 -- invite's, every other's 'naming'.
 seatNames :: Lobby -> [Maybe Name.Name]
 seatNames lobby = case playingOn lobby of
-  Nothing -> Map.lookup 0 (naming lobby) : fmap (\i -> maybe (Map.lookup (i + 1) (naming lobby)) guestName (Map.lookup i (invites lobby))) [0 .. length (theirs lobby) - 1]
-  Just table -> fmap (\place -> maybe (Map.lookup place (naming lobby)) guestName (Map.lookup place (invites lobby))) [0 .. length (places table) - 1]
+  Nothing -> Map.lookup 0 (naming lobby) : fmap (\i -> maybe (Map.lookup (i + 1) (naming lobby)) guestName (Map.lookup i (invites lobby))) [0 .. Foldable.length (theirs lobby) - 1]
+  Just table -> fmap (\place -> maybe (Map.lookup place (naming lobby)) guestName (Map.lookup place (invites lobby))) [0 .. Foldable.length (places table) - 1]
 
 -- | Each seat's label as the lobby shows it, by its place at the table: its
 -- name (Parun.Web.Name.labels), else its 'seatName', or in a game played on
@@ -1159,8 +1159,8 @@ seatNames lobby = case playingOn lobby of
 seatLabels :: Lobby -> [Text.Text]
 seatLabels lobby =
   let fallbacks = case playingOn lobby of
-        Nothing -> fmap (Text.pack . seatName) (MkMine : fmap MkTheirs [0 .. length (theirs lobby) - 1])
-        Just table -> fmap (Wording.player Wording.unnamed . PlayerId.MkPlayerId . Int.toNaturalSaturating) [0 .. length (places table) - 1]
+        Nothing -> fmap (Text.pack . seatName) (MkMine : fmap MkTheirs [0 .. Foldable.length (theirs lobby) - 1])
+        Just table -> fmap (Wording.player Wording.unnamed . PlayerId.MkPlayerId . Int.toNaturalSaturating) [0 .. Foldable.length (places table) - 1]
    in Name.labels (zip fallbacks (seatNames lobby))
 
 -- | The label of the seat at this place at the table ('seatLabels').
@@ -1178,7 +1178,7 @@ slotLabel lobby slot =
 -- | Whether the seat at this place in 'theirs' may be unseated: it is
 -- seated.
 removable :: Lobby -> Int -> Bool
-removable lobby i = i >= 0 && i < length (theirs lobby)
+removable lobby i = i >= 0 && i < Foldable.length (theirs lobby)
 
 -- | The lobby once the page of the player invited to this slot said this
 -- (Parun.Web.Link): their name, their deck, but in a game played on, whose
@@ -1226,7 +1226,7 @@ rematch (yours :| rest) invited here =
               Just n <- [Map.lookup i invited]
               pure (i, (newInvite n) {connected = True, guestDeck = Just (snd seat)})
           ),
-      nextLink = foldr (max . (+ 1)) 0 invited,
+      nextLink = Foldable.foldr (max . (+ 1)) 0 invited,
       locals = Map.withoutKeys here (Map.keysSet invited),
       -- Your deck's and each bot's name, as their lists give them, until
       -- the decks are read again.
@@ -1254,7 +1254,7 @@ starts lobby =
 -- | Whether every player invited is connected, with a deck ('guestDecked'),
 -- and ready, so that you being ready starts the game.
 guestsReady :: Lobby -> Bool
-guestsReady lobby = all (\invite -> connected invite && guestDecked lobby invite && guestReady invite) (invites lobby)
+guestsReady lobby = Foldable.all (\invite -> connected invite && guestDecked lobby invite && guestReady invite) (invites lobby)
 
 -- | Whether this invited player has the deck they play: one they chose, or
 -- in a game played on, whose decks are fixed, the seat's own.
@@ -1278,7 +1278,7 @@ placesFor named listed i lobby
 playOnPlaces :: Int -> Lobby -> PlayOn -> [Link.Place]
 playOnPlaces i lobby table =
   do
-    place <- [0 .. length (places table) - 1]
+    place <- [0 .. Foldable.length (places table) - 1]
     let pid = PlayerId.MkPlayerId (Int.toNaturalSaturating place)
         hosting = pid == Link.host (begun table)
         readiness = if hosting then Just (ready lobby) else guestReady <$> Map.lookup place (invites lobby)
@@ -1608,13 +1608,13 @@ seatsView lobby =
                   Element.el "span" ["seat-note", "muted"] [] [Element.string (maybe (if which == MkMine then "Choose one to start" else "Drawn when the game starts") (DeckBrowser.counted (browser lobby)) held)]
                 ]
                 : below
-                  <> (Monad.guard (not (null extra)) *> [Element.el "div" ["seat-actions"] [] extra])
+                  <> (Monad.guard (not (Foldable.null extra)) *> [Element.el "div" ["seat-actions"] [] extra])
    in Element.el "section" ["seats"] [Element.attr "aria-label" (Text.pack "Seats")] $
         [ Element.el "h1" [] [] [Element.string "New game"],
           Element.el "span" ["eyebrow"] [] [Element.string "At the table"],
           seat MkMine (avatarOf 0 (Element.string "Y")) (mine lobby) (nameField 0 : teamMenu 0) []
         ]
-          <> concat
+          <> Foldable.concat
             ( do
                 (i, held) <- zip [0 ..] others
                 pure
@@ -1627,13 +1627,13 @@ seatsView lobby =
                   )
             )
           <> ( do
-                 Monad.guard (length others < mostOthers)
+                 Monad.guard (Foldable.length others < mostOthers)
                  List.singleton
                    ( Element.el
                        "div"
                        ["seat-tools"]
                        [Element.attr "role" (Text.pack "group"), Element.attr "aria-labelledby" (Text.pack "add-seat")]
-                       [ Element.el "span" ["eyebrow"] [Element.attr "id" (Text.pack "add-seat")] [Element.string (if null others then "Add a seat, or play alone" else "Add a seat")],
+                       [ Element.el "span" ["eyebrow"] [Element.attr "id" (Text.pack "add-seat")] [Element.string (if Foldable.null others then "Add a seat, or play alone" else "Add a seat")],
                          Element.el
                            "div"
                            ["seat-choices"]
@@ -1768,7 +1768,7 @@ starting :: Lobby -> Html.Html Event
 starting lobby =
   let ready'
         | Maybe.isJust (playingOn lobby) = "Every seat is filled. Ready to play on."
-        | null (theirs lobby) = "Just you: a goldfish game. Ready to start."
+        | Foldable.null (theirs lobby) = "Just you: a goldfish game. Ready to start."
         | otherwise = "Every seat has a deck. Ready to start."
    in Element.el "div" ["lobby-start"] [] $
         [ if Map.null (invites lobby)
@@ -1864,7 +1864,7 @@ inviteView called i label avatar invite extra =
           ]
       ]
       <> inviteSteps i invite
-      <> (Monad.guard (not (null extra)) *> [Element.el "div" ["seat-actions"] [] extra])
+      <> (Monad.guard (not (Foldable.null extra)) *> [Element.el "div" ["seat-actions"] [] extra])
 
 -- | A seat's name field: a menu of the names it may pick
 -- (Parun.Web.Name.roster) and, below it, a box for one typed, which shows

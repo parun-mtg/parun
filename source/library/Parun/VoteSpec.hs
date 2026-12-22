@@ -28,7 +28,7 @@
 module Parun.VoteSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
@@ -87,8 +87,8 @@ pleaBoard s registry granter representatives = do
   plea <- S.printingOf s registry "Plea for Power"
   representative <- S.printingOf s registry granter
   let g1 = S.landsFor island S.alice 4 S.threePlayerGame
-      g2 = List.foldl' (\gs _ -> snd (S.addPermanent representative S.alice gs)) g1 [1 .. representatives]
-      g3 = List.foldl' (\gs _ -> snd (S.addLibraryCard mountain S.alice gs)) g2 [1 .. 3 :: Int]
+      g2 = Foldable.foldl' (\gs _ -> snd (S.addPermanent representative S.alice gs)) g1 [1 .. representatives]
+      g3 = Foldable.foldl' (\gs _ -> snd (S.addLibraryCard mountain S.alice gs)) g2 [1 .. 3 :: Int]
       (g4, spell) = S.handOne plea g3
   pure (spell, g4)
 
@@ -104,7 +104,7 @@ playerOf choice = case choice of
 -- How many cards are in alice's hand, and whom the extra turns queued are for:
 -- the two observable halves of Plea for Power's two gated clauses.
 outcome :: GameState.GameState -> (Int, [PlayerId.PlayerId])
-outcome gs = (length (Game.zoneMembers Zone.Hand S.alice gs), fmap ExtraTurn.taker (GameState.extraTurns gs))
+outcome gs = (Foldable.length (Game.zoneMembers Zone.Hand S.alice gs), fmap ExtraTurn.taker (GameState.extraTurns gs))
 
 pleaForPowerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 pleaForPowerSpec s registry = Spec.describe s "Plea for Power" $ do
@@ -242,7 +242,7 @@ cirdanSpec s registry = Spec.describe s "Círdan the Shipwright" $ do
     island <- S.printingOf s registry "Island"
     giant <- S.printingOf s registry "Hill Giant"
     ogre <- S.printingOf s registry "Gray Ogre"
-    let stock pid g = List.foldl' (\h _ -> snd (S.addLibraryCard island pid h)) g [1 :: Int .. 3]
+    let stock pid g = Foldable.foldl' (\h _ -> snd (S.addLibraryCard island pid h)) g [1 :: Int .. 3]
         hand pid g = snd (S.addHandCard ogre pid (snd (S.addHandCard giant pid g)))
         lands = S.landsFor island S.alice 1 (S.landsFor forest S.alice 4 S.threePlayerGame)
         seated = hand S.carol (hand S.bob (stock S.carol (stock S.bob (stock S.alice lands))))
@@ -250,7 +250,7 @@ cirdanSpec s registry = Spec.describe s "Círdan the Shipwright" $ do
         cast = snd (Engine.runGamePure S.identityAnswer gs (S.cast S.alice spell))
         onStack = snd (Engine.runGamePure S.identityAnswer cast (Stack.resolveTop >> Engine.settleForPriority))
         ((_, after), asked) = State.runState (Engine.runGame cirdanAnswer onStack Stack.resolveTop) []
-        creatures pid = length (Game.zoneMembers Zone.Battlefield pid after)
+        creatures pid = Foldable.length (Game.zoneMembers Zone.Battlefield pid after)
     Spec.assertEqWith
       s
       "CR 101.4b bob decides and chooses his card, then carol is asked"

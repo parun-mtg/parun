@@ -41,6 +41,7 @@
 -- returns these two printings and no third.
 module Parun.SplitSecondSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Action as Action
@@ -86,7 +87,7 @@ data Board = MkBoard
 
 board :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Board
 board mountain suddenShock lightningBolt prodigal =
-  let addMany printing n gs = foldr (\_ g -> snd (S.addPermanent printing S.bob g)) gs [1 .. n :: Int]
+  let addMany printing n gs = Foldable.foldr (\_ g -> snd (S.addPermanent printing S.bob g)) gs [1 .. n :: Int]
       base = addMany mountain (8 :: Int) (S.landsInPlay mountain 8)
       (a, gs1) = S.addHandCard suddenShock S.alice base
       (b, gs2) = S.addHandCard lightningBolt S.alice gs1
@@ -156,7 +157,7 @@ durationSpec s registry =
           resolved = S.runPure S.identityAnswer shocked Stack.resolveTop
       Spec.assertEqWith s "the stack is empty again" (TurnRegisters.stack (GameState.turn resolved)) []
       Spec.assertEqWith s "with the Sudden Shock card in a graveyard -- CR 400.7 gives it a new id, so it is named rather than compared" (fmap (\oid -> S.soleFaceName oid resolved) (Game.zoneMembers Zone.Graveyard S.alice resolved)) [S.printingName suddenShock]
-      Spec.assertBool s (elem (castOf (bobBolt b) lightningBolt) (Action.legalActions S.bob resolved)) "and bob may cast again"
+      Spec.assertBool s (Foldable.elem (castOf (bobBolt b) lightningBolt) (Action.legalActions S.bob resolved)) "and bob may cast again"
 
 -- alice controls Shadow the Hedgehog, one Seat of the Synod and one Island, and
 -- holds Ancestral Recall; bob has four Mountains and a Lightning Bolt.
@@ -213,7 +214,7 @@ shadowBoard s registry withShadow = do
 paysWith :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 paysWith wanted p = case p of
   Prompt.ChooseManaSource _ _ _ candidates _ ->
-    Just (if elem wanted (NonEmpty.toList candidates) then wanted else NonEmpty.head candidates)
+    Just (if Foldable.elem wanted (NonEmpty.toList candidates) then wanted else NonEmpty.head candidates)
   _ -> S.identityAnswer p
 
 -- alice casts Ancestral Recall off the named land, and the triggers settle.
@@ -236,6 +237,6 @@ grantedFromOutsideSpec s registry =
       boltPrinting <- S.printingOf s registry "Lightning Bolt"
       let byIsland = castRecall (island b) b
           bySeat = castRecall (seat b) b
-      Spec.assertBool s (elem (castOf (bobsBolt b) boltPrinting) (Action.legalActions S.bob byIsland)) "control: paid off the Island, bob's Bolt is still offered"
+      Spec.assertBool s (Foldable.elem (castOf (bobsBolt b) boltPrinting) (Action.legalActions S.bob byIsland)) "control: paid off the Island, bob's Bolt is still offered"
       Spec.assertEqWith s "paid off the Seat of the Synod, split second takes every cast of his away" (filter isCast (Action.legalActions S.bob bySeat)) []
-      Spec.assertEqWith s "and both boards put exactly one spell on the stack, so neither answer is about an empty stack" (length (TurnRegisters.stack (GameState.turn byIsland)), length (TurnRegisters.stack (GameState.turn bySeat))) (1, 1)
+      Spec.assertEqWith s "and both boards put exactly one spell on the stack, so neither answer is about an empty stack" (Foldable.length (TurnRegisters.stack (GameState.turn byIsland)), Foldable.length (TurnRegisters.stack (GameState.turn bySeat))) (1, 1)

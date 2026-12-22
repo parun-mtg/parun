@@ -53,9 +53,9 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       faces = do
         card <- cards
         face <- Foldable.toList (Card.faces card)
-        pure (slug card, face, filter (not . null . snd) (fmap (\passage -> (passage, Ability.parse (Oracle.scopeOf face) [] passage)) (Oracle.passages face)))
+        pure (slug card, face, filter (not . Foldable.null . snd) (fmap (\passage -> (passage, Ability.parse (Oracle.scopeOf face) [] passage)) (Oracle.passages face)))
       findings = fmap (\(name, face, passages) -> (name, misread face passages)) faces
-      misreadings = Map.fromListWith (flip (<>)) (filter (not . null . snd) findings)
+      misreadings = Map.fromListWith (flip (<>)) (filter (not . Foldable.null . snd) findings)
       directory = Registry.rootIn dataRoot <> "/../oracle-misread"
 
   -- Each exception is a file of its own, data/oracle-misread/SLUG.txt, holding
@@ -76,7 +76,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           (name, face, passages) <- faces
           (passage, reading : _) <- passages
           let wordings = fmap Text.toLower (Ability.render (Text.pack Reference.self) (Oracle.scopeOf face) reading)
-          Monad.guard (notElem (Just reading) (fmap (Maybe.listToMaybe . Ability.parse (Oracle.scopeOf face) []) wordings))
+          Monad.guard (Foldable.notElem (Just reading) (fmap (Maybe.listToMaybe . Ability.parse (Oracle.scopeOf face) []) wordings))
           pure (name, passage)
     Spec.assertEq s unstable []
 
@@ -87,14 +87,14 @@ misread face passages =
   let abilities = held face
       -- Reading a passage with an ability's own slot names, in each order the
       -- text may announce them, makes the two comparable.
-      namings = ListUtils.nubOrd (concatMap (take 24 . List.permutations . slotNames) abilities)
+      namings = ListUtils.nubOrd (Foldable.concatMap (take 24 . List.permutations . slotNames) abilities)
       known = Set.fromList (fmap (written . said) abilities)
       holds :: [Ability.Ability] -> Bool
-      holds = any (\reading -> Set.member (written (said reading)) known)
+      holds = Foldable.any (\reading -> Set.member (written (said reading)) known)
       keyworded a = case a of
-        Ability.Keywords ks -> all (\k -> Map.member k (Face.keywords face)) ks
+        Ability.Keywords ks -> Foldable.all (\k -> Map.member k (Face.keywords face)) ks
         _ -> False
-      agrees (passage, readings) = any keyworded readings || holds readings || any (\names -> holds (Ability.parse (Oracle.scopeOf face) names passage)) namings
+      agrees (passage, readings) = Foldable.any keyworded readings || holds readings || Foldable.any (\names -> holds (Ability.parse (Oracle.scopeOf face) names passage)) namings
    in fmap fst (filter (not . agrees) passages)
 
 -- | A face's abilities of the kinds 'Ability.parse' reads, but for keywords.
@@ -107,7 +107,7 @@ held face =
 
 slotNames :: Ability.Ability -> [SlotName.SlotName]
 slotNames a =
-  let named = concatMap (Map.keys . Mode.targetSlots) . Modal.modes
+  let named = Foldable.concatMap (Map.keys . Mode.targetSlots) . Modal.modes
    in case a of
         Ability.Keywords _ -> []
         Ability.Enchant _ -> []
@@ -134,7 +134,7 @@ said a =
 -- unchecked, so each is two ways to write one thing, never two things.
 canonical :: Value.Value -> Value.Value
 canonical value = case value of
-  Value.Array (Array.MkArray vs) -> Value.array (concatMap (copies . canonical) vs)
+  Value.Array (Array.MkArray vs) -> Value.array (Foldable.concatMap (copies . canonical) vs)
   Value.Object (Object.MkObject ps) -> settled (fmap (\(Pair.MkPair k v) -> (Text.unpack (String.unwrap k), canonical v)) ps)
   -- A slot's name for the value of X, which cards write in either case.
   Value.String t | Text.toLower (String.unwrap t) == Text.pack "x" -> Value.string "X"
@@ -166,16 +166,16 @@ settled ps =
       sortedOf = List.sortOn written
    in case (lookup "type" ps >>= textOf, lookup "value" ps) of
         (Just "And", Just (Value.Array (Array.MkArray vs))) ->
-          let flat = ListUtils.nubOrdOn written (concatMap (\v -> Maybe.fromMaybe [v] (members "And" v)) vs)
+          let flat = ListUtils.nubOrdOn written (Foldable.concatMap (\v -> Maybe.fromMaybe [v] (members "And" v)) vs)
               -- A filter over permanents looks at the battlefield anyway (CR 109.2).
               asked = filter (/= tagged "IsInZone" (Value.string "Battlefield")) flat
               -- What an Equipment or an Aura on a creature is attached to.
               -- "~ or another": what else is asked is so of the source.
-              (mixed, rest) = List.partition ((== Just True) . fmap (elem source) . members "Or") asked
-              over = if elem hosted asked then hosted : List.delete creature (List.delete hosted asked) else asked
+              (mixed, rest) = List.partition ((== Just True) . fmap (Foldable.elem source) . members "Or") asked
+              over = if Foldable.elem hosted asked then hosted : List.delete creature (List.delete hosted asked) else asked
            in case (mixed, sortedOf over) of
                 ([one], _) ->
-                  let others = concatMap (filter (/= source)) (members "Or" one)
+                  let others = Foldable.concatMap (filter (/= source)) (members "Or" one)
                    in tagged "Or" (Value.array (sortedOf [source, settled [("type", Value.string "And"), ("value", Value.array (others <> rest))]]))
                 (_, [v]) -> v
                 (_, sorted) -> tagged "And" (Value.array sorted)
@@ -192,7 +192,7 @@ settled ps =
               tagged "RemoveCountersFromThis" (object (("kind", kind) : filter ((== "count") . fst) fs))
         -- Only its controller sacrifices a permanent (CR 701.21a).
         (Just "Sacrifice", Just v) | Just fs <- fields v -> tagged "Sacrifice" (object (fmap (fmap unheld) fs))
-        _ -> object (if elem "type" (fmap fst ps) then ps else fmap joined kept)
+        _ -> object (if Foldable.elem "type" (fmap fst ps) then ps else fmap joined kept)
 
 -- | A conjunction without "you control".
 unheld :: Value.Value -> Value.Value
@@ -209,8 +209,8 @@ joined (name, v) = case v of
   Value.Array (Array.MkArray vs)
     | name == "clauses",
       Just clauses <- traverse fields vs,
-      all ((== ["effects"]) . fmap fst) clauses ->
-        (name, Value.array [object [("effects", Value.array (concatMap (concatMap (elements . snd)) clauses))]])
+      Foldable.all ((== ["effects"]) . fmap fst) clauses ->
+        (name, Value.array [object [("effects", Value.array (Foldable.concatMap (Foldable.concatMap (elements . snd)) clauses))]])
   _ -> (name, v)
 
 elements :: Value.Value -> [Value.Value]

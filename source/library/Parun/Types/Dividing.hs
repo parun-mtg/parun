@@ -2,6 +2,7 @@
 
 module Parun.Types.Dividing where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Numeric.Natural as Natural
 
@@ -19,4 +20,4 @@ data Dividing
 total :: Dividing -> Natural.Natural
 total dividing = case dividing of
   Total n -> n
-  Parts parts -> sum parts
+  Parts parts -> Foldable.sum parts

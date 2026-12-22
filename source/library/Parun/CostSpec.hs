@@ -243,8 +243,8 @@ doorSpec s registry =
       piker <- S.printingOf s registry "Goblin Piker"
       let (inHand, gs0) = S.addHandCard piker S.alice (Setup.emptyGame S.bothPlayers)
           after = S.runPure S.identityAnswer gs0 (Cost.payComponent S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice inHand (CostComponent.DiscardThis DiscardCause.Ordinary))
-      Spec.assertEqWith s "the hand is empty" (length (Game.zoneMembers Zone.Hand S.alice after)) 0
-      Spec.assertEqWith s "and the card is in the graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+      Spec.assertEqWith s "the hand is empty" (Foldable.length (Game.zoneMembers Zone.Hand S.alice after)) 0
+      Spec.assertEqWith s "and the card is in the graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
     -- CR 118.6 vs CR 118.5a: the distinction the Maybe carries. Nothing is an
     -- unpayable cost; an empty ManaCost is {0} and is payable.
     Spec.it s "CR 118.6 an unpayable cost can never be paid" $ do
@@ -405,7 +405,7 @@ spitefulBoard place swamp giant piker spiteful pikers =
   let base = S.landsInPlay swamp 1
       (giantId, withGiant) = S.addPermanent giant S.alice base
       addPiker g _ = snd (S.addPermanent piker S.alice g)
-      withPikers = List.foldl' addPiker withGiant [1 .. pikers]
+      withPikers = Foldable.foldl' addPiker withGiant [1 .. pikers]
       (spitefulId, gs) = place spiteful S.alice withPikers
    in ( giantId,
         spitefulId,
@@ -437,8 +437,8 @@ spitefulSpec s registry =
       rite <- S.printingOf s registry "Synthetic Spiteful Rite"
       let (_, aloneId, alone) = spitefulBoard S.addHandCard swamp giant piker rite 0
           (_, pairedId, paired) = spitefulBoard S.addHandCard swamp giant piker rite 1
-      Spec.assertBool s (not (any (S.isCastOf aloneId) (Action.legalActions S.alice alone))) "with the target the only creature no announcement pays, so the cast is not offered"
-      Spec.assertBool s (any (S.isCastOf pairedId) (Action.legalActions S.alice paired)) "and one more creature makes some announcement pay, so it is"
+      Spec.assertBool s (not (Foldable.any (S.isCastOf aloneId) (Action.legalActions S.alice alone))) "with the target the only creature no announcement pays, so the cast is not offered"
+      Spec.assertBool s (Foldable.any (S.isCastOf pairedId) (Action.legalActions S.alice paired)) "and one more creature makes some announcement pay, so it is"
     -- CR 601.2g then 601.2h: the Rite targets Blood Pet ("Sacrifice this
     -- creature: Add {B}"), the Pet is sacrificed for the {B}, and the Bears pay
     -- the Rite's sacrifice. alice has no land, so this is the one legal cast, and
@@ -460,7 +460,7 @@ spitefulSpec s registry =
                       TurnRegisters.priority = Just S.alice
                     }
               }
-      Spec.assertBool s (any (S.isCastOf riteId) (Action.legalActions S.alice board)) "CR 601.2g aiming at the Pet pays, so the cast is offered"
+      Spec.assertBool s (Foldable.any (S.isCastOf riteId) (Action.legalActions S.alice board)) "CR 601.2g aiming at the Pet pays, so the cast is offered"
     -- CR 602.2b sends an activation through the same steps, and
     -- Activatable.aimingSomewhere is the gate. The same pair of boards with the
     -- Altar on the battlefield in the Rite's place.
@@ -471,14 +471,14 @@ spitefulSpec s registry =
       altar <- S.printingOf s registry "Synthetic Spiteful Altar"
       let (_, aloneId, alone) = spitefulBoard S.addPermanent swamp giant piker altar 0
           (_, pairedId, paired) = spitefulBoard S.addPermanent swamp giant piker altar 1
-      Spec.assertBool s (not (any (isActivateOf aloneId) (Action.legalActions S.alice alone))) "with the target the only creature no announcement pays, so the activation is not offered"
-      Spec.assertBool s (any (isActivateOf pairedId) (Action.legalActions S.alice paired)) "and one more creature makes some announcement pay, so it is"
+      Spec.assertBool s (not (Foldable.any (isActivateOf aloneId) (Action.legalActions S.alice alone))) "with the target the only creature no announcement pays, so the activation is not offered"
+      Spec.assertBool s (Foldable.any (isActivateOf pairedId) (Action.legalActions S.alice paired)) "and one more creature makes some announcement pay, so it is"
       -- CR 601.2h through CR 602.2b: the payment, not just the gate, keeps the
       -- Giant it aims at out of the sacrifice (Binding.announcedTargets, stamped
       -- by Activate.activateAbility), so the Piker goes and the Giant is destroyed.
       let paid = S.runPure (targeting giantId) paired (Activate.activateAbility S.alice pairedId (theAbility altar) >> Stack.resolveTop)
           (giantId, _, _) = spitefulBoard S.addPermanent swamp giant piker altar 1
-      Spec.assertEqWith s "CR 601.2h the Piker paid and the targeted Giant was destroyed" (length (Game.zoneMembers Zone.Battlefield S.alice paid), length (Game.zoneMembers Zone.Graveyard S.alice paid)) (2, 2)
+      Spec.assertEqWith s "CR 601.2h the Piker paid and the targeted Giant was destroyed" (Foldable.length (Game.zoneMembers Zone.Battlefield S.alice paid), Foldable.length (Game.zoneMembers Zone.Graveyard S.alice paid)) (2, 2)
 
 -- Synthetic Spiteful Edict {2}{B} Enchantment: "Spells your opponents cast cost
 -- an additional 'Sacrifice a creature that isn't a target of that spell' to
@@ -502,7 +502,7 @@ spitefulEdictSpec s registry =
             let withLands = S.landsFor swamp S.bob 3 (Setup.emptyGame S.bothPlayers)
                 (_, withEdict) = S.addPermanent edict S.alice withLands
                 (_, withGiant) = S.addPermanent giant S.bob withEdict
-                withPikers = List.foldl' (\g _ -> snd (S.addPermanent piker S.bob g)) withGiant [1 .. pikers]
+                withPikers = Foldable.foldl' (\g _ -> snd (S.addPermanent piker S.bob g)) withGiant [1 .. pikers]
                 (murderId, gs) = S.addHandCard murder S.bob withPikers
              in ( murderId,
                   gs
@@ -516,8 +516,8 @@ spitefulEdictSpec s registry =
                 )
           (aloneId, alone) = board (0 :: Int)
           (pairedId, paired) = board 1
-      Spec.assertBool s (not (any (S.isCastOf aloneId) (Action.legalActions S.bob alone))) "with the target the only creature no announcement pays the added sacrifice, so Murder is not offered"
-      Spec.assertBool s (any (S.isCastOf pairedId) (Action.legalActions S.bob paired)) "and one more creature makes some announcement pay, so it is"
+      Spec.assertBool s (not (Foldable.any (S.isCastOf aloneId) (Action.legalActions S.bob alone))) "with the target the only creature no announcement pays the added sacrifice, so Murder is not offered"
+      Spec.assertBool s (Foldable.any (S.isCastOf pairedId) (Action.legalActions S.bob paired)) "and one more creature makes some announcement pay, so it is"
     -- CR 115.1 / 601.2c: "a target of that spell" is whatever the spell
     -- targets, not a slot of one name. Swords to Plowshares names its slot
     -- `creature`, and the Edict's Filter.IsTarget still sees the Giant it aims
@@ -532,7 +532,7 @@ spitefulEdictSpec s registry =
             let withLands = S.landsFor plains S.bob 1 (Setup.emptyGame S.bothPlayers)
                 (_, withEdict) = S.addPermanent edict S.alice withLands
                 (giantId, withGiant) = S.addPermanent giant S.bob withEdict
-                withExtra = List.foldl' (\g _ -> snd (S.addPermanent giant S.bob g)) withGiant [1 .. extra]
+                withExtra = Foldable.foldl' (\g _ -> snd (S.addPermanent giant S.bob g)) withGiant [1 .. extra]
                 (swordsId, gs) = S.addHandCard swords S.bob withExtra
              in ( giantId,
                   swordsId,
@@ -548,8 +548,8 @@ spitefulEdictSpec s registry =
           (_, aloneId, alone) = board (0 :: Int)
           (target, pairedId, paired) = board 1
           cast = S.runPure (targeting target) paired (S.cast S.bob pairedId >> Stack.resolveTop)
-      Spec.assertBool s (not (any (S.isCastOf aloneId) (Action.legalActions S.bob alone))) "CR 601.2c the only Giant is the target, so nothing is left to sacrifice and Swords is not offered"
-      Spec.assertEqWith s "with two, the other Giant is sacrificed and the target is exiled" (length (Game.zoneMembers Zone.Graveyard S.bob cast), length (Game.zoneMembers Zone.Exile S.bob cast)) (2, 1)
+      Spec.assertBool s (not (Foldable.any (S.isCastOf aloneId) (Action.legalActions S.bob alone))) "CR 601.2c the only Giant is the target, so nothing is left to sacrifice and Swords is not offered"
+      Spec.assertEqWith s "with two, the other Giant is sacrificed and the target is exiled" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob cast), Foldable.length (Game.zoneMembers Zone.Exile S.bob cast)) (2, 1)
     -- CR 602.2b's twin: Synthetic Spiteful Decree adds the same component to
     -- activated abilities its controller's opponents activate, and bob's
     -- Hammerheim ("{T}: Target creature loses all landwalk abilities until end of
@@ -562,7 +562,7 @@ spitefulEdictSpec s registry =
       let board pikers =
             let (_, withDecree) = S.addPermanent decree S.alice (Setup.emptyGame S.bothPlayers)
                 (_, withGiant) = S.addPermanent giant S.bob withDecree
-                withPikers = List.foldl' (\g _ -> snd (S.addPermanent piker S.bob g)) withGiant [1 .. pikers]
+                withPikers = Foldable.foldl' (\g _ -> snd (S.addPermanent piker S.bob g)) withGiant [1 .. pikers]
                 (landId, gs) = S.addPermanent hammerheim S.bob withPikers
              in ( landId,
                   gs
@@ -576,8 +576,8 @@ spitefulEdictSpec s registry =
                 )
           (aloneId, alone) = board (0 :: Int)
           (pairedId, paired) = board 1
-      Spec.assertBool s (not (any (isActivateOf aloneId) (Action.legalActions S.bob alone))) "with the target the only creature no announcement pays the added sacrifice, so the activation is not offered"
-      Spec.assertBool s (any (isActivateOf pairedId) (Action.legalActions S.bob paired)) "and one more creature makes some announcement pay, so it is"
+      Spec.assertBool s (not (Foldable.any (isActivateOf aloneId) (Action.legalActions S.bob alone))) "with the target the only creature no announcement pays the added sacrifice, so the activation is not offered"
+      Spec.assertBool s (Foldable.any (isActivateOf pairedId) (Action.legalActions S.bob paired)) "and one more creature makes some announcement pay, so it is"
     -- CR 700.2 / 602.2b: Synthetic Twin Reprisal ("{T}, Sacrifice a creature
     -- that isn't a target of this ability: Choose two -- Tap target creature you
     -- control; tap target creature an opponent controls") must choose both
@@ -591,7 +591,7 @@ spitefulEdictSpec s registry =
       let board extra =
             let (_, withPiker) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
                 (_, withGiant) = S.addPermanent giant S.bob withPiker
-                withExtra = List.foldl' (\g _ -> snd (S.addPermanent giant S.bob g)) withGiant [1 .. extra]
+                withExtra = Foldable.foldl' (\g _ -> snd (S.addPermanent giant S.bob g)) withGiant [1 .. extra]
                 (reprisalId, gs) = S.addPermanent reprisal S.bob withExtra
              in ( reprisalId,
                   gs
@@ -605,8 +605,8 @@ spitefulEdictSpec s registry =
                 )
           (aloneId, alone) = board (0 :: Int)
           (pairedId, paired) = board 1
-      Spec.assertBool s (not (any (isActivateOf aloneId) (Action.legalActions S.bob alone))) "CR 700.2 both modes target bob's only creature, so the activation is not offered"
-      Spec.assertBool s (any (isActivateOf pairedId) (Action.legalActions S.bob paired)) "and a second creature of bob's leaves one to sacrifice, so it is"
+      Spec.assertBool s (not (Foldable.any (isActivateOf aloneId) (Action.legalActions S.bob alone))) "CR 700.2 both modes target bob's only creature, so the activation is not offered"
+      Spec.assertBool s (Foldable.any (isActivateOf pairedId) (Action.legalActions S.bob paired)) "and a second creature of bob's leaves one to sacrifice, so it is"
 
 -- Synthetic Frail Exhumation {1}{B} Creature -- Zombie 2/2: "As an additional
 -- cost to cast this spell, exile a creature card with power 2 or less from your
@@ -628,7 +628,7 @@ frailExhumationBoard ::
 frailExhumationBoard swamp nightmare exhumation battlefield buried =
   let base = battlefield (S.landsFor swamp S.bob 2 (Setup.emptyGame S.bothPlayers))
       (_, gs0) = S.addGraveyardCard nightmare S.alice base
-      seeded = List.foldl' (\gs printing -> snd (S.addGraveyardCard printing S.alice gs)) gs0 buried
+      seeded = Foldable.foldl' (\gs printing -> snd (S.addGraveyardCard printing S.alice gs)) gs0 buried
       (oid, gs1) = S.addHandCard exhumation S.alice seeded
    in ( oid,
         gs1
@@ -678,8 +678,8 @@ frailExhumationSpec s registry =
           cast = S.runPure S.identityAnswer gs (S.cast S.alice spell)
       Spec.assertBool s (not (S.castable S.alice spell gs)) "not castable"
       Spec.assertEqWith s "and not offered" (filter (S.isCastOf spell) (Action.legalActions S.alice gs)) []
-      Spec.assertEqWith s "nothing reached the stack" (length (TurnRegisters.stack (GameState.turn cast))) 0
-      Spec.assertEqWith s "and the Nightmare is still in the graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice cast)) 1
+      Spec.assertEqWith s "nothing reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn cast))) 0
+      Spec.assertEqWith s "and the Nightmare is still in the graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice cast)) 1
     -- That pair's other half, differing in exactly one permanent: no Blood Moon.
     -- The three Bayous are Swamps again and the Nightmare is a 4/4.
     Spec.it s "CR 208.2a without Blood Moon the Bayous are Swamps and the cost is unpayable" $ do
@@ -693,8 +693,8 @@ frailExhumationSpec s registry =
           cast = S.runPure S.identityAnswer gs (S.cast S.alice spell)
       Spec.assertBool s (not (S.castable S.alice spell gs)) "not castable"
       Spec.assertEqWith s "and not offered" (filter (S.isCastOf spell) (Action.legalActions S.alice gs)) []
-      Spec.assertEqWith s "nothing reached the stack" (length (TurnRegisters.stack (GameState.turn cast))) 0
-      Spec.assertEqWith s "and the Nightmare is still in the graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice cast)) 1
+      Spec.assertEqWith s "nothing reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn cast))) 0
+      Spec.assertEqWith s "and the Nightmare is still in the graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice cast)) 1
 
 -- alice controls `n` Mountains (all tapped when `tap` is True) and holds one
 -- Fireblast, with priority in her own precombat main phase. Loaded fresh
@@ -703,7 +703,7 @@ frailExhumationSpec s registry =
 fireblastBoard :: Printing.Printing -> Printing.Printing -> Int -> Bool -> (ObjectId.ObjectId, GameState.GameState)
 fireblastBoard mountain fireblastPrinting n tap =
   let base = S.landsInPlay mountain n
-      tapAll gs = List.foldl' (flip S.tapObject) gs (Set.toList (GameState.battlefield gs))
+      tapAll gs = Foldable.foldl' (flip S.tapObject) gs (Set.toList (GameState.battlefield gs))
       tapped = if tap then tapAll base else base
       (fireblast, gs1) = S.addHandCard fireblastPrinting S.alice tapped
    in ( fireblast,
@@ -733,7 +733,7 @@ fireblastSpec s registry =
       let (fireblast, gs) = fireblastBoard mountain fireblastPrinting 2 True
           candidates = Cost.costsFor S.alice (S.printingName fireblastPrinting) fireblast gs
           red = ManaSymbol.OfType (ManaType.Colored Color.Red)
-      Spec.assertEqWith s "two candidates" (length candidates) 2
+      Spec.assertEqWith s "two candidates" (Foldable.length candidates) 2
       Spec.assertEqWith
         s
         "the printed one first"
@@ -888,8 +888,8 @@ halfLifeSpec s registry =
               )
       (atOne, one) <- boardAt 1
       (atThree, three) <- boardAt 3
-      Spec.assertBool s (not (any (isActivateOf atOne) (Action.legalActions S.alice one))) "CR 118.3: at 1 life, half (1) plus the Confluence's 1 is unpayable, so the activation is not offered"
-      Spec.assertBool s (any (isActivateOf atThree) (Action.legalActions S.alice three)) "and at 3 life, half (2) plus 1 is payable, so it is"
+      Spec.assertBool s (not (Foldable.any (isActivateOf atOne) (Action.legalActions S.alice one))) "CR 118.3: at 1 life, half (1) plus the Confluence's 1 is unpayable, so the activation is not offered"
+      Spec.assertBool s (Foldable.any (isActivateOf atThree) (Action.legalActions S.alice three)) "and at 3 life, half (2) plus 1 is payable, so it is"
 
 -- Hatred {3}{B}{B} Instant: "As an additional cost to cast this spell, pay X
 -- life. Target creature gets +X/+0 until end of turn."
@@ -915,7 +915,7 @@ hatredSpec s registry =
           printed = Cost.Type.MkCost (Face.manaCost (S.combinedFace hatred)) (Face.additionalCosts (S.combinedFace hatred))
       Spec.assertEqWith s "the printed additional cost is CR 601.2b's variable" (Face.additionalCosts (S.combinedFace hatred)) [CostComponent.PayLife (CostAmount.Announced Binding.variableX)]
       Spec.assertBool s (Cost.hasVariable printed) "so the cost has a variable, though its mana part has none"
-      Spec.assertBool s (notElem ManaSymbol.Variable (foldMap ManaCost.unwrap (Face.manaCost (S.combinedFace hatred)))) "the mana part really has none"
+      Spec.assertBool s (Foldable.notElem ManaSymbol.Variable (foldMap ManaCost.unwrap (Face.manaCost (S.combinedFace hatred)))) "the mana part really has none"
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.PayLife (CostAmount.Announced Binding.variableX)) gs)) "and it is unpayable until announced"
       Spec.assertBool s (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.PayLife (CostAmount.Fixed 20)) gs) "while the announced 20 it substitutes to is payable"
     -- The same fence one keyword action over, and the same board serves: alice
@@ -996,7 +996,7 @@ hatredSpec s registry =
 announcing :: Bool -> ObjectId.ObjectId -> Prompt.Prompt r -> r
 announcing beholding victim p = case p of
   Prompt.ChooseCost _ _ _ candidates _ _
-    | Just cost <- List.find (\c -> not (null (Cost.Type.components (CandidateCost.cost c))) == beholding) candidates -> cost
+    | Just cost <- Foldable.find (\c -> not (Foldable.null (Cost.Type.components (CandidateCost.cost c))) == beholding) candidates -> cost
   _ -> targeting victim p
 
 -- Champion of the Weird {3}{B} 5/5 Creature -- Goblin Berserker: "As an
@@ -1020,7 +1020,7 @@ championOfTheWeirdSpec s registry =
       (champion, piker, brawler, _, gs) <- championBoard s registry True
       let resolved = S.runPure (beholdingOne brawler) (S.runPure (beholdingOne brawler) gs (S.cast S.alice champion)) Stack.resolveTop
       Spec.assertEqWith s "CR 406.2 the Brawler she beheld is in exile, and nothing else is" (namesIn Zone.Exile resolved) [cardNamed "Goblin Brawler"]
-      Spec.assertBool s (List.elem piker (Game.zoneMembers Zone.Hand S.alice resolved)) "and the Piker she did not choose is still in her hand"
+      Spec.assertBool s (Foldable.elem piker (Game.zoneMembers Zone.Hand S.alice resolved)) "and the Piker she did not choose is still in her hand"
       Spec.assertEqWith s "CR 608.3a and the Champion resolved onto the battlefield" (S.countOnBattlefieldByName (cardNamed "Champion of the Weird") S.alice resolved) 1
     Spec.it s "CR 607.2q the Champion leaving returns the exiled card to its owner's hand" $ do
       (champion, _, brawler, _, gs) <- championBoard s registry True
@@ -1071,7 +1071,7 @@ championBoard s registry goblins = do
 beholdingOne :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 beholdingOne which p = case p of
   Prompt.ChooseBehold _ _ _ candidates
-    | List.elem which (NonEmpty.toList candidates) -> which
+    | Foldable.elem which (NonEmpty.toList candidates) -> which
   _ -> S.identityAnswer p
 
 -- A card name, from its printed spelling.
@@ -1103,7 +1103,7 @@ kindleTheInnerFlameSpec s registry =
       let resolved = S.runPure (targeting ripper) (S.runPure (targeting ripper) gs (S.cast S.alice kindle)) Stack.resolveTop
           minted = Set.toList (GameState.battlefield resolved) \\ Set.toList (GameState.battlefield gs)
       Spec.assertEqWith s "CR 707.2 the flashback cast resolved into one token copy of the Ripper" (fmap (\o -> Projection.namesOf o resolved) minted) [Set.singleton (cardNamed "Sickle Ripper")]
-      Spec.assertBool s (all (\o -> Projection.hasKeyword Keyword.Haste o resolved) minted) "CR 707.9a and the copy has haste"
+      Spec.assertBool s (Foldable.all (\o -> Projection.hasKeyword Keyword.Haste o resolved) minted) "CR 707.9a and the copy has haste"
       Spec.assertEqWith s "CR 701.4a the Protector was revealed out of her hand" (S.revealsOf resolved) [(S.alice, Set.singleton (cardNamed "Gaea's Protector"))]
       Spec.assertEqWith s "CR 702.34a and the Kindle was exiled" (namesIn Zone.Exile resolved) [cardNamed "Kindle the Inner Flame"]
     -- CR 118.3 on the same mana, the Protector swapped for a Goblin Piker: two
@@ -1112,7 +1112,7 @@ kindleTheInnerFlameSpec s registry =
       (kindle, ripper, _, gs) <- kindleBoard s registry "Goblin Piker" []
       let cast = S.runPure (targeting ripper) gs (S.cast S.alice kindle)
       Spec.assertEqWith s "CR 118.3 the flashback cast is not offered at all" (filter (S.isCastOf kindle) (Action.legalActions S.alice gs)) []
-      Spec.assertEqWith s "and nothing reached the stack" (length (TurnRegisters.stack (GameState.turn cast))) 0
+      Spec.assertEqWith s "and nothing reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn cast))) 0
 
 -- alice's Kindle in her graveyard over two Mountains, a Glacial Crasher and a
 -- Sickle Ripper on her battlefield, `inHand` in her hand, and `extra` further
@@ -1128,7 +1128,7 @@ kindleBoard s registry inHand extra = do
   let base = S.landsFor mountain S.alice 2 (Setup.emptyGame S.bothPlayers)
       (_, withCrasher) = S.addPermanent crasher S.alice base
       (ripperId, withRipper) = S.addPermanent ripper S.alice withCrasher
-      withExtras = List.foldl' (\g printing -> snd (S.addPermanent printing S.alice g)) withRipper extras
+      withExtras = Foldable.foldl' (\g printing -> snd (S.addPermanent printing S.alice g)) withRipper extras
       (heldId, withHand) = S.addHandCard held S.alice withExtras
       (kindleId, gs) = S.addGraveyardCard kindle S.alice withHand
   pure
@@ -1165,7 +1165,7 @@ urgentNecropsySpec s registry =
       (gs, necropsy, giant) <- necropsyBoard s registry "Hill Giant" 1
       let cast = S.runPure (necropsyAnswer Nothing) gs (S.cast S.alice necropsy >> Stack.resolveTop)
       Spec.assertBool s (S.castable S.alice necropsy gs) "CR 601.2c with nothing targeted X is 0, so the cast is offered"
-      Spec.assertEqWith s "it resolved destroying nothing, and the Soil stayed" (elem giant (Game.zoneMembers Zone.Battlefield S.bob cast), length (Game.zoneMembers Zone.Graveyard S.alice cast)) (True, 2)
+      Spec.assertEqWith s "it resolved destroying nothing, and the Soil stayed" (Foldable.elem giant (Game.zoneMembers Zone.Battlefield S.bob cast), Foldable.length (Game.zoneMembers Zone.Graveyard S.alice cast)) (True, 2)
     -- CR 601.2f: X is the Giant's mana value once it is targeted -- one Soil (3)
     -- cannot reach it and CR 601.2h reverses the cast, two (6) can.
     Spec.it s "CR 601.2f targeting the Hill Giant makes X its mana value" $ do
@@ -1173,8 +1173,8 @@ urgentNecropsySpec s registry =
       (enough, necropsy', giant') <- necropsyBoard s registry "Hill Giant" 2
       let refused = S.runPure (necropsyAnswer (Just giant)) short (S.cast S.alice necropsy)
           paid = S.runPure (necropsyAnswer (Just giant')) enough (S.cast S.alice necropsy' >> Stack.resolveTop)
-      Spec.assertEqWith s "CR 601.2h one Soil cannot collect evidence 4, so the Giant survives and the Necropsy is back in hand" (elem giant (Game.zoneMembers Zone.Battlefield S.bob refused), S.handSize S.alice refused) (True, 1)
-      Spec.assertEqWith s "two Soils can, so the Giant is destroyed and both Soils are exiled" (Game.zoneMembers Zone.Battlefield S.bob paid, length (Game.zoneMembers Zone.Exile S.alice paid)) ([], 2)
+      Spec.assertEqWith s "CR 601.2h one Soil cannot collect evidence 4, so the Giant survives and the Necropsy is back in hand" (Foldable.elem giant (Game.zoneMembers Zone.Battlefield S.bob refused), S.handSize S.alice refused) (True, 1)
+      Spec.assertEqWith s "two Soils can, so the Giant is destroyed and both Soils are exiled" (Game.zoneMembers Zone.Battlefield S.bob paid, Foldable.length (Game.zoneMembers Zone.Exile S.alice paid)) ([], 2)
 
 -- Clever Concealment {2}{W}{W} Instant: "Convoke / Any number of target nonland
 -- permanents you control phase out." bob controls Hinata, Dawn-Crowned, so each
@@ -1197,7 +1197,7 @@ cleverConcealmentSpec s registry =
     let board lands =
           let withLands = S.landsFor plains S.alice lands (Setup.emptyGame S.bothPlayers)
               (_, withHinata) = S.addPermanent hinata S.bob withLands
-              withPikers = List.foldl' (\g _ -> snd (S.addPermanent piker S.alice g)) withHinata [1 .. 16 :: Int]
+              withPikers = Foldable.foldl' (\g _ -> snd (S.addPermanent piker S.alice g)) withHinata [1 .. 16 :: Int]
               (heldId, gs) = S.addHandCard concealment S.alice withPikers
            in ( heldId,
                 gs
@@ -1261,8 +1261,8 @@ shredMemorySpec s registry =
     let board his =
           let withLands = S.landsFor swamp S.alice 1 (Setup.emptyGame S.bothPlayers)
               (_, withHinata) = S.addPermanent hinata S.alice withLands
-              withWingmares = List.foldl' (\g _ -> snd (S.addPermanent wingmare S.alice g)) withHinata [1 .. 2 :: Int]
-              withThopters = List.foldl' (\g pid -> snd (S.addGraveyardCard thopter pid g)) withWingmares (S.alice : replicate his S.bob)
+              withWingmares = Foldable.foldl' (\g _ -> snd (S.addPermanent wingmare S.alice g)) withHinata [1 .. 2 :: Int]
+              withThopters = Foldable.foldl' (\g pid -> snd (S.addGraveyardCard thopter pid g)) withWingmares (S.alice : replicate his S.bob)
            in inMainPhase (S.addHandCard shred S.alice withThopters)
         (threeId, three) = board 3
         (twoId, two) = board 2
@@ -1292,7 +1292,7 @@ wideVerdictSpec s registry = Spec.describe s "Synthetic Wide Verdict" $ do
           let withLands = S.landsFor swamp S.alice lands (Setup.emptyGame S.bothPlayers)
               (_, withHinata) = S.addPermanent hinata S.bob withLands
               (_, withThopter) = S.addPermanent thopter S.bob withHinata
-              withPikers = List.foldl' (\g _ -> snd (S.addPermanent piker S.alice g)) withThopter [1 .. pikers :: Int]
+              withPikers = Foldable.foldl' (\g _ -> snd (S.addPermanent piker S.alice g)) withThopter [1 .. pikers :: Int]
            in inMainPhase (S.addHandCard verdict S.alice withPikers)
         (narrowId, narrow) = board 3 0
         (wideId, wide) = board 16 0
@@ -1363,13 +1363,13 @@ beholdTheSinisterSixSpec s registry = Spec.describe s "Behold the Sinister Six!"
     let board swamps =
           let withLands = S.landsFor swamp S.alice swamps (Setup.emptyGame S.bothPlayers)
               (_, withHinata) = S.addPermanent hinata S.bob withLands
-              buried = List.foldl' (\g card -> snd (S.addGraveyardCard card S.alice g)) withHinata named
+              buried = Foldable.foldl' (\g card -> snd (S.addGraveyardCard card S.alice g)) withHinata named
            in inMainPhase (S.addHandCard behold S.alice buried)
         (noneId, none) = board 0
         (walked, cut) = Cast.castAimable (const ()) Nothing 0 S.alice noneId none
     -- Offered or not at 0 and 7 Swamps is data/scenarios/cost/cr-601-2f-under-hinata-behold-the-sinister-six-*;
     -- the walk's length has no check kind, so it stays here.
-    Spec.assertEqWith s "CR 601.2c one aiming per target count from none to six, the walk not cut short" (length walked, cut) (7, False)
+    Spec.assertEqWith s "CR 601.2c one aiming per target count from none to six, the walk not cut short" (Foldable.length walked, cut) (7, False)
 
 -- Twelve vanilla creature cards, no two sharing a name.
 distinctCreatures :: [String]
@@ -1425,7 +1425,7 @@ necropsyBoard s registry victim soils = do
   giant <- S.printingOf s registry victim
   necropsy <- S.printingOf s registry "Urgent Necropsy"
   let withLands = S.landsFor swamp S.alice 1 (S.landsFor forest S.alice 3 (Setup.emptyGame S.bothPlayers))
-      withSoils = List.foldl' (\g _ -> snd (S.addGraveyardCard soil S.alice g)) withLands [1 .. soils]
+      withSoils = Foldable.foldl' (\g _ -> snd (S.addGraveyardCard soil S.alice g)) withLands [1 .. soils]
       (giantId, withGiant) = S.addPermanent giant S.bob withSoils
       (necropsyId, gs) = S.addHandCard necropsy S.alice withGiant
   pure
@@ -1704,7 +1704,7 @@ evolvingWildsSpec s registry =
             Payment.Unpaid -> False
       Spec.assertEqWith s "CR 601.2h the payer was asked to order nothing" asked []
       Spec.assertBool s isPaid "CR 601.2h the cost was paid in full"
-      Spec.assertEqWith s "CR 701.21a with the land in the graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+      Spec.assertEqWith s "CR 701.21a with the land in the graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
 
 -- alice controls Evolving Wilds, untapped, and nothing else.
 evolvingWildsBoard :: Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
@@ -1730,12 +1730,12 @@ randomDiscardSpec s registry =
     helm <- S.printingOf s registry "Coral Helm"
     piker <- S.printingOf s registry "Goblin Piker"
     let (helmId, g0) = S.addPermanent helm S.alice (Setup.emptyGame S.bothPlayers)
-        board = foldr (\_ gs -> snd (S.addHandCard piker S.alice gs)) g0 [1 :: Int, 2, 3]
+        board = Foldable.foldr (\_ gs -> snd (S.addHandCard piker S.alice gs)) g0 [1 :: Int, 2, 3]
         discard selection = CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) selection Nothing)
         payment = Cost.payComponents S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice helmId [discard CardSelection.AtRandom, discard CardSelection.ByChoice]
         ((_, after), asked) = State.runState (Engine.runGame recordingDiscards board payment) []
-    Spec.assertEqWith s "CR 601.2h the choice comes first and nothing is ordered" (fmap (fmap length) asked) [("ChooseDiscard", 3), ("RandomObject", 2)]
-    Spec.assertEqWith s "CR 701.9a and both cards were discarded" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 2
+    Spec.assertEqWith s "CR 601.2h the choice comes first and nothing is ordered" (fmap (fmap Foldable.length) asked) [("ChooseDiscard", 3), ("RandomObject", 2)]
+    Spec.assertEqWith s "CR 701.9a and both cards were discarded" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 2
 
 -- CR 601.2h with CR 406.4: a PutExiledIntoGraveyard component is random only
 -- for a payer who may not look at the pile, so the same component changes pass
@@ -1748,7 +1748,7 @@ pileDrawSpec s registry =
     piker <- S.printingOf s registry "Goblin Piker"
     giant <- S.printingOf s registry "Hill Giant"
     let (helmId, g0) = S.addPermanent helm S.alice (Setup.emptyGame S.bothPlayers)
-        withHand = foldr (\_ gs -> snd (S.addHandCard piker S.alice gs)) g0 [1 :: Int, 2, 3]
+        withHand = Foldable.foldr (\_ gs -> snd (S.addHandCard piker S.alice gs)) g0 [1 :: Int, 2, 3]
         (giantA, g1) = S.addExiledCard giant S.bob withHand
         (giantB, faceUp) = S.addExiledCard giant S.bob g1
         turnDown gs oid = gs {GameState.objects = Map.adjust (\obj -> obj {Object.exiledFaceDown = True}) oid (GameState.objects gs)}
@@ -1772,9 +1772,9 @@ pileDrawSpec s registry =
     -- CR 118.3, asked of the component alone: the claim withholds the offer too.
     Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice helmId exiled withHand)) "unpayable with nothing in exile"
     Spec.assertBool s (Cost.canPayComponent Map.empty S.alice helmId exiled faceDown) "and payable out of a face-down pile"
-    Spec.assertEqWith s "CR 601.2h the discard comes first and the pile is drawn from last" (fmap (fmap length) askedDown) [("ChooseDiscard", 3), ("RandomObject", 2)]
-    Spec.assertEqWith s "CR 400.3 and the drawn Giant is in bob's graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob afterDown)) 1
-    Spec.assertEqWith s "CR 406.4 face up, the card is chosen in the first pass" (fmap (fmap length) askedUp) [("OrderCostComponents", 0), ("ChoosePile", 2), ("ChooseDiscard", 3)]
+    Spec.assertEqWith s "CR 601.2h the discard comes first and the pile is drawn from last" (fmap (fmap Foldable.length) askedDown) [("ChooseDiscard", 3), ("RandomObject", 2)]
+    Spec.assertEqWith s "CR 400.3 and the drawn Giant is in bob's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob afterDown)) 1
+    Spec.assertEqWith s "CR 406.4 face up, the card is chosen in the first pass" (fmap (fmap Foldable.length) askedUp) [("OrderCostComponents", 0), ("ChoosePile", 2), ("ChooseDiscard", 3)]
     -- CR 406.4 draws over the whole pile, so a draw naming alice's own card
     -- fails "an opponent owns" and the cost is unpaid; the answerer draws the
     -- pile's first card, hers.
@@ -1792,7 +1792,7 @@ pileDrawSpec s registry =
             }
         ((outcome, afterMixed), _) = State.runState (Engine.runGame recordingDiscards mixed (Cost.payComponents S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice helmId [exiled])) []
     Spec.assertEqWith s "CR 406.4 a drawn card the criterion refuses leaves the cost unpaid" outcome Payment.Unpaid
-    Spec.assertEqWith s "and alice's graveyard stays empty" (length (Game.zoneMembers Zone.Graveyard S.alice afterMixed)) 0
+    Spec.assertEqWith s "and alice's graveyard stays empty" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice afterMixed)) 0
 
 -- Each question a discard cost asks, by its candidates, in order (a pile by its
 -- first card).
@@ -1837,7 +1837,7 @@ millikinSpec s registry =
         s
         (Cost.orderObservable [CostComponent.TapThis, CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 1 Zone.Graveyard)])
         "both parts are order-sensitive, so it is the CR 601.2h partition and not orderSensitive that leaves nothing to ask"
-      Spec.assertEqWith s "the control: two parts of the ONE pass are ordered by the payer" (length sharedPass) 1
+      Spec.assertEqWith s "the control: two parts of the ONE pass are ordered by the payer" (Foldable.length sharedPass) 1
 
 -- Millikin on the battlefield, settled and untapped, with `cards` copies of it
 -- in alice's library, and alice holding priority in her own precombat main
@@ -1845,7 +1845,7 @@ millikinSpec s registry =
 millikinBoard :: Printing.Printing -> Int -> (ObjectId.ObjectId, GameState.GameState)
 millikinBoard millikin cards =
   let (millikinId, g1) = S.addPermanent millikin S.alice (Setup.emptyGame S.bothPlayers)
-      stocked = foldr (\p gs -> snd (S.addLibraryCard p S.alice gs)) g1 (replicate cards millikin)
+      stocked = Foldable.foldr (\p gs -> snd (S.addLibraryCard p S.alice gs)) g1 (replicate cards millikin)
    in ( millikinId,
         stocked
           { GameState.turn =
@@ -1910,12 +1910,12 @@ bloomExiling bloomId fuel victim p = case p of
   Prompt.ChooseManaSource _ _ _ candidates _ -> do
     used <- State.get
     let offered = NonEmpty.toList candidates
-    if not used && elem bloomId offered
+    if not used && Foldable.elem bloomId offered
       then do
         State.put True
         pure (Just bloomId)
-      else pure (Just (Maybe.fromMaybe (NonEmpty.head candidates) (List.find (/= bloomId) offered)))
-  Prompt.ChooseCardInHand _ _ _ candidates -> pure (Maybe.fromMaybe (NonEmpty.head candidates) (List.find (== fuel) (NonEmpty.toList candidates)))
+      else pure (Just (Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (/= bloomId) offered)))
+  Prompt.ChooseCardInHand _ _ _ candidates -> pure (Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (== fuel) (NonEmpty.toList candidates)))
   _ -> pure (targeting victim p)
 
 trumpetingCarnosaurSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -1934,12 +1934,12 @@ trumpetingCarnosaurSpec s registry =
           (carnosaurId, _, pikerId, after) <- run True
           Spec.assertEqWith s "the Piker took no damage" (fmap Object.damage (Game.lookupObject pikerId after)) (Just 0)
           Spec.assertEqWith s "CR 734.1 and the Carnosaur is back in alice's hand" (fmap Object.zone (Game.lookupObject carnosaurId after)) (Just Zone.Hand)
-          Spec.assertEqWith s "with nothing on the stack" (length (TurnRegisters.stack (GameState.turn after))) 0
+          Spec.assertEqWith s "with nothing on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
         Spec.it s "CR 605.3a exiling another card pays the same cost and resolves" $ do
           (carnosaurId, fuelId, pikerId, after) <- run False
           Spec.assertEqWith s "CR 120.3e the Piker took the 3 damage" (fmap Object.damage (Game.lookupObject pikerId after)) (Just 3)
           Spec.assertBool s (Maybe.isNothing (Game.lookupObject carnosaurId after)) "and the Carnosaur left the hand as a discard (CR 400.7)"
-          Spec.assertEqWith s "landing in the graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+          Spec.assertEqWith s "landing in the graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
           Spec.assertBool s (Maybe.isNothing (Game.lookupObject fuelId after)) "while the Mountain card paid the Bloom"
 
 -- CR 734.1 where the payment is NOT the whole of the action: a cast has put its
@@ -1975,7 +1975,7 @@ announcedReversalSpec s registry = Spec.describe s "Reversal after an announceme
 -- `n` copies of one printing onto alice's battlefield, ids in creation order.
 addPermanents :: Printing.Printing -> Int -> GameState.GameState -> ([ObjectId.ObjectId], GameState.GameState)
 addPermanents printing n gs =
-  List.foldl'
+  Foldable.foldl'
     (\(ids, acc) _ -> let (oid, next) = S.addPermanent printing S.alice acc in (ids <> [oid], next))
     ([], gs)
     (replicate n ())
@@ -1990,7 +1990,7 @@ addPermanents printing n gs =
 convoking :: ManaCost.ManaCost -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 convoking wanted tapped p = case p of
   Prompt.ChooseCost _ _ _ candidates _ _ -> Cost.firstOffered (filter ((== Just wanted) . Cost.Type.mana . CandidateCost.cost) candidates)
-  Prompt.ChooseTaps _ _ _ _ candidates _ -> Set.fromList (filter (\x -> elem x tapped) candidates)
+  Prompt.ChooseTaps _ _ _ _ candidates _ -> Set.fromList (filter (\x -> Foldable.elem x tapped) candidates)
   _ -> S.identityAnswer p
 
 -- CR 734.1 at CR 601.2h: which spell or ability a decline in the mana window
@@ -2011,7 +2011,7 @@ manaPaymentWithdrawalSpec s registry = Spec.describe s "Mana payment withdrawal"
       recording preferred p = case p of
         Prompt.ChooseManaSource _ _ _ candidates withdrawn -> do
           State.modify' (<> [withdrawn])
-          pure (List.find (\x -> elem x (NonEmpty.toList candidates)) preferred)
+          pure (Foldable.find (\x -> Foldable.elem x (NonEmpty.toList candidates)) preferred)
         Prompt.ChooseExtraManaSource {} -> pure Nothing
         _ -> pure (S.identityAnswer p)
   -- Izzet Signet {2} Artifact: "{1}, {T}: Add {U}{R}." Its own {1} is a nested
@@ -2101,7 +2101,7 @@ manaOwed manaCost =
   let sizeOf symbol = case symbol of
         ManaSymbol.Generic n -> n
         _ -> 1
-   in sum (fmap sizeOf (ManaCost.unwrap manaCost))
+   in Foldable.sum (fmap sizeOf (ManaCost.unwrap manaCost))
 
 -- Mind Grind {X}{U}{B} Sorcery: "Each opponent reveals cards from the top of
 -- their library until they reveal X land cards, then puts all cards revealed
@@ -2119,12 +2119,12 @@ mindGrindSpec s registry = Spec.describe s "Mind Grind" $ do
         castAt answer = S.runPure answer gs (do Cast.castSpell S.manaPerformer S.alice spell (S.soleFaceName spell gs) Facing.FaceUp; Stack.resolveTop)
         zero = castAt (\p -> case p of Prompt.ChooseX {} -> XDecision.Announces 0; _ -> S.identityAnswer p)
         least = castAt (\p -> case p of Prompt.ChooseX _ _ _ _ floorX _ -> XDecision.Announces floorX; _ -> S.identityAnswer p)
-        graveyard pid = length . Game.zoneMembers Zone.Graveyard pid
+        graveyard pid = Foldable.length . Game.zoneMembers Zone.Graveyard pid
     Spec.assertEqWith s "CR 101.1 at X=0 Mind Grind is still in alice's hand" (S.handSize S.alice zero) 1
     Spec.assertEqWith s "and bob milled nothing" (graveyard S.bob zero) 0
     Spec.assertEqWith s "at the prompt's least X bob milled down to his first land" (graveyard S.bob least) 2
     Spec.assertEqWith s "and carol hers" (graveyard S.carol least) 1
-    Spec.assertEqWith s "and alice, no opponent, kept her library" (length (Game.zoneMembers Zone.Library S.alice least)) 1
+    Spec.assertEqWith s "and alice, no opponent, kept her library" (Foldable.length (Game.zoneMembers Zone.Library S.alice least)) 1
 
 -- Three seats, so "each opponent" is not each player. alice has an Island, a
 -- Swamp and `n` Mountains, one card in her library and Mind Grind in hand; bob's
@@ -2137,7 +2137,7 @@ mindGrindBoard s registry n = do
   mountain <- S.printingOf s registry "Mountain"
   piker <- S.printingOf s registry "Goblin Piker"
   let lands = S.landsFor mountain S.alice n (S.landsFor swamp S.alice 1 (S.landsFor island S.alice 1 S.threePlayerGame))
-      stock pid printings g = List.foldl' (\acc p -> snd (S.addLibraryCard p pid acc)) g printings
+      stock pid printings g = Foldable.foldl' (\acc p -> snd (S.addLibraryCard p pid acc)) g printings
       -- Each added card goes on top, so these lists read bottom-up.
       stocked = stock S.carol [piker, mountain] (stock S.bob [piker, mountain, piker] (stock S.alice [mountain] lands))
       (spell, gs) = S.addHandCard grind S.alice stocked
@@ -2178,7 +2178,7 @@ lightUpTheNightSpec s registry = Spec.describe s "Light Up the Night" $ do
     Spec.assertEqWith s "and bob, a player, X alone" (S.lifeOf S.bob atBob) (Just 18)
     Spec.assertEqWith s "CR 122.1 two of Jace's three loyalty counters paid for it" (S.counterOf CounterKind.Loyalty jaceId atGiant) 1
     Spec.assertEqWith s "beside {3}{R}, four Mountains" (S.tappedCount S.alice atGiant) 4
-    Spec.assertEqWith s "CR 702.34a and the card was exiled" (length (Game.zoneMembers Zone.Exile S.alice atGiant), Game.zoneMembers Zone.Graveyard S.alice atGiant) (1, [])
+    Spec.assertEqWith s "CR 702.34a and the card was exiled" (Foldable.length (Game.zoneMembers Zone.Exile S.alice atGiant), Game.zoneMembers Zone.Graveyard S.alice atGiant) (1, [])
   -- A pair varying the ANNOUNCED value alone. The 1 is answered with the
   -- least value ChooseX carries, so the prompt's floor is read too.
   Spec.it s "CR 101.1 cast for its flashback cost an announced X of 0 is refused, and the floor of 1 is not" $ do
@@ -2194,8 +2194,8 @@ lightUpTheNightSpec s registry = Spec.describe s "Light Up the Night" $ do
   Spec.it s "CR 101.1/601.2 the flashback is not offered when no X of 1 or more is payable" $ do
     (bare, _, _, bareGs) <- lightUpBoard s registry S.addGraveyardCard 4 Nothing
     (held, _, _, heldGs) <- lightUpBoard s registry S.addGraveyardCard 4 (Just 1)
-    Spec.assertBool s (not (any (S.isCastOf bare) (Action.legalActions S.alice bareGs))) "with no planeswalker no X of 1 is payable, so no cast is offered"
-    Spec.assertBool s (any (S.isCastOf held) (Action.legalActions S.alice heldGs)) "and one loyalty counter on Jace pays X=1, so one is"
+    Spec.assertBool s (not (Foldable.any (S.isCastOf bare) (Action.legalActions S.alice bareGs))) "with no planeswalker no X of 1 is payable, so no cast is offered"
+    Spec.assertBool s (Foldable.any (S.isCastOf held) (Action.legalActions S.alice heldGs)) "and one loyalty counter on Jace pays X=1, so one is"
   -- "If you cast this spell this way": the printed {X}{R} carries no floor.
   Spec.it s "CR 101.1 cast from hand for {X}{R} the floor does not bind, and X=0 deals 1 to a creature" $ do
     (spell, _, giantId, gs) <- lightUpBoard s registry S.addHandCard 1 Nothing
@@ -2293,10 +2293,10 @@ waterbendersRestorationSpec s registry = Spec.describe s "Waterbender's Restorat
         (pikers, crawlspaces) = List.splitAt 3 tappable
         answer :: Prompt.Prompt r -> r
         answer p = case p of
-          Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, candidates) -> Set.filter (\x -> elem x (fmap Recipient.ToCreature (take 2 pikers))) candidates) sets
+          Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, candidates) -> Set.filter (\x -> Foldable.elem x (fmap Recipient.ToCreature (take 2 pikers))) candidates) sets
           _ -> waterbendingX 2 (ManaCost.MkManaCost [blue, blue]) (take 2 crawlspaces) p
         resolved = S.runPure answer (S.runPure answer gs (S.cast S.alice spell)) Stack.resolveTop
-    Spec.assertEqWith s "CR 601.2c X = 2: two of alice's three Pikers were exiled" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Goblin Piker")) S.alice resolved, length (Game.zoneMembers Zone.Exile S.alice resolved)) (1, 2)
+    Spec.assertEqWith s "CR 601.2c X = 2: two of alice's three Pikers were exiled" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Goblin Piker")) S.alice resolved, Foldable.length (Game.zoneMembers Zone.Exile S.alice resolved)) (1, 2)
     -- The taps, which the assertion above does not see: an X paid out of
     -- nowhere would also have exiled two Pikers.
     Spec.assertEqWith s "CR 701.67a and four permanents are tapped -- two Crawlspaces for the waterbend cost and both Islands" (S.tappedCount S.alice resolved) 4
@@ -2315,7 +2315,7 @@ spiritWaterRevivalSpec s registry = Spec.describe s "Spirit Water Revival" $ do
   Spec.it s "CR 118.8b the spell reads whether its optional waterbend {6} was paid" $ do
     (spell, _, gs) <- optionalWaterbendBoard s registry "Spirit Water Revival" 3
     let resolved paid = S.runPure (optionalWaterbending paid) (S.runPure (optionalWaterbending paid) gs (S.cast S.alice spell)) Stack.resolveTop
-        outcome after = (S.handSize S.alice after, length (Game.zoneMembers Zone.Graveyard S.alice after), length (Game.zoneMembers Zone.Exile S.alice after))
+        outcome after = (S.handSize S.alice after, Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after), Foldable.length (Game.zoneMembers Zone.Exile S.alice after))
     Spec.assertEqWith s "CR 118.8b paid: her graveyard was shuffled away, she drew seven, and the spell is in exile" (outcome (resolved True)) (7, 0, 1)
     Spec.assertEqWith s "unpaid: she drew two, and her graveyard's Water Whip stayed" (outcome (resolved False)) (2, 1, 1)
     -- The taps, which the assertions above do not see: a {6} paid out of
@@ -2367,7 +2367,7 @@ hamaSpec s registry = Spec.describe s "Hama, the Bloodbender" $ do
     let answer :: Prompt.Prompt r -> r
         answer = waterbending (ManaCost.MkManaCost []) (take 2 pikers)
         resolved = S.runPure answer (S.runPure answer gs (S.cast S.alice exiled)) Stack.resolveTop
-        offered board = any (S.isCastOf exiled) (Action.legalActions S.alice board)
+        offered board = Foldable.any (S.isCastOf exiled) (Action.legalActions S.alice board)
     Spec.assertEqWith s "CR 701.67a Think Twice resolved off two Pikers: alice drew a card, and seven permanents are tapped -- Hama's five Islands and two Pikers" (S.handSize S.alice resolved, S.tappedCount S.alice resolved) (1, 7)
     Spec.assertEqWith
       s
@@ -2409,10 +2409,10 @@ hamaBoard s registry milled taxed spare = do
   card <- S.printingOf s registry milled
   whip <- S.printingOf s registry "Water Whip"
   thalia <- S.printingOf s registry "Thalia, Guardian of Thraben"
-  let (pikers, gs1) = List.foldl' (\(ids, gs) printing -> let (oid, next) = S.addPermanent printing S.alice gs in (ids <> [oid], next)) ([], S.landsInPlay island (5 + spare)) [piker, piker, piker]
+  let (pikers, gs1) = Foldable.foldl' (\(ids, gs) printing -> let (oid, next) = S.addPermanent printing S.alice gs in (ids <> [oid], next)) ([], S.landsInPlay island (5 + spare)) [piker, piker, piker]
       gs2 = if taxed then snd (S.addPermanent thalia S.bob gs1) else gs1
-      stocked = List.foldl' (\acc printing -> snd (S.addLibraryCard printing S.bob acc)) gs2 [card, island, piker]
-      drawable = snd (S.addGraveyardCard whip S.alice (List.foldl' (\acc _ -> snd (S.addLibraryCard island S.alice acc)) stocked [1 .. 8 :: Int]))
+      stocked = Foldable.foldl' (\acc printing -> snd (S.addLibraryCard printing S.bob acc)) gs2 [card, island, piker]
+      drawable = snd (S.addGraveyardCard whip S.alice (Foldable.foldl' (\acc _ -> snd (S.addLibraryCard island S.alice acc)) stocked [1 .. 8 :: Int]))
       (spell, gs3) = S.addHandCard hama S.alice drawable
       gs4 =
         gs3
@@ -2444,7 +2444,7 @@ optionalWaterbending paid p =
         CostComponent.Waterbend _ -> True
         _ -> False
    in case p of
-        Prompt.ChooseCost _ _ _ candidates _ _ -> Cost.firstOffered (List.sortOn (maybe 0 manaOwed . Cost.Type.mana . CandidateCost.cost) (filter ((== paid) . any isWaterbend . Cost.Type.components . CandidateCost.cost) candidates))
+        Prompt.ChooseCost _ _ _ candidates _ _ -> Cost.firstOffered (List.sortOn (maybe 0 manaOwed . Cost.Type.mana . CandidateCost.cost) (filter ((== paid) . Foldable.any isWaterbend . Cost.Type.components . CandidateCost.cost) candidates))
         Prompt.ChooseTaps _ _ _ _ candidates wanted -> Set.fromList (take (Natural.Extra.toIntSaturating wanted) candidates)
         _ -> S.identityAnswer p
 
@@ -2456,7 +2456,7 @@ optionalWaterbendBoard s registry name islands = do
   (spell, tappable, gs) <- waterbendSpellBoard s registry name islands False
   island <- S.printingOf s registry "Island"
   whip <- S.printingOf s registry "Water Whip"
-  let stocked = List.foldl' (\acc _ -> snd (S.addLibraryCard island S.alice acc)) gs [1 .. 6 :: Int]
+  let stocked = Foldable.foldl' (\acc _ -> snd (S.addLibraryCard island S.alice acc)) gs [1 .. 6 :: Int]
   pure (spell, tappable, snd (S.addGraveyardCard whip S.alice stocked))
 
 -- alice holds the named card, controls `islands` Islands, three Goblin Pikers
@@ -2472,7 +2472,7 @@ waterbendSpellBoard s registry name islands taxed = do
   piker <- S.printingOf s registry "Goblin Piker"
   crawlspace <- S.printingOf s registry "Crawlspace"
   thalia <- S.printingOf s registry "Thalia, Guardian of Thraben"
-  let (tappable, gs1) = List.foldl' (\(ids, gs) printing -> let (oid, next) = S.addPermanent printing S.alice gs in (ids <> [oid], next)) ([], S.landsInPlay island islands) [piker, piker, piker, crawlspace, crawlspace, crawlspace]
+  let (tappable, gs1) = Foldable.foldl' (\(ids, gs) printing -> let (oid, next) = S.addPermanent printing S.alice gs in (ids <> [oid], next)) ([], S.landsInPlay island islands) [piker, piker, piker, crawlspace, crawlspace, crawlspace]
       gs2 = if taxed then snd (S.addPermanent thalia S.bob gs1) else gs1
       (_, gs3) = S.addLibraryCard island S.alice gs2
       (_, gs4) = S.addLibraryCard island S.alice gs3
@@ -2500,7 +2500,7 @@ waterbendSpellBoard s registry name islands taxed = do
 -- apart.
 assistBoard :: Int -> Int -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
 assistBoard mountains plainses forest mountain plains card =
-  let place printing who n gs = List.foldl' (\(ids, acc) _ -> let (oid, next) = S.addPermanent printing who acc in (ids <> [oid], next)) ([], gs) (replicate n ())
+  let place printing who n gs = Foldable.foldl' (\(ids, acc) _ -> let (oid, next) = S.addPermanent printing who acc in (ids <> [oid], next)) ([], gs) (replicate n ())
       (forestId, gs1) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
       (_, gs2) = place mountain S.alice mountains gs1
       (plainsIds, gs3) = place plains S.bob plainses gs2
@@ -2575,10 +2575,10 @@ assistSpec s registry = Spec.describe s "Charging Binox" $ do
 assisting :: Maybe PlayerId.PlayerId -> Natural.Natural -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 assisting helper amount forestId plainsIds p =
   let wanted who = if who == S.bob then plainsIds else [forestId]
-      pick who candidates = List.find (\x -> elem x (wanted who)) (NonEmpty.toList candidates)
+      pick who candidates = Foldable.find (\x -> Foldable.elem x (wanted who)) (NonEmpty.toList candidates)
    in case p of
         Prompt.ChooseAssistant _ _ _ candidates -> case helper of
-          Just who | elem who (NonEmpty.toList candidates) -> Just who
+          Just who | Foldable.elem who (NonEmpty.toList candidates) -> Just who
           _ -> Nothing
         Prompt.ChooseAssistAmount {} -> amount
         Prompt.ChooseManaSource _ who _ candidates _ -> pick who candidates
@@ -2672,7 +2672,7 @@ reversingSome wanted decide p =
   let next candidates = do
         (queue, asked) <- State.get
         case queue of
-          oid : rest | elem oid candidates -> Just oid <$ State.put (rest, asked)
+          oid : rest | Foldable.elem oid candidates -> Just oid <$ State.put (rest, asked)
           _ -> pure Nothing
    in case p of
         Prompt.ChooseManaSource _ _ _ candidates _ -> next candidates
@@ -2680,9 +2680,9 @@ reversingSome wanted decide p =
         Prompt.ReverseManaAbilities _ _ sources -> do
           (queue, asked) <- State.get
           State.put (queue, asked <> [NonEmpty.toList sources])
-          pure (decide (length asked) (NonEmpty.head sources))
-        Prompt.ChooseManaYield _ _ _ candidates -> pure (Maybe.fromMaybe (NonEmpty.head candidates) (List.find ((==) wanted . fmap ManaUnit.manaType . Mana.yieldUnits) (NonEmpty.toList candidates)))
-        Prompt.AnnounceHybridHalf _ _ _ _ offers -> pure (Maybe.fromMaybe (NonEmpty.head offers) (List.find (\x -> elem x wanted) (NonEmpty.toList offers)))
+          pure (decide (Foldable.length asked) (NonEmpty.head sources))
+        Prompt.ChooseManaYield _ _ _ candidates -> pure (Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find ((==) wanted . fmap ManaUnit.manaType . Mana.yieldUnits) (NonEmpty.toList candidates)))
+        Prompt.AnnounceHybridHalf _ _ _ _ offers -> pure (Maybe.fromMaybe (NonEmpty.head offers) (Foldable.find (\x -> Foldable.elem x wanted) (NonEmpty.toList offers)))
         _ -> pure (S.identityAnswer p)
 
 redType :: ManaType.ManaType
@@ -2713,8 +2713,8 @@ targetCostBoard :: Printing.Printing -> Int -> Printing.Printing -> [Printing.Pr
 targetCostBoard land lands spell victims library =
   let g0 = S.landsFor land S.alice lands (Setup.emptyGame S.bothPlayers)
       (spellId, g1) = S.addHandCard spell S.alice g0
-      (victimIds, g2) = List.foldl' (\(ids, g) p -> let (oid, g') = S.addPermanent p S.bob g in (ids <> [oid], g')) ([], g1) victims
-      g3 = List.foldl' (\g p -> snd (S.addLibraryCard p S.bob g)) g2 library
+      (victimIds, g2) = Foldable.foldl' (\(ids, g) p -> let (oid, g') = S.addPermanent p S.bob g in (ids <> [oid], g')) ([], g1) victims
+      g3 = Foldable.foldl' (\g p -> snd (S.addLibraryCard p S.bob g)) g2 library
    in ( spellId,
         victimIds,
         g3
@@ -2806,7 +2806,7 @@ humOfTheRadixSpec s registry = Spec.describe s "Hum of the Radix" $ do
     Spec.assertEqWith s "CR 109.5 bob's two artifacts, not alice's one: {2}" (S.tappedCount S.bob bobs) 2
     Spec.assertEqWith s "alice's own one: {1}" (S.tappedCount S.alice alices) 1
     Spec.assertEqWith s "carol controls none: {0}" (S.tappedCount S.carol carols) 0
-    Spec.assertEqWith s "and all three casts were made" (fmap (length . (TurnRegisters.stack . GameState.turn)) [bobs, alices, carols]) [1, 1, 1]
+    Spec.assertEqWith s "and all three casts were made" (fmap (Foldable.length . (TurnRegisters.stack . GameState.turn)) [bobs, alices, carols]) [1, 1, 1]
 
 -- Kopala, Warden of Waves {1}{U}{U} Legendary Creature -- Merfolk Wizard 2/2
 -- (Oracle text checked against Scryfall 2026-10-10): "Spells your opponents cast
@@ -2837,7 +2837,7 @@ kopalaSpec s registry = Spec.describe s "Kopala, Warden of Waves" $ do
         pure (kopalaId, aliceMerfolk, carolMerfolk, pikerId, sorcererId, theAbility sorcerer, distractionId, g6)
       aimingAt :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
       aimingAt wanted p = case p of
-        Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, legal) -> Set.filter (\r -> elem (Recipient.objectOf r) (fmap Just wanted)) legal) asked
+        Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, legal) -> Set.filter (\r -> Foldable.elem (Recipient.objectOf r) (fmap Just wanted)) legal) asked
         _ -> S.identityAnswer p
   -- Fulgent Distraction is {2}{W}; the pair differs in the aim alone.
   Spec.it s "CR 601.2c / 601.2f an opponent's spell costs {2} more once, however many of alice's Merfolk it targets" $ do
@@ -2849,7 +2849,7 @@ kopalaSpec s registry = Spec.describe s "Kopala, Warden of Waves" $ do
     Spec.assertEqWith s "CR 109.5 two of alice's Merfolk: {4}{W}, five Plains, not seven" (S.tappedCount S.bob both) 5
     Spec.assertEqWith s "one of alice's Merfolk beside bob's Piker: the same five" (S.tappedCount S.bob one) 5
     Spec.assertEqWith s "carol's Merfolk is not a Merfolk alice controls: {2}{W}, three" (S.tappedCount S.bob carols) 3
-    Spec.assertEqWith s "and all three casts were made" (fmap (length . (TurnRegisters.stack . GameState.turn)) [both, one, carols]) [1, 1, 1]
+    Spec.assertEqWith s "and all three casts were made" (fmap (Foldable.length . (TurnRegisters.stack . GameState.turn)) [both, one, carols]) [1, 1, 1]
   -- Prodigal Sorcerer's "{T}: This creature deals 1 damage to any target" costs
   -- no mana, so the Sorcerer is the only permanent of bob's an untaxed
   -- activation taps.
@@ -2860,4 +2860,4 @@ kopalaSpec s registry = Spec.describe s "Kopala, Warden of Waves" $ do
         atCarol = shootAt carolMerfolk
     Spec.assertEqWith s "CR 601.2f at alice's Merfolk: the Sorcerer and two Plains" (S.tappedCount S.bob atAlice) 3
     Spec.assertEqWith s "at carol's Merfolk: the Sorcerer alone" (S.tappedCount S.bob atCarol) 1
-    Spec.assertEqWith s "and both activations are on the stack" (fmap (length . (TurnRegisters.stack . GameState.turn)) [atAlice, atCarol]) [1, 1]
+    Spec.assertEqWith s "and both activations are on the stack" (fmap (Foldable.length . (TurnRegisters.stack . GameState.turn)) [atAlice, atCarol]) [1, 1]

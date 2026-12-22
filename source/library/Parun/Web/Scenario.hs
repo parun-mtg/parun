@@ -35,7 +35,7 @@ import qualified Parun.Web.Replay as Web.Replay
 -- | A path's name beneath the root, less its extension.
 nameOf :: FilePath -> FilePath -> Text.Text
 nameOf root path =
-  let beneath = Text.pack (drop (length root + 1) path)
+  let beneath = Text.pack (drop (Foldable.length root + 1) path)
    in Maybe.fromMaybe beneath (Text.stripSuffix (Text.pack ".json") beneath)
 
 -- | Each seat's deck as a replay names it, in seating order: a game
@@ -45,7 +45,7 @@ placesOf :: Maybe History.Game -> Scenario.Type.Scenario -> [Text.Text]
 placesOf played scenario =
   let labels = Scenario.seatsOf scenario
    in case (played, Scenario.Type.start scenario) of
-        (Just game, _) | length (History.seats game) == length labels -> fmap History.deck (History.seats game)
+        (Just game, _) | Foldable.length (History.seats game) == Foldable.length labels -> fmap History.deck (History.seats game)
         (_, Start.FromDecks _ entrants _ _) -> fmap (\entrant -> Maybe.fromMaybe (Label.unwrap (Entrant.name entrant)) (DeckList.nameOf (Text.unlines (Entrant.deck entrant)))) (Foldable.toList entrants)
         _ -> fmap (\label -> Label.unwrap label <> Text.pack ", as the board stands") labels
 

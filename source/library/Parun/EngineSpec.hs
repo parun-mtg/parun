@@ -22,6 +22,7 @@
 -- "one departure does not decide a three-player game" by DepartureSpec.
 module Parun.EngineSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
@@ -66,8 +67,8 @@ cardBackedCount gs =
 
 -- Every player's life, and every player's starting life, summed.
 life, startingLife :: GameState.GameState -> Integer
-life = sum . fmap Player.life . Map.elems . GameState.players
-startingLife = sum . fmap Player.startingLife . Map.elems . GameState.players
+life = Foldable.sum . fmap Player.life . Map.elems . GameState.players
+startingLife = Foldable.sum . fmap Player.startingLife . Map.elems . GameState.players
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Engine" $ do

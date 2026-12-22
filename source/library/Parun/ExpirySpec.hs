@@ -16,7 +16,7 @@
 -- chapter II for CR 611.2b's conditional one), stay here at the bottom of the file.
 module Parun.ExpirySpec where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -149,13 +149,13 @@ handoffSpec s = Spec.describe s "DropAtTurnOf" $ do
         bobsTurn = S.runPure S.identityAnswer armed Engine.handoffTurn
         alicesTurn = S.runPure S.identityAnswer bobsTurn Engine.handoffTurn
     Spec.assertEqWith s "alice is active when it is created" (TurnRegisters.activePlayer (GameState.turn armed)) S.alice
-    Spec.assertEqWith s "it survives the creating turn's handoff" (length (StoredEffects.continuousEffects (GameState.stored bobsTurn))) 1
+    Spec.assertEqWith s "it survives the creating turn's handoff" (Foldable.length (StoredEffects.continuousEffects (GameState.stored bobsTurn))) 1
     Spec.assertEqWith s "bob is active" (TurnRegisters.activePlayer (GameState.turn bobsTurn)) S.bob
     Spec.assertEqWith s "it ends as alice's next turn begins" (StoredEffects.continuousEffects (GameState.stored alicesTurn)) []
   Spec.it s "CR 514.2 does not touch an AtTurnOf effect" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
         armed = effectWith (Expiry.Type.AtTurnOf S.alice) gs0
-    Spec.assertEqWith s "survives cleanup" (length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
+    Spec.assertEqWith s "survives cleanup" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
   Spec.it s "CR 611.2a the sweep is scoped to the player whose turn began" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
         armed = effectWith (Expiry.Type.AtTurnOf S.bob) gs0
@@ -175,7 +175,7 @@ handoffSpec s = Spec.describe s "DropAtTurnOf" $ do
     let gs0 = S.threePlayerGame
         armed = effectWith Expiry.Type.Never (effectWith Expiry.Type.AtCleanup (effectWith (Expiry.Type.AtTurnOf S.bob) gs0))
         after = Expiry.dropAtTurnOf S.bob armed
-    Spec.assertEqWith s "Never and AtCleanup both survive" (length (StoredEffects.continuousEffects (GameState.stored after))) 2
+    Spec.assertEqWith s "Never and AtCleanup both survive" (Foldable.length (StoredEffects.continuousEffects (GameState.stored after))) 2
   Spec.it s "CR 800.4k/800.4m a departed seat is skipped, and its durations end there anyway" $ do
     -- alice, bob, carol. Bob departs, then alice's turn ends. CR 800.4k: bob's
     -- turn doesn't begin, so carol becomes active. CR 800.4m: bob's "until
@@ -184,7 +184,7 @@ handoffSpec s = Spec.describe s "DropAtTurnOf" $ do
     let gone = S.departs Departure.Type.Conceded S.bob S.threePlayerGame
         armed = effectWith (Expiry.Type.AtTurnOf S.bob) gone
         after = S.runPure S.identityAnswer armed Engine.handoffTurn
-    Spec.assertEqWith s "it survived bob's departure itself" (length (StoredEffects.continuousEffects (GameState.stored armed))) 1
+    Spec.assertEqWith s "it survived bob's departure itself" (Foldable.length (StoredEffects.continuousEffects (GameState.stored armed))) 1
     Spec.assertEqWith s "carol takes the turn, not bob" (TurnRegisters.activePlayer (GameState.turn after)) S.carol
     Spec.assertEqWith s "bob's effect ended at bob's seat" (StoredEffects.continuousEffects (GameState.stored after)) []
   Spec.it s "CR 800.4m the walk sweeps only the seats it passes" $ do
@@ -239,9 +239,9 @@ endOfNextTurnSpec s = Spec.describe s "DropAtEndOfTurnOf" $ do
         ownCleanup = Expiry.dropAtCleanup armed
         bobsTurn = Expiry.dropAtCleanup (handoff ownCleanup)
     Spec.assertEqWith s "alice is active on turn 1, the turn it was created on" (TurnRegisters.activePlayer (GameState.turn armed), TurnRegisters.turnNumber (GameState.turn armed)) (S.alice, 1)
-    Spec.assertEqWith s "its own turn's cleanup leaves it" (length (StoredEffects.continuousEffects (GameState.stored ownCleanup))) 1
+    Spec.assertEqWith s "its own turn's cleanup leaves it" (Foldable.length (StoredEffects.continuousEffects (GameState.stored ownCleanup))) 1
     Spec.assertEqWith s "bob is active on turn 2" (TurnRegisters.activePlayer (GameState.turn bobsTurn), TurnRegisters.turnNumber (GameState.turn bobsTurn)) (S.bob, 2)
-    Spec.assertEqWith s "and bob's cleanup leaves it too" (length (StoredEffects.continuousEffects (GameState.stored bobsTurn))) 1
+    Spec.assertEqWith s "and bob's cleanup leaves it too" (Foldable.length (StoredEffects.continuousEffects (GameState.stored bobsTurn))) 1
   Spec.it s "CR 611.2a it ends at the cleanup of the controller's next turn, not as that turn begins" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
         armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just S.alice) 1)) gs0
@@ -249,7 +249,7 @@ endOfNextTurnSpec s = Spec.describe s "DropAtEndOfTurnOf" $ do
         ended = Expiry.dropAtCleanup alicesNext
     Spec.assertEqWith s "alice is active again on turn 3" (TurnRegisters.activePlayer (GameState.turn alicesNext), TurnRegisters.turnNumber (GameState.turn alicesNext)) (S.alice, 3)
     -- Where an AtTurnOf effect is already gone (handoffSpec above).
-    Spec.assertEqWith s "it is still there as that turn begins" (length (StoredEffects.continuousEffects (GameState.stored alicesNext))) 1
+    Spec.assertEqWith s "it is still there as that turn begins" (Foldable.length (StoredEffects.continuousEffects (GameState.stored alicesNext))) 1
     Spec.assertEqWith s "and gone once that turn's cleanup runs" (StoredEffects.continuousEffects (GameState.stored ended)) []
   -- The mirror board: created on an OPPONENT's turn, so the controller's next
   -- turn is the very next one and the effect ends one cleanup sooner. Same
@@ -261,7 +261,7 @@ endOfNextTurnSpec s = Spec.describe s "DropAtEndOfTurnOf" $ do
         alicesNext = handoff (Expiry.dropAtCleanup armed)
         ended = Expiry.dropAtCleanup alicesNext
     Spec.assertEqWith s "bob is active on turn 2, the turn it was created on" (TurnRegisters.activePlayer (GameState.turn armed), TurnRegisters.turnNumber (GameState.turn armed)) (S.bob, 2)
-    Spec.assertEqWith s "bob's cleanup leaves it" (length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
+    Spec.assertEqWith s "bob's cleanup leaves it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
     Spec.assertEqWith s "alice is active on turn 3" (TurnRegisters.activePlayer (GameState.turn alicesNext), TurnRegisters.turnNumber (GameState.turn alicesNext)) (S.alice, 3)
     Spec.assertEqWith s "and it ends at that turn's cleanup" (StoredEffects.continuousEffects (GameState.stored ended)) []
   Spec.it s "CR 611.2a another player's cleanup never ends it, whatever the turn number" $ do
@@ -269,12 +269,12 @@ endOfNextTurnSpec s = Spec.describe s "DropAtEndOfTurnOf" $ do
         armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just S.bob) 2)) gs0
         carolsTurn = handoff armed
     Spec.assertEqWith s "carol is active on turn 3, past bob's turn 2 it was armed on" (TurnRegisters.activePlayer (GameState.turn carolsTurn), TurnRegisters.turnNumber (GameState.turn carolsTurn)) (S.carol, 3)
-    Spec.assertEqWith s "carol's cleanup is not bob's" (length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup carolsTurn))) 1
+    Spec.assertEqWith s "carol's cleanup is not bob's" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup carolsTurn))) 1
   Spec.it s "CR 611.2a the turn handoff leaves it alone: it ends at that turn's END" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
         armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just S.alice) 1)) gs0
         after = Expiry.dropAtTurnOf S.alice armed
-    Spec.assertEqWith s "the sweep that ends an AtTurnOf effect keeps this one" (length (StoredEffects.continuousEffects (GameState.stored after))) 1
+    Spec.assertEqWith s "the sweep that ends an AtTurnOf effect keeps this one" (Foldable.length (StoredEffects.continuousEffects (GameState.stored after))) 1
   -- CR 800.4m, the exception to the case above: a departed player's turn never
   -- begins, so the cleanup that would end this never comes and the rule ends it
   -- at the point that turn would have begun instead.
@@ -282,7 +282,7 @@ endOfNextTurnSpec s = Spec.describe s "DropAtEndOfTurnOf" $ do
     let gone = S.departs Departure.Type.Conceded S.bob S.threePlayerGame
         armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just S.bob) 1)) gone
         after = handoff armed
-    Spec.assertEqWith s "it survived bob's departure itself" (length (StoredEffects.continuousEffects (GameState.stored armed))) 1
+    Spec.assertEqWith s "it survived bob's departure itself" (Foldable.length (StoredEffects.continuousEffects (GameState.stored armed))) 1
     Spec.assertEqWith s "carol takes the turn, not bob" (TurnRegisters.activePlayer (GameState.turn after)) S.carol
     Spec.assertEqWith s "bob's effect ended at bob's seat" (StoredEffects.continuousEffects (GameState.stored after)) []
 
@@ -312,7 +312,7 @@ windowSpec s = Spec.describe s "DuringTurnOf" $ do
     Spec.assertBool s (Expiry.begun alicesNext window) "and the window is open on alice's next turn"
     -- Which is the point of the arm: the row was there for all four turns and
     -- only the last one may read it.
-    Spec.assertEqWith s "the row survived every cleanup in between" (length (StoredEffects.continuousEffects (GameState.stored alicesNext))) 1
+    Spec.assertEqWith s "the row survived every cleanup in between" (Foldable.length (StoredEffects.continuousEffects (GameState.stored alicesNext))) 1
   Spec.it s "CR 514.2 the window closes at the cleanup of the turn it named" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
         window = Expiry.Type.DuringTurnOf (AfterTurn.MkAfterTurn (Just S.alice) 1)
@@ -330,7 +330,7 @@ windowSpec s = Spec.describe s "DuringTurnOf" $ do
         window = Expiry.Type.DuringTurnOf (AfterTurn.MkAfterTurn (Just S.bob) 1)
         armed = effectWith window gone
         after = handoff armed
-    Spec.assertEqWith s "it survived bob's departure itself" (length (StoredEffects.continuousEffects (GameState.stored armed))) 1
+    Spec.assertEqWith s "it survived bob's departure itself" (Foldable.length (StoredEffects.continuousEffects (GameState.stored armed))) 1
     Spec.assertEqWith s "carol takes the turn, not bob" (TurnRegisters.activePlayer (GameState.turn after)) S.carol
     Spec.assertEqWith s "and bob's window ended at bob's seat" (StoredEffects.continuousEffects (GameState.stored after)) []
   Spec.it s "CR 611.2a a seat still in the game keeps their window as their turn begins" $ do
@@ -338,7 +338,7 @@ windowSpec s = Spec.describe s "DuringTurnOf" $ do
         armed = effectWith window S.threePlayerGame
         bobsTurn = handoff armed
     Spec.assertEqWith s "bob is active" (TurnRegisters.activePlayer (GameState.turn bobsTurn)) S.bob
-    Spec.assertEqWith s "and the sweep that ends an AtTurnOf row keeps this one" (length (StoredEffects.continuousEffects (GameState.stored bobsTurn))) 1
+    Spec.assertEqWith s "and the sweep that ends an AtTurnOf row keeps this one" (Foldable.length (StoredEffects.continuousEffects (GameState.stored bobsTurn))) 1
     Spec.assertBool s (Expiry.begun bobsTurn window) "with its window now open"
 
 cleanupSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -347,7 +347,7 @@ cleanupSpec s registry = Spec.describe s "DropAtCleanup" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
         gs1 = effectWith Expiry.Type.Never (effectWith Expiry.Type.AtCleanup gs0)
         after = Expiry.dropAtCleanup gs1
-    Spec.assertEqWith s "two stored before" (length (StoredEffects.continuousEffects (GameState.stored gs1))) 2
+    Spec.assertEqWith s "two stored before" (Foldable.length (StoredEffects.continuousEffects (GameState.stored gs1))) 2
     Spec.assertEqWith s "one survives" (fmap ContinuousEffect.expiry (StoredEffects.continuousEffects (GameState.stored after))) [Expiry.Type.Never]
   Spec.it s "CR 514.2 the same sweep drops an AtCleanup floating replacement" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -355,7 +355,7 @@ cleanupSpec s registry = Spec.describe s "DropAtCleanup" $ do
         (oid, gs1) = S.addPermanent piker S.alice gs0
         shielded = S.addRegenShield oid gs1
         after = Expiry.dropAtCleanup shielded
-    Spec.assertEqWith s "one shield before" (length (StoredEffects.replacements (GameState.stored shielded))) 1
+    Spec.assertEqWith s "one shield before" (Foldable.length (StoredEffects.replacements (GameState.stored shielded))) 1
     Spec.assertEqWith s "none after" (fmap ActiveReplacement.expiry (StoredEffects.replacements (GameState.stored after))) []
 
 -- A stored continuous effect whose expiry is a live condition over `src`,
@@ -456,9 +456,9 @@ conditionalSpec s registry = Spec.describe s "Conditional" $ do
         gone = S.runPure S.identityAnswer stored (Event.destroy Settle.none Regenerability.Regenerable [srcId])
         (keptChanged, kept) = Engine.runGamePure S.identityAnswer stored (Expiry.sweepConditional Nothing)
         (goneChanged, swept) = Engine.runGamePure S.identityAnswer gone (Expiry.sweepConditional Nothing)
-    Spec.assertEqWith s "the source gone, the row is dropped" (length (StoredEffects.copyEffects (GameState.stored swept))) 0
+    Spec.assertEqWith s "the source gone, the row is dropped" (Foldable.length (StoredEffects.copyEffects (GameState.stored swept))) 0
     Spec.assertBool s goneChanged "and the sweep reports it"
-    Spec.assertEqWith s "the source standing, the row stays" (length (StoredEffects.copyEffects (GameState.stored kept))) 1
+    Spec.assertEqWith s "the source standing, the row stays" (Foldable.length (StoredEffects.copyEffects (GameState.stored kept))) 1
     Spec.assertBool s (not keptChanged) "and the sweep reports nothing"
   Spec.it s "CR 704.3 settleForPriority runs the sweep" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -484,7 +484,7 @@ monarchSpec s registry = Spec.describe s "Monarch" $ do
     let (_, gs0) = S.addLibraryCard piker S.alice (S.withMonarch S.alice (Setup.emptyGame S.bothPlayers))
         began = S.withEvents [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Ending EndingStep.EndStep) S.alice)] gs0
         after = monarchResolveAll (monarchSettle began)
-    Spec.assertEqWith s "alice drew (one card now in hand)" (length (Game.zoneMembers Zone.Hand S.alice after)) 1
+    Spec.assertEqWith s "alice drew (one card now in hand)" (Foldable.length (Game.zoneMembers Zone.Hand S.alice after)) 1
 
 -- CR 500.5's whole moment, and the duration that fills its first clause.
 --
@@ -514,24 +514,24 @@ untilEndOfCombatSpec s registry = Spec.describe s "UntilEndOfCombat" $ do
     let armed = effectWith (Expiry.Type.AtEndOf PhaseSelector.CombatPhase) (Setup.emptyGame S.bothPlayers)
         stepEnded = Expiry.dropAtEndOf (PhaseSelector.Step (Phase.Combat CombatStep.EndOfCombat)) armed
         phaseEnded = Expiry.dropAtEndOf PhaseSelector.CombatPhase armed
-    Spec.assertEqWith s "the end of combat step's own end leaves it alone" (length (StoredEffects.continuousEffects (GameState.stored stepEnded))) 1
-    Spec.assertEqWith s "an earlier combat step's end leaves it alone too" (length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtEndOf (PhaseSelector.Step (Phase.Combat CombatStep.BeginningOfCombat)) armed))) 1
+    Spec.assertEqWith s "the end of combat step's own end leaves it alone" (Foldable.length (StoredEffects.continuousEffects (GameState.stored stepEnded))) 1
+    Spec.assertEqWith s "an earlier combat step's end leaves it alone too" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtEndOf (PhaseSelector.Step (Phase.Combat CombatStep.BeginningOfCombat)) armed))) 1
     Spec.assertEqWith s "and the combat phase's end takes it" (StoredEffects.continuousEffects (GameState.stored phaseEnded)) []
   -- The window is compared by equality, so a DIFFERENT phase's end is not this
   -- one's -- CR 500.1 fixes the set of phases and the beginning phase's end is
   -- not the combat phase's.
   Spec.it s "CR 500.1 dropAtEndOf is scoped to the window that ended" $ do
     let armed = effectWith (Expiry.Type.AtEndOf PhaseSelector.CombatPhase) (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith s "the ending phase's end is not the combat phase's" (length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtEndOf PhaseSelector.EndingPhase armed))) 1
+    Spec.assertEqWith s "the ending phase's end is not the combat phase's" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtEndOf PhaseSelector.EndingPhase armed))) 1
   -- The other three sweeps own other rules, and none of them owns this one: CR
   -- 514.2's cleanup, CR 611.2a's turn handoff and CR 611.2b's condition check
   -- all leave an AtEndOf entry alone. The mirror of "dropAtTurnOf touches no
   -- other expiry" above.
   Spec.it s "CR 514.2 / 611.2a no other sweep touches an AtEndOf effect" $ do
     let armed = effectWith (Expiry.Type.AtEndOf PhaseSelector.CombatPhase) (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith s "cleanup keeps it" (length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
-    Spec.assertEqWith s "the turn handoff keeps it" (length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtTurnOf S.alice armed))) 1
-    Spec.assertEqWith s "and so does the CR 611.2b sweep" (length ((StoredEffects.continuousEffects . GameState.stored) (S.runPure S.identityAnswer armed (Expiry.sweepConditional Nothing)))) 1
+    Spec.assertEqWith s "cleanup keeps it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
+    Spec.assertEqWith s "the turn handoff keeps it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtTurnOf S.alice armed))) 1
+    Spec.assertEqWith s "and so does the CR 611.2b sweep" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (S.runPure S.identityAnswer armed (Expiry.sweepConditional Nothing)))) 1
   -- CR 500.5's ORDER, which no other test can reach: "those effects expire. THEN
   -- any unspent mana left in a player's mana pool empties."
   --
@@ -588,7 +588,7 @@ untilEndOfCombatSpec s registry = Spec.describe s "UntilEndOfCombat" $ do
 -- hand instead, and the test would stay green with the permission broken.
 castingFromExile :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 castingFromExile oid p = case p of
-  Prompt.ChooseAction _ _ actions -> Maybe.fromMaybe A.Pass (List.find (S.isCastOf oid) actions)
+  Prompt.ChooseAction _ _ actions -> Maybe.fromMaybe A.Pass (Foldable.find (S.isCastOf oid) actions)
   _ -> S.identityAnswer p
 
 -- Whole steps, through the real turn machinery, until that turn number begins or
@@ -624,14 +624,14 @@ cannonadeSpec s = Spec.describe s "BrazenCannonade" $ do
         bobsTurn = handoff armed
         alicesNext = handoff bobsTurn
         combatEnds = Expiry.dropAtEndOf PhaseSelector.CombatPhase
-        count = length . (StoredEffects.continuousEffects . GameState.stored)
+        count = Foldable.length . (StoredEffects.continuousEffects . GameState.stored)
     Spec.assertEqWith s "a combat phase added to its own turn leaves it" (count (combatEnds armed)) 1
     Spec.assertEqWith s "bob's combat phase leaves it" (count (combatEnds bobsTurn)) 1
     Spec.assertEqWith s "the end of combat STEP of alice's next turn leaves it" (count (Expiry.dropAtEndOf (PhaseSelector.Step (Phase.Combat CombatStep.EndOfCombat)) alicesNext)) 1
     Spec.assertEqWith s "and that turn's combat phase takes it" (count (combatEnds alicesNext)) 0
   Spec.it s "CR 611.2a a next turn with no combat phase takes it at its cleanup" $ do
     let armed = effectWith (Expiry.Type.AtEndOfCombatOn (AfterTurn.MkAfterTurn (Just S.alice) 1)) (Setup.emptyGame S.bothPlayers)
-        count = length . (StoredEffects.continuousEffects . GameState.stored)
+        count = Foldable.length . (StoredEffects.continuousEffects . GameState.stored)
     Spec.assertEqWith s "its own turn's cleanup leaves it" (count (Expiry.dropAtCleanup armed)) 1
     Spec.assertEqWith s "bob's cleanup leaves it" (count (Expiry.dropAtCleanup (handoff armed))) 1
     Spec.assertEqWith s "alice's next cleanup takes it" (count (Expiry.dropAtCleanup (handoff (handoff armed)))) 0
@@ -645,7 +645,7 @@ cannonadeSpec s = Spec.describe s "BrazenCannonade" $ do
     let gone = S.departs Departure.Type.Conceded S.bob S.threePlayerGame
         endStep = Phase.Ending EndingStep.EndStep
         armed seats = effectWith (Expiry.Type.AtStepOf (StepOfSeats.MkStepOfSeats endStep (Set.fromList seats) Nothing)) gone
-        remaining = length . StoredEffects.continuousEffects . GameState.stored . handoff . armed
+        remaining = Foldable.length . StoredEffects.continuousEffects . GameState.stored . handoff . armed
     Spec.assertEqWith s "bob's alone ends at his seat" (remaining [S.bob]) 0
     Spec.assertEqWith s "every seat's survives it" (remaining [S.alice, S.bob, S.carol]) 1
 
@@ -682,7 +682,7 @@ suspendAggressionBoard s registry = do
   suspend <- S.printingOf s registry "Suspend Aggression"
   piker <- S.printingOf s registry "Goblin Piker"
   wraith <- S.printingOf s registry "Bog Wraith"
-  let stockedWith printing pid gs = List.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 :: Int .. 9]
+  let stockedWith printing pid gs = Foldable.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 :: Int .. 9]
       -- {1}{R}{W} for alice, and {2}{R} for the Goblin Piker bob recasts out of
       -- exile on turn 4.
       g1 = S.landsFor plains S.alice 2 (S.landsFor mountain S.alice 2 (Setup.emptyGame S.bothPlayers))
@@ -703,10 +703,10 @@ suspendAggressionBoard s registry = do
   pure
     ( case Game.zoneMembers Zone.Exile S.bob resolved of
         [oid] -> oid
-        oids -> error ("Parun.ExpirySpec: expected one card exiled from bob, got " <> show (length oids)),
+        oids -> error ("Parun.ExpirySpec: expected one card exiled from bob, got " <> show (Foldable.length oids)),
       case Game.zoneMembers Zone.Exile S.alice resolved of
         [oid] -> oid
-        oids -> error ("Parun.ExpirySpec: expected one card exiled from alice, got " <> show (length oids)),
+        oids -> error ("Parun.ExpirySpec: expected one card exiled from alice, got " <> show (Foldable.length oids)),
       resolved
     )
 
@@ -823,7 +823,7 @@ dovinSpec s registry = Spec.describe s "DovinHandOfControl" $ do
   Spec.it s "CR 611.2a / 615.3 the -1 installs a shield per direction, each armed to its controller's next turn"
     . withBoard
     $ \(_, _, _, gs) -> do
-      Spec.assertEqWith s "one floating replacement per direction" (length (StoredEffects.replacements (GameState.stored gs))) 2
+      Spec.assertEqWith s "one floating replacement per direction" (Foldable.length (StoredEffects.replacements (GameState.stored gs))) 2
       Spec.assertEqWith s "CR 611.2a / 109.5: both end at alice's next turn" (fmap ActiveReplacement.expiry (StoredEffects.replacements (GameState.stored gs))) [Expiry.Type.AtTurnOf S.alice, Expiry.Type.AtTurnOf S.alice]
   Spec.it s "CR 615.1 the shielded permanent takes none of the batch, and bob's other creature takes all of its own"
     . withBoard
@@ -844,8 +844,8 @@ dovinSpec s registry = Spec.describe s "DovinHandOfControl" $ do
       -- count of StoredEffects.replacements absorbing the mutation ahead of it.
       Spec.assertEqWith s "bob's turn began" (TurnRegisters.activePlayer (GameState.turn bobsTurn)) S.bob
       Spec.assertEqWith s "the same damage is still prevented" (S.damageOf shielded after) (Just 0)
-      Spec.assertEqWith s "cleanup leaves both rows alone" (length ((StoredEffects.replacements . GameState.stored) (Expiry.dropAtCleanup gs))) 2
-      Spec.assertEqWith s "and so does the handoff" (length (StoredEffects.replacements (GameState.stored bobsTurn))) 2
+      Spec.assertEqWith s "cleanup leaves both rows alone" (Foldable.length ((StoredEffects.replacements . GameState.stored) (Expiry.dropAtCleanup gs))) 2
+      Spec.assertEqWith s "and so does the handoff" (Foldable.length (StoredEffects.replacements (GameState.stored bobsTurn))) 2
   Spec.it s "CR 611.2a it ends as alice's next turn begins, and the same damage then lands"
     . withBoard
     $ \(shielded, _, attacker, gs) -> do
@@ -947,7 +947,7 @@ spiderBoard island piker warMammoth spider =
 -- CR 104.3c: chapters III and IV each draw, and a decked alice would lose before
 -- any assertion below ran.
 stockLibrary :: Printing.Printing -> GameState.GameState -> GameState.GameState
-stockLibrary printing gs = List.foldl' (\g _ -> snd (S.addLibraryCard printing S.alice g)) gs [1 .. 4 :: Int]
+stockLibrary printing gs = Foldable.foldl' (\g _ -> snd (S.addLibraryCard printing S.alice g)) gs [1 .. 4 :: Int]
 
 oldFatSpiderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 oldFatSpiderSpec s registry = Spec.describe s "OldFatSpiderCantSeeMe" $ do
@@ -987,13 +987,13 @@ oldFatSpiderSpec s registry = Spec.describe s "OldFatSpiderCantSeeMe" $ do
   Spec.it s "CR 611.2b / 514.2 the shield is armed to a condition, which the cleanup sweep does not reach"
     . withBoard
     $ \(_, _, _, gs) -> do
-      Spec.assertEqWith s "one floating replacement" (length (StoredEffects.replacements (GameState.stored gs))) 1
-      Spec.assertBool s (all (isWhile . ActiveReplacement.expiry) (StoredEffects.replacements (GameState.stored gs))) "armed to a While, not to a turn or a cleanup"
-      Spec.assertEqWith s "CR 514.2's cleanup leaves it alone" (length ((StoredEffects.replacements . GameState.stored) (Expiry.dropAtCleanup gs))) 1
+      Spec.assertEqWith s "one floating replacement" (Foldable.length (StoredEffects.replacements (GameState.stored gs))) 1
+      Spec.assertBool s (Foldable.all (isWhile . ActiveReplacement.expiry) (StoredEffects.replacements (GameState.stored gs))) "armed to a While, not to a turn or a cleanup"
+      Spec.assertEqWith s "CR 514.2's cleanup leaves it alone" (Foldable.length ((StoredEffects.replacements . GameState.stored) (Expiry.dropAtCleanup gs))) 1
 
 poolSize :: PlayerId.PlayerId -> GameState.GameState -> Int
 poolSize pid gs = case Game.poolOf pid gs of
-  Mana.Type.MkMana units -> length units
+  Mana.Type.MkMana units -> Foldable.length units
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Expiry" $ do
@@ -1043,10 +1043,10 @@ whenPaidSpec s = Spec.describe s "WhenPaid" $ do
   Spec.it s "CR 116.2c no sweep of the turn's structure ends it" $ do
     let armed = effectWith (Expiry.Type.WhenPaid (blueOfferTo S.alice)) (Setup.emptyGame S.bothPlayers)
         conditional = S.runPure S.identityAnswer armed (Expiry.sweepConditional Nothing)
-    Spec.assertEqWith s "cleanup leaves it" (length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
-    Spec.assertEqWith s "a turn handoff leaves it" (length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtTurnOf S.alice armed))) 1
-    Spec.assertEqWith s "the end of a phase leaves it" (length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtEndOf PhaseSelector.CombatPhase armed))) 1
-    Spec.assertEqWith s "and the conditional sweep leaves it" (length (StoredEffects.continuousEffects (GameState.stored conditional))) 1
+    Spec.assertEqWith s "cleanup leaves it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
+    Spec.assertEqWith s "a turn handoff leaves it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtTurnOf S.alice armed))) 1
+    Spec.assertEqWith s "the end of a phase leaves it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtEndOf PhaseSelector.CombatPhase armed))) 1
+    Spec.assertEqWith s "and the conditional sweep leaves it" (Foldable.length (StoredEffects.continuousEffects (GameState.stored conditional))) 1
   -- The IDENTITY the arm exists for, and the reason Expiry.Never is not it: the
   -- effect is findable by its source, so a payment knows what to end.
   Spec.it s "CR 116.2c the stored effect is findable by its source, with its price" $ do
@@ -1078,13 +1078,13 @@ perpetualSpec s = Spec.describe s "Perpetual" $ do
     let armed = effectWith Expiry.Type.Perpetual (Setup.emptyGame S.bothPlayers)
         conditional = S.runPure S.identityAnswer armed (Expiry.sweepConditional Nothing)
     Spec.assertEqWith s "armed" (Expiry.arm Nothing Map.empty S.alice S.noSource Duration.Perpetual armGs) (Just Expiry.Type.Perpetual)
-    Spec.assertEqWith s "cleanup leaves it" (length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
-    Spec.assertEqWith s "a turn handoff leaves it" (length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtTurnOf S.alice armed))) 1
-    Spec.assertEqWith s "the end of a phase leaves it" (length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtEndOf PhaseSelector.CombatPhase armed))) 1
-    Spec.assertEqWith s "and the conditional sweep leaves it" (length (StoredEffects.continuousEffects (GameState.stored conditional))) 1
+    Spec.assertEqWith s "cleanup leaves it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
+    Spec.assertEqWith s "a turn handoff leaves it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtTurnOf S.alice armed))) 1
+    Spec.assertEqWith s "the end of a phase leaves it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtEndOf PhaseSelector.CombatPhase armed))) 1
+    Spec.assertEqWith s "and the conditional sweep leaves it" (Foldable.length (StoredEffects.continuousEffects (GameState.stored conditional))) 1
   -- The IDENTITY the arm exists for, and the reason Expiry.Never is not it: a
   -- zone change has to be able to tell the two apart.
   Spec.it s "CR 400.7 only a perpetual duration follows its objects across a zone change" $ do
     Spec.assertBool s (Expiry.follows Expiry.Type.Perpetual) "a perpetual effect follows its objects"
     Spec.assertBool s (not (Expiry.follows Expiry.Type.Never)) "a rest-of-the-game one does not"
-    Spec.assertBool s (not (any Expiry.follows [Expiry.Type.AtCleanup, Expiry.Type.AtTurnOf S.alice, Expiry.Type.AtEndOf PhaseSelector.CombatPhase, Expiry.Type.WhenPaid (blueOfferTo S.alice)])) "and neither does any duration the turn's structure ends"
+    Spec.assertBool s (not (Foldable.any Expiry.follows [Expiry.Type.AtCleanup, Expiry.Type.AtTurnOf S.alice, Expiry.Type.AtEndOf PhaseSelector.CombatPhase, Expiry.Type.WhenPaid (blueOfferTo S.alice)])) "and neither does any duration the turn's structure ends"

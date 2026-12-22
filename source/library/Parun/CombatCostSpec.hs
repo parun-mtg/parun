@@ -61,7 +61,7 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
           Prompt.DeclareAttackers _ _ candidates -> do
             earlier <- State.get
             State.put (earlier <> [Map.lookup S.alice (Bookkeeping.undone (GameState.bookkeeping (Asked.game asked)))])
-            pure (if null earlier then candidates else take 1 candidates)
+            pure (if Foldable.null earlier then candidates else take 1 candidates)
           p -> pure (S.aggressiveAnswer p)
         ((_, after), seen) = State.runState (Engine.runGameAsked answering gs (Combat.declareAttackers S.manaPerformer S.alice)) []
     Spec.assertEqWith s "the second ask says the toll was not paid" seen [Nothing, Just Undoing.UnpaidCost]
@@ -98,8 +98,8 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
           GameEvent.Revealed r <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn after)))
           Monad.guard (Revealed.player r == S.alice)
           pure (Revealed.card r)
-    Spec.assertBool s (any (\x -> elem x [first, second]) revealed) "CR 734.1 the reveal from alice's library stands"
-    Spec.assertEqWith s "and so does the mill" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+    Spec.assertBool s (Foldable.any (\x -> Foldable.elem x [first, second]) revealed) "CR 734.1 the reveal from alice's library stands"
+    Spec.assertEqWith s "and so does the mill" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
     Spec.assertEqWith s "while the declaration is reversed" (Combat.Type.attackers (TurnRegisters.combat (GameState.turn after))) Map.empty
   Spec.it s "CR 118.3 an empty library cannot pay Synthetic Tithe of Omens' reveal" $ do
     -- The pair differs in the one library card: with it the Tithe attacks, and
@@ -133,7 +133,7 @@ blockCostSpec s registry = Spec.describe s "BlockCosts" $ do
                 earlier <- State.get
                 State.put (earlier <> [Map.lookup S.bob (Bookkeeping.undone (GameState.bookkeeping (Asked.game asked)))])
                 pure $
-                  if null earlier
+                  if Foldable.null earlier
                     then Map.fromList [(first, Set.singleton attacker), (second, Set.singleton attacker)]
                     else Map.singleton first (Set.singleton attacker)
               p -> pure (S.aggressiveAnswer p)
@@ -213,7 +213,7 @@ declarationRetrySpec s registry = Spec.describe s "DeclarationRetry" $ do
           Prompt.DeclareBlockers _ _ candidates attackers -> do
             asked <- State.get
             State.put (asked + 1)
-            pure (Map.fromList (take (if asked == 0 then 1 else length candidates) (concatMap (\(b, _) -> fmap (\a -> (b, Set.singleton a)) (take 1 attackers)) candidates)))
+            pure (Map.fromList (take (if asked == 0 then 1 else Foldable.length candidates) (Foldable.concatMap (\(b, _) -> fmap (\a -> (b, Set.singleton a)) (take 1 attackers)) candidates)))
           _ -> pure (S.identityAnswer p)
         (_, (_, seen)) = State.runState (Engine.runGameAsked (notedAt S.bob answer) gs (Combat.declareBlockers S.manaPerformer)) (0, [])
     Spec.assertEqWith s "the second ask names the Piker the first left home, not the one that blocked" seen [Nothing, Just (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Blockers, LeftOut.creatures = Set.fromList (drop 1 theirs)}))]

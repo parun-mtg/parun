@@ -3,6 +3,7 @@
 module Parun.Engine.Keyword where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
@@ -1306,7 +1307,7 @@ expansionOf keyword = case keyword of
   Keyword.Reconfigure cost ->
     mempty
       { -- CR 702.151a states TWO abilities, both minted per instance, equip's reading.
-        KeywordExpansion.onBattlefield = \count -> concat (List.genericReplicate count [reconfigure cost, reconfigureOff cost])
+        KeywordExpansion.onBattlefield = \count -> Foldable.concat (List.genericReplicate count [reconfigure cost, reconfigureOff cost])
       }
   Keyword.Blitz _ ->
     mempty
@@ -1753,7 +1754,7 @@ expansionOf keyword = case keyword of
 -- CR 113.2c: what one instance mints, once per instance held -- perPayment
 -- with a mint that ignores the ordinal.
 perInstance :: [a] -> Natural.Type.Natural -> [a]
-perInstance minted = concat . perPayment (const minted)
+perInstance minted = Foldable.concat . perPayment (const minted)
 
 -- CR 702.34a's clause, which CR 702.133a and 702.196a share: a permission to
 -- cast from a graveyard, granted only when the face is an instant or sorcery.
@@ -1772,7 +1773,7 @@ castFromGraveyardIfInstantOrSorcery cardTypes =
 -- CR 603.3b ordering prompt indexes into the scan's canonical order, so this being
 -- deterministic is what keeps that prompt reproducible.
 triggeredAbilitiesOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-triggeredAbilitiesOf counts = concatMap (uncurry abilitiesFor) (Map.toAscList counts)
+triggeredAbilitiesOf counts = Foldable.concatMap (uncurry abilitiesFor) (Map.toAscList counts)
 
 -- The triggered abilities one keyword, held `count` times, contributes, each
 -- stamped by `mintedTriggerBy`.
@@ -1808,7 +1809,7 @@ mintedBy keyword ability = ability {ActivatedAbility.keyword = Just keyword}
 -- 702.77a state the hand. The keyword set is the caller's:
 -- Activatable.abilitiesForGiven hands it the projection's.
 handAbilitiesOf :: Set.Set Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-handAbilitiesOf = concatMap handAbilitiesFor . Set.toAscList
+handAbilitiesOf = Foldable.concatMap handAbilitiesFor . Set.toAscList
 
 -- The activated abilities one keyword states from a hand, stamped.
 handAbilitiesFor :: Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
@@ -2209,7 +2210,7 @@ commandZoneAbilitiesOf = handAbilitiesOf . Set.filter (Set.member Zone.Command .
 -- MEMBERSHIP and not a count: each of these abilities moves the one card, so a
 -- second instance has nothing left to do once the first has resolved.
 graveyardAbilitiesOf :: Set.Set Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-graveyardAbilitiesOf = concatMap graveyardAbilitiesFor . Set.toAscList
+graveyardAbilitiesOf = Foldable.concatMap graveyardAbilitiesFor . Set.toAscList
 
 -- The activated abilities one keyword states from a graveyard, stamped.
 graveyardAbilitiesFor :: Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
@@ -2630,7 +2631,7 @@ encoreSacrifice = atNextEndStep (Effect.Sacrifice SacrificeEffect.MkSacrificeEff
 -- has two of them to activate and two thresholds. Order is the Map's, for
 -- triggeredAbilitiesOf's reason.
 battlefieldAbilitiesOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-battlefieldAbilitiesOf counts = concatMap (uncurry battlefieldAbilitiesFor) (Map.toAscList counts)
+battlefieldAbilitiesOf counts = Foldable.concatMap (uncurry battlefieldAbilitiesFor) (Map.toAscList counts)
 
 -- | CR 702.1d: the keywords an object has, whole (PC.keywords) or through a
 -- lending card's abilities alone (PC.lentKeywords), each lending one instance.
@@ -2652,7 +2653,7 @@ totalValue family keywords =
   let value keyword count
         | familyOf keyword == Just family = maybe 0 (* count) (numberOf keyword)
         | otherwise = 0
-   in sum (Map.elems (Map.mapWithKey value keywords))
+   in Foldable.sum (Map.elems (Map.mapWithKey value keywords))
 
 -- | The N a keyword is written with ("toxic N", CR 702.164a; "crew N", CR
 -- 702.122a), for every keyword printed with a number. Exhaustive, so a new
@@ -2888,15 +2889,15 @@ numberOf keyword = case keyword of
 lends :: Bool -> Keyword.Keyword -> Natural.Type.Natural -> Bool
 lends triggered keyword count =
   let expansion = expansionOf keyword
-   in not (null (KeywordExpansion.onBattlefield expansion count))
-        || not (null (KeywordExpansion.fromHand expansion))
-        || not (null (KeywordExpansion.fromGraveyard expansion))
-        || triggered && not (null (KeywordExpansion.triggered expansion count))
+   in not (Foldable.null (KeywordExpansion.onBattlefield expansion count))
+        || not (Foldable.null (KeywordExpansion.fromHand expansion))
+        || not (Foldable.null (KeywordExpansion.fromGraveyard expansion))
+        || triggered && not (Foldable.null (KeywordExpansion.triggered expansion count))
 
 -- | CR 702.1 / 607.5: the triggered abilities of the keywords a card lends,
 -- each named for that card as its printed ones are (Binding.acquiredFrom).
 lentTriggeredAbilitiesOf :: [LentKeyword.LentKeyword] -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-lentTriggeredAbilitiesOf = concatMap $ \lent ->
+lentTriggeredAbilitiesOf = Foldable.concatMap $ \lent ->
   if LentKeyword.triggered lent
     then fmap (\t -> t {TriggeredAbility.name = Just (maybe (LentKeyword.lender lent) (Binding.qualified (LentKeyword.lender lent)) (TriggeredAbility.name t))}) (abilitiesFor (LentKeyword.keyword lent) (LentKeyword.instances lent))
     else []
@@ -2904,7 +2905,7 @@ lentTriggeredAbilitiesOf = concatMap $ \lent ->
 -- | CR 702.1 / 602.5c: the battlefield activated abilities of the keywords a
 -- card lends, named likewise and under the lending effect's restrictions.
 lentBattlefieldAbilitiesOf :: [LentKeyword.LentKeyword] -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-lentBattlefieldAbilitiesOf = concatMap $ \lent ->
+lentBattlefieldAbilitiesOf = Foldable.concatMap $ \lent ->
   fmap
     (\a -> a {ActivatedAbility.name = Just (maybe (LentKeyword.lender lent) (Binding.qualified (LentKeyword.lender lent)) (ActivatedAbility.name a)), ActivatedAbility.restrictions = ActivatedAbility.restrictions a <> LentKeyword.restrictions lent})
     (battlefieldAbilitiesFor (LentKeyword.keyword lent) (LentKeyword.instances lent))
@@ -3082,9 +3083,9 @@ tapsCounted counts power toughness =
         TapCount.GreaterBy k -> n + toInteger k
         TapCount.Multiplied k -> n * toInteger k
         TapCount.UsingToughness -> n
-   in if elem TapCount.UsingToughness counts
+   in if Foldable.elem TapCount.UsingToughness counts
         then toughness
-        else fmap (\p -> List.foldl' step p counts) power
+        else fmap (\p -> Foldable.foldl' step p counts) power
 
 -- CR 613.11: a creature's grants for one keyword that taps it, kept where
 -- the permanent whose cost it pays matches the grant's filter: Sulu, Heroic
@@ -3498,7 +3499,7 @@ auraSwap cost =
 -- The card types come along because rule 702.34a's permission is CONDITIONAL on
 -- them, and they are the types of the one FACE being proposed.
 castingPermissionsOf :: Set.Set CardType.CardType -> Set.Set Keyword.Keyword -> [CastingPermission.CastingPermission]
-castingPermissionsOf cardTypes = concatMap (permissionsFor cardTypes) . Set.toAscList
+castingPermissionsOf cardTypes = Foldable.concatMap (permissionsFor cardTypes) . Set.toAscList
 
 -- The casting permissions one keyword grants a face of these card types.
 permissionsFor :: Set.Set CardType.CardType -> Keyword.Keyword -> [CastingPermission.CastingPermission]
@@ -3907,7 +3908,7 @@ sneakWindowed castUsing = case castUsing of
 -- which cost may then be paid in that window is sneakWindowed's question, asked
 -- per candidate.
 hasSneak :: Set.Set Keyword.Keyword -> Bool
-hasSneak = any (sneakWindowed . Just) . Set.toList
+hasSneak = Foldable.any (sneakWindowed . Just) . Set.toList
 
 -- CR 702.117a: every cost this card may be cast for by surging, in ascending Set
 -- order, and empty when it has no surge. Read by
@@ -4028,7 +4029,7 @@ bestowCosts keywords =
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
 selfCostReductionsOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [CostReduction.CostReduction]
-selfCostReductionsOf = concatMap (\(keyword, n) -> concat (replicate (Natural.toIntSaturating n) (selfCostReductionsFor keyword))) . Map.toAscList
+selfCostReductionsOf = Foldable.concatMap (\(keyword, n) -> Foldable.concat (replicate (Natural.toIntSaturating n) (selfCostReductionsFor keyword))) . Map.toAscList
 
 -- CR 702.41a and CR 702.125a written out, each as the {1} and the count that
 -- rule states.
@@ -4548,7 +4549,7 @@ suspendKeyword keywords =
   let isSuspend keyword = case keyword of
         Keyword.Suspend _ -> True
         _ -> False
-   in List.find isSuspend (Set.toAscList keywords)
+   in Foldable.find isSuspend (Set.toAscList keywords)
 
 -- CR 702.170a: what CR 116.2k's special action may cost, one entry per distinct
 -- plot cost the card has; empty when it has no plot.
@@ -4691,7 +4692,7 @@ castFromGraveyardReplacementsOf keywords castFor =
       -- against EVERY flashback the card has, which is how one with two flashback
       -- abilities answers for the cost it was cast for rather than for the least
       -- of them.
-      (if any (paidFor . Keyword.Flashback) (flashbackCosts keywords) then [castFromGraveyardExile] else [])
+      (if Foldable.any (paidFor . Keyword.Flashback) (flashbackCosts keywords) then [castFromGraveyardExile] else [])
         -- CR 702.127a's THIRD static ability, word for word CR 702.34a's second
         -- ability, so it is the same effect and not a sibling. The one of the
         -- five that does NOT read `castFor`: rule 702.127a conditions its exile
@@ -4710,11 +4711,11 @@ castFromGraveyardReplacementsOf keywords castFor =
         -- time it would leave the stack". Its clause reads `castFor` exactly as
         -- rule 702.34a's does, and against every harmonize the card has for that
         -- arm's reason.
-        <> (if any (paidFor . Keyword.Harmonize) (harmonizeCosts keywords) then [castFromGraveyardExile] else [])
+        <> (if Foldable.any (paidFor . Keyword.Harmonize) (harmonizeCosts keywords) then [castFromGraveyardExile] else [])
         -- CR 702.196a's SECOND static ability, the fifth rule to print that
         -- sentence, read against every beam me up the card has for flashback's
         -- reason.
-        <> (if any (paidFor . Keyword.BeamMeUp) (beamMeUpCosts keywords) then [castFromGraveyardExile] else [])
+        <> (if Foldable.any (paidFor . Keyword.BeamMeUp) (beamMeUpCosts keywords) then [castFromGraveyardExile] else [])
 
 castFromGraveyardExile :: ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
 castFromGraveyardExile =
@@ -4753,7 +4754,7 @@ castFromGraveyardExile =
 -- to tell them apart by. WHICH one applied is asked once the row has, by
 -- Parun.Engine.Event.Core.discardReturning (`madnessChoice`).
 handReplacementsOf :: Set.Set Keyword.Keyword -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
-handReplacementsOf keywords = Monad.guard (not (null (madnessCosts keywords))) *> [madnessDiscardExile]
+handReplacementsOf keywords = Monad.guard (not (Foldable.null (madnessCosts keywords))) *> [madnessDiscardExile]
 
 -- | The replacement effects rule 702 mints for a card in a GRAVEYARD, off the
 -- keyword set it is handed -- `handReplacementsOf`'s sibling one zone over, and rule
@@ -5007,7 +5008,7 @@ impendingHolds =
 -- function with a CR 614.1e replacement, so this answers with rows of two event
 -- classes; the CR 616.1 loop matches each against the event it is offered.
 mintedReplacementsOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
-mintedReplacementsOf counts = concatMap (uncurry mintedReplacementsFor) (Map.toAscList counts)
+mintedReplacementsOf counts = Foldable.concatMap (uncurry mintedReplacementsFor) (Map.toAscList counts)
 
 -- CR 702.176a's SECOND ability: "if you chose to pay this permanent's impending
 -- cost, it enters with N time counters on it", a CR 614.1c row minted only when
@@ -5042,7 +5043,7 @@ mintedReplacementsFor = KeywordExpansion.replacements . expansionOf
 mintsReplacement :: Keyword.Keyword -> Bool
 mintsReplacement keyword = case keyword of
   Keyword.Impending _ -> True
-  _ -> not (null (mintedReplacementsFor keyword 1))
+  _ -> not (Foldable.null (mintedReplacementsFor keyword 1))
 
 -- CR 508.1c / CR 509.1b: every combat restriction rule 702 gives an object for
 -- holding a keyword. CombatRestriction.inForce adds these to the ones a face
@@ -5055,7 +5056,7 @@ mintsReplacement keyword = case keyword of
 -- MEMBERSHIP and not a per-keyword count: a restriction is read by asking whether
 -- the creature is in the forbidden set, so a second copy forbids nothing further.
 mintedCombatRestrictionsOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [CombatRestriction.CombatRestriction]
-mintedCombatRestrictionsOf = concatMap mintedCombatRestrictionsFor . Map.keys
+mintedCombatRestrictionsOf = Foldable.concatMap mintedCombatRestrictionsFor . Map.keys
 
 -- The combat restrictions one keyword states.
 mintedCombatRestrictionsFor :: Keyword.Keyword -> [CombatRestriction.CombatRestriction]
@@ -5067,7 +5068,7 @@ mintedCombatRestrictionsFor = KeywordExpansion.combatRestrictions . expansionOf
 -- ability functioning from one of the other zones -- could put a
 -- restriction-minting keyword on one.
 mintsCombatRestriction :: Keyword.Keyword -> Bool
-mintsCombatRestriction = not . null . mintedCombatRestrictionsFor
+mintsCombatRestriction = not . Foldable.null . mintedCombatRestrictionsFor
 
 -- CR 701.3a with CR 101.2: every prohibition on what may become attached to a
 -- permanent that rule 702 gives it for HOLDING A KEYWORD.
@@ -5081,7 +5082,7 @@ mintsCombatRestriction = not . null . mintedCombatRestrictionsFor
 -- pairing is refused or it is not, so a second copy of the keyword refuses
 -- nothing further. CR 702.16m says as much for protection in particular.
 mintedAttachRestrictionsOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [AttachRestriction.AttachRestriction]
-mintedAttachRestrictionsOf = concatMap mintedAttachRestrictionsFor . Map.keys
+mintedAttachRestrictionsOf = Foldable.concatMap mintedAttachRestrictionsFor . Map.keys
 
 -- CR 702.16n's "this effect doesn't remove this Aura": the keyword as
 -- `granter` grants it. The card writes the spare in the GRANTER's frame, where
@@ -5168,14 +5169,14 @@ withChoices chosen colorless subtype cardType number keyword =
         _ -> criterion
       readsChosenSubtype criterion = case criterion of
         Filter.HasChosenSubtype _ -> True
-        Filter.And filters -> any readsChosenSubtype filters
+        Filter.And filters -> Foldable.any readsChosenSubtype filters
         _ -> False
       noColor = Filter.Measures (Measures.MkMeasures Measure.ColorCount Comparison.Exactly (Operand.Literal 0))
       readsChosenNumber quality = case quality of
         Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenNumber) -> True
         Filter.Not inner -> readsChosenNumber inner
-        Filter.And qualities -> any readsChosenNumber qualities
-        Filter.Or qualities -> any readsChosenNumber qualities
+        Filter.And qualities -> Foldable.any readsChosenNumber qualities
+        Filter.Or qualities -> Foldable.any readsChosenNumber qualities
         _ -> False
       numberWritten n quality = case quality of
         Filter.Measures (Measures.MkMeasures measure comparison Operand.ChosenNumber) -> Filter.Measures (Measures.MkMeasures measure comparison (Operand.Literal (toInteger n)))
@@ -5395,7 +5396,7 @@ countsActivations =
         ActivationRestriction.DuringThrow -> False
         ActivationRestriction.SpendOnly _ -> False
         ActivationRestriction.InstantSpeed -> False
-   in any counted . restrictionsOf
+   in Foldable.any counted . restrictionsOf
 
 -- CR 113.6b: the zones rule 702 says the ability a keyword stamps functions
 -- from, empty where it names none. CR 702.57a puts a printed forecast ability in
@@ -5698,7 +5699,7 @@ wordings reworded =
   Map.mapWithKey
     ( \keyword count ->
         let changed = Map.findWithDefault Map.empty keyword reworded
-         in Map.filter (> 0) (Map.insertWith (+) keyword (Natural.minusSaturating count (sum changed)) changed)
+         in Map.filter (> 0) (Map.insertWith (+) keyword (Natural.minusSaturating count (Foldable.sum changed)) changed)
     )
 
 -- | The keyword counts with each `paidAsPrinted` keyword worded as printed: what
@@ -5727,8 +5728,8 @@ timesPaid designator paid =
    in case designator of
         KeywordDesignator.OfInstance keyword ordinal ->
           Maybe.fromMaybe 0 (Seq.lookup (Natural.toIntSaturating ordinal - 1) . Seq.fromList . Map.elems =<< Map.lookup (paymentKey keyword) paid)
-        KeywordDesignator.Printed _ -> sum (fmap (sum . Map.filterWithKey (\which _ -> isOwn which)) (named paid))
-        _ -> sum (fmap sum (named paid))
+        KeywordDesignator.Printed _ -> Foldable.sum (fmap (Foldable.sum . Map.filterWithKey (\which _ -> isOwn which)) (named paid))
+        _ -> Foldable.sum (fmap Foldable.sum (named paid))
 
 -- | Does an effect making an object lose `lost` take `keyword` away (CR
 -- 613.1f)? The keyword itself, and with banding every "bands with other"
@@ -8344,9 +8345,9 @@ handTriggeredAbilitiesOf = triggeredAbilitiesOf . Map.fromSet (const 1)
 exileTriggeredAbilitiesOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 exileTriggeredAbilitiesOf =
   let pairFor keyword count = case keyword of
-        Keyword.Suspend _ -> concat (List.genericReplicate count [timeCounterUpkeep, suspendLastCounter keyword])
+        Keyword.Suspend _ -> Foldable.concat (List.genericReplicate count [timeCounterUpkeep, suspendLastCounter keyword])
         _ -> []
-   in concatMap (uncurry pairFor) . Map.toAscList
+   in Foldable.concatMap (uncurry pairFor) . Map.toAscList
 
 -- CR 702.59a's ability, "a triggered ability that functions only while the card
 -- with recover is in a player's graveyard" -- the roster the graveyard scan in
@@ -8458,7 +8459,7 @@ recover cost =
 -- triggers reading a payment through perPayment, below.
 stackTriggeredAbilitiesOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 stackTriggeredAbilitiesOf counts =
-  concatMap (uncurry stackAbilitiesFor) (Map.toAscList counts)
+  Foldable.concatMap (uncurry stackAbilitiesFor) (Map.toAscList counts)
 
 -- The stack-functioning abilities one keyword, held `count` times, contributes.
 -- `abilitiesFor`'s shape one zone over, and a wildcard rather than an exhaustive

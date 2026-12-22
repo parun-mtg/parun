@@ -3,6 +3,7 @@
 -- Replacement effects (CR 614) of static abilities as Oracle text words them.
 module Parun.Oracle.Replacement where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -50,8 +51,8 @@ replacement context r = case r of
       position == LibraryPosition.defaultValue,
       Seq.null riders,
       conjuncts <- Trigger.topConjuncts f,
-      elem (Filter.Type.IsInZone Zone.Battlefield) conjuncts,
-      elem (Filter.Type.HasCardType CardType.Creature) conjuncts -> do
+      Foldable.elem (Filter.Type.IsInZone Zone.Battlefield) conjuncts,
+      Foldable.elem (Filter.Type.HasCardType CardType.Creature) conjuncts -> do
         (one, _) <- Trigger.described context (Filter.Type.And (filter (/= Filter.Type.IsInZone Zone.Battlefield) conjuncts))
         [Text.pack ("If " <> one <> " would die, return it to its owner's hand instead.")]
   -- CR 615.10: "As long as this artifact is untapped, if a creature would

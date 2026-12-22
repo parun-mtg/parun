@@ -5,6 +5,7 @@
 -- learns how many counters of which kind go and never which card said so.
 module Parun.Engine.CounterLimit where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Game as Game
@@ -35,7 +36,7 @@ excess oid gs =
       printed = case RuleAbilities.counterLimits (Projection.ruleAbilitiesOf oid gs) of
         [] -> []
         rows
-          | (null setEffs || Projection.liveAfterLayers setEffs oid gs) && not (Projection.abilityRemoval gs oid) -> rows
+          | (Foldable.null setEffs || Projection.liveAfterLayers setEffs oid gs) && not (Projection.abilityRemoval gs oid) -> rows
           | otherwise -> []
       limits = printed <> granted
    in case Object.counters <$> Game.lookupObject oid gs of

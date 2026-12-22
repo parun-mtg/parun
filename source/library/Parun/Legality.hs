@@ -72,7 +72,7 @@ import qualified Parun.Types.Violation as Violation
 -- format's deck is checked against the card pool given (see 'fromPool'), any
 -- other format's ignores it.
 check :: LegalityTable.LegalityTable -> GameSettings.GameSettings -> Format.Format -> Maybe CardPool -> Deck.Deck -> [Violation.Violation]
-check table settings format cardPool deck = concatMap ($ deck) (rules table settings format cardPool)
+check table settings format cardPool deck = Foldable.concatMap ($ deck) (rules table settings format cardPool)
 
 -- | CR 100.2b / 100.4b: a limited player's card pool, how many cards of each
 -- English name it holds.
@@ -87,7 +87,7 @@ poolOf deck = Map.fromListWith (+) (fmap (\(printing, count) -> (Face.name (Card
 rules :: LegalityTable.LegalityTable -> GameSettings.GameSettings -> Format.Format -> Maybe CardPool -> [Deck.Deck -> [Violation.Violation]]
 rules table settings format cardPool =
   let standing = fmap (poolStanding table) (Format.pool format)
-      restricted card = any (\standingOf -> standingOf card == Just (Just Legality.Restricted)) standing
+      restricted card = Foldable.any (\standingOf -> standingOf card == Just (Just Legality.Restricted)) standing
       -- CR 903.5a / 903.12d: exactly so many cards, commanders included. CR
       -- 903.5b: one of each name but a basic land, unless a card's own
       -- deckLimit says otherwise (CR 101.1). The format, and not the game's
@@ -142,13 +142,13 @@ bothSections = Map.unionWith (+) <$> Deck.cards <*> Deck.sideboard
 -- CR 903.5a counts them, or the supplementary deck `pile` names.
 atLeast :: Maybe SideDeck.SideDeck -> Natural.Natural -> (Deck.Deck -> Map.Map Printing.Printing Natural.Natural) -> Deck.Deck -> [Violation.Violation]
 atLeast pile least counted deck =
-  let size = sum (counted deck)
+  let size = Foldable.sum (counted deck)
    in (Monad.guard (size < least) *> [Violation.TooFewCards pile size least])
 
 -- CR 903.5a / 903.12d: a maximum deck size, counting as `atLeast` does.
 atMost :: Natural.Natural -> (Deck.Deck -> Map.Map Printing.Printing Natural.Natural) -> Deck.Deck -> [Violation.Violation]
 atMost most counted deck =
-  let size = sum (counted deck)
+  let size = Foldable.sum (counted deck)
    in (Monad.guard (size > most) *> [Violation.TooManyCards size most])
 
 -- CR 903.5a / 903.12d: atMost, unless a card the deck designates as its
@@ -157,7 +157,7 @@ atMost most counted deck =
 -- Parun.Engine.Commander.soleCommander reads CR 903.3a's ability.
 commanderAtMost :: Natural.Natural -> Deck.Deck -> [Violation.Violation]
 commanderAtMost most deck
-  | any (Set.member CommanderDeckRule.NoMaximumDeckSize . Face.commanderDeckRules . Card.frontFace . Printing.card) (Map.keys (Deck.commander deck)) = []
+  | Foldable.any (Set.member CommanderDeckRule.NoMaximumDeckSize . Face.commanderDeckRules . Card.frontFace . Printing.card) (Map.keys (Deck.commander deck)) = []
   | otherwise = atMost most withCommander deck
 
 -- CR 100.2d: each supplementary deck brought holds only its kind of card, as
@@ -218,7 +218,7 @@ checkGame settings decks =
 -- a deck shared by this many players: one for a player's own.
 planarDeck :: Natural.Natural -> Map.Map Printing.Printing Natural.Natural -> [Violation.Violation]
 planarDeck players held =
-  let phenomena = sum (Map.filterWithKey (\printing _ -> hasType CardType.Phenomenon (Printing.card printing)) held)
+  let phenomena = Foldable.sum (Map.filterWithKey (\printing _ -> hasType CardType.Phenomenon (Printing.card printing)) held)
       most = 2 * players
       whole = Deck.fromCards held
    in atLeast (Just SideDeck.Planar) (min 40 (10 * players)) Deck.cards whole
@@ -266,7 +266,7 @@ addedCommanders :: Set.Set DraftBooster.DraftBooster -> CardPool -> Deck.Deck ->
 addedCommanders boosters held deck =
   let designated = poolOf (Deck.fromCards (Deck.commander deck))
       added name from = do
-        Monad.guard (any (\x -> Set.member x boosters) from)
+        Monad.guard (Foldable.any (\x -> Set.member x boosters) from)
         let written = CardName.MkCardName (Text.pack name)
         Just count <- [Map.lookup written designated]
         pure (written, min 2 count)
@@ -309,7 +309,7 @@ copiesAtMost pile restricted limit counted deck =
 -- CR 100.4a: a maximum sideboard size.
 sideboardAtMost :: Natural.Natural -> Deck.Deck -> [Violation.Violation]
 sideboardAtMost most deck =
-  let size = sum (Deck.sideboard deck)
+  let size = Foldable.sum (Deck.sideboard deck)
    in (Monad.guard (size > most) *> [Violation.SideboardTooLarge size most])
 
 -- CR 903.5f: no sideboard, but for one card with companion, which CR
@@ -317,7 +317,7 @@ sideboardAtMost most deck =
 -- section brings in the sideboard.
 noSideboard :: Deck.Deck -> [Violation.Violation]
 noSideboard deck =
-  let companion = any (any isCompanion . Face.keywordSet . Card.combined . Printing.card) (Map.keys (Deck.sideboard deck))
+  let companion = Foldable.any (Foldable.any isCompanion . Face.keywordSet . Card.combined . Printing.card) (Map.keys (Deck.sideboard deck))
       isCompanion keyword = case keyword of
         Keyword.Companion _ -> True
         _ -> False
@@ -368,23 +368,23 @@ inIdentity brawl deck
                   pure (subtype, count)
               )
           chosen = if brawl && Set.null identity then fmap fst (Maybe.listToMaybe (List.sortOn (Ord.Down . snd) (Map.toList basics))) else Nothing
-          exempt printing = basicLand (Printing.card printing) && any (\x -> Set.member x (landTypes printing)) chosen
+          exempt printing = basicLand (Printing.card printing) && Foldable.any (\x -> Set.member x (landTypes printing)) chosen
           widened = do
             printing <- Map.keys (Deck.commander deck)
             CommanderDeckRule.AnyColorIdentity matching <- Set.toList (Face.commanderDeckRules (Card.frontFace (Printing.card printing)))
             pure matching
           context = Filter.contextFor Teams.none Nothing Nothing
           matches printing = Filter.matches context (Projection.viewOfCard (Card.combined (Printing.card printing)))
-          admitted printing = any (matches printing) widened
+          admitted printing = Foldable.any (matches printing) widened
           within extra printing = Set.isSubsetOf (deckColors printing) (foldMap Set.singleton extra <> identity)
           candidates = filter (\printing -> not (exempt printing) && not (admitted printing) && not (within Nothing printing)) (Map.keys (Deck.cards deck))
           admits matching color printing = matches printing matching && within (Just color) printing
-          choose matching = admits matching (List.maximumBy (Ord.comparing (\color -> (length (filter (admits matching color) candidates), Ord.Down color))) [minBound .. maxBound])
+          choose matching = admits matching (Foldable.maximumBy (Ord.comparing (\color -> (Foldable.length (filter (admits matching color) candidates), Ord.Down color))) [minBound .. maxBound])
           extraColors = do
             printing <- Map.keys (Deck.commander deck)
             CommanderDeckRule.ChosenExtraColor matching <- Set.toList (Face.commanderDeckRules (Card.frontFace (Printing.card printing)))
             pure (choose matching)
-          extended printing = any ($ printing) extraColors
+          extended printing = Foldable.any ($ printing) extraColors
           outside printing = not (exempt printing) && not (admitted printing) && not (within Nothing printing) && not (extended printing)
           byName = Map.fromList (fmap (\printing -> (Face.name (Card.combined (Printing.card printing)), printing)) (Map.keys (Deck.cards deck)))
        in fmap (\(written, _) -> Violation.OutsideColorIdentity written) (filter (\(_, printing) -> outside printing) (Map.toList byName))
@@ -440,14 +440,14 @@ exiledBeforeGame drafted deck =
               pure (exile, count)
             -- How many of them the deck could reveal; two printings of one name
             -- print one ability, so which one is read does not matter.
-            copies = sum (fmap snd revealable)
+            copies = Foldable.sum (fmap snd revealable)
             exiling = fmap fst (Maybe.listToMaybe revealable)
-            total = sum exiled
+            total = Foldable.sum exiled
             allowed exile = drafted && PregameExile.Engine.admits exile copies total
             matches exile printing = Filter.matches context (Projection.viewOfCard (Card.combined (Printing.card printing))) (PregameExile.filter exile)
          in ( do
                 Monad.guard (total > 0)
-                Monad.guard (not (any allowed exiling))
+                Monad.guard (not (Foldable.any allowed exiling))
                 [Violation.PregameExileCount written total]
             )
               <> do
@@ -492,7 +492,7 @@ stickerSheets deck =
       size = Natural.length brought
       tallies = Map.fromListWith (+) (fmap (\sheet -> (StickerSheet.name sheet, 1 :: Natural.Natural)) (Foldable.toList brought))
    in ( do
-          Monad.guard (not (null brought))
+          Monad.guard (not (Foldable.null brought))
           Monad.guard (size < 10)
           [Violation.TooFewStickerSheets size 10]
       )

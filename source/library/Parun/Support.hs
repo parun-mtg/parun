@@ -287,7 +287,7 @@ hand pid objects =
 board :: (Stack.HasCallStack) => NonEmpty.NonEmpty Seat.Seat -> PlayerId.PlayerId -> Phase.Phase -> Board.Board
 board seats active step =
   let expected = fmap (seatLabel . PlayerId.MkPlayerId) [0 ..]
-   in if and (zipWith (==) (fmap Seat.name (NonEmpty.toList seats)) expected)
+   in if Foldable.and (zipWith (==) (fmap Seat.name (NonEmpty.toList seats)) expected)
         then
           Board.MkBoard
             { Board.seats = seats,
@@ -466,7 +466,7 @@ attackOption option gs =
 -- it answers a player on a team of their own: everybody else is their opponent.
 inTeams :: [[PlayerId.PlayerId]] -> GameState.GameState -> GameState.GameState
 inTeams teams gs =
-  let entries = concat (zipWith (\i team -> fmap (\pid -> (pid, TeamId.MkTeamId i)) team) [0 ..] teams)
+  let entries = Foldable.concat (zipWith (\i team -> fmap (\pid -> (pid, TeamId.MkTeamId i)) team) [0 ..] teams)
    in gs {GameState.match = (GameState.match gs) {MatchScope.settings = (MatchScope.settings (GameState.match gs)) {GameSettings.teams = Teams.MkTeams (Map.fromList entries)}}}
 
 -- CR 801.2a: the board handed in, every seat of it given the same range of
@@ -499,7 +499,7 @@ withCorpusDir label files action = do
   Exception.bracket_
     ( do
         Directory.createDirectoryIfMissing True dir
-        mapM_ (\(name, contents) -> TextIO.writeFile (dir <> "/" <> name) contents) files
+        Foldable.traverse_ (\(name, contents) -> TextIO.writeFile (dir <> "/" <> name) contents) files
     )
     (Directory.removeDirectoryRecursive dir)
     (action dir)
@@ -568,7 +568,7 @@ seeded n = Generator.MkGenerator {Generator.key = Key.UnsafeKey (Seq.fromList (n
 fixtureRegistry :: (Applicative m) => [Card.Type.Card] -> Registry.Registry m
 fixtureRegistry reference =
   Registry.MkRegistry
-    { Registry.fetchCard = \name -> pure (Right (List.find ((== name) . nameOf) reference)),
+    { Registry.fetchCard = \name -> pure (Right (Foldable.find ((== name) . nameOf) reference)),
       Registry.cards = pure (Right reference),
       Registry.characteristics = pure (Right reference),
       Registry.printings = PrintingTable.empty,
@@ -666,7 +666,7 @@ optionYielding :: Mana.Mana -> NonEmpty.NonEmpty ManaOption.ManaOption -> ManaOp
 optionYielding wanted candidates =
   Maybe.fromMaybe
     (NonEmpty.head candidates)
-    (List.find ((==) (Mana.unwrap wanted) . Mana.Engine.yieldUnits) (NonEmpty.toList candidates))
+    (Foldable.find ((==) (Mana.unwrap wanted) . Mana.Engine.yieldUnits) (NonEmpty.toList candidates))
 
 -- CR 601.2c: answer a Prompt.ChooseTargets offer by taking each slot's announced
 -- number of recipients, the ones the predicate admits first and the smallest of
@@ -788,7 +788,7 @@ attackTo :: PlayerId.PlayerId -> Prompt.Prompt r -> r
 attackTo who p = case p of
   Prompt.ChooseDefender {} -> who
   Prompt.ChooseAttackTarget _ _ _ options ->
-    Maybe.fromMaybe (NonEmpty.head options) (List.find (== AttackTarget.OfPlayer who) (NonEmpty.toList options))
+    Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== AttackTarget.OfPlayer who) (NonEmpty.toList options))
   _ -> aggressiveAnswer p
 
 -- Always plays a land when one is legal, otherwise passes.
@@ -1196,7 +1196,7 @@ landsFor land pid n base =
               { GameState.objects = Map.insert oid obj (GameState.objects gs2),
                 GameState.battlefield = Set.insert oid (GameState.battlefield gs2)
               }
-   in List.foldl' add base [1 .. n]
+   in Foldable.foldl' add base [1 .. n]
 
 -- Put one card of a printing into alice's hand in a main phase with priority.
 handOne :: Printing.Printing -> GameState.GameState -> (GameState.GameState, ObjectId.ObjectId)
@@ -1266,7 +1266,7 @@ boltInHand land bolt n ph =
 combatBoardOf :: [Printing.Printing] -> [Printing.Printing] -> (GameState.GameState, [ObjectId.ObjectId], [ObjectId.ObjectId])
 combatBoardOf mine theirs =
   let addAll pid ps gs =
-        List.foldl'
+        Foldable.foldl'
           (\(ids, g) p -> let (oid, g1) = addPermanent p pid g in (ids <> [oid], g1))
           ([], gs)
           ps
@@ -1308,7 +1308,7 @@ combatBoard piker a b = combatBoardOf (replicate a piker) (replicate b piker)
 threePlayerCombat :: [Printing.Printing] -> [Printing.Printing] -> [Printing.Printing] -> (GameState.GameState, [ObjectId.ObjectId], [ObjectId.ObjectId], [ObjectId.ObjectId])
 threePlayerCombat mine theirs others =
   let addAll pid ps gs =
-        List.foldl'
+        Foldable.foldl'
           (\(ids, g) p -> let (oid, g1) = addPermanent p pid g in (ids <> [oid], g1))
           ([], gs)
           ps
@@ -1444,7 +1444,7 @@ lifeOf pid gs = fmap Player.life (Map.lookup pid (GameState.players gs))
 creaturesInPlay :: PlayerId.PlayerId -> GameState.GameState -> Int
 creaturesInPlay pid gs =
   let isCreatureObject oid = maybe False (Card.isCreature . Card.combined) (Game.cardOf oid gs)
-   in length (filter isCreatureObject (Game.zoneMembers Zone.Battlefield pid gs))
+   in Foldable.length (filter isCreatureObject (Game.zoneMembers Zone.Battlefield pid gs))
 
 -- The name on a card's combined face, which for every card in this pool is its
 -- only face and so its only name. NOT "the name a card answers to" in general:
@@ -1471,13 +1471,13 @@ countByName wanted pid gs =
   let named oid = fmap nameOf (Game.cardOf oid gs) == Just wanted
       inLibrary = filter named (Game.zoneMembers Zone.Library pid gs)
       inHand = filter named (Game.zoneMembers Zone.Hand pid gs)
-   in length inLibrary + length inHand
+   in Foldable.length inLibrary + Foldable.length inHand
 
 -- How many of pid's battlefield objects are copies of a card with this name.
 countOnBattlefieldByName :: CardName.CardName -> PlayerId.PlayerId -> GameState.GameState -> Int
 countOnBattlefieldByName wanted pid gs =
   let named oid = fmap nameOf (Game.cardOf oid gs) == Just wanted
-   in length (filter named (Game.zoneMembers Zone.Battlefield pid gs))
+   in Foldable.length (filter named (Game.zoneMembers Zone.Battlefield pid gs))
 
 damageOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Natural.Type.Natural
 damageOf oid gs = fmap Object.damage (Game.lookupObject oid gs)
@@ -1643,8 +1643,8 @@ withEvents events gs =
 -- more" condition needs this, where withEvents makes each event its own.
 withGroupedEvents :: [[GameEvent.GameEvent]] -> GameState.GameState -> GameState.GameState
 withGroupedEvents groups gs =
-  let logged = withEvents (concat groups) gs
-      numbered = concat (zipWith (fmap . const . EventGroup.MkEventGroup) [0 ..] groups)
+  let logged = withEvents (Foldable.concat groups) gs
+      numbered = Foldable.concat (zipWith (fmap . const . EventGroup.MkEventGroup) [0 ..] groups)
    in logged
         { GameState.turn =
             (GameState.turn logged)
@@ -1812,10 +1812,10 @@ tappedCount pid gs =
   let isTapped oid = case Game.lookupObject oid gs of
         Just obj -> Object.tapped obj == TapState.Tapped
         Nothing -> False
-   in length (filter isTapped (Game.zoneMembers Zone.Battlefield pid gs))
+   in Foldable.length (filter isTapped (Game.zoneMembers Zone.Battlefield pid gs))
 
 handSize :: PlayerId.PlayerId -> GameState.GameState -> Int
-handSize pid gs = length (Game.zoneMembers Zone.Hand pid gs)
+handSize pid gs = Foldable.length (Game.zoneMembers Zone.Hand pid gs)
 
 -- The cards M2a adds, paired with the single keyword each must carry. Named
 -- rather than loaded here so Parun.Support stays pure: the caller loads them.

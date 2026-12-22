@@ -2,6 +2,7 @@
 
 module Parun.Codec.CastingPermission where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Codec.AbilityName as AbilityName
@@ -68,7 +69,7 @@ printedZone ::
   Either Text.Text (Zone.Type.Zone, Maybe a, Maybe b, [c], Maybe d, Maybe e, Maybe PlayerRelation.Type.PlayerRelation)
 printedZone permission@(zone, condition, family, costs, entersWith, alternative, exiled) = case zone of
   Zone.Type.Graveyard
-    | all (== PlayerRelation.Type.You) exiled -> Right permission
+    | Foldable.all (== PlayerRelation.Type.You) exiled -> Right permission
   Zone.Type.Exile
-    | Maybe.isNothing condition && Maybe.isNothing family && null costs && Maybe.isNothing entersWith && Maybe.isNothing alternative && Maybe.isNothing exiled -> Right permission
+    | Maybe.isNothing condition && Maybe.isNothing family && Foldable.null costs && Maybe.isNothing entersWith && Maybe.isNothing alternative && Maybe.isNothing exiled -> Right permission
   _ -> Left (Text.pack "CastFrom: a zone other than a graveyard or exile, exile beside a condition, family, cost, alternative cost, counters or exile rider, or an exile rider watching another graveyard than yours, is unprinted and not supported")

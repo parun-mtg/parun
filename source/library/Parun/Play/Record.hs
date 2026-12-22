@@ -5,6 +5,7 @@
 -- entry `parun scenario` replays it from.
 module Parun.Play.Record where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -120,7 +121,7 @@ scenario :: PrintingTable.PrintingTable -> Text.Text -> GameSettings.GameSetting
 scenario table description settings picked turnOrder timeline =
   let seats = NonEmpty.sortWith (\(pid, _, _, _) -> pid) turnOrder
       label (_, l, _, _) = l
-      chooser = picked >>= \pid -> fmap label (List.find (\(seat, _, _, _) -> seat == pid) turnOrder)
+      chooser = picked >>= \pid -> fmap label (Foldable.find (\(seat, _, _, _) -> seat == pid) turnOrder)
       starter = if label (NonEmpty.head turnOrder) == label (NonEmpty.head seats) then Nothing else Just (label (NonEmpty.head turnOrder))
    in Scenario.Type.MkScenario
         { Scenario.Type.description = description,

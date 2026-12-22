@@ -6,6 +6,7 @@
 -- (Parun.Engine.Keyword.withCost), Cost being unreachable from there.
 module Parun.Engine.CostAdjustments where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Parun.Engine.ManaFilter as ManaFilter
@@ -227,14 +228,14 @@ applyAdjustments adjustments cost =
       -- typed symbol beside the printed ones, Thalia's {1} onto the generic
       -- component.
       raise (ManaCost.MkManaCost printed) =
-        let symbols = printed <> concatMap ManaCost.unwrap increases
-         in canonical (sum (fmap costGenericOf symbols)) (filter isTyped symbols)
+        let symbols = printed <> Foldable.concatMap ManaCost.unwrap increases
+         in canonical (Foldable.sum (fmap costGenericOf symbols)) (filter isTyped symbols)
       -- ONE reduction, with the floor and the coloured-mana confinement its own
       -- effect states.
       reduce (ManaCost.MkManaCost symbols) reduction =
         let reducingSymbols = ManaCost.unwrap (AppliedReduction.amount reduction)
             floor_ = AppliedReduction.atLeast reduction
-            generic = sum (fmap costGenericOf symbols)
+            generic = Foldable.sum (fmap costGenericOf symbols)
             typed = filter isTyped symbols
             -- A confinement admits only the typed reduction of mana it names:
             -- Defiler of Dreams with "blue" rewritten to "red" takes {U} off
@@ -249,7 +250,7 @@ applyAdjustments adjustments cost =
             -- symbol (CR 118.7b-d), unless this effect's own text confines it to
             -- the mana it names (Edgewalker, CR 101.1).
             spilled = if Maybe.isJust (AppliedReduction.reducesOnly reduction) then 0 else Natural.length unspent
-            taken = sum (fmap reducingGenericOf reducingSymbols) + spilled
+            taken = Foldable.sum (fmap reducingGenericOf reducingSymbols) + spilled
             -- Natural subtraction is PARTIAL, so CR 601.2f's floor is also what
             -- keeps this total.
             lowered = if generic >= taken then generic - taken else 0
@@ -267,13 +268,13 @@ applyAdjustments adjustments cost =
       cancel unspent remaining = case remaining of
         [] -> ([], unspent)
         symbol : rest -> case costManaTypeOf symbol of
-          Just manaType | elem manaType unspent -> cancel (List.delete manaType unspent) rest
+          Just manaType | Foldable.elem manaType unspent -> cancel (List.delete manaType unspent) rest
           _ -> let (survivors, left) = cancel unspent rest in (symbol : survivors, left)
       -- Point 6, counting mana as point 5 does.
       floorTotal (ManaCost.MkManaCost symbols) =
-        let generic = sum (fmap costGenericOf symbols)
+        let generic = Foldable.sum (fmap costGenericOf symbols)
             typed = filter isTyped symbols
             present = generic + Natural.length typed
-            required = maximum (0 : CostAdjustments.floors adjustments)
+            required = Foldable.maximum (0 : CostAdjustments.floors adjustments)
          in canonical (if present >= required then generic else generic + (required - present)) typed
-   in floorTotal (List.foldl' reduce (raise cost) reductions)
+   in floorTotal (Foldable.foldl' reduce (raise cost) reductions)

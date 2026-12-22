@@ -400,7 +400,7 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   -- of the instructions in each.
   Spec.it s "reads an or of mana as one mode per kind" $ do
     Spec.assertEq s (Right ()) (accepts adarkarWastes)
-    Spec.assertEq s [1, 2] (fmap (length . Modal.modes . ActivatedAbility.modal) (Face.activatedAbilities (translated adarkarWastes)))
+    Spec.assertEq s [1, 2] (fmap (Foldable.length . Modal.modes . ActivatedAbility.modal) (Face.activatedAbilities (translated adarkarWastes)))
 
   -- CR 109.2: "target creature" is a creature target, not a permanent one
   -- of a description, as the pool writes it.
@@ -479,7 +479,7 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
           c <- Foldable.toList (Mode.clauses m)
           Just g <- [Clause.payGate c]
           pure g
-    Spec.assertEq s [(PayBranch.IfNotPaid, PlayerRef.InSlot Oracle.Trigger.thatPlayer, 2)] (fmap (\g -> (PayGate.branch g, PayGate.payer g, length (CostChoice.unwrap (PayGate.cost g)))) gates)
+    Spec.assertEq s [(PayBranch.IfNotPaid, PlayerRef.InSlot Oracle.Trigger.thatPlayer, 2)] (fmap (\g -> (PayGate.branch g, PayGate.payer g, Foldable.length (CostChoice.unwrap (PayGate.cost g)))) gates)
 
   -- CR 601.2d: damage divided among one or two targets.
   Spec.it s "divides damage among the targets it is divided among" $ do
@@ -671,7 +671,7 @@ castFilters card = do
 -- it: the printed name's words run together ("FirstStrike", "JumpStart").
 keywordCard :: Text.Text -> String
 keywordCard name =
-  let tag = concatMap (\w -> filter Char.isAlpha (Text.unpack (Text.toUpper (Text.take 1 w) <> Text.drop 1 w))) (Text.split (\c -> elem c " -") name)
+  let tag = Foldable.concatMap (\w -> filter Char.isAlpha (Text.unpack (Text.toUpper (Text.take 1 w) <> Text.drop 1 w))) (Text.split (\c -> Foldable.elem c (" -" :: String)) name)
    in "{\"_OracleCard\":\"Card\",\"Name\":\"Kith\",\"Typeline\":{\"Supertypes\":[],\"Cardtypes\":[\"Creature\"],\"Subtypes\":[]},\"ManaCost\":[],\"Rules\":[{\"_Rule\":\"" <> tag <> "\"}],\"CardPT\":{\"Power\":1,\"Toughness\":1}}"
 
 -- | Shock's AST, and its Oracle text.

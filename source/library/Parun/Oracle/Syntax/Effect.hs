@@ -198,7 +198,7 @@ move =
           (\e -> case e of Effect.Sacrifice x -> Just (SacrificeEffect.ref x); _ -> Nothing)
       cards relation = fmap (Reference.inSlot . Reference.targetCard relation) [Oracle.Filter.Singular, Oracle.Filter.Plural]
       yours = Grammar.choice (cards PlayerRelation.You)
-      anyones = Grammar.choice (concatMap cards [PlayerRelation.You, PlayerRelation.Opponent, PlayerRelation.AnyPlayer])
+      anyones = Grammar.choice (Foldable.concatMap cards [PlayerRelation.You, PlayerRelation.Opponent, PlayerRelation.AnyPlayer])
       card = Grammar.choice (fmap (Reference.inSlot . Reference.targetCardFrom PlayerRelation.You Nothing "") [Oracle.Filter.Singular, Oracle.Filter.Plural])
       -- "Target creature card and target land card", moved as one.
       pair =
@@ -211,7 +211,7 @@ move =
       named = Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it"])
       -- The card the source became is taken to be in your graveyard; what another
       -- creature became is in its owner's.
-      buried = Grammar.admitting (\s r -> r == ObjectRef.InSlot Target.selfSlot || elem Target.selfSlot (Scope.antecedent s)) named
+      buried = Grammar.admitting (\s r -> r == ObjectRef.InSlot Target.selfSlot || Foldable.elem Target.selfSlot (Scope.antecedent s)) named
       one = Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it", Reference.targetPermanent Oracle.Filter.Singular])
       many = Grammar.choice [Reference.inSlot (Reference.targetPermanent Oracle.Filter.Plural), Reference.every "all " Oracle.Filter.Plural]
    in Grammar.choice
@@ -298,7 +298,7 @@ counters =
 placed :: Grammar PutCountersPart.PutCountersPart
 placed =
   let kinded kind =
-        let counterWord = concatMap Text.unpack (take 1 (Cost.counterWord (const []) kind))
+        let counterWord = Foldable.concatMap Text.unpack (take 1 (Cost.counterWord (const []) kind))
          in Grammar.embed
               (uncurry (PutCountersPart.MkPutCountersPart kind []))
               (\part -> Just (PutCountersPart.quantity part, PutCountersPart.ref part))
@@ -465,7 +465,7 @@ performed :: Person -> PlayerRef.PlayerRef -> Grammar [Effect]
 performed person who =
   let g = action person who
       longer :: [Effect] -> Maybe [Effect]
-      longer = Monad.mfilter ((> 1) . length) . Just
+      longer = Monad.mfilter ((> 1) . Foldable.length) . Just
    in Grammar.choice
         [ only g,
           Grammar.partial longer longer (Grammar.listed "and" g),
@@ -508,7 +508,7 @@ gate cost =
       PayGate.obligation = PayObligation.Optional,
       PayGate.perEach = Nothing,
       -- An X no announcement gave is the payer's to choose (CR 107.3f).
-      PayGate.x = Monad.guard (elem ManaSymbol.Variable (foldMap ManaCost.unwrap (Cost.Type.mana cost))) *> Just (GateX.Chosen Target.xSlot Nothing),
+      PayGate.x = Monad.guard (Foldable.elem ManaSymbol.Variable (foldMap ManaCost.unwrap (Cost.Type.mana cost))) *> Just (GateX.Chosen Target.xSlot Nothing),
       PayGate.offeredAt = Nothing,
       PayGate.marks = Map.empty
     }

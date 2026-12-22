@@ -5,6 +5,7 @@ module Parun.Play.OpponentSpec where
 
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
@@ -24,7 +25,7 @@ spec s = Spec.describe s "Parun.Play.Opponent" $ do
     Spec.it s "makes fewer mistakes at each level up, looking at no fewer playouts" $ do
       let levels = [minBound .. maxBound] :: [Difficulty.Difficulty]
           rising :: (Ord a) => [a] -> Bool
-          rising xs = and (zipWith (<) xs (drop 1 xs))
+          rising xs = Foldable.and (zipWith (<) xs (drop 1 xs))
           ordered :: (Stack.HasCallStack) => SearchBudget.SearchBudget -> m ()
           ordered base = do
             let budgets = fmap (\z -> Opponent.budgetAt z base) levels
@@ -48,7 +49,7 @@ spec s = Spec.describe s "Parun.Play.Opponent" $ do
       Spec.assertEq s (fmap (SearchBudget.playout . (\z -> Opponent.budgetAt z MatchOptions.budget)) levels) (Playout.Polar <$ levels)
 
     Spec.it s "sets every mistake rate a percent" $ do
-      Spec.assertBool s (all ((<= (100 :: Natural.Natural)) . SearchBudget.mistakes . (\z -> Opponent.budgetAt z MatchOptions.budget)) [minBound .. maxBound :: Difficulty.Difficulty]) "every rate a percent"
+      Spec.assertBool s (Foldable.all ((<= (100 :: Natural.Natural)) . SearchBudget.mistakes . (\z -> Opponent.budgetAt z MatchOptions.budget)) [minBound .. maxBound :: Difficulty.Difficulty]) "every rate a percent"
 
   Spec.describe s "weightsOf" $ do
     Spec.it s "weighs balanced as the neutral weights, every persona apart" $ do
@@ -56,7 +57,7 @@ spec s = Spec.describe s "Parun.Play.Opponent" $ do
       Spec.assertEq s (Opponent.weightsOf Persona.MkBalanced) Weights.neutral
       Spec.assertBool
         s
-        ( and
+        ( Foldable.and
             ( do
                 x <- personas
                 y <- personas
@@ -73,5 +74,5 @@ spec s = Spec.describe s "Parun.Play.Opponent" $ do
       Spec.assertEq s (traverse (Opponent.named Opponent.difficultyName . fst . Opponent.difficultyName) levels) (Just levels)
       Spec.assertEq s (traverse (Opponent.named Opponent.personaName . fst . Opponent.personaName) personas) (Just personas)
       Spec.assertEq s (Opponent.named Opponent.difficultyName "impossible") Nothing
-      Spec.assertEq s (length (ListUtils.nubOrd (fmap (fst . Opponent.difficultyName) levels))) (length levels)
-      Spec.assertEq s (length (ListUtils.nubOrd (fmap (fst . Opponent.personaName) personas))) (length personas)
+      Spec.assertEq s (Foldable.length (ListUtils.nubOrd (fmap (fst . Opponent.difficultyName) levels))) (Foldable.length levels)
+      Spec.assertEq s (Foldable.length (ListUtils.nubOrd (fmap (fst . Opponent.personaName) personas))) (Foldable.length personas)

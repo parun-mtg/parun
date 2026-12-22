@@ -5,6 +5,7 @@ module Parun.Engine.Event.Counterspell where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -196,7 +197,7 @@ counterOne settle before destination counterer source controller oid = do
     -- controlled a Dragon as you cast this spell", which its scenarios prove.
     Just spell -> case PC.counterability (Projection.project oid gs) of
       Counterability.CantBeCountered condition
-        | all (Condition.holds (Projection.fullView before) (Projection.framedByBindings before (Object.bindings spell) (Projection.sourceContext before (Projection.controllerOf oid before) oid)) before oid) condition -> pure Nothing
+        | Foldable.all (Condition.holds (Projection.fullView before) (Projection.framedByBindings before (Object.bindings spell) (Projection.sourceContext before (Projection.controllerOf oid before) oid)) before oid) condition -> pure Nothing
       _ -> do
         -- CR 614.1a: Guile's "would counter a spell", raised once the gates
         -- above have passed (a spell that can't be countered would not be) and

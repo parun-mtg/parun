@@ -23,6 +23,7 @@
 module Parun.RestampSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
@@ -138,7 +139,7 @@ nightPrompts gs =
   let recording :: Prompt.Prompt r -> State.State [(PlayerId.PlayerId, Int)] r
       recording p = case p of
         Prompt.OrderTimestamps _ pid batch -> do
-          State.modify (<> [(pid, length batch)])
+          State.modify (<> [(pid, Foldable.length batch)])
           pure (S.identityAnswer p)
         _ -> pure (S.identityAnswer p)
    in State.execState (Engine.runGame recording (S.afterCasting 0 gs) (Engine.runTurnBasedActions (Phase.Beginning BeginningStep.Untap))) []
@@ -191,7 +192,7 @@ orderPrompts gs =
   let recording :: Prompt.Prompt r -> State.State [(PlayerId.PlayerId, Int)] r
       recording p = case p of
         Prompt.OrderTimestamps _ pid batch -> do
-          State.modify (<> [(pid, length batch)])
+          State.modify (<> [(pid, Foldable.length batch)])
           pure (S.castAnswer p)
         _ -> pure (S.castAnswer p)
    in State.execState (Engine.runGame recording gs (S.cast S.alice (lastInHand gs) >> Stack.resolveTop)) []

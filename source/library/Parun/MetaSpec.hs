@@ -8,6 +8,7 @@ module Parun.MetaSpec where
 
 import qualified Control.Exception as Exception
 import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -84,7 +85,7 @@ spec s registry = Spec.describe s "Meta" $ do
     first <- Meta.matchup (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 4 0 bears sevens
     again <- Meta.matchup (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 4 0 bears sevens
     other <- Meta.matchup (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 4 1 bears sevens
-    Spec.assertEqWith s "games played" (length first) 4
+    Spec.assertEqWith s "games played" (Foldable.length first) 4
     Spec.assertEqWith s "the same games again" (fmap Meta.won first) (fmap Meta.won again)
     Spec.assertEqWith s "no lead over itself" (Meta.report (Text.pack "a" :| [Text.pack "b"]) ((1, Text.pack "x", fmap Meta.won first :| [fmap Meta.won again]) :| []) !! 4) (Text.pack "  a minus b, over the same seeds: +0.0 points (-50.6 to +50.6).")
     Spec.assertBool s (first /= other) "another meta deck, other games"

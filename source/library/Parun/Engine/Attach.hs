@@ -25,6 +25,7 @@
 module Parun.Engine.Attach where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -151,7 +152,7 @@ attachmentBySubtype equippable subtypes src destination gs
   -- which is also why a player destination falls to Nothing here rather than
   -- getting a branch of its own.
   | Set.member Subtype.Equipment subtypes =
-      let hasReconfigure = any ((== Just KeywordFamily.Reconfigure) . Keyword.familyOf) (Map.keys (Projection.keywordsOf src gs))
+      let hasReconfigure = Foldable.any ((== Just KeywordFamily.Reconfigure) . Keyword.familyOf) (Map.keys (Projection.keywordsOf src gs))
        in if Projection.isCreatureOf src gs && not hasReconfigure
             then Nothing
             else case Recipient.objectOf destination of
@@ -186,7 +187,7 @@ attachmentBySubtype equippable subtypes src destination gs
         else case Card.foldEnchant (Projection.enchantOf src gs) of
           Nothing -> Nothing
           Just slot ->
-            List.find
+            Foldable.find
               (names destination)
               (Set.toList (Target.admittedRecipients (Projection.controllerOf src gs) src slot gs))
   | otherwise = Nothing
@@ -324,7 +325,7 @@ entryHostsFor chooser subject before =
       context = Projection.sourceContext gs (Just chooser) subject
       grants = Projection.controlGrants gs
       inReach oid = Projection.objectInRangeGiven grants chooser oid gs
-      graveyards = concatMap (\pid -> Game.cardsIn Zone.Graveyard pid gs) (Game.stillPlaying gs)
+      graveyards = Foldable.concatMap (\pid -> Game.cardsIn Zone.Graveyard pid gs) (Game.stillPlaying gs)
       objects = filter inReach (hostsAmong (Set.toList (GameState.battlefield gs) <> graveyards) context subject Filter.Type.CanHostSubject gs)
       players = filter (\pid -> canHostPlayer subject pid gs) (Players.table (Just chooser) gs)
    in fmap Recipient.ToObject objects <> fmap Recipient.ToPlayer players
@@ -340,7 +341,7 @@ canHostPlayer subject pid gs = Maybe.isJust (attachmentFor subject (Recipient.To
 hasEntryHost :: ObjectId.ObjectId -> GameState.GameState -> Bool
 hasEntryHost subject gs =
   Set.member Subtype.Aura (Projection.subtypesOf subject gs)
-    && any (\pid -> not (null (entryHostsFor pid subject gs))) (Game.stillPlaying gs)
+    && Foldable.any (\pid -> not (Foldable.null (entryHostsFor pid subject gs))) (Game.stillPlaying gs)
 
 -- attachmentFor for a card about to enter under `player`, on enteringUnder's
 -- board: the tag entryHostsFor's offer was made with.
@@ -421,7 +422,7 @@ groupHostsFor :: Filter.Context -> [ObjectId.ObjectId] -> Filter.Type.Filter Key
 groupHostsFor context subjects filter_ gs =
   let viewOf oid =
         (Projection.viewOfObject oid gs)
-          { Filter.canHostSubject = all (\subject -> Maybe.isJust (attachmentFor subject (Recipient.ToObject oid) gs)) subjects
+          { Filter.canHostSubject = Foldable.all (\subject -> Maybe.isJust (attachmentFor subject (Recipient.ToObject oid) gs)) subjects
           }
    in List.sort (filter (\oid -> Filter.matches context (viewOf oid) filter_) (Set.toList (GameState.battlefield gs)))
 

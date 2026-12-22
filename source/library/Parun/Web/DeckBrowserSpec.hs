@@ -2,6 +2,7 @@
 
 module Parun.Web.DeckBrowserSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -144,8 +145,8 @@ spec s = Spec.describe s "Parun.Web.DeckBrowser" $ do
 
     Spec.it s "refuses an empty name and one a saved deck holds" $ do
       let holding = DeckBrowser.withDecks (Seq.fromList [a, saved]) Map.empty Map.empty DeckBrowser.new
-      Spec.assertBool s (not (null (DeckBrowser.nameProblems (DeckBrowser.decks holding) (Text.pack "My Deck")))) "taken"
-      Spec.assertBool s (not (null (DeckBrowser.nameProblems (DeckBrowser.decks holding) (Text.pack "!!!")))) "empty"
+      Spec.assertBool s (not (Foldable.null (DeckBrowser.nameProblems (DeckBrowser.decks holding) (Text.pack "My Deck")))) "taken"
+      Spec.assertBool s (not (Foldable.null (DeckBrowser.nameProblems (DeckBrowser.decks holding) (Text.pack "!!!")))) "empty"
       Spec.assertEqWith s "free" (DeckBrowser.nameProblems (DeckBrowser.decks holding) (Text.pack "Other")) []
 
 a :: Text.Text

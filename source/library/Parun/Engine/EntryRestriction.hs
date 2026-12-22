@@ -25,6 +25,7 @@
 -- origin because that is where the token it has just minted sits.
 module Parun.Engine.EntryRestriction where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
@@ -82,14 +83,14 @@ prohibited oid origin gs =
       -- Projection.grantedRuleAbilities has asked already, with no CR 612.1
       -- word swap (CR 612.3) -- CombatRestriction.gathered's reading.
       grantedRules = Projection.grantedRuleAbilities gs
-      fromGrant source = any (fromRestriction source []) (RuleAbilities.entryRestrictions (grantedRules source))
+      fromGrant source = Foldable.any (fromRestriction source []) (RuleAbilities.entryRestrictions (grantedRules source))
       fromPermanent source = case RuleAbilities.entryRestrictions (Projection.ruleAbilitiesOf source gs) of
         -- Every permanent in almost every game.
         [] -> False
         restrictions ->
-          (null setEffs || Projection.liveAfterLayers setEffs source gs)
+          (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
             && not (removed source)
-            && any (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
+            && Foldable.any (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
       -- Two of the three gates above are REGRESSION FENCES rather than proven
       -- behaviour, and both were mutated: CR 305.7's setEffs gate cannot fire for
       -- any printing in the pool, none of which is a land, and no card in
@@ -102,9 +103,9 @@ prohibited oid origin gs =
       fromRestriction source changes restriction =
         let affected = EntryRestriction.affected restriction
          in Set.member origin (EntryRestriction.origins restriction)
-              && named source (if null changes then affected else Projection.rewriteAffected changes affected)
+              && named source (if Foldable.null changes then affected else Projection.rewriteAffected changes affected)
       -- CR 611.2a: a resolution's stored row, which outlives its source (Bad
       -- Wolf Bay planeswalks away in the same resolution). Proved by
       -- data/scenarios/planechase's Bad Wolf Bay scenario.
       stored = Set.member oid (RestrictedCreatures.prohibited (Prohibition.EnterFrom origin) [oid] gs)
-   in stored || any (\source -> fromPermanent source || fromGrant source) (Set.toList (GameState.battlefield gs))
+   in stored || Foldable.any (\source -> fromPermanent source || fromGrant source) (Set.toList (GameState.battlefield gs))

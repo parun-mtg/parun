@@ -123,10 +123,10 @@ import qualified Parun.Types.ZonePair as ZonePair
 isManaAbility :: ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 isManaAbility ab =
   let effects = Modal.allEffects (ActivatedAbility.modal ab)
-   in not (null (Maybe.mapMaybe manaProduced effects))
+   in not (Foldable.null (Maybe.mapMaybe manaProduced effects))
         && Map.null (Modal.allTargetSlots (ActivatedAbility.modal ab))
-        && not (any movesLibraryCard effects)
-        && not (any costMovesLibraryCard (Cost.components (ActivatedAbility.cost ab)))
+        && not (Foldable.any movesLibraryCard effects)
+        && not (Foldable.any costMovesLibraryCard (Cost.components (ActivatedAbility.cost ab)))
         && not (Loyalty.isLoyaltyCost (ActivatedAbility.cost ab))
 
 -- CR 605.1a's kind and the CR 602.1a cost of each ability on a roster, plus one
@@ -178,7 +178,7 @@ isTriggeredManaAbility event ab = firedFromManaAbility event && mayBeTriggeredMa
 mayBeTriggeredManaAbility :: TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 mayBeTriggeredManaAbility ab =
   triggersFromMana (TriggeredAbility.condition ab)
-    && not (null (Maybe.mapMaybe manaProduced (Modal.allEffects (TriggeredAbility.modal ab))))
+    && not (Foldable.null (Maybe.mapMaybe manaProduced (Modal.allEffects (TriggeredAbility.modal ab))))
     && Map.null (Modal.allTargetSlots (TriggeredAbility.modal ab))
 
 -- | CR 605.1b's side of one triggered ability, asked of the ability alone
@@ -1399,10 +1399,10 @@ movesLibraryCard effect = case effect of
   Effect.GrantCopyCast {} -> False
   -- Descended into for `manaProduced`'s reason: rule 608.2f's body runs as part
   -- of THIS effect.
-  Effect.ForEach loop -> any movesLibraryCard (Children.loopBodies loop)
-  Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _) -> any movesLibraryCard body
-  Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _ _) -> any movesLibraryCard (body <> ifAgain)
-  Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> any movesLibraryCard (process <> ifHolds)
+  Effect.ForEach loop -> Foldable.any movesLibraryCard (Children.loopBodies loop)
+  Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _) -> Foldable.any movesLibraryCard body
+  Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _ _) -> Foldable.any movesLibraryCard (body <> ifAgain)
+  Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> Foldable.any movesLibraryCard (process <> ifHolds)
   Effect.Heal _ -> False
   Effect.ChooseNewTargets _ -> False
   Effect.ChangeTargets _ -> False
@@ -1484,4 +1484,4 @@ refReachesLibrary ref = case ref of
   ObjectRef.DamageSourcesThisTurn _ -> False
   -- TRUE: the object followed may be in a library by now.
   ObjectRef.FromAnywhere _ -> True
-  ObjectRef.AllOf refs -> any refReachesLibrary refs
+  ObjectRef.AllOf refs -> Foldable.any refReachesLibrary refs

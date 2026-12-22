@@ -17,6 +17,7 @@
 -- an identity: Combat pays what the tag names and never reads its text.
 module Parun.Engine.AttackCost where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -93,7 +94,7 @@ costsOn attacker target gs =
       -- Projection.grantedRuleAbilities has asked already, with no CR 612.1
       -- word swap (CR 612.3) -- CombatRestriction.gathered's reading.
       grantedRules = Projection.grantedRuleAbilities gs
-      fromGrant source = concatMap (fromCost source) (RuleAbilities.attackCosts (grantedRules source))
+      fromGrant source = Foldable.concatMap (fromCost source) (RuleAbilities.attackCosts (grantedRules source))
       fromPermanent source = case RuleAbilities.attackCosts (Projection.ruleAbilitiesOf source gs) of
         -- Every permanent in almost every game.
         [] -> []
@@ -104,13 +105,13 @@ costsOn attacker target gs =
           -- layer, which is why the CR 305.7 gate is liveAfterLayers rather
           -- than liveGiven -- the same reason `view` above is the full
           -- projection.
-          if (null setEffs || Projection.liveAfterLayers setEffs source gs)
+          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
             && not (removed source)
             then
               -- CR 612.1 over the source's own text, CombatRestriction.gathered's
               -- reading: the swap is the source's, as the cost is printed there.
               let changes = Projection.readerTextChanges source gs
-               in concatMap (fromCost source) (if null changes then costs else fmap (Projection.rewriteAttackCost changes) costs)
+               in Foldable.concatMap (fromCost source) (if Foldable.null changes then costs else fmap (Projection.rewriteAttackCost changes) costs)
             else []
       -- CR 508.1b's announcement judged against the protected player. The
       -- wide arm asks the same question of the planeswalker's controller, which
@@ -188,12 +189,12 @@ costsOn attacker target gs =
       -- counted once per row rather than once per player it applies to.
       payer = Projection.controllerOf attacker gs
       fromRows pid =
-        concatMap
+        Foldable.concatMap
           (\(row, ac) -> foldMap (\source -> fromCostOver (Just pid) (RowSource.controller row) source ac) (RowSource.object row))
           (filter (readOver pid . AttackCost.scope . snd) (Maybe.mapMaybe (traverse (either Just (const Nothing))) (PlayerEffect.combatCostsOver pid gs)))
       readOver pid scope = (scope == AttackCostScope.EveryAttack) == (payer == Just pid)
-   in concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
-        <> concatMap fromRows (Map.keys (GameState.players gs))
+   in Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
+        <> Foldable.concatMap fromRows (Map.keys (GameState.players gs))
 
 -- CR 508.1h: every printed cost in force on every announced attack, determined
 -- together. Ghostly Prison's "{2} for each creature" is performed rather than
@@ -211,4 +212,4 @@ costsOn attacker target gs =
 -- Combat.declareAttackers calls it once, binds the result, and pays THAT.
 totalCost :: Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Cost Keyword.Keyword)]
 totalCost declaration gs =
-  concatMap (\(oid, target) -> costsOn oid target gs) (Map.toList declaration)
+  Foldable.concatMap (\(oid, target) -> costsOn oid target gs) (Map.toList declaration)

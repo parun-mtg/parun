@@ -54,6 +54,7 @@
 -- Sba.fallsOff ask beside the two calls above.
 module Parun.Engine.AttachRestriction where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Engine.Condition as Condition
@@ -125,7 +126,7 @@ removesGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectI
 removesGiven pcs subject host gs =
   -- CR 702.16p: an Aura CR 608.3c attached in defiance of its host was not
   -- "already attached", so no `spares` covers it (Parun.Engine.Stack marks it).
-  let defiant = any Object.attachedInDefiance (Game.lookupObject subject gs)
+  let defiant = Foldable.any Object.attachedInDefiance (Game.lookupObject subject gs)
    in barredBy (if defiant then id else removal) pcs subject host gs
 
 -- CR 702.16n: a row asked as CR 704.5m's or CR 704.5n's question rather than CR
@@ -154,14 +155,14 @@ barredBy narrow pcs subject host gs =
       -- Projection.grantedRuleAbilities has asked already, with no CR 612.1
       -- word swap (CR 612.3) -- CombatRestriction.gathered's reading.
       grantedRules = Projection.grantedRuleAbilities gs
-      fromGrant source = any (fromRestriction source []) (RuleAbilities.attachRestrictions (grantedRules source))
+      fromGrant source = Foldable.any (fromRestriction source []) (RuleAbilities.attachRestrictions (grantedRules source))
       fromPermanent source = case RuleAbilities.attachRestrictions (Projection.ruleAbilitiesOf source gs) of
         -- Every permanent in almost every game.
         [] -> False
         restrictions ->
-          (null setEffs || Projection.liveAfterLayers setEffs source gs)
+          (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
             && not (removed source)
-            && any (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
+            && Foldable.any (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
       fromRestriction source changes printed =
         let restriction = narrow printed
             affected = AttachRestriction.affected restriction
@@ -177,7 +178,7 @@ barredBy narrow pcs subject host gs =
                 grants
                 source
                 host
-                (if null changes then affected else Projection.rewriteAffected changes affected)
+                (if Foldable.null changes then affected else Projection.rewriteAffected changes affected)
                 hostView
                 gs
             barred =
@@ -190,7 +191,7 @@ barredBy narrow pcs subject host gs =
                     Filter.carrierStickers = Game.stickersOn source gs
                   }
                 subjectView
-                (if null changes then attachers else WordSwap.rewrite changes attachers)
+                (if Foldable.null changes then attachers else WordSwap.rewrite changes attachers)
          in inForce && named && barred
       -- CR 702: the rows rule 702 gives the HOST for holding a keyword, which
       -- until protection (CR 702.16c, CR 702.16d) nothing produced -- every row
@@ -219,7 +220,7 @@ barredBy narrow pcs subject host gs =
       -- 702's text, which CR 612.2 does not reach. The empty change list below is
       -- that third point.
       fromKeywords =
-        any
+        Foldable.any
           (fromRestriction host [])
           (Keyword.mintedAttachRestrictionsOf (Projection.keywordsGiven pcs host gs))
-   in fromKeywords || any (\source -> fromPermanent source || fromGrant source) (Set.toList (GameState.battlefield gs))
+   in fromKeywords || Foldable.any (\source -> fromPermanent source || fromGrant source) (Set.toList (GameState.battlefield gs))

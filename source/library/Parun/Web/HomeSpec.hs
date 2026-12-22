@@ -2,6 +2,7 @@
 
 module Parun.Web.HomeSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -66,7 +67,7 @@ spec s = Spec.describe s "Parun.Web.Home" $ do
       let games = fmap (\n -> HistorySpec.game {History.ended = n}) [10, 9 .. 1]
           recent = Home.new {Home.finished = games}
           rows :: Int
-          rows = length (Text.breakOnAll (Text.pack "class=\"game-row\"") (Html.toText (Home.view recent)))
+          rows = Foldable.length (Text.breakOnAll (Text.pack "class=\"game-row\"") (Html.toText (Home.view recent)))
       Spec.assertEqWith s "none" (has "Recent games" Home.new) False
       Spec.assertEqWith s "the last five" (has "Recent games" recent, rows) (True, Home.recentCount)
       Spec.assertEqWith s "watch" (tapping "Watch" recent) (Just (Home.MkChoose (Home.MkWatch (Replay.MkPlayed (Text.pack "10")))))

@@ -10,7 +10,6 @@ module Parun.Web.Join where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
@@ -96,7 +95,7 @@ offered = Seq.filter Lobby.playable . DeckBrowser.decks . browser
 yourDeck :: Join -> Maybe Text.Text
 yourDeck screen = case picked screen of
   Just name -> Just (DeckBrowser.label (DeckBrowser.titles (browser screen)) name)
-  Nothing -> Text.pack "The deck you played" <$ List.find (\p -> Link.yours p && Link.deck p /= Link.MkChoosing) (places screen)
+  Nothing -> Text.pack "The deck you played" <$ Foldable.find (\p -> Link.yours p && Link.deck p /= Link.MkChoosing) (places screen)
 
 -- | Each place's deck as this screen names it, in seat order: yours by its
 -- name here ('yourDeck'), every other by its seat as 'seatNames' names it
@@ -121,14 +120,14 @@ rematched screen = screen {connected = True, problem = Nothing, places = fmap (\
 
 -- | Whether the host last said you are ready.
 isReady :: Join -> Bool
-isReady screen = Maybe.fromMaybe False (List.find Link.yours (places screen) >>= Link.ready)
+isReady screen = Maybe.fromMaybe False (Foldable.find Link.yours (places screen) >>= Link.ready)
 
 -- | Whether the host should be told your name again: you are in the host's
 -- lobby, of a new game or one played on, and your seat there carries another
 -- name than the one you would send, as after a Rematch or a game played on
 -- again, whose lobby the host builds anew.
 retell :: Join -> Bool
-retell screen = elem (stage screen) [Route.MkGathering, Route.MkSeated] && any (\p -> Link.yours p && Link.who p /= (yourName screen >>= Name.onWire)) (places screen)
+retell screen = Foldable.elem (stage screen) [Route.MkGathering, Route.MkSeated] && Foldable.any (\p -> Link.yours p && Link.who p /= (yourName screen >>= Name.onWire)) (places screen)
 
 view :: Join -> Html.Html Event
 view screen =
@@ -171,12 +170,12 @@ view screen =
                   <> fmap (\on -> Element.el "span" ["slot-ready"] [] [Element.string (if on then "Ready" else "Not ready")]) (Maybe.maybeToList (Link.ready p))
               )
           option (label, value) = Element.el "li" ["place"] [] [Element.el "span" ["slot-title"] [] [Element.text label], Element.el "span" ["slot-deck"] [] [Element.text value]]
-          optionsList = Monad.guard (not (null (options screen))) *> [Element.el "ul" ["places", "told-options"] [Element.attr "aria-label" (Text.pack "Game options")] (fmap option (options screen))]
+          optionsList = Monad.guard (not (Foldable.null (options screen))) *> [Element.el "ul" ["places", "told-options"] [Element.attr "aria-label" (Text.pack "Game options")] (fmap option (options screen))]
           readyButton =
             Element.el
               "button"
               (["primary", "start", "ready"] <> (Monad.guard (isReady screen) *> ["is-ready"]))
-              ([Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if isReady screen then "true" else "false")), Element.on "click" MkReady] <> (Monad.guard (not (connected screen) || Maybe.isNothing (yourDeck screen) || null (places screen)) *> [Element.attr "disabled" Text.empty]))
+              ([Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if isReady screen then "true" else "false")), Element.on "click" MkReady] <> (Monad.guard (not (connected screen) || Maybe.isNothing (yourDeck screen) || Foldable.null (places screen)) *> [Element.attr "disabled" Text.empty]))
               [Element.string (if isReady screen then "Ready \x2713 \x00b7 waiting for every player" else "Ready")]
        in Element.keyed
             "main"

@@ -8,6 +8,7 @@
 -- Abandon and SetInMotion.
 module Parun.ArchenemySpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -68,7 +69,7 @@ schemeBoard s registry order = do
   let alices = (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Scheme (Map.fromList (fmap (\p -> (p, 1)) schemes))}
       bobs = Deck.fromCards (Map.singleton forest 20)
       built = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.createDeck S.alice alices >> Setup.createDeck S.bob bobs)
-      rank oid = maybe (length order) (\face -> Maybe.fromMaybe (length order) (List.elemIndex (Face.name face) (fmap (CardName.MkCardName . Text.pack) order))) (Game.faceOf oid built)
+      rank oid = maybe (Foldable.length order) (\face -> Maybe.fromMaybe (Foldable.length order) (List.elemIndex (Face.name face) (fmap (CardName.MkCardName . Text.pack) order))) (Game.faceOf oid built)
   pure (Game.overSideDecks SideDeck.Scheme (Map.adjust (Seq.sortOn rank) S.alice) built)
 
 -- Step the game until the turn under way has ended and the next has begun.

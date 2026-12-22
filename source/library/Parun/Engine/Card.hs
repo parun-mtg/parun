@@ -477,7 +477,7 @@ alternativeSpellFace card = case Card.layout card of
 -- over halves it has already emptied, so a Room's open doors combine exactly as a
 -- split card's two halves do and the locked ones contribute nothing.
 foldSplit :: NonEmpty.NonEmpty (Face.Face Card.Card) -> Face.Face Card.Card
-foldSplit faces = List.foldl' merge2 (NonEmpty.head faces) (NonEmpty.tail faces)
+foldSplit faces = Foldable.foldl' merge2 (NonEmpty.head faces) (NonEmpty.tail faces)
 
 merge2 :: Face.Face Card.Card -> Face.Face Card.Card -> Face.Face Card.Card
 merge2 l r =
@@ -751,7 +751,7 @@ definedBox l r box slot =
       rightBox = box r
       leftAbility = fmap slot (Face.characteristicPT l)
       rightAbility = fmap slot (Face.characteristicPT r)
-      defines b ability = Maybe.isJust ability && any Star.containsStar b
+      defines b ability = Maybe.isJust ability && Foldable.any Star.containsStar b
    in if defines leftBox leftAbility
         then (leftBox, leftAbility)
         else
@@ -970,8 +970,8 @@ fusedFace card = case Card.layout card of
     let halves = Card.faces card
         whole = combined card
     spell <- fuseSpells (fmap Face.spell halves)
-    Monad.guard (all (Map.null . Face.modeCosts) halves)
-    Monad.guard (Modal.modeCount spell == 1 || null (Keyword.entwineCosts (Face.keywordSet whole)))
+    Monad.guard (Foldable.all (Map.null . Face.modeCosts) halves)
+    Monad.guard (Modal.modeCount spell == 1 || Foldable.null (Keyword.entwineCosts (Face.keywordSet whole)))
     pure whole {Face.spell = spell}
   _ -> Nothing
 
@@ -1006,7 +1006,7 @@ fuseSpells ::
   Maybe (Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card))
 fuseSpells spells = do
   halves <- traverse selectionModes (NonEmpty.toList spells)
-  merged <- traverse (Foldable.foldlM mergeDisjointModes emptyMode) (sequence halves)
+  merged <- traverse (Foldable.foldlM mergeDisjointModes emptyMode) (sequenceA halves)
   pure (Modal.Type.MkModal (Seq.fromList merged) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty)
 
 -- One half's every legal answer to its own CR 700.2 instruction, each as its
@@ -1081,7 +1081,7 @@ convertedFace card = convertedFaceGiven (Face.keywordSet (frontFace card)) card
 convertedFaceGiven :: Set.Set Keyword.Type.Keyword -> Card.Card -> Maybe (Face.Face Card.Card)
 convertedFaceGiven front card = case Card.layout card of
   Layout.Transforming
-    | not (null (Keyword.moreThanMeetsTheEyeCosts front)) || not (null (Keyword.disturbCosts front)) ->
+    | not (Foldable.null (Keyword.moreThanMeetsTheEyeCosts front)) || not (Foldable.null (Keyword.disturbCosts front)) ->
         backFace card
   _ -> Nothing
 
@@ -1793,7 +1793,7 @@ subtractHalf face =
 -- so two halves sharing one name would open and fire the wrong door rather than
 -- merely reading the wrong characteristics.
 faceNamed :: CardName.CardName -> Card.Card -> Maybe (Face.Face Card.Card)
-faceNamed n card = List.find (\f -> Face.name f == n) (NonEmpty.toList (Card.faces card))
+faceNamed n card = Foldable.find (\f -> Face.name f == n) (NonEmpty.toList (Card.faces card))
 
 -- Every effect across all of a face's modes, in printed (mode, then written)
 -- order. CR 608.2c/700.2: the face's whole text spans its modes, and both the
@@ -1904,14 +1904,14 @@ isPermanentType cardType = case cardType of
 -- The classification resolution dispatches on (CR 608.3). This is the whole
 -- reason the engine never needs to know WHICH card is resolving.
 isPermanent :: Face.Face Card.Card -> Bool
-isPermanent f = any isPermanentType (Set.toList (TypeLine.types (Face.typeLine f)))
+isPermanent f = Foldable.any isPermanentType (Set.toList (TypeLine.types (Face.typeLine f)))
 
 -- CR 205.3h / 303.4: is this face an Aura? A SUBTYPE read off the printed type
 -- line, the same kind of closed-half classification isPermanent is -- NOT a
 -- case on the card's identity. Parun.Engine.Stack dispatches on it, which is the
 -- one place an Aura differs from any other enchantment by a rule.
 isAura :: Face.Face Card.Card -> Bool
-isAura f = elem Subtype.Aura (TypeLine.subtypes (Face.typeLine f))
+isAura f = Foldable.elem Subtype.Aura (TypeLine.subtypes (Face.typeLine f))
 
 -- CR 205.3k: is this face the ADVENTURE half of an adventurer card? The same
 -- printed-subtype read isAura is, and the reason "cast as an Adventure" is
@@ -1924,7 +1924,7 @@ isAura f = elem Subtype.Aura (TypeLine.subtypes (Face.typeLine f))
 -- Adventure" is a fact about the object on the stack, and CR 716.3d asks the
 -- second of a face that has already been chosen.
 isAdventure :: Face.Face Card.Card -> Bool
-isAdventure f = elem Subtype.Adventure (TypeLine.subtypes (Face.typeLine f))
+isAdventure f = Foldable.elem Subtype.Adventure (TypeLine.subtypes (Face.typeLine f))
 
 -- CR 205.3k: is this face the OMEN half of an omen card? isAdventure's reading
 -- one rule section over, and for the same reason -- CR 721.3b puts one named face
@@ -1933,7 +1933,7 @@ isAdventure f = elem Subtype.Adventure (TypeLine.subtypes (Face.typeLine f))
 -- data/scenarios/omen/cr-721-3d-the-resolved-omen-creates-the-token-and-is-shuffled-into-its-owner-s-library.json
 -- is what proves it.
 isOmen :: Face.Face Card.Card -> Bool
-isOmen f = elem Subtype.Omen (TypeLine.subtypes (Face.typeLine f))
+isOmen f = Foldable.elem Subtype.Omen (TypeLine.subtypes (Face.typeLine f))
 
 -- CR 303.4a: the slot an Aura spell's required target is bound under. A genuine
 -- target, so it lives in the ordinary target namespace rather than among
@@ -2055,7 +2055,7 @@ foldEnchant slots = case slots of
 -- battles); Parun.EffectLintSpec's "every card's enchant pools nest" keeps a card
 -- from reaching the latter.
 poolMeet :: [Pool.Pool] -> Maybe Pool.Pool
-poolMeet pools = List.find (\inner -> all (poolWithin inner) pools) pools
+poolMeet pools = Foldable.find (\inner -> Foldable.all (poolWithin inner) pools) pools
 
 -- CR 115: is every candidate the first pool admits also one the second admits?
 -- Read off each pool's own note. A graveyard pool nests only under the SAME

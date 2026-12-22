@@ -2,6 +2,7 @@
 
 module Parun.Codec.ChoosePawprints where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -13,7 +14,7 @@ import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 codec :: Codec.Codec ChoosePawprints.ChoosePawprints
 codec =
   let check cp =
-        if elem 0 (ChoosePawprints.pawprints cp)
+        if Foldable.elem 0 (ChoosePawprints.pawprints cp)
           then Left (Text.pack "ChoosePawprints: a mode must be worth at least one pawprint")
           else Right cp
    in Fields.objectWith check $

@@ -40,6 +40,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
@@ -601,7 +602,7 @@ numberInstances =
   let step seen (live, row) =
         let before = Map.findWithDefault [] row seen
          in (Map.insert row (live : before) seen, (live, (InstanceOrdinal.MkInstanceOrdinal (List.genericLength (filter id before)), row)))
-   in snd . List.mapAccumL step Map.empty
+   in snd . Traversable.mapAccumL step Map.empty
 
 -- The candidates that apply to this event. `asOf` is Nothing for a lone event
 -- and Just the pre-batch board for a CR 608.2f batch (see Event.applyReplacementsIn);
@@ -691,8 +692,8 @@ manaRewrites gs =
       outcomes applying units =
         let indexed = zip [0 :: Int ..] applying
             current amount factor = Maybe.fromMaybe (Natural.length units) amount * factor
-            watching retypes row = any (ManaFilter.matches (ManaR.which row) . ManaFilter.retype retypes) units
-            open (applied, retypes, amount, factor) = filter (\(i, (_, row)) -> Set.notMember i applied && all (<= current amount factor) (ManaR.atLeast row) && watching retypes row) indexed
+            watching retypes row = Foldable.any (ManaFilter.matches (ManaR.which row) . ManaFilter.retype retypes) units
+            open (applied, retypes, amount, factor) = filter (\(i, (_, row)) -> Set.notMember i applied && Foldable.all (<= current amount factor) (ManaR.atLeast row) && watching retypes row) indexed
             step state@(applied, retypes, amount, factor) =
               do
                 (i, (chosen, row)) <- open state
@@ -716,8 +717,8 @@ manaRewrites gs =
               ManaScale.Exactly m -> (Just m, 1)
               ManaScale.Times k -> (amount, factor * k)
             settle states =
-              let (done, going) = List.partition (null . open) states
-               in done <> if null going then [] else settle (ListUtils.nubOrd (concatMap step going))
+              let (done, going) = List.partition (Foldable.null . open) states
+               in done <> if Foldable.null going then [] else settle (ListUtils.nubOrd (Foldable.concatMap step going))
          in ListUtils.nubOrd
               (fmap (\(_, retypes, amount, factor) -> (retypes, amount, factor)) (filter (\(applied, _, _, _) -> not (Set.null applied)) (settle [(Set.empty, [], Nothing, 1)])))
    in \activator oid tapped units ->
@@ -917,8 +918,8 @@ reaches grants gs event candidate = case (reachOf gs candidate, ReplacementCandi
     | prevents rewrite || redirects rewrite -> True
   (Just you, _) ->
     let (objects, players) = affected event
-     in all (\oid -> Projection.objectWasInRangeGiven grants you oid gs) objects
-          && all (\pid -> Game.inRangeOf you pid gs) players
+     in Foldable.all (\oid -> Projection.objectWasInRangeGiven grants you oid gs) objects
+          && Foldable.all (\pid -> Game.inRangeOf you pid gs) players
 
 -- CR 801.13a: the objects and players a replaced event would affect. A moving
 -- or entering object is read under the controller it has as the event is
@@ -958,7 +959,7 @@ affected event = case event of
 confinedToSource :: Filter.Type.Filter keyword -> Bool
 confinedToSource pat = case pat of
   Filter.Type.IsSource -> True
-  Filter.Type.And fs -> any confinedToSource fs
+  Filter.Type.And fs -> Foldable.any confinedToSource fs
   _ -> False
 
 -- CR 731.3e: does this filter, failing a merged permanent that is a token (CR
@@ -972,7 +973,7 @@ confinedToSource pat = case pat of
 reachesCardComponents :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> Bool
 reachesCardComponents viewOf gs candidate filter_ oid =
   Filter.token (viewOf oid)
-    && maybe False (not . all Game.componentIsToken . Game.componentsOf . Object.source) (Game.lookupObject oid gs)
+    && maybe False (not . Foldable.all Game.componentIsToken . Game.componentsOf . Object.source) (Game.lookupObject oid gs)
     && Filter.matches (candidateContext gs candidate) ((viewOf oid) {Filter.token = False, Filter.isCard = True}) filter_
 
 -- CR 731.3e: is this zone-change row applicable to the moving object only
@@ -1034,8 +1035,8 @@ matchesPrinted viewOf gs event candidate =
               judgedView o = if entering && o == oid then (viewOf o) {Filter.zone = Just (ZoneChange.from zc)} else viewOf o
            in namesBattlefield == entering
                 && maybe True (== ZoneChange.to zc) (ZoneChangePattern.whenDestination pat)
-                && all (admitsDiscard discarded) (ZoneChangePattern.whenDiscarded pat)
-                && all (\relation -> maybe False (PlayerRelation.holdsFor (Game.teams gs) relation (ReplacementCandidate.controller candidate) . Just . Cause.controller) (Scratch.causing (GameState.scratch gs))) (ZoneChangePattern.causedBy pat)
+                && Foldable.all (admitsDiscard discarded) (ZoneChangePattern.whenDiscarded pat)
+                && Foldable.all (\relation -> maybe False (PlayerRelation.holdsFor (Game.teams gs) relation (ReplacementCandidate.controller candidate) . Just . Cause.controller) (Scratch.causing (GameState.scratch gs))) (ZoneChangePattern.causedBy pat)
                 && (resolving || not (ZoneChangePattern.duringResolution pat))
                 && matchesZoneOwner gs candidate (ZoneChangePattern.whoseObject pat) oid
                 && ( matchesFiltered judgedView gs candidate (ZoneChangePattern.whatObject pat) oid
@@ -1138,7 +1139,7 @@ matchesPrinted viewOf gs event candidate =
             -- mirrormind-crown-under-hallowed-moonlight-reaches-every-token-of-multiversal-incursion
             -- proves it.
             && not (TokenPattern.firstEachTurn pat && Game.wouldCreateTokensThisTurn pid gs)
-            && any (\lot -> reachesLot pat lot && matchesTokenLot gs (candidateContext gs candidate) (TokenPattern.whatToken pat) pid lot) lots
+            && Foldable.any (\lot -> reachesLot pat lot && matchesTokenLot gs (candidateContext gs candidate) (TokenPattern.whatToken pat) pid lot) lots
         -- CR 614.1b / 500.11: a skip intercepts a step, phase or turn
         -- BEGINNING, and names exactly which one -- and, for a player-scoped
         -- skip, whose.
@@ -1161,7 +1162,7 @@ matchesPrinted viewOf gs event candidate =
         -- on the active team is that team's, so a teammate's row matches too.
         (ReplacementEffect.PhaseR (PhaseR.MkPhaseR pat _), ProposedEvent.WouldBeginPhase selector pid) ->
           skipCovers (PhasePattern.whichPhase pat) selector
-            && any
+            && Foldable.any
               (\other -> Turn.sharesTurn gs pid other && matchesPlayer gs candidate (PhasePattern.whosePhase pat) other)
               (GameState.seating gs)
         -- CR 614.1c-d: which entering permanents this replacement watches, as a
@@ -1297,15 +1298,15 @@ matchesPrinted viewOf gs event candidate =
                 -- CR 614.1a: "the first time ... each turn", a draw the row
                 -- excepts not being one; see
                 -- docs/decisions/whether-a-draw-that-is-not-made-spends-reed-richards-first-time.md.
-                && (not (DrawR.firstEachTurn pat) || all excepted (Game.wouldDrawThisTurn pid gs))
+                && (not (DrawR.firstEachTurn pat) || Foldable.all excepted (Game.wouldDrawThisTurn pid gs))
                 -- CR 609.1: which spell or ability causes the draw, read live
                 -- (Scratch.causing) as ZoneChangePattern.causedBy is: the keyword
                 -- representing it (Unpredictable Cyclone's "a cycling ability", CR
                 -- 702.29a) and its source, off CR 113.7a's last known information,
                 -- since a cycled card is in the graveyard by then ("of another
                 -- nonland card"). A draw nothing causes -- CR 504.1's -- has neither.
-                && all (\family -> any ((== Just family) . Cause.keyword) causing) (DrawR.sourceKeyword pat)
-                && all (\filter_ -> any (\cause -> let oid = Cause.source cause in Filter.matches (candidateContext gs candidate) (Maybe.fromMaybe (viewOf oid) (Projection.viewWithLastKnownAnywhere gs oid)) filter_) causing) (DrawR.sourceFilter pat)
+                && Foldable.all (\family -> Foldable.any ((== Just family) . Cause.keyword) causing) (DrawR.sourceKeyword pat)
+                && Foldable.all (\filter_ -> Foldable.any (\cause -> let oid = Cause.source cause in Filter.matches (candidateContext gs candidate) (Maybe.fromMaybe (viewOf oid) (Projection.viewWithLastKnownAnywhere gs oid)) filter_) causing) (DrawR.sourceFilter pat)
         -- CR 121.2a: whose draw INSTRUCTIONS the row watches (CR 109.5's "you"),
         -- and the number it names. Alms Collector's "two or more" is a condition on
         -- the event rather than a rewrite that changes nothing, LifeLossR's third
@@ -1392,7 +1393,7 @@ matchesPrinted viewOf gs event candidate =
         -- cause -- Fixed Point in Time's "as a result of rolling the planar die"
         -- (CR 701.31c).
         (ReplacementEffect.PlaneswalkR pat, ProposedEvent.WouldPlaneswalk pid cause) ->
-          matchesPlayer gs candidate (PlaneswalkR.whose pat) pid && all (== cause) (PlaneswalkR.cause pat)
+          matchesPlayer gs candidate (PlaneswalkR.whose pat) pid && Foldable.all (== cause) (PlaneswalkR.cause pat)
         -- Every row below falls through to False because an arm ABOVE already
         -- matches every event of that class: a row below fires only for a
         -- MISMATCHED class, where False is the correct answer rather than a
@@ -1683,7 +1684,7 @@ admitsEntry gs oid rewrite = case rewrite of
   -- (Parun.Engine.Projection.intrinsicReplacementsOf), since CR 118.13a's
   -- announcement is recorded on the SPELL and this function is handed the
   -- permanent.
-  EntryRewrite.Compleated _ -> any ((> 0) . Map.findWithDefault 0 CounterKind.Loyalty) (enteringCountersOf gs oid)
+  EntryRewrite.Compleated _ -> Foldable.any ((> 0) . Map.findWithDefault 0 CounterKind.Loyalty) (enteringCountersOf gs oid)
   -- CR 702.104a states no condition at all: the ability functions as the creature
   -- enters, and both of the questions it asks are players'.
   EntryRewrite.Tribute _ -> True
@@ -1724,7 +1725,7 @@ admitsEntry gs oid rewrite = case rewrite of
       && Maybe.isJust (Game.cardOf oid gs >>= Card.backFace)
   -- One ability, so one applicability: every member's rule condition. The
   -- conditional arms above are keyword-minted, and no printed sequence holds one.
-  EntryRewrite.InOrder rewrites -> all (admitsEntry gs oid) rewrites
+  EntryRewrite.InOrder rewrites -> Foldable.all (admitsEntry gs oid) rewrites
 
 -- CR 614.16 versus CR 614.1: does this placement's PROVENANCE satisfy the
 -- pattern's subject?
@@ -1800,7 +1801,7 @@ jointlyPayable :: Set.Set ObjectId.ObjectId -> [(Natural.Type.Natural, [ObjectId
 jointlyPayable used demands = case demands of
   [] -> True
   (n, pool) : rest ->
-    any (\chosen -> jointlyPayable (used <> Set.fromList chosen) rest) (subsetsOf n (filter (\x -> Set.notMember x used) pool))
+    Foldable.any (\chosen -> jointlyPayable (used <> Set.fromList chosen) rest) (subsetsOf n (filter (\x -> Set.notMember x used) pool))
 
 matchesPutter :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CounterSubject.CounterSubject -> CounterCause.CounterCause -> Bool
 matchesPutter gs candidate subject cause = case (subject, cause) of
@@ -1852,7 +1853,7 @@ matchesPutter gs candidate subject cause = case (subject, cause) of
 relationHolds :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ControllerRelation.ControllerRelation -> Maybe PlayerId.PlayerId -> Bool
 relationHolds gs candidate rel theirs = case rel of
   ControllerRelation.Related relation -> PlayerRelation.holdsFor (Game.teams gs) relation (ReplacementCandidate.controller candidate) theirs
-  ControllerRelation.NamedBySource which -> any (\x -> Set.member x (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which (ReplacementCandidate.source candidate) gs)) theirs
+  ControllerRelation.NamedBySource which -> Foldable.any (\x -> Set.member x (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which (ReplacementCandidate.source candidate) gs)) theirs
   -- An InSlot the install never baked names nobody: a printed row has no
   -- resolution whose slots it could read.
   ControllerRelation.InSlot _ -> False
@@ -1973,7 +1974,7 @@ matchesDamagePattern viewOf gs context pat de =
     && matchesPrintedRecipient viewOf gs context de pat
     && maybe True (== DamageEvent.target de) (DamagePattern.whichRecipient pat)
     && maybe True (== DamageEvent.source de) (DamagePattern.whichSource pat)
-    && all (amountAdmitted gs context de) (DamagePattern.whatAmount pat)
+    && Foldable.all (amountAdmitted gs context de) (DamagePattern.whatAmount pat)
 
 -- CR 614.1a: does the event's amount compare thus with the threshold, read
 -- against the context's source as the event would happen (Ojer Axonil,
@@ -2024,7 +2025,7 @@ matchesRecipientPlayer gs context de rel = case Recipient.playerOf (DamageEvent.
   Nothing -> False
   Just pid -> case rel of
     ControllerRelation.Related relation -> PlayerRelation.holdsFor (Filter.teams context) relation (Filter.perspective context) (Just pid)
-    ControllerRelation.NamedBySource which -> any (\oid -> Set.member pid (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which oid gs)) (Filter.source context)
+    ControllerRelation.NamedBySource which -> Foldable.any (\oid -> Set.member pid (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which oid gs)) (Filter.source context)
     ControllerRelation.InSlot _ -> False
     ControllerRelation.Among players -> Set.member pid players
     ControllerRelation.LeftOf _ -> False
@@ -2238,7 +2239,7 @@ zoneCandidatesOnEntry zone pid owners filter_ gs =
       scratch = GameState.scratch gs
       movedWithBatch oid = maybe False (<= oid) (Scratch.enteringSince scratch)
       offered oid = not (Map.member oid (Scratch.enteringPending scratch)) && not (movedWithBatch oid) && Filter.matches context (viewOf oid) filter_
-   in List.sort (concatMap (\owner -> filter offered (Game.cardsIn zone owner gs)) owners)
+   in List.sort (Foldable.concatMap (\owner -> filter offered (Game.cardsIn zone owner gs)) owners)
 
 -- CR 614.1a / 614.1c-d: does the event's subject satisfy this replacement's
 -- Filter? Both the ENTERING object of an entry replacement and the MOVING object
@@ -2428,7 +2429,7 @@ rowQuantity gs candidate = Maybe.fromMaybe 0 . Quantity.evaluate (Projection.ful
 highestBucket :: [ReplacementCandidate.ReplacementCandidate] -> [ReplacementCandidate.ReplacementCandidate]
 highestBucket candidates =
   let bucketed = fmap (\c -> (bucketOf c, c)) candidates
-      best = List.foldl' min ReplacementBucket.Other (fmap fst bucketed)
+      best = Foldable.foldl' min ReplacementBucket.Other (fmap fst bucketed)
    in fmap snd (filter (\entry -> fst entry == best) bucketed)
 
 -- CR 616.1a-e: which bucket a candidate falls in.
@@ -2553,7 +2554,7 @@ bucketOfEffect re = case re of
   -- with every other entry rewrite that merely does something.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ _)) -> ReplacementBucket.Other
   -- CR 616.1: one effect, so it ranks where its most-favoured member would.
-  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> minimum (fmap (bucketOfEffect . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites)
+  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> Foldable.minimum (fmap (bucketOfEffect . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites)
   ReplacementEffect.DamageR {} -> ReplacementBucket.Other
   ReplacementEffect.DestructionR _ -> ReplacementBucket.Other
   ReplacementEffect.CounterR {} -> ReplacementBucket.Other
@@ -2772,7 +2773,7 @@ readsApplier re = case re of
   -- run the same effects for the same player whoever holds the row.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ _)) -> False
   -- Reads the applier when any member does.
-  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> any (readsApplier . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
+  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> Foldable.any (readsApplier . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   -- The rewritten amount is the effect's (Galvanic Blast, Furnace of Rath), and
   -- a prevention prevents the same event whoever's row it is (Fog). CR 615.7's
   -- shield is no exception: what makes two shields differ is how much each has
@@ -2808,7 +2809,7 @@ readsApplier re = case re of
   -- the same player's tokens whoever's row applies, CounterR's answer.
   -- CR 109.5: an optional row asks its controller, and a copying one reads
   -- its Filter against the candidate's Context (copiesPermanent).
-  ReplacementEffect.TokenR r -> any computedScaling (TokenR.scaling r) || TokenR.optional r || copiesPermanent r
+  ReplacementEffect.TokenR r -> Foldable.any computedScaling (TokenR.scaling r) || TokenR.optional r || copiesPermanent r
   -- CR 702.37b via CR 614.1e: the counter kind and count are the effect's own
   -- fields and they land on the object the event already named, which is
   -- WithCounters' answer one event class over. The inner sum is cased so each
@@ -3145,7 +3146,7 @@ readsSource effect = case effect of
   -- two such rows on different sources make different copies and the entering
   -- creature's controller is asked which applies last.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy _)) -> True
-  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> any (readsSource . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
+  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> Foldable.any (readsSource . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   ReplacementEffect.EntryR {} -> False
   -- A computed scaling reads the source (computedScaling); nothing else here does.
   ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.Scale scaling) _ _) -> computedScaling scaling
@@ -3170,7 +3171,7 @@ readsSource effect = case effect of
   -- CR 707.2: the permanent copied is read relative to the source (Mirrormind
   -- Crown's "equipped creature"), AsCopy's answer above. The scenario
   -- mirrormind-crown-on-two-creatures-asks-which-applies-first proves it.
-  ReplacementEffect.TokenR r -> any computedScaling (TokenR.scaling r) || copiesPermanent r
+  ReplacementEffect.TokenR r -> Foldable.any computedScaling (TokenR.scaling r) || copiesPermanent r
   ReplacementEffect.TurnUpR {} -> False
   ReplacementEffect.AttachR {} -> False
   ReplacementEffect.TransformR {} -> False
@@ -3307,7 +3308,7 @@ interchangeable gs candidates =
         )
    in case candidates of
         [] -> True
-        first : rest -> all (\c -> distinguishing c == distinguishing first) rest || oneSentenceOfChoices candidates
+        first : rest -> Foldable.all (\c -> distinguishing c == distinguishing first) rest || oneSentenceOfChoices candidates
 
 -- CR 603.7 / 616.1: the delayed "when it regenerates this way" abilities
 -- (with their sources and CR 603.7e controllers) the resolution that installed
@@ -3347,8 +3348,8 @@ observedSource gs c =
         Just (Source.OfTrigger triggered) -> TriggeredAbilitySource.source triggered == source && Mentions.readsPrevention (TriggeredAbilitySource.ability triggered)
         _ -> False
    in (Maybe.isJust (ReplacementCandidate.rider c) && Maybe.isJust (Game.lookupObject source gs))
-        || any (\entry -> DelayedTrigger.source entry == source && Mentions.readsPrevention (DelayedTrigger.ability entry)) (StoredEffects.delayedTriggers (GameState.stored gs))
-        || any stackedReader (Game.allStacks gs)
+        || Foldable.any (\entry -> DelayedTrigger.source entry == source && Mentions.readsPrevention (DelayedTrigger.ability entry)) (StoredEffects.delayedTriggers (GameState.stored gs))
+        || Foldable.any stackedReader (Game.allStacks gs)
 
 -- CR 614.1c: Booby Trap's "as this artifact enters, choose an opponent and a
 -- card name" is ONE replacement effect, written as one row per choice. Rows
@@ -3367,14 +3368,14 @@ oneSentenceOfChoices candidates = case candidates of
   [] -> False
   first : rest ->
     recordsAChoice (ReplacementCandidate.effect first)
-      && all (\c -> recordsAChoice (ReplacementCandidate.effect c) || placesCounters (ReplacementCandidate.effect c)) rest
-      && all ((== ReplacementCandidate.source first) . ReplacementCandidate.source) rest
+      && Foldable.all (\c -> recordsAChoice (ReplacementCandidate.effect c) || placesCounters (ReplacementCandidate.effect c)) rest
+      && Foldable.all ((== ReplacementCandidate.source first) . ReplacementCandidate.source) rest
 
 -- Whether a row's whole work is placing counters as its object enters.
 placesCounters :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 placesCounters effect = case effect of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounters {})) -> True
-  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> all (placesCounters . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
+  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> Foldable.all (placesCounters . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   _ -> False
 
 -- CR 616.1 / 101.4c: what an entry row reads and changes outside its own
@@ -3518,12 +3519,12 @@ entryAccess gs seat oid =
       -- abilities they had with them.
       leaving to candidates =
         let statics = do
-              Monad.guard (not (all (null . flip Projection.staticAbilitiesOf gs) candidates))
+              Monad.guard (not (Foldable.all (Foldable.null . flip Projection.staticAbilitiesOf gs) candidates))
               [Elsewhere]
          in (spending [OnBattlefield] [to]) {adds = Set.fromList (to : statics), shared = Set.empty}
       -- A count other than a printed number reads the board (Banner of Kinship).
       countsFrom :: Maybe WithCounters.WithCounters -> EntryAccess
-      countsFrom = foldMap (\counters -> if all isLiteral (WithCounters.counters counters) then mempty else seeingEverything)
+      countsFrom = foldMap (\counters -> if Foldable.all isLiteral (WithCounters.counters counters) then mempty else seeingEverything)
       isLiteral quantity = case quantity of
         Quantity.Type.Literal _ -> True
         _ -> False
@@ -3593,11 +3594,11 @@ zoneAccess over criterion =
         | controlledByYou criterion = mempty {ownRecords = Set.singleton (poolOf zone)}
         | otherwise = mempty {records = Set.singleton (poolOf zone)}
       asksNothing predicate = case predicate of
-        Filter.Type.And conjuncts -> all asksNothing conjuncts
+        Filter.Type.And conjuncts -> Foldable.all asksNothing conjuncts
         _ -> False
       controlledByYou predicate = case predicate of
         Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> True
-        Filter.Type.And conjuncts -> any controlledByYou conjuncts
+        Filter.Type.And conjuncts -> Foldable.any controlledByYou conjuncts
         _ -> False
       poolOf zone = case zone of
         Zone.Battlefield -> OnBattlefield
@@ -3697,7 +3698,7 @@ recordsAChoice effect = case effect of
     EntryRewrite.PayAnyLife _ -> False
     EntryRewrite.EntersTransformed -> False
     EntryRewrite.RunEffects _ _ -> False
-    EntryRewrite.InOrder rewrites -> all (recordsAChoice . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
+    EntryRewrite.InOrder rewrites -> Foldable.all (recordsAChoice . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   ReplacementEffect.ZoneChangeR {} -> False
   ReplacementEffect.DamageR {} -> False
   ReplacementEffect.DestructionR {} -> False
@@ -3976,7 +3977,7 @@ legalCopyTargets context batch filter_ among self gs =
   let viewOf = Projection.viewsOf gs
       grants = Projection.controlGrants gs
       inRangeOf you oid = case Game.lastKnownOf oid gs of
-        Just lk -> any (\pid -> Game.wasInRangeOf you pid gs) (LastKnown.controller lk : Maybe.maybeToList (LastKnown.protector lk))
+        Just lk -> Foldable.any (\pid -> Game.wasInRangeOf you pid gs) (LastKnown.controller lk : Maybe.maybeToList (LastKnown.protector lk))
         Nothing -> Projection.objectInRangeGiven grants you oid gs
       judge = case among of
         CopyDomain.InSlot _ -> Filter.perspective context
@@ -3986,10 +3987,10 @@ legalCopyTargets context batch filter_ among self gs =
         oid /= self
           && not (Set.member oid batch)
           && Filter.matches context (viewOf oid) filter_
-          && all (\you -> inRangeOf you oid) judge
+          && Foldable.all (\you -> inRangeOf you oid) judge
       domain = case among of
         CopyDomain.InZone Zone.Battlefield -> Set.toAscList (GameState.battlefield gs)
-        CopyDomain.InZone Zone.Graveyard -> concatMap (\pid -> Game.cardsIn Zone.Graveyard pid gs) (GameState.seating gs)
+        CopyDomain.InZone Zone.Graveyard -> Foldable.concatMap (\pid -> Game.cardsIn Zone.Graveyard pid gs) (GameState.seating gs)
         CopyDomain.InZone _ -> []
         CopyDomain.InPile pile ->
           let src = Maybe.fromMaybe self (Filter.source context)
@@ -4099,7 +4100,7 @@ consume identity_ = case identity_ of
       let entry active = case ActiveReplacement.effect active of
             ReplacementEffect.EntryR {} -> isRow floating active && ActiveReplacement.uses active == Uses.Once
             _ -> False
-       in if any entry (StoredEffects.replacements (GameState.stored gs))
+       in if Foldable.any entry (StoredEffects.replacements (GameState.stored gs))
             then holdFloating floating gs
             else spendOnce floating gs
 
@@ -4124,7 +4125,7 @@ holdFloating floating gs =
 spendHeld :: GameState.GameState -> GameState.GameState
 spendHeld gs =
   let held = Scratch.heldUses (GameState.scratch gs)
-   in List.foldl' (flip spendOnce) gs {GameState.scratch = (GameState.scratch gs) {Scratch.heldUses = Set.empty}} (Set.toList held)
+   in Foldable.foldl' (flip spendOnce) gs {GameState.scratch = (GameState.scratch gs) {Scratch.heldUses = Set.empty}} (Set.toList held)
 
 -- | Drop a floating row whose `uses` is Once.
 spendOnce :: FloatingCandidate.FloatingCandidate -> GameState.GameState -> GameState.GameState
@@ -4154,7 +4155,7 @@ isRow floating active =
 -- 615.12's shield preventing none is not used up, and `preventionBy` records
 -- that application at 0. `consume` is a no-op for a row with no use count.
 spendPrevented :: [Prevention.Prevention] -> Game.Type.Game ()
-spendPrevented = mapM_ (consume . Prevention.by) . filter (any (any (> 0)) . Prevention.amounts)
+spendPrevented = Foldable.traverse_ (consume . Prevention.by) . filter (Foldable.any (Foldable.any (> 0)) . Prevention.amounts)
 
 -- CR 615.7: write back what is left of a shield after it prevented some damage,
 -- and drop the row entirely once nothing is -- a row that can prevent nothing is
@@ -4368,7 +4369,7 @@ oneThreadPerRecipient perPlayer threads =
       sharing event = filter (\(other, _) -> key other == key event) threads
       join thread = case sharing (fst thread) of
         parts@(_ : _ : _) ->
-          let joined = (fst thread) {DamageEvent.amount = sum (fmap (DamageEvent.amount . fst) parts)}
+          let joined = (fst thread) {DamageEvent.amount = Foldable.sum (fmap (DamageEvent.amount . fst) parts)}
            in (joined, Set.difference (Set.unions (fmap snd parts)) (perPlayer True joined))
         _ -> (fst thread, Set.difference (snd thread) (perPlayer False (fst thread)))
    in fmap join (ListUtils.nubOrdOn (key . fst) threads)
@@ -4554,7 +4555,7 @@ redirectDestination gs candidate de destination = do
       oid <- Recipient.objectOf (DamageEvent.target de)
       Recipient.ToPlayer <$> Projection.controllerOf oid gs
   Monad.mfilter (withinRangeOf gs (reachOf gs candidate)) $ case Recipient.objectOf dest of
-    Nothing -> Monad.mfilter (maybe True (\x -> elem x (Game.stillPlaying gs)) . Recipient.playerOf) (Just dest)
+    Nothing -> Monad.mfilter (maybe True (\x -> Foldable.elem x (Game.stillPlaying gs)) . Recipient.playerOf) (Just dest)
     Just oid -> liveDestination gs oid
 
 -- | CR 108.4a: the damage source's controller as the damage is dealt, or its
@@ -4703,7 +4704,7 @@ inertRedirect gs candidate de rewrite = case rewrite of
 -- object a CR 611.2c stored effect resolved off (Lava Burst's own spell, still on
 -- the stack while the damage it deals is proposed).
 preventable :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> DamageEvent.DamageEvent -> Bool
-preventable viewOf gs de = not (DamageEvent.unpreventable de) && not (any (\(src, pat) -> matchesDamagePattern viewOf gs (patternContext gs src) pat de) (PlayerEffect.unpreventable gs))
+preventable viewOf gs de = not (DamageEvent.unpreventable de) && not (Foldable.any (\(src, pat) -> matchesDamagePattern viewOf gs (patternContext gs src) pat de) (PlayerEffect.unpreventable gs))
 
 -- CR 120.3 / 613.11: the keywords this damage event is dealt as though its source
 -- had (Phyrexian Unlife), `preventable`'s reading of a pattern in its source's
@@ -4770,7 +4771,7 @@ redirects rewrite = case rewrite of
 -- Delegated to Parun.Engine.PlayerEffect, which owns the CR 613.10/613.11 axis:
 -- this module sees a DamagePattern and never a PlayerEffect constructor.
 redirectable :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> DamageEvent.DamageEvent -> Bool
-redirectable viewOf gs de = not (any (\(src, pat) -> matchesDamagePattern viewOf gs (patternContext gs src) pat de) (PlayerEffect.unredirectable gs))
+redirectable viewOf gs de = not (Foldable.any (\(src, pat) -> matchesDamagePattern viewOf gs (patternContext gs src) pat de) (PlayerEffect.unredirectable gs))
 
 -- CR 615.12: is this the pairing the rule describes -- a PREVENTION effect
 -- chosen against damage that CAN'T BE PREVENTED? Just means the application
@@ -4998,7 +4999,7 @@ orderBatch order tally asked turnOf settle start threads = do
       seats = List.sortOn (seatOf order) (ListUtils.nubOrd (fmap fst orders <> fmap (\(_, _, pid, _, _) -> pid) divisions))
       turns = Set.toAscList (Set.fromList (fmap (seatOf order) seats <> fmap turnOf (filter asked sorted)))
       takeTurn (batch, allowances, built) turn = do
-        (ordered, divided) <- Monad.foldM (askSeat tally gs asked) (batch, allowances) (filter ((== turn) . seatOf order) seats)
+        (ordered, divided) <- Foldable.foldlM (askSeat tally gs asked) (batch, allowances) (filter ((== turn) . seatOf order) seats)
         let byPosition :: Map.Map Natural.Type.Natural DamageThread
             byPosition = Map.fromList (zip [0 ..] ordered)
             -- When a position settles: its turn, waiting threads last, then
@@ -5006,9 +5007,9 @@ orderBatch order tally asked turnOf settle start threads = do
             settles j = fmap (\thread -> (if asked thread then turnOf thread else maxBound, j)) (Map.lookup j byPosition)
             shares = Map.unionWith Map.union (fmap (fmap (\n -> (n, n, 0))) divided) (reservations tally gs (\i j -> settles j > settles i) ordered)
             due = fmap (\(i, thread) -> (thread, Map.findWithDefault Map.empty i shares)) (filter (\(_, thread) -> asked thread && turnOf thread == turn) (zip [0 ..] ordered))
-        settled <- Monad.foldM settle built due
+        settled <- Foldable.foldlM settle built due
         pure (ordered, divided, settled)
-  (final, _, result) <- Monad.foldM takeTurn (sorted, Map.empty, start) turns
+  (final, _, result) <- Foldable.foldlM takeTurn (sorted, Map.empty, start) turns
   pure (result, filter (not . asked) final)
 
 -- A damage event settling in a batch, with the rows CR 614.5 keeps from applying
@@ -5021,7 +5022,7 @@ questioned :: [PlayerId.PlayerId] -> Tally -> GameState.GameState -> [DamageThre
 questioned order tally gs threads =
   let sorted = byApnap order gs threads
       (orders, divisions) = batchQuestions tally (const True) gs sorted
-      positions = Set.fromList (concatMap snd orders <> concatMap (\(_, _, _, ps, _) -> ps) divisions)
+      positions = Set.fromList (Foldable.concatMap snd orders <> Foldable.concatMap (\(_, _, _, ps, _) -> ps) divisions)
    in fmap snd (filter (\(i, _) -> Set.member i positions) (zip [0 ..] sorted))
 
 -- Every division and order one seat is owed about this batch, read off `gs`,
@@ -5043,7 +5044,7 @@ askSeat tally gs asked (batch, allowances) pid = do
   ordered <- case lookup pid (fst (batchQuestions tally asked gs batch)) of
     Nothing -> pure batch
     Just positions -> askOne batch (pid, positions)
-  divided <- Monad.foldM (askAllocation asked ordered) allowances (filter (\(_, _, chooser, _, _) -> chooser == pid) (snd (batchQuestions tally asked gs ordered)))
+  divided <- Foldable.foldlM (askAllocation asked ordered) allowances (filter (\(_, _, chooser, _, _) -> chooser == pid) (snd (batchQuestions tally asked gs ordered)))
   pure (ordered, divided)
 
 -- `contested` and `allocations`, narrowed to the questions touching a thread
@@ -5052,7 +5053,7 @@ batchQuestions :: Tally -> (DamageThread -> Bool) -> GameState.GameState -> [Dam
 batchQuestions tally asked gs batch =
   let byPosition :: Map.Map Natural.Type.Natural DamageThread
       byPosition = Map.fromList (zip [0 ..] batch)
-      touches = any asked . Maybe.mapMaybe (\i -> Map.lookup i byPosition)
+      touches = Foldable.any asked . Maybe.mapMaybe (\i -> Map.lookup i byPosition)
    in ( filter (touches . snd) (contested gs batch),
         filter (\(_, _, _, positions, _) -> touches positions) (allocations tally gs batch)
       )
@@ -5092,22 +5093,22 @@ askAllocation asked ordered allowances (candidate, left, pid, positions, pool) =
       byPosition = Map.fromList (zip [0 ..] ordered)
       located = Maybe.mapMaybe (\i -> fmap (\thread -> (i, thread)) (Map.lookup i byPosition)) positions
       group = fmap (fst . snd) located
-      committed = sum (fmap (\i -> Map.findWithDefault 0 identity_ (Map.findWithDefault Map.empty i allowances)) pool)
-      share = min (left - min left committed) (sum (fmap DamageEvent.amount group))
+      committed = Foldable.sum (fmap (\i -> Map.findWithDefault 0 identity_ (Map.findWithDefault Map.empty i allowances)) pool)
+      share = min (left - min left committed) (Foldable.sum (fmap DamageEvent.amount group))
       (now, later) = List.partition (asked . snd) located
       record :: [(Natural.Type.Natural, Natural.Type.Natural)] -> Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural)
-      record = List.foldl' (\acc (i, n) -> Map.insertWith (<>) i (Map.singleton identity_ n) acc) allowances
-  if length group < 2 || share >= sum (fmap DamageEvent.amount group)
+      record = Foldable.foldl' (\acc (i, n) -> Map.insertWith (<>) i (Map.singleton identity_ n) acc) allowances
+  if Foldable.length group < 2 || share >= Foldable.sum (fmap DamageEvent.amount group)
     then pure (record (zip (fmap fst located) (spendDown share group)))
     else
-      if null later
+      if Foldable.null later
         then record . zip (fmap fst located) <$> divide pid gs share group
         else do
           let nowEvents = fmap (fst . snd) now
               laterEvents = fmap (fst . snd) later
-              laterTotal = sum (fmap DamageEvent.amount laterEvents)
+              laterTotal = Foldable.sum (fmap DamageEvent.amount laterEvents)
               lo = share - min share laterTotal
-              hi = min share (sum (fmap DamageEvent.amount nowEvents))
+              hi = min share (Foldable.sum (fmap DamageEvent.amount nowEvents))
           taken <-
             if hi > lo
               then do
@@ -5122,12 +5123,12 @@ askAllocation asked ordered allowances (candidate, left, pid, positions, pool) =
 divide :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> [DamageEvent.DamageEvent] -> Game.Type.Game [Natural.Type.Natural]
 divide pid gs share group =
   let canonical = spendDown share group
-   in if length group < 2 || share >= sum (fmap DamageEvent.amount group)
+   in if Foldable.length group < 2 || share >= Foldable.sum (fmap DamageEvent.amount group)
         then pure canonical
         else do
           answer <- Game.choose (Prompt.AllocateDamage (Decide.deciderFor pid gs) pid group share)
           pure
-            ( if length answer == length group && sum answer == share && and (zipWith (\n event -> n <= DamageEvent.amount event) answer group)
+            ( if Foldable.length answer == Foldable.length group && Foldable.sum answer == share && Foldable.and (zipWith (\n event -> n <= DamageEvent.amount event) answer group)
                 then answer
                 else canonical
             )
@@ -5137,7 +5138,7 @@ divide pid gs share group =
 -- batch by before the division became the shielded side's to choose.
 spendDown :: Natural.Type.Natural -> [DamageEvent.DamageEvent] -> [Natural.Type.Natural]
 spendDown countdown =
-  snd . List.mapAccumL (\left event -> let spend = min left (DamageEvent.amount event) in (left - spend, spend)) countdown
+  snd . Traversable.mapAccumL (\left event -> let spend = min left (DamageEvent.amount event) in (left - spend, spend)) countdown
 
 -- CR 615.7 / Harm's Way's rulings: the countdowns a batch cannot satisfy, one
 -- entry per (row, pool, chooser) as (the row, what the pool has
@@ -5158,10 +5159,10 @@ allocations tally gs threads =
         (candidate, rewrite, left, hits) <- countedPools tally gs threads
         -- Nothing left divides one way only: no question. Proved by the scenario
         -- cover-of-winter-asks-no-division-once-an-earlier-round-spends-x.
-        Monad.guard (left > 0 && left < sum (fmap (DamageEvent.amount . snd) hits))
+        Monad.guard (left > 0 && left < Foldable.sum (fmap (DamageEvent.amount . snd) hits))
         -- Damage that can't be prevented is all dealt, whichever event spends the
         -- counters (CR 615.12), so a batch of nothing else divides nothing.
-        Monad.guard (not (prevents rewrite) || any (preventable viewOf gs . snd) hits)
+        Monad.guard (not (prevents rewrite) || Foldable.any (preventable viewOf gs . snd) hits)
         fmap
           (\(pid, ps) -> (candidate, left, pid, Set.toAscList (Set.fromList ps), fmap fst hits))
           (Map.toList (Map.fromListWith (<>) (Maybe.mapMaybe (\(position, event) -> fmap (\pid -> (pid, [position])) (chooserOf gs (ProposedEvent.WouldDealDamage event))) hits)))
@@ -5180,7 +5181,7 @@ countedPools tally gs threads =
         candidate <- collect (Projection.replacementsAffecting gs) (const True) gs (StoredEffects.replacements (GameState.stored gs))
         Just rewrite <- [damageRewriteOf candidate]
         (left, hits) <- allocationPools tally gs candidate rewrite (hitsOf viewOf grants gs indexed candidate)
-        Monad.guard (length hits >= 2)
+        Monad.guard (Foldable.length hits >= 2)
         pure (candidate, rewrite, left, hits)
 
 -- A ceiling spanning a source's recipients (CeilingSpan.AcrossRecipients) that
@@ -5200,13 +5201,13 @@ reservations tally gs settlesAfter threads =
     (<>)
     ( do
         (candidate, rewrite, left, hits) <- countedPools tally gs threads
-        let proposed = sum (fmap (DamageEvent.amount . snd) hits)
+        let proposed = Foldable.sum (fmap (DamageEvent.amount . snd) hits)
             surplus = left - proposed
         Monad.guard (spansRecipients rewrite && left >= proposed)
         (position, event) <- hits
         let share = DamageEvent.amount event + surplus
-            later = sum (fmap (DamageEvent.amount . snd) (filter (settlesAfter position . fst) hits))
-            open = surplus > 0 && any (settlesAfter position . fst) hits
+            later = Foldable.sum (fmap (DamageEvent.amount . snd) (filter (settlesAfter position . fst) hits))
+            open = surplus > 0 && Foldable.any (settlesAfter position . fst) hits
         pure (position, Map.singleton (ReplacementCandidate.identity candidate) (if open then DamageEvent.amount event else share, share, later))
     )
 
@@ -5227,7 +5228,7 @@ claimSurplus tally allowances candidate event = case (Map.lookup (ReplacementCan
     let amount = DamageEvent.amount de
         lo = min amount least
         unclaimed left = left - min left later
-        hi = minimum (amount : most : fmap unclaimed (Maybe.maybeToList (ceilingLeft gs tally candidate event)))
+        hi = Foldable.minimum (amount : most : fmap unclaimed (Maybe.maybeToList (ceilingLeft gs tally candidate event)))
     claimed <- case chooserOf gs event of
       Just pid
         | hi > lo -> do
@@ -5341,7 +5342,7 @@ ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect 
             CeilingSpan.EachRecipient -> Maybe.maybeToList (Map.lookup (DamageEvent.target de) byRecipient)
             CeilingSpan.AcrossRecipients -> Map.elems byRecipient
           spent =
-            sum
+            Foldable.sum
               ( do
                   prevention <- earlier
                   Monad.guard (Prevention.by prevention == ReplacementCandidate.identity candidate)
@@ -5374,7 +5375,7 @@ floorLeft (_, passed) candidate event = case (ReplacementCandidate.effect candid
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
     DamageRewrite.PreventAllBut surviving ->
       let through =
-            sum
+            Foldable.sum
               (fmap (\(_, earlier) -> DamageEvent.amount earlier) (filter (\(by, earlier) -> (by == ReplacementCandidate.identity candidate) && (DamageEvent.source earlier == DamageEvent.source de) && (DamageEvent.target earlier == DamageEvent.target de)) passed))
        in Just (surviving - min surviving through)
     DamageRewrite.PreventAll -> Nothing
@@ -5401,14 +5402,14 @@ halfLeft :: Rounding.Rounding -> Tally -> ReplacementCandidate.ReplacementCandid
 halfLeft rounding (earlier, passed) candidate de =
   let mine = (== ReplacementCandidate.identity candidate)
       stopped =
-        sum
+        Foldable.sum
           ( do
               prevention <- earlier
               Monad.guard (mine (Prevention.by prevention))
               Just n <- [Map.lookup (DamageEvent.target de) =<< Map.lookup (DamageEvent.source de) (Prevention.amounts prevention)]
               pure n
           )
-      through = sum (fmap (DamageEvent.amount . snd) (filter (\(by, e) -> mine by && DamageEvent.source e == DamageEvent.source de && DamageEvent.target e == DamageEvent.target de) passed))
+      through = Foldable.sum (fmap (DamageEvent.amount . snd) (filter (\(by, e) -> mine by && DamageEvent.source e == DamageEvent.source de && DamageEvent.target e == DamageEvent.target de) passed))
       whole = stopped + through + DamageEvent.amount de
       half = case rounding of
         Rounding.Up -> div (whole + 1) 2
@@ -5444,12 +5445,12 @@ earlierAnswer (earlier, passed) candidate event = case (ReplacementCandidate.eff
   (ReplacementEffect.DamageR r, ProposedEvent.WouldDealDamage de)
     | DamageR.optional r ->
         let mine = (== ReplacementCandidate.identity candidate)
-            prevented = any (\prevention -> mine (Prevention.by prevention) && Maybe.isJust (Map.lookup (DamageEvent.target de) =<< Map.lookup (DamageEvent.source de) (Prevention.amounts prevention))) earlier
+            prevented = Foldable.any (\prevention -> mine (Prevention.by prevention) && Maybe.isJust (Map.lookup (DamageEvent.target de) =<< Map.lookup (DamageEvent.source de) (Prevention.amounts prevention))) earlier
             passages = fmap (DamageEvent.amount . snd) (filter (\(by, e) -> mine by && DamageEvent.source e == DamageEvent.source de && DamageEvent.target e == DamageEvent.target de) passed)
             -- CR 614.9: a passage of 0 is an optional redirection that moved
             -- all of it (`passageBy`).
-            redirected = elem 0 passages
-            through = any (> 0) passages
+            redirected = Foldable.elem 0 passages
+            through = Foldable.any (> 0) passages
          in if prevented || redirected then Just True else if through then Just False else Nothing
   _ -> Nothing
 
@@ -5495,13 +5496,13 @@ byApnap order gs = List.sortOn (apnapRank order gs . fst)
 
 -- How far down `order` this event's CR 616.1 chooser sits.
 apnapRank :: [PlayerId.PlayerId] -> GameState.GameState -> DamageEvent.DamageEvent -> Int
-apnapRank order gs de = maybe (length order) (seatOf order) (chooserOf gs (ProposedEvent.WouldDealDamage de))
+apnapRank order gs de = maybe (Foldable.length order) (seatOf order) (chooserOf gs (ProposedEvent.WouldDealDamage de))
 
 -- CR 101.4: how far down `order`, usually Game.apnapOrder, a player sits. A
 -- player off it sorts last, the fallback Resolve.objectRefObjects takes for the
 -- same lookup.
 seatOf :: [PlayerId.PlayerId] -> PlayerId.PlayerId -> Int
-seatOf order pid = Maybe.fromMaybe (length order) (List.elemIndex pid order)
+seatOf order pid = Maybe.fromMaybe (Foldable.length order) (List.elemIndex pid order)
 
 -- Ask one chooser for the order of the positions their shields are contested
 -- over, and splice the answer back into the batch.
@@ -5596,7 +5597,7 @@ contested gs threads =
                       )
                   )
           _ -> Nothing
-      groups = concatMap contestedBy (collect (Projection.replacementsAffecting gs) (const True) gs (StoredEffects.replacements (GameState.stored gs)))
+      groups = Foldable.concatMap contestedBy (collect (Projection.replacementsAffecting gs) (const True) gs (StoredEffects.replacements (GameState.stored gs)))
       merged = Map.fromListWith (<>) groups
    in fmap
         (\(pid, positions) -> (pid, Set.toAscList (Set.fromList positions)))
@@ -5635,7 +5636,7 @@ contestedResource gs candidate = case ReplacementCandidate.effect candidate of
     -- CR 122.1c: one counter per application, so a batch of n events demands n
     -- of them, and the permanent's counters are the supply.
     DamageRewrite.PreventRemovingShieldCounter ->
-      Just (Projection.counterCount CounterKind.Shield (ReplacementCandidate.source candidate) gs, Int.toNaturalSaturating . length)
+      Just (Projection.counterCount CounterKind.Shield (ReplacementCandidate.source candidate) gs, Int.toNaturalSaturating . Foldable.length)
     -- Fog is unlimited for its duration, so there is nothing to allocate: it
     -- prevents every event it admits and the order cannot matter.
     DamageRewrite.PreventAll -> Nothing
@@ -5672,11 +5673,11 @@ contestedResource gs candidate = case ReplacementCandidate.effect candidate of
     -- Every two such events are asked about: what the effects can do is
     -- Resolve's question (Common.clauseIsImpossible), not this layer's.
     DamageRewrite.RunEffects _ ifCant -> case fmap snd (ReplacementCandidate.lifetime candidate) of
-      Just Uses.Once -> Just (1, Int.toNaturalSaturating . length)
+      Just Uses.Once -> Just (1, Int.toNaturalSaturating . Foldable.length)
       Just Uses.Unlimited -> Nothing
       Nothing
-        | null ifCant -> Nothing
-        | otherwise -> Just (1, Int.toNaturalSaturating . length)
+        | Foldable.null ifCant -> Nothing
+        | otherwise -> Just (1, Int.toNaturalSaturating . Foldable.length)
     -- Turning face up spends the STATUS the row is minted from, and a batch's
     -- later events then find no row at all, so there is nothing to allocate:
     -- whichever event comes first turns the permanent up, and every one of them
@@ -6142,7 +6143,7 @@ installTurnSkips entry gs =
                   ActiveReplacement.choices = SourceContext.choicesOf (Game.acquisitionOf (ExtraTurn.source entry) g) (ExtraTurn.source entry) g
                 }
          in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.replacements = active : StoredEffects.replacements (GameState.stored g1)}}
-   in List.foldl' install gs (Set.toAscList (ExtraTurn.skipped entry))
+   in Foldable.foldl' install gs (Set.toAscList (ExtraTurn.skipped entry))
 
 -- CR 608.2n's move is what all four of these rows watch, and
 -- Parun.Engine.Resolve.finishSpell mints them immediately before it proposes that
@@ -6265,7 +6266,7 @@ installOmenShuffle = installSpellMoveRow Zone.Library True
 rowApplied :: ObjectId.ObjectId -> Timestamp.Timestamp -> GameState.GameState -> Bool
 rowApplied spellId ts gs =
   let standing active = ActiveReplacement.source active == spellId && ActiveReplacement.timestamp active == ts
-   in not (any standing (StoredEffects.replacements (GameState.stored gs)))
+   in not (Foldable.any standing (StoredEffects.replacements (GameState.stored gs)))
 
 asPhaseBegin :: ProposedEvent.ProposedEvent -> Maybe (SkipWindow.SkipWindow, PlayerId.PlayerId)
 asPhaseBegin event = case event of

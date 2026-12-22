@@ -8,6 +8,7 @@
 module Parun.Engine.Driver where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -54,9 +55,9 @@ seated answerer fallback = Answerer.MkAnswerer $ \asked -> case deciderOf (Asked
 -- after, in order.
 ask :: (Monad m) => [Observer.Observer m] -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Asked.Asked GameState.GameState r -> m r
 ask observers answerer asked = do
-  mapM_ (\observer -> Observer.before observer asked) observers
+  Foldable.traverse_ (\observer -> Observer.before observer asked) observers
   answer <- Answerer.unwrap answerer asked
-  mapM_ (\observer -> Observer.after observer asked answer) observers
+  Foldable.traverse_ (\observer -> Observer.after observer asked answer) observers
   pure answer
 
 -- | How a game's prompts are answered in turn: each once

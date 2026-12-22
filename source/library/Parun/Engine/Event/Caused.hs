@@ -138,7 +138,7 @@ doomedAmong live gs = filter (\oid -> Maybe.isJust (Game.lookupObject oid live) 
 becameTarget :: GameState.GameState -> ObjectId.ObjectId -> StackObjectKind.StackObjectKind -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Bool -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()
 becameTarget announced source kind controller changer byPlayer chosen =
   let sample = Trigger.battlefieldCandidates announced
-   in Record.simultaneously . Foldable.for_ (ListUtils.nubOrdOn (\r -> (Recipient.playerOf r, Recipient.objectOf r)) (concatMap Set.toAscList (Map.elems chosen))) $ \targeted ->
+   in Record.simultaneously . Foldable.for_ (ListUtils.nubOrdOn (\r -> (Recipient.playerOf r, Recipient.objectOf r)) (Foldable.concatMap Set.toAscList (Map.elems chosen))) $ \targeted ->
         State.modify' $
           Record.recordEventOver
             sample
@@ -173,7 +173,7 @@ keywordOf oid gs = case fmap Object.source (Game.lookupObject oid gs) of
       ( do
           let src = TriggeredAbilitySource.source triggered
           (held, count) <- Map.toList (maybe (Projection.keywordsOf src gs) (PC.keywords . LastKnown.characteristics) (Game.lastKnownOf src gs))
-          Monad.guard (elem (TriggeredAbilitySource.ability triggered) (Keyword.abilitiesFor held count))
+          Monad.guard (Foldable.elem (TriggeredAbilitySource.ability triggered) (Keyword.abilitiesFor held count))
           Just family <- [Keyword.familyOf held]
           pure family
       )
@@ -196,7 +196,7 @@ committedCrime announced source criminal chosen =
           Just Zone.Graveyard -> fmap Object.owner (Game.lookupObject oid announced)
           _ -> Nothing
         (Nothing, Nothing) -> Nothing
-   in Monad.when (any (any (maybe False victim . wronged)) chosen)
+   in Monad.when (Foldable.any (Foldable.any (maybe False victim . wronged)) chosen)
         . State.modify'
         . Record.recordEvent
         $ GameEvent.CommittedCrime CommittedCrime.MkCommittedCrime {CommittedCrime.player = criminal, CommittedCrime.object = source}
@@ -240,7 +240,7 @@ unattach before subject host =
 detach :: ObjectId.ObjectId -> Game.Type.Game ()
 detach subject = do
   gs <- State.get
-  Monad.forM_ (Game.lookupObject subject gs >>= Object.attachedTo) $ \host -> do
+  Foldable.for_ (Game.lookupObject subject gs >>= Object.attachedTo) $ \host -> do
     State.put gs {GameState.objects = Map.adjust (\o -> o {Object.attachedTo = Nothing}) subject (GameState.objects gs)}
     unattach gs subject host
 

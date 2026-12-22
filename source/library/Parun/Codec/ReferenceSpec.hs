@@ -3,6 +3,7 @@
 module Parun.Codec.ReferenceSpec where
 
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Reference as Reference
@@ -39,7 +40,7 @@ spec s = Spec.describe s "Parun.Codec.Reference" $ do
   Spec.it s "rejects a bare @, an empty string and a non-number occurrence or place" $
     Spec.assertBool
       s
-      (all (Either.isLeft . Reference.fromText . Text.pack) ["$", "", "Grizzly Bears#", "Grizzly Bears#two", "stack ", "stack two", "departed ", "departed Grizzly Bears#"])
+      (Foldable.all (Either.isLeft . Reference.fromText . Text.pack) ["$", "", "Grizzly Bears#", "Grizzly Bears#two", "stack ", "stack two", "departed ", "departed Grizzly Bears#"])
       "expected every one to fail"
   Spec.it s "has a schema" $
     Common.assertHasSchema s Reference.codec

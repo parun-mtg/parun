@@ -28,7 +28,7 @@
 -- up -- and casting the producer again would prove nothing new about that.
 module Parun.RadSpec where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Engine as Engine
@@ -64,20 +64,20 @@ abilitySpec s registry = Spec.describe s "CR 729.1's inherent ability" $ do
     bolt <- S.printingOf s registry "Lightning Bolt"
     let stocked = libraryTopped [bolt, bolt] S.alice (Setup.emptyGame S.bothPlayers)
         after = S.runPure S.identityAnswer (precombatMainOf S.alice stocked) (Engine.runStep >> Engine.priorityLoop)
-    Spec.assertEqWith s "the library is untouched" (length (Game.zoneMembers Zone.Library S.alice after)) 2
+    Spec.assertEqWith s "the library is untouched" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 2
     Spec.assertEqWith s "and no life is lost" (S.lifeOf S.alice after) (Just 20)
     -- CR 603.4 is checked as the event OCCURS, so the ability is never PLACED at
     -- all -- a difference other players can see, and one that survives the CR
     -- 608.2a recheck doing the same job on resolution. Read at the settle point,
     -- because Engine.runStep's own priority round would have resolved it away.
-    Spec.assertEqWith s "and no ability went on the stack at all" (length (TurnRegisters.stack (GameState.turn (settledAtPrecombatMain S.alice stocked)))) 0
+    Spec.assertEqWith s "and no ability went on the stack at all" (Foldable.length (TurnRegisters.stack (GameState.turn (settledAtPrecombatMain S.alice stocked)))) 0
   -- The same reading in the positive direction, so the case above cannot pass by
   -- the ability never existing.
   Spec.it s "CR 603.4 a player WITH rad counters does put it on the stack" $ do
     bolt <- S.printingOf s registry "Lightning Bolt"
     let base = S.addPlayerCounter PlayerCounterKind.Rad 1 S.alice (Setup.emptyGame S.bothPlayers)
         stocked = libraryTopped [bolt, bolt] S.alice base
-    Spec.assertEqWith s "one ability on the stack" (length (TurnRegisters.stack (GameState.turn (settledAtPrecombatMain S.alice stocked)))) 1
+    Spec.assertEqWith s "one ability on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn (settledAtPrecombatMain S.alice stocked)))) 1
 
 -- alice activates The Master's one activated ability and everything resolves.
 -- S.identityAnswer picks the least recipient offered, which is deliberately NOT
@@ -95,7 +95,7 @@ theReanimation printing = case Face.activatedAbilities (S.combinedFace printing)
 -- The given printings in pid's library, FIRST ONE ON TOP -- S.addLibraryCard
 -- puts each new card at the front, so the list is laid down back to front.
 libraryTopped :: [Printing.Printing] -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
-libraryTopped printings pid gs = List.foldl' (\g p -> snd (S.addLibraryCard p pid g)) gs (reverse printings)
+libraryTopped printings pid gs = Foldable.foldl' (\g p -> snd (S.addLibraryCard p pid g)) gs (reverse printings)
 
 -- The board just after pid's precombat main phase began, settled for priority:
 -- the moment CR 603.4 has decided whether rule 729.1's ability is on the stack,

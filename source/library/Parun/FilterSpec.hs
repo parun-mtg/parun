@@ -5,6 +5,7 @@
 module Parun.FilterSpec where
 
 import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -2831,7 +2832,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
         paid keyword n = blackCreature {Filter.paidCosts = Map.singleton keyword (Map.singleton (KeywordInstance.Own 1) n)}
         kicked = Filter.Type.Paid (KeywordDesignator.OfFamily KeywordFamily.Kicker)
     Spec.it s "a kicker, multikicker or sticker kicker payment kicks; a declined one or a squad payment does not" $ do
-      Spec.assertBool s (all (\k -> Filter.matches self (paid k 1) kicked) [Keyword.Kicker one, Keyword.Multikicker one, Keyword.StickerKicker one]) "each kicker kind"
+      Spec.assertBool s (Foldable.all (\k -> Filter.matches self (paid k 1) kicked) [Keyword.Kicker one, Keyword.Multikicker one, Keyword.StickerKicker one]) "each kicker kind"
       Spec.assertBool s (not (Filter.matches self (paid (Keyword.Kicker one) 0) kicked)) "and not when declined"
       Spec.assertBool s (not (Filter.matches self (paid (Keyword.Squad one) 1) kicked)) "nor squad"
 
@@ -3089,11 +3090,11 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (not (asks birds (Just AbilityKind.NonManaAbility))) "and rule 605.1a excludes it from NonManaAbility"
 
     Spec.it s "does not match one whose view records none" $ do
-      Spec.assertBool s (not (any (asks blackCreature) [Nothing, Just AbilityKind.ManaAbility, Just AbilityKind.NonManaAbility])) "vanilla"
+      Spec.assertBool s (not (Foldable.any (asks blackCreature) [Nothing, Just AbilityKind.ManaAbility, Just AbilityKind.NonManaAbility])) "vanilla"
 
     -- CR 109.1: a player is not an object and has no abilities.
     Spec.it s "a player candidate is vacuously false" $ do
-      Spec.assertBool s (not (any (asks aPlayer) [Nothing, Just AbilityKind.ManaAbility, Just AbilityKind.NonManaAbility])) "player"
+      Spec.assertBool s (not (Foldable.any (asks aPlayer) [Nothing, Just AbilityKind.ManaAbility, Just AbilityKind.NonManaAbility])) "player"
 
     -- CR 107.5 / 602.1a: WithTapSymbol asks the cost of the SAME ability the
     -- kind does, so a {T} mana ability beside a non-mana one costing no {T} is no

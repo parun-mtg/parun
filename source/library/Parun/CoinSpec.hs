@@ -136,7 +136,7 @@ afterOdds face (boltId, oddsId, board) =
         Prompt.ChooseTargets {} -> pinTarget (Recipient.ToPlayer S.bob) p
         _ -> S.identityAnswer p
       cast1 = S.runPure (pinTarget (Recipient.ToPlayer S.bob)) board (Cast.castSpell S.manaPerformer S.alice boltId boltName Facing.FaceUp)
-      drain n g = if n <= (0 :: Int) || null (TurnRegisters.stack (GameState.turn g)) then g else drain (n - 1) (S.runPure answer g Stack.resolveTop)
+      drain n g = if n <= (0 :: Int) || Foldable.null (TurnRegisters.stack (GameState.turn g)) then g else drain (n - 1) (S.runPure answer g Stack.resolveTop)
    in case TurnRegisters.stack (GameState.turn cast1) of
         [] -> cast1
         boltSpell : _ ->
@@ -274,6 +274,6 @@ chaosSpec s registry = Spec.describe s "Game of Chaos's life changes (CR 608.2c)
       twoEvents :: (Stack.HasCallStack) => CoinFace.CoinFace -> m ()
       twoEvents face = do
         groups <- groupsAfter face
-        Spec.assertEqWith s "one life change each, in groups of their own" (length groups, Set.size (Set.fromList groups)) (2, 2)
+        Spec.assertEqWith s "one life change each, in groups of their own" (Foldable.length groups, Set.size (Set.fromList groups)) (2, 2)
   Spec.it s "CR 608.2c / 603.4 a won flip's gain and loss are two events" (twoEvents CoinFace.Heads)
   Spec.it s "CR 608.2c / 603.4 a lost flip's loss and gain are two events" (twoEvents CoinFace.Tails)

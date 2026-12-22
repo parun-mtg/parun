@@ -10,6 +10,7 @@
 -- Parun.CommanderSpec.s, which is where a board with a commander on it is built.
 module Parun.ZoneReplacementSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Game as Game
@@ -37,10 +38,10 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         inGraveyard = snd (S.addGraveyardCard restInPeace S.bob base)
         onBattlefield = snd (S.addPermanent restInPeace S.bob base)
         binned st = S.runPure S.identityAnswer st (Event.changeZone Settle.none pikerId Zone.Graveyard)
-    Spec.assertEqWith s "the CARD in a graveyard replaces nothing: the creature reaches its owner's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice (binned inGraveyard))) 1
-    Spec.assertEqWith s "and nothing was exiled" (length (Game.zoneMembers Zone.Exile S.alice (binned inGraveyard))) 0
-    Spec.assertEqWith s "CR 113.6's default: the same enchantment on the battlefield exiles it instead" (length (Game.zoneMembers Zone.Exile S.alice (binned onBattlefield))) 1
-    Spec.assertEqWith s "so that graveyard is empty" (length (Game.zoneMembers Zone.Graveyard S.alice (binned onBattlefield))) 0
+    Spec.assertEqWith s "the CARD in a graveyard replaces nothing: the creature reaches its owner's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice (binned inGraveyard))) 1
+    Spec.assertEqWith s "and nothing was exiled" (Foldable.length (Game.zoneMembers Zone.Exile S.alice (binned inGraveyard))) 0
+    Spec.assertEqWith s "CR 113.6's default: the same enchantment on the battlefield exiles it instead" (Foldable.length (Game.zoneMembers Zone.Exile S.alice (binned onBattlefield))) 1
+    Spec.assertEqWith s "so that graveyard is empty" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice (binned onBattlefield))) 0
   -- The other half of that default, as a pair of boards differing in one thing:
   -- CR 113.6's first sentence reaches an INSTANT OR SORCERY spell, and a
   -- permanent spell's abilities are left functioning on the battlefield. Read off
@@ -61,7 +62,7 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         onStack = snd (S.spellOnStack anafenza S.alice base)
         onBattlefield = snd (S.addPermanent anafenza S.alice base)
         binned st = S.runPure S.identityAnswer st (Event.changeZone Settle.none pikerId Zone.Graveyard)
-    Spec.assertEqWith s "the SPELL replaces nothing: bob's creature reaches his graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob (binned onStack))) 1
-    Spec.assertEqWith s "and nothing was exiled" (length (Game.zoneMembers Zone.Exile S.bob (binned onStack))) 0
-    Spec.assertEqWith s "CR 113.6's default: the same card on the battlefield exiles it instead" (length (Game.zoneMembers Zone.Exile S.bob (binned onBattlefield))) 1
-    Spec.assertEqWith s "so that graveyard is empty" (length (Game.zoneMembers Zone.Graveyard S.bob (binned onBattlefield))) 0
+    Spec.assertEqWith s "the SPELL replaces nothing: bob's creature reaches his graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob (binned onStack))) 1
+    Spec.assertEqWith s "and nothing was exiled" (Foldable.length (Game.zoneMembers Zone.Exile S.bob (binned onStack))) 0
+    Spec.assertEqWith s "CR 113.6's default: the same card on the battlefield exiles it instead" (Foldable.length (Game.zoneMembers Zone.Exile S.bob (binned onBattlefield))) 1
+    Spec.assertEqWith s "so that graveyard is empty" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob (binned onBattlefield))) 0

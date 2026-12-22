@@ -218,7 +218,7 @@ seatNames game =
 -- | Whether another player played on this screen, so the game takes no
 -- seat's side.
 shared :: Game -> Bool
-shared = any ((== MkHere) . who) . seats
+shared = Foldable.any ((== MkHere) . who) . seats
 
 -- | How the game ended for the player, as a word, or who won a shared
 -- screen's game, by its name ('naming'); "Imported" for one imported.
@@ -240,7 +240,7 @@ outcome game
 title :: Game -> Text.Text
 title game =
   let called = Name.labels (fmap (\(n, seat) -> (Wording.player Wording.unnamed (Command.idOf n), seatName seat)) (zip [1 ..] (seats game)))
-      sided = not (shared game) && any ((== MkYou) . who) (seats game)
+      sided = not (shared game) && Foldable.any ((== MkYou) . who) (seats game)
       (word, named) =
         if sided
           then

@@ -13,6 +13,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Filter as Filter
@@ -1345,7 +1346,7 @@ defaultAnswer p = case p of
   -- a legal division -- the one parun made before the division became the
   -- shielded side's to choose.
   Prompt.AllocateDamage _ _ events countdown ->
-    snd (List.mapAccumL (\left event -> let spend = min left (DamageEvent.amount event) in (left - spend, spend)) countdown events)
+    snd (Traversable.mapAccumL (\left event -> let spend = min left (DamageEvent.amount event) in (left - spend, spend)) countdown events)
   -- CR 601.2h: likewise, and it is the cost's PRINTED order -- what parun paid in
   -- before the order became the payer's to choose.
   Prompt.OrderCostComponents _ _ _ components -> zipWith const [0 ..] components
@@ -1411,8 +1412,8 @@ defaultAnswer p = case p of
   -- total) the first subset meeting it, or none. A deterministic fallback, not a
   -- recommendation.
   Prompt.ChooseExilesTotalling _ _ _ _ candidates comparison total fewest
-    | elem comparison [Comparison.AtLeast, Comparison.GreaterThan] -> Set.fromList (fmap fst candidates)
-    | otherwise -> Set.fromList (concat (take 1 (Filter.meetingSubsets comparison (toInteger total) fewest candidates)))
+    | Foldable.elem comparison [Comparison.AtLeast, Comparison.GreaterThan] -> Set.fromList (fmap fst candidates)
+    | otherwise -> Set.fromList (Foldable.concat (take 1 (Filter.meetingSubsets comparison (toInteger total) fewest candidates)))
   -- CR 608.2d: the head of the offer, ChooseCardInGraveyard's fallback. Every
   -- candidate was pre-filtered by the engine, so the head is a legal answer. A
   -- deterministic fallback, not a recommendation.

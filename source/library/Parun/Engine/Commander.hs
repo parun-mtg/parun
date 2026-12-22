@@ -157,7 +157,7 @@ deckBuildingPartner :: GameSettings.GameSettings -> Printing.Printing -> Bool
 deckBuildingPartner settings printing =
   let masters format = Format.rules format == RuleFamily.CommanderDraft && Set.member DraftBooster.CommanderMasters (Format.boosters format)
    in hasPartner printing
-        || ( any masters (GameSettings.format settings)
+        || ( Foldable.any masters (GameSettings.format settings)
                && not (isBackground printing)
                && soleCommander settings printing
                && Set.size (colorIdentity printing) <= 1
@@ -199,11 +199,11 @@ soleCommander settings printing =
 hasPowerToughnessBox :: Printing.Printing -> Bool
 hasPowerToughnessBox printing =
   let face = Card.frontFace (Printing.card printing)
-      sets ability = any isBaseSet (NonEmpty.toList (StaticAbility.modifications ability))
+      sets ability = Foldable.any isBaseSet (NonEmpty.toList (StaticAbility.modifications ability))
       isBaseSet modification = case modification of
         Modification.SetBasePowerToughness {} -> True
         _ -> False
-   in Maybe.isJust (Face.power face) || any sets (Face.staticAbilities face)
+   in Maybe.isJust (Face.power face) || Foldable.any sets (Face.staticAbilities face)
 
 -- | CR 903.3(a)'s "a creature card", asked of the card as it is in the COMMAND
 -- ZONE rather than of its printed type line. Rule 903.3 judges the card before
@@ -237,7 +237,7 @@ creatureCard printing =
           Modification.CardType _ cardType <- NonEmpty.toList (StaticAbility.modifications ability)
           pure cardType
    in Set.member CardType.Creature (printedTypes printing)
-        || elem CardType.Creature added
+        || Foldable.elem CardType.Creature added
 
 -- | CR 903.3(b) and CR 903.3(c)'s card kinds: a card type and one of its
 -- subtypes, both off the printed front face for the reason `designations` gives.
@@ -248,7 +248,7 @@ creatureCard printing =
 hasType :: CardType.CardType -> Subtype.Subtype -> Printing.Printing -> Bool
 hasType cardType subtype printing =
   Set.member cardType (printedTypes printing)
-    && elem subtype (TypeLine.subtypes (Face.typeLine (Card.frontFace (Printing.card printing))))
+    && Foldable.elem subtype (TypeLine.subtypes (Face.typeLine (Card.frontFace (Printing.card printing))))
 
 -- | The card types printed on this card's front face, for the reason
 -- `designations` gives.
@@ -329,7 +329,7 @@ isBackground printing =
       typeLine = Face.typeLine face
    in Set.member Supertype.Legendary (TypeLine.supertypes typeLine)
         && Set.member CardType.Enchantment (TypeLine.types typeLine)
-        && elem Subtype.Background (TypeLine.subtypes typeLine)
+        && Foldable.elem Subtype.Background (TypeLine.subtypes typeLine)
 
 -- | CR 702.124m's requirement of the card that names the other: "this card",
 -- which rule 702.124m also has be a legendary creature card, since it designates
@@ -380,7 +380,7 @@ designate pid identity gs =
 isCommanderGame :: GameState.GameState -> Bool
 isCommanderGame gs =
   GameSettings.brawl (MatchScope.settings (GameState.match gs))
-    || not (all (Set.null . Player.commander) (GameState.players gs))
+    || not (Foldable.all (Set.null . Player.commander) (GameState.players gs))
 
 -- | CR 903.3: is this object a commander?
 --
@@ -505,7 +505,7 @@ colorIdentity printing =
           <> symbolColors (foldMap ManaCost.unwrap (Face.manaCost face))
           <> symbolColors (foldMap ManaSymbolText.rulesTextSymbols (Face.oracleText face))
       symbolColors :: [ManaSymbol.ManaSymbol] -> Set.Set Color.Color
-      symbolColors = Set.fromList . concatMap ManaSymbolText.symbolColors
+      symbolColors = Set.fromList . Foldable.concatMap ManaSymbolText.symbolColors
    in Printing.circled printing <> foldMap ofFace (Card.Type.faces (Printing.card printing))
 
 -- | CR 604.3 / 903.4b: the colours a colour-defining ability defines, given
@@ -550,7 +550,7 @@ lethalDamage pid gs
   | GameSettings.brawl (MatchScope.settings (GameState.match gs)) = False
   | otherwise = case Map.lookup pid (GameState.players gs) of
       Nothing -> False
-      Just player -> any (>= 21) (Map.elems (Player.commanderDamage player))
+      Just player -> Foldable.any (>= 21) (Map.elems (Player.commanderDamage player))
 
 -- | CR 903.8: "a commander cast from the command zone costs an additional {2}
 -- for each previous time the player casting it has cast it from the command zone
@@ -603,7 +603,7 @@ castCount pid identity gs =
 timesCastFromCommandZone :: ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
 timesCastFromCommandZone oid gs = case commanderCardOf oid gs of
   Nothing -> 0
-  Just (_, identity) -> sum (fmap (Map.findWithDefault 0 identity . Player.commanderCasts) (GameState.players gs))
+  Just (_, identity) -> Foldable.sum (fmap (Map.findWithDefault 0 identity . Player.commanderCasts) (GameState.players gs))
 
 -- | CR 903.8's tax as a function on ONE candidate cost: add {2} per previous cast
 -- to its mana part, or leave it alone when there is no tax to add.
@@ -664,15 +664,15 @@ taxCandidates pid oid gs cost =
 -- passes Event.unscannedSbaEvents, the watermark it owns anyway.
 returnable :: [GameEvent.GameEvent] -> GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)]
 returnable events gs =
-  let arrivals = concatMap arrivalsOf events
+  let arrivals = Foldable.concatMap arrivalsOf events
       arrivalsOf event = case event of
         GameEvent.Moved m
-          | elem (ZoneChange.to (Moved.change m)) [Zone.Graveyard, Zone.Exile] -> Foldable.toList (Moved.arrivals m)
+          | Foldable.elem (ZoneChange.to (Moved.change m)) [Zone.Graveyard, Zone.Exile] -> Foldable.toList (Moved.arrivals m)
         GameEvent.ArrivedUnseen oid -> [oid]
         _ -> []
       stillThere oid = case Game.lookupObject oid gs of
         Nothing -> False
-        Just obj -> elem (Object.zone obj) [Zone.Graveyard, Zone.Exile]
+        Just obj -> Foldable.elem (Object.zone obj) [Zone.Graveyard, Zone.Exile]
       offer oid = case Game.lookupObject oid gs of
         Just obj | isCommander oid gs && stillThere oid -> Just (Object.owner obj, oid)
         _ -> Nothing
@@ -707,7 +707,7 @@ returnable events gs =
 -- Its place in CR 616.1e's ordering is Parun.Engine.Event.CommandZone.offerCommandZoneFirst's.
 commandZoneOffer :: ZoneChange.ZoneChange -> GameState.GameState -> Maybe PlayerId.PlayerId
 commandZoneOffer zc gs
-  | notElem (ZoneChange.to zc) [Zone.Hand, Zone.Library] = Nothing
+  | Foldable.notElem (ZoneChange.to zc) [Zone.Hand, Zone.Library] = Nothing
   | not (isCommander (ZoneChange.departed zc) gs) = Nothing
   | otherwise = fmap Object.owner (Game.lookupObject (ZoneChange.departed zc) gs)
 

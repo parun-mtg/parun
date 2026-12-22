@@ -17,6 +17,7 @@
 -- being countered, lifts the restriction by leaving the stack.
 module Parun.Engine.SplitSecond where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map as Map
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
@@ -53,4 +54,4 @@ inForce gs =
       -- of many triggers asked this for every legal-action menu; see #11541.
       projected = Projection.projectFrom (Projection.gather gs)
       onStack oid = Map.member Keyword.SplitSecond (PC.keywords (projected oid gs))
-   in any onStack (Game.allStacks gs)
+   in Foldable.any onStack (Game.allStacks gs)

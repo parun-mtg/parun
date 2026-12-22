@@ -6,6 +6,7 @@ module Parun.Oracle.Syntax.Reference where
 
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -76,8 +77,8 @@ that :: Grammar SlotName.SlotName
 that =
   let named s = fmap (\noun -> pronoun ("that " <> Text.unpack noun)) (ListUtils.nubOrd (Text.pack "creature" : Scope.called s))
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> concatMap (\g -> Grammar.parse g s t) (named s),
-          Grammar.render = \s slot -> concatMap (\g -> Grammar.render g s slot) (named s)
+        { Grammar.parse = \s t -> Foldable.concatMap (\g -> Grammar.parse g s t) (named s),
+          Grammar.render = \s slot -> Foldable.concatMap (\g -> Grammar.render g s slot) (named s)
         }
 
 -- | "Them", or another word for the objects named last.
@@ -92,7 +93,7 @@ anaphor number literal =
         slot <- Scope.antecedent s
         ((), after, rest) <- Grammar.parse (Grammar.word literal) s t
         pure (slot, after, rest),
-      Grammar.render = \s slot -> Monad.guard (elem slot (Scope.antecedent s) && Scope.plural s == (number == Oracle.Filter.Plural) && (number == Oracle.Filter.Singular || Maybe.isNothing (Scope.gathered s))) *> [(Text.pack literal, s)]
+      Grammar.render = \s slot -> Monad.guard (Foldable.elem slot (Scope.antecedent s) && Scope.plural s == (number == Oracle.Filter.Plural) && (number == Oracle.Filter.Singular || Maybe.isNothing (Scope.gathered s))) *> [(Text.pack literal, s)]
     }
 
 -- | Words announcing a target slot (CR 601.2c). Each slot is announced once, and
@@ -147,9 +148,9 @@ type Pooling = ([Noun.Conjunct] -> Maybe (Pool.Pool, Maybe Noun.Conjunct), (Pool
 pooled :: Pool.Pool -> [Noun.Conjunct] -> Pooling
 pooled pool implied =
   let make fs = do
-        Monad.guard (all (\f -> elem f fs) implied)
-        let rest = List.foldl' (flip List.delete) fs implied
-        Just (pool, if null rest then Nothing else Just (Noun.conjunction rest))
+        Monad.guard (Foldable.all (\f -> Foldable.elem f fs) implied)
+        let rest = Foldable.foldl' (flip List.delete) fs implied
+        Just (pool, if Foldable.null rest then Nothing else Just (Noun.conjunction rest))
       match (p, f) = Monad.guard (p == pool) *> Just (implied <> foldMap Noun.conjuncts f)
    in (make, match)
 
@@ -158,11 +159,11 @@ pooled pool implied =
 creatures :: Pooling
 creatures =
   let typed f = case f of
-        Filter.Or fs -> all typed fs
+        Filter.Or fs -> Foldable.all typed fs
         Filter.HasSubtype s -> Maybe.isJust (Subtype.creatureTypeWord s)
         _ -> False
       creature = Filter.HasCardType CardType.Creature
-      whole p = Monad.mfilter (\fs -> any typed fs && notElem creature fs) (Just p)
+      whole p = Monad.mfilter (\fs -> Foldable.any typed fs && Foldable.notElem creature fs) (Just p)
    in ( fmap (\fs -> (Pool.Creatures, Just (Noun.conjunction fs))) . whole,
         \(p, f) -> Monad.guard (p == Pool.Creatures) *> whole (foldMap Noun.conjuncts f)
       )
@@ -174,8 +175,8 @@ other g =
   let others s =
         let bound = filter (/= Target.selfSlot) (Scope.antecedent s)
             -- What the source has become is another object (CR 400.7).
-            unmoved = notElem Target.selfSlot (Scope.antecedent s) || null bound
-            itself = Monad.guard (Scope.permanent s && unmoved && all (\slot -> elem slot [Target.becameSlot, Trigger.attackingCreature]) bound) *> [Filter.IsSource]
+            unmoved = Foldable.notElem Target.selfSlot (Scope.antecedent s) || Foldable.null bound
+            itself = Monad.guard (Scope.permanent s && unmoved && Foldable.all (\slot -> Foldable.elem slot [Target.becameSlot, Trigger.attackingCreature]) bound) *> [Filter.IsSource]
          in fmap Filter.Not (fmap Filter.IsBound bound <> itself)
    in Grammar.MkGrammar
         { Grammar.parse = \s t -> do
@@ -183,7 +184,7 @@ other g =
             (fs, after, rest) <- Grammar.parse g s t
             pure (isOther : fs, after, rest),
           Grammar.render = \s fs -> do
-            isOther <- filter (\f -> elem f fs) (others s)
+            isOther <- filter (\f -> Foldable.elem f fs) (others s)
             Grammar.render g s (List.delete isOther fs)
         }
 
@@ -270,7 +271,7 @@ gathering r s = case r of
 -- | The permanents a description last took in, by the words given.
 gathered :: [String] -> Grammar ObjectRef.ObjectRef
 gathered literals =
-  let asked f = elem (Filter.HasCardType CardType.Creature) (Noun.conjuncts f)
+  let asked f = Foldable.elem (Filter.HasCardType CardType.Creature) (Noun.conjuncts f)
       phrasings f = fmap Text.pack (filter (\w -> w /= "those creatures" || asked f) literals)
    in Grammar.MkGrammar
         { Grammar.parse = \s t -> do
@@ -307,7 +308,7 @@ host =
       ref = ObjectRef.EachMatching Filter.IsHostOfSource
    in Grammar.MkGrammar
         { Grammar.parse = Grammar.parse (Grammar.spelled (fmap (\w -> (w, ref)) phrasings)),
-          Grammar.render = \s r -> Monad.guard (r == ref) *> fmap (\w -> (w, s)) (filter (\w -> elem w phrasings) (Scope.host s))
+          Grammar.render = \s r -> Monad.guard (r == ref) *> fmap (\w -> (w, s)) (filter (\w -> Foldable.elem w phrasings) (Scope.host s))
         }
 
 -- | One permanent, or each of several in the singular, as a verb's object.

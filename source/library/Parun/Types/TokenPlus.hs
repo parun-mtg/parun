@@ -37,8 +37,8 @@ instance Functor TokenPlus where
     InsteadCopies copied -> InsteadCopies copied
 
 instance Foldable TokenPlus where
-  foldr f z plus = case plus of
-    One card -> f card z
-    ThatMany card -> f card z
-    Instead cards -> foldr f z cards
-    InsteadCopies _ -> z
+  foldMap f plus = case plus of
+    One card -> f card
+    ThatMany card -> f card
+    Instead cards -> foldMap f cards
+    InsteadCopies _ -> mempty

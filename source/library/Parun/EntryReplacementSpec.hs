@@ -9,8 +9,7 @@
 -- Split out of Parun.ReplacementSpec, which keeps the machinery.
 module Parun.EntryReplacementSpec where
 
-import qualified Control.Monad as Monad
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -147,8 +146,8 @@ damageCountersSpec s registry = Spec.describe s "Counters damage causes (CR 120.
       -- in `blockers` and blocks with all of them.
       board watcher blockers = do
         rats <- S.printingOf s registry "Ichor Rats"
-        seat <- Monad.mapM (\(name, _) -> S.printingOf s registry name) watcher
-        printings <- Monad.mapM (S.printingOf s registry) blockers
+        seat <- traverse (\(name, _) -> S.printingOf s registry name) watcher
+        printings <- traverse (S.printingOf s registry) blockers
         let (gs0, mine, theirs, _) = S.threePlayerCombat [rats] printings []
             seated = case (seat, watcher) of
               (Just printing, Just (_, pid)) -> snd (S.addPermanent printing pid gs0)
@@ -164,7 +163,7 @@ damageCountersSpec s registry = Spec.describe s "Counters damage causes (CR 120.
       fights rat blockers p = case p of
         Prompt.DeclareAttackers _ _ ids -> filter (== rat) ids
         Prompt.DeclareBlockers _ _ mine _ ->
-          Map.fromList (fmap (\b -> (b, Set.singleton rat)) (filter (\b -> elem b blockers) (fmap fst mine)))
+          Map.fromList (fmap (\b -> (b, Set.singleton rat)) (filter (\b -> Foldable.elem b blockers) (fmap fst mine)))
         Prompt.ChooseDefender {} -> S.bob
         _ -> S.identityAnswer p
       poisonOn = S.playerCounterOf PlayerCounterKind.Poison
@@ -264,8 +263,8 @@ entryCountersSpec s registry = Spec.describe s "The counters a Create says its t
       board caster watcher = do
         island <- S.printingOf s registry "Island"
         eyes <- S.printingOf s registry "Eyes of Gitaxias"
-        seat <- Monad.mapM (\(name, _) -> S.printingOf s registry name) watcher
-        let bothSeated = List.foldl' (\g _ -> snd (S.addPermanent island S.bob g)) (S.landsInPlay island 5) [1 .. 5 :: Int]
+        seat <- traverse (\(name, _) -> S.printingOf s registry name) watcher
+        let bothSeated = Foldable.foldl' (\g _ -> snd (S.addPermanent island S.bob g)) (S.landsInPlay island 5) [1 .. 5 :: Int]
             seated = case (seat, watcher) of
               (Just printing, Just (_, pid)) -> snd (S.addPermanent printing pid bothSeated)
               _ -> bothSeated
@@ -329,7 +328,7 @@ zameckGuildmageSpec s registry = Spec.describe s "Zameck Guildmage (CR 614.3)" $
             -- Stocked so CR 104.3c does not decide the last case before its
             -- assertion runs: it advances two whole turns, and both players draw.
             stock g _ = snd (S.addLibraryCard plains S.alice (snd (S.addLibraryCard plains S.bob g)))
-            stocked = List.foldl' stock withBobs [1 .. (4 :: Int)]
+            stocked = Foldable.foldl' stock withBobs [1 .. (4 :: Int)]
             ready =
               stocked
                 { GameState.turn =

@@ -6,7 +6,7 @@
 -- Covers Parun.Engine.Replay: record/replay transcript round-trips.
 module Parun.ReplaySpec where
 
-import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
@@ -383,7 +383,7 @@ combatReplaySpec s =
         -- a +1/+1 counter as haste.
         Spec.it s "ChooseRiot records and replays an OptionalDecision, and rejects a resolution-time may" $ do
           let p = Prompt.ChooseRiot decider S.alice oid
-          Monad.forM_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
+          Foldable.for_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p decision)) (Just decision)
           Spec.assertEqWith s "a printed may is not an answer to it" (Replay.decode p (Response.ChoseOptional OptionalDecision.Exercises)) Nothing
         -- One prompt, one Response constructor per CounterKindFor: a move's
@@ -391,8 +391,8 @@ combatReplaySpec s =
         Spec.it s "ChooseCounterKind records and replays each purpose, and rejects the other's answer" $ do
           let purposes = [("MovedBetween", CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)), ("EnteringWith", CounterKindFor.EnteringWith oid), ("AnotherOn", CounterKindFor.AnotherOn oid), ("PlacedOn", CounterKindFor.PlacedOn oid)]
               prompt for = Prompt.ChooseCounterKind decider S.alice for (CounterKind.PlusOnePlusOne :| [CounterKind.Shield])
-          Monad.forM_ purposes $ \(name, for) ->
-            Monad.forM_ purposes $ \(otherName, other) ->
+          Foldable.for_ purposes $ \(name, for) ->
+            Foldable.for_ purposes $ \(otherName, other) ->
               Spec.assertEqWith
                 s
                 (otherName <> " answering " <> name)
@@ -413,8 +413,8 @@ combatReplaySpec s =
           let answer = Set.fromList [oid]
               prompt purpose = Prompt.ChooseAnyNumber decider S.alice oid purpose [oid] Nothing Seq.empty
               purposes = [minBound .. maxBound] :: [AnyNumberOf.AnyNumberOf]
-          Monad.forM_ purposes $ \purpose ->
-            Monad.forM_ purposes $ \other ->
+          Foldable.for_ purposes $ \purpose ->
+            Foldable.for_ purposes $ \other ->
               Spec.assertEqWith
                 s
                 (show other <> " answering " <> show purpose)
@@ -425,7 +425,7 @@ combatReplaySpec s =
         -- stops the loop.
         Spec.it s "ChooseRepeat records and replays an OptionalDecision, and rejects riot's" $ do
           let p = Prompt.ChooseRepeat decider S.alice oid 1
-          Monad.forM_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
+          Foldable.for_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p decision)) (Just decision)
           Spec.assertEqWith s "a riot answer is not an answer to it" (Replay.decode p (Response.ChoseRiot OptionalDecision.Exercises)) Nothing
           Spec.assertEqWith s "a short transcript stops" (Replay.defaultAnswer p) OptionalDecision.Declines
@@ -433,7 +433,7 @@ combatReplaySpec s =
         -- so its own constructor keeps one from replaying as the other.
         Spec.it s "ChoosePreventionRider records and replays an OptionalDecision, and rejects a repeat's" $ do
           let p = Prompt.ChoosePreventionRider decider S.alice oid (ObjectId.MkObjectId 8) 3
-          Monad.forM_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
+          Foldable.for_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p decision)) (Just decision)
           Spec.assertEqWith s "a repeat answer is not an answer to it" (Replay.decode p (Response.ChoseRepeat OptionalDecision.Exercises)) Nothing
           Spec.assertEqWith s "a short transcript declines" (Replay.defaultAnswer p) OptionalDecision.Declines
@@ -441,7 +441,7 @@ combatReplaySpec s =
         -- its own constructor keeps one from replaying as the other.
         Spec.it s "ChoosePrevention records and replays an OptionalDecision, and rejects a rider's" $ do
           let p = Prompt.ChoosePrevention decider S.alice oid (ObjectId.MkObjectId 8) (Recipient.ToPlayer S.bob) 3
-          Monad.forM_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
+          Foldable.for_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p decision)) (Just decision)
           Spec.assertEqWith s "a rider answer is not an answer to it" (Replay.decode p (Response.ChosePreventionRider OptionalDecision.Exercises)) Nothing
           Spec.assertEqWith s "a short transcript declines" (Replay.defaultAnswer p) OptionalDecision.Declines
@@ -449,7 +449,7 @@ combatReplaySpec s =
         -- own constructor keeps one from replaying as the other.
         Spec.it s "OfferedExtra records and replays an OptionalDecision, and rejects a miracle reveal's" $ do
           let p = Prompt.OfferedExtra decider S.alice oid (PlayerEffect.AdditionalSurveilCards 2)
-          Monad.forM_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
+          Foldable.for_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p decision)) (Just decision)
           Spec.assertEqWith s "a miracle reveal is not an answer to it" (Replay.decode p (Response.ChoseMiracleReveal OptionalDecision.Exercises)) Nothing
           Spec.assertEqWith s "a short transcript looks" (Replay.defaultAnswer p) OptionalDecision.Exercises
@@ -470,7 +470,7 @@ combatReplaySpec s =
         -- an answer to another -- so both of the others are rejected explicitly.
         Spec.it s "ChoosePayLifeOnEntry records and replays an OptionalDecision, and rejects the other as-enters mays" $ do
           let p = Prompt.ChoosePayLifeOnEntry decider S.alice oid 3
-          Monad.forM_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
+          Foldable.for_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p decision)) (Just decision)
           Spec.assertEqWith s "a riot answer is not an answer to it" (Replay.decode p (Response.ChoseRiot OptionalDecision.Exercises)) Nothing
           Spec.assertEqWith s "nor is a printed may" (Replay.decode p (Response.ChoseOptional OptionalDecision.Exercises)) Nothing
@@ -481,7 +481,7 @@ combatReplaySpec s =
         -- ways for its reason.
         Spec.it s "ChoosePutExiledOnEntry records and replays an OptionalDecision, and rejects the life payment" $ do
           let p = Prompt.ChoosePutExiledOnEntry decider S.alice oid 2
-          Monad.forM_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
+          Foldable.for_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p decision)) (Just decision)
           Spec.assertEqWith s "a life payment is not an answer to it" (Replay.decode p (Response.ChosePayLifeOnEntry OptionalDecision.Exercises)) Nothing
           Spec.assertEqWith s "nor is it an answer to a life payment" (Replay.decode (Prompt.ChoosePayLifeOnEntry decider S.alice oid 3) (Response.ChosePutExiledOnEntry OptionalDecision.Exercises)) Nothing
@@ -495,7 +495,7 @@ combatReplaySpec s =
         -- permanent -- CR 704.5m buries the Aura this one declines.
         Spec.it s "ChooseTurnUpAttachment records and replays an OptionalDecision, and rejects every other may" $ do
           let p = Prompt.ChooseTurnUpAttachment decider S.alice oid
-          Monad.forM_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
+          Foldable.for_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p decision)) (Just decision)
           Spec.assertEqWith s "a riot answer is not an answer to it" (Replay.decode p (Response.ChoseRiot OptionalDecision.Exercises)) Nothing
           Spec.assertEqWith s "nor is an as-enters life payment" (Replay.decode p (Response.ChosePayLifeOnEntry OptionalDecision.Exercises)) Nothing
@@ -509,7 +509,7 @@ combatReplaySpec s =
         -- and the boards a mix-up produces differ by a whole untap step.
         Spec.it s "ChooseExert records and replays an OptionalDecision, and rejects every other may" $ do
           let p = Prompt.ChooseExert decider S.alice oid
-          Monad.forM_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
+          Foldable.for_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p decision)) (Just decision)
           Spec.assertEqWith s "a riot answer is not an answer to it" (Replay.decode p (Response.ChoseRiot OptionalDecision.Exercises)) Nothing
           Spec.assertEqWith s "nor is a turn-up attachment" (Replay.decode p (Response.ChoseTurnUpAttachment OptionalDecision.Exercises)) Nothing
@@ -542,7 +542,7 @@ combatReplaySpec s =
         -- mix-up produces differ by a tapped source and the mana it made.
         Spec.it s "ReverseManaAbilities records and replays an OptionalDecision, and rejects every other may" $ do
           let p = Prompt.ReverseManaAbilities decider S.alice (ObjectId.MkObjectId 7 :| [])
-          Monad.forM_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
+          Foldable.for_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p decision)) (Just decision)
           Spec.assertEqWith s "a riot answer is not an answer to it" (Replay.decode p (Response.ChoseRiot OptionalDecision.Exercises)) Nothing
           Spec.assertEqWith s "nor is an exert" (Replay.decode p (Response.ChoseExert OptionalDecision.Exercises)) Nothing
@@ -560,7 +560,7 @@ combatReplaySpec s =
         -- undistinguished White would hide the bug.
         Spec.it s "ChooseColor records and replays a Color" $ do
           let p = Prompt.ChooseColor decider S.alice oid (Color.White :| [Color.Blue, Color.Black, Color.Red, Color.Green])
-          Monad.forM_ [Color.White, Color.Blue, Color.Black, Color.Red, Color.Green] $ \color ->
+          Foldable.for_ [Color.White, Color.Blue, Color.Black, Color.Red, Color.Green] $ \color ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p color)) (Just color)
         -- CR 105.1: a transcript that runs short still answers with the first
         -- colour offered, white when all five are.
@@ -573,7 +573,7 @@ combatReplaySpec s =
         -- back to, so an undistinguished Mountain would hide the bug.
         Spec.it s "ChooseSubtype records and replays a basic land type" $ do
           let p = Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.BasicLandType Nothing
-          Monad.forM_ [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest] $ \subtype ->
+          Foldable.for_ [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest] $ \subtype ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p subtype)) (Just subtype)
         -- CR 305.6: a transcript that runs short still answers with one of the
         -- five.
@@ -589,7 +589,7 @@ combatReplaySpec s =
         -- it -- the same trap ChooseSubtype's Mountain names.
         Spec.it s "ChooseReadAheadChapter records and replays a Natural" $ do
           let p = Prompt.ChooseReadAheadChapter decider S.alice oid 3
-          Monad.forM_ [1, 2, 3] $ \chapter ->
+          Foldable.for_ [1, 2, 3] $ \chapter ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p chapter)) (Just chapter)
         -- CR 702.155b's range opens at one, so a transcript that runs short
         -- answers with the floor -- always legal wherever the prompt is raised.
@@ -603,7 +603,7 @@ combatReplaySpec s =
         -- are not.
         Spec.it s "ChooseCardName records and replays a CardName" $ do
           let p = Prompt.ChooseCardName decider S.alice oid (Filter.Type.And []) Seq.empty
-          Monad.forM_ [Text.empty, Text.pack "Goblin Piker", Text.pack "Ash Barrens"] $ \name ->
+          Foldable.for_ [Text.empty, Text.pack "Goblin Piker", Text.pack "Ash Barrens"] $ \name ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p (CardName.MkCardName name))) (Just (CardName.MkCardName name))
         -- CR 201.2a: a transcript that runs short answers with the name no
         -- object has, so the Chamber it replays prohibits nothing.

@@ -15,6 +15,7 @@
 module Parun.ConspiracySpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -110,7 +111,7 @@ spec s registry = Spec.describe s "Conspiracy" $ do
              in do
                   Log.MkEvent _ line <- snd (Log.unseen Wording.unnamed marks (PlayerView.viewFor S.alice (restart board)))
                   pure line
-      Spec.assertBool s (any (Text.isInfixOf (Text.pack "Immediate Action")) (told gs)) "her web log tells the reveal"
+      Spec.assertBool s (Foldable.any (Text.isInfixOf (Text.pack "Immediate Action")) (told gs)) "her web log tells the reveal"
 
 runeclawName :: CardName.CardName
 runeclawName = CardName.MkCardName (Text.pack "Runeclaw Bear")

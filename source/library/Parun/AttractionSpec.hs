@@ -10,6 +10,7 @@
 module Parun.AttractionSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -98,4 +99,4 @@ visitSpec s registry = Spec.describe s "Roll to visit" $ do
         -- THE GAMEPLAY ASSERTION: 202a lights 2 and 202f does not.
         Spec.assertEqWith s "a 2 visits the first alone" visited [firstId]
         Spec.assertEqWith s "lit as printed" (fmap Printing.lights brought) [Set.fromList [2, 3, 6], Set.fromList [4, 5, 6]]
-      _ -> Spec.assertFailure s ("two printings, not " <> show (length brought) <> ": " <> show (DeckList.problems listed))
+      _ -> Spec.assertFailure s ("two printings, not " <> show (Foldable.length brought) <> ": " <> show (DeckList.problems listed))

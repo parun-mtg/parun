@@ -110,7 +110,7 @@ zonesFunctionedAgainst itself delayed effect =
   let -- InSlot naming an `itself` slot, alone or inside an AllOf.
       namesItself ref = case ref of
         ObjectRef.InSlot slot -> Set.member slot itself
-        ObjectRef.AllOf refs -> any namesItself refs
+        ObjectRef.AllOf refs -> Foldable.any namesItself refs
         _ -> False
    in case effect of
         -- Only an InSlot naming one of the `itself` slots can be "the object it's on".
@@ -157,7 +157,7 @@ zonesFunctionedAgainst itself delayed effect =
           -- CR 608.2f's one action on several objects moves the object it's on when
           -- any member names it: Sandman, Shifting Scoundrel's "return this card and
           -- target land card from your graveyard".
-          ObjectRef.AllOf refs -> if any namesItself refs then foldMap Set.singleton origin else Set.empty
+          ObjectRef.AllOf refs -> if Foldable.any namesItself refs then foldMap Set.singleton origin else Set.empty
         Effect.DealDamage (DealDamage.MkDealDamage {}) -> Set.empty
         Effect.Fight {} -> Set.empty
         Effect.ModifyTarget {} -> Set.empty

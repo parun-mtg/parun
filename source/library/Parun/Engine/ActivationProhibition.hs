@@ -26,6 +26,7 @@
 -- side of a rulebook classification the ability falls on, never what it does.
 module Parun.Engine.ActivationProhibition where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Engine.Filter as Filter
@@ -81,7 +82,7 @@ gathered gs =
           -- CombatRestriction.gathered asks it. A regression fence here: no
           -- card names a prohibition for removal.
           let kept = filter (\prohibition -> not (removed (ActivationProhibition.name prohibition) source)) prohibitions
-           in if (null setEffs || Projection.liveAfterLayers setEffs source gs) && not (null kept)
+           in if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs) && not (Foldable.null kept)
                 then
                   -- CR 612.1's word swap over the SOURCE's own text, computed here
                   -- rather than hoisted beside setEffs, the placement
@@ -91,7 +92,7 @@ gathered gs =
                   -- prohibition.
                   fmap (\prohibition -> (source, Projection.readerTextChanges source gs, prohibition)) kept
                 else []
-   in concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
+   in Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
 
 -- CR 602.5 with CR 101.2: which of `candidates` an effect in force right now
 -- says can't have an activated ability with these facts activated. Arrest,
@@ -139,7 +140,7 @@ cantActivateGiven pcs grants rows facts candidates gs =
       -- refer to, which Parun.Types.ActiveObjectProhibition argues is exact
       -- rather than a shortcut.
       storedSubjects = RestrictedCreatures.prohibited Prohibition.Activate candidates gs
-   in Set.fromList (concatMap fromProhibition rows) <> storedSubjects
+   in Set.fromList (Foldable.concatMap fromProhibition rows) <> storedSubjects
 
 -- The printed WHO on this carrier: the permanents that `source`'s ability named
 -- `name` forbids activations on right now. Unioned with
@@ -164,7 +165,7 @@ namedSubjects source name gs =
           ActivationProhibition.name prohibition == Just name =
             filter (\candidate -> named pcs grants source changes prohibition candidate gs) candidates
         | otherwise = []
-   in concatMap fromProhibition (gathered gs)
+   in Foldable.concatMap fromProhibition (gathered gs)
 
 -- CR 613.11 puts these effects after every layer, so the affected set is read
 -- against the FULL projection -- the opposite of Projection.affects's callers
@@ -180,7 +181,7 @@ named pcs grants source changes prohibition candidate gs =
         grants
         source
         candidate
-        (if null changes then affected else Projection.rewriteAffected changes affected)
+        (if Foldable.null changes then affected else Projection.rewriteAffected changes affected)
         gs
 
 -- The same question about ONE permanent, which is what both gates hold: an

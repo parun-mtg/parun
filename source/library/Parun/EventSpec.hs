@@ -4,6 +4,7 @@
 
 module Parun.EventSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -82,14 +83,14 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (theCreature, g1) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
         after = S.runPure S.identityAnswer g1 (Event.changeZone Settle.none theCreature Zone.Graveyard)
-    Spec.assertEq s (length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
+    Spec.assertEq s (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
 
   Spec.it s "CR 701.6a Event.counter Settle.none puts a countered spell into its owner's graveyard" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (spellId, onStack) = S.spellOnStack piker S.bob (Setup.emptyGame S.bothPlayers)
         after = S.runPure S.identityAnswer onStack (Event.counter Settle.none S.noSource S.alice spellId)
     Spec.assertEqWith s "off the stack" (TurnRegisters.stack (GameState.turn after)) []
-    Spec.assertEqWith s "in bob's graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
+    Spec.assertEqWith s "in bob's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
     Spec.assertEqWith s "not on the battlefield" (S.creaturesInPlay S.bob after) 0
     -- The distinct event, recorded ALONGSIDE the Moved event the same move
     -- files -- never instead of it. The Moved event is what CR 400.7 did;
@@ -100,7 +101,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
       "and a countering event names the spell, the source and its controller"
       (counteringsOf after)
       [Countering.MkCountering spellId S.noSource S.alice Nothing]
-    Spec.assertEqWith s "beside the zone change, not instead of it" (length (S.zoneChangesOf after)) 1
+    Spec.assertEqWith s "beside the zone change, not instead of it" (Foldable.length (S.zoneChangesOf after)) 1
 
   -- CR 113.6g at the funnel itself, without a countering spell in the way:
   -- Event.counter is what CR 701.6a's "remove it from the stack" runs
@@ -111,7 +112,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     let (spellId, onStack) = S.spellOnStack rendingVolley S.bob (Setup.emptyGame S.bothPlayers)
         after = S.runPure S.identityAnswer onStack (Event.counter Settle.none S.noSource S.alice spellId)
     Spec.assertEqWith s "still on the stack, under its original id" (TurnRegisters.stack (GameState.turn after)) [spellId]
-    Spec.assertEqWith s "nothing reached the graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
+    Spec.assertEqWith s "nothing reached the graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
     -- CR 603.2g: "an event that's prevented or replaced won't trigger
     -- anything." A spell that can't be countered was never countered, so the
     -- gate must record nothing at all -- which is what keeps Baral, Chief of
@@ -131,7 +132,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
         gone = S.departs Departure.Type.Conceded S.alice S.threePlayerGame
         before = Game.objectCount gone
         after = S.runPure S.identityAnswer gone (Event.createTokens Settle.none S.alice (NonEmpty.singleton (goblinCard, Nothing)) Nothing 2 TapState.Untapped Map.empty Nothing Set.empty)
-    Spec.assertBool s (notElem S.alice (Game.stillPlaying gone)) "alice really has left"
+    Spec.assertBool s (Foldable.notElem S.alice (Game.stillPlaying gone)) "alice really has left"
     Spec.assertEqWith s "no object was ever minted" (Game.objectCount after) before
     Spec.assertEqWith s "and nothing reached the battlefield" (Set.size (GameState.battlefield after)) 0
 
@@ -162,9 +163,9 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
         before = Game.objectCount gone
         ontoBattlefield = S.runPure S.identityAnswer gone (Event.conjureOntoBattlefield Settle.none S.alice goblinCard Nothing 2 TapState.Untapped)
         intoHand = S.runPure S.identityAnswer gone (Event.conjure S.alice goblinCard Nothing Zone.Hand LibraryPosition.defaultValue)
-    Spec.assertBool s (notElem S.alice (Game.stillPlaying gone)) "alice really has left"
+    Spec.assertBool s (Foldable.notElem S.alice (Game.stillPlaying gone)) "alice really has left"
     Spec.assertEqWith s "nothing reached the battlefield" (Set.size (GameState.battlefield ontoBattlefield)) 0
-    Spec.assertEqWith s "and nothing reached her hand" (length (Game.zoneMembers Zone.Hand S.alice intoHand)) 0
+    Spec.assertEqWith s "and nothing reached her hand" (Foldable.length (Game.zoneMembers Zone.Hand S.alice intoHand)) 0
     -- Not "created and then removed": the object count never moved, which a
     -- clean-up implementation would fail.
     Spec.assertEqWith s "no object was ever minted, by either road" (Game.objectCount ontoBattlefield, Game.objectCount intoHand) (before, before)
@@ -181,7 +182,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
         ontoBattlefield = S.runPure S.identityAnswer gone (Event.conjureOntoBattlefield Settle.none S.bob goblinCard Nothing 2 TapState.Untapped)
         intoHand = S.runPure S.identityAnswer gone (Event.conjure S.bob goblinCard Nothing Zone.Hand LibraryPosition.defaultValue)
     Spec.assertEqWith s "bob's two conjured cards are on the battlefield" (Set.size (GameState.battlefield ontoBattlefield)) 2
-    Spec.assertEqWith s "and the other road put one in his hand" (length (Game.zoneMembers Zone.Hand S.bob intoHand)) 1
+    Spec.assertEqWith s "and the other road put one in his hand" (Foldable.length (Game.zoneMembers Zone.Hand S.bob intoHand)) 1
     Spec.assertEqWith s "minted by both roads" (Game.objectCount ontoBattlefield, Game.objectCount intoHand) (before + 2, before + 1)
 
   -- The third creation funnel, on the conjure pair's rule. CR 800.4d reaches an
@@ -198,7 +199,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
         before = Game.objectCount gone
         commandBefore = Set.size (GameState.command gone)
         (minted, after) = Engine.runGamePure S.identityAnswer gone (Event.createEmblem S.alice emblemCard)
-    Spec.assertBool s (notElem S.alice (Game.stillPlaying gone)) "alice really has left"
+    Spec.assertBool s (Foldable.notElem S.alice (Game.stillPlaying gone)) "alice really has left"
     Spec.assertEqWith s "nothing reached the command zone" (Set.size (GameState.command after)) commandBefore
     Spec.assertEqWith s "and the funnel reports no emblem" minted Nothing
     -- Not "created and then removed": the object count never moved, which a
@@ -227,7 +228,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
         after = S.runPure S.identityAnswer base (Event.createTokens Settle.none S.alice (NonEmpty.singleton (goblinCard, Nothing)) Nothing 1 TapState.Untapped Map.empty Nothing Set.empty)
         newIds = Set.toList (GameState.battlefield after)
     Spec.assertEqWith s "one more object exists" (Game.objectCount after) (before + 1)
-    Spec.assertEqWith s "exactly one battlefield object" (length newIds) 1
+    Spec.assertEqWith s "exactly one battlefield object" (Foldable.length newIds) 1
     case newIds of
       [tokId] -> do
         Spec.assertEqWith s "cardOf sees the token" (Game.cardOf tokId after) (Just goblinCard)
@@ -266,8 +267,8 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
         -- The CR 701.8a destroy funnel, so the redirect is read off the
         -- pre-batch board a CR 608.2f batch supplies.
         after = S.runPure S.identityAnswer g1 (Event.destroy Settle.none Regenerability.CantBeRegenerated [theirs])
-    Spec.assertEqWith s "it never reached bob's graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
-    Spec.assertEqWith s "it was exiled instead" (length (Game.zoneMembers Zone.Exile S.bob after)) 1
+    Spec.assertEqWith s "it never reached bob's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
+    Spec.assertEqWith s "it was exiled instead" (Foldable.length (Game.zoneMembers Zone.Exile S.bob after)) 1
 
   -- The second clause: "a creature card not on the battlefield would be put into
   -- an opponent's graveyard". Replacement.matchesFiltered reads the moving card
@@ -281,8 +282,8 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     let (_, g0) = S.addPermanent anafenza S.alice (Setup.emptyGame S.bothPlayers)
         (theirs, g1) = S.addLibraryCard piker S.bob g0
         after = S.runPure S.identityAnswer g1 (Event.changeZone Settle.none theirs Zone.Graveyard)
-    Spec.assertEqWith s "it never reached bob's graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
-    Spec.assertEqWith s "it was exiled instead" (length (Game.zoneMembers Zone.Exile S.bob after)) 1
+    Spec.assertEqWith s "it never reached bob's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
+    Spec.assertEqWith s "it was exiled instead" (Foldable.length (Game.zoneMembers Zone.Exile S.bob after)) 1
 
   -- CONTROL for Filter.Not Filter.IsToken. The same player, the same zone pair,
   -- the same funnel -- and a token, which Anafenza's "nontoken" excludes (CR
@@ -294,8 +295,8 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     let (_, g0) = S.addPermanent anafenza S.alice (Setup.emptyGame S.bothPlayers)
         (theirs, g1) = S.addToken (Printing.card piker) S.bob g0
         after = S.runPure S.identityAnswer g1 (Event.destroy Settle.none Regenerability.CantBeRegenerated [theirs])
-    Spec.assertEqWith s "the token reached bob's graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
-    Spec.assertEqWith s "and nothing was exiled" (length (Game.zoneMembers Zone.Exile S.bob after)) 0
+    Spec.assertEqWith s "the token reached bob's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
+    Spec.assertEqWith s "and nothing was exiled" (Foldable.length (Game.zoneMembers Zone.Exile S.bob after)) 0
 
   -- CONTROL for Filter.HasCardType CardType.Creature. A noncreature card of
   -- bob's, moved to his graveyard exactly as the creature card above was.
@@ -305,8 +306,8 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     let (_, g0) = S.addPermanent anafenza S.alice (Setup.emptyGame S.bothPlayers)
         (theirs, g1) = S.addLibraryCard lightningBolt S.bob g0
         after = S.runPure S.identityAnswer g1 (Event.changeZone Settle.none theirs Zone.Graveyard)
-    Spec.assertEqWith s "the instant reached bob's graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
-    Spec.assertEqWith s "and nothing was exiled" (length (Game.zoneMembers Zone.Exile S.bob after)) 0
+    Spec.assertEqWith s "the instant reached bob's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
+    Spec.assertEqWith s "and nothing was exiled" (Foldable.length (Game.zoneMembers Zone.Exile S.bob after)) 0
 
   -- CONTROL for ControllerRelation.Related Opponent, which CR 400.3 makes an OWNER
   -- test: Anafenza's controller loses her own creatures to her own graveyard.
@@ -316,8 +317,8 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     let (_, g0) = S.addPermanent anafenza S.alice (Setup.emptyGame S.bothPlayers)
         (ours, g1) = S.addPermanent piker S.alice g0
         after = S.runPure S.identityAnswer g1 (Event.destroy Settle.none Regenerability.CantBeRegenerated [ours])
-    Spec.assertEqWith s "alice's own creature reached her graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-    Spec.assertEqWith s "and nothing was exiled" (length (Game.zoneMembers Zone.Exile S.alice after)) 0
+    Spec.assertEqWith s "alice's own creature reached her graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+    Spec.assertEqWith s "and nothing was exiled" (Foldable.length (Game.zoneMembers Zone.Exile S.alice after)) 0
 
   Spec.it s "CR 701.19a / 514.2 a regeneration shield is dropped at cleanup (this turn)" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -423,5 +424,5 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
         bounced = S.runPure S.identityAnswer attached (Event.changeZone Settle.none rider Zone.Hand)
         moved = filter (\o -> Object.zone o == Zone.Hand) (Map.elems (GameState.objects bounced))
     Spec.assertEqWith s "attached before the move" (fmap Object.attachedTo (Game.lookupObject rider attached)) (Just (Just (Recipient.ToCreature host)))
-    Spec.assertEqWith s "one card in hand" (length moved) 1
+    Spec.assertEqWith s "one card in hand" (Foldable.length moved) 1
     Spec.assertEqWith s "the new incarnation is unattached" (fmap Object.attachedTo moved) [Nothing]

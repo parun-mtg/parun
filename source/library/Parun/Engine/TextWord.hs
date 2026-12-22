@@ -6,6 +6,7 @@
 -- casing on one is the same kind of act as casing on a Phase.
 module Parun.Engine.TextWord where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Engine.Subtype as Subtype
@@ -42,7 +43,7 @@ inFamily family word = case word of
 swappable :: Set.Set WordFamily.WordFamily -> Set.Set TextWord.TextWord -> (TextWord.TextWord, TextWord.TextWord) -> Bool
 swappable families forbidden (from, to) =
   from /= to
-    && any (\family -> choosable family from && choosable family to) families
+    && Foldable.any (\family -> choosable family from && choosable family to) families
     && Set.notMember to forbidden
 
 -- `swappable`'s family test, apart from the pair: a subtype some CR 205.3 list
@@ -63,7 +64,7 @@ firstSwap families forbidden = Maybe.listToMaybe (swaps families forbidden)
 -- | Every `swappable` pair, in TextWord's order.
 swaps :: Set.Set WordFamily.WordFamily -> Set.Set TextWord.TextWord -> [(TextWord.TextWord, TextWord.TextWord)]
 swaps families forbidden =
-  let offered = filter (\word -> any (\x -> choosable x word) families) everyWord
+  let offered = filter (\word -> Foldable.any (\x -> choosable x word) families) everyWord
    in filter
         (swappable families forbidden)
         ( do

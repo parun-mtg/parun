@@ -32,6 +32,7 @@
 -- Spikeshell Harrier, and its own header carries what is particular to it.
 module Parun.SpeedSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified GHC.Stack as Stack
@@ -86,7 +87,7 @@ maxSpeedSpec s registry = Spec.describe s "MaxSpeed" $ do
     let (racewayId, gs) = S.addPermanent raceway S.alice (Setup.emptyGame S.bothPlayers)
     Spec.assertEqWith s "the field holds no speed at all (CR 702.179b)" (speedOf S.alice gs) (Just Nothing)
     Spec.assertEqWith s "but every reader sees 0 (CR 702.179f)" (Speed.speedOf S.alice gs) (Just 0)
-    Spec.assertEqWith s "so the max speed ability is absent" (length (Projection.abilitiesOf racewayId gs)) 1
+    Spec.assertEqWith s "so the max speed ability is absent" (Foldable.length (Projection.abilitiesOf racewayId gs)) 1
 
 increaseSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 increaseSpec s = Spec.describe s "Increase" $ do

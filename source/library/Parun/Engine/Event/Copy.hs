@@ -7,7 +7,6 @@ module Parun.Engine.Event.Copy where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -110,7 +109,7 @@ becomeCopyAs batch candidate asCopy oid = do
           -- candidate, nothing at none.
             Game.chooseAmong (\chooser who -> pick chooser who oid) controller legal
           else
-            if null legal
+            if Foldable.null legal
               then -- With nothing eligible, declining is the only legal answer
               -- -- a forced selection rather than an elision of options a
               -- player could tell apart -- so the prompt is skipped rather
@@ -125,7 +124,7 @@ becomeCopyAs batch candidate asCopy oid = do
       -- sibling token entering beside it, or a Copy Enchantment copy a
       -- creature.
       let chosen = case answer of
-            Just src | List.elem src legal -> Just src
+            Just src | Foldable.elem src legal -> Just src
             _ -> Nothing
       applying <- case chosen of
         Nothing -> pure []
@@ -176,7 +175,7 @@ becomeCopyAs batch candidate asCopy oid = do
               hypothetical = stampOnto (stampWith (foldMap CopyClause.exceptions (filter (Maybe.isNothing . CopyClause.condition) clauses))) g0
               framing = candidate {ReplacementCandidate.slots = Map.insert Binding.copiedObject (Set.singleton (Recipient.ToObject src2)) (ReplacementCandidate.slots candidate)}
               holds = Condition.holds (Projection.fullView hypothetical) (Replacement.candidateContext hypothetical framing) hypothetical copier
-              applies clause = all holds (CopyClause.condition clause)
+              applies clause = Foldable.all holds (CopyClause.condition clause)
               held = filter applies clauses
               stamped = stampWith (foldMap CopyClause.exceptions held)
           State.modify' $ \g -> case AsCopy.duration asCopy of
@@ -238,7 +237,7 @@ becomeCopyAs batch candidate asCopy oid = do
                 let copied = Projection.countersOf src2 gs1
                 Monad.guard (not (Map.null copied))
                 [WithCounters.MkWithCounters (fmap (Quantity.Type.Literal . toInteger) copied)]
-      pure (fmap (\src2 -> (src2, concatMap (countersFor src2) applying)) chosen)
+      pure (fmap (\src2 -> (src2, Foldable.concatMap (countersFor src2) applying)) chosen)
 
 -- CR 707.2 / 202.3b / 202.3c: the copiable values a copy takes off the object it
 -- copies. Projection.copiableCharacteristics answers all but one of them; the
@@ -327,7 +326,7 @@ copiedReading src gs =
       -- of one that is face down (CR 708.2) or a copy of something else (CR
       -- 707.2) is one too. The copied object's own record rides the snapshot
       -- beside the frame withPrototype marks.
-      marked = snapshot {PC.prototyped = PC.prototyped snapshot || any Object.prototyped (Game.lookupObject src gs)}
+      marked = snapshot {PC.prototyped = PC.prototyped snapshot || Foldable.any Object.prototyped (Game.lookupObject src gs)}
    in if backFace || melded then marked {PC.manaValue = Just 0} else marked
 
 -- CR 608.2h: `copiedSnapshot` for an object that may already be gone -- the

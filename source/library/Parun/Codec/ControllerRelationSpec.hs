@@ -2,6 +2,7 @@
 
 module Parun.Codec.ControllerRelationSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -77,7 +78,7 @@ spec s = Spec.describe s "Parun.Codec.ControllerRelation" $ do
   -- Exhaustive over the relation, whose arms the codec derives; see
   -- Parun.Codec.PlayerScopeSpec's twin.
   Spec.it s "speaks every relation under the relation's own tag" $
-    mapM_
+    Foldable.traverse_
       (\relation -> Common.assertCodec s ControllerRelation.codec (ControllerRelation.Related relation) (" {\"type\":\"" <> show relation <> "\"} "))
       [minBound .. maxBound :: PlayerRelation.PlayerRelation]
   Spec.it s "has a schema" $

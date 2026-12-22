@@ -11,6 +11,7 @@ module Parun.PlanechaseSpec where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
@@ -149,7 +150,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
                   }
             }
         after = S.runCombat (S.attackTo S.bob) board
-        lost = sum (Maybe.mapMaybe (\pid -> fmap (20 -) (S.lifeOf pid after)) [S.bob, S.carol])
+        lost = Foldable.sum (Maybe.mapMaybe (\pid -> fmap (20 -) (S.lifeOf pid after)) [S.bob, S.carol])
     Spec.assertEqWith s "alice and dave each attacked" (fmap (Game.attackersDeclaredThisTurn after) [S.alice, S.dave]) [1, 1]
     Spec.assertEqWith s "the opponents lost 2, once" lost 2
 
@@ -171,7 +172,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
     let (_, withBobs) = S.addPermanent piker S.bob board
         (_, withCarols) = S.addPermanent piker S.carol withBobs
         chaos = rollAndResolve 5 (S.withRange 1 (inMain S.alice withCarols))
-    Spec.assertEqWith s "CR 801.18 carol's Piker died with bob's" (fmap (\pid -> length (Game.zoneMembers Zone.Graveyard pid chaos)) [S.bob, S.carol]) [1, 1]
+    Spec.assertEqWith s "CR 801.18 carol's Piker died with bob's" (fmap (\pid -> Foldable.length (Game.zoneMembers Zone.Graveyard pid chaos)) [S.bob, S.carol]) [1, 1]
 
   -- CR 311.7's last case: Pools of Becoming's chaos ability reveals the top
   -- three cards of alice's planar deck -- Tazeem ("draw a card for each land
@@ -240,8 +241,8 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
           Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((== Just carols) . Recipient.objectOf) . snd) sets
           _ -> S.identityAnswer p
         chaos = S.runPure aimAtCarols ranged (Planechase.roll S.manaPerformer S.alice >> Engine.priorityLoop)
-    Spec.assertEqWith s "CR 801.18 carol's Piker was destroyed and bob's was not" (fmap (\pid -> length (Game.zoneMembers Zone.Graveyard pid chaos)) [S.bob, S.carol]) [0, 1]
-    Spec.assertBool s (List.elem bobs (Game.zoneMembers Zone.Battlefield S.bob chaos)) "bob's Piker is still on the battlefield"
+    Spec.assertEqWith s "CR 801.18 carol's Piker was destroyed and bob's was not" (fmap (\pid -> Foldable.length (Game.zoneMembers Zone.Graveyard pid chaos)) [S.bob, S.carol]) [0, 1]
+    Spec.assertBool s (Foldable.elem bobs (Game.zoneMembers Zone.Battlefield S.bob chaos)) "bob's Piker is still on the battlefield"
     Spec.assertBool s (not (Game.inRangeOf S.alice S.carol ranged)) "carol is outside alice's range"
 
   -- CR 801.18 / 901.13 with CR 601.2c-d: the same four seats at range 1, alice's
@@ -284,8 +285,8 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
     let (alices, withGiant) = S.addPermanent giant S.alice board
         (bobs, withPiker) = S.addPermanent piker S.bob (S.addCounter CounterKind.PlusOnePlusOne 1 alices withGiant)
         chaos = rollAndResolve 5 (inMain S.alice withPiker)
-        saprolings pid = length (filter (\x -> elem x (S.tokensOf chaos)) (Game.zoneMembers Zone.Battlefield pid chaos))
-    Spec.assertEqWith s "both creatures are in exile" (fmap (\x -> S.onBattlefield x chaos) [alices, bobs], fmap (\pid -> length (Game.zoneMembers Zone.Exile pid chaos)) [S.alice, S.bob]) ([False, False], [1, 1])
+        saprolings pid = Foldable.length (filter (\x -> Foldable.elem x (S.tokensOf chaos)) (Game.zoneMembers Zone.Battlefield pid chaos))
+    Spec.assertEqWith s "both creatures are in exile" (fmap (\x -> S.onBattlefield x chaos) [alices, bobs], fmap (\pid -> Foldable.length (Game.zoneMembers Zone.Exile pid chaos)) [S.alice, S.bob]) ([False, False], [1, 1])
     Spec.assertEqWith s "alice made four Saprolings and bob two" (fmap saprolings [S.alice, S.bob]) [4, 2]
     Spec.assertEqWith s "CR 701.31 then alice planeswalked" (faceUpNames chaos) [cardName "Academy at Tolaria West"]
 
@@ -307,8 +308,8 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
           Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((== Just daves) . Recipient.objectOf) . snd) sets
           _ -> conceding S.alice p
         gone = S.runPure answer ranged (Planechase.roll S.manaPerformer S.bob >> Engine.priorityLoop)
-    Spec.assertEqWith s "CR 801.18 dave's Piker was destroyed" (Set.member daves (GameState.battlefield gone), length (Game.zoneMembers Zone.Graveyard S.dave gone)) (False, 1)
-    Spec.assertBool s (notElem S.alice (Game.stillPlaying gone)) "alice has left the game"
+    Spec.assertEqWith s "CR 801.18 dave's Piker was destroyed" (Set.member daves (GameState.battlefield gone), Foldable.length (Game.zoneMembers Zone.Graveyard S.dave gone)) (False, 1)
+    Spec.assertBool s (Foldable.notElem S.alice (Game.stillPlaying gone)) "alice has left the game"
     Spec.assertEqWith s "CR 901.10 bob's Academy replaced Akoum" (faceUpNames gone) [cardName "Academy at Tolaria West"]
     Spec.assertBool s (not (Game.inRangeOf S.bob S.dave gone)) "dave is still outside bob's range (CR 801.2c)"
 
@@ -332,8 +333,8 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
           _ -> S.identityAnswer p
         chaos = S.runPure takeEverything ranged (Planechase.roll S.manaPerformer S.alice >> Engine.priorityLoop)
         cybermen = filter (\oid -> (Projection.controllerOf oid chaos == Just S.alice) && maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid chaos)) (Set.toList (GameState.battlefield chaos))
-    Spec.assertEqWith s "CR 801.18 carol's Piker left her graveyard with bob's" (fmap (\pid -> length (Game.zoneMembers Zone.Graveyard pid chaos)) [S.bob, S.carol]) [0, 0]
-    Spec.assertEqWith s "both entered face down under alice" (length cybermen) 2
+    Spec.assertEqWith s "CR 801.18 carol's Piker left her graveyard with bob's" (fmap (\pid -> Foldable.length (Game.zoneMembers Zone.Graveyard pid chaos)) [S.bob, S.carol]) [0, 0]
+    Spec.assertEqWith s "both entered face down under alice" (Foldable.length cybermen) 2
     Spec.assertBool s (not (Game.inRangeOf S.alice S.carol ranged)) "carol is outside alice's range"
 
   -- CR 801.18 / 701.38a for a plane's vote: the same four seats at range 1,
@@ -357,7 +358,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
         voting :: Prompt.Prompt r -> r
         voting p = case p of
           Prompt.RollDie _ -> 5
-          Prompt.ChooseVote _ pid _ offered _ -> Just (Maybe.fromMaybe (NonEmpty.head offered) (List.find (\choice -> fmap BallotChoice.ForObject (Map.lookup pid ballots) == Just choice) (NonEmpty.toList offered)))
+          Prompt.ChooseVote _ pid _ offered _ -> Just (Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find (\choice -> fmap BallotChoice.ForObject (Map.lookup pid ballots) == Just choice) (NonEmpty.toList offered)))
           _ -> S.identityAnswer p
         chaos = S.runPure voting ranged (Planechase.roll S.manaPerformer S.alice >> Engine.priorityLoop)
     Spec.assertEqWith s "CR 801.18 carol's ballot left bob's Piker the one creature exiled" (fmap (\x -> Set.member x (GameState.battlefield chaos)) [bobs, carols, daves]) [False, True, True]
@@ -375,7 +376,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
         (bobs, withBobs) = S.addPermanent piker S.bob withCarols
         ranged = S.withRange 1 (inMain S.alice (S.giveControl bobs S.dave withBobs))
         died = S.runPure S.identityAnswer ranged (Event.destroy Settle.none Regenerability.Regenerable [carols, bobs] >> Engine.settleForPriority)
-    Spec.assertEqWith s "both Pikers were exiled and neither reached a graveyard" (fmap (\pid -> (length (Game.zoneMembers Zone.Exile pid died), length (Game.zoneMembers Zone.Graveyard pid died))) [S.bob, S.carol]) [(1, 0), (1, 0)]
+    Spec.assertEqWith s "both Pikers were exiled and neither reached a graveyard" (fmap (\pid -> (Foldable.length (Game.zoneMembers Zone.Exile pid died), Foldable.length (Game.zoneMembers Zone.Graveyard pid died))) [S.bob, S.carol]) [(1, 0), (1, 0)]
     Spec.assertEqWith s "CR 614.6 carol and dave, the controllers, lost 2 each" (fmap (\x -> S.lifeOf x died) [S.alice, S.bob, S.carol, S.dave]) (fmap Just [20, 20, 18, 18])
     Spec.assertBool s (not (Game.inRangeOf S.alice S.carol ranged)) "carol is outside alice's range"
 
@@ -410,7 +411,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
     mountain <- S.printingOf s registry "Mountain"
     board <- planarBoard s registry ["Naya", "Academy at Tolaria West"]
     buried <- planarBoard s registry ["Academy at Tolaria West", "Naya"]
-    let withHand gs = inMain S.alice (List.foldl' (\g _ -> snd (S.addHandCard mountain S.alice g)) gs [1 .. 5 :: Int])
+    let withHand gs = inMain S.alice (Foldable.foldl' (\g _ -> snd (S.addHandCard mountain S.alice g)) gs [1 .. 5 :: Int])
         played = CastProhibitionSpec.playEveryLand (withHand board)
         held = CastProhibitionSpec.playEveryLand (withHand buried)
     Spec.assertEqWith s "CR 305.2 under Naya all five Mountains landed" (S.countOnBattlefieldByName (S.printingName mountain) S.alice played) 5
@@ -426,10 +427,10 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
     let main = inMain S.alice board
         rolledOnce = S.runPure (rolling 1) main (Planechase.roll S.manaPerformer S.alice)
         (_, withForest) = S.addPermanent forest S.alice rolledOnce
-    Spec.assertBool s (elem Action.Type.RollPlanarDie (Action.legalActions S.alice main)) "CR 116.2i the active player may roll"
+    Spec.assertBool s (Foldable.elem Action.Type.RollPlanarDie (Action.legalActions S.alice main)) "CR 116.2i the active player may roll"
     Spec.assertBool
       s
-      ( notElem
+      ( Foldable.notElem
           Action.Type.RollPlanarDie
           ( Action.legalActions
               S.bob
@@ -443,9 +444,9 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
           )
       )
       "and a player whose turn it isn't may not"
-    Spec.assertBool s (elem (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice S.alice)) (S.eventsOf rolledOnce)) "CR 901.9d the roll is a die roll"
-    Spec.assertBool s (notElem Action.Type.RollPlanarDie (Action.legalActions S.alice rolledOnce)) "CR 901.9 with no mana the second roll is not offered"
-    Spec.assertBool s (elem Action.Type.RollPlanarDie (Action.legalActions S.alice withForest)) "and with a Forest to pay {1} it is"
+    Spec.assertBool s (Foldable.elem (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice S.alice)) (S.eventsOf rolledOnce)) "CR 901.9d the roll is a die roll"
+    Spec.assertBool s (Foldable.notElem Action.Type.RollPlanarDie (Action.legalActions S.alice rolledOnce)) "CR 901.9 with no mana the second roll is not offered"
+    Spec.assertBool s (Foldable.elem Action.Type.RollPlanarDie (Action.legalActions S.alice withForest)) "and with a Forest to pay {1} it is"
 
   -- CR 901.9b / 311.7: the chaos symbol sets off Academy at Tolaria West's
   -- "Whenever chaos ensues, discard your hand." A blank face does nothing.
@@ -471,7 +472,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
         academyBefore = Planechase.faceUp main
     Spec.assertEqWith s "CR 701.31b Tazeem is the face-up plane" (names walked) [Just (CardName.MkCardName (Text.pack "Tazeem"))]
     Spec.assertEqWith s "and Academy is on the bottom of the planar deck" (fmap (\oid -> fmap Face.name (Game.faceOf oid walked)) (Planechase.deckOf S.alice walked)) [Just (CardName.MkCardName (Text.pack "Academy at Tolaria West"))]
-    Spec.assertBool s (all (\oid -> Maybe.isNothing (Game.lookupObject oid walked)) academyBefore) "CR 311.6 as a new object"
+    Spec.assertBool s (Foldable.all (\oid -> Maybe.isNothing (Game.lookupObject oid walked)) academyBefore) "CR 311.6 as a new object"
     Spec.assertEqWith s "a blank face leaves Academy face up" (names blank) [Just (CardName.MkCardName (Text.pack "Academy at Tolaria West"))]
 
   -- CR 901.8: "controlled by the player whose planar die roll caused it to
@@ -505,7 +506,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
   Spec.it s "CR 901.15b the communal planar deck stays when the player who brought it leaves" $ do
     board <- communalBoard s registry S.alice ["Academy at Tolaria West", "Tazeem", "The Caldaia"] [(S.alice, ["Academy at Tolaria West", "Tazeem", "The Caldaia"]), (S.bob, []), (S.carol, [])]
     let gone = S.runPure (conceding S.alice) (inMain S.alice board) Engine.priorityLoop
-    Spec.assertBool s (notElem S.alice (Game.stillPlaying gone)) "alice has left the game"
+    Spec.assertBool s (Foldable.notElem S.alice (Game.stillPlaying gone)) "alice has left the game"
     Spec.assertEqWith s "CR 901.10 bob turns up Tazeem in place of alice's Academy" (faceUpNames gone) [cardName "Tazeem"]
     Spec.assertEqWith s "CR 901.15b and the Caldaia is still in the deck" (deckNames S.bob gone) [cardName "The Caldaia"]
 
@@ -517,7 +518,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
     let gone = S.runPure (conceding S.bob) (inMain S.carol board) Engine.priorityLoop
         owners gs = fmap (\oid -> fmap Object.owner (Game.lookupObject oid gs)) (Planechase.faceUp gs)
     Spec.assertEqWith s "bob owns the starting Academy" (owners board) [Just S.bob]
-    Spec.assertBool s (notElem S.bob (Game.stillPlaying gone)) "bob has left the game"
+    Spec.assertBool s (Foldable.notElem S.bob (Game.stillPlaying gone)) "bob has left the game"
     Spec.assertEqWith s "CR 901.10 carol turns up Tazeem in place of bob's Academy" (fmap (\oid -> (fmap Face.name (Game.faceOf oid gone), fmap Object.owner (Game.lookupObject oid gone))) (Planechase.faceUp gone)) [(cardName "Tazeem", Just S.carol)]
     Spec.assertEqWith s "and the Caldaia is still in the deck" (deckNames S.carol gone) [cardName "The Caldaia"]
 
@@ -541,7 +542,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
     board <- planarBoard s registry ["Academy at Tolaria West", "Mutual Epiphany", "Tazeem"]
     let pending = S.runPure (rolling 6) (inMain S.alice board) (Planechase.roll S.manaPerformer S.alice >> Engine.settleForPriority >> Stack.resolveTop >> Engine.settleForPriority)
     Spec.assertEqWith s "CR 704.6f Mutual Epiphany is still face up" (faceUpNames pending) [cardName "Mutual Epiphany"]
-    Spec.assertEqWith s "with its ability on the stack and nobody's hand drawn" (length (TurnRegisters.stack (GameState.turn pending)), S.handSize S.alice pending, S.handSize S.bob pending) (1, 0, 0)
+    Spec.assertEqWith s "with its ability on the stack and nobody's hand drawn" (Foldable.length (TurnRegisters.stack (GameState.turn pending)), S.handSize S.alice pending, S.handSize S.bob pending) (1, 0, 0)
 
   -- CR 901.5: the starting player puts a phenomenon on the bottom while
   -- finding the starting plane, and no ability of it triggers. A regression
@@ -573,7 +574,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
         controllers = fmap (\x -> Projection.controllerOf x pending) (TurnRegisters.stack (GameState.turn pending))
         gone = S.runPure (conceding S.alice) pending Engine.priorityLoop
     Spec.assertEqWith s "CR 901.10b bob and carol each drew four" (S.handSize S.bob gone, S.handSize S.carol gone) (4, 4)
-    Spec.assertBool s (notElem S.alice (Game.stillPlaying gone)) "alice has left the game"
+    Spec.assertBool s (Foldable.notElem S.alice (Game.stillPlaying gone)) "alice has left the game"
     Spec.assertEqWith s "CR 901.10 bob's Tazeem is face up" (fmap (\oid -> (fmap Face.name (Game.faceOf oid gone), fmap Object.owner (Game.lookupObject oid gone))) (Planechase.faceUp gone)) [(cardName "Tazeem", Just S.bob)]
     Spec.assertEqWith s "the ability was alice's while she played" controllers [Just S.alice]
 
@@ -616,7 +617,7 @@ grandMeleeSpec s registry =
               started = S.runPure S.identityAnswer start (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) (fmap (\pid -> (pid, deck)) (PlayerId.MkPlayerId 0 :| drop 1 pids)))
               faceUps = List.sort (fmap (\oid -> (Projection.controllerOf oid started, fmap Object.owner (Game.lookupObject oid started))) (Planechase.faceUp started))
               holders = List.sort (fmap ((\pid -> (Just pid, Just pid)) . TurnMarker.holder) (GameState.turnMarkers started))
-          Spec.assertEqWith s "the premise: two markers" (length (GameState.turnMarkers started)) 2
+          Spec.assertEqWith s "the premise: two markers" (Foldable.length (GameState.turnMarkers started)) 2
           Spec.assertEqWith s "CR 901.14a each holder's own plane is face up, under their control" faceUps holders
 
         -- CR 901.6 / 901.14a: seat 4's Academy at Tolaria West ("At the beginning
@@ -742,7 +743,7 @@ grandMeleeSpec s registry =
               yours = SlotName.MkSlotName (Text.pack "yours")
               theirs = SlotName.MkSlotName (Text.pack "theirs")
           Spec.assertEqWith s "the premise: the Bears hit seat 1" (S.lifeOf (seat 1) hit) (Just 18)
-          Spec.assertBool s (notElem (fmap TurnRegisters.phase (registersOf 2 hit)) (fmap (Just . Phase.Combat) [minBound .. maxBound])) "the premise: seat 4's combat had not begun"
+          Spec.assertBool s (Foldable.notElem (fmap TurnRegisters.phase (registersOf 2 hit)) (fmap (Just . Phase.Combat) [minBound .. maxBound])) "the premise: seat 4's combat had not begun"
           Spec.assertEqWith s "the premise: seat 4's combat began after it" (fmap TurnRegisters.phase (registersOf 2 fourBegan)) (Just (Phase.Combat CombatStep.DeclareAttackers))
           Spec.assertEqWith s "CR 506.1 Glen Elendra's first target is the Bears" (fmap (Map.lookup yours) offers) [Just (Set.singleton (Recipient.ToCreature zeros))]
 
@@ -797,8 +798,8 @@ meleePlanarBoard s registry n seats = do
   let pids = fmap PlayerId.MkPlayerId [0 .. n - 1]
       deck pid = (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = maybe Map.empty (Map.singleton SideDeck.Planar) (List.lookup pid planar)}
       start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 :| drop 1 pids))
-      built = S.runPure S.identityAnswer start (mapM_ (\pid -> Setup.createDeck pid (deck pid)) pids)
-      rank order oid = maybe (length order) (\face -> Maybe.fromMaybe (length order) (List.elemIndex (Face.name face) (fmap (CardName.MkCardName . Text.pack) order))) (Game.faceOf oid built)
+      built = S.runPure S.identityAnswer start (Foldable.traverse_ (\pid -> Setup.createDeck pid (deck pid)) pids)
+      rank order oid = maybe (Foldable.length order) (\face -> Maybe.fromMaybe (Foldable.length order) (List.elemIndex (Face.name face) (fmap (CardName.MkCardName . Text.pack) order))) (Game.faceOf oid built)
       stacked = Game.overSideDecks SideDeck.Planar (Map.mapWithKey (\pid d -> maybe d (\order -> Seq.sortOn (rank order) d) (List.lookup pid seats))) built
   pure (S.runPure S.identityAnswer stacked Planechase.setStartingPlanes)
 
@@ -820,7 +821,7 @@ carrySpec s registry = Spec.describe s "CR 400.7b" $ do
         hardCast = throughEndStep 8 (castPaying [ManaSymbol.Generic 3, theRed] giantId board)
     Spec.assertEqWith s "CR 400.7b / 702.152a the blitzed Giant attacked bob for 3" (S.lifeOf S.bob blitzed) (Just 17)
     Spec.assertEqWith s "CR 702.152a it was sacrificed at the end step and drew a card as it died" (named "Hill Giant" blitzed, drawn blitzed) ([], 1)
-    Spec.assertEqWith s "hard-cast, it neither attacked nor was sacrificed" (S.lifeOf S.bob hardCast, length (named "Hill Giant" hardCast), drawn hardCast) (Just 20, 1, 0)
+    Spec.assertEqWith s "hard-cast, it neither attacked nor was sacrificed" (S.lifeOf S.bob hardCast, Foldable.length (named "Hill Giant" hardCast), drawn hardCast) (Just 20, 1, 0)
   Spec.it s "CR 400.7b a Ridgetop Raptor keeps The Caldaia's blitz and not Hunting Velociraptor's prowl" $ do
     (raptorId, board) <- caldaiaBoard s registry "Ridgetop Raptor" ["Hunting Velociraptor"]
     let onStack = S.runPure (paying [ManaSymbol.Generic 3]) board (S.cast S.alice raptorId)
@@ -855,7 +856,7 @@ caldaiaBoard s registry creature others = do
   board <- planarBoard s registry ["The Caldaia"]
   let (creatureId, gs1) = S.addHandCard card S.alice (S.landsFor mountain S.alice 6 board)
       (_, gs2) = S.addHandCard mountain S.alice gs1
-      gs3 = List.foldl' (\g p -> snd (S.addPermanent p S.alice g)) gs2 permanents
+      gs3 = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) gs2 permanents
   pure
     ( creatureId,
       (inMain S.alice gs3)
@@ -869,7 +870,7 @@ caldaiaBoard s registry creature others = do
 -- CR 601.2b answered with `wanted`'s mana, and every attack with everything.
 paying :: [ManaSymbol.ManaSymbol] -> Prompt.Prompt r -> r
 paying wanted p = case p of
-  Prompt.ChooseCost _ _ _ candidates _ _ -> Maybe.fromMaybe (Cost.firstOffered candidates) (List.find ((== Just (ManaCost.MkManaCost wanted)) . Cost.Type.mana . CandidateCost.cost) candidates)
+  Prompt.ChooseCost _ _ _ candidates _ _ -> Maybe.fromMaybe (Cost.firstOffered candidates) (Foldable.find ((== Just (ManaCost.MkManaCost wanted)) . Cost.Type.mana . CandidateCost.cost) candidates)
   Prompt.DeclareAttackers {} -> S.aggressiveAnswer p
   _ -> S.identityAnswer p
 
@@ -880,14 +881,14 @@ castPaying wanted oid gs = S.runPure (paying wanted) (S.runPure (paying wanted) 
 -- `n` steps on from the precombat main phase, attacking with everything: eight
 -- reach the end step and resolve its delayed triggers.
 throughEndStep :: Int -> GameState.GameState -> GameState.GameState
-throughEndStep n gs = List.foldl' (\g _ -> S.runPure (paying []) g Engine.runStep) gs [1 .. n]
+throughEndStep n gs = Foldable.foldl' (\g _ -> S.runPure (paying []) g Engine.runStep) gs [1 .. n]
 
 named :: String -> GameState.GameState -> [ObjectId.ObjectId]
 named name gs = filter (\o -> Projection.hasName (CardName.MkCardName (Text.pack name)) o gs) (Set.toList (GameState.battlefield gs))
 
 -- The cards alice drew: her library starts at twenty.
 drawn :: GameState.GameState -> Int
-drawn gs = 20 - length (Game.zoneMembers Zone.Library S.alice gs)
+drawn gs = 20 - Foldable.length (Game.zoneMembers Zone.Library S.alice gs)
 
 theRed :: ManaSymbol.ManaSymbol
 theRed = ManaSymbol.OfType (ManaType.Colored Color.Red)
@@ -919,7 +920,7 @@ planarBoard s registry order = do
   let alices = (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.fromSet (const 1) (Set.fromList planes))}
       bobs = Deck.fromCards (Map.singleton forest 20)
       built = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.createDeck S.alice alices >> Setup.createDeck S.bob bobs)
-      rank oid = maybe (length order) (\face -> Maybe.fromMaybe (length order) (List.elemIndex (Face.name face) (fmap (CardName.MkCardName . Text.pack) order))) (Game.faceOf oid built)
+      rank oid = maybe (Foldable.length order) (\face -> Maybe.fromMaybe (Foldable.length order) (List.elemIndex (Face.name face) (fmap (CardName.MkCardName . Text.pack) order))) (Game.faceOf oid built)
       stacked = Game.overSideDecks SideDeck.Planar (Map.adjust (Seq.sortOn rank) S.alice) built
   pure (S.runPure S.identityAnswer stacked (Planechase.setStartingPlane Nothing S.alice))
 
@@ -931,8 +932,8 @@ seatedPlanarBoard s registry starter seats = do
   forest <- S.printingOf s registry "Forest"
   decks <- traverse (\(pid, order) -> (\planes -> (pid, (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.fromSet (const 1) (Set.fromList planes))})) <$> traverse (S.printingOf s registry) order) seats
   let seated = Maybe.fromMaybe S.threePlayers (NonEmpty.nonEmpty (fmap fst seats))
-      built = S.runPure S.identityAnswer (Setup.emptyGame seated) (mapM_ (uncurry Setup.createDeck) decks)
-      rank order oid = maybe (length order) (\face -> Maybe.fromMaybe (length order) (List.elemIndex (Face.name face) (fmap (CardName.MkCardName . Text.pack) order))) (Game.faceOf oid built)
+      built = S.runPure S.identityAnswer (Setup.emptyGame seated) (Foldable.traverse_ (uncurry Setup.createDeck) decks)
+      rank order oid = maybe (Foldable.length order) (\face -> Maybe.fromMaybe (Foldable.length order) (List.elemIndex (Face.name face) (fmap (CardName.MkCardName . Text.pack) order))) (Game.faceOf oid built)
       stacked = Game.overSideDecks SideDeck.Planar (Map.mapWithKey (\pid deck -> maybe deck (\order -> Seq.sortOn (rank order) deck) (List.lookup pid seats))) built
   pure (S.runPure S.identityAnswer stacked (Planechase.setStartingPlane Nothing starter))
 
@@ -946,8 +947,8 @@ communalBoard s registry starter order seats = do
   decks <- traverse (\(pid, brought) -> (\planes -> (pid, (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.fromSet (const 1) (Set.fromList planes))})) <$> traverse (S.printingOf s registry) brought) seats
   let seated = Maybe.fromMaybe S.threePlayers (NonEmpty.nonEmpty (fmap fst seats))
       settings = GameSettings.plain {GameSettings.singlePlanarDeck = True}
-      built = S.runPure S.identityAnswer (Setup.gameWith settings seated) (mapM_ (uncurry Setup.createDeck) decks)
-      rank oid = maybe (length order) (\face -> Maybe.fromMaybe (length order) (List.elemIndex (Face.name face) (fmap (CardName.MkCardName . Text.pack) order))) (Game.faceOf oid built)
+      built = S.runPure S.identityAnswer (Setup.gameWith settings seated) (Foldable.traverse_ (uncurry Setup.createDeck) decks)
+      rank oid = maybe (Foldable.length order) (\face -> Maybe.fromMaybe (Foldable.length order) (List.elemIndex (Face.name face) (fmap (CardName.MkCardName . Text.pack) order))) (Game.faceOf oid built)
       stacked = Game.overSideDecks SideDeck.Planar (fmap (Seq.sortOn rank)) built
   pure (S.runPure S.identityAnswer stacked (Planechase.setStartingPlane Nothing starter))
 
@@ -1015,7 +1016,7 @@ interplanarTunnel s registry = do
   let nameOf oid = fmap Face.name (Game.faceOf oid board)
       answer :: Prompt.Prompt r -> r
       answer p = case p of
-        Prompt.ChooseCardFromAmong _ _ _ candidates -> Maybe.fromMaybe (NonEmpty.head candidates) (List.find ((== cardName "Panopticon") . nameOf) (NonEmpty.toList candidates))
+        Prompt.ChooseCardFromAmong _ _ _ candidates -> Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find ((== cardName "Panopticon") . nameOf) (NonEmpty.toList candidates))
         Prompt.Shuffle batch -> reverse batch
         _ -> rolling 6 p
   pure (S.runPure answer (inMain S.alice board) (Planechase.roll S.manaPerformer S.alice >> Engine.priorityLoop))
@@ -1168,7 +1169,7 @@ planeswalkSpec s registry = Spec.describe s "CR 901.11" $ do
         stacked = S.runPure S.identityAnswer begun Engine.settleForPriority
         resolved = S.runPure S.identityAnswer stacked (Planechase.planeswalk PlaneswalkCause.Instruction PlaneswalkAway.FromEveryCard Nothing S.alice >> Engine.settleForPriority >> Stack.resolveTop >> Engine.settleForPriority)
         unwalked = S.runPure S.identityAnswer stacked (Stack.resolveTop >> Engine.settleForPriority)
-    Spec.assertEqWith s "the trigger is on the stack" (length (Game.allStacks stacked)) 1
+    Spec.assertEqWith s "the trigger is on the stack" (Foldable.length (Game.allStacks stacked)) 1
     Spec.assertBool s (not (Set.member bear (GameState.battlefield unwalked))) "with no planeswalk, the Bears phase out"
     Spec.assertBool s (Set.member bear (GameState.battlefield resolved)) "CR 610.4c after one, they stay"
     Spec.assertBool s (not (Game.isTapped bear resolved)) "CR 603.4 though the untap still happened"
@@ -1179,7 +1180,7 @@ planeswalkSpec s registry = Spec.describe s "CR 901.11" $ do
     let chaos = rollAndResolve 5 (inMain S.alice board)
         knights = named "Knight Token" chaos
     Spec.assertEqWith s "alice has two Knights" (fmap (\x -> Projection.controllerOf x chaos) knights) [Just S.alice, Just S.alice]
-    Spec.assertBool s (all (\k -> Projection.hasKeyword Keyword.Vigilance k chaos) knights) "each with vigilance"
+    Spec.assertBool s (Foldable.all (\k -> Projection.hasKeyword Keyword.Vigilance k chaos) knights) "each with vigilance"
     Spec.assertEqWith s "white and blue" (fmap (\x -> Projection.colorsOf x chaos) knights) (replicate 2 (Set.fromList [Color.White, Color.Blue]))
 
   -- CR 901.11c on the CR 901.10 road: bob's Orzhova and carol's Sanctum of
@@ -1196,7 +1197,7 @@ planeswalkSpec s registry = Spec.describe s "CR 901.11" $ do
         gone = S.runPure (conceding S.bob) stocked Engine.priorityLoop
     Spec.assertEqWith s "the premise: Orzhova and Sanctum of Serra are face up" (List.sort (faceUpNames stocked)) [cardName "Orzhova", cardName "Sanctum of Serra"]
     Spec.assertEqWith s "CR 901.11c Sanctum of Serra's trigger destroyed alice's Sol Ring" (zoneNames Zone.Graveyard S.alice gone) [cardName "Sol Ring"]
-    Spec.assertBool s (Maybe.isNothing (Game.lookupObject ringId gone) || notElem ringId (Set.toList (GameState.battlefield gone))) "and it is off the battlefield"
+    Spec.assertBool s (Maybe.isNothing (Game.lookupObject ringId gone) || Foldable.notElem ringId (Set.toList (GameState.battlefield gone))) "and it is off the battlefield"
     Spec.assertEqWith s "CR 901.10 Sanctum stays face up beside carol's Tazeem" (List.sort (faceUpNames gone)) [cardName "Sanctum of Serra", cardName "Tazeem"]
 
   -- CR 701.31d and Spatial Merging's ruling: alice rolls the Planeswalker
@@ -1260,7 +1261,7 @@ planeswalkSpec s registry = Spec.describe s "CR 901.11" $ do
           _ -> rolling 5 p
         rolled = Planechase.roll S.manaPerformer S.alice >> Engine.priorityLoop
     Spec.assertEqWith s "CR 603.10g alice's Grizzly Bears and bob's Sol Ring are destroyed" (zoneNames Zone.Graveyard S.alice walked, zoneNames Zone.Graveyard S.bob walked) ([cardName "Grizzly Bears"], [cardName "Sol Ring"])
-    Spec.assertEqWith s "and alice's Forest stays" (length (named "Forest" walked)) 1
+    Spec.assertEqWith s "and alice's Forest stays" (Foldable.length (named "Forest" walked)) 1
     Spec.assertEqWith s "chaos: alice may have her life total become 20" (S.lifeOf S.alice (S.runPure exercising hurt rolled)) (Just 20)
     Spec.assertEqWith s "and may decline" (S.lifeOf S.alice (S.runPure declining hurt rolled)) (Just 7)
 
@@ -1325,7 +1326,7 @@ planeswalkSpec s registry = Spec.describe s "CR 901.11" $ do
           _ -> S.identityAnswer p
         chaosOn pid = S.runPure (aiming pid) stocked (Planechase.roll S.manaPerformer S.alice >> Engine.priorityLoop)
         walked = S.runPure (rolling 6) (chaosOn S.alice) (Planechase.roll S.manaPerformer S.alice >> Engine.priorityLoop)
-        mayCast gs = any (S.isCastOf bearId) (Action.legalActions S.alice gs)
+        mayCast gs = Foldable.any (S.isCastOf bearId) (Action.legalActions S.alice gs)
     Spec.assertBool s (mayCast stocked) "alice may cast the Bears before chaos"
     Spec.assertBool s (mayCast (chaosOn S.bob)) "and after chaos aimed at bob"
     Spec.assertBool s (not (mayCast (chaosOn S.alice))) "CR 611.2a not after chaos aimed at her"
@@ -1343,9 +1344,9 @@ planeswalkSpec s registry = Spec.describe s "CR 901.11" $ do
         held = S.runPure S.identityAnswer (dying chaos) Engine.priorityLoop
         walked = S.runPure (rolling 6) held (Planechase.roll S.manaPerformer S.alice >> Engine.priorityLoop)
         unprotected = S.runPure S.identityAnswer (dying stocked) Engine.priorityLoop
-    Spec.assertBool s (elem S.alice (Game.stillPlaying held)) "CR 901.11 at 0 life after chaos, alice is still in the game"
-    Spec.assertBool s (notElem S.alice (Game.stillPlaying walked)) "and once she planeswalks she loses"
-    Spec.assertBool s (notElem S.alice (Game.stillPlaying unprotected)) "with no chaos, 0 life loses at once"
+    Spec.assertBool s (Foldable.elem S.alice (Game.stillPlaying held)) "CR 901.11 at 0 life after chaos, alice is still in the game"
+    Spec.assertBool s (Foldable.notElem S.alice (Game.stillPlaying walked)) "and once she planeswalks she loses"
+    Spec.assertBool s (Foldable.notElem S.alice (Game.stillPlaying unprotected)) "with no chaos, 0 life loses at once"
 
   -- Inys Haen: "When you planeswalk to Inys Haen ..., mill three cards." and
   -- "When you planeswalk away from Inys Haen, each player returns all land
@@ -1360,9 +1361,9 @@ planeswalkSpec s registry = Spec.describe s "CR 901.11" $ do
         arrived = rollAndResolve 6 stocked
         left = S.runPure (rolling 6) arrived (Planechase.roll S.manaPerformer S.alice >> Engine.priorityLoop)
         alicesForests gs = filter (\oid -> Projection.controllerOf oid gs == Just S.alice) (named "Forest" gs)
-    Spec.assertEqWith s "CR 701.31d walking to Inys Haen milled three" (length (zoneNames Zone.Graveyard S.alice arrived)) 3
-    Spec.assertEqWith s "CR 603.10g walking away returned alice's three Forests beside the one she tapped" (length (alicesForests left)) 4
-    Spec.assertBool s (all (\x -> Game.isTapped x left) (alicesForests left)) "all tapped"
+    Spec.assertEqWith s "CR 701.31d walking to Inys Haen milled three" (Foldable.length (zoneNames Zone.Graveyard S.alice arrived)) 3
+    Spec.assertEqWith s "CR 603.10g walking away returned alice's three Forests beside the one she tapped" (Foldable.length (alicesForests left)) 4
+    Spec.assertBool s (Foldable.all (\x -> Game.isTapped x left) (alicesForests left)) "all tapped"
     Spec.assertEqWith s "and bob's Forest under his control" (fmap (\x -> Projection.controllerOf x left) (filter (\oid -> Projection.controllerOf oid left == Just S.bob) (named "Forest" left))) [Just S.bob]
     Spec.assertEqWith s "no land is left in a graveyard" (zoneNames Zone.Graveyard S.alice left, zoneNames Zone.Graveyard S.bob left) ([], [])
 

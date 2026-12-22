@@ -8,12 +8,14 @@ module Parun.Play.Meta where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
 import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
+import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.CommandLine as CommandLine
@@ -45,7 +47,7 @@ import qualified System.IO as IO
 main :: (Stack.HasCallStack) => [String] -> IO ()
 main arguments = do
   config <- CommandLine.configured usage Config.help (fromArguments arguments >>= CommandLine.withData Config.help Config.dataRoot)
-  Monad.forM_ (metaAndDecks (Config.files config)) $ \(metaPath, paths) -> do
+  Foldable.for_ (metaAndDecks (Config.files config)) $ \(metaPath, paths) -> do
     let options = Config.options config
         dataRoot = Config.dataRoot config
     registry <- Registry.loadDefault dataRoot
@@ -73,7 +75,7 @@ metaAndDecks files = case files of
 -- | `parun match`'s flags but `--save` and `--positions`, seat 1 being the
 -- deck tried and seat 2 the meta's.
 flags :: [GetOpt.OptDescr Flag.Flag]
-flags = filter (\(GetOpt.Option _ long _ _) -> all (\x -> notElem x ["save", "positions"]) long) Flag.flags
+flags = filter (\(GetOpt.Option _ long _ _) -> Foldable.all (\x -> Foldable.notElem x ["save", "positions"]) long) Flag.flags
 
 usage :: String
 usage = GetOpt.usageInfo "usage: parun meta [OPTION...] META DECK [DECK]" flags
@@ -91,15 +93,15 @@ run options searchers prior registry format versions meta = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (MatchOptions.seed options)
   played <-
-    Monad.forM (NonEmpty.zip (0 :| [1 ..]) meta) $ \(index, (share, (name, opponent))) -> do
+    Traversable.for (NonEmpty.zip (0 :| [1 ..]) meta) $ \(index, (share, (name, opponent))) -> do
       wins <-
-        Monad.forM versions $ \(version, deck) -> do
+        Traversable.for versions $ \(version, deck) -> do
           let outcomes = Identity.runIdentity (matchup registry format searchers prior seed (MatchOptions.games options) index deck opponent)
-          Monad.forM_ (zip [1 :: Natural.Type.Natural ..] outcomes) $ \(n, outcome) ->
+          Foldable.for_ (zip [1 :: Natural.Type.Natural ..] outcomes) $ \(n, outcome) ->
             TextIO.hPutStrLn IO.stderr (version <> Text.pack " against " <> name <> Text.pack (", game " <> show n <> ": ") <> Match.ended outcome)
           pure (fmap won outcomes)
       pure (share, name, wins)
-  mapM_ TextIO.putStrLn (report (fmap fst versions) played)
+  Foldable.traverse_ TextIO.putStrLn (report (fmap fst versions) played)
   TextIO.hPutStrLn IO.stderr (Text.pack "Seed " <> Key.toHex seed <> Text.pack ".")
 
 -- | The `games` games, from game 0, the deck in seat 1 plays against the
@@ -121,7 +123,7 @@ won outcome = case outcome of
 -- deck and overall, and with two versions the first's lead over the second.
 report :: NonEmpty.NonEmpty Text.Text -> NonEmpty.NonEmpty (Natural.Type.Natural, Text.Text, NonEmpty.NonEmpty [Bool]) -> [Text.Text]
 report versions played =
-  let total = sum (fmap (\(share, _, _) -> share) played)
+  let total = Foldable.sum (fmap (\(share, _, _) -> share) played)
       weight share = if total == 0 then 0 else toRational share / toRational total
       line version text = Text.pack "  " <> version <> Text.pack ": " <> text
       lead = case NonEmpty.toList versions of
@@ -140,7 +142,7 @@ report versions played =
           : NonEmpty.toList (NonEmpty.zipWith (\version column -> line version (percent (weighted (0, 1) (fmap (fmap rate) column)))) versions columns)
             <> foldMap (\prefix -> [prefix <> points (weighted (-1, 1) (fmap (\(share, _, wins) -> (weight share, difference (pairs wins))) played))]) lead
    in Text.pack "Win rates with 95% confidence intervals."
-        : concatMap against (NonEmpty.toList played) <> overall
+        : Foldable.concatMap against (NonEmpty.toList played) <> overall
 
 -- | A matchup's wins out of its games, with its rate and Wilson interval.
 single :: [Bool] -> Text.Text
@@ -207,16 +209,16 @@ difference pairs =
       n = toRational (Natural.length ds)
       adjusted = 1 : -1 : ds
       m = n + 2
-      centre = sum adjusted / m
-      spread = sum (fmap (\d -> (d - centre) * (d - centre)) adjusted) / (m - 1)
-   in (if n == 0 then 0 else sum ds / n, spread / m)
+      centre = Foldable.sum adjusted / m
+      spread = Foldable.sum (fmap (\d -> (d - centre) * (d - centre)) adjusted) / (m - 1)
+   in (if n == 0 then 0 else Foldable.sum ds / n, spread / m)
 
 -- | A weighted sum of independent estimates, each with its variance, and its
 -- normal interval, clamped to `bounds`.
 weighted :: (Rational, Rational) -> NonEmpty.NonEmpty (Rational, (Rational, Rational)) -> Estimate
 weighted (lowest, highest) parts =
-  let estimate = sum (fmap (\(w, (e, _)) -> w * e) parts)
-      half = z * squareRoot (sum (fmap (\(w, (_, v)) -> w * w * v) parts))
+  let estimate = Foldable.sum (fmap (\(w, (e, _)) -> w * e) parts)
+      half = z * squareRoot (Foldable.sum (fmap (\(w, (_, v)) -> w * w * v) parts))
    in (estimate, max lowest (estimate - half), min highest (estimate + half))
 
 -- | A non-negative number's square root to a millionth.

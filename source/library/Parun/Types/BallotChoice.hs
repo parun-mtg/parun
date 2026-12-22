@@ -2,6 +2,7 @@
 
 module Parun.Types.BallotChoice where
 
+import qualified Data.Traversable as Traversable
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.SlotName as SlotName
 
@@ -24,10 +25,7 @@ instance Functor BallotChoice where
     ForPlayer pid -> ForPlayer pid
 
 instance Foldable BallotChoice where
-  foldr f z choice = case choice of
-    ForObject o -> f o z
-    ForWord _ -> z
-    ForPlayer _ -> z
+  foldMap = Traversable.foldMapDefault
 
 instance Traversable BallotChoice where
   traverse f choice = case choice of

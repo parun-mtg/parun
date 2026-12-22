@@ -23,6 +23,7 @@ module Parun.Engine.Soulbond where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -98,7 +99,7 @@ endWhenBroken = do
         Maybe.mapMaybe
           (\oid -> fmap ((,) oid) (Game.lookupObject oid gs >>= Object.paired))
           (Set.toList (GameState.battlefield gs))
-  if null marked
+  if Foldable.null marked
     then pure False
     else do
       let pcs = Projection.projectAll gs
@@ -110,6 +111,6 @@ endWhenBroken = do
           lapsed (oid, pairing) =
             not (holds (Pairing.under pairing) oid && holds (Pairing.under pairing) (Pairing.partner pairing))
           broken = fmap fst (filter lapsed marked)
-      Monad.unless (null broken) $
-        State.put gs {GameState.objects = foldr unpair (GameState.objects gs) broken}
-      pure (not (null broken))
+      Monad.unless (Foldable.null broken) $
+        State.put gs {GameState.objects = Foldable.foldr unpair (GameState.objects gs) broken}
+      pure (not (Foldable.null broken))

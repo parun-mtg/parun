@@ -174,7 +174,7 @@ heed lookUp events start =
               Web.Question.MkRead object -> handled (reread (current state >>= \request -> readingOf lookUp request object True) state) []
               Web.Question.MkClose -> handled (reread Nothing state) []
               Web.Question.MkLevel l -> handled state {level = l} []
-              Web.Question.MkConcede -> handled state {conceding = foldr Set.insert (conceding state) (facing state)} (MkConcedes <$> Maybe.maybeToList (facing state))
+              Web.Question.MkConcede -> handled state {conceding = Foldable.foldr Set.insert (conceding state) (facing state)} (MkConcedes <$> Maybe.maybeToList (facing state))
               Web.Question.MkHome -> handled state [MkGoesHome]
               _ -> (state, asks)
    in Foldable.foldl' step (start, []) events

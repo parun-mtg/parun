@@ -117,8 +117,8 @@ modifications origin number each context ms =
         -- A keyword and an ability granted with it, quoted, read as one list
         -- (Surestrike Trident's "has first strike and \"{T}, Unattach ...\"").
         _ : _
-          | any (Maybe.isJust . abilityOf) group,
-            all (\m -> Maybe.isJust (abilityOf m) || fmap fst (keywordOf m) == Just True) group -> do
+          | Foldable.any (Maybe.isJust . abilityOf) group,
+            Foldable.all (\m -> Maybe.isJust (abilityOf m) || fmap fst (keywordOf m) == Just True) group -> do
               items <- traverse (\m -> maybe (foldMap (either granted Keyword.Oracle.family . snd) (keywordOf m)) (fmap (\w -> Text.pack "\"" <> w <> Text.pack "\"") . Target.granted context context) (abilityOf m)) group
               let change = case origin of
                     Created -> verb "gains " "gain "
@@ -229,13 +229,13 @@ powerToughness context power toughness =
             (pn, pc) <- Maybe.maybeToList (unit power)
             (tn, tc) <- Maybe.maybeToList (unit toughness)
             counted <- case Maybe.catMaybes [pc, tc] of
-              c : cs | all (== c) cs -> [c]
+              c : cs | Foldable.all (== c) cs -> [c]
               _ -> []
             a <- Target.amounts context counted
             e <- do
               Target.ForEach 1 e <- [Target.reading a]
               pure e
-            Monad.guard (null (Target.names a))
+            Monad.guard (Foldable.null (Target.names a))
             -- Opposite signs read "+X/-X, where X is" (Warped Physique), not "+1/-1 for each".
             Monad.guard (pn == 0 || tn == 0 || signum pn == signum tn)
             p <- signed (Quantity.Literal tn) (Quantity.Literal pn)
@@ -243,19 +243,19 @@ powerToughness context power toughness =
             [(p <> Text.pack "/" <> t, MkTrailing (Text.pack " for each " <> e) Text.empty)]
           variable = do
             (v, measured) <- case filter (/= Quantity.Literal 0) [power, toughness] of
-              v@(Quantity.Count _) : vs | all (== v) vs -> [(v, v)]
-              v@(Quantity.Arithmetic (Arithmetic.NonNegative m)) : vs | all (== v) vs -> [(v, m)]
-              v@(Quantity.Arithmetic (Arithmetic.Negate m@(Quantity.Count _))) : vs | all (== v) vs -> [(v, m)]
+              v@(Quantity.Count _) : vs | Foldable.all (== v) vs -> [(v, v)]
+              v@(Quantity.Arithmetic (Arithmetic.NonNegative m)) : vs | Foldable.all (== v) vs -> [(v, m)]
+              v@(Quantity.Arithmetic (Arithmetic.Negate m@(Quantity.Count _))) : vs | Foldable.all (== v) vs -> [(v, m)]
               _ -> []
             a <- Target.amounts context measured
             e <- do
               Target.EqualTo e <- [Target.reading a]
               pure e
-            Monad.guard (null (Target.names a))
+            Monad.guard (Foldable.null (Target.names a))
             let sign = if v == Quantity.Arithmetic (Arithmetic.Negate measured) then "-" else "+"
                 x q = Text.pack (sign <> if q == v then "X" else "0")
             [(x power <> Text.pack "/" <> x toughness, MkTrailing Text.empty (Text.pack ", where X is " <> e))]
-       in if null plain then perEach <> variable else plain
+       in if Foldable.null plain then perEach <> variable else plain
 
 -- | The blockers a granted rule says the object can't be blocked by (CR
 -- 509.1b), when that rule is all the ability is.
@@ -288,7 +288,7 @@ blockedBy context f =
         -- "by Knights or Walls" (Rampart Smasher): each creature type names its own
         -- creatures. Alternatives of other kinds read "black and/or red creatures"
         -- (Sacred Knight), left to 'creatures'.
-        Filter.Type.Or gs@(_ : _ : _) | all isSubtype gs -> fmap (\parts -> Text.pack " by " <> Prose.listing "or" parts) (traverse creatures gs)
+        Filter.Type.Or gs@(_ : _ : _) | Foldable.all isSubtype gs -> fmap (\parts -> Text.pack " by " <> Prose.listing "or" parts) (traverse creatures gs)
         _ -> fmap (Text.pack " by " <>) (creatures f)
 
 -- | The ability the modification grants, when it is not the rule that makes
@@ -359,12 +359,12 @@ static context attached enchants a =
         word <- Maybe.maybeToList attached
         qualities <- case StaticAbility.affected a of
           Affected.Matching (Filter.Type.And fs)
-            | elem hosted fs,
+            | Foldable.elem hosted fs,
               [Filter.Type.HasCardType creature] <- filter (\f -> f /= hosted && Maybe.isNothing (quality f)) fs,
               Filter.cardType Filter.Singular creature == Text.pack "creature" ->
                 [Maybe.mapMaybe quality fs]
           _ -> []
-        Monad.guard (not (null qualities))
+        Monad.guard (not (Foldable.null qualities))
         (verb, defined) <- modifications Static Filter.Singular False context {Target.self = Text.pack "it"} (Foldable.toList (StaticAbility.modifications a))
         -- Free: "an additional" where the grant adds to the Equipment's own
         -- bonus (True-Faith Censer's "As long as equipped creature is a Human,
@@ -396,7 +396,7 @@ static context attached enchants a =
       quality f = case f of
         Filter.Type.HasSupertype s -> Just (Filter.supertype s)
         Filter.Type.HasColor c -> Just (Filter.color c)
-        Filter.Type.HasSubtype s -> let word = Subtype.subtypeWord s in Just ((if elem (Text.take 1 word) (fmap Text.pack ["A", "E", "I", "O", "U"]) then Text.pack "an " else Text.pack "a ") <> word)
+        Filter.Type.HasSubtype s -> let word = Subtype.subtypeWord s in Just ((if Foldable.elem (Text.take 1 word) (fmap Text.pack ["A", "E", "I", "O", "U"]) then Text.pack "an " else Text.pack "a ") <> word)
         -- Free: alternative qualities (Bladed Bracers' "As long as equipped
         -- creature is a Human or an Angel, it has vigilance.").
         Filter.Type.Or fs@(_ : _ : _) -> fmap (Prose.listing "or") (traverse quality fs)
@@ -488,10 +488,10 @@ evasive context attached enchants statics rs =
       -- Free: "it" for the host once the Equipment's own bonus has named it.
       itForm = Text.isPrefixOf (Text.pack "As long as it's")
       hosting s = case StaticAbility.affected s of
-        Affected.Matching (Filter.Type.And fs) -> elem (Filter.Type.HasAttached Filter.Type.IsSource) fs
+        Affected.Matching (Filter.Type.And fs) -> Foldable.elem (Filter.Type.HasAttached Filter.Type.IsSource) fs
         _ -> False
-      tiers = filter (any itForm . alternatives) statics
-      bases = filter (\s -> hosting s && Maybe.isNothing (StaticAbility.condition s) && not (any itForm (alternatives s)) && not (null (alternatives s))) statics
+      tiers = filter (Foldable.any itForm . alternatives) statics
+      bases = filter (\s -> hosting s && Maybe.isNothing (StaticAbility.condition s) && not (Foldable.any itForm (alternatives s)) && not (Foldable.null (alternatives s))) statics
       -- An Equipment's bonus and the tiers conditional on its host, which read
       -- as one paragraph (Tenza, Godo's Maul's "Equipped creature gets +1/+1.
       -- As long as it's legendary, it gets an additional +2/+2.") or as one
@@ -507,7 +507,7 @@ evasive context attached enchants statics rs =
                 b <- alternatives base
                 ts <- traverse alternatives tiers
                 pure (Text.intercalate (Text.pack "\n") (b : ts))
-           in (filter (\s -> notElem s group) statics, [paragraph <> lines'])
+           in (filter (\s -> Foldable.notElem s group) statics, [paragraph <> lines'])
         _ -> (statics, [])
    in case evasive' context attached enchants (fst tiered) rs of
         (statics', rs', joints) -> (statics', rs', snd tiered <> joints)
@@ -529,13 +529,13 @@ evasive' context attached enchants statics rs =
         restriction <- restrictions
         let before = Prose.sentence (Target.wording subject <> Text.pack " " <> verb <> Text.pack " and " <> restriction)
             after = Prose.sentence (Target.wording subject <> Text.pack " " <> restriction <> Text.pack " and " <> verb)
-        if any (Maybe.isJust . keywordOf) (StaticAbility.modifications s) then [after, before] else [before]
+        if Foldable.any (Maybe.isJust . keywordOf) (StaticAbility.modifications s) then [after, before] else [before]
    in case ( do
                s <- statics
                r <- rs
                (a, restrictions) <- restricts r
                let ws = together s a restrictions
-               Monad.guard (not (null ws))
+               Monad.guard (not (Foldable.null ws))
                pure (s, r, ws)
            ) of
         (s, r, ws) : _ -> (List.delete s statics, List.delete r rs, [ws])
@@ -552,13 +552,13 @@ defining context power toughness pt = do
         pure (word, q)
   (subject, q) <- case starred of
     [(word, q)] -> [(Text.pack (word <> " is"), q)]
-    [_, (_, q)] | all ((== q) . snd) starred -> [(Text.pack "power and toughness are each", q)]
+    [_, (_, q)] | Foldable.all ((== q) . snd) starred -> [(Text.pack "power and toughness are each", q)]
     _ -> []
   a <- Target.amounts context q
   e <- do
     Target.EqualTo e <- [Target.reading a]
     pure e
-  Monad.guard (null (Target.names a))
+  Monad.guard (Foldable.null (Target.names a))
   -- Free: a count over several card types reads "and/or" (Shambling Suit's
   -- "artifacts and/or enchantments you control").
   let sentence = Prose.sentence (Target.possessive (Target.self context) <> Text.pack " " <> subject <> Text.pack " equal to " <> e)
@@ -632,8 +632,8 @@ playerRule context a =
    in case a of
         PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related relation) Nothing zones Nothing (PlayerEffect.ModifyCost (CostModifier.MkCostModifier CostSubject.Spells f Nothing Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.Increase k)))
           | Set.null zones,
-            not (null (ManaCost.unwrap k)),
-            not (any disjoined (conjuncts f)) -> do
+            not (Foldable.null (ManaCost.unwrap k)),
+            not (Foldable.any disjoined (conjuncts f)) -> do
               casters <- case relation of
                 PlayerRelation.AnyPlayer -> [Text.empty]
                 PlayerRelation.Opponent -> [Text.pack " your opponents cast"]
@@ -656,10 +656,10 @@ ruled context attached enchants a = do
       -- Veto), beside the "and/or" the filter's own description reads.
       split = case a of
         Affected.Matching (Filter.Type.And [t@(Filter.Type.HasCardType _), Filter.Type.Or colors@(_ : _ : _)])
-          | all isColor colors -> do
+          | Foldable.all isColor colors -> do
               parts <- traverse (\c -> affected context attached enchants (Affected.Matching (Filter.Type.And [t, c]))) colors
               case parts of
-                first : _ -> [bare first {Target.wording = Prose.listing "and" (fmap (Target.wording . bare) parts), Target.mentions = concatMap Target.mentions parts}]
+                first : _ -> [bare first {Target.wording = Prose.listing "and" (fmap (Target.wording . bare) parts), Target.mentions = Foldable.concatMap Target.mentions parts}]
                 [] -> []
         _ -> []
       isColor c = case c of
@@ -689,12 +689,12 @@ affected context attached enchants a =
         -- What an Equipment is attached to is a creature (CR 301.5).
         Affected.Attached
           | Just word <- attached,
-            null enchants,
+            Foldable.null enchants,
             word == Text.pack "equipped" ->
               [Target.MkReference (word <> Text.pack " creature") [] Filter.Singular []]
         Affected.Matching Filter.Type.IsSource -> [Target.MkReference (Target.self context) [] Filter.Singular []]
         Affected.Matching f
-          | elem attachedToSource (conjuncts f) -> do
+          | Foldable.elem attachedToSource (conjuncts f) -> do
               word <- Maybe.maybeToList attached
               -- Described by nothing else, the object is a creature when that is
               -- all the source attaches to: an Aura enchanting creatures
@@ -720,7 +720,7 @@ affected context attached enchants a =
           | otherwise ->
               let together = Target.object context Target.Affected (ObjectRef.EachMatching f)
                   each = fmap (\r -> r {Target.number = Filter.Singular}) (Target.object context Target.Each (ObjectRef.EachMatching f))
-               in if null together then [] else together <> each
+               in if Foldable.null together then [] else together <> each
         _ -> []
 
 -- | What the object a permanent is attached to is called: "enchanted" for an

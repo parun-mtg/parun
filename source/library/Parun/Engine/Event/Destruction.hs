@@ -8,6 +8,7 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Parun.Engine.Event.Caused as Caused
 import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Event.Damage as Damage
@@ -160,7 +161,7 @@ destroyIn settle asOf cause regenerability oids = Record.simultaneously $ do
   -- here; anything queued before waits for its own drain.
   before <- State.gets queue
   State.modify' (setQueue Seq.empty)
-  destroyed <- fmap Maybe.catMaybes . Monad.forM (Caused.doomedAmong live gs oids) $ \oid -> do
+  destroyed <- fmap Maybe.catMaybes . Traversable.for (Caused.doomedAmong live gs oids) $ \oid -> do
     settled <- resolveDestruction (Just gs) cause regenerability oid
     case settled of
       -- CR 701.8c: a regeneration effect REPLACED the destruction, so nothing was
@@ -187,4 +188,4 @@ destroyIn settle asOf cause regenerability oids = Record.simultaneously $ do
 destructionsStanding :: GameState.GameState -> DestructionCause.DestructionCause -> Regenerability.Regenerability -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
 destructionsStanding asOf cause regenerability oids = do
   live <- State.get
-  fmap Maybe.catMaybes (Monad.mapM (resolveDestruction (Just asOf) cause regenerability) (Caused.doomedAmong live asOf oids))
+  fmap Maybe.catMaybes (traverse (resolveDestruction (Just asOf) cause regenerability) (Caused.doomedAmong live asOf oids))

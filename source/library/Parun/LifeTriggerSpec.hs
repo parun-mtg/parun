@@ -164,7 +164,7 @@ apnapDelayedSpec s registry =
         Prompt.ChooseDelayedTriggerEvent _ controller _ candidates -> do
           earlier <- State.get
           State.put (earlier <> [controller])
-          pure (indexOf (if null earlier then controller else S.carol) candidates)
+          pure (indexOf (if Foldable.null earlier then controller else S.carol) candidates)
         _ -> pure (S.identityAnswer p)
       -- One run, read twice, so the controllers asked and the life totals cannot
       -- come from different games.
@@ -233,7 +233,7 @@ communalVigilSpec s registry =
       -- the card undrawn.
       resolveEverything gs =
         let settled = S.runPure S.identityAnswer gs Engine.settleForPriority
-         in if null (TurnRegisters.stack (GameState.turn settled))
+         in if Foldable.null (TurnRegisters.stack (GameState.turn settled))
               then settled
               else resolveEverything (S.runPure S.identityAnswer settled Stack.resolveTop)
       -- alice's Vigil already on the battlefield and `gainer` entering with its
@@ -245,7 +245,7 @@ communalVigilSpec s registry =
         plains <- S.printingOf s registry "Plains"
         vigil <- S.printingOf s registry "Synthetic Communal Vigil"
         entering <- S.printingOf s registry gainer
-        let stocked = foldr (\_ g -> snd (S.addLibraryCard plains S.alice g)) base [1 .. 6 :: Int]
+        let stocked = Foldable.foldr (\_ g -> snd (S.addLibraryCard plains S.alice g)) base [1 .. 6 :: Int]
             withVigil = snd (S.addPermanent vigil S.alice stocked)
             (_, entered) = S.entersWithTrigger entering S.alice withVigil
         pure (snd (Engine.runGamePure S.identityAnswer entered Engine.settleForPriority))
@@ -260,7 +260,7 @@ communalVigilSpec s registry =
           Spec.assertEqWith s "alice held nothing before" (S.handSize S.alice board) 0
           Spec.assertEqWith s "all three seats really gained their 4" (fmap (\pid -> S.lifeOf pid after) [S.alice, S.bob, S.carol]) [Just 24, Just 24, Just 24]
           Spec.assertEqWith s "and the three gains were one event group" (Set.size (Set.fromList (gainsIn after))) 1
-          Spec.assertEqWith s "three gains, not one" (length (gainsIn after)) 3
+          Spec.assertEqWith s "three gains, not one" (Foldable.length (gainsIn after)) 3
         -- The other half of the pair, differing in exactly one thing -- how many
         -- gains the batch holds. FOUR seats and still one card, where a
         -- per-occurrence reading now draws four.
@@ -269,7 +269,7 @@ communalVigilSpec s registry =
           let after = resolveEverything board
           Spec.assertEqWith s "alice still drew exactly one" (S.handSize S.alice after) 1
           Spec.assertEqWith s "dave gained his 4 too" (S.lifeOf S.dave after) (Just 24)
-          Spec.assertEqWith s "four gains in one event group" (length (gainsIn after), Set.size (Set.fromList (gainsIn after))) (4, 1)
+          Spec.assertEqWith s "four gains in one event group" (Foldable.length (gainsIn after), Set.size (Set.fromList (gainsIn after))) (4, 1)
         -- The plumbing control: ONE gain, from Radiant Fountain's "you gain 2
         -- life", draws one card too -- the reading both implementations share.
         -- Without it a Vigil that fired on nothing at all would read as a passing
@@ -279,7 +279,7 @@ communalVigilSpec s registry =
           let after = resolveEverything board
           Spec.assertEqWith s "alice drew her card" (S.handSize S.alice after) 1
           Spec.assertEqWith s "and she is the only seat that gained" (fmap (\pid -> S.lifeOf pid after) [S.alice, S.bob, S.carol]) [Just 22, Just 20, Just 20]
-          Spec.assertEqWith s "one gain, one group" (length (gainsIn after), Set.size (Set.fromList (gainsIn after))) (1, 1)
+          Spec.assertEqWith s "one gain, one group" (Foldable.length (gainsIn after), Set.size (Set.fromList (gainsIn after))) (1, 1)
 
 -- CR 603.2c's FIRST sentence on the CR 603.7 DELAYED path, which the two groups
 -- above cannot reach between them: Synthetic Communal Vigil proves the batch
@@ -355,7 +355,7 @@ forthEorlingasSpec s registry =
         plains <- S.printingOf s registry "Plains"
         spell <- S.printingOf s registry "Forth Eorlingas!"
         let lands = S.landsFor plains S.alice 2 (S.landsFor mountain S.alice 2 (Setup.emptyGame players))
-            stocked = List.foldl' (\g pid -> snd (S.addLibraryCard plains pid g)) lands (concat (replicate 4 (NonEmpty.toList players)))
+            stocked = Foldable.foldl' (\g pid -> snd (S.addLibraryCard plains pid g)) lands (Foldable.concat (replicate 4 (NonEmpty.toList players)))
             (spellId, withSpell) = S.addHandCard spell S.alice stocked
             gs =
               withSpell
@@ -393,13 +393,13 @@ forthEorlingasSpec s registry =
                   split p = case p of
                     Prompt.ChooseAttackTarget _ _ attacker options ->
                       let who = if attacker == first then S.bob else S.carol
-                       in Maybe.fromMaybe (NonEmpty.head options) (List.find (== AttackTarget.OfPlayer who) (NonEmpty.toList options))
+                       in Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (== AttackTarget.OfPlayer who) (NonEmpty.toList options))
                     _ -> S.aggressiveAnswer p
                   (placed, after) = connectingWith split ready
-              Spec.assertEqWith s "one trigger on the stack for the step, not one per damaged player" (length (TurnRegisters.stack (GameState.turn placed))) 1
+              Spec.assertEqWith s "one trigger on the stack for the step, not one per damaged player" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
               Spec.assertEqWith s "alice became the monarch" (S.monarchOf after) (Just S.alice)
               Spec.assertEqWith s "CR 508.1b each Knight connected with its own player, for two each" (S.lifeOf S.bob after, S.lifeOf S.carol after) (Just 18, Just 18)
-            other -> Spec.assertFailure s ("expected exactly two Knight tokens, got " <> show (length other))
+            other -> Spec.assertFailure s ("expected exactly two Knight tokens, got " <> show (Foldable.length other))
         -- The floor the two readings share: one Knight is one occurrence either
         -- way, so a fixed count of one passes here and fails the two-Knight
         -- scenario, data/scenarios/life-trigger/cr-603-2c-two-knights-connecting-in-one-step-are-one-trigger-event-so-the-entry-fires-once.json.
@@ -407,7 +407,7 @@ forthEorlingasSpec s registry =
           gs <- armed 1
           let (placed, after) = connecting (runUntil (\g -> S.runPure S.identityAnswer g Engine.runStep) ((== declareAttackers) . (TurnRegisters.phase . GameState.turn)) gs)
           Spec.assertEqWith s "alice became the monarch" (S.monarchOf after) (Just S.alice)
-          Spec.assertEqWith s "one trigger on the stack" (length (TurnRegisters.stack (GameState.turn placed))) 1
+          Spec.assertEqWith s "one trigger on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
           Spec.assertEqWith s "the one Knight connected, for two" (S.lifeOf S.bob after) (Just 18)
         -- The control that separates "once per event GROUP" from a collapse
         -- coarser than the group -- once per scan, the wrong-direction fix the
@@ -424,8 +424,8 @@ forthEorlingasSpec s registry =
           let hit knight = GameEvent.DamageDealt (DamageEvent.MkDamageEvent knight (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing DamageKind.Combat False)
               staged = S.withEvents (fmap hit (knights gs)) gs
               placed = S.runPure S.identityAnswer staged Engine.settleForPriority
-          Spec.assertEqWith s "one trigger per group, so two" (length (TurnRegisters.stack (GameState.turn placed))) 2
-          Spec.assertEqWith s "two damage events, in two event groups" (length (combatDamageGroups staged)) 2
+          Spec.assertEqWith s "one trigger per group, so two" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 2
+          Spec.assertEqWith s "two damage events, in two event groups" (Foldable.length (combatDamageGroups staged)) 2
 
 -- CR 603.2c per SOURCE, on Belltower Sphinx, {4}{U} Creature -- Sphinx 2/5,
 -- "Flying. Whenever a source deals damage to this creature, that source's
@@ -444,9 +444,9 @@ belltowerSphinxSpec s registry =
       dealing events gs = resolveAll (settle (S.runPure S.identityAnswer gs (Damage.applyDamage Settle.none events)))
       -- Every library is stocked past the largest mill, or the mill runs out of
       -- cards and both readings of the rule produce the same graveyard.
-      stock printing pid n gs = List.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 .. (n :: Int)]
+      stock printing pid n gs = Foldable.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 .. (n :: Int)]
       noncombat src target amount = DamageEvent.MkDamageEvent src (Recipient.ToCreature target) amount 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing DamageKind.Noncombat False
-      graveyardSize pid gs = length (Game.zoneMembers Zone.Graveyard pid gs)
+      graveyardSize pid gs = Foldable.length (Game.zoneMembers Zone.Graveyard pid gs)
       graves g = (graveyardSize S.alice g, graveyardSize S.bob g, graveyardSize S.carol g)
       damageOn oid gs = fmap Object.damage (Game.lookupObject oid gs)
       -- One board for both cases: alice's Sphinx, and an IDENTICAL Goblin Piker

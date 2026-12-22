@@ -26,6 +26,7 @@ import Data.Sequence (ViewL ((:<)), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Check as Codec.Check
 import qualified Parun.Codec.Choices as Codec.Choices
@@ -484,7 +485,7 @@ fresh registry kept stop scenario =
               (reached, rehearsal) <- State.runStateT playing begin {reference = Just known, catalogue = whole, stopAt = pausing, stepsKept = steps}
               let final = Maybe.fromMaybe reached (ended rehearsal)
               either (MkHalted . Failed) pure (settle rehearsal final)
-              State.evalStateT (mapM_ (expect Nothing final Nothing) (Scenario.final scenario)) rehearsal {depth = 0}
+              State.evalStateT (Foldable.traverse_ (expect Nothing final Nothing) (Scenario.final scenario)) rehearsal {depth = 0}
               pure (stepsKept rehearsal, Stop.MkEnded final)
             fetching whole known = walking whole known (keptMarks kept) (attempt whole known)
             -- The run on to its stop past the marks it pauses at first.
@@ -577,17 +578,17 @@ enter registry settings entrants starter picked = do
   let seated = NonEmpty.zip entrants (fmap PlayerId.MkPlayerId (0 :| [1 ..]))
       ids = Map.fromList (fmap (Bifunctor.first Entrant.name) (NonEmpty.toList seated))
   decks <- traverse (\(entrant, pid) -> fmap (either (Left . Failure.MkInvalidCorpus) (Bifunctor.bimap (Failure.MkUnreadableDeck (Entrant.name entrant) . Text.intercalate (Text.pack "; ") . fmap (DeckList.explain (const Nothing))) ((,) pid) . DeckList.sound)) (DeckList.parse registry (Text.unlines (Entrant.deck entrant)))) seated
-  pure $ case List.find ((> 1) . length) (List.group (List.sort (fmap Entrant.name (NonEmpty.toList entrants)))) of
+  pure $ case Foldable.find ((> 1) . Foldable.length) (List.group (List.sort (fmap Entrant.name (NonEmpty.toList entrants)))) of
     Just (label : _) -> Left (Failure.MkDuplicateLabel label)
     _ -> do
       -- The starting player is the first turn's active player.
       first <- maybe (Right (PlayerId.MkPlayerId 0)) (\label -> maybe (Left (Failure.MkUnknownActivePlayer label)) Right (Map.lookup label ids)) starter
       chooser <- traverse (\label -> maybe (Left (Failure.MkNotAPlayer label)) Right (Map.lookup label ids)) picked
-      matchup <- sequence decks
+      matchup <- sequenceA decks
       let (before, from) = NonEmpty.break ((== first) . fst) matchup
           turnOrder = Maybe.fromMaybe matchup (NonEmpty.nonEmpty (from <> before))
           base = Setup.gameWith settings (fmap fst turnOrder)
-          ordered = Driver.pickedToChoose chooser (foldr (\(entrant, pid) -> Game.setGraveyardOrder pid (Entrant.graveyardOrder entrant)) base seated)
+          ordered = Driver.pickedToChoose chooser (Foldable.foldr (\(entrant, pid) -> Game.setGraveyardOrder pid (Entrant.graveyardOrder entrant)) base seated)
       pure (Staged.MkStaged ordered ids Map.empty, turnOrder)
 
 -- | How many steps a replayed game may run: a whole game's worth.
@@ -670,7 +671,7 @@ settle rehearsal final = case (pending rehearsal, refusing rehearsal) of
      in if Seq.null remaining
           then Right ()
           else
-            if any isMove remaining
+            if Foldable.any isMove remaining
               then Left (Failure.MkUnreachedEntries turn step remaining)
               else Left (Failure.MkUnrunChecks turn step remaining)
 
@@ -733,7 +734,7 @@ stage registry board =
                         )
                   }
               base = Setup.gameWith settings (fmap snd seated)
-              misseat = Seating.misseated base >>= \pid -> fmap (Seat.name . fst) (List.find ((== pid) . snd) (NonEmpty.toList seated))
+              misseat = Seating.misseated base >>= \pid -> fmap (Seat.name . fst) (Foldable.find ((== pid) . snd) (NonEmpty.toList seated))
               lives = Map.fromList (fmap (\(seat, pid) -> (pid, Seat.life seat)) (NonEmpty.toList seated))
               counters = Map.fromList (fmap (\(seat, pid) -> (pid, Seat.counters seat)) (NonEmpty.toList seated))
               orders = Map.fromList (fmap (\(seat, pid) -> (pid, Seat.graveyardOrder seat)) (NonEmpty.toList seated))
@@ -752,7 +753,7 @@ stage registry board =
                     GameState.turnsBegun = Map.singleton TurnKind.AnyTurn (turnsBegunBy base active (Board.turn board)),
                     GameState.manaPool =
                       Map.fromList
-                        (fmap (\(seat, pid) -> (pid, Mana.Type.MkMana (fmap plainUnit (Seat.manaPool seat)))) (filter (\(seat, _) -> not (null (Seat.manaPool seat))) (NonEmpty.toList seated))),
+                        (fmap (\(seat, pid) -> (pid, Mana.Type.MkMana (fmap plainUnit (Seat.manaPool seat)))) (filter (\(seat, _) -> not (Foldable.null (Seat.manaPool seat))) (NonEmpty.toList seated))),
                     GameState.players = Map.mapWithKey (\pid p -> p {Player.life = Map.findWithDefault (Player.life p) pid lives, Player.counters = Map.findWithDefault (Player.counters p) pid counters, Player.graveyardOrder = Map.findWithDefault (Player.graveyardOrder p) pid orders, Player.draftNotes = Map.findWithDefault (Player.draftNotes p) pid notes, Player.speed = Map.findWithDefault (Player.speed p) pid speeds, Player.eventTeam = Map.findWithDefault (Player.eventTeam p) pid eventTeams}) (GameState.players base),
                     GameState.crowns = crowns
                   }
@@ -771,7 +772,7 @@ turnsBegunBy :: GameState.GameState -> PlayerId.PlayerId -> Natural.Type.Natural
 turnsBegunBy gs active turn =
   let order = GameState.seating gs
       -- One seat per turn of the rotation: the first of each sharing group.
-      takers = filter (\p -> List.find (Turn.sharesTurn gs p) order == Just p) order
+      takers = filter (\p -> Foldable.find (Turn.sharesTurn gs p) order == Just p) order
       rotation = Natural.length takers
       indexOf p = fmap Int.toNaturalSaturating (List.findIndex (Turn.sharesTurn gs p) takers)
       position = Maybe.fromMaybe 0 (indexOf active)
@@ -791,7 +792,7 @@ turnsBegunBy gs active turn =
 settleStartingLife :: Staged.Staged -> Staged.Staged
 settleStartingLife board =
   let gs = Staged.state board
-      seats = length (GameState.seating gs)
+      seats = Foldable.length (GameState.seating gs)
       record pid p = p {Player.startingLife = Setup.startingLifeOf (MatchScope.settings (GameState.match gs)) seats pid (Player.commander p) (Setup.lifeModifierOf pid gs)}
    in board {Staged.state = gs {GameState.players = Map.mapWithKey record (GameState.players gs)}}
 
@@ -822,7 +823,7 @@ recordOutsideCards registry seated board =
             Right (Just card) ->
               let (printingId, interned) = Game.intern (Printing.ofCard card) (Staged.state sofar)
                in Right sofar {Staged.state = interned {GameState.players = Map.adjust (stamp printingId) pid (GameState.players interned)}}
-   in Monad.foldM record (Right board) (decks <> outside <> dungeons)
+   in Foldable.foldlM record (Right board) (decks <> outside <> dungeons)
 
 -- | CR 123.2: each seat's sticker sheets, by name, every one chosen, as the
 -- sheets CR 103.2d's draw kept.
@@ -834,7 +835,7 @@ recordStickerSheets registry seated board =
         let bring p = p {Player.stickerSheets = sheets, Player.chosenStickerSheets = Set.fromList (zipWith const [0 ..] (Foldable.toList sheets))}
             gs = Staged.state sofar
         pure sofar {Staged.state = gs {GameState.players = Map.adjust bring pid (GameState.players gs)}}
-   in Monad.foldM record board seated
+   in Foldable.foldlM record board seated
 
 -- | One unrestricted unit of a type, as a board floats it (CR 106.4).
 plainUnit :: ManaType.ManaType -> ManaUnit.ManaUnit
@@ -870,7 +871,7 @@ quietAnswer p = case p of
 -- stack's from the bottom up.
 placementsOf :: Board.Board -> [Placement.Placement]
 placementsOf board =
-  concatMap (concatMap (\(_, _, placements) -> Foldable.toList placements) . zonesOf) (NonEmpty.toList (Board.seats board))
+  Foldable.concatMap (Foldable.concatMap (\(_, _, placements) -> Foldable.toList placements) . zonesOf) (NonEmpty.toList (Board.seats board))
     <> fmap StackPlacement.placement (stackUpward board)
 
 -- | CR 405.2: the board's spells in the order they go on the stack, the
@@ -888,7 +889,7 @@ placeStack registry board seated =
           Just owner -> do
             placed <- placeAll registry Zone.Stack Nothing owner [StackPlacement.placement spell] sofar
             pure (placed >>= announcePlaced (StackPlacement.placement spell))
-   in Monad.foldM placeOne (Right seated) (stackUpward board)
+   in Foldable.foldlM placeOne (Right seated) (stackUpward board)
 
 -- | CR 601.2b-c: the spell just placed holds the modes its selection forces,
 -- as a cast would have stamped them. A board names no mode or target, so a
@@ -935,14 +936,14 @@ boardFailure ids board =
       placements = placementsOf board
       labels = fmap Seat.name seats <> Maybe.mapMaybe Placement.label placements
       counts = Map.fromListWith (+) (fmap (\label -> (label, 1 :: Natural.Type.Natural)) labels)
-      duplicate = fmap fst (List.find ((> 1) . snd) (Map.toAscList counts))
-      unknownController = List.find (\label -> not (Map.member label ids)) (Maybe.mapMaybe Placement.controller placements)
-      unknownProtector = List.find (\label -> not (Map.member label ids)) (Maybe.mapMaybe Placement.protector placements)
+      duplicate = fmap fst (Foldable.find ((> 1) . snd) (Map.toAscList counts))
+      unknownController = Foldable.find (\label -> not (Map.member label ids)) (Maybe.mapMaybe Placement.controller placements)
+      unknownProtector = Foldable.find (\label -> not (Map.member label ids)) (Maybe.mapMaybe Placement.protector placements)
       -- CR 809.2: one emperor per team, and an emperor is on one.
       emperors = filter Seat.emperor seats
-      illegalEmperor = List.find (maybe True (\team -> length (filter ((== Just team) . Seat.team) emperors) > 1) . Seat.team) emperors
+      illegalEmperor = Foldable.find (maybe True (\team -> Foldable.length (filter ((== Just team) . Seat.team) emperors) > 1) . Seat.team) emperors
       -- CR 810.4: one total per team, so every member shows the same one.
-      unsharedLife = List.find (\seat -> Board.sharedTeamLife board && any (\other -> Maybe.isJust (Seat.team seat) && Seat.team other == Seat.team seat && Seat.life other /= Seat.life seat) seats) seats
+      unsharedLife = Foldable.find (\seat -> Board.sharedTeamLife board && Foldable.any (\other -> Maybe.isJust (Seat.team seat) && Seat.team other == Seat.team seat && Seat.life other /= Seat.life seat) seats) seats
    in case duplicate of
         Just label -> Just (Failure.MkDuplicateLabel label)
         Nothing -> case unknownController of
@@ -960,7 +961,7 @@ placeSeats registry seated board = case seated of
     let placeZone next (zone, deck, placements) = case next of
           Left failure -> pure (Left failure)
           Right sofar -> placeAll registry zone deck pid (Foldable.toList placements) sofar
-    placed <- Monad.foldM placeZone (Right board) (zonesOf seat)
+    placed <- Foldable.foldlM placeZone (Right board) (zonesOf seat)
     case placed of
       Left failure -> pure (Left failure)
       Right next -> placeSeats registry rest next
@@ -982,14 +983,14 @@ attachAll placements board =
                 Nothing -> Left (Failure.MkIllegalAttachment host)
                 Just recipient ->
                   Right sofar {Staged.state = gs {GameState.objects = Map.adjust (\obj -> obj {Object.attachedTo = Just recipient}) oid (GameState.objects gs)}}
-   in Monad.foldM attachOne board (zip (Map.keys (GameState.objects (Staged.state board))) placements)
+   in Foldable.foldlM attachOne board (zip (Map.keys (GameState.objects (Staged.state board))) placements)
 
 -- | CR 123.1: each placement's stickers go on its object, staged as
 -- Parun.Engine.Sticker.put writes them, without its event. Run once the sheets
 -- are recorded; zips with the objects as attachAll does.
 stickerAll :: [Placement.Placement] -> Staged.Staged -> Either Failure.ScenarioFailure Staged.Staged
 stickerAll placements board =
-  let stickerOne sofar (oid, placement) = Monad.foldM (stickerPut oid) sofar (Placement.stickers placement)
+  let stickerOne sofar (oid, placement) = Foldable.foldlM (stickerPut oid) sofar (Placement.stickers placement)
       stickerPut oid sofar placed = case Map.lookup (PlacedSticker.owner placed) (Staged.seats sofar) of
         Nothing -> Left (Failure.MkUnknownOwner (PlacedSticker.owner placed))
         Just pid ->
@@ -998,11 +999,11 @@ stickerAll placements board =
               printed = do
                 player <- Map.lookup pid (GameState.players gs)
                 sheet <- Seq.lookup (Natural.toIntSaturating (PlacedSticker.sheet placed)) (Player.stickerSheets player)
-                pure (elem ref (Sticker.refsOn pid (PlacedSticker.sheet placed) sheet))
+                pure (Foldable.elem ref (Sticker.refsOn pid (PlacedSticker.sheet placed) sheet))
            in if printed == Just True
                 then Right sofar {Staged.state = Sticker.stage oid ref (PlacedSticker.position placed) gs}
                 else Left (Failure.MkUnknownPlacedSticker placed)
-   in Monad.foldM stickerOne board (zip (Map.keys (GameState.objects (Staged.state board))) placements)
+   in Foldable.foldlM stickerOne board (zip (Map.keys (GameState.objects (Staged.state board))) placements)
 
 placeAll :: (Monad m) => Registry.Registry m -> Zone.Zone -> Maybe SideDeck.SideDeck -> PlayerId.PlayerId -> [Placement.Placement] -> Staged.Staged -> m (Either Failure.ScenarioFailure Staged.Staged)
 placeAll registry zone deck owner placements board = case placements of
@@ -1053,7 +1054,7 @@ placeAll registry zone deck owner placements board = case placements of
                         -- CR 607.2n, as Setup.createDeck records it.
                         GameState.exiledBeforeGame = maybe id (Map.insert oid) (Placement.exiledWith placement) (GameState.exiledBeforeGame placed)
                       },
-                  Staged.objects = foldr (\label -> Map.insert label oid) (Staged.objects board) (Placement.label placement)
+                  Staged.objects = Foldable.foldr (\label -> Map.insert label oid) (Staged.objects board) (Placement.label placement)
                 }
         placeAll registry zone deck owner rest next
 
@@ -1266,11 +1267,11 @@ answerDedicated decider asked =
             _ -> pure Concession.Continues
         Prompt.Type.ChooseDefender who _ candidates -> do
           key <- whenOf gs (Decider.unwrap who)
-          offers <- fmap (fmap Label.unwrap) (mapM labelOf (NonEmpty.toList candidates))
+          offers <- fmap (fmap Label.unwrap) (traverse labelOf (NonEmpty.toList candidates))
           onEntry unscheduled key kind offers (takeUnqualified key kind) $ \verb -> case verb of
             Move.ChooseDefender label -> Just $ do
               pid <- resolvePlayer label
-              if List.elem pid candidates
+              if Foldable.elem pid candidates
                 then pure pid
                 else failWith (Failure.MkActionNotOffered key verb offers)
             _ -> Nothing
@@ -1278,11 +1279,11 @@ answerDedicated decider asked =
           key <- whenOf gs (Decider.unwrap who)
           offers <- describeAll gs candidates
           onEntry unscheduled key kind offers (takeUnqualified key kind) $ \verb -> case verb of
-            Move.Attack refs -> Just (fmap Foldable.toList (mapM (resolveOffered gs key kind candidates) refs))
+            Move.Attack refs -> Just (fmap Foldable.toList (traverse (resolveOffered gs key kind candidates) refs))
             _ -> Nothing
         Prompt.Type.ChooseAttackTarget who _ source candidates -> do
           key <- whenOf gs (Decider.unwrap who)
-          offers <- mapM (describeTarget gs) (NonEmpty.toList candidates)
+          offers <- traverse (describeTarget gs) (NonEmpty.toList candidates)
           onEntry unscheduled key kind offers (takeForSource gs key source) $ \verb -> case verb of
             Move.ChooseAttackTarget ref -> Just $ do
               target <- resolveEither ref gs
@@ -1291,7 +1292,7 @@ answerDedicated decider asked =
                     (Right oid, AttackTarget.OfPlaneswalker other) -> oid == other
                     (Right oid, AttackTarget.OfBattle other) -> oid == other
                     _ -> False
-              case List.find matches candidates of
+              case Foldable.find matches candidates of
                 Just chosen -> pure chosen
                 Nothing -> failWith (Failure.MkActionNotOffered key verb offers)
             _ -> Nothing
@@ -1300,7 +1301,7 @@ answerDedicated decider asked =
           key <- whenOf gs (Decider.unwrap who)
           offers <- describeAll gs candidates
           onEntry unscheduled key kind offers (takeUnqualified key kind) $ \verb -> case verb of
-            Move.Block blocks -> Just (fmap Map.fromList (mapM (resolveBlock gs key kind candidates) (Map.toAscList blocks)))
+            Move.Block blocks -> Just (fmap Map.fromList (traverse (resolveBlock gs key kind candidates) (Map.toAscList blocks)))
             _ -> Nothing
         -- CR 510.1c-d: an assignment that does not divide the creature's power
         -- among what it was offered deals nothing, so it fails here; a probe
@@ -1312,7 +1313,7 @@ answerDedicated decider asked =
           offers <- describeAll gs (Maybe.mapMaybe Recipient.objectOf (Set.toList offered))
           onEntry unscheduled key kind offers (takeForSource gs key source) $ \verb -> case verb of
             Move.AssignDamage assignment -> Just $ do
-              chosen <- fmap Map.fromList (mapM (resolveDamage gs key kind offered) (Map.toAscList assignment))
+              chosen <- fmap Map.fromList (traverse (resolveDamage gs key kind offered) (Map.toAscList assignment))
               Monad.unless (withinOffer prompt chosen) (failWith (Failure.MkUnofferedAnswer key verb kind))
               pure chosen
             _ -> Nothing
@@ -1320,7 +1321,7 @@ answerDedicated decider asked =
         -- its entries in the order offered; the engine wants their positions.
         Prompt.Type.OrderTriggers who _ entries -> do
           key <- whenOf gs (Decider.unwrap who)
-          offers <- mapM (describeTriggerSource gs . TriggerEntry.source) entries
+          offers <- traverse (describeTriggerSource gs . TriggerEntry.source) entries
           onEntry unscheduled key kind offers (takeUnqualified key kind) $ \verb -> case verb of
             Move.OrderTriggers named -> Just (orderTriggers gs key verb offers entries (Foldable.toList named))
             _ -> Nothing
@@ -1434,7 +1435,7 @@ answerDedicated decider asked =
           offers <- describeAll gs group
           onEntry unscheduled key kind offers (takeUnqualified key kind) $ \verb -> case verb of
             Move.OrderTimestamps refs -> Just $ do
-              chosen <- mapM (resolveOffered gs key kind group) (Foldable.toList refs)
+              chosen <- traverse (resolveOffered gs key kind group) (Foldable.toList refs)
               if List.sort chosen == List.sort group
                 then pure (Maybe.mapMaybe (\oid -> List.elemIndex oid group >>= Int.toNatural) chosen)
                 else failWith (Failure.MkActionNotOffered key verb offers)
@@ -1451,7 +1452,7 @@ takeAnswer gs decider kind = do
         Entry.Refuse (Move.Answer answer) -> Answer.prompt answer == kind
         _ -> False
   entries <- queueAt key
-  pure (fmap (\(index, timed) -> (key, index, timed)) (List.find (names . snd) (zip [0 ..] (Foldable.toList entries))))
+  pure (fmap (\(index, timed) -> (key, index, timed)) (Foldable.find (names . snd) (zip [0 ..] (Foldable.toList entries))))
 
 -- | The key a prompt's entries carry: its decider's, or the active player's
 -- for a prompt nobody decides.
@@ -1523,132 +1524,132 @@ legalAnswer gs prompt chosen = case prompt of
 -- engine judges whole; the groups below say which.
 withinOffer :: Prompt.Type.Prompt r -> r -> Bool
 withinOffer prompt chosen = case prompt of
-  Prompt.Type.RandomCard names -> elem chosen names
-  Prompt.Type.ChooseConjuredCard _ _ names -> elem chosen names
-  Prompt.Type.RandomPlayer players -> elem chosen players
-  Prompt.Type.RandomTarget targets -> elem chosen targets
-  Prompt.Type.RandomClause clauses -> elem chosen clauses
-  Prompt.Type.ChooseOpponent _ _ _ _ players -> elem chosen players
-  Prompt.Type.ChoosePlayer _ _ _ players -> elem chosen players
+  Prompt.Type.RandomCard names -> Foldable.elem chosen names
+  Prompt.Type.ChooseConjuredCard _ _ names -> Foldable.elem chosen names
+  Prompt.Type.RandomPlayer players -> Foldable.elem chosen players
+  Prompt.Type.RandomTarget targets -> Foldable.elem chosen targets
+  Prompt.Type.RandomClause clauses -> Foldable.elem chosen clauses
+  Prompt.Type.ChooseOpponent _ _ _ _ players -> Foldable.elem chosen players
+  Prompt.Type.ChoosePlayer _ _ _ players -> Foldable.elem chosen players
   Prompt.Type.ChooseProliferate _ _ objects players ->
-    all (\y -> elem y objects) (fst chosen) && all (\y -> elem y players) (snd chosen)
-  Prompt.Type.ChooseCardInGraveyard _ _ _ cards _ -> elem chosen cards
-  Prompt.Type.ChooseCardFromAmong _ _ _ cards -> elem chosen cards
-  Prompt.Type.Search _ _ cards _ -> all (\y -> elem y cards) chosen
-  Prompt.Type.CastWhileSearching _ _ offers -> all (\y -> elem y offers) chosen
-  Prompt.Type.ChooseTimeTravel _ _ _ objects -> all (\y -> elem y objects) (Map.keys chosen)
-  Prompt.Type.ChooseSacrifices _ _ _ objects _ _ -> all (\y -> elem y objects) chosen
-  Prompt.Type.ChooseOfferedCastSpell _ _ offers -> elem chosen offers
+    Foldable.all (\y -> Foldable.elem y objects) (fst chosen) && Foldable.all (\y -> Foldable.elem y players) (snd chosen)
+  Prompt.Type.ChooseCardInGraveyard _ _ _ cards _ -> Foldable.elem chosen cards
+  Prompt.Type.ChooseCardFromAmong _ _ _ cards -> Foldable.elem chosen cards
+  Prompt.Type.Search _ _ cards _ -> Foldable.all (\y -> Foldable.elem y cards) chosen
+  Prompt.Type.CastWhileSearching _ _ offers -> Foldable.all (\y -> Foldable.elem y offers) chosen
+  Prompt.Type.ChooseTimeTravel _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) (Map.keys chosen)
+  Prompt.Type.ChooseSacrifices _ _ _ objects _ _ -> Foldable.all (\y -> Foldable.elem y objects) chosen
+  Prompt.Type.ChooseOfferedCastSpell _ _ offers -> Foldable.elem chosen offers
   Prompt.Type.RollDie sides -> 1 <= chosen && chosen <= sides
   Prompt.Type.RandomNumber low high -> low <= chosen && chosen <= high
   Prompt.Type.ChooseMixedCounterRemoval _ _ _ _ _ bearers -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
   Prompt.Type.ChoosePlayerCounterRemoval _ _ _ _ _ bearers -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
   Prompt.Type.ChooseWordSwap _ _ _ _ families forbidden -> Engine.TextWord.swappable families forbidden chosen
-  Prompt.Type.RandomFirstPlayer players -> elem chosen players
-  Prompt.Type.RandomObject objects -> elem chosen objects
-  Prompt.Type.RandomStickerSheet slots -> elem chosen slots
-  Prompt.Type.ChooseDieResult _ _ _ results -> toInteger chosen < toInteger (length results)
-  Prompt.Type.ChooseCoinResult _ _ faces -> elem chosen faces
-  Prompt.Type.ChooseDiscard _ _ cards _ _ -> all (\y -> elem y cards) chosen
-  Prompt.Type.ChooseScry _ _ cards -> all (\y -> elem y cards) (uncurry (<>) chosen)
-  Prompt.Type.ChooseSurveil _ _ cards -> all (\y -> elem y cards) (uncurry (<>) chosen)
-  Prompt.Type.ChooseFateseal _ _ _ cards -> all (\y -> elem y cards) (uncurry (<>) chosen)
-  Prompt.Type.ChooseDefender _ _ players -> elem chosen players
-  Prompt.Type.ChooseRingBearer _ _ objects -> elem chosen objects
-  Prompt.Type.ChooseBolster _ _ _ objects -> elem chosen objects
-  Prompt.Type.ChooseAmass _ _ _ objects -> elem chosen objects
-  Prompt.Type.ChooseBlight _ _ _ objects -> elem chosen objects
-  Prompt.Type.ChooseBehold _ _ _ objects -> elem chosen objects
-  Prompt.Type.ChooseVote _ _ _ choices abstain -> maybe abstain (\y -> elem y choices) chosen
+  Prompt.Type.RandomFirstPlayer players -> Foldable.elem chosen players
+  Prompt.Type.RandomObject objects -> Foldable.elem chosen objects
+  Prompt.Type.RandomStickerSheet slots -> Foldable.elem chosen slots
+  Prompt.Type.ChooseDieResult _ _ _ results -> toInteger chosen < toInteger (Foldable.length results)
+  Prompt.Type.ChooseCoinResult _ _ faces -> Foldable.elem chosen faces
+  Prompt.Type.ChooseDiscard _ _ cards _ _ -> Foldable.all (\y -> Foldable.elem y cards) chosen
+  Prompt.Type.ChooseScry _ _ cards -> Foldable.all (\y -> Foldable.elem y cards) (uncurry (<>) chosen)
+  Prompt.Type.ChooseSurveil _ _ cards -> Foldable.all (\y -> Foldable.elem y cards) (uncurry (<>) chosen)
+  Prompt.Type.ChooseFateseal _ _ _ cards -> Foldable.all (\y -> Foldable.elem y cards) (uncurry (<>) chosen)
+  Prompt.Type.ChooseDefender _ _ players -> Foldable.elem chosen players
+  Prompt.Type.ChooseRingBearer _ _ objects -> Foldable.elem chosen objects
+  Prompt.Type.ChooseBolster _ _ _ objects -> Foldable.elem chosen objects
+  Prompt.Type.ChooseAmass _ _ _ objects -> Foldable.elem chosen objects
+  Prompt.Type.ChooseBlight _ _ _ objects -> Foldable.elem chosen objects
+  Prompt.Type.ChooseBehold _ _ _ objects -> Foldable.elem chosen objects
+  Prompt.Type.ChooseVote _ _ _ choices abstain -> maybe abstain (\y -> Foldable.elem y choices) chosen
   Prompt.Type.ChooseCounterKind _ _ for kinds -> case for of
-    CounterKindFor.AnotherOnPlayer _ -> elem chosen kinds
-    CounterKindFor.MovedBetween _ _ -> elem chosen kinds
-    CounterKindFor.EnteringWith _ -> elem chosen kinds
-    CounterKindFor.AnotherOn _ -> elem chosen kinds
-    CounterKindFor.PlacedOn _ -> elem chosen kinds
-  Prompt.Type.ChooseMovedCounterOrNone _ _ _ _ kinds -> all (\y -> elem y kinds) chosen
-  Prompt.Type.ChooseDamageSource _ _ _ objects -> elem chosen objects
-  Prompt.Type.ChooseCardInHand _ _ _ cards -> elem chosen cards
-  Prompt.Type.ChooseAnyNumber _ _ _ _ objects _ _ -> all (\y -> elem y objects) chosen
-  Prompt.Type.ChooseDungeon _ _ dungeons -> elem chosen dungeons
-  Prompt.Type.ChooseSticker _ _ _ offered -> elem chosen offered
-  Prompt.Type.ChooseStickerOrNone _ _ _ offered -> all (\y -> elem y offered) chosen
-  Prompt.Type.ChooseNamePosition _ _ _ positions -> elem chosen positions
-  Prompt.Type.ChooseTurnMarker _ _ markers -> elem chosen markers
-  Prompt.Type.ChooseCompanion _ _ companions -> all (\y -> elem y companions) chosen
-  Prompt.Type.ChooseRoom _ _ _ rooms -> elem chosen rooms
-  Prompt.Type.ChooseHalf _ _ _ names -> elem chosen names
-  Prompt.Type.ChooseWord _ _ _ offered -> elem chosen offered
-  Prompt.Type.ChooseLegend _ _ objects -> elem chosen objects
-  Prompt.Type.ChooseAttackTarget _ _ _ targets -> elem chosen targets
-  Prompt.Type.ChooseEnlist _ _ _ objects -> all (\y -> elem y objects) chosen
-  Prompt.Type.ChooseEncode _ _ _ objects -> all (\y -> elem y objects) chosen
-  Prompt.Type.ChooseRerolledDie _ _ _ objects -> all (\y -> elem y objects) chosen
-  Prompt.Type.ChooseSearchZones _ _ places -> all (\y -> Set.member y places) chosen
+    CounterKindFor.AnotherOnPlayer _ -> Foldable.elem chosen kinds
+    CounterKindFor.MovedBetween _ _ -> Foldable.elem chosen kinds
+    CounterKindFor.EnteringWith _ -> Foldable.elem chosen kinds
+    CounterKindFor.AnotherOn _ -> Foldable.elem chosen kinds
+    CounterKindFor.PlacedOn _ -> Foldable.elem chosen kinds
+  Prompt.Type.ChooseMovedCounterOrNone _ _ _ _ kinds -> Foldable.all (\y -> Foldable.elem y kinds) chosen
+  Prompt.Type.ChooseDamageSource _ _ _ objects -> Foldable.elem chosen objects
+  Prompt.Type.ChooseCardInHand _ _ _ cards -> Foldable.elem chosen cards
+  Prompt.Type.ChooseAnyNumber _ _ _ _ objects _ _ -> Foldable.all (\y -> Foldable.elem y objects) chosen
+  Prompt.Type.ChooseDungeon _ _ dungeons -> Foldable.elem chosen dungeons
+  Prompt.Type.ChooseSticker _ _ _ offered -> Foldable.elem chosen offered
+  Prompt.Type.ChooseStickerOrNone _ _ _ offered -> Foldable.all (\y -> Foldable.elem y offered) chosen
+  Prompt.Type.ChooseNamePosition _ _ _ positions -> Foldable.elem chosen positions
+  Prompt.Type.ChooseTurnMarker _ _ markers -> Foldable.elem chosen markers
+  Prompt.Type.ChooseCompanion _ _ companions -> Foldable.all (\y -> Foldable.elem y companions) chosen
+  Prompt.Type.ChooseRoom _ _ _ rooms -> Foldable.elem chosen rooms
+  Prompt.Type.ChooseHalf _ _ _ names -> Foldable.elem chosen names
+  Prompt.Type.ChooseWord _ _ _ offered -> Foldable.elem chosen offered
+  Prompt.Type.ChooseLegend _ _ objects -> Foldable.elem chosen objects
+  Prompt.Type.ChooseAttackTarget _ _ _ targets -> Foldable.elem chosen targets
+  Prompt.Type.ChooseEnlist _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) chosen
+  Prompt.Type.ChooseEncode _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) chosen
+  Prompt.Type.ChooseRerolledDie _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) chosen
+  Prompt.Type.ChooseSearchZones _ _ places -> Foldable.all (\y -> Set.member y places) chosen
   Prompt.Type.ChooseX _ _ _ _ least greatest -> case chosen of
     XDecision.Announces x -> least <= x && x <= greatest
     XDecision.Withdraws -> True
-  Prompt.Type.ChooseLearn _ _ _ modes -> all (\y -> elem y modes) chosen
-  Prompt.Type.ChooseSplice _ _ _ offers -> all (\y -> elem y (fmap fst offers)) chosen
-  Prompt.Type.ChooseAssistant _ _ _ players -> all (\y -> elem y players) chosen
-  Prompt.Type.ChooseRevealOnEntry _ _ _ cards -> all (\y -> elem y cards) chosen
-  Prompt.Type.ChooseManaType _ _ _ types -> elem chosen types
-  Prompt.Type.ChooseCardType _ _ _ types -> elem chosen types
-  Prompt.Type.ChooseColor _ _ _ colors -> elem chosen colors
-  Prompt.Type.ChooseDesignation _ _ _ sectors -> elem chosen sectors
-  Prompt.Type.ChooseProtector _ _ _ players -> elem chosen players
-  Prompt.Type.ChooseActivePlayer _ _ players -> elem chosen players
-  Prompt.Type.ChooseExilesFromGraveyard _ _ _ cards _ -> all (\y -> elem y cards) chosen
-  Prompt.Type.ChooseMaterials _ _ _ objects _ _ -> all (\y -> elem y objects) chosen
-  Prompt.Type.ChooseExilesTotalling _ _ _ _ cards _ _ _ -> all (\y -> elem y (fmap fst cards)) chosen
-  Prompt.Type.ChoosePermanent _ _ _ objects _ _ -> elem chosen objects
-  Prompt.Type.ChooseForTotalPower _ _ _ _ objects _ -> all (\y -> elem y (fmap fst objects)) chosen
-  Prompt.Type.ChooseTaps _ _ _ _ objects _ -> all (\y -> elem y objects) chosen
-  Prompt.Type.ChooseReturns _ _ _ objects _ -> all (\y -> elem y objects) chosen
-  Prompt.Type.ChooseExiles _ _ _ objects _ -> all (\y -> elem y objects) chosen
-  Prompt.Type.ChooseCounterRemoval _ _ _ objects -> elem chosen objects
+  Prompt.Type.ChooseLearn _ _ _ modes -> Foldable.all (\y -> Foldable.elem y modes) chosen
+  Prompt.Type.ChooseSplice _ _ _ offers -> Foldable.all (\y -> Foldable.elem y (fmap fst offers)) chosen
+  Prompt.Type.ChooseAssistant _ _ _ players -> Foldable.all (\y -> Foldable.elem y players) chosen
+  Prompt.Type.ChooseRevealOnEntry _ _ _ cards -> Foldable.all (\y -> Foldable.elem y cards) chosen
+  Prompt.Type.ChooseManaType _ _ _ types -> Foldable.elem chosen types
+  Prompt.Type.ChooseCardType _ _ _ types -> Foldable.elem chosen types
+  Prompt.Type.ChooseColor _ _ _ colors -> Foldable.elem chosen colors
+  Prompt.Type.ChooseDesignation _ _ _ sectors -> Foldable.elem chosen sectors
+  Prompt.Type.ChooseProtector _ _ _ players -> Foldable.elem chosen players
+  Prompt.Type.ChooseActivePlayer _ _ players -> Foldable.elem chosen players
+  Prompt.Type.ChooseExilesFromGraveyard _ _ _ cards _ -> Foldable.all (\y -> Foldable.elem y cards) chosen
+  Prompt.Type.ChooseMaterials _ _ _ objects _ _ -> Foldable.all (\y -> Foldable.elem y objects) chosen
+  Prompt.Type.ChooseExilesTotalling _ _ _ _ cards _ _ _ -> Foldable.all (\y -> Foldable.elem y (fmap fst cards)) chosen
+  Prompt.Type.ChoosePermanent _ _ _ objects _ _ -> Foldable.elem chosen objects
+  Prompt.Type.ChooseForTotalPower _ _ _ _ objects _ -> Foldable.all (\y -> Foldable.elem y (fmap fst objects)) chosen
+  Prompt.Type.ChooseTaps _ _ _ _ objects _ -> Foldable.all (\y -> Foldable.elem y objects) chosen
+  Prompt.Type.ChooseReturns _ _ _ objects _ -> Foldable.all (\y -> Foldable.elem y objects) chosen
+  Prompt.Type.ChooseExiles _ _ _ objects _ -> Foldable.all (\y -> Foldable.elem y objects) chosen
+  Prompt.Type.ChooseCounterRemoval _ _ _ objects -> Foldable.elem chosen objects
   Prompt.Type.ChooseCounterRemovalAmong _ _ _ _ bearers -> Map.isSubmapOfBy (<=) chosen bearers
   Prompt.Type.ChooseCounterRemovalAtLeast _ _ _ _ bearers -> Map.isSubmapOfBy (<=) chosen bearers
   Prompt.Type.ChooseCounterRemovalUpTo _ _ _ _ bearers -> Map.isSubmapOfBy (<=) chosen bearers
-  Prompt.Type.ChooseDistribution _ _ _ _ candidates -> all (\y -> elem y candidates) (Map.keys chosen)
+  Prompt.Type.ChooseDistribution _ _ _ _ candidates -> Foldable.all (\y -> Foldable.elem y candidates) (Map.keys chosen)
   Prompt.Type.ChooseDivision _ _ _ dividing targets -> Target.divides dividing targets chosen
-  Prompt.Type.ChooseAttachment _ _ _ objects -> elem chosen objects
-  Prompt.Type.ChoosePlayPermission _ _ _ permissions -> elem chosen permissions
-  Prompt.Type.ChooseHeldPermission _ _ _ permissions -> elem chosen permissions
-  Prompt.Type.ChooseClause _ _ _ _ clauses neither _ -> maybe neither (\y -> elem y clauses) chosen
-  Prompt.Type.ChooseModes _ _ _ modes _ -> all (\y -> Set.member y modes) chosen
-  Prompt.Type.ChooseManaToSpend _ _ units -> elem chosen units
-  Prompt.Type.ChooseManaSpentOnX _ _ _ shares -> elem chosen shares
-  Prompt.Type.AnnouncePhyrexianPayment _ _ _ _ payments -> elem chosen payments
-  Prompt.Type.AnnounceHybridPayment _ _ _ _ payments -> elem chosen payments
-  Prompt.Type.AnnounceHybridHalf _ _ _ _ types -> elem chosen types
-  Prompt.Type.ChooseHybridHalf _ _ _ _ symbols -> elem chosen symbols
-  Prompt.Type.ChooseReducedCost _ _ _ costs -> elem chosen costs
-  Prompt.Type.Bottom _ _ cards _ -> all (\y -> elem y cards) chosen
-  Prompt.Type.MulliganAction _ _ actions -> all (\y -> elem y actions) chosen
-  Prompt.Type.OpeningHandAction _ _ actions -> all (\y -> elem y actions) chosen
-  Prompt.Type.ChooseCost _ _ _ costs _ _ -> elem chosen costs
-  Prompt.Type.ChooseManaSource _ _ _ candidates _ -> all (\y -> elem y candidates) chosen
-  Prompt.Type.ChooseExtraManaSource _ _ candidates -> all (\y -> elem y candidates) chosen
-  Prompt.Type.ChooseCopyTarget _ _ _ objects -> all (\y -> elem y objects) chosen
-  Prompt.Type.ChooseManaYield _ _ _ options -> elem chosen options
-  Prompt.Type.ChooseLoopMembers _ _ _ howMany members -> all (\y -> elem y members) chosen && (howMany /= LoopMembers.One || length chosen == 1)
-  Prompt.Type.ChoosePile _ _ _ piles _ -> elem chosen piles
-  Prompt.Type.ChooseFromOutsideTheGame _ _ cards least most -> all (\y -> elem y (fmap fst cards)) chosen && least <= List.genericLength chosen && List.genericLength chosen <= most
-  Prompt.Type.DeclareAttackers _ _ attackers -> all (\y -> elem y attackers) chosen
-  Prompt.Type.DeclareBands _ _ attackers -> all (all (\y -> elem y attackers)) chosen
-  Prompt.Type.DividePiles _ _ creatures _ -> all (all (\y -> elem y creatures)) chosen
-  Prompt.Type.DeclareBlockers _ _ blockers attackers -> all (\y -> elem y (fmap fst blockers)) (Map.keys chosen) && all (all (\y -> elem y attackers)) chosen
+  Prompt.Type.ChooseAttachment _ _ _ objects -> Foldable.elem chosen objects
+  Prompt.Type.ChoosePlayPermission _ _ _ permissions -> Foldable.elem chosen permissions
+  Prompt.Type.ChooseHeldPermission _ _ _ permissions -> Foldable.elem chosen permissions
+  Prompt.Type.ChooseClause _ _ _ _ clauses neither _ -> maybe neither (\y -> Foldable.elem y clauses) chosen
+  Prompt.Type.ChooseModes _ _ _ modes _ -> Foldable.all (\y -> Set.member y modes) chosen
+  Prompt.Type.ChooseManaToSpend _ _ units -> Foldable.elem chosen units
+  Prompt.Type.ChooseManaSpentOnX _ _ _ shares -> Foldable.elem chosen shares
+  Prompt.Type.AnnouncePhyrexianPayment _ _ _ _ payments -> Foldable.elem chosen payments
+  Prompt.Type.AnnounceHybridPayment _ _ _ _ payments -> Foldable.elem chosen payments
+  Prompt.Type.AnnounceHybridHalf _ _ _ _ types -> Foldable.elem chosen types
+  Prompt.Type.ChooseHybridHalf _ _ _ _ symbols -> Foldable.elem chosen symbols
+  Prompt.Type.ChooseReducedCost _ _ _ costs -> Foldable.elem chosen costs
+  Prompt.Type.Bottom _ _ cards _ -> Foldable.all (\y -> Foldable.elem y cards) chosen
+  Prompt.Type.MulliganAction _ _ actions -> Foldable.all (\y -> Foldable.elem y actions) chosen
+  Prompt.Type.OpeningHandAction _ _ actions -> Foldable.all (\y -> Foldable.elem y actions) chosen
+  Prompt.Type.ChooseCost _ _ _ costs _ _ -> Foldable.elem chosen costs
+  Prompt.Type.ChooseManaSource _ _ _ candidates _ -> Foldable.all (\y -> Foldable.elem y candidates) chosen
+  Prompt.Type.ChooseExtraManaSource _ _ candidates -> Foldable.all (\y -> Foldable.elem y candidates) chosen
+  Prompt.Type.ChooseCopyTarget _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) chosen
+  Prompt.Type.ChooseManaYield _ _ _ options -> Foldable.elem chosen options
+  Prompt.Type.ChooseLoopMembers _ _ _ howMany members -> Foldable.all (\y -> Foldable.elem y members) chosen && (howMany /= LoopMembers.One || Foldable.length chosen == 1)
+  Prompt.Type.ChoosePile _ _ _ piles _ -> Foldable.elem chosen piles
+  Prompt.Type.ChooseFromOutsideTheGame _ _ cards least most -> Foldable.all (\y -> Foldable.elem y (fmap fst cards)) chosen && least <= List.genericLength chosen && List.genericLength chosen <= most
+  Prompt.Type.DeclareAttackers _ _ attackers -> Foldable.all (\y -> Foldable.elem y attackers) chosen
+  Prompt.Type.DeclareBands _ _ attackers -> Foldable.all (Foldable.all (\y -> Foldable.elem y attackers)) chosen
+  Prompt.Type.DividePiles _ _ creatures _ -> Foldable.all (Foldable.all (\y -> Foldable.elem y creatures)) chosen
+  Prompt.Type.DeclareBlockers _ _ blockers attackers -> Foldable.all (\y -> Foldable.elem y (fmap fst blockers)) (Map.keys chosen) && Foldable.all (Foldable.all (\y -> Foldable.elem y attackers)) chosen
   Prompt.Type.ChooseTargets _ _ _ offered -> Map.isSubmapOfBy (\picked (_, legal) -> Set.isSubsetOf picked legal) chosen offered
-  Prompt.Type.AnnounceTargets _ _ _ offered -> all (\y -> Map.member y offered) (Map.keys chosen)
+  Prompt.Type.AnnounceTargets _ _ _ offered -> Foldable.all (\y -> Map.member y offered) (Map.keys chosen)
   Prompt.Type.AssignCombatDamage _ _ _ offered _ _ power -> Damage.wellFormedAssignment offered power chosen
-  Prompt.Type.ChooseRedistribution _ _ totals -> all (\y -> elem y (fmap fst totals)) (Map.keys chosen <> Map.elems chosen)
-  Prompt.Type.ChooseDistributedMovedCounters _ _ _ _ _ candidates -> all (\y -> elem y candidates) (Map.keys chosen)
+  Prompt.Type.ChooseRedistribution _ _ totals -> Foldable.all (\y -> Foldable.elem y (fmap fst totals)) (Map.keys chosen <> Map.elems chosen)
+  Prompt.Type.ChooseDistributedMovedCounters _ _ _ _ _ candidates -> Foldable.all (\y -> Foldable.elem y candidates) (Map.keys chosen)
   Prompt.Type.ChooseMovedCounters _ _ _ _ available -> Map.isSubmapOfBy (<=) chosen available
   Prompt.Type.ChooseMovedCountersAtLeastOne _ _ _ _ available -> Map.isSubmapOfBy (<=) chosen available
   Prompt.Type.ChooseStoredRerolls _ _ _ stored -> Map.isSubmapOfBy (<=) chosen stored
   -- Indices into the results offered.
-  Prompt.Type.RerollDice _ _ results _ -> all (< List.genericLength (NonEmpty.toList results)) chosen
+  Prompt.Type.RerollDice _ _ results _ -> Foldable.all (< List.genericLength (NonEmpty.toList results)) chosen
   -- An index into the list offered.
   Prompt.Type.ChooseReplacement _ _ entries -> indexInto entries chosen
   Prompt.Type.ChooseEntryOption _ _ _ options -> indexInto options chosen
@@ -1673,7 +1674,7 @@ withinOffer prompt chosen = case prompt of
   -- A number up to a bound.
   Prompt.Type.ChooseAssistAmount _ _ _ most -> chosen <= most
   Prompt.Type.ChoosePaidEnergy _ _ _ most -> chosen <= most
-  Prompt.Type.ChooseNumber _ _ _ least _ most -> least <= chosen && all (chosen <=) most
+  Prompt.Type.ChooseNumber _ _ _ least _ most -> least <= chosen && Foldable.all (chosen <=) most
   -- Every value of the answer's type is on offer: a yes or no, a coin face, a
   -- side, an end of the library, a decision whose every arm the prompt allows.
   Prompt.Type.CallCoin {} -> True
@@ -1736,7 +1737,7 @@ withinOffer prompt chosen = case prompt of
 
 -- Whether an index answer points into the list offered.
 indexInto :: [a] -> Natural.Type.Natural -> Bool
-indexInto offered i = toInteger i < toInteger (length offered)
+indexInto offered i = toInteger i < toInteger (Foldable.length offered)
 
 -- Whether an ordering answer is a permutation of the offered list's indices.
 permutationOf :: [a] -> [Natural.Type.Natural] -> Bool
@@ -1765,7 +1766,7 @@ answerActionPrompt gs pid actions prompt = do
         -- A recording's answer, by the action's place in the offer.
         Entry.Do (Move.Answer answer) -> Answer.prompt answer == Text.pack "ChooseAction"
         _ -> False
-  case List.find (takesPriority . snd) (zip [0 ..] (Foldable.toList entries)) of
+  case Foldable.find (takesPriority . snd) (zip [0 ..] (Foldable.toList entries)) of
     Nothing -> pure Action.Pass
     Just (index, timed) -> case (Timed.source timed, Timed.entry timed) of
       (Just ref, _) -> failWith (Failure.MkUnexpectedQualifier key (Text.pack "ChooseAction") ref)
@@ -1825,7 +1826,7 @@ happened verb before after = case verb of
     let cast logged = case LoggedEvent.event logged of
           GameEvent.SpellCast {} -> True
           _ -> False
-     in any cast (Seq.drop (Seq.length (TurnRegisters.events (GameState.turn before))) (TurnRegisters.events (GameState.turn after)))
+     in Foldable.any cast (Seq.drop (Seq.length (TurnRegisters.events (GameState.turn before))) (TurnRegisters.events (GameState.turn after)))
   _ -> not (untouched before after)
 
 -- | Whether a state is the one a move was taken on, but for the bookkeeping
@@ -1869,7 +1870,7 @@ runLeadingChecks key gs = takeLeadingChecks (const (not . readsPrompt)) key gs N
 runPromptChecks :: GameState.GameState -> Maybe Label.Label -> Prompt.Type.Prompt r -> Run ()
 runPromptChecks gs decider prompt = do
   key <- deciderKey gs decider
-  takeLeadingChecks (\behind check -> readsPrompt check || (behind && any (\view -> readsView view check) [View.Witnessed, View.ChosenNumbers])) key gs (Just (MkAskedPrompt prompt)) False
+  takeLeadingChecks (\behind check -> readsPrompt check || (behind && Foldable.any (\view -> readsView view check) [View.Witnessed, View.ChosenNumbers])) key gs (Just (MkAskedPrompt prompt)) False
 
 readsPrompt :: Check.Check -> Bool
 readsPrompt = readsView View.Prompt
@@ -1910,8 +1911,8 @@ actionsMatching :: GameState.GameState -> Move.Move -> [Action.Action] -> Run [A
 actionsMatching gs verb actions = case verb of
   Move.Cast casting -> do
     oid <- resolveObject (Casting.object casting) gs
-    let facingMatches facing = all (== Facing.isFaceDown facing) (Casting.faceDown casting)
-        faceMatches name = all (== name) (Casting.face casting)
+    let facingMatches facing = Foldable.all (== Facing.isFaceDown facing) (Casting.faceDown casting)
+        faceMatches name = Foldable.all (== name) (Casting.face casting)
     pure (filter (\action -> case action of Action.Cast candidate name facing -> candidate == oid && faceMatches name && facingMatches facing; _ -> False) actions)
   Move.PlayLand ref -> do
     oid <- resolveObject ref gs
@@ -1966,7 +1967,7 @@ answerActionChoice key verb choices asked =
             if Natural.length targets /= count && not undone
               then unexpected
               else do
-                resolved <- mapM (\ref -> resolveRecipient gs ref candidates (unoffered ref)) targets
+                resolved <- traverse (\ref -> resolveRecipient gs ref candidates (unoffered ref)) targets
                 let selected = Set.fromList resolved
                 if Natural.length selected == Natural.length targets && (undone || Natural.length selected == count)
                   then do
@@ -2058,8 +2059,8 @@ namedCandidate choices candidate =
         (CostOffer.ByNoKeyword, Nothing) -> not arming
         (CostOffer.Arming, _) -> arming
         _ -> False
-   in all ((== Cost.mana (CandidateCost.cost candidate)) . Just) (Choices.cost choices)
-        && all offered (Choices.costOffer choices)
+   in Foldable.all ((== Cost.mana (CandidateCost.cost candidate)) . Just) (Choices.cost choices)
+        && Foldable.all offered (Choices.costOffer choices)
 
 -- | Whether a refused action left the state as it found it: the stack and the
 -- acting player's hand unchanged, and no permanent added to their
@@ -2128,7 +2129,7 @@ expect key gs asked check = do
     Just actual -> do
       remaining <- State.gets queues
       let step moment = (When.turn moment, When.phase moment)
-          earlier moment = any (\now -> When.depth moment == When.depth now && step moment < step now) key
+          earlier moment = Foldable.any (\now -> When.depth moment == When.depth now && step moment < step now) key
           skipped = foldMap snd (filter (earlier . fst) (Map.toAscList remaining))
       failWith (Failure.MkCheckFailed key check actual skipped)
 
@@ -2169,7 +2170,7 @@ observe gs asked check = case check of
     let actual = Projection.cardTypesOf oid gs
     pure (if actual == types then Nothing else Just (Text.pack (show (Set.toList actual))))
   Check.Attackers (AttackersAre.MkAttackersAre expected) -> do
-    wanted <- fmap Map.fromList (mapM (\(attacker, target) -> (,) <$> resolveObject attacker gs <*> resolveEither target gs) (Map.toList expected))
+    wanted <- fmap Map.fromList (traverse (\(attacker, target) -> (,) <$> resolveObject attacker gs <*> resolveEither target gs) (Map.toList expected))
     let actual = Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))
         targetOf target = case target of
           AttackTarget.OfPlayer pid -> Left pid
@@ -2178,11 +2179,11 @@ observe gs asked check = case check of
     if fmap targetOf actual == wanted
       then pure Nothing
       else do
-        described <- mapM (\(attacker, target) -> (\a t -> a <> Text.pack " attacking " <> t) <$> describeObject gs attacker <*> describeTarget gs target) (Map.toList actual)
-        pure (Just (if null described then Text.pack "nothing attacking" else Text.intercalate (Text.pack ", ") described))
+        described <- traverse (\(attacker, target) -> (\a t -> a <> Text.pack " attacking " <> t) <$> describeObject gs attacker <*> describeTarget gs target) (Map.toList actual)
+        pure (Just (if Foldable.null described then Text.pack "nothing attacking" else Text.intercalate (Text.pack ", ") described))
   Check.Blockers (BlockersAre.MkBlockersAre ref expected) -> do
     oid <- resolveObject ref gs
-    wanted <- traverse (fmap Set.fromList . mapM (\x -> resolveObject x gs) . Set.toList) expected
+    wanted <- traverse (fmap Set.fromList . traverse (\x -> resolveObject x gs) . Set.toList) expected
     let actual = Map.lookup oid (Combat.Type.blockers (TurnRegisters.combat (GameState.turn gs)))
     if actual == wanted
       then pure Nothing
@@ -2190,7 +2191,7 @@ observe gs asked check = case check of
         Nothing -> pure (Just (Text.pack "unblocked"))
         Just blockers -> fmap (\named -> Just (Text.pack "blocked by [" <> Text.intercalate (Text.pack ", ") named <> Text.pack "]")) (describeAll gs (Set.toList blockers))
   Check.Defenders (DefendersAre.MkDefendersAre expected) -> do
-    actual <- mapM labelOf (Combat.Type.defenders (TurnRegisters.combat (GameState.turn gs)))
+    actual <- traverse labelOf (Combat.Type.defenders (TurnRegisters.combat (GameState.turn gs)))
     pure (if actual == expected then Nothing else Just (Text.pack (show (fmap Label.unwrap actual))))
   Check.PlayerCounters (PlayerCountersAre.MkPlayerCountersAre label kind count) -> do
     pid <- resolvePlayer label
@@ -2244,7 +2245,7 @@ queueAt key = State.gets (Map.findWithDefault Seq.empty key . queues)
 takeMove :: When.When -> Run (Maybe (Int, Timed.Timed))
 takeMove key = do
   entries <- queueAt key
-  pure (List.find (isMove . snd) (zip [0 ..] (Foldable.toList entries)))
+  pure (Foldable.find (isMove . snd) (zip [0 ..] (Foldable.toList entries)))
 
 isMove :: Timed.Timed -> Bool
 isMove timed = case Timed.entry timed of
@@ -2271,9 +2272,9 @@ takeForSource :: GameState.GameState -> When.When -> ObjectId.ObjectId -> Run (M
 takeForSource gs key source = do
   entries <- queueAt key
   let moves = filter (isMove . snd) (zip [0 ..] (Foldable.toList entries))
-  qualifiers <- mapM (\(index, timed) -> fmap (\oid -> (index, timed, oid)) (traverse (\ref -> resolveObject ref gs) (Timed.source timed))) moves
-  let qualified = List.find (\(_, _, oid) -> oid == Just source) qualifiers
-      unqualified = List.find (\(_, _, oid) -> Maybe.isNothing oid) qualifiers
+  qualifiers <- traverse (\(index, timed) -> fmap (\oid -> (index, timed, oid)) (traverse (\ref -> resolveObject ref gs) (Timed.source timed))) moves
+  let qualified = Foldable.find (\(_, _, oid) -> oid == Just source) qualifiers
+      unqualified = Foldable.find (\(_, _, oid) -> Maybe.isNothing oid) qualifiers
   pure (fmap (\(index, timed, _) -> (index, timed)) (Foldable.asum [qualified, unqualified]))
 
 -- | Takes the entry at `index` of the moment's queue, pausing a replay that
@@ -2337,7 +2338,7 @@ namedObjects existence name gs =
   let wanted = Registry.slugFor name
       matches oid = case Game.cardOfWithLastKnown oid gs of
         Nothing -> False
-        Just card -> any ((== wanted) . Registry.slugFor . Face.name) (NonEmpty.toList (Card.faces card))
+        Just card -> Foldable.any ((== wanted) . Registry.slugFor . Face.name) (NonEmpty.toList (Card.faces card))
    in filter matches (existing existence gs)
 
 -- | The ids of one existence, in creation order: CR 400.7's new object, or the
@@ -2351,7 +2352,7 @@ labelOf :: PlayerId.PlayerId -> Run Label.Label
 labelOf pid = State.gets (flip seatLabel pid . Staged.seats . staged)
 
 seatLabel :: Map.Map Label.Label PlayerId.PlayerId -> PlayerId.PlayerId -> Label.Label
-seatLabel seats pid = case List.find ((== pid) . snd) (Map.toList seats) of
+seatLabel seats pid = case Foldable.find ((== pid) . snd) (Map.toList seats) of
   Just (label, _) -> label
   Nothing -> Label.MkLabel (Text.pack ("player " <> show (PlayerId.unwrap pid)))
 
@@ -2442,15 +2443,15 @@ resolveEither ref gs = do
 -- the first entry not yet taken whose source it is, and every entry is taken.
 orderTriggers :: GameState.GameState -> When.When -> Move.Move -> [Text.Text] -> [TriggerEntry.TriggerEntry] -> [Maybe Reference.Reference] -> Run [Natural.Type.Natural]
 orderTriggers gs key verb offers entries named = do
-  wanted <- mapM (traverse (\x -> resolveObject x gs)) named
+  wanted <- traverse (traverse (\x -> resolveObject x gs)) named
   let sourceOf entry = case TriggerEntry.source entry of
         TriggerSource.OfObject oid -> Just oid
         TriggerSource.Sourceless -> Nothing
-      pick taken source = List.find (\i -> notElem i taken && fmap sourceOf (Maybe.listToMaybe (drop i entries)) == Just source) [0 .. length entries - 1]
+      pick taken source = Foldable.find (\i -> Foldable.notElem i taken && fmap sourceOf (Maybe.listToMaybe (drop i entries)) == Just source) [0 .. Foldable.length entries - 1]
       step acc source = acc >>= \taken -> (\i -> Just (taken <> [i])) =<< pick taken source
-  case List.foldl' step (Just []) wanted of
+  case Foldable.foldl' step (Just []) wanted of
     Just order
-      | length order == length entries -> pure (Maybe.mapMaybe Int.toNatural order)
+      | Foldable.length order == Foldable.length entries -> pure (Maybe.mapMaybe Int.toNatural order)
     _ -> failWith (Failure.MkActionNotOffered key verb offers)
 
 describeTriggerSource :: GameState.GameState -> TriggerSource.TriggerSource -> Run Text.Text
@@ -2475,7 +2476,7 @@ resolveSlots gs key verb offered chosen =
                 let unoffered ref = case undoing of
                       Just _ -> fmap (either Recipient.ToPlayer Recipient.ToObject) (resolveEither ref gs)
                       Nothing -> refused
-                selected <- fmap Set.fromList (mapM (\ref -> resolveRecipient gs ref candidates (unoffered ref)) refs)
+                selected <- fmap Set.fromList (traverse (\ref -> resolveRecipient gs ref candidates (unoffered ref)) refs)
                 if Natural.length refs == count && Natural.length selected == count then pure selected else refused
             )
             offered
@@ -2495,7 +2496,7 @@ refuseTargets gs key verb offered chosen select =
           Just (Entry.Refuse (Move.ChooseTargets later)) | recounts later -> pure ()
           _ -> halt stopped
         Map.traverseWithKey
-          (\slot refs -> fmap Set.fromList (mapM (\ref -> submit ref (maybe Set.empty snd (Map.lookup slot offered))) (Foldable.toList refs)))
+          (\slot refs -> fmap Set.fromList (traverse (\ref -> submit ref (maybe Set.empty snd (Map.lookup slot offered))) (Foldable.toList refs)))
           (Map.filter (not . Seq.null) chosen)
       refusedAlready failure = case failure of
         Failure.MkActionNotOffered {} -> True
@@ -2526,13 +2527,13 @@ knownSlots gs key verb asking chosen = case Game.lookupObject asking gs of
 -- creature you control").
 offersAll :: GameState.GameState -> Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Run Bool
 offersAll gs offered chosen =
-  fmap and . sequence $
+  fmap Foldable.and . sequenceA $
     do
       (slot, refs) <- Map.toList chosen
       Just (_, candidates) <- [Map.lookup slot offered]
       ref <- Foldable.toList refs
       pure
-        (fmap (\target -> any (matchesRecipient target) candidates) (resolveEither ref gs))
+        (fmap (\target -> Foldable.any (matchesRecipient target) candidates) (resolveEither ref gs))
 
 -- | How many targets each offered slot's entry names, within CR 601.2c's range.
 announceSlots :: When.When -> Move.Move -> Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Run (Map.Map SlotName.SlotName Natural.Type.Natural)
@@ -2552,11 +2553,11 @@ forcedAnnouncement gs key verb offered chosen counts =
   let refused :: Run b
       refused = failWith (Failure.MkActionNotOffered key verb (fmap SlotName.unwrap (Map.keys offered)))
       takes slot (_, candidates) = let n = Map.findWithDefault 0 slot counts in n == 0 || n == Natural.length candidates
-      forced = and (Map.mapWithKey takes offered) && Set.isSubsetOf (Map.keysSet (Map.filter (not . Seq.null) chosen)) (Map.keysSet offered)
+      forced = Foldable.and (Map.mapWithKey takes offered) && Set.isSubsetOf (Map.keysSet (Map.filter (not . Seq.null) chosen)) (Map.keysSet offered)
       check slot (_, candidates) = do
         let refs = Foldable.toList (Map.findWithDefault Seq.empty slot chosen)
-        resolved <- mapM (\ref -> resolveRecipient gs ref candidates refused) refs
-        Monad.unless (null refs || Set.fromList resolved == candidates) refused
+        resolved <- traverse (\ref -> resolveRecipient gs ref candidates refused) refs
+        Monad.unless (Foldable.null refs || Set.fromList resolved == candidates) refused
    in if forced then Map.traverseWithKey check offered >> pure True else pure False
 
 -- | The counts an entry names, a slot it omits naming 0, failing unless each
@@ -2570,7 +2571,7 @@ announceCounts key verb offered chosen
 -- a slot it omits names 0 targets.
 countsOffered :: Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Bool
 countsOffered offered chosen =
-  and
+  Foldable.and
     ( Map.mapWithKey
         ( \slot (range, candidates) ->
             let n = namedIn chosen slot
@@ -2601,7 +2602,7 @@ resolveRecipient gs ref offered unmatched = do
 resolveOffered :: GameState.GameState -> When.When -> Text.Text -> [ObjectId.ObjectId] -> Reference.Reference -> Run ObjectId.ObjectId
 resolveOffered gs key kind offered ref = do
   oid <- resolveObject ref gs
-  if List.elem oid offered
+  if Foldable.elem oid offered
     then pure oid
     else do
       offers <- describeAll gs offered
@@ -2610,7 +2611,7 @@ resolveOffered gs key kind offered ref = do
 resolveBlock :: GameState.GameState -> When.When -> Text.Text -> [ObjectId.ObjectId] -> (Reference.Reference, Set.Set Reference.Reference) -> Run (ObjectId.ObjectId, Set.Set ObjectId.ObjectId)
 resolveBlock gs key kind offered (blocker, attackers) = do
   blockerId <- resolveOffered gs key kind offered blocker
-  attackerIds <- mapM (resolveOffered gs key kind offered) (Set.toAscList attackers)
+  attackerIds <- traverse (resolveOffered gs key kind offered) (Set.toAscList attackers)
   pure (blockerId, Set.fromList attackerIds)
 
 -- | CR 510.1b-d: a recipient must be one the prompt offered a threshold for.
@@ -2638,7 +2639,7 @@ referenceTo labels gs oid =
   let -- A source is named as the first live object of its name, which is how a
       -- scenario writes "trigger of Ravenous Rats" (Parun.ScenarioSpec's life
       -- triggers), and not by the occurrence a departed one would carry.
-      sourceOf source = case List.find ((== source) . snd) (Map.toAscList labels) of
+      sourceOf source = case Foldable.find ((== source) . snd) (Map.toAscList labels) of
         Just (label, _) -> Reference.Labelled label
         Nothing -> case Game.cardOfWithLastKnown source gs of
           Just card -> Reference.Printed Existence.Live (Face.name (NonEmpty.head (Card.faces card))) 1
@@ -2647,7 +2648,7 @@ referenceTo labels gs oid =
         let name = Face.name (NonEmpty.head (Card.faces card))
          in Reference.Printed existence name (Natural.length (takeWhile (/= oid) (namedObjects existence name gs)) + 1)
       unreached o = Reference.Printed Existence.Live (CardName.MkCardName (Text.pack ("object " <> show (ObjectId.unwrap o)))) 1
-   in case List.find ((== oid) . snd) (Map.toAscList labels) of
+   in case Foldable.find ((== oid) . snd) (Map.toAscList labels) of
         Just (label, _) -> Reference.Labelled label
         Nothing -> case Game.cardOf oid gs of
           Nothing -> case fmap Object.source (Game.lookupObject oid gs) of
@@ -2655,7 +2656,7 @@ referenceTo labels gs oid =
             Just (Source.OfAbility ability) -> Reference.AbilityOf (sourceOf (ActivatedAbilitySource.source ability))
             _ -> case ( do
                           (label, card) <- Map.toAscList labels
-                          Monad.guard (elem oid (castsOf card gs))
+                          Monad.guard (Foldable.elem oid (castsOf card gs))
                           pure label
                       ) of
               label : _ -> Reference.SpellOf (Reference.Labelled label)
@@ -2710,7 +2711,7 @@ renderView gs asked viewIs =
               GameEvent.Revealed revealed -> pure [nameOf (Revealed.characteristics revealed)]
               GameEvent.Looked looked -> pure [nameOf (Looked.characteristics looked)]
               GameEvent.Voted vote -> fmap pure (voted (Voted.ballot vote))
-              GameEvent.VotesRevealed ballots -> mapM voted (Foldable.toList ballots)
+              GameEvent.VotesRevealed ballots -> traverse voted (Foldable.toList ballots)
               -- A Killer Among Us's ruling: "<player> secretly chose
               -- <subtype>", then "<player> revealed <subtype>".
               GameEvent.ChoseSecretly c -> secretly " secretly chose " (ChoseSecretly.choice c)
@@ -2726,7 +2727,7 @@ renderView gs asked viewIs =
                 who <- labelOf chooser
                 pure [Label.unwrap who <> Text.pack (" chose " <> show n)]
               _ -> pure []
-        texts (concat <$> mapM shown (filter (\logged -> Visibility.witnessed pid logged == Visibility.Type.Visible) events))
+        texts (Foldable.concat <$> traverse shown (filter (\logged -> Visibility.witnessed pid logged == Visibility.Type.Visible) events))
       -- A source dealing (or kept from dealing) an amount to a recipient.
       share source recipient amount = do
         from <- describeObject gs source
@@ -2815,7 +2816,7 @@ renderView gs asked viewIs =
           oid <- needObject
           maybe (pure ReplyType.Null) (named . labelOf) (Game.lookupObject oid gs >>= Object.ringBearerFor)
         View.OwnershipChanges -> do
-          rows <- Monad.forM (Foldable.toList (Ante.ownershipChanges gs)) $ \change -> do
+          rows <- Traversable.for (Foldable.toList (Ante.ownershipChanges gs)) $ \change -> do
             let oid = OwnershipChange.object change
                 -- One card of a merged or melded permanent is named by its
                 -- printing, the object being several cards, and so is a card
@@ -2830,7 +2831,7 @@ renderView gs asked viewIs =
         View.Seers -> do
           oid <- needObject
           let seers = filter (\pid -> Visibility.sees pid oid gs == Visibility.Type.Visible) (GameState.seating gs)
-          labels <- mapM labelOf seers
+          labels <- traverse labelOf seers
           pure (ReplyType.Array (fmap (ReplyType.Text . Label.unwrap) labels))
         View.Asked -> do
           nesting <- State.gets depth
@@ -2838,25 +2839,25 @@ renderView gs asked viewIs =
               row (_, _, decider, kind) = ReplyType.Array [maybe ReplyType.Null (ReplyType.Text . Label.unwrap) decider, ReplyType.Text kind]
           pure . ReplyType.Array . fmap row . filter (\(within, at, _, _) -> within == nesting && at == turn) . Foldable.toList =<< State.gets promptsAsked
         View.DamageDealt -> do
-          rows <- mapM (\de -> share (DamageEvent.source de) (DamageEvent.target de) (DamageEvent.amount de)) (Maybe.mapMaybe (Event.Damage.damageOf . LoggedEvent.event) turnEvents)
+          rows <- traverse (\de -> share (DamageEvent.source de) (DamageEvent.target de) (DamageEvent.amount de)) (Maybe.mapMaybe (Event.Damage.damageOf . LoggedEvent.event) turnEvents)
           pure (ReplyType.Array rows)
         View.Prevented -> do
           let prevented logged = case LoggedEvent.event logged of
                 GameEvent.DamagePrevented p -> Just p
                 _ -> Nothing
-              shares p = sequence $ do
+              shares p = sequenceA $ do
                 (source, byRecipient) <- Map.toAscList (DamagePrevented.amounts p)
                 (recipient, amount) <- Map.toAscList byRecipient
                 pure (share source recipient amount)
-          rows <- mapM shares (Maybe.mapMaybe prevented turnEvents)
+          rows <- traverse shares (Maybe.mapMaybe prevented turnEvents)
           pure (ReplyType.Array (fmap ReplyType.Array rows))
         View.Witnessed -> witnessedIn turnEvents
         View.WitnessedLastTurn -> witnessedIn (Foldable.toList (PlayerView.lastTurnLog gs))
         View.ChosenNumbers -> do
           pid <- needPlayer
           oid <- needObject
-          let chosen = foldMap (concatMap Map.toAscList . Map.elems . ObjectView.chosenNumberBy) (PlayerView.objectView pid gs oid)
-          rows <- mapM (\(chooser, n) -> fmap (\l -> ReplyType.Array [ReplyType.Text (Label.unwrap l), ReplyType.Number (toInteger n)]) (labelOf chooser)) chosen
+          let chosen = foldMap (Foldable.concatMap Map.toAscList . Map.elems . ObjectView.chosenNumberBy) (PlayerView.objectView pid gs oid)
+          rows <- traverse (\(chooser, n) -> fmap (\l -> ReplyType.Array [ReplyType.Text (Label.unwrap l), ReplyType.Number (toInteger n)]) (labelOf chooser)) chosen
           pure (ReplyType.Array rows)
 
 -- | A value as its codec writes it, for a View to compare.
@@ -2864,7 +2865,7 @@ encoded :: Codec.Codec a -> a -> ReplyType.Reply
 encoded codec = Either.fromRight ReplyType.Null . Codec.Reply.fromValue . Codec.encode codec
 
 describeAll :: GameState.GameState -> [ObjectId.ObjectId] -> Run [Text.Text]
-describeAll gs = mapM (describeObject gs)
+describeAll gs = traverse (describeObject gs)
 
 describeTarget :: GameState.GameState -> AttackTarget.AttackTarget -> Run Text.Text
 describeTarget gs target = case target of
@@ -2979,6 +2980,6 @@ renderTimeds = Text.intercalate (Text.pack "; ") . fmap (Common.render . Codec.e
 
 renderOffers :: [Text.Text] -> Text.Text
 renderOffers offers =
-  if null offers
+  if Foldable.null offers
     then Text.empty
     else Text.pack "; it offered " <> Text.intercalate (Text.pack ", ") offers

@@ -55,7 +55,7 @@ import qualified Text.Read as Read
 candidate :: Value.Value -> Either Text.Text Card.Card
 candidate value = do
   fields <- Common.asObject value
-  Monad.forM_ (Common.optionalField "faces" fields) (const (Left (Text.pack "faces: more than one")))
+  Foldable.for_ (Common.optionalField "faces" fields) (const (Left (Text.pack "faces: more than one")))
   (face, printedPower, printedToughness) <- printed value
   power <- traverse (fmap Power.MkPower . literal) printedPower
   toughness <- traverse (fmap Toughness.MkToughness . literal) printedToughness
@@ -249,7 +249,7 @@ payloaded line =
 -- "Urza's" is Urzas.
 enumWord :: (Bounded a, Enum a, Show a) => String -> Text.Text -> Either Text.Text a
 enumWord kind word =
-  let spelled = concatMap (filter Char.isAlpha . capitalise . Text.unpack) (Text.split (\y -> elem y " -") word)
+  let spelled = Foldable.concatMap (filter Char.isAlpha . capitalise . Text.unpack) (Text.split (\y -> Foldable.elem y (" -" :: String)) word)
       capitalise s = case s of
         c : rest -> Char.toUpper c : rest
         [] -> []

@@ -67,12 +67,12 @@ spec s =
         Spec.describe s "view" $ do
           Spec.it s "names each colour filter by its colour, and every button" $ do
             let names = fmap Html.spoken (Html.elements (Text.pack "button") (Builder.view fresh))
-            Spec.assertEqWith s "colours" (filter (\x -> elem x (fmap (Text.pack . show) [minBound .. maxBound :: Color.Color])) names) (fmap Text.pack ["White", "Blue", "Black", "Red", "Green"])
+            Spec.assertEqWith s "colours" (filter (\x -> Foldable.elem x (fmap (Text.pack . show) [minBound .. maxBound :: Color.Color])) names) (fmap Text.pack ["White", "Blue", "Black", "Red", "Green"])
             Spec.assertEqWith s "unnamed" (filter (Text.null . Text.strip) names) []
 
           Spec.it s "draws its colour filters and menus as the decks screen does" $ do
             let shown = page fresh
-            Spec.assertBool s (all (\x -> Text.isInfixOf x shown) [Text.pack "class=\"colour-toggles\"", Text.pack "class=\"mana-value deck-menu\"", Text.pack "class=\"format deck-menu\""]) "restyled"
+            Spec.assertBool s (Foldable.all (\x -> Text.isInfixOf x shown) [Text.pack "class=\"colour-toggles\"", Text.pack "class=\"mana-value deck-menu\"", Text.pack "class=\"format deck-menu\""]) "restyled"
 
         Spec.describe s "checked" $ do
           Spec.it s "holds the check's problems and the cards they name" $ do
@@ -317,7 +317,7 @@ spec s =
 
           Spec.it s "offers every card, each set, and pasting a pool" $ do
             let shown = page indexed {Builder.sets = [(Text.pack "m10", Text.pack "Magic 2010")]}
-            Spec.assertBool s (all (\x -> Text.isInfixOf x shown) [Text.pack "<option value=\"\" selected=\"\">Every card</option>", Text.pack "<option value=\"set:m10\">Magic 2010</option>", Text.pack "<option value=\"paste\">Paste a pool"]) "options"
+            Spec.assertBool s (Foldable.all (\x -> Text.isInfixOf x shown) [Text.pack "<option value=\"\" selected=\"\">Every card</option>", Text.pack "<option value=\"set:m10\">Magic 2010</option>", Text.pack "<option value=\"paste\">Paste a pool"]) "options"
 
           Spec.it s "uses the pool pasted into its panel" $ do
             let shown = Builder.view (Builder.update Builder.MkPoolChoice (Text.pack "paste") indexed)
@@ -355,7 +355,7 @@ spec s =
           Spec.it s "CR 207.5 keeps each line's choice when a card's copies circle different colours" $ do
             let text = Text.pack "2 Cryptic Spires {circled: W U}\n1 Cryptic Spires {circled: B R}\n"
                 opened = Builder.open Nothing Text.empty text indexed
-            Spec.assertEq s (Builder.listText opened, length (Builder.notices opened)) (text, 1)
+            Spec.assertEq s (Builder.listText opened, Foldable.length (Builder.notices opened)) (text, 1)
 
           Spec.it s "offers a choice for a pool's unused card that makes one" $ do
             let shown = page (pooled "1 Cryptic Spires\n")
@@ -381,7 +381,7 @@ spec s =
 
           Spec.it s "drops a choice a card does not make, saying so" $ do
             let renamed = Builder.withIndex (Maybe.fromMaybe Seq.empty (Builder.index indexed)) (Builder.open Nothing Text.empty (Text.pack "1 Lightning Bolt {circled: W U}\n") fresh)
-            Spec.assertEq s (Builder.listText renamed, length (Builder.notices renamed)) (Text.pack "1 Lightning Bolt\n", 1)
+            Spec.assertEq s (Builder.listText renamed, Foldable.length (Builder.notices renamed)) (Text.pack "1 Lightning Bolt\n", 1)
 
           Spec.it s "keeps a bare copy bare when spellings merge" $ do
             let renamed = Builder.withIndex (Maybe.fromMaybe Seq.empty (Builder.index indexed)) (Builder.open Nothing Text.empty (Text.pack "2 Lightning Bolt (M10) 146\n1 lightning bolt\n") fresh)

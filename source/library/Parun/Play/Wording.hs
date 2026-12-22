@@ -209,7 +209,7 @@ describe naming view o =
         several -> Text.pack " with modes " <> listing (fmap modeWords several)
       modeWords idx = maybe (modeNumber idx) (\text -> Text.pack "\"" <> text <> Text.pack "\"") (modeText view o idx)
       which = foldMap (\text -> Text.pack " \"" <> text <> Text.pack "\"") (ObjectView.ability o >>= abilityText view)
-   in nameOf view o <> Maybe.fromMaybe Text.empty pt <> (if null status then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack ", ") status <> Text.pack ")") <> which <> moded <> targeting
+   in nameOf view o <> Maybe.fromMaybe Text.empty pt <> (if Foldable.null status then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack ", ") status <> Text.pack ")") <> which <> moded <> targeting
 
 -- | CR 700.2: the modal a spell or ability on the stack carries out.
 modalOf :: ObjectView.ObjectView -> Maybe (Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card))
@@ -226,7 +226,7 @@ modeText view o idx = do
   mode <- modalOf o >>= Modal.modeAtIndex idx
   let source = maybe (Just (ObjectView.object o)) AbilityView.source (ObjectView.ability o)
       name = Maybe.fromMaybe (Text.pack "this object") (source >>= knownName view)
-  List.find (not . Text.null) (Oracle.Effect.mode (Oracle.contextOf name []) mode)
+  Foldable.find (not . Text.null) (Oracle.Effect.mode (Oracle.contextOf name []) mode)
 
 -- | A mode by its place in the printed list, the first being 1.
 modeNumber :: ModeIndex.ModeIndex -> Text.Text
@@ -250,9 +250,9 @@ stackedText view source stacked =
         do
           Just k <- [ActivatedAbility.keyword activated]
           let minted = Engine.Keyword.expansionOf k
-          Monad.guard (length (KeywordExpansion.fromHand minted <> KeywordExpansion.fromGraveyard minted <> KeywordExpansion.onBattlefield minted 1) == 1)
+          Monad.guard (Foldable.length (KeywordExpansion.fromHand minted <> KeywordExpansion.fromGraveyard minted <> KeywordExpansion.onBattlefield minted 1) == 1)
           Oracle.Keyword.printed name k
-      creature = any (isA CardType.Creature) (source >>= (\x -> Map.lookup x (objects view)))
+      creature = Foldable.any (isA CardType.Creature) (source >>= (\x -> Map.lookup x (objects view)))
    in Maybe.listToMaybe $ case stacked of
         StackedAbility.Activated activated -> Oracle.activated context context activated <> keyworded activated
         StackedAbility.Triggered triggered -> Oracle.triggered context creature [] triggered
@@ -306,9 +306,9 @@ details naming lookUp view o =
       counted (kind, n) = Text.pack (show n <> " ") <> counterName kind
    in do
         looked <- traverse lookUp (Set.toList names)
-        let faces = concatMap (filter ((\x -> Set.member x names) . Face.name) . Foldable.toList . Card.faces) (ListUtils.nubOrd (Maybe.catMaybes looked))
+        let faces = Foldable.concatMap (filter ((\x -> Set.member x names) . Face.name) . Foldable.toList . Card.faces) (ListUtils.nubOrd (Maybe.catMaybes looked))
             oracle f =
-              (Monad.guard (length faces > 1) *> [CardName.unwrap (Face.name f) <> Text.pack ":"])
+              (Monad.guard (Foldable.length faces > 1) *> [CardName.unwrap (Face.name f) <> Text.pack ":"])
                 <> foldMap Text.lines (Face.oracleText f)
         pure $
           [describe naming view o]
@@ -333,8 +333,8 @@ characteristicLines c =
       loyalty l = case l of
         Loyalty.Literal n -> Text.pack (show n)
         Loyalty.Variable -> Text.pack "X"
-   in (Monad.guard (not (null title) || Maybe.isJust (ProjectedCharacteristics.manaCost c)) *> [Text.unwords (title <> foldMap (pure . manaCost) (ProjectedCharacteristics.manaCost c))])
-        <> [Text.unwords (supertypes <> types <> if null subtypes then [] else Text.pack "\8212" : subtypes)]
+   in (Monad.guard (not (Foldable.null title) || Maybe.isJust (ProjectedCharacteristics.manaCost c)) *> [Text.unwords (title <> foldMap (pure . manaCost) (ProjectedCharacteristics.manaCost c))])
+        <> [Text.unwords (supertypes <> types <> if Foldable.null subtypes then [] else Text.pack "\8212" : subtypes)]
         <> foldMap (\(p, t) -> [Text.pack (show p <> "/" <> show t)]) ((,) <$> ProjectedCharacteristics.power c <*> ProjectedCharacteristics.toughness c)
         <> foldMap (\l -> [Text.pack "Loyalty " <> loyalty l]) (ProjectedCharacteristics.loyalty c)
         <> foldMap (\d -> [Text.pack ("Defense " <> show (Defense.unwrap d))]) (ProjectedCharacteristics.defense c)
@@ -383,8 +383,8 @@ objects view =
       <> PlayerView.phasedOut view
       <> PlayerView.command view
       <> PlayerView.stack view
-      <> concat (PlayerView.parkedStacks view)
-      <> concatMap (\s -> SeatView.hand s <> SeatView.library s <> SeatView.graveyard s <> SeatView.exile s <> SeatView.ante s) (PlayerView.seats view)
+      <> Foldable.concat (PlayerView.parkedStacks view)
+      <> Foldable.concatMap (\s -> SeatView.hand s <> SeatView.library s <> SeatView.graveyard s <> SeatView.exile s <> SeatView.ante s) (PlayerView.seats view)
 
 -- | An object by id as the view shows it, or else as the last witnessed move,
 -- look or reveal of it showed it: its characteristics then and no status, so
@@ -458,18 +458,18 @@ choosable naming view oid =
 -- the stack, else its owner (CR 108.4a).
 seatOf :: PlayerView.PlayerView -> ObjectId.ObjectId -> Maybe PlayerId.PlayerId
 seatOf view oid = case located view oid of
-  Just (z, o) | elem z [Zone.Battlefield, Zone.Stack] -> ObjectView.controller o
+  Just (z, o) | Foldable.elem z [Zone.Battlefield, Zone.Stack] -> ObjectView.controller o
   Just (_, o) -> Just (ObjectView.owner o)
   Nothing -> Nothing
 
 -- | The zone the view shows an object in, and the object.
 located :: PlayerView.PlayerView -> ObjectId.ObjectId -> Maybe (Zone.Zone, ObjectView.ObjectView)
 located view oid =
-  List.find ((== oid) . ObjectView.object . snd) $
+  Foldable.find ((== oid) . ObjectView.object . snd) $
     fmap ((,) Zone.Battlefield) (PlayerView.battlefield view)
-      <> fmap ((,) Zone.Stack) (PlayerView.stack view <> concat (PlayerView.parkedStacks view))
+      <> fmap ((,) Zone.Stack) (PlayerView.stack view <> Foldable.concat (PlayerView.parkedStacks view))
       <> fmap ((,) Zone.Command) (PlayerView.command view)
-      <> concatMap
+      <> Foldable.concatMap
         ( \s ->
             fmap ((,) Zone.Hand) (SeatView.hand s)
               <> fmap ((,) Zone.Library) (SeatView.library s)
@@ -523,7 +523,7 @@ secondPerson word
   | word == Text.pack "has" = Text.pack "have"
   | word == Text.pack "is" = Text.pack "are"
   | Just stem <- Text.stripSuffix (Text.pack "ies") word = stem <> Text.pack "y"
-  | Just stem <- Text.stripSuffix (Text.pack "es") word, any ((\z -> Text.isSuffixOf z stem) . Text.pack) ["ch", "sh", "ss", "x"] = stem
+  | Just stem <- Text.stripSuffix (Text.pack "es") word, Foldable.any ((\z -> Text.isSuffixOf z stem) . Text.pack) ["ch", "sh", "ss", "x"] = stem
   | otherwise = Maybe.fromMaybe word (Text.stripSuffix (Text.pack "s") word)
 
 -- | The seat's own, to the sentence's reader: "your", else "their".
@@ -560,7 +560,7 @@ witnessed view = PlayerView.witnessedLastTurn view <> PlayerView.witnessed view
 -- | Witnessed entries as sentences to a reader (objective), each of
 -- `runs` told as one.
 events :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> [LoggedEvent.LoggedEvent] -> [Text.Text]
-events naming reader view = concatMap (sentences naming reader view) . runs naming reader view
+events naming reader view = Foldable.concatMap (sentences naming reader view) . runs naming reader view
 
 -- | Witnessed entries as `kept` keeps them, a run of one player's draws,
 -- looks or mana abilities (those paying for a spell, CR 601.2g) together, and
@@ -601,7 +601,7 @@ sentences naming reader view run =
           | GameEvent.LeftTheGame l <- LoggedEvent.event first ->
               let departed = maybe (count (List.genericLength run) (departedNoun (LeftTheGame.from l))) listing (traverse leftName run)
                in [departed <> Text.pack " leave the game."]
-        _ -> concatMap (\logged -> foldMap (: announced naming reader view logged) (event naming reader view logged)) run
+        _ -> Foldable.concatMap (\logged -> foldMap (: announced naming reader view logged) (event naming reader view logged)) run
 
 -- | What left the game from a zone is called, unnamed: a permanent from the
 -- battlefield (CR 110.1), else a card (CR 730.4a).
@@ -635,7 +635,7 @@ manaRun view run =
    in do
         activations <- traverse activation run
         (pid, rest) <- List.uncons (fmap fst activations)
-        if all (== pid) rest then Just (pid, fmap snd activations) else Nothing
+        if Foldable.all (== pid) rest then Just (pid, fmap snd activations) else Nothing
 
 -- | A player getting mana from these sources (manaRun), to a reader.
 gotMana :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> [Text.Text] -> Text.Text
@@ -715,7 +715,7 @@ event naming reader view logged =
       less a b = if a > b then a - b else 0
       by actors one many object =
         let names = fmap name (Set.toList actors)
-         in said [listing names, Text.pack (if length names == 1 then one else many), name object]
+         in said [listing names, Text.pack (if Foldable.length names == 1 then one else many), name object]
       ballot b =
         acts naming reader (Ballot.voter b) "votes for" <> Text.pack " " <> case Ballot.choice b of
           BallotChoice.ForObject o -> PromptOffer.snapshotName (ObjectSnapshot.characteristics o)
@@ -745,7 +745,7 @@ event naming reader view logged =
               zoneOf = ownedZone naming reader owner
               from = ZoneChange.from (Moved.change m)
               to = ZoneChange.to (Moved.change m)
-           in if any (\y -> Set.member y (told view)) (Moved.arrivals m)
+           in if Foldable.any (\y -> Set.member y (told view)) (Moved.arrivals m)
                 -- CR 601.2a: a spell's move to the stack begins its cast, which the
                 -- SpellCast entry tells once the cast is complete.
                 || to == Zone.Stack
@@ -950,7 +950,7 @@ told view =
         GameEvent.Discarded d -> [Discarded.card d]
         GameEvent.Milled m -> Foldable.toList (Milled.cards m)
         _ -> []
-   in Set.fromList . concatMap (telling . LoggedEvent.event) $ witnessed view
+   in Set.fromList . Foldable.concatMap (telling . LoggedEvent.event) $ witnessed view
 
 -- | "1 +1/+1 counter", "2 stun counters".
 counters :: Natural.Natural -> CounterKind.CounterKind Keyword.Keyword -> Text.Text

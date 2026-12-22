@@ -14,6 +14,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
@@ -257,7 +258,7 @@ card value = do
   case Text.unpack oracleCard of
     -- A scheme card (CR 314) is one face too, as is a plane or phenomenon
     -- card (CR 311, CR 312), which mtgish calls planar.
-    kind | elem kind ["Card", "Scheme", "Planar"] -> do
+    kind | Foldable.elem kind ["Card", "Scheme", "Planar"] -> do
       f <- readFace [] pairs
       pure Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = f :| []}
     -- Its modifiers are CANDIDATES' ('Ingest.reprint'), as its type line is.
@@ -283,7 +284,7 @@ readFace extra pairs =
    in do
         let keys = fmap (String.unwrap . Pair.name) pairs
             known = fmap Text.pack (["_OracleCard", "Name", "Typeline", "ManaCost", "Rules", "CardPT", "ColorIndicator"] <> extra)
-        case filter (\k -> notElem k known) keys of
+        case filter (\k -> Foldable.notElem k known) keys of
           [] -> pure ()
           k : _ -> Left (Text.pack "field: " <> k)
         name <- Common.field "Name" pairs >>= Common.asText
@@ -292,7 +293,7 @@ readFace extra pairs =
         indicator <- maybe (Right []) (\v -> Common.asArray v >>= traverse Common.asText >>= traverse (Ingest.enumWord "color")) (Common.optionalField "ColorIndicator" pairs)
         rules <- maybe (Right []) Common.asArray (Common.optionalField "Rules" pairs)
         ruleNodes <- traverse Node.node rules
-        let defined t = any ((== t) . Node.tag) ruleNodes
+        let defined t = Foldable.any ((== t) . Node.tag) ruleNodes
         (power, toughness) <- case Common.optionalField "CardPT" pairs of
           Nothing -> Right (Nothing, Nothing)
           Just pt -> do
@@ -301,7 +302,7 @@ readFace extra pairs =
             t <- Common.field "Toughness" fields >>= stated (defined "CDA_Toughness")
             Right (Just (Power.MkPower p), Just (Toughness.MkToughness t))
         let bare = Oracle.Face.bare (CardName.MkCardName name) Nothing cost (Set.fromList indicator) typeLine power toughness Map.empty
-        Monad.foldM rule bare ruleNodes
+        Foldable.foldlM rule bare ruleNodes
 
 -- | A type line (CR 205): its words as the enumerated constructors they spell.
 typeLineOf :: Value.Value -> Translated TypeLine.TypeLine
@@ -323,7 +324,7 @@ typeLineOf value = do
 manaCost :: Value.Value -> Translated ManaCost.ManaCost
 manaCost value = do
   spelled <- Common.asArray value >>= traverse (Node.node >=> spelling)
-  Ingest.manaCost (Text.pack (concat spelled))
+  Ingest.manaCost (Text.pack (Foldable.concat spelled))
 
 -- | A mana symbol as MTGJSON spells it, which Parun.Ingest reads: "{2}",
 -- "{R/G}" for ManaCostRG, "{G/P}" for ManaCostGP.
@@ -332,7 +333,7 @@ spelling n = case Node.tag n of
   "ManaCostGeneric" -> do
     k <- Node.argument n >>= Common.asInteger
     Right ("{" <> show k <> "}")
-  'M' : 'a' : 'n' : 'a' : 'C' : 'o' : 's' : 't' : letters@(_ : _) | all (\c -> elem c "WUBRGCXSP2") letters -> Right ("{" <> List.intersperse '/' letters <> "}")
+  'M' : 'a' : 'n' : 'a' : 'C' : 'o' : 's' : 't' : letters@(_ : _) | Foldable.all (\c -> Foldable.elem c ("WUBRGCXSP2" :: String)) letters -> Right ("{" <> List.intersperse '/' letters <> "}")
   _ -> Node.untranslated n
 
 natural :: Node.Node -> Integer -> Translated Natural.Natural
@@ -399,20 +400,20 @@ rule face n =
           (who, changes) <- pair n
           affected <- Node.node who >>= affectedOf face
           modifications <- Common.asArray changes >>= traverse (Node.node >=> staticModification)
-          static face affected (concat modifications)
+          static face affected (Foldable.concat modifications)
         "EachPermanentLayerEffect" -> do
           (who, changes) <- pair n
           f <- permanents outermost who
           modifications <- Common.asArray changes >>= traverse (Node.node >=> staticModification)
-          static face (Affected.Matching f) (concat modifications)
+          static face (Affected.Matching f) (Foldable.concat modifications)
         "PermanentRuleEffect" -> do
           (who, rules) <- pair n
           affected <- Node.node who >>= affectedOf face
-          Common.asArray rules >>= Monad.foldM (\f r -> Node.node r >>= permanentRule f affected) face
+          Common.asArray rules >>= Foldable.foldlM (\f r -> Node.node r >>= permanentRule f affected) face
         "EachPermanentRuleEffect" -> do
           (who, rules) <- pair n
           f <- permanents outermost who
-          Common.asArray rules >>= Monad.foldM (\g r -> Node.node r >>= permanentRule g (Affected.Matching f)) face
+          Common.asArray rules >>= Foldable.foldlM (\g r -> Node.node r >>= permanentRule g (Affected.Matching f)) face
         "EachPlayerEffect" -> do
           (who, effects') <- pair n
           relation <- players who
@@ -446,7 +447,7 @@ rule face n =
         "If" -> do
           (conditionValue, rulesValue) <- pair n
           gate <- Node.node conditionValue >>= intervening outermost
-          within <- Common.asArray rulesValue >>= traverse Node.node >>= Monad.foldM rule face {Face.staticAbilities = []}
+          within <- Common.asArray rulesValue >>= traverse Node.node >>= Foldable.foldlM rule face {Face.staticAbilities = []}
           Monad.unless (within {Face.staticAbilities = []} == face {Face.staticAbilities = []}) (Node.untranslated n)
           case Face.staticAbilities within of
             [] -> Node.untranslated n
@@ -519,7 +520,7 @@ triggeredAbility condition m =
 activationRestrictions :: Node.Node -> Translated [ActivationRestriction.ActivationRestriction]
 activationRestrictions n =
   let onlyIf c = case Node.tag c of
-        "And" -> fmap concat (Node.arguments c >>= traverse (Node.node >=> onlyIf))
+        "And" -> fmap Foldable.concat (Node.arguments c >>= traverse (Node.node >=> onlyIf))
         -- CR 506.8a.
         "IsBeforeAttackersDeclared" | Maybe.isNothing (Node.args c) -> Right [ActivationRestriction.BeforeStep (Phase.Combat CombatStep.DeclareAttackers)]
         "PlayerPassesFilter" -> do
@@ -533,7 +534,7 @@ activationRestrictions n =
             _ -> Node.untranslated t
         _ -> Node.untranslated c
    in case Node.tag n of
-        "And" -> fmap concat (Node.arguments n >>= traverse (Node.node >=> activationRestrictions))
+        "And" -> fmap Foldable.concat (Node.arguments n >>= traverse (Node.node >=> activationRestrictions))
         "ActivateOnlyAsASorcery" -> Right [ActivationRestriction.SorcerySpeed]
         "ActivateOnlyAsAnInstant" -> Right [ActivationRestriction.InstantSpeed]
         "ActivateOnlyOnceEachTurn" -> Right [ActivationRestriction.TimesEachTurn 1]
@@ -610,7 +611,7 @@ playerRule n =
           f <- spells what
           c <- costOf price
           k <- case (Cost.mana c, Cost.components c) of
-            (Just m, []) | not (null (ManaCost.unwrap m)), all plain (ManaCost.unwrap m) -> Right m
+            (Just m, []) | not (Foldable.null (ManaCost.unwrap m)), Foldable.all plain (ManaCost.unwrap m) -> Right m
             _ -> Node.untranslated n
           Right (PlayerEffect.ModifyCost CostModifier.MkCostModifier {CostModifier.subject = CostSubject.Spells, CostModifier.matching = Maybe.fromMaybe (Filter.And []) f, CostModifier.whichTargets = Nothing, CostModifier.perTarget = Nothing, CostModifier.perEach = Nothing, CostModifier.countedAgainst = CountedAgainst.ChangeSource, CostModifier.onlyNth = Nothing, CostModifier.change = CostChange.Increase k})
         _ -> Node.untranslated n
@@ -626,11 +627,11 @@ affectedOf face n = case Node.tag n of
     let subtypes = TypeLine.subtypes (Face.typeLine face)
     host <- case Face.enchant face of
       [enchanted]
-        | elem Subtype.Aura subtypes -> case (TargetSlot.pool enchanted, TargetSlot.filter enchanted) of
+        | Foldable.elem Subtype.Aura subtypes -> case (TargetSlot.pool enchanted, TargetSlot.filter enchanted) of
             (Pool.Creatures, _) -> Right (Filter.HasCardType CardType.Creature)
             (Pool.Permanents, Just f@(Filter.HasCardType _)) -> Right f
             _ -> Node.untranslated n
-      [] | elem Subtype.Equipment subtypes -> Right (Filter.HasCardType CardType.Creature)
+      [] | Foldable.elem Subtype.Equipment subtypes -> Right (Filter.HasCardType CardType.Creature)
       _ -> Node.untranslated n
     Right (Affected.Matching (Filter.And [host, Filter.HasAttached Filter.IsSource]))
   "ThisPermanent" -> Right (Affected.Matching Filter.IsSource)
@@ -670,7 +671,7 @@ keywordRule n = case Node.tag n of
         name <- Node.argument land >>= Common.asText
         s <- Ingest.enumWord "subtype" name
         let k = Keyword.Landwalk (Filter.HasSubtype s)
-        if elem k Oracle.Keyword.landwalks then Right k else Node.untranslated land
+        if Foldable.elem k Oracle.Keyword.landwalks then Right k else Node.untranslated land
       _ -> Node.untranslated land
   "Protection" -> do
     from <- Node.child n
@@ -835,9 +836,9 @@ trigger n =
          in if a == b
               then Just a
               else
-                if elem Oracle.Target.selfSlot slots
+                if Foldable.elem Oracle.Target.selfSlot slots
                   then Nothing
-                  else Just (NonEmpty.appendList a (NonEmpty.filter (\x -> notElem x a) b))
+                  else Just (NonEmpty.appendList a (NonEmpty.filter (\x -> Foldable.notElem x a) b))
       rollsPlanarDie face = do
         relation <- Node.argument n >>= players
         Monad.unless (relation == PlayerRelation.You) (Node.untranslated n)
@@ -972,7 +973,7 @@ trigger n =
         "Or" -> do
           events <- Node.argument n >>= Common.asArray >>= traverse (Node.node >=> trigger)
           case fmap (bindings . snd) events of
-            first : rest -> Right (TriggerCondition.AnyOf (fmap fst events), outermost {bindings = List.foldl' (\a b -> Map.mapMaybe id (Map.intersectionWith either' a b)) first rest})
+            first : rest -> Right (TriggerCondition.AnyOf (fmap fst events), outermost {bindings = Foldable.foldl' (\a b -> Map.mapMaybe id (Map.intersectionWith either' a b)) first rest})
             [] -> Node.untranslated n
         "AtTheBeginningOfTheEndStep" -> Right (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))), outermost)
         _ -> Node.untranslated n
@@ -1133,8 +1134,8 @@ modal context value = do
   -- Every mode names its lone target "target", and two modes sharing a slot
   -- name fuse their targets (Parun.CardSpec's "no card's modes share a target
   -- slot name"), so such a card is left to be written by hand.
-  let declared = concatMap (Map.keys . Mode.targetSlots) modes
-  Monad.unless (length declared == Set.size (Set.fromList declared)) (Node.untranslated n)
+  let declared = Foldable.concatMap (Map.keys . Mode.targetSlots) modes
+  Monad.unless (Foldable.length declared == Set.size (Set.fromList declared)) (Node.untranslated n)
   let memory = if Node.tag n == "Modal_ChooseOneThatHasntBeenChosen" then ModeMemory.ObjectLifetime else ModeMemory.NoMemory
   pure Modal.MkModal {Modal.modes = Seq.fromList modes, Modal.selection = ModeSelection.ChooseExactly 1, Modal.memory = memory, Modal.shared = Seq.empty}
 
@@ -1153,9 +1154,9 @@ manaOptions value = case (Common.asObject value, Common.asArray value) of
     | Right n <- Node.node value,
       Node.family n == "ManaProduce",
       Node.tag n == "Or" ->
-        [either (const 0) length (Node.arguments n)]
-    | otherwise -> concatMap (manaOptions . Pair.value) pairs
-  (_, Right values) -> concatMap manaOptions values
+        [either (const 0) Foldable.length (Node.arguments n)]
+    | otherwise -> Foldable.concatMap (manaOptions . Pair.value) pairs
+  (_, Right values) -> Foldable.concatMap manaOptions values
   _ -> []
 
 -- | One mode: its instructions, after the targets they choose (CR 601.2c).
@@ -1227,8 +1228,8 @@ slotNames :: [String] -> [(String, SlotName.SlotName)]
 slotNames refs =
   let suffixed = case refs of
         [only] -> [(only, "target")]
-        _ -> zipWith (\i r -> (if length (filter (== r) refs) > 1 then r <> show (occurrence i r) else r, "target" <> show (i + 1 :: Int))) [0 ..] refs
-      occurrence i r = length (filter (== r) (take (i + 1) refs))
+        _ -> zipWith (\i r -> (if Foldable.length (filter (== r) refs) > 1 then r <> show (occurrence i r) else r, "target" <> show (i + 1 :: Int))) [0 ..] refs
+      occurrence i r = Foldable.length (filter (== r) (take (i + 1) refs))
    in fmap (\(r, s) -> (r, SlotName.MkSlotName (Text.pack s))) suffixed
 
 -- | The instructions as clauses: consecutive mandatory ones in one, and an
@@ -1251,11 +1252,11 @@ clauses context actions =
               Monad.unless (Node.tag done == "CostWasPaid") (Node.untranslated done)
               es <- Common.asArray body >>= traverse (Node.node >=> effects context)
               let asked = (clause (Optionality.Optional (PlayerRef.Relative PlayerRelation.You) MayPass.AllSeatsFirst) abandon, False)
-              fmap ([asked, (clause Optionality.Mandatory (concat es), True)] <>) (steps rest)
+              fmap ([asked, (clause Optionality.Mandatory (Foldable.concat es), True)] <>) (steps rest)
         -- "You may pay [cost]. If you do, [instructions]" (CR 118.12), and
         -- "[instructions] unless that player pays [cost]" (CR 118.12a).
         may : gate : rest
-          | elem (Node.tag may) ["MayCost", "PlayerMayCost"],
+          | Foldable.elem (Node.tag may) ["MayCost", "PlayerMayCost"],
             Just branch <- lookup (Node.tag gate) [("If", PayBranch.IfPaid Nothing), ("Unless", PayBranch.IfNotPaid)] -> do
               (payer, price) <- case Node.tag may of
                 "MayCost" -> fmap ((,) (PlayerRef.InSlot Oracle.Target.youSlot)) (Node.argument may)
@@ -1268,7 +1269,7 @@ clauses context actions =
               paid <- Node.node condition'
               Monad.unless (Node.tag paid == "CostWasPaid") (Node.untranslated paid)
               es <- Common.asArray body >>= traverse (Node.node >=> effects context)
-              let gated = (clause Optionality.Mandatory (concat es)) {Clause.payGate = Just (payGate payer branch options)}
+              let gated = (clause Optionality.Mandatory (Foldable.concat es)) {Clause.payGate = Just (payGate payer branch options)}
               fmap ((gated, False) :) (steps rest)
         n : rest -> do
           c <- step n
@@ -1291,7 +1292,7 @@ clauses context actions =
    in do
         nodes <- traverse Node.node actions
         cs <- steps nodes
-        pure (zipWith taken [0 ..] (List.foldr gather [] cs))
+        pure (zipWith taken [0 ..] (Foldable.foldr gather [] cs))
 
 -- | A cost a player may pay, whose payment or refusal decides whether what
 -- follows happens (CR 118.12, CR 118.12a).
@@ -1352,7 +1353,7 @@ effects context n =
       modify ref changes until' = do
         duration <- Node.node until' >>= expiration
         ms <- Common.asArray changes >>= traverse (Node.node >=> staticModification)
-        pure (fmap (\m -> Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = duration, ModifyTarget.modification = m, ModifyTarget.ref = ref, ModifyTarget.each = Nothing}) (concat ms))
+        pure (fmap (\m -> Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = duration, ModifyTarget.modification = m, ModifyTarget.ref = ref, ModifyTarget.each = Nothing}) (Foldable.concat ms))
    in case Node.tag n of
         "SpellDealsDistributedDamage" -> do
           s <- Node.child n
@@ -1407,7 +1408,7 @@ effects context n =
         "PutGraveyardCardIntoHand" -> move Zone.Hand =<< (Node.argument n >>= graveyardCard context)
         "Exile" -> do
           (what, riders) <- pair n
-          Common.asArray riders >>= \rs -> Monad.unless (null rs) (Node.untranslated n)
+          Common.asArray riders >>= \rs -> Monad.unless (Foldable.null rs) (Node.untranslated n)
           exilables <- Common.asArray what >>= traverse Node.node
           case exilables of
             [e] | Node.tag e == "Permanent" -> move Zone.Exile =<< (Node.argument e >>= permanent context)
@@ -1512,7 +1513,7 @@ playerEffects context who n =
           fmap pure (searchLibrary who steps)
         "CreateTokens" -> do
           (tokensValue, riders) <- pair n
-          Common.asArray riders >>= \rs -> Monad.unless (null rs) (Node.untranslated n)
+          Common.asArray riders >>= \rs -> Monad.unless (Foldable.null rs) (Node.untranslated n)
           tokens <- Common.asArray tokensValue >>= traverse (Node.node >=> creatable context)
           pure (fmap (\(q, c) -> Effect.Create Create.MkCreate {Create.quantity = q, Create.card = c, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = who, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing}) tokens)
         _ -> Node.untranslated n
@@ -1600,7 +1601,7 @@ addition p =
 -- of an "or" the kind the mode chooses.
 productions :: Context -> Node.Node -> Translated [ManaProduction.ManaProduction]
 productions context n = case Node.tag n of
-  "And" -> fmap concat (Node.arguments n >>= traverse (Node.node >=> productions context))
+  "And" -> fmap Foldable.concat (Node.arguments n >>= traverse (Node.node >=> productions context))
   "Or" -> do
     options <- Node.arguments n
     case manaChoice context of
@@ -1665,7 +1666,7 @@ creatable context n = case Node.tag n of
         toughness <- Common.asInteger t
         colours <- Node.node coloursValue >>= tokenColours
         supertypes <- Common.asArray supertypesValue
-        Monad.unless (null supertypes) (Node.untranslated n)
+        Monad.unless (Foldable.null supertypes) (Node.untranslated n)
         types <- Common.asArray typesValue >>= traverse Common.asText >>= traverse (Ingest.enumWord "type")
         subtypesNode <- Node.node subtypesValue
         subtypeNames <- case Node.tag subtypesNode of
@@ -1828,7 +1829,7 @@ permanents context value = do
 
 conjunction :: Context -> Node.Node -> Translated [Filter]
 conjunction context n = case Node.tag n of
-  "And" -> fmap concat (Node.arguments n >>= traverse (Node.node >=> conjunction context))
+  "And" -> fmap Foldable.concat (Node.arguments n >>= traverse (Node.node >=> conjunction context))
   "AnyPermanent" -> Right []
   _ -> fmap pure (atom context n)
 
@@ -1861,7 +1862,7 @@ atom context n =
           case ref of
             ObjectRef.InSlot s
               | s == Oracle.Target.selfSlot -> Right (Filter.Not Filter.IsSource)
-              | elem s (Map.elems (references context)) -> Right (Filter.Not (Filter.IsBound s))
+              | Foldable.elem s (Map.elems (references context)) -> Right (Filter.Not (Filter.IsBound s))
             _ -> Node.untranslated n
         "IsAttacking" -> Right (Filter.IsAttacking Nothing)
         "IsBlocking" -> Right (Filter.IsBlocking Nothing)
@@ -1971,7 +1972,7 @@ permanentSlot context value = do
         [] -> Nothing
         _ -> Just (conjoined gs)
   Right $
-    if elem creature fs
+    if Foldable.elem creature fs
       then slot Pool.Creatures (described (filter (/= creature) fs))
       else slot Pool.Permanents (described fs)
 
@@ -2014,7 +2015,7 @@ graveyardCards value = do
   parts <- case Node.tag n of
     "And" -> Node.arguments n >>= traverse Node.node
     _ -> Right [n]
-  let (places, rest) = List.partition (\p -> elem (Node.tag p) ["InAPlayersGraveyard", "AnyCardInAnyGraveyard"]) parts
+  let (places, rest) = List.partition (\p -> Foldable.elem (Node.tag p) ["InAPlayersGraveyard", "AnyCardInAnyGraveyard"]) parts
   scope <- case places of
     [p] | Node.tag p == "InAPlayersGraveyard" -> fmap (ZoneScope.Scoped . PlayerScope.Related) (Node.argument p >>= players)
     [p] -> Right (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) <* Right p

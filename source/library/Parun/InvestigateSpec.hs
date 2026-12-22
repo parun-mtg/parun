@@ -9,6 +9,7 @@
 module Parun.InvestigateSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -105,7 +106,7 @@ personOfInterestSpec s registry = Spec.describe s "PersonOfInterest" $ do
         Spec.assertEqWith s "a Detective creature" (Projection.cardTypesOf tokenId gs, Projection.subtypesOf tokenId gs) (Set.singleton CardType.Creature, Set.singleton Subtype.Detective)
         Spec.assertEqWith s "white and blue" (Projection.colorsOf tokenId gs) (Set.fromList [Color.White, Color.Blue])
         Spec.assertEqWith s "CR 111.2: alice created it, so alice controls it" (Projection.controllerOf tokenId gs) (Just S.alice)
-      other -> Spec.assertFailure s ("expected exactly one token, got " <> show (length other))
+      other -> Spec.assertFailure s ("expected exactly one token, got " <> show (Foldable.length other))
   -- CR 701.60a's "until it leaves the battlefield", asserted on
   -- Object.newIncarnation directly for the reason Parun.TriggerSpec's renown case
   -- gives: nothing writes the field on an entry, and Parun.SetupSpec's CR 400.7
@@ -175,7 +176,7 @@ angelicSleuthSpec s registry = Spec.describe s "AngelicSleuth" $ do
     let before = S.addCounter CounterKind.PlusOnePlusOne 2 victimId built
     Spec.assertEqWith s "the Piker carries two +1/+1 counters" (S.counterOf CounterKind.PlusOnePlusOne victimId before) 2
     let (settled, after) = killAndResolve victimId before
-    Spec.assertEqWith s "the trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+    Spec.assertEqWith s "the trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
     Spec.assertEqWith s "alice investigated: one Clue token" (fmap (\x -> S.soleFaceName x after) (S.tokensOf after)) [CardName.MkCardName (Text.pack "Clue Token")]
     Spec.assertEqWith s "and the Piker is off the battlefield" (S.onBattlefield victimId after) False
     Spec.assertBool s (Set.member sleuthId (GameState.battlefield after)) "and the Sleuth itself is untouched"
@@ -234,7 +235,7 @@ runeBrandJugglerSpec s registry = Spec.describe s "RuneBrandJuggler" $ do
         -- ability, on the same five lands, with the same three creatures and the
         -- same target available -- the designation is the only thing that moved.
         Spec.assertBool s (not (Activatable.activatable S.alice jugglerId ability entered)) "three unsuspected creatures are not candidates"
-      other -> Spec.assertFailure s ("expected exactly one activated ability on the Juggler, got " <> show (length other))
+      other -> Spec.assertFailure s ("expected exactly one activated ability on the Juggler, got " <> show (Foldable.length other))
 
 -- Rune-Brand Juggler entering under alice, who also controls the Goblin Piker its
 -- trigger will suspect and a Boggart Brute it will not, plus exactly the {3}{B}{R}
@@ -290,7 +291,7 @@ isSuspected = Set.member Designation.Suspected . Object.designations
 -- suspected already. The last moves the Juggler and its target to bob's side.
 neighborhoodWatchSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 neighborhoodWatchSpec s registry =
-  let handSize gs = length (Game.zoneMembers Zone.Hand S.alice gs)
+  let handSize gs = Foldable.length (Game.zoneMembers Zone.Hand S.alice gs)
       resolveDown :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
       resolveDown answer gs =
         S.runPure answer gs $ do
@@ -408,7 +409,7 @@ cookbookSpec s registry = Spec.describe s "TheUnderworldCookbook" $ do
   Spec.it s "CR 201.2 the search offers exactly the cards with the printed name" $ do
     board <- cookbookBoard s registry True
     let (searches, _) = runCookbook (take 1 (cookbookIds board)) board
-    Spec.assertEqWith s "the library holds four cards" (length (cookbookLibrary board)) 4
+    Spec.assertEqWith s "the library holds four cards" (Foldable.length (cookbookLibrary board)) 4
     -- Identity, not count: BOTH Cookbooks and neither the Golden Egg nor the
     -- Mountain. A filter that admitted every artifact, or every card, fails here
     -- rather than at the find below.
@@ -424,17 +425,17 @@ cookbookSpec s registry = Spec.describe s "TheUnderworldCookbook" $ do
     Spec.assertEqWith s "the named card, and only it, is in alice's hand" (namesIn Zone.Hand S.alice after) [Just cookbookName]
     -- One Cookbook was taken and the other was not, which a "found everything the
     -- filter admitted" reading would fail.
-    Spec.assertEqWith s "the other three cards stayed in the library" (length (namesIn Zone.Library S.alice after)) 3
-    Spec.assertEqWith s "one of them still the second Cookbook" (length (filter (== Just cookbookName) (namesIn Zone.Library S.alice after))) 1
+    Spec.assertEqWith s "the other three cards stayed in the library" (Foldable.length (namesIn Zone.Library S.alice after)) 3
+    Spec.assertEqWith s "one of them still the second Cookbook" (Foldable.length (filter (== Just cookbookName) (namesIn Zone.Library S.alice after))) 1
   Spec.it s "CR 701.23b nothing is offered when no card in the library has the name" $ do
     -- The same board with the two Cookbooks swapped for Golden Eggs. The search
     -- still happens -- the trigger resolves and the library is still read -- so
     -- an empty offer is the filter's answer rather than a step that never ran.
     board <- cookbookBoard s registry False
     let (searches, after) = runCookbook [] board
-    Spec.assertEqWith s "the library holds four cards here too" (length (cookbookLibrary board)) 4
+    Spec.assertEqWith s "the library holds four cards here too" (Foldable.length (cookbookLibrary board)) 4
     Spec.assertEqWith s "one search, offering nothing" searches [[]]
-    Spec.assertEqWith s "and alice's hand is empty" (length (Game.zoneMembers Zone.Hand S.alice after)) 0
+    Spec.assertEqWith s "and alice's hand is empty" (Foldable.length (Game.zoneMembers Zone.Hand S.alice after)) 0
 
 -- Merfolk Spy is the card: {U} Creature -- Merfolk Rogue 1/1, "Islandwalk /
 -- Whenever this creature deals combat damage to a player, that player reveals a
@@ -456,7 +457,7 @@ randomRevealSpec s registry =
       -- hand elides the ask entirely, and rather than two because two would make
       -- the pinned index a coin flip.
       board spy cards = case S.combatBoardOf [spy] [] of
-        (base, ours, yours) -> (ours, yours, List.foldl' (\g p -> snd (S.addHandCard p S.bob g)) base cards)
+        (base, ours, yours) -> (ours, yours, Foldable.foldl' (\g p -> snd (S.addHandCard p S.bob g)) base cards)
       -- Answers Prompt.RandomObject by INDEX into the offer, attacking with
       -- everything otherwise. Pinned by index rather than read off the prompt's
       -- fields: an answerer that hunted for "a legal card" would go on answering
@@ -464,7 +465,7 @@ randomRevealSpec s registry =
       -- cases would stay green over it.
       rolling :: Int -> Prompt.Prompt r -> r
       rolling i p = case p of
-        Prompt.RandomObject offered -> case List.drop (min i (length (NonEmpty.toList offered) - 1)) (NonEmpty.toList offered) of
+        Prompt.RandomObject offered -> case List.drop (min i (Foldable.length (NonEmpty.toList offered) - 1)) (NonEmpty.toList offered) of
           h : _ -> h
           [] -> NonEmpty.head offered
         _ -> S.aggressiveAnswer p
@@ -519,7 +520,7 @@ randomRevealSpec s registry =
           piker <- S.printingOf s registry "Goblin Piker"
           wraith <- S.printingOf s registry "Bog Wraith"
           maiden <- S.printingOf s registry "Bird Maiden"
-          let base = List.foldl' (\g p -> snd (S.addHandCard p S.bob g)) (Setup.emptyGame S.bothPlayers) [piker, wraith, maiden]
+          let base = Foldable.foldl' (\g p -> snd (S.addHandCard p S.bob g)) (Setup.emptyGame S.bothPlayers) [piker, wraith, maiden]
               gs = base {GameState.bookkeeping = (GameState.bookkeeping base) {Bookkeeping.lastChoice = Timestamp.MkTimestamp 0}}
               effect = Effect.Reveal (Reveal.MkReveal (ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Hand (PlayerRef.Relative PlayerRelation.Opponent) (Filter.Type.And []) (Quantity.Type.Literal 1))) Nothing Nothing)
               after = S.runPure (rolling 1) gs (Resolve.applyEffect S.noSource S.noSource S.alice Map.empty Map.empty effect)
@@ -557,7 +558,7 @@ wildEvocationSpec s registry =
       -- first.
       board evocation cards =
         let (_, withEvocation) = S.addPermanent evocation S.alice (Setup.emptyGame S.bothPlayers)
-         in List.foldl' (\g p -> snd (S.addHandCard p S.bob g)) withEvocation (reverse cards)
+         in Foldable.foldl' (\g p -> snd (S.addHandCard p S.bob g)) withEvocation (reverse cards)
       -- BOB's upkeep, stamped and recorded: the half @Relative AnyPlayer@ buys,
       -- since under @Relative You@ the trigger would not fire here at all.
       atBobsUpkeep gs =
@@ -582,13 +583,13 @@ wildEvocationSpec s registry =
       -- lose bob the game at the next SBA check, which on a two-seat board hands
       -- alice the game (CR 104.2a) and leaves the assertions reading a finished
       -- one.
-      withLibrary ps gs = List.foldl' (\g p -> snd (S.addLibraryCard p S.bob g)) gs ps
+      withLibrary ps gs = Foldable.foldl' (\g p -> snd (S.addLibraryCard p S.bob g)) gs ps
       -- randomRevealSpec's answerer, pinned by INDEX for its reason: one that
       -- hunted the offer for a castable card would go on answering legally after
       -- a mutation broke which card the engine honours.
       rolling :: Int -> Prompt.Prompt r -> r
       rolling i p = case p of
-        Prompt.RandomObject offered -> case List.drop (min i (length (NonEmpty.toList offered) - 1)) (NonEmpty.toList offered) of
+        Prompt.RandomObject offered -> case List.drop (min i (Foldable.length (NonEmpty.toList offered) - 1)) (NonEmpty.toList offered) of
           h : _ -> h
           [] -> NonEmpty.head offered
         _ -> S.identityAnswer p
@@ -702,7 +703,7 @@ wildEvocationSpec s registry =
               ransackLeg = runBobsUpkeep (choosingHalf (named "Synthetic Ransack")) gs
               ransomLeg = runBobsUpkeep (choosingHalf (named "Synthetic Ransom")) gs
               takenLeg = runBobsUpkeep (takingHalf (named "Synthetic Ransack")) gs
-              librarySize g = length (Game.zoneMembers Zone.Library S.bob g)
+              librarySize g = Foldable.length (Game.zoneMembers Zone.Library S.bob g)
           Spec.assertEqWith s "the half stating NO hidden-zone cost is still an instruction: bob gained the five life without being asked" (S.lifeOf S.bob ransomLeg) (Just 25)
           Spec.assertEqWith s "the half that states one became a may, and declining it drew nothing and discarded nothing" (S.lifeOf S.bob ransackLeg, librarySize ransackLeg, bobsGraveyard ransackLeg) (Just 20, 2, [])
           Spec.assertEqWith s "and taking it pays the stated-quality cost: the Forest was discarded and two cards drawn" (List.sort (bobsGraveyard takenLeg), librarySize takenLeg) (["Forest", "Synthetic Ransack//Synthetic Ransom"], 0)
@@ -721,7 +722,7 @@ announcingCount n p = case p of
 takingTargets :: Natural.Natural -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 takingTargets n wanted p = case p of
   Prompt.AnnounceTargets {} -> announcingCount n p
-  Prompt.ChooseTargets _ _ _ sets -> S.preferring (maybe False (\oid -> elem oid wanted) . Recipient.objectOf) sets
+  Prompt.ChooseTargets _ _ _ sets -> S.preferring (maybe False (\oid -> Foldable.elem oid wanted) . Recipient.objectOf) sets
   _ -> S.identityAnswer p
 
 -- CR 115.6: declines every optional slot, announcing zero targets. Everything

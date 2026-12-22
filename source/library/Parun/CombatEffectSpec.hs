@@ -15,7 +15,7 @@
 -- 508.1h / CR 509.1d total.
 module Parun.CombatEffectSpec where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -379,8 +379,8 @@ combatLegalitySpec s registry = Spec.describe s "CombatLegality" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, base) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
         gs0 = S.giveControl oid S.alice base
-    Spec.assertBool s (elem oid (Combat.legalAttackers S.alice gs0)) "alice may attack with it"
-    Spec.assertBool s (notElem oid (Combat.legalAttackers S.bob gs0)) "bob may not (not the controller, not active)"
+    Spec.assertBool s (Foldable.elem oid (Combat.legalAttackers S.alice gs0)) "alice may attack with it"
+    Spec.assertBool s (Foldable.notElem oid (Combat.legalAttackers S.bob gs0)) "bob may not (not the controller, not active)"
   Spec.it s "combat starts empty and clears" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (gs, mine, _) = S.combatBoard piker 1 0
@@ -482,7 +482,7 @@ keywordSpec s registry = Spec.describe s "Keyword" $ do
           let (oid, gs) = S.addPermanent printing S.alice gs0
           Spec.assertEqWith s "keywords" (Projection.keywordsOf oid gs) (Map.singleton keyword 1)
           Spec.assertBool s (Projection.hasKeyword keyword oid gs) "hasKeyword"
-  mapM_ carriesOnly S.m2aKeywords
+  Foldable.traverse_ carriesOnly S.m2aKeywords
   Spec.it s "a Piker has no keywords" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, gs) = S.addPermanent piker S.alice gs0
@@ -523,7 +523,7 @@ attackThePlaneswalker p = case p of
 addForests :: Printing.Printing -> Int -> GameState.GameState -> ([ObjectId.ObjectId], GameState.GameState)
 addForests forest n gs =
   let add (ids, g) _ = let (oid, g1) = S.addPermanent forest S.alice g in (ids <> [oid], g1)
-   in List.foldl' add ([], gs) [1 .. n]
+   in Foldable.foldl' add ([], gs) [1 .. n]
 
 -- A declare-attackers board with a real taxing permanent -- Ghostly Prison, or
 -- Sphere of Safety -- under `who`'s control and `lands` untapped Forests under

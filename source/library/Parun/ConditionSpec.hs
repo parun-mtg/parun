@@ -87,7 +87,7 @@ boardOf swamp n =
       step (ids, g) _ =
         let (oid, g2) = S.addPermanent swamp S.alice g
          in (ids <> [oid], g2)
-      (oids, gs) = List.foldl' step ([], gs0) [1 .. n]
+      (oids, gs) = Foldable.foldl' step ([], gs0) [1 .. n]
       table = fmap (\oid -> (oid, Set.empty, Set.singleton Subtype.Swamp, Just S.alice)) oids
    in (S.stubView table, gs)
 
@@ -159,7 +159,7 @@ foreignGraveyardCastSpec s registry =
           -- The same cast, read by the card whose clause names ONE graveyard.
           -- Without this a fix that widened the reference instead of splitting it
           -- would pass the assertion above.
-          Spec.assertEqWith s "CR 603.4 and the Vessel's own YOUR graveyard clause was false, so no Demon" (length (S.tokensOf after)) 0
+          Spec.assertEqWith s "CR 603.4 and the Vessel's own YOUR graveyard clause was false, so no Demon" (Foldable.length (S.tokensOf after)) 0
           -- CR 601.2a's CASTER, on the one board where it comes apart from the
           -- zone's owner. bob's own Prized Amalgam reads "you cast it from your
           -- graveyard" -- his graveyard, and the card was cast out of it, but by
@@ -172,8 +172,8 @@ foreignGraveyardCastSpec s registry =
           -- are the clauses' answers rather than a cast that never took place.
           case vessels S.bob of
             [taken] -> Spec.assertEqWith s "CR 400.3 the Vessel bob owns is alice's permanent" (Projection.controllerOf taken after) (Just S.alice)
-            other -> Spec.assertFailure s ("expected exactly one Vessel bob owns on the battlefield, got " <> show (length other))
-        other -> Spec.assertFailure s ("expected alice's two creatures, got " <> show (length other))
+            other -> Spec.assertFailure s ("expected exactly one Vessel bob owns on the battlefield, got " <> show (Foldable.length other))
+        other -> Spec.assertFailure s ("expected alice's two creatures, got " <> show (Foldable.length other))
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Condition" $ do
@@ -298,7 +298,7 @@ ashlingSpec s registry = Spec.describe s "Ashling the Pilgrim (CR 608.2n)" $ do
     case Maybe.listToMaybe (Projection.abilitiesOf ashlingId board) of
       Nothing -> Spec.assertFailure s "Ashling the Pilgrim should declare one activated ability"
       Just pump -> do
-        let after = List.foldl' (\gs _ -> activateAshling ashlingId pump gs) board [1 .. (3 :: Int)]
+        let after = Foldable.foldl' (\gs _ -> activateAshling ashlingId pump gs) board [1 .. (3 :: Int)]
         Spec.assertEqWith s "CR 608.2n the 4/3 Blind-Spot Giant was dealt the 3 damage of the three counters removed" (S.countOnBattlefieldByName giantName S.bob after) 0
         Spec.assertEqWith s "and the 1/4 Palace Guard survived it, so the amount was 3 rather than lethal to everything" (S.countOnBattlefieldByName guardName S.bob after) 1
         Spec.assertEqWith s "CR 608.2c the counters came off first, so Ashling met its own 3 damage as a 1/1" (S.countOnBattlefieldByName ashlingName S.alice after) 0
@@ -342,7 +342,7 @@ rumorGathererSpec s registry = Spec.describe s "Rumor Gatherer (CR 608.2n)"
     piker <- S.printingOf s registry "Goblin Piker"
     plains <- S.printingOf s registry "Plains"
     let (_, withGatherer) = S.addPermanent gatherer S.alice (Setup.emptyGame S.bothPlayers)
-        stocked = List.foldl' (\g _ -> snd (S.addLibraryCard plains S.alice g)) withGatherer [1 .. (5 :: Int)]
+        stocked = Foldable.foldl' (\g _ -> snd (S.addLibraryCard plains S.alice g)) withGatherer [1 .. (5 :: Int)]
         (first, g1) = S.addHandCard piker S.alice stocked
         (second, g2) = S.addHandCard piker S.alice g1
         (third, board) = S.addHandCard piker S.alice g2
@@ -376,9 +376,9 @@ omnathSpec s registry = Spec.describe s "Omnath, Locus of Creation (CR 608.2n)"
         (bobsAjani, withBobs) = S.addPermanent ajani S.bob withOmnath
         (alicesAjani, withAlices) = S.addPermanent ajani S.alice withBobs
         loyal = S.addCounter CounterKind.Loyalty 6 alicesAjani (S.addCounter CounterKind.Loyalty 9 bobsAjani withAlices)
-        (lands, board) = List.foldl' (\(acc, g) _ -> let (oid, g') = S.addHandCard forest S.alice g in (acc <> [oid], g')) ([], loyal) [1 .. (4 :: Int)]
+        (lands, board) = Foldable.foldl' (\(acc, g) _ -> let (oid, g') = S.addHandCard forest S.alice g in (acc <> [oid], g')) ([], loyal) [1 .. (4 :: Int)]
         steps = drop 1 (List.scanl (flip enterFromHand) board lands)
-        poolSize pid gs = maybe 0 (length . Mana.Type.unwrap) (Map.lookup pid (GameState.manaPool gs))
+        poolSize pid gs = maybe 0 (Foldable.length . Mana.Type.unwrap) (Map.lookup pid (GameState.manaPool gs))
     case steps of
       [once, twice, thrice, fourth] -> do
         Spec.assertEqWith s "CR 608.2n the third resolution dealt bob 4" (S.lifeOf S.bob thrice) (Just 16)
@@ -402,11 +402,11 @@ necrobloomSpec s registry = Spec.describe s "The Necrobloom (CR 201.2b)"
   . Spec.it s "CR 201.2b seven lands make a Zombie only when they have seven names"
   $ do
     bloom <- S.printingOf s registry "The Necrobloom"
-    lands <- mapM (S.printingOf s registry) ["Plains", "Island", "Swamp", "Mountain", "Forest", "Evolving Wilds"]
+    lands <- traverse (S.printingOf s registry) ["Plains", "Island", "Swamp", "Mountain", "Forest", "Evolving Wilds"]
     forest <- S.printingOf s registry "Forest"
     snowy <- S.printingOf s registry "Snow-Covered Forest"
     let (_, withBloom) = S.addPermanent bloom S.alice (Setup.emptyGame S.bothPlayers)
-        board = List.foldl' (\g land -> snd (S.addPermanent land S.alice g)) withBloom lands
+        board = Foldable.foldl' (\g land -> snd (S.addPermanent land S.alice g)) withBloom lands
         tokens land =
           let (oid, g) = S.addHandCard land S.alice board
               after = enterFromHand oid g
@@ -432,7 +432,7 @@ enterFromHand oid gs =
 -- How many times a player has scried this turn (CR 701.22b's scry event).
 scriesBy :: PlayerId.PlayerId -> GameState.GameState -> Int
 scriesBy pid gs =
-  length
+  Foldable.length
     ( do
         GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry p _) <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
         Monad.guard (p == pid)
@@ -476,9 +476,9 @@ guidingSpiritSpec s registry =
         spirit <- S.printingOf s registry "Guiding Spirit"
         giant <- S.printingOf s registry "Hill Giant"
         hero <- S.printingOf s registry "Benalish Hero"
-        stocked <- mapM (S.printingOf s registry) buried
+        stocked <- traverse (S.printingOf s registry) buried
         let (spiritId, g1) = S.addPermanent spirit S.alice (Setup.emptyGame S.bothPlayers)
-            g2 = List.foldl' (\g p -> snd (S.addGraveyardCard p S.bob g)) g1 stocked
+            g2 = Foldable.foldl' (\g p -> snd (S.addGraveyardCard p S.bob g)) g1 stocked
             g3 = snd (S.addGraveyardCard giant S.alice g2)
             g4 = snd (S.addLibraryCard hero S.bob g3)
         pure
