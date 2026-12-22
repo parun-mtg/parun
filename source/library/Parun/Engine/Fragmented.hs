@@ -588,6 +588,7 @@ records reading event = case reading of
   HistoryRead.Deaths -> Maybe.isJust (Game.diedChange event)
   HistoryRead.Dilemmas -> Maybe.isJust (Game.dilemmaFacer event)
   HistoryRead.Discards -> Maybe.isJust (Game.discardOf event)
+  HistoryRead.Enlists -> enlisted event
   HistoryRead.Entries -> Maybe.isJust (Game.enteredBattlefieldChange event)
   HistoryRead.FaceUpTurns -> turnedFaceUp event
   HistoryRead.LandPlays -> landPlayed event
@@ -680,6 +681,12 @@ crewed :: GameEvent.GameEvent -> Bool
 crewed event = case event of
   GameEvent.Crewed {} -> True
   GameEvent.BecameCrewed {} -> True
+  _ -> False
+
+-- No test observes it: only a loop spanning combat phases enlists (CR 508.1g).
+enlisted :: GameEvent.GameEvent -> Bool
+enlisted event = case event of
+  GameEvent.Enlisted {} -> True
   _ -> False
 
 convoked :: GameEvent.GameEvent -> Bool

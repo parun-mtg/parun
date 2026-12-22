@@ -51,7 +51,8 @@ already gates or orders.
 
 `PATTERN` is a case-sensitive substring of a test's path, its `Spec.describe`
 group names and its own joined by dots, passed unsplit (`--test-options` splits
-on spaces); repeat `-p` to run the tests matching any. Only failures print,
+on spaces); repeat `-p` to run the tests matching any. A scenario's path is
+`Scenarios.` and its file name, its directory left out. Only failures print,
 then a summary line naming the seed the run shuffled the tests with; `--seed N`
 replays that order. Iterate on your subtree, and before pushing run the tests
 your change can reach, not the whole suite: CI runs that on every push and

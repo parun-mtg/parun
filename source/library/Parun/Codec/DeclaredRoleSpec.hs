@@ -53,6 +53,12 @@ spec s = Spec.describe s "Parun.Codec.DeclaredRole" $ do
       codec
       (DeclaredRole.BlockedBy Filter.IsToken)
       " {\"type\":\"BlockedBy\",\"value\":{\"type\":\"IsToken\"}} "
+  Spec.it s "Enlisted" $
+    Common.assertCodec
+      s
+      codec
+      DeclaredRole.Enlisted
+      " {\"type\":\"Enlisted\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s codec
 
 codec :: Codec.Codec (DeclaredRole.DeclaredRole PlayerRelation.PlayerRelation (Filter.Filter Keyword.Keyword))
