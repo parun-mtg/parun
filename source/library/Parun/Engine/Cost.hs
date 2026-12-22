@@ -3429,15 +3429,14 @@ revealPaying paidFor pid card = do
     Just sid -> Event.stampReveal (RevealWindow.WhileOnStack sid) card
     Nothing -> pure ()
 
--- A Killer Among Us's ruling: the subtype `pid` secretly chose for `oid`,
+-- A Killer Among Us's ruling: what `pid` secretly chose for `oid`,
 -- through its last known information (CR 608.2h) for a source the same cost
 -- sacrificed; Nothing where another player chose or no secret choice was made.
-secretChoiceOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Maybe Subtype.Type.Subtype
+secretChoiceOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Maybe SecretChoice.SecretChoice
 secretChoiceOf pid oid gs = do
-  let acquisition = Game.acquisitionOf oid gs
-  chooser <- Map.lookup PlayerChoice.SecretChooser =<< Game.choiceWithLastKnown Chosen.Players acquisition oid gs
-  Monad.guard (chooser == pid)
-  NonEmpty.head <$> Game.choiceWithLastKnown Chosen.Subtype acquisition oid gs
+  secret <- Event.secretChoiceOf (Game.acquisitionOf oid gs) oid gs
+  Monad.guard (SecretChoice.player secret == pid)
+  pure secret
 
 -- The cards this player may move to pay a MoveCardsFromGraveyard component:
 -- the graveyards the scope names against this player (CR 109.5), each in its own
@@ -9343,8 +9342,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
     gs <- State.get
     case secretChoiceOf pid oid gs of
       Nothing -> pure Payment.Unpaid
-      Just subtype -> do
-        State.modify' (Event.recordEvent (GameEvent.ChoiceRevealed (SecretChoice.MkSecretChoice pid oid subtype)))
+      Just secret -> do
+        Event.revealSecretChoice (Game.acquisitionOf oid gs) secret
         pure bindsNothing
   -- CR 701.21a: the player chooses which of their permanents dies, so this is a
   -- prompt. Elided only when forced -- exactly as many candidates as the count,

@@ -437,8 +437,9 @@ spec s registry = Spec.describe s "Bot" $ do
   -- CR 107.1c: a bounded number is any from its floor to its bound; an
   -- unbounded bid tops the high bid by one or declines.
   Spec.it s "chooses any number in range and tops a bid by one" $ do
-    Spec.assertEqWith s "bounded" (drawn (Prompt.ChooseNumber decider S.alice oid 1 NumberFloor.Least (Just 4))) (Set.fromList [1 .. 4])
-    Spec.assertEqWith s "bid" (drawn (Prompt.ChooseNumber decider S.alice oid 3 NumberFloor.HighBid Nothing)) (Set.fromList [3, 4])
+    Spec.assertEqWith s "bounded" (drawn (Prompt.ChooseNumber decider S.alice oid 1 NumberFloor.Least (Just 4) Set.empty)) (Set.fromList [1 .. 4])
+    Spec.assertEqWith s "bid" (drawn (Prompt.ChooseNumber decider S.alice oid 3 NumberFloor.HighBid Nothing Set.empty)) (Set.fromList [3, 4])
+    Spec.assertEqWith s "never one chosen before" (drawn (Prompt.ChooseNumber decider S.alice oid 1 NumberFloor.Least (Just 5) (Set.fromList [1, 3]))) (Set.fromList [2, 4, 5])
 
   -- CR 601.2h: a total cost's components paid in any order; Ponder's cards
   -- put back in any.

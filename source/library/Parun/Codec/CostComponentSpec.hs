@@ -544,7 +544,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     Common.assertCodec
       s
       codec
-      (CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice))
+      (CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice ChoiceDistinct.MayRepeat))
       " {\"type\":\"ChooseQuality\",\"value\":{\"type\":\"Number\",\"value\":{\"least\":0,\"most\":5}}} "
     Common.assertCodec
       s

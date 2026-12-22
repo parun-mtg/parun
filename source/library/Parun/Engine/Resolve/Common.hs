@@ -104,6 +104,7 @@ import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardAbilities as CardAbilities
+import qualified Parun.Types.CardGuess as CardGuess
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
@@ -183,6 +184,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Guess as Guess
+import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.History as History
 import qualified Parun.Types.HowMany as HowMany
@@ -4170,7 +4172,9 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _) -> choosesFromNothing (ObjectRef.ChosenPermanents choice)
         Effect.RollDie {} -> False
         Effect.FlipCoin {} -> False
-        Effect.Guess guess -> choosesFromNothing (Guess.subject guess)
+        Effect.Guess guess -> case Guess.subject guess of
+          GuessSubject.Cards cards -> choosesFromNothing (CardGuess.cards cards)
+          GuessSubject.SecretNumber _ -> False
         Effect.ExileHandThenDraw {} -> False
         Effect.Note {} -> False
         Effect.Proliferate {} -> False
@@ -5886,7 +5890,7 @@ chooseGateX resolving source controller legal gate = case PayGate.x gate of
             most = List.genericLength (takeWhile payable (capped [1 ..]))
         if most == 0
           then pure 0
-          else fmap (min most) (Game.choose (Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least (Just most)))
+          else fmap (min most) (Game.choose (Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least (Just most) Set.empty))
     State.modify' (bindAmountSlot resolving source slot named)
   _ -> pure ()
 

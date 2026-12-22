@@ -247,7 +247,11 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseGuess {} -> Generator.pick (GuessAnswer.Holds :| [GuessAnswer.DoesNotHold])
   -- CR 107.1c: an unbounded number, a bid's included, reaches one past its
   -- floor, so a bid tops the high bid by one or declines.
-  Prompt.ChooseNumber _ _ _ least _ greatest -> Generator.between least (Maybe.fromMaybe (least + 1) greatest)
+  Prompt.ChooseNumber _ _ _ least _ greatest except ->
+    let highest = Maybe.fromMaybe (least + 1) greatest
+     in if Set.null except
+          then Generator.between least highest
+          else pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (\n -> Set.notMember n except) [least .. highest])
   -- CR 612.2: any two different words of a family the text change names.
   Prompt.ChooseWordSwap _ _ _ _ families forbidden -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) (TextWord.swaps families forbidden)
   -- CR 201.4: any name; CR 201.4a's restriction is judged where the

@@ -38,4 +38,6 @@ data AnnouncedChoice
     MkPlayer PlayerId.PlayerId
   | -- | A guess (CR 608.2d).
     MkGuess GuessAnswer.GuessAnswer
+  | -- | A guess at a secret number (CR 608.2d).
+    MkNumberGuess Natural.Natural
   deriving (Eq, Ord, Show)

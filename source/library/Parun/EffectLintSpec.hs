@@ -106,6 +106,7 @@ import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
+import qualified Parun.Types.CardGuess as CardGuess
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
@@ -213,6 +214,7 @@ import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Guess as Guess
+import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.HiddenZone as HiddenZone
@@ -1960,7 +1962,9 @@ effectObjectRefs effect =
         Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([RandomInHand, RandomInGraveyard], ref)]
         -- Master of Predicaments' "choose a card in your hand" asks here;
         -- Liar's Pendulum's whole hand asks nothing.
-        Effect.Guess (Guess.MkGuess subject _ _ _ _ _) -> [([CardInHand], subject)]
+        Effect.Guess guess -> case Guess.subject guess of
+          GuessSubject.Cards cards -> [([CardInHand], CardGuess.cards cards)]
+          GuessSubject.SecretNumber _ -> []
         Effect.Scry {} -> []
         Effect.Surveil {} -> []
         Effect.Fateseal {} -> []

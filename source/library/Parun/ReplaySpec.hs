@@ -456,10 +456,11 @@ combatReplaySpec s =
           Spec.assertEqWith s "a short transcript looks" (Replay.defaultAnswer p) OptionalDecision.Exercises
         -- CR 107.1c: any number, zero included, and not a paid-energy answer.
         Spec.it s "ChooseNumber records and replays a Natural, and rejects a paid-energy answer" $ do
-          let p = Prompt.ChooseNumber decider S.alice oid 0 NumberFloor.Least Nothing
+          let p = Prompt.ChooseNumber decider S.alice oid 0 NumberFloor.Least Nothing Set.empty
           Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p 7)) (Just (7 :: Natural.Natural))
           Spec.assertEqWith s "a paid-energy answer is not an answer to it" (Replay.decode p (Response.ChosePaidEnergy 7)) Nothing
           Spec.assertEqWith s "a short transcript names zero" (Replay.defaultAnswer p) 0
+          Spec.assertEqWith s "or the least not chosen before" (Replay.defaultAnswer (Prompt.ChooseNumber decider S.alice oid 1 NumberFloor.Least (Just 5) (Set.fromList [1, 2, 4]))) 3
         -- CR 702.136a: a transcript that runs short takes the half that puts no
         -- counter on the board.
         Spec.it s "defaultAnswer declines riot's counter" $

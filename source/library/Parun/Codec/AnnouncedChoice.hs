@@ -30,7 +30,8 @@ codec =
       Arm.payload "Name" CardName.codec AnnouncedChoice.MkName (\x -> case x of AnnouncedChoice.MkName y -> Just y; _ -> Nothing),
       Arm.payload "Card" ObjectId.codec AnnouncedChoice.MkCard (\x -> case x of AnnouncedChoice.MkCard y -> Just y; _ -> Nothing),
       Arm.payload "Player" PlayerId.codec AnnouncedChoice.MkPlayer (\x -> case x of AnnouncedChoice.MkPlayer y -> Just y; _ -> Nothing),
-      Arm.payload "Guess" GuessAnswer.codec AnnouncedChoice.MkGuess (\x -> case x of AnnouncedChoice.MkGuess y -> Just y; _ -> Nothing)
+      Arm.payload "Guess" GuessAnswer.codec AnnouncedChoice.MkGuess (\x -> case x of AnnouncedChoice.MkGuess y -> Just y; _ -> Nothing),
+      Arm.payload "NumberGuess" Common.natural AnnouncedChoice.MkNumberGuess (\x -> case x of AnnouncedChoice.MkNumberGuess y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: AnnouncedChoice.AnnouncedChoice -> String
@@ -46,3 +47,4 @@ tagOf x = case x of
   AnnouncedChoice.MkCard {} -> "Card"
   AnnouncedChoice.MkPlayer {} -> "Player"
   AnnouncedChoice.MkGuess {} -> "Guess"
+  AnnouncedChoice.MkNumberGuess {} -> "NumberGuess"

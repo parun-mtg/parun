@@ -713,6 +713,7 @@ event naming reader view logged =
         AnnouncedChoice.MkPlayer pid -> objective naming reader pid
         AnnouncedChoice.MkGuess GuessAnswer.Holds -> Text.pack "yes"
         AnnouncedChoice.MkGuess GuessAnswer.DoesNotHold -> Text.pack "no"
+        AnnouncedChoice.MkNumberGuess n -> Text.pack (show n)
       less a b = if a > b then a - b else 0
       by actors one many object =
         let names = fmap name (Set.toList actors)
@@ -831,11 +832,12 @@ event naming reader view logged =
         GameEvent.TookInitiative pid -> said [acts naming reader pid "takes the initiative"]
         GameEvent.Voted v -> said [ballot (Voted.ballot v)]
         GameEvent.VotesRevealed ballots -> said [Text.pack "The votes are revealed:", listing (fmap ballot (Foldable.toList ballots))]
-        GameEvent.ChoseSecretly c -> said [subject naming reader (SecretChoice.player (ChoseSecretly.choice c)), Text.pack "secretly", conjugated reader (SecretChoice.player (ChoseSecretly.choice c)) "chooses", Subtype.subtypeWord (SecretChoice.subtype (ChoseSecretly.choice c))]
-        GameEvent.ChoiceRevealed c -> said [acts naming reader (SecretChoice.player c) "reveals the chosen", Subtype.subtypeWord (SecretChoice.subtype c)]
+        GameEvent.ChoseSecretly c -> said [subject naming reader (SecretChoice.player (ChoseSecretly.choice c)), Text.pack "secretly", conjugated reader (SecretChoice.player (ChoseSecretly.choice c)) "chooses", announcement (SecretChoice.choice (ChoseSecretly.choice c))]
+        GameEvent.ChoiceRevealed c -> said [acts naming reader (SecretChoice.player c) "reveals the chosen", announcement (SecretChoice.choice c)]
         GameEvent.Announced a ->
           let verb = case Announced.choice a of
                 AnnouncedChoice.MkGuess {} -> "guesses"
+                AnnouncedChoice.MkNumberGuess {} -> "guesses"
                 _ -> "chooses"
            in said [acts naming reader (Announced.player a) verb, announcement (Announced.choice a), Text.pack "for", name (Announced.object a)]
         GameEvent.AbilityCountered c -> said [name (Countering.countered c), Text.pack "is countered"]

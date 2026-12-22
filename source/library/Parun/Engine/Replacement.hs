@@ -5115,7 +5115,7 @@ askAllocation asked ordered allowances (candidate, left, pid, positions, pool) =
           taken <-
             if hi > lo
               then do
-                answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor pid gs) pid (ReplacementCandidate.source candidate) lo NumberFloor.Least (Just hi))
+                answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor pid gs) pid (ReplacementCandidate.source candidate) lo NumberFloor.Least (Just hi) Set.empty)
                 pure (max lo (min hi answer))
               else pure hi
           nowDivision <- divide pid gs taken nowEvents
@@ -5235,7 +5235,7 @@ claimSurplus tally allowances candidate event = case (Map.lookup (ReplacementCan
     claimed <- case chooserOf gs event of
       Just pid
         | hi > lo -> do
-            answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor pid gs) pid (ReplacementCandidate.source candidate) lo NumberFloor.Least (Just hi))
+            answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor pid gs) pid (ReplacementCandidate.source candidate) lo NumberFloor.Least (Just hi) Set.empty)
             pure (max lo (min hi answer))
       _ -> pure hi
     pure (Map.insert (ReplacementCandidate.identity candidate) (claimed, claimed, 0) allowances)
