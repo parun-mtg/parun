@@ -17,6 +17,7 @@
 module Parun.CommandLine.Completion where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Numeric.Natural as Natural
@@ -33,7 +34,7 @@ complete formats commands index typed =
   let current = Maybe.fromMaybe "" (Maybe.listToMaybe (List.genericDrop index typed))
    in case List.genericTake index typed of
         [] -> candidates current (fmap Command.name commands)
-        named : before -> case List.find ((== named) . Command.name) commands of
+        named : before -> case Foldable.find ((== named) . Command.name) commands of
           Nothing -> Reply.MkCandidates []
           Just command -> within formats command before current
 
@@ -71,7 +72,7 @@ within formats command =
       -- argument it awaits in the next word, if any.
       awaiting word = case word of
         '-' : '-' : long
-          | elem '=' long -> Just Nothing
+          | Foldable.elem '=' long -> Just Nothing
           | otherwise -> Just (fmap valueOf (Monad.mfilter requires (longOption long)))
         '-' : shorts@(_ : _) -> Just (clustered shorts)
         _ -> Nothing
@@ -79,8 +80,8 @@ within formats command =
       -- takes one; one before the last takes the rest of the cluster.
       clustered shorts = case shorts of
         [] -> Nothing
-        c : more -> case List.find (\(GetOpt.Option cs _ _ _) -> elem c cs) (Command.options command) of
-          Just option | requires option -> if null more then Just (valueOf option) else Nothing
+        c : more -> case Foldable.find (\(GetOpt.Option cs _ _ _) -> Foldable.elem c cs) (Command.options command) of
+          Just option | requires option -> if Foldable.null more then Just (valueOf option) else Nothing
           _ -> clustered more
       requires (GetOpt.Option _ _ argument _) = case argument of
         GetOpt.ReqArg _ _ -> True
@@ -89,13 +90,13 @@ within formats command =
       -- else the one option it begins the name of.
       longOption named = case ( do
                                   option@(GetOpt.Option _ ls _ _) <- Command.options command
-                                  Monad.guard (elem named ls)
+                                  Monad.guard (Foldable.elem named ls)
                                   pure option
                               ) of
         option : _ -> Just option
         [] -> case ( do
                        option@(GetOpt.Option _ ls _ _) <- Command.options command
-                       Monad.guard (any (List.isPrefixOf named) ls)
+                       Monad.guard (Foldable.any (List.isPrefixOf named) ls)
                        pure option
                    ) of
           [option] -> Just option
@@ -116,7 +117,7 @@ answer formats v prefix word = case v of
       (fmap (prefix <>) (filter (List.isPrefixOf word) choices))
   Value.MkFormats -> answer formats (Value.MkChoices formats) prefix word
   Value.MkSeated seats inner -> case break (== '=') word of
-    (seat, '=' : after) | elem seat seats -> answer formats inner (prefix <> seat <> "=") after
+    (seat, '=' : after) | Foldable.elem seat seats -> answer formats inner (prefix <> seat <> "=") after
     _ -> answer formats inner prefix word
   Value.MkPrefixed start inner -> maybe (Reply.MkCandidates []) (answer formats inner (prefix <> start)) (List.stripPrefix start word)
   Value.MkOpaque -> Reply.MkCandidates []

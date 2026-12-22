@@ -21,7 +21,7 @@
   counting beside toughness: the card says the toughness becomes the loyalty.
 - **Site**: `Parun.Engine.Projection.loyaltyOf`;
   `Parun.Engine.Event.Counters.loyaltyAsToughness` and `moveToughness`, read by
-  `Event.putCountersWithin`, `Event.removeCountersPure` and
+  `Event.putCountersTogether`, `Event.removeCountersPure` and
   `Parun.Engine.Damage`'s counter loss. Proved by the scenarios
   `planeswalkerificate-makes-toughness-the-loyalty-its-abilities-move` and
   `planeswalkerificate-damage-lowers-toughness-and-marks-damage`.

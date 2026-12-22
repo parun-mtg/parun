@@ -108,7 +108,7 @@ anthemBoard land anthem spell n =
             moved = Game.insertIntoZone zone LibraryPosition.defaultValue alice oid (Game.removeFromZones oid gs2)
          in moved {GameState.objects = Map.adjust (\o -> o {Object.zone = zone}) oid (GameState.objects moved)}
       times :: Natural.Type.Natural -> (GameState.GameState -> GameState.GameState) -> GameState.GameState -> GameState.GameState
-      times k f = foldr (.) id (List.genericReplicate k f)
+      times k f = Foldable.foldr (.) id (List.genericReplicate k f)
       built = times n (place Zone.Hand spell) (times n (place Zone.Battlefield spell) (times 3 (place Zone.Battlefield anthem) (times 5 (place Zone.Battlefield land) (Setup.emptyGame players))))
    in built
         { GameState.turn =
@@ -127,8 +127,8 @@ castableCount shared land anthem spell n =
   let gs = anthemBoard land anthem spell n
       pid = TurnRegisters.activePlayer (GameState.turn gs)
    in if shared
-        then length (Cast.castableSpells pid gs)
-        else length (filter (\(oid, name, facing) -> Cast.castable pid oid name facing gs) (Cast.castProposals (const True) pid gs))
+        then Foldable.length (Cast.castableSpells pid gs)
+        else Foldable.length (filter (\(oid, name, facing) -> Cast.castable pid oid name facing gs) (Cast.castProposals (const True) pid gs))
 {-# NOINLINE castableCount #-}
 
 -- The redDeck recipe (name -> count), loaded from the registry -- the proof
@@ -370,7 +370,7 @@ legalActionCount :: Printing.Printing -> Natural.Type.Natural -> Int
 legalActionCount tapper n =
   let players = playersFrom 0
       gs = onBattlefield players (List.genericReplicate n tapper)
-   in length
+   in Foldable.length
         ( Action.legalActions
             (NonEmpty.head players)
             gs
@@ -388,7 +388,7 @@ legalActionCount tapper n =
 legalActionCountOf :: [Printing.Printing] -> [Printing.Printing] -> Natural.Type.Natural -> Int
 legalActionCountOf printings buried n =
   let times :: [Printing.Printing] -> [Printing.Printing]
-      times = concatMap (List.genericReplicate n)
+      times = Foldable.concatMap (List.genericReplicate n)
    in legalActionsIn [] (times printings) (times buried)
 {-# NOINLINE legalActionCountOf #-}
 
@@ -398,7 +398,7 @@ legalActionsIn :: [Printing.Printing] -> [Printing.Printing] -> [Printing.Printi
 legalActionsIn held printings buried =
   let players = playersFrom 0
       gs = inZones players held printings buried
-   in length
+   in Foldable.length
         ( Action.legalActions
             (NonEmpty.head players)
             gs
@@ -501,7 +501,7 @@ colored color n = ManaCost.MkManaCost (replicate n (ManaSymbol.OfType (ManaType.
 -- the argument the playouts' count, each seeded by its index. Its time over
 -- the count is the inverse of rollouts per second.
 playouts :: Registry.Registry Identity.Identity -> GameState.GameState -> Playout.Playout -> Word.Word32 -> Integer
-playouts registry gs policy count = sum (fmap (playout registry gs policy) (takeWhile (<= count) [1 ..]))
+playouts registry gs policy count = Foldable.sum (fmap (playout registry gs policy) (takeWhile (<= count) [1 ..]))
 {-# NOINLINE playouts #-}
 
 -- One of 'playouts', seeded by `seed`.

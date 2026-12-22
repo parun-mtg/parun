@@ -92,7 +92,7 @@ entryOf c =
       said = foldMap (foldMap Text.lines . Face.oracleText) faces
       kindsOf = foldMap (TypeLine.types . Face.typeLine) faces
       outside = [CardType.Conspiracy, CardType.Dungeon, CardType.Scheme, CardType.Vanguard]
-   in if Card.synthetic c || any (\x -> Set.member x kindsOf) outside
+   in if Card.synthetic c || Foldable.any (\x -> Set.member x kindsOf) outside
         then Nothing
         else
           Just
@@ -130,7 +130,7 @@ pileOf e
 typeWords :: TypeLine.TypeLine -> Text.Text
 typeWords line =
   let front = fmap Oracle.Filter.supertypeWord (Set.toList (TypeLine.supertypes line)) <> fmap Oracle.Filter.cardTypeWord (Set.toList (TypeLine.types line))
-   in Text.unwords (front <> (if null (TypeLine.subtypes line) then [] else Text.pack "\x2014" : fmap Subtype.subtypeWord (TypeLine.subtypes line)))
+   in Text.unwords (front <> (if Foldable.null (TypeLine.subtypes line) then [] else Text.pack "\x2014" : fmap Subtype.subtypeWord (TypeLine.subtypes line)))
 
 -- | How many entries match, and the first `most` of them: those whose name
 -- starts with the text, then those with it in a face's name, then those
@@ -140,7 +140,7 @@ search most query entries =
   let needle = Text.toCaseFold (Text.strip (text query))
       rank e
         | Text.isPrefixOf needle (Text.toCaseFold (CardName.unwrap (name e))) = Just (0 :: Int)
-        | any (Text.isInfixOf needle . Text.toCaseFold) (faceNames e) = Just 1
+        | Foldable.any (Text.isInfixOf needle . Text.toCaseFold) (faceNames e) = Just 1
         | Text.isInfixOf needle (folded e) = Just 2
         | otherwise = Nothing
       within e = Set.null (wanted query) || Set.isSubsetOf (colours e) (wanted query)

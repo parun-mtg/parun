@@ -9,10 +9,10 @@
 module Parun.DecksSpec where
 
 import qualified Control.Exception as Exception
-import qualified Control.Monad as Monad
 import qualified Control.Monad.IO.Class as MonadIO
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -47,7 +47,7 @@ spec s dataRoot registry =
       played seatOne seatTwo = do
         let matchup = seatOne :| [seatTwo]
             (_, (timeline, _)) = RecordSpec.watched (Just 6) 1 GameSettings.plain RecordSpec.bots Map.empty matchup
-        Spec.assertBool s (not (null timeline)) "played"
+        Spec.assertBool s (not (Foldable.null timeline)) "played"
         RecordSpec.replaysClean s registry (RecordSpec.saved matchup timeline)
    in do
         -- Listed, not read: each case reads its own file.
@@ -55,22 +55,22 @@ spec s dataRoot registry =
         decks <- MonadIO.liftIO (Decks.listRoot root)
         Spec.describe s "Decks" $ do
           Spec.it s "the listing reaches a set's own directory" $
-            Spec.assertEqWith s "sets/m15/all.txt listed" (elem (root <> "/sets/m15/all.txt") decks) True
+            Spec.assertEqWith s "sets/m15/all.txt listed" (Foldable.elem (root <> "/sets/m15/all.txt") decks) True
 
           -- The web client's deck browser names a precon's set from it.
           Spec.it s "sets.json names and dates every set a directory holds decks for, and no other" $ do
             table <- Decks.loadFile (Decks.setsPath dataRoot)
-            let held = Set.fromList (Maybe.mapMaybe (fst . DeckBrowser.describe Map.empty . Text.pack . drop (length root + 1)) decks)
+            let held = Set.fromList (Maybe.mapMaybe (fst . DeckBrowser.describe Map.empty . Text.pack . drop (Foldable.length root + 1)) decks)
             Spec.assertEq s (fmap (Set.fromList . Map.keys) (table >>= DeckBrowser.releasesOf)) (Right held)
 
-          Monad.forM_ decks $ \path -> Spec.it s (drop (length root + 1) path <> " reads") $ do
+          Foldable.for_ decks $ \path -> Spec.it s (drop (Foldable.length root + 1) path <> " reads") $ do
             contents <- Decks.loadFile path
             parsed <- either (pure . Left . (: []) . Text.unpack) (fmap (either (Left . (: []) . Exception.displayException) (either (Left . fmap (Text.unpack . DeckList.explain (const Nothing))) Right . DeckList.sound)) . DeckList.parse registry) contents
             Spec.assertEqWith s (path <> ": problems") (Either.fromLeft [] parsed) []
 
           -- The web client's lobby starts a game under the format the lists'
           -- headers name (Parun.Web.Lobby.opponents), so each must be legal there.
-          Monad.forM_ decks $ \path -> Spec.it s (drop (length root + 1) path <> " is legal under the format its header names") $ do
+          Foldable.for_ decks $ \path -> Spec.it s (drop (Foldable.length root + 1) path <> " is legal under the format its header names") $ do
             listed <- readListed path
             case listed of
               Right one | Just _ <- DeckList.format one -> Command.settle dataRoot GameSettings.plain Nothing [(path, one)] >>= \settled -> Spec.assertEqWith s (path <> ": refusals") (Either.fromLeft [] settled) []
@@ -89,13 +89,13 @@ spec s dataRoot registry =
                   Right format -> do
                     let matchup = (S.alice, DeckList.deck one) :| [(S.bob, DeckList.deck two)]
                         (_, (_, opened)) = RecordSpec.watched (Just 1) 1 GameSettings.plain {GameSettings.format = format} RecordSpec.bots Map.empty matchup
-                        seen gs = fmap (\(pid, p) -> (Player.life p, length (Game.zoneMembers Zone.Command pid gs))) (Map.toList (GameState.players gs))
+                        seen gs = fmap (\(pid, p) -> (Player.life p, Foldable.length (Game.zoneMembers Zone.Command pid gs))) (Map.toList (GameState.players gs))
                     Spec.assertEqWith s "each seat's life and command zone" (fmap seen opened) (Just [(40, 1), (40, 1)])
                   Left problems -> Spec.assertFailure s (show problems)
               _ -> Spec.assertFailure s "the Commander lists did not read"
 
           let starters = ("starter-1", "starter-2")
-          Monad.forM_ [("Portal", "por", starters), ("Portal Second Age", "p02", starters), ("Portal Three Kingdoms", "ptk", starters), ("Starter 1999", "s99", starters), ("Starter 2000", "s00", starters), ("Introductory Two-Player Set", "itp", ("kazzs-first-deck", "zakks-first-deck"))] $ \(set, code, (first, second)) ->
+          Foldable.for_ [("Portal", "por", starters), ("Portal Second Age", "p02", starters), ("Portal Three Kingdoms", "ptk", starters), ("Starter 1999", "s99", starters), ("Starter 2000", "s00", starters), ("Introductory Two-Player Set", "itp", ("kazzs-first-deck", "zakks-first-deck"))] $ \(set, code, (first, second)) ->
             Spec.it s ("two bots open a game with the " <> set <> " starter decks, and it replays clean") $ do
               let read' name = do
                     contents <- Decks.loadFile (root <> "/sets/" <> code <> name)

@@ -117,10 +117,10 @@ instances :: [ObjectId.ObjectId] -> [AttackTarget.AttackTarget] -> GameState.Gam
 instances candidates targets gs =
   let gathered = gathering candidates targets gs
    in Requirement.gather
-        (concatMap (\(atoms, _, _, _) -> atoms) gathered)
-        (concatMap (\(_, sets, _, _) -> sets) gathered)
+        (Foldable.concatMap (\(atoms, _, _, _) -> atoms) gathered)
+        (Foldable.concatMap (\(_, sets, _, _) -> sets) gathered)
         []
-        (concatMap (\(_, _, _, conditionals) -> fmap (\(triggers, subjects, announcements) -> (Set.fromList triggers, List.genericLength subjects, announcements)) conditionals) gathered)
+        (Foldable.concatMap (\(_, _, _, conditionals) -> fmap (\(triggers, subjects, announcements) -> (Set.fromList triggers, List.genericLength subjects, announcements)) conditionals) gathered)
 
 -- CR 506.7: the candidates some per-creature requirement in force names, read
 -- off its SUBJECT axis alone. Not the creatures of `instances`' pairs: a
@@ -139,10 +139,10 @@ instances candidates targets gs =
 required :: [ObjectId.ObjectId] -> [AttackTarget.AttackTarget] -> Set.Set ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 required candidates targets declared gs =
   let gathered = gathering candidates targets gs
-      triggered (triggers, _, _) = any (\(creature, _) -> Set.member creature declared) triggers
+      triggered (triggers, _, _) = Foldable.any (\(creature, _) -> Set.member creature declared) triggers
    in Set.fromList
-        ( concatMap (\(_, _, subjects, _) -> subjects) gathered
-            <> concatMap (\(_, _, _, conditionals) -> concatMap (\entry@(_, subjects, _) -> if triggered entry then subjects else []) conditionals) gathered
+        ( Foldable.concatMap (\(_, _, subjects, _) -> subjects) gathered
+            <> Foldable.concatMap (\(_, _, _, conditionals) -> Foldable.concatMap (\entry@(_, subjects, _) -> if triggered entry then subjects else []) conditionals) gathered
         )
 
 -- The walk behind `instances` and `required`: per requirement, its pairs, its
@@ -169,7 +169,7 @@ gathering candidates targets gs =
           -- requirement that has started to apply is argued there. Why CR
           -- 613.11 also lets the CR 305.7 gate be liveAfterLayers rather than
           -- liveGiven is argued there too.
-          if (null setEffs || Projection.liveAfterLayers setEffs source gs)
+          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
             && not (removed source)
             then
               -- CR 612.1's word swap over the source's own text, computed HERE
@@ -201,7 +201,7 @@ gathering candidates targets gs =
           gs
       -- CR 612.1: a hacked "Swamps attack each combat if able" requires Islands.
       fromRequirement source changes requirement =
-        let rewrite affected = if null changes then affected else Projection.rewriteAffected changes affected
+        let rewrite affected = if Foldable.null changes then affected else Projection.rewriteAffected changes affected
             creatures = filter (named source (rewrite (AttackRequirement.subject requirement))) candidates
             announcements = do
               creature <- creatures
@@ -286,9 +286,9 @@ gathering candidates targets gs =
             Just you -> case fmap (\pid -> (pid, lifeOf pid gs)) (Game.opponentsOf you gs) of
               [] -> []
               lives ->
-                let best = maximum (fmap snd lives)
+                let best = Foldable.maximum (fmap snd lives)
                     leaders = fmap fst (filter (\(_, life) -> life == best) lives)
-                 in filter (\target -> any (\pid -> target == AttackTarget.OfPlayer pid) leaders) targets
+                 in filter (\target -> Foldable.any (\pid -> target == AttackTarget.OfPlayer pid) leaders) targets
         Just RequiredDefender.ControllerOrTheirPlaneswalkers ->
           -- CR 109.5 fixes the "you" as the source's controller, and CR 306.6
           -- makes "a planeswalker you control" an announcement CR 508.1b admits
@@ -329,7 +329,7 @@ gathering candidates targets gs =
                 pure player
            in case Projection.controllerOf source gs of
                 Nothing -> []
-                Just you -> filter (\target -> any (\pid -> target == AttackTarget.OfPlayer pid) (noted you)) targets
+                Just you -> filter (\target -> Foldable.any (\pid -> target == AttackTarget.OfPlayer pid) (noted you)) targets
       -- CR 119.1, as an Integer and not the Natural Parun.Engine.Cost.lifeTotalOf
       -- answers with: CR 104.3b lets a total sit below zero until a state-based
       -- action sees it, and a clamp there would order two such seats alike. The
@@ -362,7 +362,7 @@ gathering candidates targets gs =
             (Projection.sourceContext gs (Projection.controllerOf source gs) source)
             gs
             source
-            (if null changes then condition else Projection.rewriteCondition changes condition)
+            (if Foldable.null changes then condition else Projection.rewriteCondition changes condition)
       -- CR 508.1d again, off the STORED carrier. No CR 305.7 or CR 604.2 gate and
       -- no CR 612.1 rewrite, which is the posture BlockRequirement.instances takes
       -- for its stored rows: those three ask what a permanent's TEXT still says,

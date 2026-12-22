@@ -52,6 +52,7 @@
 module Parun.DaytimeSpec where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -198,7 +199,7 @@ conjurerFaces gs = do
 
 -- How many cards of this printing alice owns in `zone`.
 cardsIn :: Zone.Zone -> Printing.Printing -> GameState.GameState -> Int
-cardsIn zone printing gs = length (filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just (S.nameOf (Printing.card printing))) (Game.zoneMembers zone S.alice gs))
+cardsIn zone printing gs = Foldable.length (filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just (S.nameOf (Printing.card printing))) (Game.zoneMembers zone S.alice gs))
 
 -- Resolve the top of the stack, then settle, so CR 704.5e removes a resolved
 -- copy between resolutions.

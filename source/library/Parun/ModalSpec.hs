@@ -6,6 +6,7 @@
 -- resolution.
 module Parun.ModalSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -87,9 +88,9 @@ fizzleSpec s registry = Spec.describe s "Fizzle" $ do
         -- pikerOid's chosen recipient no longer names a legal target.
         gone = S.runPure S.identityAnswer cast (Event.changeZone Settle.none pikerOid Zone.Graveyard)
         after = snd (Engine.runGamePure answer gone Stack.resolveTop)
-    Spec.assertEqWith s "Chaos Charm in alice's graveyard, unresolved" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+    Spec.assertEqWith s "Chaos Charm in alice's graveyard, unresolved" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
     Spec.assertEqWith s "no damage was dealt" (S.damageEventsOf after) []
-    Spec.assertEqWith s "stack empty" (length (TurnRegisters.stack (GameState.turn after))) 0
+    Spec.assertEqWith s "stack empty" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
 
 -- M4h task 1: Aether Channeler's "another nonland permanent" slot as data --
 -- Pool.Permanents narrowed by Not (HasCardType Land), with the printed
@@ -193,7 +194,7 @@ activationModalSpec s registry = Spec.describe s "M4h activation modal (CR 602.2
             resolved = snd (Engine.runGamePure answer gone Stack.resolveTop)
          in do
               Spec.assertEqWith s "no damage was dealt" (S.damageEventsOf resolved) []
-              Spec.assertEqWith s "stack empty" (length (TurnRegisters.stack (GameState.turn resolved))) 0
+              Spec.assertEqWith s "stack empty" (Foldable.length (TurnRegisters.stack (GameState.turn resolved))) 0
       _ -> Spec.assertFailure s "the fixture must have exactly one activated ability"
 
 -- CR 700.2d's exception, "some modal spells include the instruction 'You may

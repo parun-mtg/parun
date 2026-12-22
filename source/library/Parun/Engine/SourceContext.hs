@@ -91,7 +91,7 @@ framedWith viewOf choices source gs context =
       -- CR 607.5: only those the abilities doing the reading put there, and
       -- for a delayed ability only those the resolution that created it put
       -- there (CR 603.7, 608.2c: "this way").
-      Filter.sourceEntrants = Map.keysSet (Map.filter (any (readsEntrant choices source)) (GameState.enteredWith gs)),
+      Filter.sourceEntrants = Map.keysSet (Map.filter (Foldable.any (readsEntrant choices source)) (GameState.enteredWith gs)),
       -- CR 607.5: the same acquisition's counter links.
       Filter.sourceCountered = Map.filter (not . Set.null) (fmap (Set.map CounterLink.moved . Set.filter (\link -> CounterLink.source link == source && CounterLink.acquisition link == SourceChoices.acquisition choices)) (GameState.counteredWith gs)),
       -- CR 607.2a / 607.1d: the cards in exile now (CR 400.7) linked to the
@@ -141,7 +141,7 @@ seenPermanents :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Filter.Conte
 seenPermanents ctrl context gs =
   let reach = Filter.perspective context >>= \you -> maybe (Just you) (\source -> Plane.rangePerspective source you gs) (Filter.source context)
    in filter
-        (\oid -> all (\you -> Game.objectInRangeBy Game.inRangeOf ctrl (\o -> Battle.protectorOf o gs) you oid gs) reach)
+        (\oid -> Foldable.all (\you -> Game.objectInRangeBy Game.inRangeOf ctrl (\o -> Battle.protectorOf o gs) you oid gs) reach)
         (Set.toList (Set.difference (GameState.battlefield gs) (Scratch.enteringBeside (GameState.scratch gs))))
 
 -- | The choices `source`'s abilities acquired as `acquisition` have made so
@@ -180,7 +180,7 @@ readsEntrant :: SourceChoices.SourceChoices -> ObjectId.ObjectId -> EntryLink.En
 readsEntrant choices source link =
   EntryLink.source link == source
     && EntryLink.acquisition link == SourceChoices.acquisition choices
-    && all (== EntryLink.resolution link) (SourceChoices.resolution choices)
+    && Foldable.all (== EntryLink.resolution link) (SourceChoices.resolution choices)
 
 -- | CR 303.4b / 508.5 / 607.2d / 607.2f: the players this object names as
 -- `which`, live off the board -- the ONE reading every SourcePlayer carrier

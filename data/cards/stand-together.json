@@ -32,6 +32,21 @@
                   {
                     "type": "PutCounters",
                     "value": {
+                      "also": [
+                        {
+                          "kind": {
+                            "type": "PlusOnePlusOne"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target2"
+                          }
+                        }
+                      ],
                       "kind": {
                         "type": "PlusOnePlusOne"
                       },
@@ -42,22 +57,6 @@
                       "ref": {
                         "type": "InSlot",
                         "value": "target1"
-                      }
-                    }
-                  },
-                  {
-                    "type": "PutCounters",
-                    "value": {
-                      "kind": {
-                        "type": "PlusOnePlusOne"
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 2
-                      },
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "target2"
                       }
                     }
                   }

@@ -14,6 +14,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.AttackCost as AttackCost
 import qualified Parun.Engine.AttackRequirement as AttackRequirement
@@ -223,8 +224,8 @@ attackableOpponents = gathered attackableBy
 gathered :: (PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]) -> GameState.GameState -> [PlayerId.PlayerId]
 gathered perSeat gs =
   let active = TurnRegisters.activePlayer (GameState.turn gs)
-      reach = concatMap (\x -> perSeat x gs) (sideOf active gs)
-   in filter (\x -> List.elem x reach) (Game.turnOrderFrom active gs)
+      reach = Foldable.concatMap (\x -> perSeat x gs) (sideOf active gs)
+   in filter (\x -> Foldable.elem x reach) (Game.turnOrderFrom active gs)
 
 -- attackableOpponents for one attacking player, `pid`.
 attackableBy :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
@@ -232,7 +233,7 @@ attackableBy pid gs =
   let others = drop 1 (Game.seatsFrom pid gs)
       opponents = opponentsInRangeOf pid gs
       seatedAt neighbour = filter (\p -> Just p == neighbour) opponents
-      beside = filter (\p -> List.elem p (Game.neighbours pid gs))
+      beside = filter (\p -> Foldable.elem p (Game.neighbours pid gs))
       allowed = case GameSettings.attackOption (MatchScope.settings (GameState.match gs)) of
         Just AttackOption.Leftward -> seatedAt (Maybe.listToMaybe others)
         Just AttackOption.Rightward -> seatedAt (Maybe.listToMaybe (reverse others))
@@ -270,7 +271,7 @@ opponentsInRange = gathered opponentsInRangeOf
 opponentsInRangeOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 opponentsInRangeOf pid gs =
   let playing = Game.stillPlaying gs
-   in filter (\p -> Game.areOpponents gs pid p && List.elem p playing && Game.inRangeOf pid p gs) (Game.turnOrderFrom pid gs)
+   in filter (\p -> Game.areOpponents gs pid p && Foldable.elem p playing && Game.inRangeOf pid p gs) (Game.turnOrderFrom pid gs)
 
 -- CR 801.3 / 809.3c under CR 805.10a: whether a creature `pid` controls may
 -- attack `target`, whose defending player the gathered list holds for some
@@ -278,14 +279,14 @@ opponentsInRangeOf pid gs =
 -- one seat's list, so every target passes otherwise.
 withinReach :: PlayerId.PlayerId -> GameState.GameState -> AttackTarget.AttackTarget -> Bool
 withinReach pid gs target
-  | GameSettings.sharedTeamTurns (MatchScope.settings (GameState.match gs)) = all (\x -> List.elem x (attackableBy pid gs)) (targetDefender target gs)
+  | GameSettings.sharedTeamTurns (MatchScope.settings (GameState.match gs)) = Foldable.all (\x -> Foldable.elem x (attackableBy pid gs)) (targetDefender target gs)
   | otherwise = True
 
 -- withinReach for the controller of the creature `oid`: CR 801.3 / 508.7e's
 -- cut on what that creature may attack, be it declared, put onto the
 -- battlefield attacking or reselected.
 withinControllerReach :: ObjectId.ObjectId -> GameState.GameState -> AttackTarget.AttackTarget -> Bool
-withinControllerReach oid gs target = all (\controller -> withinReach controller gs target) (Projection.controllerOf oid gs)
+withinControllerReach oid gs target = Foldable.all (\controller -> withinReach controller gs target) (Projection.controllerOf oid gs)
 
 -- CR 508.1b: what the active player may announce a chosen creature is attacking,
 -- for ONE defending player -- which player, planeswalker or battle. CR 506.2's
@@ -323,7 +324,7 @@ attackablePlaneswalkers defender gs =
   let attacking = Turn.activePlayers gs
       projected = Projection.projectFrom (Projection.gather gs)
       protectedByAttacker oid =
-        maybe False (\x -> List.elem x attacking) (Battle.protectorOf oid gs)
+        maybe False (\x -> Foldable.elem x attacking) (Battle.protectorOf oid gs)
           && Battle.isBattle (projected oid gs)
       isPlaneswalker oid = Set.member CardType.Planeswalker (PC.cardTypes (projected oid gs))
    in filter (\oid -> isPlaneswalker oid && not (protectedByAttacker oid)) (Projection.controls defender gs)
@@ -352,9 +353,9 @@ attackableBattles defender gs =
 -- or battle CR 506.4 has removed from combat, and rule 802.2a does not.
 targetDefender :: AttackTarget.AttackTarget -> GameState.GameState -> Maybe PlayerId.PlayerId
 targetDefender target gs = case target of
-  AttackTarget.OfPlayer pid -> if List.elem pid (Defender.defendingPlayers gs) then Just pid else Nothing
-  AttackTarget.OfPlaneswalker pw -> List.find (\d -> List.elem pw (attackablePlaneswalkers d gs)) (Defender.defendingPlayers gs)
-  AttackTarget.OfBattle battle -> List.find (\d -> List.elem battle (attackableBattles d gs)) (Defender.defendingPlayers gs)
+  AttackTarget.OfPlayer pid -> if Foldable.elem pid (Defender.defendingPlayers gs) then Just pid else Nothing
+  AttackTarget.OfPlaneswalker pw -> Foldable.find (\d -> Foldable.elem pw (attackablePlaneswalkers d gs)) (Defender.defendingPlayers gs)
+  AttackTarget.OfBattle battle -> Foldable.find (\d -> Foldable.elem battle (attackableBattles d gs)) (Defender.defendingPlayers gs)
 
 -- CR 802.4a: the attacking creatures one defending player may block -- the ones
 -- attacking them, a planeswalker they control, or a battle they protect. Every
@@ -416,7 +417,7 @@ attackersOn pid gs =
 stillAttacked :: ObjectId.ObjectId -> GameState.GameState -> Bool
 stillAttacked oid gs =
   -- No defending player is no attack (see Parun.Engine.Defender.defendingPlayers).
-  List.any (\defender -> List.elem oid (attackablePlaneswalkers defender gs)) (Defender.defendingPlayers gs)
+  Foldable.any (\defender -> Foldable.elem oid (attackablePlaneswalkers defender gs)) (Defender.defendingPlayers gs)
 
 -- CR 506.4 for a battle: is this one still being attacked, or has it left the
 -- battlefield since the declaration? stillAttacked's twin, built out of the same
@@ -435,7 +436,7 @@ stillAttacked oid gs =
 -- Parun.Types.Combat's attackedControlledBy.
 stillAttackedBattle :: ObjectId.ObjectId -> GameState.GameState -> Bool
 stillAttackedBattle oid gs =
-  List.any (\defender -> List.elem oid (attackableBattles defender gs)) (Defender.defendingPlayers gs)
+  Foldable.any (\defender -> Foldable.elem oid (attackableBattles defender gs)) (Defender.defendingPlayers gs)
 
 -- CR 506.4 / 506.4e: is the permanent this announcement named still being
 -- attacked? The announcement's kind is only where the attack started: a
@@ -591,8 +592,8 @@ legalAttackers pid gs =
 -- (`aloneAnnouncements`).
 aloneAllows :: Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Bool
 aloneAllows alone declaration =
-  all
-    (\announcement -> all (CombatRestriction.companyHolds (\x -> Map.member x declaration)) (Map.findWithDefault [] announcement alone))
+  Foldable.all
+    (\announcement -> Foldable.all (CombatRestriction.companyHolds (\x -> Map.member x declaration)) (Map.findWithDefault [] announcement alone))
     (Map.toList declaration)
 
 -- CR 508.1c / CR 506.5 through CR 508.5a: every announcement whose creature
@@ -645,8 +646,8 @@ aloneAnnouncements candidates gs =
 attackDeclarationAllowed :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.GameState -> Bool
 attackDeclarationAllowed limits alone declaration gs =
   aloneAllows alone declaration
-    && all (\(seats, n) -> withinLimit (Just n) (declaredAt seats declaration gs)) (Map.toList (CombatRestriction.whole limits))
-    && all (\(key, n) -> withinLimit (Just n) (declaredAgainst key declaration)) (Map.toList (CombatRestriction.perTarget limits))
+    && Foldable.all (\(seats, n) -> withinLimit (Just n) (declaredAt seats declaration gs)) (Map.toList (CombatRestriction.whole limits))
+    && Foldable.all (\(key, n) -> withinLimit (Just n) (declaredAgainst key declaration)) (Map.toList (CombatRestriction.perTarget limits))
 
 -- CR 802.3a's first sentence through CR 508.5a: how many of a declaration's
 -- creatures are announced at one of `seats` -- the count an unscoped bound is
@@ -655,7 +656,7 @@ attackDeclarationAllowed limits alone declaration gs =
 -- declaration, and only its gate is read per creature, at CR 508.5's defending
 -- player.
 declaredAt :: Set.Set PlayerId.PlayerId -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.GameState -> Int
-declaredAt seats declaration gs = length (filter (\target -> countsAt seats target gs) (Map.elems declaration))
+declaredAt seats declaration gs = Foldable.length (filter (\target -> countsAt seats target gs) (Map.elems declaration))
 
 -- Whether an announcement at `target` counts against a bound over `seats`.
 countsAt :: Set.Set PlayerId.PlayerId -> AttackTarget.AttackTarget -> GameState.GameState -> Bool
@@ -671,7 +672,7 @@ countsAt seats target gs = Maybe.maybe False (\x -> Set.member x seats) (targetD
 -- combat". So this is CombatRestriction.attacked and not a targetDefender
 -- reading, which is the opposite of what barredAnnouncements' gated half does.
 declaredAgainst :: CombatRestriction.Attacked -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Int
-declaredAgainst key = length . filter ((== key) . CombatRestriction.attacked) . Map.elems
+declaredAgainst key = Foldable.length . filter ((== key) . CombatRestriction.attacked) . Map.elems
 
 -- CR 508.1c / CR 509.1b read through Silent Arbiter: is a declaration of this
 -- SIZE one the bound in force allows? "No more than one" is `<=`, so the empty
@@ -826,7 +827,7 @@ barredAnnouncements candidates gs =
       -- every other announcement, for each rule it needs lifted.
       waived = RulePermission.waivers candidates gs
       outOfReach oid target =
-        any
+        Foldable.any
           ( \((holder, waiver), granted) -> case granted of
               Just reach | holder == oid -> needs oid waiver && Maybe.maybe True (\d -> not (Set.member (d, Game.attackTargetKind target) reach)) (targetDefender target gs)
               _ -> False
@@ -860,7 +861,7 @@ attackCeilingGiven :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.Object
 attackCeilingGiven limits alone barred candidates gs =
   let -- CR 508.1d's cost clause. AttackCost.costsOn is asked of the
       -- ANNOUNCEMENT, which is the question that rule's cards ask.
-      freely oid target = null (AttackCost.costsOn oid target gs)
+      freely oid target = Foldable.null (AttackCost.costsOn oid target gs)
       -- A declaration a conditional requirement leaves quiet obeys as many of
       -- its requirements as the best free declaration could
       -- (docs/decisions/a-quiet-wars-toll-obeys-what-an-attack-could.md), so a
@@ -904,7 +905,7 @@ ceilingUnder freely required limits alone barred candidates gs =
           better best next = if fst next > fst best then next else best
        in case scored of
             [] -> ceilingPlain freely required limits alone barred candidates gs
-            first : rest -> (required, snd (List.foldl' better first rest))
+            first : rest -> (required, snd (Foldable.foldl' better first rest))
 
 -- ceilingUnder with no requirement conditioned on the declaration.
 ceilingPlain :: (ObjectId.ObjectId -> AttackTarget.AttackTarget -> Bool) -> Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget) -> CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
@@ -935,7 +936,7 @@ ceilingPlain freely required limits alone barred candidates gs =
       optionsFor oid = fmap (\target -> (target, Map.findWithDefault 0 (oid, target) weights)) (announceable oid)
       -- CR 508.1a's candidates that a declaration may actually contain, in that
       -- rule's order, each carrying its weighted announcements.
-      eligible = filter (not . null . snd) (fmap (\oid -> (oid, optionsFor oid)) candidates)
+      eligible = filter (not . Foldable.null . snd) (fmap (\oid -> (oid, optionsFor oid)) candidates)
       weightOf entry = snd (snd entry)
       -- CR 508.1c / CR 506.5: the company each announcement demands
       -- (`aloneAllows`), and which of them are HARD. An announcement each of
@@ -948,10 +949,10 @@ ceilingPlain freely required limits alone barred candidates gs =
       -- (`refusedBy`).
       eligibleIds = Set.fromList (fmap fst eligible)
       needs announcement = Map.findWithDefault [] announcement alone
-      hard announcement = not (all (CombatRestriction.companyBySize (Set.delete (fst announcement) eligibleIds)) (needs announcement))
+      hard announcement = not (Foldable.all (CombatRestriction.companyBySize (Set.delete (fst announcement) eligibleIds)) (needs announcement))
       -- `eligible` with every hard announcement struck off, which is what the
       -- scan ranges over; a creature left with none drops out.
-      softEligible = filter (not . null . snd) (fmap (\(oid, options) -> (oid, filter (\(target, _) -> not (hard (oid, target))) options)) eligible)
+      softEligible = filter (not . Foldable.null . snd) (fmap (\(oid, options) -> (oid, filter (\(target, _) -> not (hard (oid, target))) options)) eligible)
       -- CR 508.1d's maximum over every legal declaration that contains all of
       -- `taken` at its announcements and any subset of `rest` at any of theirs,
       -- or Nothing when the restrictions admit none at all.
@@ -961,12 +962,12 @@ ceilingPlain freely required limits alone barred candidates gs =
       -- heaviestBySize's answer at every size is every legal score but size
       -- one's.
       ceilingOver taken rest =
-        let held = length taken
-            got = sum (fmap weightOf taken)
+        let held = Foldable.length taken
+            got = Foldable.sum (fmap weightOf taken)
             -- The room `taken` leaves under each bound, negative when it is
             -- already over one; an unscoped bound's over the announcements it
             -- counts.
-            groupRooms = fmap (\(members, n) -> (members, toInteger n - toInteger (length (filter (\(_, (target, _)) -> Set.member target members) taken)))) wholeBounds
+            groupRooms = fmap (\(members, n) -> (members, toInteger n - toInteger (Foldable.length (filter (\(_, (target, _)) -> Set.member target members) taken)))) wholeBounds
             spent =
               Map.fromListWith
                 (+)
@@ -979,7 +980,7 @@ ceilingPlain freely required limits alone barred candidates gs =
             -- no scoped bound counts it (`declaredAgainst` has the rule and
             -- Crawlspace's ruling).
             roomAt target = Map.lookup (CombatRestriction.attacked target) targetRooms
-            overfull = any ((< 0) . snd) groupRooms || any (< 0) targetRooms
+            overfull = Foldable.any ((< 0) . snd) groupRooms || Foldable.any (< 0) targetRooms
             gains = heaviestBySize groupRooms roomAt (fmap snd rest)
             sized = fmap (\(_, gain) -> got + gain) (filter (\(more, _) -> held + more /= 1) (zip [0 :: Int ..] gains))
             -- CR 506.5's exception, the one size `sized` skips: a declaration of
@@ -990,7 +991,7 @@ ceilingPlain freely required limits alone barred candidates gs =
             -- `rest` at an announcement both bounds have room for; any other
             -- prefix cannot reach size one at all. Both go through ONE `alone`
             -- test, so no arm of it can go untested.
-            fits target = all (\(members, room) -> room > 0 || not (Set.member target members)) groupRooms && Maybe.maybe True (> 0) (roomAt target)
+            fits target = Foldable.all (\(members, room) -> room > 0 || not (Set.member target members)) groupRooms && Maybe.maybe True (> 0) (roomAt target)
             solo
               | held == 1 = fmap (\(oid, (target, weight)) -> ((oid, target), weight)) taken
               | held == 0 =
@@ -1001,14 +1002,14 @@ ceilingPlain freely required limits alone barred candidates gs =
                       pure ((oid, target), weight)
                   )
               | otherwise = []
-            singled = case fmap snd (filter (\(announcement, _) -> all (CombatRestriction.companyHolds (== fst announcement)) (needs announcement)) solo) of
+            singled = case fmap snd (filter (\(announcement, _) -> Foldable.all (CombatRestriction.companyHolds (== fst announcement)) (needs announcement)) solo) of
               [] -> []
-              ws -> [maximum ws]
+              ws -> [Foldable.maximum ws]
          in if overfull
               then Nothing
               else case sized <> singled of
                 [] -> Nothing
-                scores -> Just (maximum scores)
+                scores -> Just (Foldable.maximum scores)
       -- CR 508.1d's GROUP requirements, one witness announcement pinned per
       -- group -- the half the flow above cannot answer, since a group is
       -- worth its weight once however many creatures attack and so is not a sum
@@ -1025,14 +1026,14 @@ ceilingPlain freely required limits alone barred candidates gs =
       -- emitting one per permanent.
       pinnings =
         Set.toList
-          ( List.foldl'
+          ( Foldable.foldl'
               ( \acc (group, _) ->
                   acc
                     <> Set.fromList
                       ( do
                           pinned <- Set.toList acc
                           (oid, target) <- Set.toList group
-                          Monad.guard (List.elem target (announceable oid))
+                          Monad.guard (Foldable.elem target (announceable oid))
                           Monad.guard (Maybe.maybe True (== target) (Map.lookup oid pinned))
                           pure (Map.insert oid target pinned)
                       )
@@ -1066,29 +1067,29 @@ ceilingPlain freely required limits alone barred candidates gs =
       accompany pinned = case unmet pinned of
         [] -> [pinned]
         company : _ ->
-          concat
+          Foldable.concat
             ( do
                 other <- Set.toList (CombatRestriction.creatures company)
                 Monad.guard (Map.notMember other pinned)
                 target <- announceable other
                 pure (accompany (Map.insert other target pinned))
             )
-      systems = Set.toList (Set.fromList (concatMap accompany (List.foldl' choose pinnings (filter (not . null . hardOptions) (Set.toList eligibleIds)))))
+      systems = Set.toList (Set.fromList (Foldable.concatMap accompany (Foldable.foldl' choose pinnings (filter (not . Foldable.null . hardOptions) (Set.toList eligibleIds)))))
       -- What a system of witnesses obeys, and the two halves of `ceilingOver`'s
       -- arguments it fixes: the pinned creatures are held at THEIR announcement
       -- rather than at their best one, and are off the list the scan ranges over.
       obeyedBy pinned = Requirement.groupsMet required (Set.fromList (Map.toList pinned))
       pinnedEntries pinned = fmap (\(oid, target) -> (oid, (target, Map.findWithDefault 0 (oid, target) weights))) (Map.toList pinned)
-      refusedBy pinned = Set.unions (fmap CombatRestriction.companyRefused (concatMap needs (Map.toList pinned)))
+      refusedBy pinned = Set.unions (fmap CombatRestriction.companyRefused (Foldable.concatMap needs (Map.toList pinned)))
       scanRest pinned = filter (\entry -> Map.notMember (fst entry) pinned && Set.notMember (fst entry) (refusedBy pinned)) softEligible
       scoreOf pinned
-        | any (\x -> Map.member x pinned) (Set.toList (refusedBy pinned)) = Nothing
+        | Foldable.any (\x -> Map.member x pinned) (Set.toList (refusedBy pinned)) = Nothing
         | otherwise = fmap (obeyedBy pinned +) (ceilingOver (pinnedEntries pinned) (scanRest pinned))
       -- The empty system always scores: it pins nothing, and `sized` admits the
       -- empty declaration, which disobeys no restriction (CR 508.1c only ever
       -- forbids attacking). So the maximum is at worst zero and the answer is
       -- total without a partial function.
-      maximumMet = maximum (0 : Maybe.mapMaybe scoreOf systems)
+      maximumMet = Foldable.maximum (0 : Maybe.mapMaybe scoreOf systems)
       -- CR 508.1d fixes the NUMBER and not the declaration, so the witness is
       -- parun's own choice, and the choice is the least one in CR 508.1a's
       -- candidate order counting "does not attack" as least and then CR 508.1b's
@@ -1155,7 +1156,7 @@ ceilingPlain freely required limits alone barred candidates gs =
 -- Parun.CombatSpec's CrossingAttackBounds group is the proof.
 heaviestBySize :: (Ord target) => [(Set.Set target, Integer)] -> (target -> Maybe Integer) -> [[(target, Natural.Type.Natural)]] -> [Natural.Type.Natural]
 heaviestBySize groups roomAt creatures =
-  let present = Set.fromList (concatMap (fmap fst) creatures)
+  let present = Set.fromList (Foldable.concatMap (fmap fst) creatures)
       -- Each bound over the announcements some creature can make; one reaching
       -- none of them constrains nothing.
       bounds = zip [0 :: Int ..] (filter (not . Set.null . fst) (fmap (Bifunctor.bimap (Set.intersection present) (max 0)) groups))
@@ -1172,28 +1173,28 @@ heaviestBySize groups roomAt creatures =
         Monad.guard (not (Set.null sig))
         pure
           ( sig,
-            minimum
-              ( toInteger (length creatures) : do
+            Foldable.minimum
+              ( toInteger (Foldable.length creatures) : do
                   (index, (_, room)) <- bounds
                   Monad.guard (Set.member index sig)
                   pure room
               )
           )
       allows counts =
-        all
+        Foldable.all
           ( \(index, (_, room)) ->
-              sum
+              Foldable.sum
                 (fmap snd (filter (\(sig, _) -> Set.member index sig) counts))
                 <= room
           )
           bounds
-      countings = filter allows (Monad.mapM (\(sig, most) -> fmap ((,) sig) [0 .. most]) bounded)
-      maximal counts = not (any (\(sig, n) -> allows (fmap (\(other, m) -> (other, if other == sig then m + 1 else m)) counts) && Just (n + 1) <= lookup sig bounded) counts)
+      countings = filter allows (traverse (\(sig, most) -> fmap ((,) sig) [0 .. most]) bounded)
+      maximal counts = not (Foldable.any (\(sig, n) -> allows (fmap (\(other, m) -> (other, if other == sig then m + 1 else m)) counts) && Just (n + 1) <= lookup sig bounded) counts)
       pointwise xs ys = case (xs, ys) of
         ([], _) -> ys
         (_, []) -> xs
         (x : more, y : rest) -> max x y : pointwise more rest
-   in List.foldl' pointwise [] (fmap (\counts -> flowBySize classOf (Map.fromList counts) roomAt creatures) (filter maximal countings))
+   in Foldable.foldl' pointwise [] (fmap (\counts -> flowBySize classOf (Map.fromList counts) roomAt creatures) (filter maximal countings))
 
 -- `heaviestBySize` under one count per class: a minimum-cost flow by successive
 -- shortest paths, a start node to each creature, creature to each of its
@@ -1213,10 +1214,10 @@ flowBySize classOf counts roomAt creatures =
   let start = 0 :: Int
       finish = 1 :: Int
       creatureNodes = zip [2 :: Int ..] creatures
-      present = Set.fromList (concatMap (fmap fst) creatures)
-      targetNodes = Map.fromList (zip (Set.toList present) [2 + length creatures ..])
-      classNodes = Map.fromList (zip (Set.toList (Set.map classOf present)) [2 + length creatures + Map.size targetNodes ..])
-      nodeCount = 2 + length creatures + Map.size targetNodes + Map.size classNodes
+      present = Set.fromList (Foldable.concatMap (fmap fst) creatures)
+      targetNodes = Map.fromList (zip (Set.toList present) [2 + Foldable.length creatures ..])
+      classNodes = Map.fromList (zip (Set.toList (Set.map classOf present)) [2 + Foldable.length creatures + Map.size targetNodes ..])
+      nodeCount = 2 + Foldable.length creatures + Map.size targetNodes + Map.size classNodes
       -- (from, to, capacity, cost), Nothing being no capacity bound.
       arcs =
         fmap (\(node, _) -> (start, node, Just 1, 0)) creatureNodes
@@ -1250,7 +1251,7 @@ flowBySize classOf counts roomAt creatures =
                   then Bifunctor.bimap (Map.insert to (here + cost)) (Map.insert to (from, step)) state
                   else state
             rounds n state =
-              let next = List.foldl' relax state edges
+              let next = Foldable.foldl' relax state edges
                in if n <= (0 :: Int) || next == state then next else rounds (n - 1) next
          in rounds nodeCount (Map.singleton start 0, Map.empty)
       -- The arcs from the start to `node` along the improvements, fuelled so a
@@ -1266,7 +1267,7 @@ flowBySize classOf counts roomAt creatures =
         let (distances, via) = shortest flows
         cost <- Map.lookup finish distances
         steps <- pathTo via nodeCount finish
-        pure (negate cost, List.foldl' (\acc (index, delta) -> Map.insertWith (+) index delta acc) flows steps)
+        pure (negate cost, Foldable.foldl' (\acc (index, delta) -> Map.insertWith (+) index delta acc) flows steps)
       run flows total =
         Integer.toNaturalSaturating total : case augment flows of
           Nothing -> []
@@ -1287,7 +1288,7 @@ flowBySize classOf counts roomAt creatures =
 declarableTargets :: GameState.GameState -> [AttackTarget.AttackTarget]
 declarableTargets gs =
   let playing = Game.stillPlaying gs
-   in concatMap (\defender -> NonEmpty.toList (attackTargets defender gs)) (filter (\x -> List.elem x playing) (Defender.defendingPlayers gs))
+   in Foldable.concatMap (\defender -> NonEmpty.toList (attackTargets defender gs)) (filter (\x -> Foldable.elem x playing) (Defender.defendingPlayers gs))
 
 -- How many of `required` this declaration obeys (CR 508.1d): a requirement
 -- instance is obeyed exactly when the declaration attacks with its creature AND
@@ -1363,7 +1364,7 @@ legalAttackDeclaration pid chosen gs = case declarableTargets gs of
   -- No defending player: CR 508.1b has nothing to announce, so no creature can
   -- attack and only the empty declaration is a declaration at all. Its
   -- requirements are empty too, every instance being minted against a target.
-  [] -> null chosen
+  [] -> Foldable.null chosen
   target : _ -> legalAttackDeclarationAs pid (fmap (\oid -> (oid, target)) chosen) gs
 
 -- legalAttackDeclaration with CR 508.1b's announcement spelled out, which is the
@@ -1378,16 +1379,16 @@ legalAttackDeclarationGiven candidates chosen gs =
   let alone = aloneAnnouncements candidates gs
       limits = CombatRestriction.attackLimit gs
       barred = barredAnnouncements candidates gs
-   in all (\oid -> List.elem oid candidates) (Map.keys chosen)
+   in Foldable.all (\oid -> Foldable.elem oid candidates) (Map.keys chosen)
         -- CR 508.1b: an announcement outside the list is not a declaration at all.
         -- Vacuous on the empty declaration, which is what keeps declining legal in
         -- a combat with no defending player.
-        && all (\target -> List.elem target (declarableTargets gs)) (Map.elems chosen)
+        && Foldable.all (\target -> Foldable.elem target (declarableTargets gs)) (Map.elems chosen)
         -- CR 508.1c's aimed-at restriction, asked of the ANNOUNCEMENTS rather
         -- than of the candidate list: this is the conjunct that makes a creature
         -- with no legal announcement undeclarable, since every target it could
         -- have been given fails here.
-        && all (uncurry (attackTargetAllowed barred)) (Map.toList chosen)
+        && Foldable.all (uncurry (attackTargetAllowed barred)) (Map.toList chosen)
         && attackDeclarationAllowed limits alone chosen gs
         && obeysAttackRequirements (attackCeilingGiven limits alone barred candidates gs) chosen
 
@@ -1618,7 +1619,7 @@ landwalkAllowsGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.gra
       matchesCriterion criterion oid =
         let view = Projection.viewOfObjectGiven pcs grants oid gs
          in Set.member CardType.Land (Filter.cardTypes view) && Filter.matches context view criterion
-   in not (any (\criterion -> any (matchesCriterion criterion) defendersLands) walked)
+   in not (Foldable.any (\criterion -> Foldable.any (matchesCriterion criterion) defendersLands) walked)
 
 -- The landwalk a RuleWaiver.LandwalkEvasion names, RulePermission.blockWaivedBy's
 -- selector: a wildcard, since it asks about one constructor.
@@ -1654,7 +1655,7 @@ blockerCountsAllowedGiven most pcs declaration gs =
       allowed (attacker, blocking) =
         CombatRestriction.admits (Map.findWithDefault mempty attacker most) blocking
           && (Set.size blocking >= 2 || not (Projection.hasKeywordGiven pcs Keyword.Menace attacker gs))
-   in all allowed (Map.toList blockersBy)
+   in Foldable.all allowed (Map.toList blockersBy)
 
 -- CR 509.1b asked of ONE (blocker, attacker) pair: may this creature block that
 -- one at all? This is also what CR 509.1c's requirements mean by "able to block"
@@ -1689,8 +1690,8 @@ pairAllowedGiven :: Snapshot.Snapshot -> (Set.Set (ObjectId.ObjectId, ObjectId.O
 pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred, reaching, unshadowed, unwalked) candidates attackers blocker attacker gs =
   -- CR 509.1a: the blocker must be one this player could block with at all, and
   -- the attacker must actually be attacking.
-  List.elem blocker candidates
-    && List.elem attacker attackers
+  Foldable.elem blocker candidates
+    && Foldable.elem attacker attackers
     && (evasionAllowsGiven pcs blocker attacker gs || Set.member (blocker, attacker) reaching)
     && fearAllowsGiven pcs blocker attacker gs
     && intimidateAllowsGiven pcs blocker attacker gs
@@ -1719,10 +1720,10 @@ blockDeclarationAllowed limit most alone arity pcs able declaration gs =
    in -- CR 509.1b restriction-checks every creature against every creature it is
       -- declared against: a blocker may block a flier and a non-flier only if it could
       -- block each alone.
-      all (\(blocker, attackers) -> all (able blocker) (Set.toList attackers)) (Map.toList declaration)
+      Foldable.all (\(blocker, attackers) -> Foldable.all (able blocker) (Set.toList attackers)) (Map.toList declaration)
         -- withinLimit and not a bare comparison, so Palace Guard's unbounded arity is
         -- the same Nothing Silent Arbiter's absent bound already is.
-        && all (\(blocker, attackers) -> withinLimit (arity blocker) (Set.size attackers)) (Map.toList declaration)
+        && Foldable.all (\(blocker, attackers) -> withinLimit (arity blocker) (Set.size attackers)) (Map.toList declaration)
         && blockerCountsAllowedGiven most pcs declaration gs
         -- Silent Arbiter's second sentence counts BLOCKING CREATURES, so an entry
         -- naming two attackers is still one creature. Empty entries are dropped.
@@ -1730,7 +1731,7 @@ blockDeclarationAllowed limit most alone arity pcs able declaration gs =
         -- CR 506.5: a creature that can't block without company (Mogg Flunkies,
         -- Okk, Orcish Conscripts) blocks only where each demand on it holds -- the
         -- set-shaped restriction aloneAllows is on the attacking side.
-        && all (\(blocker, demands) -> not (blocks blocker) || all (CombatRestriction.companyHolds blocks) demands) (Map.toList alone)
+        && Foldable.all (\(blocker, demands) -> not (blocks blocker) || Foldable.all (CombatRestriction.companyHolds blocks) demands) (Map.toList alone)
 
 -- How many of `requirements` this declaration obeys (CR 509.1c): a requirement
 -- instance is obeyed exactly when the declaration has its blocker blocking its
@@ -1787,7 +1788,7 @@ bestBlockDeclaration requirements limit most alone arity pcs able payable candid
       -- Every pair some requirement names, a GROUP's members included: a block
       -- of one of those is what obeys the group, so the same options walk
       -- reaches it.
-      named = Map.keys weights <> concatMap Set.toList (Map.keys (Requirement.groups requirements) <> Map.keys (Requirement.exactly requirements))
+      named = Map.keys weights <> Foldable.concatMap Set.toList (Map.keys (Requirement.groups requirements) <> Map.keys (Requirement.exactly requirements))
       requiredOf = Map.fromListWith Set.union (fmap (Bifunctor.second Set.singleton) named)
       wanted = Set.fromList (fmap snd named)
       -- Phyrexian Colossus' "three or more" and Tromokratis' floor over the
@@ -1804,16 +1805,16 @@ bestBlockDeclaration requirements limit most alone arity pcs able payable candid
         | otherwise =
             let required = Map.findWithDefault Set.empty blocker requiredOf
              in filter (\attacker -> able blocker attacker && (Set.member attacker required || Set.member attacker menaced)) attackers
-      valueOf blocker chosen = sum (fmap (\attacker -> Map.findWithDefault 0 (blocker, attacker) weights) (Set.toList chosen))
+      valueOf blocker chosen = Foldable.sum (fmap (\attacker -> Map.findWithDefault 0 (blocker, attacker) weights) (Set.toList chosen))
       -- Blockers with some option beyond blocking nothing, with their options
       -- in choicesUpTo's order and the most each could obey alone.
       movers =
         filter
-          (\(_, options, _) -> not (null (drop 1 options)))
+          (\(_, options, _) -> not (Foldable.null (drop 1 options)))
           ( fmap
               ( \blocker ->
                   let options = choicesUpTo (arity blocker) (relevant blocker)
-                   in (blocker, options, maximum (fmap (valueOf blocker) options))
+                   in (blocker, options, Foldable.maximum (fmap (valueOf blocker) options))
               )
               candidates
           )
@@ -1821,7 +1822,7 @@ bestBlockDeclaration requirements limit most alone arity pcs able payable candid
       -- per-attacker bound allows.
       full declaration attacker = case Map.lookup attacker most >>= CombatRestriction.most . CombatRestriction.everyBlocker of
         Nothing -> False
-        Just n -> not (withinLimit (Just n) (length (filter (Set.member attacker) (Map.elems declaration)) + 1))
+        Just n -> not (withinLimit (Just n) (Foldable.length (filter (Set.member attacker) (Map.elems declaration)) + 1))
       -- How many more blockers may block under `limit`.
       room used = case CombatRestriction.most (CombatRestriction.everyBlocker limit) of
         Nothing -> Nothing
@@ -1835,7 +1836,7 @@ bestBlockDeclaration requirements limit most alone arity pcs able payable candid
       ceilingOf declaration met used remaining obeyed =
         let values = List.sortBy (flip compare) (fmap (\(_, _, v) -> v) remaining)
          in met
-              + sum (maybe values (\k -> take (Natural.toIntSaturating k) values) (room used))
+              + Foldable.sum (maybe values (\k -> take (Natural.toIntSaturating k) values) (room used))
               + Requirement.unobeyed requirements obeyed
               + Requirement.exactlyLive requirements (declaredPairs declaration)
       -- `met` tracks the monotone halves as blocks are pinned; the exactly-one
@@ -1859,7 +1860,7 @@ bestBlockDeclaration requirements limit most alone arity pcs able payable candid
                     | room used == Just 0 = acc
                     -- A per-attacker bound already met stays exceeded at every
                     -- leaf below, so the branch is cut here.
-                    | any (full declaration) (Set.toList chosen) = acc
+                    | Foldable.any (full declaration) (Set.toList chosen) = acc
                     | otherwise =
                         -- A REGRESSION FENCE rather than a proved line: with
                         -- every group weighing one, neutralizing this gain
@@ -1872,11 +1873,11 @@ bestBlockDeclaration requirements limit most alone arity pcs able payable candid
                          in go
                               acc
                               (Map.insert blocker chosen declaration)
-                              (met + valueOf blocker chosen + sum (fmap snd gained))
+                              (met + valueOf blocker chosen + Foldable.sum (fmap snd gained))
                               (used + 1)
                               rest
                               (obeyed <> Set.fromList (fmap fst gained))
-               in List.foldl' try best options
+               in Foldable.foldl' try best options
    in fst (go (Map.empty, 0) Map.empty 0 0 movers Set.empty)
 
 -- Every subset of `attackers` of size at most `n`, the empty one first, or every
@@ -1886,7 +1887,7 @@ choicesUpTo :: Maybe Natural.Type.Natural -> [ObjectId.ObjectId] -> [Set.Set Obj
 choicesUpTo n attackers =
   let extend acc attacker =
         acc <> fmap (Set.insert attacker) (filter (\chosen -> withinLimit n (Set.size chosen + 1)) acc)
-   in List.foldl' extend [Set.empty] attackers
+   in Foldable.foldl' extend [Set.empty] attackers
 
 -- CR 509.1c's two halves, computed together because neither is usable alone: the
 -- requirement instances in force, and a declaration obeying the maximum number of
@@ -1990,7 +1991,7 @@ declarableBlockers pid gs =
          in requirementsMet boosted witness >= heavier + obeyed
       affordable blocker attacker = payable (Map.singleton blocker (Set.singleton attacker))
       pairs blocker = filter (\attacker -> able blocker attacker && affordable blocker attacker) attackers
-      declarable (blocker, blockable) = blocking blocker || any (added blocker) blockable || any (reached blocker) blockable
+      declarable (blocker, blockable) = blocking blocker || Foldable.any (added blocker) blockable || Foldable.any (reached blocker) blockable
    in filter declarable (fmap (\blocker -> (blocker, pairs blocker)) candidates)
 
 -- CR 509.1d: the total cost to block of `pid`'s side's declaration, one toll
@@ -2001,7 +2002,7 @@ blockTolls pid declaration gs =
 
 -- CR 509.1f: can each defending player pay their share of blockTolls?
 blockTollsPayable :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> Bool
-blockTollsPayable pid declaration gs = all (\(payer, charges) -> tollPayable payer charges gs) (blockTolls pid declaration gs)
+blockTollsPayable pid declaration gs = Foldable.all (\(payer, charges) -> tollPayable payer charges gs) (blockTolls pid declaration gs)
 
 -- CR 509.1c over a declaration it rejects: the creatures among `declarable` it
 -- leaves blocking nothing that a requirement on that creature alone says block
@@ -2091,7 +2092,7 @@ forbiddenBlocks pid declaration gs =
 blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) (Set.Set (Maybe (Filter.Type.Filter Keyword.Keyword)))), (CombatRestriction.Counted, Map.Map ObjectId.ObjectId CombatRestriction.Counted, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
 blockScopeGiven board pid gs =
   let side = sideOf pid gs
-      attackers = concatMap (\x -> attackersOn x gs) side
+      attackers = Foldable.concatMap (\x -> attackersOn x gs) side
       seats = fmap (\p -> (p, legalBlockersGiven board p gs)) side
       -- CR 509.1 / Camouflage: a creature blocks only an attacker one of its
       -- piles was assigned to (Combat.pileBlocks).
@@ -2100,7 +2101,7 @@ blockScopeGiven board pid gs =
         Just piles ->
           Set.fromList
             ( do
-                blocker <- concatMap snd seats
+                blocker <- Foldable.concatMap snd seats
                 attacker <- attackers
                 Monad.guard (not (Set.member attacker (Map.findWithDefault Set.empty blocker piles)))
                 pure (blocker, attacker)
@@ -2108,7 +2109,7 @@ blockScopeGiven board pid gs =
       barred = Set.union unpiled (CombatRestriction.barredBlocks reaching candidates attackers gs)
       limit = foldMap (\p -> CombatRestriction.blockLimit (Just p) gs) side
       most = Map.unionsWith (<>) (fmap (\p -> CombatRestriction.blockedLimits (Just p) (attackersOn p gs) gs) side)
-      candidates = concatMap snd seats
+      candidates = Foldable.concatMap snd seats
       -- CR 506.5 read at each blocker's own seat, `limit`'s reading, with the
       -- company drawn from the whole side's block.
       alone = Map.unionsWith (<>) (fmap (\(p, theirs) -> CombatRestriction.cantBlockAlone (Just p) theirs candidates gs) seats)
@@ -2174,7 +2175,7 @@ noteBlockedBy added c = c {Combat.blockedBy = Map.unionWith Set.union (Map.filte
 becomeBlocked :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 becomeBlocked oid gs =
   -- CR 702.22i: the whole band becomes blocked.
-  List.foldl' (flip becomeBlockedAlone) gs (oid : Set.toList (Game.bandmatesOf oid (TurnRegisters.combat (GameState.turn gs))))
+  Foldable.foldl' (flip becomeBlockedAlone) gs (oid : Set.toList (Game.bandmatesOf oid (TurnRegisters.combat (GameState.turn gs))))
 
 -- becomeBlocked for one creature, its band aside.
 becomeBlockedAlone :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
@@ -2261,8 +2262,8 @@ switchBlockers first second gs =
               pure (b, Set.singleton a)
           )
       allowed =
-        all (\b -> couldBlock b first) (Set.toList onSecond)
-          && all (\b -> couldBlock b second) (Set.toList onFirst)
+        Foldable.all (\b -> couldBlock b first) (Set.toList onSecond)
+          && Foldable.all (\b -> couldBlock b second) (Set.toList onFirst)
           && blockerCountsAllowedGiven most (Snapshot.projected board) after gs
       -- "each creature that's blocking exactly one of those attacking
       -- creatures": one blocking BOTH is blocking the other already and stays
@@ -2288,12 +2289,12 @@ switchBlockers first second gs =
           Monad.guard (not (Set.member b (blockersOf mate gs)))
           pure (b, mate)
       arrivals = direct <> spread
-      moved = List.foldl' (\m (b, attacker) -> Map.insertWith Set.union attacker (Set.singleton b) m) switchedOnly spread
+      moved = Foldable.foldl' (\m (b, attacker) -> Map.insertWith Set.union attacker (Set.singleton b) m) switchedOnly spread
    in if first == second
         || not (Map.member first (Combat.attackers c))
         || not (Map.member second (Combat.attackers c))
         || not allowed
-        || null arrivals
+        || Foldable.null arrivals
         then gs
         else
           let switched =
@@ -2315,7 +2316,7 @@ switchBlockers first second gs =
            in -- CR 608.2f: one action, so every arrival reads the board as it
               -- stood BEFORE the switch -- the same reason declareBlockers reads
               -- its flag and its set off the pre-declaration state.
-              List.foldl' blocked (recordEffectBlocks gs moved arrivals switched) becameBlocked
+              Foldable.foldl' blocked (recordEffectBlocks gs moved arrivals switched) becameBlocked
 
 -- CR 509.3a's effect road, the one that makes a creature block ANEW: two
 -- blocking creatures are removed from combat, and then each blocks all the
@@ -2351,7 +2352,7 @@ exchangeBlocks first second gs =
         Set.null attackers
           || ( maybe False (\pid -> canBlock pid blocker gs) (Projection.controllerOf blocker gs)
                  && withinLimit (arity blocker) (Set.size attackers)
-                 && all (\attacker -> pairAllowed [first, second] attacking blocker attacker gs) (Set.toList attackers)
+                 && Foldable.all (\attacker -> pairAllowed [first, second] attacking blocker attacker gs) (Set.toList attackers)
              )
       -- The one fold, so a target Sorrow's Path admits is one this gate does.
       isBlocker oid = Game.isBlocking oid gs
@@ -2359,7 +2360,7 @@ exchangeBlocks first second gs =
       pairs = fmap (\attacker -> (first, attacker)) (Set.toList onSecond) <> fmap (\attacker -> (second, attacker)) (Set.toList onFirst)
       add m (blocker, attacker) = Map.insertWith Set.union attacker (Set.singleton blocker) m
       rc = TurnRegisters.combat (GameState.turn removed)
-      moved = List.foldl' add (Combat.blockers rc) pairs
+      moved = Foldable.foldl' add (Combat.blockers rc) pairs
       controllerOf oid = Projection.controllerOf oid gs
       joined = Map.union (Map.fromList (Maybe.mapMaybe (\(b, _) -> fmap (\p -> (b, p)) (controllerOf b)) pairs)) (Combat.joinedUnder rc)
       exchanged =
@@ -2380,7 +2381,7 @@ exchangeBlocks first second gs =
         then gs
         else -- CR 608.2f: one action, so every pair reads the board as it
         -- stood BEFORE the exchange, for switchBlockers' reason.
-          List.foldl' blocks (recordEffectBlocks gs moved pairs exchanged) [(first, onSecond), (second, onFirst)]
+          Foldable.foldl' blocks (recordEffectBlocks gs moved pairs exchanged) [(first, onSecond), (second, onFirst)]
 
 -- CR 509.3b / 509.3d: the BecameBlocking each (blocker, attacker) pair an
 -- effect's block makes records, under BlockProducer.ByEffect, read against the
@@ -2394,7 +2395,7 @@ recordEffectBlocks before after pairs gs =
           blocker
           attacker
           h
-   in List.foldl' record gs pairs
+   in Foldable.foldl' record gs pairs
 
 -- CR 509.3f: records a BecameBlocking, stamping the blocker and the attacker as
 -- they stand on the board it is recorded on. Both are on the battlefield on
@@ -2421,7 +2422,7 @@ removeUnblocking oid gs =
    in removed
         { GameState.turn =
             (GameState.turn removed)
-              { TurnRegisters.combat = rc {Combat.blockers = List.foldl' (flip Map.delete) (Combat.blockers rc) freed}
+              { TurnRegisters.combat = rc {Combat.blockers = Foldable.foldl' (flip Map.delete) (Combat.blockers rc) freed}
               }
         }
 
@@ -2468,10 +2469,10 @@ blockAttacker chooser oid = do
       | canBlock controller oid gs -> do
           let (_, _, _, (_, most, _)) = blockScopeGiven board controller gs
           mAttacker <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) chooser (filter (blockable controller most) attacking)
-          Monad.forM_ mAttacker $ \attacker -> do
+          Foldable.for_ mAttacker $ \attacker -> do
             let targets = targetsOf attacker
                 pairs = fmap (\a -> (oid, a)) targets
-                moved = List.foldl' (\m a -> Map.insertWith Set.union a (Set.singleton oid) m) (Combat.blockers c) targets
+                moved = Foldable.foldl' (\m a -> Map.insertWith Set.union a (Set.singleton oid) m) (Combat.blockers c) targets
                 wasBlocking = Game.isBlocking oid gs || Set.member oid (Combat.blockingNothing c)
                 blocked =
                   gs
@@ -2494,7 +2495,7 @@ blockAttacker chooser oid = do
                     else case Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere a gs of
                       Nothing -> h
                       Just defending -> Event.recordEvent (GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked a defending (Map.findWithDefault Set.empty a moved))) h
-            State.put (List.foldl' becameBlocked (declared (recordEffectBlocks gs moved pairs blocked)) targets)
+            State.put (Foldable.foldl' becameBlocked (declared (recordEffectBlocks gs moved pairs blocked)) targets)
     _ -> pure ()
 
 -- Every creature currently IN combat: the attackers, plus every blocking
@@ -2508,8 +2509,8 @@ combatants c = Set.unions [Map.keysSet (Combat.attackers c), Combat.blockingNoth
 -- CR 506.4's two clauses whose trigger is DERIVED state -- a combatant's
 -- controller changing, and an attacking or blocking creature stopping being a
 -- creature -- which is why this is a sampler and not a hook. settleForPriority
--- runs it at every point the board can change, CR 117.5 making a priority grant
--- the coarsest moment anything observes the board.
+-- runs it at every priority grant (CR 117.5), and Resolve.Common.observeControl after
+-- each action, before the board its events left is filed (CR 603.10).
 --
 -- It only ever REMOVES, which is what makes the sampling sound: putting a creature
 -- BACK would invent a CR 506.4 the rules do not have.
@@ -2550,7 +2551,7 @@ removeChanged gs =
       leaving = filter (\oid -> onBattlefield oid && changed oid) (Set.toList inCombat)
    in if Set.null inCombat
         then gs
-        else noteAttackingNothing (List.foldl' (flip Game.removeFromCombat) gs leaving)
+        else noteAttackingNothing (Foldable.foldl' (flip Game.removeFromCombat) gs leaving)
 
 -- CR 506.4's clauses about the ATTACKED planeswalker or battle, recorded rather
 -- than re-derived -- Parun.Types.Combat's attackingNothing field is the record and
@@ -2689,14 +2690,14 @@ designateDefenders = do
   -- Engine.runTurnBasedActions calls this WITHOUT its own membership test, so
   -- this is the only site that decides who is asked; a direct caller -- a spec,
   -- or a second combat phase spliced by an effect -- gets the same answer.
-  Monad.forM_ (Game.ruleChooser gs pid) $ \chooser -> do
+  Foldable.for_ (Game.ruleChooser gs pid) $ \chooser -> do
     let settings = MatchScope.settings (GameState.match gs)
         attackable = attackableOpponents gs
     -- CR 802.2 / 811.4: every opponent in range is a defending player (CR
     -- 801.2 keeps the rest out), the ones no creature may attack included --
     -- filed apart from the rest, and even when nobody can be attacked at all.
     -- Parun.Engine.Defender.designatedPlayers reads them.
-    let barred = filter (\x -> List.notElem x attackable) (opponentsInRange gs)
+    let barred = filter (\x -> Foldable.notElem x attackable) (opponentsInRange gs)
     Monad.when (GameSettings.attackOption settings == Just AttackOption.MultiplePlayers && not (GameSettings.sharedTeamTurns settings)) $
       State.modify'
         ( \g ->
@@ -2767,7 +2768,7 @@ declareAttackers perform pid = do
   -- shape: each creature chooses whom it attacks (CR 802.3, through
   -- declarableTargets), and the entire group of attacking creatures is still
   -- judged as a whole.
-  Monad.unless (null (Defender.defendingPlayers gs)) $ do
+  Monad.unless (Foldable.null (Defender.defendingPlayers gs)) $ do
     -- CR 508.1a-d: who could be declared, recorded as the declaration begins,
     -- before anything it does changes the board.
     State.modify'
@@ -2794,9 +2795,9 @@ declareAttackers perform pid = do
 -- candidate test, so the two agree without sharing this filter.
 attackCandidates :: PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget))
 attackCandidates pid gs =
-  let legal = concatMap (\x -> legalAttackers x gs) (sideOf pid gs)
+  let legal = Foldable.concatMap (\x -> legalAttackers x gs) (sideOf pid gs)
       barred = barredAnnouncements legal gs
-   in (filter (\oid -> any (attackTargetAllowed barred oid) (declarableTargets gs)) legal, barred)
+   in (filter (\oid -> Foldable.any (attackTargetAllowed barred oid) (declarableTargets gs)) legal, barred)
 
 -- CR 508.1c / 508.1d: whether attemptAttackDeclaration lets this declaration,
 -- announcements included, stand, for a caller asking before it does.
@@ -2887,7 +2888,7 @@ couldAttack pid gs =
           ( do
               oid <- candidates
               target <- targets
-              Monad.guard (not (null (AttackCost.costsOn oid target gs)))
+              Monad.guard (not (Foldable.null (AttackCost.costsOn oid target gs)))
               pure (oid, target)
           )
       -- CR 508.1f-j over a declaration: tapped, then each attacking player's
@@ -2898,14 +2899,14 @@ couldAttack pid gs =
             tapped = filter (\oid -> not (attacksUntapped waived oid gs)) (Map.keys declaration)
             after =
               gs
-                { GameState.objects = List.foldl' (flip (Map.adjust (\o -> o {Object.tapped = TapState.Tapped}))) (GameState.objects gs) tapped,
+                { GameState.objects = Foldable.foldl' (flip (Map.adjust (\o -> o {Object.tapped = TapState.Tapped}))) (GameState.objects gs) tapped,
                   GameState.turn =
                     (GameState.turn gs)
                       { TurnRegisters.combat = (TurnRegisters.combat (GameState.turn gs)) {Combat.declaredAttackers = Set.union (Map.keysSet declaration) (Combat.declaredAttackers (TurnRegisters.combat (GameState.turn gs)))}
                       }
                 }
             owes p = AttackCost.totalCost (Map.filterWithKey (\oid _ -> attackerOf oid == p) declaration) after
-         in all (\p -> tollPayable p (owes p) after) (sideOf pid gs)
+         in Foldable.all (\p -> tollPayable p (owes p) after) (sideOf pid gs)
       legal declaration = attackDeclarationAllowed limits alone declaration gs && obeysAttackRequirements (required, best) declaration
       -- Whether some legal declaration holding every announcement in `forced`
       -- and none in `forbidden` is payable. `forced` itself bounds them all, so
@@ -2918,12 +2919,12 @@ couldAttack pid gs =
                        Nothing -> False
                        Just witness ->
                          affordable witness
-                           || let fresh = filter (\x -> notElem x forced) (Map.toList witness)
-                               in any (\(n, announcement) -> payableFrom (forced <> take n fresh) (Set.insert announcement forbidden)) (zip [0 ..] fresh)
+                           || let fresh = filter (\x -> Foldable.notElem x forced) (Map.toList witness)
+                               in Foldable.any (\(n, announcement) -> payableFrom (forced <> take n fresh) (Set.insert announcement forbidden)) (zip [0 ..] fresh)
                  )
       payableAt oid target = payableFrom [(oid, target)] Set.empty
       -- `best` is legal and free, so a creature in it needs no other witness.
-      payable oid = Map.member oid best || any (payableAt oid) (filter (attackTargetAllowed barred oid) targets)
+      payable oid = Map.member oid best || Foldable.any (payableAt oid) (filter (attackTargetAllowed barred oid) targets)
    in Set.fromList
         ( if Set.null taxed
             then if unbounded then candidates else filter declarable candidates
@@ -2977,7 +2978,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
   -- planeswalkers and battles -- taken ONCE and from the state the declaration
   -- is judged against. Empty is a combat with no defending player, which
   -- declareAttackers has already excluded on the engine's path.
-  Monad.unless (null offerable) . Monad.forM_ (NonEmpty.nonEmpty (declarableTargets gs)) $ \targets -> do
+  Monad.unless (Foldable.null offerable) . Foldable.for_ (NonEmpty.nonEmpty (declarableTargets gs)) $ \targets -> do
     -- CR 508.1c's set-shaped restrictions and CR 508.1d's maximization,
     -- taken ONCE for all three questions below, so the ceiling and the check
     -- beside it cannot judge different boards.
@@ -2998,19 +2999,19 @@ attemptAttackDeclaration perform pid asked forced rejected = do
           -- CR 805.10b's one combined attack, each chooser offered and kept to
           -- their own part's creatures.
           chosen <-
-            concat
-              <$> Monad.forM
+            Foldable.concat
+              <$> Traversable.for
                 parts
                 ( \(chooser, members) ->
-                    let own = filter (\oid -> List.elem (attackerOf oid) members) offerable
-                     in filter (\oid -> List.elem oid own) <$> Game.choose (Prompt.DeclareAttackers (Decide.deciderFor chooser now) pid own)
+                    let own = filter (\oid -> Foldable.elem (attackerOf oid) members) offerable
+                     in filter (\oid -> Foldable.elem oid own) <$> Game.choose (Prompt.DeclareAttackers (Decide.deciderFor chooser now) pid own)
                 )
           -- CR 734.1: why the last declaration was reversed is news only
           -- until the next is made.
-          Monad.forM_ choosers Game.clearUndoing
+          Foldable.for_ choosers Game.clearUndoing
           -- Filtered, not trusted: an interpreter cannot attack with a creature
           -- that is not legally an attacker.
-          let isCandidate oid = List.elem oid offerable
+          let isCandidate oid = Foldable.elem oid offerable
               -- Deduplicated too: CR 508.1a's declaration is a SET, and the
               -- event fold below would otherwise record a creature's
               -- declaration twice and make CR 506.5's count disagree with it.
@@ -3046,7 +3047,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
                       completes target = attackCreaturesAllowedGiven limits alone barred candidates bound (\o t -> maybe False (Set.member t) (Map.lookup o (Map.insert oid (Set.singleton target) open))) offered gs
                       own = announceableFor oid
                       -- One announcement is asked nothing either way, so not searched.
-                      kept = if null (drop 1 own) then own else filter completes own
+                      kept = if Foldable.null (drop 1 own) then own else filter completes own
                       options = Maybe.fromMaybe targets (Foldable.asum [NonEmpty.nonEmpty kept, NonEmpty.nonEmpty own])
                   target <- announceAttackTarget pid oid options
                   announceFrom ((oid, target) : earlier) later
@@ -3067,7 +3068,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
     -- is the proof.
     -- The chooser asked again is told why (Bookkeeping.undone).
     if not allowed && again
-      then Monad.forM_ choosers (\chooser -> Game.noteUndoing chooser (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Attackers, LeftOut.creatures = attackersLeftHome declarable bound proposal}))) >> attemptAttackDeclaration perform pid (Just parts) False (Set.insert proposal rejected)
+      then Foldable.for_ choosers (\chooser -> Game.noteUndoing chooser (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Attackers, LeftOut.creatures = attackersLeftHome declarable bound proposal}))) >> attemptAttackDeclaration perform pid (Just parts) False (Set.insert proposal rejected)
       else do
         -- A declaration already rewound once and offered again degrades to
         -- forcedAttackDeclaration. The whole answer is replaced rather than
@@ -3192,10 +3193,10 @@ attemptAttackDeclaration perform pid asked forced rejected = do
             else do
               answer <- Game.choose (Prompt.DeclareBands (Decide.deciderFor pid gsBands) pid attacking)
               let keep kept band =
-                    if legalBand recorded band gsBands && all (Set.disjoint band) kept
+                    if legalBand recorded band gsBands && Foldable.all (Set.disjoint band) kept
                       then kept <> [band]
                       else kept
-              pure (List.foldl' keep [] answer)
+              pure (Foldable.foldl' keep [] answer)
         -- CR 508.1f, and ONLY 508.1f: 508.1f taps, 508.1h-j determine and pay, and
         -- only 508.1k makes the creatures attacking. The order is observable -- a
         -- Birds of Paradise just declared as an attacker is tapped, so it is no
@@ -3204,7 +3205,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
         -- Which stay untapped is asked once, before any taps: Johan's "if
         -- Johan is untapped" is read as the one action begins.
         untapped <- State.gets (\g -> let waived = RulePermission.waivers attacking g in Set.fromList (filter (\oid -> attacksUntapped waived oid g) attacking))
-        Event.simultaneously (Monad.forM_ attacking (tapIt untapped))
+        Event.simultaneously (Foldable.for_ attacking (tapIt untapped))
         -- CR 508.1g: the OPTIONAL costs to attack, after CR 508.1f's tapping and
         -- before CR 508.1h's determination. Asked per creature, and of `attacking`
         -- rather than `chosen` so a creature the CR 508.1d degradation dropped is
@@ -3217,7 +3218,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
         -- with the declaration. Paid here, at the choice, ahead of CR 508.1i's
         -- window rather than among CR 508.1j's payments; the creature is `held`, so a window that removes it
         -- refuses the toll (Cost.payToll), as paying it at CR 508.1j would.
-        exerted <- fmap concat . Monad.forM attacking $ \oid -> do
+        exerted <- fmap Foldable.concat . Traversable.for attacking $ \oid -> do
           gsExert <- State.get
           if not (exertOffered oid gsExert)
             then pure []
@@ -3264,16 +3265,16 @@ attemptAttackDeclaration perform pid asked forced rejected = do
         -- existence is the affirmative answer, and it fires at the next
         -- gather (CR 603.3). Binding.tappedPermanent carries "the tapped
         -- creature" into it (CR 603.7c).
-        enlisted <- fmap concat . Monad.forM attacking $ \oid -> do
+        enlisted <- fmap Foldable.concat . Traversable.for attacking $ \oid -> do
           gsEnlist <- State.get
           let instances = Map.findWithDefault 0 Keyword.Enlist (Projection.keywordsOf oid gsEnlist)
-          fmap Maybe.catMaybes . Monad.forM (List.genericReplicate instances ()) $ \() -> do
+          fmap Maybe.catMaybes . Traversable.for (List.genericReplicate instances ()) $ \() -> do
             g <- State.get
             let you = attackerOf oid
                 grants = Projection.controlGrants g
                 pcs = Projection.projectAll g
                 enlistable cid =
-                  notElem cid attacking
+                  Foldable.notElem cid attacking
                     && Set.member cid (GameState.battlefield g)
                     && fmap Object.tapped (Game.lookupObject cid g) == Just TapState.Untapped
                     && Event.tapPermitted TapCause.OtherTap cid g
@@ -3283,7 +3284,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
             -- Reject-not-repair, Parun.Engine.Cost's posture: an answer outside
             -- the offer taps nobody and arms nothing.
             answer <- Game.mayChooseAmong (\enlistDecider who -> Prompt.ChooseEnlist enlistDecider who oid) you enlistCandidates
-            Monad.forM_ answer $ \tapped -> do
+            Foldable.for_ answer $ \tapped -> do
               Event.tap TapCause.OtherTap you tapped
               State.modify' (Event.recordEvent (GameEvent.Enlisted Enlisted.MkEnlisted {Enlisted.enlister = oid, Enlisted.enlisted = tapped}))
               State.modify' (\armed -> Event.armDelayed DelayedKind.Ordinary Keyword.Engine.enlistReflexive (Projection.delayedSnapshotOf oid armed) oid (Game.acquisitionOf oid armed) Nothing you (Map.singleton Binding.tappedPermanent (Binding.toObject tapped)) (Just TurnWindow.AnyTurn) Nothing armed)
@@ -3327,7 +3328,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
             --
             -- The chooser asked again is told why (Bookkeeping.undone).
             Monad.unless forced $ do
-              Monad.when again (Monad.forM_ choosers (\chooser -> Game.noteUndoing chooser Undoing.UnpaidCost))
+              Monad.when again (Foldable.for_ choosers (\chooser -> Game.noteUndoing chooser Undoing.UnpaidCost))
               attemptAttackDeclaration perform pid (Just parts) (not again) (if again then Set.insert proposal rejected else rejected)
           else
             -- CR 508.1k: each chosen creature STILL CONTROLLED by its attacking
@@ -3387,7 +3388,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
                           d <- Defender.playerOf Projection.viewWithLastKnownAnywhere t g
                           snapshot <- Projection.objectSnapshot oid g
                           pure (Event.recordEvent (GameEvent.AttackerDeclared (AttackerDeclared.MkAttackerDeclared oid d t declared (attackerOf oid) snapshot)) h)
-                     in List.foldl' record g survivors
+                     in Foldable.foldl' record g survivors
                 )
               -- CR 508.3e's arity, which is the declaration's rather than the
               -- creature's: one event per DISTINCT (attacking player, target)
@@ -3407,7 +3408,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
               State.modify'
                 ( \g ->
                     let attacked = Set.fromList (Maybe.mapMaybe (\oid -> fmap ((,) (attackerOf oid)) (Map.lookup oid kept)) survivors)
-                     in Event.simultaneouslyPure (\g1 -> List.foldl' (\h (p, t) -> Event.recordEvent (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked p t)) h) g1 (Set.toList attacked)) g
+                     in Event.simultaneouslyPure (\g1 -> Foldable.foldl' (\h (p, t) -> Event.recordEvent (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked p t)) h) g1 (Set.toList attacked)) g
                 )
               -- CR 508.3d's arity, which is neither of the two above: the
               -- DECLARATION's, so one event however many creatures were named and
@@ -3434,7 +3435,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
               -- trigger reads once (Parun.Engine.Event.Binding.teamDeclaration).
               State.modify'
                 ( Event.simultaneouslyPure
-                    (\g -> List.foldl' (\h p -> Event.recordEvent (GameEvent.AttackersDeclared p) h) g (filter (\p -> any ((== p) . attackerOf) survivors) side))
+                    (\g -> Foldable.foldl' (\h p -> Event.recordEvent (GameEvent.AttackersDeclared p) h) g (filter (\p -> Foldable.any ((== p) . attackerOf) survivors) side))
                 )
 
 -- CR 702.22c / 702.22d: whether these attackers may be declared one band --
@@ -3445,11 +3446,11 @@ legalBand :: Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Set.Set Obje
 legalBand recorded band gs =
   let members = Set.toList band
       withBanding = filter (\oid -> Projection.hasKeyword Keyword.Banding oid gs) members
-      withOther = any (\holder -> any (\quality -> all (ofQuality quality holder gs) members) (bandsWithOtherOf holder gs)) members
+      withOther = Foldable.any (\holder -> Foldable.any (\quality -> Foldable.all (ofQuality quality holder gs) members) (bandsWithOtherOf holder gs)) members
    in Set.size band >= 2
-        && all (\x -> Map.member x recorded) members
-        && length (ListUtils.nubOrd (Maybe.mapMaybe (\x -> Map.lookup x recorded) members)) == 1
-        && (length members - length withBanding <= 1 || withOther)
+        && Foldable.all (\x -> Map.member x recorded) members
+        && Foldable.length (ListUtils.nubOrd (Maybe.mapMaybe (\x -> Map.lookup x recorded) members)) == 1
+        && (Foldable.length members - Foldable.length withBanding <= 1 || withOther)
 
 -- CR 508.1e: whether any band can be announced among these attackers -- a
 -- creature with banding, or a [quality] creature with "bands with other
@@ -3457,15 +3458,15 @@ legalBand recorded band gs =
 -- for the second).
 bandable :: Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.GameState -> Bool
 bandable recorded gs =
-  any
+  Foldable.any
     ( \(oid, target) ->
         let others = do
               (other, t) <- Map.toList recorded
               Monad.guard (other /= oid)
               Monad.guard (t == target)
               pure other
-         in (Projection.hasKeyword Keyword.Banding oid gs && not (null others))
-              || any (\quality -> ofQuality quality oid gs oid && any (ofQuality quality oid gs) others) (bandsWithOtherOf oid gs)
+         in (Projection.hasKeyword Keyword.Banding oid gs && not (Foldable.null others))
+              || Foldable.any (\quality -> ofQuality quality oid gs oid && Foldable.any (ofQuality quality oid gs) others) (bandsWithOtherOf oid gs)
     )
     (Map.toList recorded)
 
@@ -3475,7 +3476,7 @@ bandable recorded gs =
 -- been exerted this turn").
 exertOffered :: ObjectId.ObjectId -> GameState.GameState -> Bool
 exertOffered oid gs =
-  any
+  Foldable.any
     (maybe True (\gate -> ofQuality gate oid gs oid))
     ( do
         Keyword.Exert gate <- Map.keys (Projection.keywordsOf oid gs)
@@ -3501,7 +3502,7 @@ ofQuality quality holder gs oid =
 bandingWithOther :: [ObjectId.ObjectId] -> GameState.GameState -> [ObjectId.ObjectId]
 bandingWithOther creatures gs =
   filter
-    (\holder -> any (\quality -> ofQuality quality holder gs holder && any (\other -> other /= holder && ofQuality quality holder gs other) creatures) (bandsWithOtherOf holder gs))
+    (\holder -> Foldable.any (\quality -> ofQuality quality holder gs holder && Foldable.any (\other -> other /= holder && ofQuality quality holder gs other) creatures) (bandsWithOtherOf holder gs))
     creatures
 
 -- CR 702.22h: a block declaration with each blocker's attackers widened to
@@ -3547,7 +3548,7 @@ payTolls perform handed before held charged =
       go earlier owed = case owed of
         [] -> pure True
         (payer, charges) : rest
-          | null charges -> go earlier rest
+          | Foldable.null charges -> go earlier rest
           | otherwise ->
               Cost.payToll
                 perform
@@ -3563,7 +3564,7 @@ payTolls perform handed before held charged =
         gs <- State.get
         -- CR 118.3: only a payer who CAN pay the whole toll is asked; one who can't
         -- has nothing to decide, and the payment below fails for them.
-        let affords payer charges = not (null charges) && tollPayable payer charges gs
+        let affords payer charges = not (Foldable.null charges) && tollPayable payer charges gs
         agreed <-
           consents
             ( do
@@ -3582,7 +3583,7 @@ payTolls perform handed before held charged =
 tollPayable :: PlayerId.PlayerId -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Keyword)] -> GameState.GameState -> Bool
 tollPayable payer charges gs = case charges of
   [] -> True
-  (source, first) : rest -> Cost.canPayToll payer source (List.foldl' Cost.plus first (fmap snd rest)) gs
+  (source, first) : rest -> Cost.canPayToll payer source (Foldable.foldl' Cost.plus first (fmap snd rest)) gs
 
 -- CR 508.1a / 509.1a: the player one row handing a declaration on names,
 -- Nothing where that leaves the declarer choosing.
@@ -3611,15 +3612,15 @@ rowChooser declaration source effect = do
   case (RowSource.object source, RowSource.controller source, PlayerEffect.handedBy declaration effect) of
     (Just oid, Just you, Just chooser) ->
       let living = Game.stillPlaying gs
-          asker = if List.elem you living then Just you else Game.ruleChooser gs you
+          asker = if Foldable.elem you living then Just you else Game.ruleChooser gs you
        in case chooser of
             Nothing ->
-              if List.elem you living
+              if Foldable.elem you living
                 then pure (Just you)
                 else case asker of
                   Nothing -> pure Nothing
                   Just next -> Players.chooseOne next oid Nothing (Players.offer next gs PlayerRelation.AnyPlayer)
-            Just role -> case filter (\x -> List.elem x living) (Turn.roleHolders role gs) of
+            Just role -> case filter (\x -> Foldable.elem x living) (Turn.roleHolders role gs) of
               [] -> pure Nothing
               [one] -> pure (Just one)
               several -> case asker of
@@ -3630,7 +3631,7 @@ rowChooser declaration source effect = do
 -- The player the declaration of `payer`'s creatures was handed to, when it is
 -- not `pid`'s own: the chooser of `payer`'s part (declarationParts).
 partChooser :: [(PlayerId.PlayerId, [PlayerId.PlayerId])] -> PlayerId.PlayerId -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId
-partChooser parts pid payer = case List.find (List.elem payer . snd) parts of
+partChooser parts pid payer = case Foldable.find (Foldable.elem payer . snd) parts of
   Just (chooser, _) | chooser /= pid -> Just chooser
   _ -> Nothing
 
@@ -3716,8 +3717,8 @@ putOntoBattlefieldAttacking choice oid = do
             -- so CR 702.116a's choice is the same announcement over fewer of
             -- them -- elided, like every other, at one candidate.
             AttackChoice.Under _ -> fmap Just (announceAttackTarget controller oid options)
-            AttackChoice.Specified target -> pure (if List.elem target (NonEmpty.toList options) then Just target else Nothing)
-          Monad.forM_ mTarget $ \target ->
+            AttackChoice.Specified target -> pure (if Foldable.elem target (NonEmpty.toList options) then Just target else Nothing)
+          Foldable.for_ mTarget $ \target ->
             State.put
               gs
                 { GameState.turn =
@@ -3784,7 +3785,7 @@ joinAttack chooser alongside oid = do
                 )
               pure target
           )
-  Monad.forM_ (NonEmpty.nonEmpty attacked) $ \options -> do
+  Foldable.for_ (NonEmpty.nonEmpty attacked) $ \options -> do
     target <- announceAttackTarget chooser oid options
     putOntoBattlefieldAttacking (AttackChoice.Specified target) oid
 
@@ -3816,7 +3817,7 @@ reselectAttack kinds chooser oid = do
   -- CR 508.7e: under shared team turns, only the targets within the
   -- creature's own controller's reach.
   let allowed target = Set.member (Game.attackTargetKind target) kinds && withinControllerReach oid gs target
-  Monad.forM_ (Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))) $ \current -> do
+  Foldable.for_ (Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))) $ \current -> do
     target <- announceAttackTarget chooser oid (current :| List.delete current (filter allowed (declarableTargets gs)))
     Monad.when (target /= current) . State.modify' $ \g ->
       let c = TurnRegisters.combat (GameState.turn g)
@@ -3920,8 +3921,8 @@ putOntoBattlefieldBlocking choice oid = do
             -- Through Game.chooseAmong, announceAttackTarget's posture.
             BlockChoice.AnyAttacker -> Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) controller (filter (blockable controller) (Map.keys (Combat.attackers (TurnRegisters.combat (GameState.turn start)))))
           -- CR 702.22h: blocking one member of a band blocks every member.
-          Monad.forM_ mAttacker $ \attacker ->
-            Monad.forM_ (attacker : Set.toList (Game.bandmatesOf attacker (TurnRegisters.combat (GameState.turn start)))) (enterBlocking controller oid)
+          Foldable.for_ mAttacker $ \attacker ->
+            Foldable.for_ (attacker : Set.toList (Game.bandmatesOf attacker (TurnRegisters.combat (GameState.turn start)))) (enterBlocking controller oid)
     _ -> pure ()
 
 -- putOntoBattlefieldBlocking's write, once the attacker is settled.
@@ -4024,38 +4025,39 @@ declareBlockers perform = do
       }
   start <- State.get
   let attacking = Map.keys (Combat.attackers (TurnRegisters.combat (GameState.turn start)))
-  Monad.unless (null attacking) $ do
+  Monad.unless (Foldable.null attacking) $ do
     let declarers = ListUtils.nubOrd (fmap (Game.primaryOf start) (Defender.defendingPlayers start))
     -- CR 101.4 / Camouflage: every defending player divides before any pile is
     -- assigned or any blocker declared (pileBlocksFor).
     piled <- pileBlocksFor declarers
     -- CR 805.10c: each handing row's chooser is asked once per combat, so what
     -- one declarer's parts settle carries to the next (declarationParts).
-    Monad.foldM_
-      ( \settled pid ->
-          -- CR 802.4a: those creatures can block only creatures attacking that
-          -- player, a planeswalker that player controls, or a battle that player
-          -- protects -- which is attackersOn's list, and is the whole of `attacking`
-          -- wherever one player defends. CR 805.10d widens it to the whole
-          -- defending team's (blockScopeGiven).
-          --
-          -- A defending player with none of them is SKIPPED rather than asked. CR
-          -- 509.1a's choice is "one creature for it to block that's attacking that
-          -- player, a planeswalker they control, or a battle they protect", so with
-          -- that list empty the empty declaration is the only legal one and there is
-          -- nothing to ask. CR 802.2 makes this ordinary at three or more seats:
-          -- every opponent defends, and only the ones a creature was aimed at have
-          -- an attacker on them.
-          case concatMap (\x -> attackersOn x start) (sideOf pid start) of
-            [] -> pure settled
-            theirs -> do
-              now <- State.get
-              (parts, settled') <- declarationParts CombatDeclaration.Blockers settled pid (fmap ((\oid -> blockerOf pid oid now) . fst) (declarableBlockers pid now))
-              attemptBlockDeclaration perform pid parts theirs Set.empty
-              pure settled'
-      )
-      piled
-      declarers
+    Monad.void $
+      Foldable.foldlM
+        ( \settled pid ->
+            -- CR 802.4a: those creatures can block only creatures attacking that
+            -- player, a planeswalker that player controls, or a battle that player
+            -- protects -- which is attackersOn's list, and is the whole of `attacking`
+            -- wherever one player defends. CR 805.10d widens it to the whole
+            -- defending team's (blockScopeGiven).
+            --
+            -- A defending player with none of them is SKIPPED rather than asked. CR
+            -- 509.1a's choice is "one creature for it to block that's attacking that
+            -- player, a planeswalker they control, or a battle they protect", so with
+            -- that list empty the empty declaration is the only legal one and there is
+            -- nothing to ask. CR 802.2 makes this ordinary at three or more seats:
+            -- every opponent defends, and only the ones a creature was aimed at have
+            -- an attacker on them.
+            case Foldable.concatMap (\x -> attackersOn x start) (sideOf pid start) of
+              [] -> pure settled
+              theirs -> do
+                now <- State.get
+                (parts, settled') <- declarationParts CombatDeclaration.Blockers settled pid (fmap ((\oid -> blockerOf pid oid now) . fst) (declarableBlockers pid now))
+                attemptBlockDeclaration perform pid parts theirs Set.empty
+                pure settled'
+        )
+        piled
+        declarers
     State.modify' (setPileBlocks Nothing)
     -- CR 509.1h's other half, performed once CR 509.1g has assigned the blockers:
     -- every attacking creature the declaration named no blockers for became an
@@ -4086,7 +4088,7 @@ declareBlockers perform = do
           record h oid = case defendingFor oid of
             Nothing -> h
             Just defending -> Event.recordEvent (GameEvent.AttackerUnblocked (AttackerUnblocked.MkAttackerUnblocked oid defending)) h
-       in Event.simultaneouslyPure (\g1 -> List.foldl' record g1 unblocked) g
+       in Event.simultaneouslyPure (\g1 -> Foldable.foldl' record g1 unblocked) g
 
 -- CR 509.1 / 700.3 / Camouflage: where an effect makes a declarer's blockers
 -- from piles, each defending player on that declarer's side divides the
@@ -4109,7 +4111,7 @@ pileBlocksFor declarers = do
   start <- State.get
   let piled = filter (\pid -> Maybe.isJust (PlayerEffect.declarationRow (== PlayerEffect.Type.BlocksFromPiles) pid start)) declarers
   (divided, settled) <-
-    Monad.foldM
+    Foldable.foldlM
       ( \(acc, memo) p -> do
           let attacking = attackersOn p start
           (chooser, memo') <- pileChooser memo p
@@ -4117,11 +4119,11 @@ pileBlocksFor declarers = do
           pure (acc <> [(piles, attacking)], memo')
       )
       ([], Map.empty)
-      (concatMap (\x -> sideOf x start) piled)
-  assigned <- Monad.forM divided $ \(piles, attacking) -> do
+      (Foldable.concatMap (\x -> sideOf x start) piled)
+  assigned <- Traversable.for divided $ \(piles, attacking) -> do
     order <- Game.drawDistinct Prompt.RandomObject (List.genericLength attacking) attacking
     pure (Map.unionsWith (<>) (fmap (\(pile, attacker) -> Map.fromSet (const (Set.singleton attacker)) pile) (zip piles order)))
-  Monad.unless (null piled) $ State.modify' (setPileBlocks (Just (Map.unionsWith (<>) assigned)))
+  Monad.unless (Foldable.null piled) $ State.modify' (setPileBlocks (Just (Map.unionsWith (<>) assigned)))
   pure settled
 
 -- CR 613.11 / 509.1a: who divides `p`'s creatures into piles -- `p`, as
@@ -4166,13 +4168,13 @@ declarationParts :: CombatDeclaration.CombatDeclaration -> Map.Map RowSource.Row
 declarationParts declaration settled pid members = do
   gs <- State.get
   (choosers, settled') <-
-    Monad.foldM
+    Foldable.foldlM
       ( \(acc, memo) p -> do
           (chosen, memo') <- handedChooser declaration memo p
           pure (acc <> [(p, Maybe.fromMaybe pid chosen)], memo')
       )
       ([], settled)
-      (filter (\p -> List.elem p members) (sideOf pid gs))
+      (filter (\p -> Foldable.elem p members) (sideOf pid gs))
   pure (fmap (\c -> (c, fmap fst (filter ((== c) . snd) choosers))) (ListUtils.nubOrd (fmap snd choosers)), settled')
 
 -- CR 805.10d: the defending player a blocker is declared by is the one
@@ -4195,13 +4197,13 @@ dividePiles chooser p attacking = do
       count :: Natural.Type.Natural
       count = List.genericLength attacking
       keep (kept, used) pile =
-        let admitted = Set.filter (\oid -> List.elem oid creatures && withinLimit (arity oid) (Map.findWithDefault 0 oid used + 1)) pile
+        let admitted = Set.filter (\oid -> Foldable.elem oid creatures && withinLimit (arity oid) (Map.findWithDefault 0 oid used + 1)) pile
          in (kept <> [admitted], Set.foldl' (\m oid -> Map.insertWith (+) oid 1 m) used admitted)
-  if null creatures || null attacking
+  if Foldable.null creatures || Foldable.null attacking
     then pure []
     else do
       answer <- Game.choose (Prompt.DividePiles (Decide.deciderFor chooser gs) p creatures count)
-      pure (fst (List.foldl' keep ([], Map.empty :: Map.Map ObjectId.ObjectId Int) (List.genericTake count answer)))
+      pure (fst (Foldable.foldl' keep ([], Map.empty :: Map.Map ObjectId.ObjectId Int) (List.genericTake count answer)))
 
 -- CR 509.1 / Camouflage: Combat.pileBlocks, set before the defending players'
 -- declarations and cleared after them.
@@ -4260,12 +4262,12 @@ attemptBlockDeclaration perform pid parts attacking rejected = do
   -- Only creatures some legal declaration contains: with none, declining is
   -- the only legal answer and there is nothing to ask.
   let candidates = declarableBlockers pid gs
-  Monad.unless (null candidates) $ do
+  Monad.unless (Foldable.null candidates) $ do
     -- CR 613.11: an effect can hand CR 509.1a's choice to another player
     -- (Odric, Master Tactician), legality and payment staying `pid`'s.
     let choosers = fmap fst parts
         -- The candidates each part's chooser declares for.
-        partOf members = filter (\(oid, _) -> List.elem (blockerOf pid oid gs) members) candidates
+        partOf members = filter (\(oid, _) -> Foldable.elem (blockerOf pid oid gs) members) candidates
         -- CR 805.10d's one combined block, each chooser's answer kept to its
         -- own part's creatures. The filter is a regression fence: a scenario
         -- never sends a block its prompt did not offer.
@@ -4273,7 +4275,7 @@ attemptBlockDeclaration perform pid parts attacking rejected = do
           [(chooser, _)] -> Game.choose (Prompt.DeclareBlockers (Decide.deciderFor chooser now) pid candidates attacking)
           _ ->
             Map.unions
-              <$> Monad.forM
+              <$> Traversable.for
                 parts
                 ( \(chooser, members) -> do
                     let own = partOf members
@@ -4285,11 +4287,11 @@ attemptBlockDeclaration perform pid parts attacking rejected = do
     -- together at no cost, that declaration is the only legal one, so nobody
     -- is asked.
     chosen <- case pileDeclaration pid now of
-      Just full | legalBlockDeclaration pid full now && all (null . snd) (blockTolls pid full now) -> pure full
+      Just full | legalBlockDeclaration pid full now && Foldable.all (Foldable.null . snd) (blockTolls pid full now) -> pure full
       _ -> declare now
     -- CR 734.1: why the last declaration was reversed is news only until the
     -- next is made.
-    Monad.forM_ choosers Game.clearUndoing
+    Foldable.for_ choosers Game.clearUndoing
     -- CR 509.1b: an illegal declaration is illegal AS A WHOLE. NOT filtered
     -- down to its legal entries, which is unsound rather than merely inelegant
     -- -- under menace, dropping one blocker from a pair leaves an illegal
@@ -4307,7 +4309,7 @@ attemptBlockDeclaration perform pid parts attacking rejected = do
     -- is the proof.
     -- The chooser asked again is told why (Bookkeeping.undone).
     if not allowed && again
-      then Monad.forM_ choosers (\chooser -> Game.noteUndoing chooser (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Blockers, LeftOut.creatures = blockersLeftOut (Set.fromList (fmap fst candidates)) (blockCeiling pid gs1) chosen}))) >> attemptBlockDeclaration perform pid parts attacking (Set.insert chosen rejected)
+      then Foldable.for_ choosers (\chooser -> Game.noteUndoing chooser (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Blockers, LeftOut.creatures = blockersLeftOut (Set.fromList (fmap fst candidates)) (blockCeiling pid gs1) chosen}))) >> attemptBlockDeclaration perform pid parts attacking (Set.insert chosen rejected)
       else do
         -- A declaration already rewound once and offered again degrades to
         -- forcedBlockDeclaration -- always legal, and equal to "no blocks"
@@ -4363,7 +4365,7 @@ attemptBlockDeclaration perform pid parts attacking rejected = do
         if not paid && again
           then do
             -- The chooser asked again is told why (Bookkeeping.undone).
-            Monad.forM_ choosers (\chooser -> Game.noteUndoing chooser Undoing.UnpaidCost)
+            Foldable.for_ choosers (\chooser -> Game.noteUndoing chooser Undoing.UnpaidCost)
             attemptBlockDeclaration perform pid parts attacking (Set.insert chosen rejected)
           else do
             -- CR 702.22h: widened to the attackers' bands after the declaration
@@ -4375,7 +4377,7 @@ attemptBlockDeclaration perform pid parts attacking rejected = do
                   (blocker, attackers) <- Map.toList declaration
                   attacker <- Set.toList attackers
                   pure (blocker, attacker)
-            Monad.unless (null pairs) $ do
+            Monad.unless (Foldable.null pairs) $ do
               -- CR 509.1g: only a chosen creature STILL CONTROLLED by its
               -- defending player becomes blocking, since CR 509.1f's payment can
               -- sacrifice one (Ashnod's Altar). Its attacker keeps its key with
@@ -4383,7 +4385,7 @@ attemptBlockDeclaration perform pid parts attacking rejected = do
               let live = filter (\(b, _) -> stillChosen (blockerOf pid b gs) b gs2) pairs
                   gone = Set.difference (Set.fromList (fmap fst pairs)) (Set.fromList (fmap fst live))
                   add m (b, a) = Map.insertWith Set.union a (if Set.member b gone then Set.empty else Set.singleton b) m
-                  merged = List.foldl' add (Combat.blockers (TurnRegisters.combat (GameState.turn gs2))) pairs
+                  merged = Foldable.foldl' add (Combat.blockers (TurnRegisters.combat (GameState.turn gs2))) pairs
                   -- CR 506.4's comparand for the blockers, alongside the attackers'.
                   -- Unioned, the attackers' entries being already in this map.
                   joined = Map.union (Map.fromList (fmap (\(b, _) -> (b, blockerOf pid b gs)) live)) (Combat.joinedUnder (TurnRegisters.combat (GameState.turn gs2)))
@@ -4444,8 +4446,8 @@ attemptBlockDeclaration perform pid parts attacking rejected = do
               -- and Aetherplasm has to be blocking already -- and read rather
               -- than written as Set.empty because the event is the record. No
               -- reader looks: both refuse BlockProducer.Declared.
-              State.modify' $ \g -> List.foldl' (\h (blocker, attacker) -> recordBecameBlocking (BecameBlocking.MkBecameBlocking blocker attacker BlockProducer.Declared (Set.member attacker wasBlocked) (Map.findWithDefault Set.empty attacker (Combat.blockers (TurnRegisters.combat (GameState.turn gs2))))) blocker attacker h) g live
-              State.modify' $ \g -> List.foldl' (\h (blocker, attackers) -> Event.recordEvent (GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker attackers)) h) g (filter (\(b, named) -> not (Set.null named) && Set.notMember b gone) (Map.toList declaration))
+              State.modify' $ \g -> Foldable.foldl' (\h (blocker, attacker) -> recordBecameBlocking (BecameBlocking.MkBecameBlocking blocker attacker BlockProducer.Declared (Set.member attacker wasBlocked) (Map.findWithDefault Set.empty attacker (Combat.blockers (TurnRegisters.combat (GameState.turn gs2))))) blocker attacker h) g live
+              State.modify' $ \g -> Foldable.foldl' (\h (blocker, attackers) -> Event.recordEvent (GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker attackers)) h) g (filter (\(b, named) -> not (Set.null named) && Set.notMember b gone) (Map.toList declaration))
               -- CR 509.1h: the same declaration makes each attacker it named a BLOCKED
               -- creature. One event per attacker rather than per pair, which is CR
               -- 509.3c's "only once each combat for that creature" -- a real dedup,
@@ -4474,6 +4476,6 @@ attemptBlockDeclaration perform pid parts attacking rejected = do
               State.modify'
                 ( \g ->
                     let defendingFor oid = Maybe.fromMaybe pid (Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere oid g)
-                     in List.foldl' (\h attacker -> Event.recordEvent (GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked attacker (defendingFor attacker) (Map.findWithDefault Set.empty attacker merged))) h) g (Set.toList becameBlocked)
+                     in Foldable.foldl' (\h attacker -> Event.recordEvent (GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked attacker (defendingFor attacker) (Map.findWithDefault Set.empty attacker merged))) h) g (Set.toList becameBlocked)
                 )
               State.modify' Event.closeEventGroup

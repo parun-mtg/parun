@@ -7,7 +7,7 @@
 -- CR 122.5 move Parun.MoveCounterSpec covers and is not one.
 module Parun.PutCounterSpec where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map as Map
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
@@ -115,7 +115,7 @@ putCountersFromSpec s registry = Spec.describe s "CR 122.8 putting the counters 
             (_, g4) = S.addPermanent piker S.bob g3
             -- CR 104.3c: nothing here draws or advances a turn, and a stocked
             -- library keeps it that way if a later fixture change does.
-            stocked = List.foldl' (\g _ -> snd (S.addLibraryCard swamp S.alice g)) g4 [1 .. 5 :: Int]
+            stocked = Foldable.foldl' (\g _ -> snd (S.addLibraryCard swamp S.alice g)) g4 [1 .. 5 :: Int]
         pure (apprenticeId, takerId, counters apprenticeId stocked)
       -- CR 704.5g: the Apprentice is a 3/3 with its three +1/+1 counters, so
       -- three damage is lethal. Damage rather than a removal spell keeps this the
@@ -141,7 +141,7 @@ putCountersFromSpec s registry = Spec.describe s "CR 122.8 putting the counters 
     -- 122.1b). Either kind missing is a different triple.
     Spec.assertEqWith s "the Piker is a 5/4 with flying" (bodyOf takerId after) (Just 5, Just 4, True)
     Spec.assertEqWith s "which is the Apprentice's whole tally, kind for kind" (pairOn takerId after) (Map.fromList [(CounterKind.PlusOnePlusOne, 3), (CounterKind.Keyword Keyword.Flying, 2)])
-    Spec.assertEqWith s "the trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+    Spec.assertEqWith s "the trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
     Spec.assertEqWith s "and the Apprentice is off the battlefield" (Set.member apprenticeId (GameState.battlefield after)) False
   -- The same board differing in exactly ONE thing: the flying counters are gone
   -- and nothing else moves. Without this pair the case above would pass on an
@@ -202,7 +202,7 @@ resourcefulDefenseSpec s registry = Spec.describe s "CR 122.8 putting the counte
             (_, g6) = S.addPermanent piker S.bob g5
             -- CR 104.3c: nothing here draws or advances a turn, and a stocked
             -- library keeps it that way if a later fixture change does.
-            stocked = List.foldl' (\g _ -> snd (S.addLibraryCard swamp S.alice g)) g6 [1 .. 5 :: Int]
+            stocked = Foldable.foldl' (\g _ -> snd (S.addLibraryCard swamp S.alice g)) g6 [1 .. 5 :: Int]
         pure (pikerVictimId, landVictimId, takerId, decoyId, stocked)
       -- The two kinds every board here uses, in the counts the assertions read
       -- back: CR 122.1a's +1/+1 counter and CR 122.1b's keyword counter, in
@@ -232,7 +232,7 @@ resourcefulDefenseSpec s registry = Spec.describe s "CR 122.8 putting the counte
     Spec.assertEqWith s "the target Piker is a 5/4 with flying" (bodyOf takerId after) (Just 5, Just 4, True)
     Spec.assertEqWith s "which is the departed Piker's whole tally, kind for kind" (pairOn takerId after) (Map.fromList [(CounterKind.PlusOnePlusOne, 3), (CounterKind.Keyword Keyword.Flying, 2)])
     Spec.assertEqWith s "and the Piker that was NOT named is untouched, so the counters went to the target rather than to every permanent" (bodyOf decoyId after) (Just 2, Just 1, False)
-    Spec.assertEqWith s "the trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+    Spec.assertEqWith s "the trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
     Spec.assertEqWith s "and the departed Piker is off the battlefield" (Set.member victimId (GameState.battlefield after)) False
   -- CR 603.6c's condition is not CR 700.4's: a LAND returned to its owner's HAND
   -- left the battlefield too. Two things this case alone drives -- CR 400.2's
@@ -247,7 +247,7 @@ resourcefulDefenseSpec s registry = Spec.describe s "CR 122.8 putting the counte
     let (settled, after) = settleAnd takerId (S.runPure S.identityAnswer before (Event.changeZone Settle.none victimId Zone.Hand))
     Spec.assertEqWith s "the target Piker is a 5/4 with flying just the same" (bodyOf takerId after) (Just 5, Just 4, True)
     Spec.assertEqWith s "which is the Swamp's whole tally, kind for kind" (pairOn takerId after) (Map.fromList [(CounterKind.PlusOnePlusOne, 3), (CounterKind.Keyword Keyword.Flying, 2)])
-    Spec.assertEqWith s "the trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+    Spec.assertEqWith s "the trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
     Spec.assertEqWith s "and the Swamp is in alice's hand" (Set.member victimId (GameState.battlefield after)) False
 
 -- Selfless Police Captain {1}{W} Creature -- Human Detective 1/1 (Marvel Super
@@ -290,7 +290,7 @@ selflessPoliceCaptainSpec s registry = Spec.describe s "CR 122.8 putting only th
             (_, g4) = S.addPermanent piker S.bob g3
             -- CR 104.3c: nothing here draws or advances a turn, and a stocked
             -- library keeps it that way if a later fixture change does.
-            stocked = List.foldl' (\g _ -> snd (S.addLibraryCard swamp S.alice g)) g4 [1 .. 5 :: Int]
+            stocked = Foldable.foldl' (\g _ -> snd (S.addLibraryCard swamp S.alice g)) g4 [1 .. 5 :: Int]
         pure (captainId, takerId, counters captainId stocked)
       diesFrom damage (captainId, takerId, before) =
         let dead = S.settleSba (if damage > 0 then S.markDamage captainId damage before else before)
@@ -315,4 +315,4 @@ selflessPoliceCaptainSpec s registry = Spec.describe s "CR 122.8 putting only th
     let (settled, after) = diesFrom 1 built
     Spec.assertEqWith s "the Piker is the plain 2/1 it started as, with no flying" (bodyOf takerId after) (Just 2, Just 1, False)
     Spec.assertEqWith s "and bears no counters at all" (pairOn takerId after) Map.empty
-    Spec.assertEqWith s "the trigger reached the stack all the same -- the card writes no intervening if" (length (TurnRegisters.stack (GameState.turn settled))) 1
+    Spec.assertEqWith s "the trigger reached the stack all the same -- the card writes no intervening if" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1

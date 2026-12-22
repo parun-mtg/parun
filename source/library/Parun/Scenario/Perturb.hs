@@ -119,7 +119,7 @@ perturb seats check = case check of
      in fmap (\b -> Check.Blockers x {BlockersAre.blockers = b}) changed
   Check.Defenders x ->
     let players = DefendersAre.players x
-        added = fmap (\seat -> players <> [seat]) (take 1 (filter (\seat -> notElem seat players) seats))
+        added = fmap (\seat -> players <> [seat]) (take 1 (filter (\seat -> Foldable.notElem seat players) seats))
      in fmap (Check.Defenders . DefendersAre.MkDefendersAre) (initOf players <> added)
   Check.Monarch x ->
     let changed = case Crowned.player x of

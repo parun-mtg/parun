@@ -15,6 +15,7 @@ import qualified Data.Maybe as Maybe
 import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
@@ -114,7 +115,7 @@ fileBoardOn field board gs =
 -- difference, stores the new snapshot, and reports whether it recorded anything.
 --
 -- MINTING AN EVENT is what makes this different from the three other samplers
--- (Engine.checkControlContinuity, Combat.removeChanged, Ring.endOnControlChange), which
+-- (Summoning.checkControlContinuity, Combat.removeChanged, Ring.endOnControlChange), which
 -- each clear one piece of stored state and tell nobody: a trigger condition cannot
 -- be written against stored state that quietly changes, so CR 603.2 needs an entry
 -- in the log. FIRST SIGHTING IS NOT A CHANGE, so a permanent entering mints no
@@ -132,11 +133,11 @@ fileBoardOn field board gs =
 -- whose window ran out gets a fresh one when control comes back to it
 -- (Parun.KeywordTriggerSpec's "control coming back re-opens the window it
 -- closed"). Two samples straddling a change and a change back see no difference
--- and open nothing, which is the gap Engine.checkControlContinuity documents,
+-- and open nothing, which is the gap Summoning.checkControlContinuity documents,
 -- for that function's reason.
 --
--- Taken at every priority settle (CR 704.3) and after every instruction a
--- resolution performs (Resolve.Effect.applyEffectWith), so a permanent that
+-- Taken at every priority settle (CR 704.3) and after every action a
+-- resolution performs (Resolve.Common.observeControl), so a permanent that
 -- changes hands twice in one resolution mints two events, each looking back to
 -- the board after the instruction before it. data/scenarios's Fiery Confluence
 -- and Khârn the Betrayer scenario proves it.
@@ -172,13 +173,13 @@ sampleControl = do
         Just obj -> Map.insert oid obj {Object.controlClock = Map.insert who ControlClock.Gained (Object.controlClock obj)} objs
         Nothing -> objs
       board = gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAfterEvent = Map.empty, Snapshots.boardBeforeEvent = Map.empty, Snapshots.boardAtControlSample = Nothing}}
-  State.put gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.controlSample = sampled, Snapshots.boardAtControlSample = Just board}, GameState.objects = foldr gain (GameState.objects gs) arrivals}
+  State.put gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.controlSample = sampled, Snapshots.boardAtControlSample = Just board}, GameState.objects = Foldable.foldr gain (GameState.objects gs) arrivals}
   -- CR 603.2's simultaneity: two permanents whose control reverted in the same CR
   -- 514.2 sweep changed hands at the same moment, so the batch is one event group.
   -- CR 603.10d: the batch looks back to the board the previous sample read.
-  Monad.unless (null changes) . simultaneously $
-    State.modify' (\g -> List.foldl' (flip recordEvent) (maybe g (\x -> fileBoardBefore x g) (Snapshots.boardAtControlSample (GameState.snapshots gs))) changes)
-  pure (not (null changes))
+  Monad.unless (Foldable.null changes) . simultaneously $
+    State.modify' (\g -> Foldable.foldl' (flip recordEvent) (maybe g (\x -> fileBoardBefore x g) (Snapshots.boardAtControlSample (GameState.snapshots gs))) changes)
+  pure (not (Foldable.null changes))
 
 -- `recordEvent`, filing `sample` as CR 603.10's board rather than sampling the
 -- state the entry is appended to: for an event the caller records after the
@@ -222,7 +223,7 @@ recordEventOver sample event gs =
 involveActedOn :: GameEvent.GameEvent -> GameState.GameState -> GameState.GameState
 involveActedOn event gs
   | GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs)) == RangeOfInfluence.unlimited = gs
-  | otherwise = foldr Game.involve gs (Maybe.mapMaybe (\x -> Projection.controllerWithLastKnown x gs) (fst (Trigger.participants event)))
+  | otherwise = Foldable.foldr Game.involve gs (Maybe.mapMaybe (\x -> Projection.controllerWithLastKnown x gs) (fst (Trigger.participants event)))
 
 -- CR 704.3 / CR 608.2f: run `body` as ONE event, so every event it records
 -- shares an EventGroup and CR 603.10a's look-back can tell "at the same time"
@@ -316,10 +317,10 @@ arrangeArrivals = do
         asked owner end = case end of
           ArrivalEnd.IntoLibrary _ -> True
           ArrivalEnd.OntoGraveyard -> maybe GraveyardOrder.Indifferent Player.graveyardOrder (Map.lookup owner (GameState.players gs0)) == GraveyardOrder.Matters
-    Monad.forM_ (Game.apnapOrder gs0) $ \owner -> Monad.forM_ ends $ \end -> do
+    Foldable.for_ (Game.apnapOrder gs0) $ \owner -> Foldable.for_ ends $ \end -> do
       let moves = movesAt owner end
-          members = Set.fromList (concatMap (Foldable.toList . Arrival.cards) moves)
-      Monad.when (length moves >= 2 && asked owner end) $
+          members = Set.fromList (Foldable.concatMap (Foldable.toList . Arrival.cards) moves)
+      Monad.when (Foldable.length moves >= 2 && asked owner end) $
         case end of
           ArrivalEnd.OntoGraveyard -> arrangeGraveyard (Just owner) owner members
           ArrivalEnd.IntoLibrary position -> do
@@ -332,8 +333,8 @@ arrangeArrivals = do
                   LibraryPosition.Top -> held
                   LibraryPosition.Bottom -> reverse held
                 batch = fmap (Seq.index pile) slots
-                rewrite arranged zone = List.foldl' (\acc (slot, oid) -> Seq.update slot oid acc) zone (zip slots arranged)
-            Monad.when (length batch >= 2) $ do
+                rewrite arranged zone = Foldable.foldl' (\acc (slot, oid) -> Seq.update slot oid acc) zone (zip slots arranged)
+            Monad.when (Foldable.length batch >= 2) $ do
               answer <- Game.choose (Prompt.ArrangeLibraryArrivals (Decide.deciderFor owner gs) owner position batch)
               State.modify' (\g -> g {GameState.library = Map.adjust (rewrite (Game.permute batch answer)) owner (GameState.library g)})
 
@@ -356,8 +357,8 @@ arrangeGraveyard decider owner members = do
       -- A graveyard's top is its last member (Game.topOfGraveyard).
       slots = reverse (fmap fst (filter (\(_, oid) -> Set.member oid members && not (Game.isToken oid gs)) (zip [0 :: Int ..] (Foldable.toList pile))))
       batch = fmap (Seq.index pile) slots
-      rewrite arranged = State.modify' (\g -> g {GameState.graveyard = Map.adjust (\zone -> List.foldl' (\acc (slot, oid) -> Seq.update slot oid acc) zone (zip slots arranged)) owner (GameState.graveyard g)})
-  Monad.when (length batch >= 2) $ case decider of
+      rewrite arranged = State.modify' (\g -> g {GameState.graveyard = Map.adjust (\zone -> Foldable.foldl' (\acc (slot, oid) -> Seq.update slot oid acc) zone (zip slots arranged)) owner (GameState.graveyard g)})
+  Monad.when (Foldable.length batch >= 2) $ case decider of
     Just pid -> do
       answer <- Game.choose (Prompt.ArrangeGraveyardCards (Decide.deciderFor pid gs) pid batch)
       case answer of
@@ -378,7 +379,7 @@ noteArrival owner end cards gs =
 arrangedAlready :: Seq.Seq ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 arrangedAlready cards gs =
   let named = Set.fromList (Foldable.toList cards)
-      keep arrival = Arrival.end arrival /= ArrivalEnd.OntoGraveyard || not (any (\x -> Set.member x named) (Arrival.cards arrival))
+      keep arrival = Arrival.end arrival /= ArrivalEnd.OntoGraveyard || not (Foldable.any (\x -> Set.member x named) (Arrival.cards arrival))
    in gs {GameState.scratch = (GameState.scratch gs) {Scratch.arrivals = fmap (Seq.filter keep) (Scratch.arrivals (GameState.scratch gs))}}
 
 -- CR 613.7m over CR 608.2f's action: run `body` so that everything it puts onto
@@ -468,7 +469,7 @@ orderEntries under members = do
         Monad.guard (Maybe.isJust (Replacement.entryMemberAccess gs seat oid))
         pure (oid, seat)
       apnap = Game.apnapOrder gs
-      rank seat = Maybe.fromMaybe (length apnap) (List.elemIndex seat apnap)
+      rank seat = Maybe.fromMaybe (Foldable.length apnap) (List.elemIndex seat apnap)
       seats = List.sortOn rank (ListUtils.nubOrd (fmap snd carrying))
       ask seat = do
         let own = fmap fst (filter (\(_, s) -> s == seat) carrying)
@@ -484,7 +485,7 @@ orderEntries under members = do
         _ -> (queue, oid)
       access seat oid = Maybe.fromMaybe mempty (Replacement.entryMemberAccess gs seat oid)
       observable entries =
-        or
+        Foldable.or
           ( do
               (seat, oid) : rest <- List.tails entries
               let first = (seat, access seat oid)
@@ -494,9 +495,9 @@ orderEntries under members = do
           )
       runs team =
         observable
-          (fmap (\(oid, s) -> (s, oid)) (filter (\(_, s) -> elem s team) carrying))
+          (fmap (\(oid, s) -> (s, oid)) (filter (\(_, s) -> Foldable.elem s team) carrying))
   queue <- inActiveTeamOrder (const runs) seats (\seat sofar -> (sofar <>) <$> ask seat) []
-  pure (snd (List.mapAccumL place queue members))
+  pure (snd (Traversable.mapAccumL place queue members))
 
 together :: Game.Type.Game a -> Game.Type.Game a
 together body = do
@@ -509,7 +510,7 @@ together body = do
       batch <- State.gets (Maybe.fromMaybe EnteringTogether.empty . Scratch.enteringTogether . GameState.scratch)
       State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringTogether = Nothing}})
       Restamp.settle (Bookkeeping.nextTimestamp (GameState.bookkeeping before)) (Foldable.toList (EnteringTogether.arrivals batch))
-      Monad.mapM_ (recordMintedArrival Zone.Battlefield) (EnteringTogether.minted batch)
+      Foldable.traverse_ (recordMintedArrival Zone.Battlefield) (EnteringTogether.minted batch)
       State.modify' (wouldHaveCreated (Map.keysSet (EnteringTogether.creationOrder batch)))
       pure result
 
@@ -663,5 +664,5 @@ inActiveTeamOrder asked players act acc = do
     _ : _ : _ | asked gs team -> Game.chooseAmong Prompt.ChooseActivePlayer (Game.primaryOf gs (TurnRegisters.activePlayer (GameState.turn gs))) team
     _ -> pure (Maybe.listToMaybe team)
   case next of
-    Nothing -> Monad.foldM (flip act) acc rest
+    Nothing -> Foldable.foldlM (flip act) acc rest
     Just pid -> act pid acc >>= inActiveTeamOrder asked (filter (/= pid) players) act

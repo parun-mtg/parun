@@ -43,7 +43,7 @@ deckOf = Game.sideDeckOf SideDeck.Attraction
 controlsSubtype :: Subtype.Subtype -> PlayerId.PlayerId -> GameState.GameState -> Bool
 controlsSubtype subtype pid gs =
   let cands = Projection.gather gs
-   in any (\oid -> Set.member subtype (PC.subtypes (Projection.projectFrom cands oid gs))) (Projection.controls pid gs)
+   in Foldable.any (\oid -> Set.member subtype (PC.subtypes (Projection.projectFrom cands oid gs))) (Projection.controls pid gs)
 
 -- | CR 701.51b: move the top card of this player's Attraction deck onto the
 -- battlefield under their control. GameEvent.PlayerActed is recorded only when
@@ -52,7 +52,7 @@ controlsSubtype subtype pid gs =
 open :: Settle.Settle -> PlayerId.PlayerId -> Game.Type.Game ()
 open settle pid = do
   entered <- enterTop settle SideDeck.Attraction pid
-  Monad.unless (null entered) $
+  Monad.unless (Foldable.null entered) $
     State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.OpenAttraction pid)))
 
 -- | CR 701.51b and the Unstable FAQ's assemble: move the top card of this

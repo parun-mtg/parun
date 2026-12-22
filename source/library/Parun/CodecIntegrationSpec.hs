@@ -242,7 +242,7 @@ spec s registry corpus = Spec.describe s "Parun.Codec (integration)" $ do
     -- TriggerCondition's own per-constructor coverage lives in
     -- Parun.Codec.TriggerConditionSpec now.
     Spec.it s "Barbarian Outcast / Sarcomancy shaped Conditions round-trip" $
-      mapM_
+      Foldable.traverse_
         (roundTrip s "condition" (Codec.encode Condition.codec) (Codec.decode Condition.codec))
         [S.youControlNoSwamps, noZombiesOnBattlefield]
 

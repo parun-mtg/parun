@@ -5,7 +5,7 @@
 module Parun.Engine.NameWords where
 
 import qualified Data.Char as Char
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
@@ -50,7 +50,7 @@ alphabet = ['A' .. 'Z']
 
 -- | CR 123.6d: a letter's 1-based position in the alphabet, either case.
 letterPosition :: Char -> Maybe Natural.Type.Natural
-letterPosition c = fmap fst (List.find ((== Char.toUpper c) . snd) (zip [1 ..] alphabet))
+letterPosition c = fmap fst (Foldable.find ((== Char.toUpper c) . snd) (zip [1 ..] alphabet))
 
 -- | CR 123.6d: whether the text's first letter, spaces and punctuation
 -- ignored (_____ _____ Rocketship's ruling), is the one at this position.
@@ -71,4 +71,4 @@ letterTotal = Natural.length . filter Char.isLetter . Text.unpack
 
 -- | CR 123.6e: how many different vowels, A, E, I, O, U and Y, either case.
 uniqueVowels :: Text.Text -> Natural.Type.Natural
-uniqueVowels text = Natural.length (Set.filter (\c -> elem c "aeiouy") (Set.fromList (Text.unpack (Text.toLower text))))
+uniqueVowels text = Natural.length (Set.filter (\c -> Foldable.elem c ("aeiouy" :: String)) (Set.fromList (Text.unpack (Text.toLower text))))

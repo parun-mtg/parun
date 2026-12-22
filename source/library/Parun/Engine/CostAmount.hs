@@ -5,6 +5,7 @@
 -- which that module imports, can price a route at an announced count too.
 module Parun.Engine.CostAmount where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
 import qualified Data.Monoid as Monoid
@@ -151,4 +152,4 @@ traverseCount f count = case count of
 -- traversals: a component this answers False for is one no announcement will
 -- ever substitute.
 componentHasVariable :: CostComponent.CostComponent keyword -> Bool
-componentHasVariable component = Monoid.getAny (Const.getConst (traverseAmount (Const.Const . Monoid.Any . (== CostAmount.Announced Binding.variableX)) component)) || not (null (criterionReadsOfX component))
+componentHasVariable component = Monoid.getAny (Const.getConst (traverseAmount (Const.Const . Monoid.Any . (== CostAmount.Announced Binding.variableX)) component)) || not (Foldable.null (criterionReadsOfX component))

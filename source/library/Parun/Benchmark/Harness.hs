@@ -11,6 +11,7 @@ import qualified Data.ByteString as ByteString
 import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
+import qualified Data.Traversable as Traversable
 import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
 import qualified GHC.Stats as Stats
@@ -79,7 +80,7 @@ resultCodec =
 -- | Whether the config selects the benchmark: its name holds one of the
 -- patterns, or there are none.
 selected :: Config.Config -> Benchmark -> Bool
-selected config benchmark = null (Config.patterns config) || any (\x -> Text.isInfixOf x (name benchmark)) (Config.patterns config)
+selected config benchmark = Foldable.null (Config.patterns config) || Foldable.any (\x -> Text.isInfixOf x (name benchmark)) (Config.patterns config)
 
 -- | What the command line asks for, or the exit refusing it
 -- ('CommandLine.configured'), read before any benchmark's input is.
@@ -93,7 +94,7 @@ configured = do
 defaultMain :: Config.Config -> [Benchmark] -> IO ()
 defaultMain config benchmarks = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
-  results <- Monad.forM (filter (selected config) benchmarks) $ \benchmark -> do
+  results <- Traversable.for (filter (selected config) benchmarks) $ \benchmark -> do
     result <- measureBenchmark benchmark
     putStrLn $ renderResult result
     pure result
@@ -207,5 +208,5 @@ renderScaled units x = case filter (\(size, _) -> x >= size) units of
     let whole = div x size
         fraction = div (mod x size * 1000) size
         digits = show fraction
-     in show whole <> "." <> replicate (3 - length digits) '0' <> digits <> " " <> unit
+     in show whole <> "." <> replicate (3 - Foldable.length digits) '0' <> digits <> " " <> unit
   [] -> "0 " <> foldMap snd (take 1 (reverse units))

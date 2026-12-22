@@ -12,7 +12,7 @@
 -- card (mana value 2) is already under, so only one side shows.
 module Parun.AdventureSpec where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -92,11 +92,11 @@ spec s registry = Spec.describe s "Adventure" $ do
         resolved bound = S.runPure preferringTheCreature (under bound) Stack.resolveTop
         knights g = filter (\o -> Set.member Subtype.Knight (Projection.subtypesOf o g)) (Set.toList (GameState.battlefield g))
         artifacts g = filter (\o -> Set.member CardType.Artifact (Projection.cardTypesOf o g)) (Set.toList (GameState.battlefield g))
-    Spec.assertEqWith s "a bound of 3 reaches the creature half, which enters" (length (knights (resolved 3))) 1
-    Spec.assertEqWith s "and a bound of 2 reaches only the Adventure, which destroys an artifact" (length (knights (resolved 2)), length (artifacts (resolved 2))) (0, 1)
+    Spec.assertEqWith s "a bound of 3 reaches the creature half, which enters" (Foldable.length (knights (resolved 3))) 1
+    Spec.assertEqWith s "and a bound of 2 reaches only the Adventure, which destroys an artifact" (Foldable.length (knights (resolved 2)), Foldable.length (artifacts (resolved 2))) (0, 1)
     -- The proxy, after both: the bound of 3 left both artifacts alone, so the
     -- difference above is which half was cast rather than which target was chosen.
-    Spec.assertEqWith s "both artifacts survive the creature's cast" (length (artifacts (resolved 3))) 2
+    Spec.assertEqWith s "both artifacts survive the creature's cast" (Foldable.length (artifacts (resolved 3))) 2
 
 -- Takes CR 608.2g's offer and, where both halves are offered, the creature's --
 -- pinned by name rather than searched for, so a mutation cannot be repaired by an
@@ -104,6 +104,6 @@ spec s registry = Spec.describe s "Adventure" $ do
 preferringTheCreature :: Prompt.Prompt r -> r
 preferringTheCreature p = case p of
   Prompt.ChooseOfferedCastSpell _ _ options ->
-    Maybe.fromMaybe (NonEmpty.head options) (List.find ((== shieldbreakerName) . snd) (NonEmpty.toList options))
+    Maybe.fromMaybe (NonEmpty.head options) (Foldable.find ((== shieldbreakerName) . snd) (NonEmpty.toList options))
   Prompt.OfferedCast {} -> OptionalDecision.Exercises
   _ -> S.identityAnswer p

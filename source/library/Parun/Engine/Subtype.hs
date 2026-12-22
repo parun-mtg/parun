@@ -9,6 +9,7 @@
 -- effect's.
 module Parun.Engine.Subtype where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -105,7 +106,7 @@ inFamily family = case family of
 -- ones where the card lists them (Eclipsed Realms), else all of the family
 -- that some CR 205.3 list names.
 offered :: SubtypeFamily.SubtypeFamily -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Subtype.Subtype -> Bool
-offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) (flip elem)
+offered family = maybe (\subtype -> inFamily family subtype && inRules subtype) (flip Foldable.elem)
 
 -- | Printed on an un-card, in no CR 205.3 list: Clamfolk (Clam-I-Am), Die
 -- (Pippa, Duchess of Dice's token) and Las Vegas (Mojave Desert). An object

@@ -78,8 +78,8 @@
     "step": "Upkeep",
     "turn": 3
   },
-  "description": "CR 715.2b / 122.6 / 400.7: Elspeth Conquers Death's chapter III returns target creature or planeswalker card from your graveyard to the battlefield with a +1/+1 counter if it is a creature or a loyalty counter if it is a planeswalker",
-  "note": "alice's graveyard holds Grizzly Bears, Ajani Goldmane (loyalty 4 printed) and a Plains; bob's holds a Hill Giant, not a legal choice. Returning the planeswalker leaves the other card behind; the Bears come back 3/3 with one +1/+1 counter, Ajani with 5 loyalty, never both counter kinds.",
+  "description": "CR 608.2c / 608.2d / 122.1: Elspeth Conquers Death's chapter III returns target creature or planeswalker card from your graveyard to the battlefield, then its controller chooses a +1/+1 counter or a loyalty counter to put on it",
+  "note": "alice's graveyard holds Grizzly Bears, Ajani Goldmane (loyalty 4 printed) and a Plains; bob's holds a Hill Giant, not a legal choice. Ajani comes back with 5 loyalty and no +1/+1 counter.",
   "timeline": [
     {
       "do": {
@@ -100,11 +100,38 @@
       "turn": 3
     },
     {
+      "do": {
+        "Answer": {
+          "prompt": "ChoosePlacedCounter",
+          "with": {
+            "type": "Loyalty"
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
       "check": {
         "Counters": {
           "count": 5,
           "kind": {
             "type": "Loyalty"
+          },
+          "object": "Ajani Goldmane"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 0,
+          "kind": {
+            "type": "PlusOnePlusOne"
           },
           "object": "Ajani Goldmane"
         }

@@ -69,6 +69,41 @@
   - name: [Data.Foldable.foldl, Data.List.foldl, Prelude.foldl]
     within: []
     message: "Use Data.Foldable.foldl' instead."
+  # Functions named for lists that work on any Foldable or Traversable: call them
+  # through the class's module. The modules exempt define their own.
+  - name: [Data.List.all, Prelude.all, Data.List.and, Prelude.and, Data.List.any, Prelude.any, Data.List.concat, Prelude.concat, Data.List.concatMap, Prelude.concatMap, Data.List.elem, Prelude.elem, "Data.List.foldl'", "Prelude.foldl'", Data.List.foldl1, Prelude.foldl1, Data.List.foldr, Prelude.foldr, Data.List.foldr1, Prelude.foldr1, Data.List.length, Prelude.length, Data.List.maximum, Prelude.maximum, Data.List.minimum, Prelude.minimum, Data.List.notElem, Prelude.notElem, Data.List.null, Prelude.null, Data.List.or, Prelude.or, Data.List.product, Prelude.product, Data.List.sum, Prelude.sum, Data.List.find, Data.List.maximumBy, Data.List.minimumBy]
+    within: [Parun.Extra.Natural.length, Parun.Json.Value.null, Parun.JsonSchema.Schema.null]
+    message: "Use Data.Foldable's instead."
+  - name: [Data.List.mapAccumL, Data.List.mapAccumR]
+    within: []
+    message: "Use Data.Traversable's instead."
+  - name: [Control.Monad.foldM]
+    within: []
+    message: "Use Data.Foldable.foldlM."
+  - name: [Control.Monad.foldM_]
+    within: []
+    message: "Use Data.Foldable.foldlM and Data.Functor.void."
+  - name: [Control.Monad.forM]
+    within: []
+    message: "Use Data.Traversable.for."
+  - name: [Control.Monad.forM_]
+    within: []
+    message: "Use Data.Foldable.for_."
+  - name: [Control.Monad.mapM, Prelude.mapM]
+    within: []
+    message: "Use traverse."
+  - name: [Control.Monad.mapM_, Prelude.mapM_]
+    within: []
+    message: "Use Data.Foldable.traverse_."
+  - name: [Control.Monad.msum]
+    within: []
+    message: "Use Data.Foldable.asum."
+  - name: [Control.Monad.sequence, Prelude.sequence]
+    within: []
+    message: "Use sequenceA."
+  - name: [Control.Monad.sequence_, Prelude.sequence_]
+    within: []
+    message: "Use Data.Foldable.sequenceA_."
 
 # Restricted modules: unsafe, or for debugging only.
 - modules:

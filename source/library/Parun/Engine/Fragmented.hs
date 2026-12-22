@@ -171,7 +171,7 @@ digest gs =
             GameState.movedUntil = fmap (\watch -> watch {ReturnWatch.link = (ReturnWatch.link watch) {EntryLink.acquisition = reacquire (EntryLink.acquisition (ReturnWatch.link watch))}}) (GameState.movedUntil gs),
             -- Canonical rather than dropped: a payment leaves an empty pool
             -- behind where there was no entry, and no card tells the two apart.
-            GameState.manaPool = Map.filter (not . null . Mana.unwrap) (GameState.manaPool gs)
+            GameState.manaPool = Map.filter (not . Foldable.null . Mana.unwrap) (GameState.manaPool gs)
           }
       fixedTo row = case ContinuousEffect.affected row of
         Affected.TheseObjects oids -> Just oids
@@ -207,13 +207,13 @@ digest gs =
         { StateDigest.cheap =
             ( ( TurnRegisters.priority (GameState.turn unlinked),
                 TurnRegisters.passed (GameState.turn unlinked),
-                length (TurnRegisters.stack (GameState.turn unlinked)),
+                Foldable.length (TurnRegisters.stack (GameState.turn unlinked)),
                 TurnRegisters.phase (GameState.turn unlinked)
               ),
               ( Map.size (GameState.objects unlinked),
-                length (GameState.battlefield unlinked),
+                Foldable.length (GameState.battlefield unlinked),
                 GameState.manaPool unlinked,
-                fmap length (GameState.hand unlinked)
+                fmap Foldable.length (GameState.hand unlinked)
               )
             ),
           StateDigest.fingerprint = fingerprint unlinked,
@@ -239,7 +239,7 @@ fingerprint unlinked =
   let natural = Natural.toWord64Saturating
       int = natural . Int.toNaturalSaturating
       ordered :: [Word.Word64] -> Word.Word64
-      ordered = List.foldl' Word64.combine 0
+      ordered = Foldable.foldl' Word64.combine 0
       object obj =
         Word64.mix
           ( ordered
@@ -249,7 +249,7 @@ fingerprint unlinked =
                 int (fromEnum (Object.zone obj)),
                 int (fromEnum (Object.tapped obj)),
                 natural (Object.damage obj),
-                natural (sum (Object.counters obj)),
+                natural (Foldable.sum (Object.counters obj)),
                 int (Map.size (Object.counters obj)),
                 int (fromEnum (Object.flipped obj))
               ]
@@ -269,9 +269,9 @@ fingerprint unlinked =
         Source.OfSpellCopy printing -> printed 8 printing
         Source.OfCardCopy printing -> printed 9 printing
         Source.OfInherentTrigger _ -> 10
-      player p = ordered [natural (Integer.toNaturalSaturating (Player.life p)), natural (Integer.toNaturalSaturating (negate (Player.life p))), natural (sum (Player.counters p))]
+      player p = ordered [natural (Integer.toNaturalSaturating (Player.life p)), natural (Integer.toNaturalSaturating (negate (Player.life p))), natural (Foldable.sum (Player.counters p))]
       sizes :: Map.Map PlayerId.PlayerId (Seq.Seq ObjectId.ObjectId) -> Word.Word64
-      sizes = Map.foldl' (\h oids -> Word64.combine h (int (length oids))) 0
+      sizes = Map.foldl' (\h oids -> Word64.combine h (int (Foldable.length oids))) 0
    in Fingerprint.MkFingerprint
         ( ordered
             [ Map.foldl' (\h obj -> h + object obj) 0 (GameState.objects unlinked),
@@ -385,7 +385,7 @@ canonicalStamps gs =
   let rows = StoredEffects.continuousEffects (GameState.stored gs)
       live obj = obj {Object.counterTimestamps = Map.filterWithKey (\kind _ -> Map.findWithDefault 0 kind (Object.counters obj) > 0) (Object.counterTimestamps obj)}
       objects = fmap live (GameState.objects gs)
-      erased row = any (supersedes row) rows
+      erased row = Foldable.any (supersedes row) rows
       supersedes row later =
         ContinuousEffect.timestamp later > ContinuousEffect.timestamp row
           && ContinuousEffect.source later == ContinuousEffect.source row
@@ -393,7 +393,7 @@ canonicalStamps gs =
           && ContinuousEffect.expiry later == ContinuousEffect.expiry row
           && erases (ContinuousEffect.modification later) (ContinuousEffect.modification row)
       kept = filter (not . erased) rows
-      floor_ = maximum (Timestamp.MkTimestamp 0 : layeredStamps gs)
+      floor_ = Foldable.maximum (Timestamp.MkTimestamp 0 : layeredStamps gs)
       -- CR 607.5's no-duration copy stamps (Object.acquisition) move too; a
       -- stored copy row's stamp is under the floor, so a stored result or a
       -- choice keyed by one is left as it stands. A REGRESSION FENCE: no test
@@ -478,7 +478,7 @@ takes removal keyword = case removal of
 -- a world, and each stored copy effect's.
 layeredStamps :: GameState.GameState -> [Timestamp.Timestamp]
 layeredStamps gs =
-  concatMap
+  Foldable.concatMap
     ( \obj ->
         Object.timestamp obj
           : fmap StickerPlacement.timestamp (Foldable.toList (Object.stickers obj))
@@ -503,15 +503,15 @@ lapIsRead there gs =
       appended before after =
         let (prefix, rest) = Seq.splitAt (Seq.length before) after
          in if prefix == before then Just rest else Nothing
-   in case sequence (lap (StateDigest.events there, StateDigest.activations there) (GameState.turn gs) : Map.elems (Map.intersectionWith lap (StateDigest.parkedLogs there) (GameState.parkedTurns gs))) of
+   in case sequenceA (lap (StateDigest.events there, StateDigest.activations there) (GameState.turn gs) : Map.elems (Map.intersectionWith lap (StateDigest.parkedLogs there) (GameState.parkedTurns gs))) of
         Just laps
           | Map.keysSet (StateDigest.parkedLogs there) == Map.keysSet (GameState.parkedTurns gs) ->
               let events = foldMap fst laps
                   activations = foldMap snd laps
                   wrote reading = case reading of
                     HistoryRead.Activations -> not (Seq.null activations)
-                    _ -> any (records reading . LoggedEvent.event) events
-               in any wrote (readers gs)
+                    _ -> Foldable.any (records reading . LoggedEvent.event) events
+               in Foldable.any wrote (readers gs)
         _ -> True
 
 -- | Every reader of the history in the game, as what it reads. Every
@@ -543,7 +543,7 @@ readers gs =
           [HistoryRead.PlanarRolls]
       )
         <> ( do
-               Monad.guard (any (Maybe.isJust . Player.speed) (GameState.players gs))
+               Monad.guard (Foldable.any (Maybe.isJust . Player.speed) (GameState.players gs))
                [HistoryRead.Triggers]
            )
         <> (Monad.guard (Maybe.isJust (GameState.daytime gs)) *> [HistoryRead.Casts])
@@ -650,7 +650,7 @@ dealtDamage event = case event of
   _ -> False
 
 actedAmong :: Set.Set PlayerAction.PlayerAction -> GameEvent.GameEvent -> Bool
-actedAmong acts event = any (\acted -> Set.member (PlayerActed.action acted) acts) (Game.actOf event)
+actedAmong acts event = Foldable.any (\acted -> Set.member (PlayerActed.action acted) acts) (Game.actOf event)
 
 permanentActed :: PermanentAction.PermanentAction -> GameEvent.GameEvent -> Bool
 permanentActed action event = case event of
@@ -764,10 +764,10 @@ forbidden here gs pid loopTrail =
     [] -> (Set.empty, Set.empty)
     occurrences ->
       let choices = LoopTrail.choices loopTrail
-          firstSeen = minimum occurrences
+          firstSeen = Foldable.minimum occurrences
           acted (_, _, action, _) = action /= Action.Pass
           involved = Set.fromList (fmap (\(_, who, _, _) -> who) (filter acted (Foldable.toList (Seq.drop firstSeen choices))))
-          named = List.find (\x -> Set.member x involved) (Game.turnOrderFrom (TurnRegisters.activePlayer (GameState.turn gs)) gs)
+          named = Foldable.find (\x -> Set.member x involved) (Game.turnOrderFrom (TurnRegisters.activePlayer (GameState.turn gs)) gs)
           made = fmap (\(there, _, action, completed) -> (there, action, completed)) (filter (\(_, who, _, _) -> who == pid) (Maybe.mapMaybe (\x -> Seq.lookup x choices) occurrences))
           taken =
             Set.fromList
@@ -799,13 +799,13 @@ choiceless action = case action of
   Action.Activate _ ability ->
     let modal = ActivatedAbility.modal ability
         cost = ActivatedAbility.cost ability
-     in all (Map.null . Mode.targetSlots) (Modal.modes modal)
+     in Foldable.all (Map.null . Mode.targetSlots) (Modal.modes modal)
           && Seq.length (Modal.modes modal) == 1
           && Modal.selection modal == ModeSelection.ChooseExactly 1
-          && null (ActivatedAbility.maximumX ability)
-          && maybe True (null . ManaCost.unwrap) (Cost.mana cost)
-          && null (Cost.components cost)
-          && null (ActivatedAbility.costChoices ability)
+          && Foldable.null (ActivatedAbility.maximumX ability)
+          && maybe True (Foldable.null . ManaCost.unwrap) (Cost.mana cost)
+          && Foldable.null (Cost.components cost)
+          && Foldable.null (ActivatedAbility.costChoices ability)
   _ -> False
 
 -- | CR 601.2g/h: a payment as the game choice it completes, read off the

@@ -376,6 +376,11 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     --
     -- Not copiable, for wordChanges' reason and by the same construction.
     textChangedKeywords :: Map.Map Keyword.Keyword Natural.Natural,
+    -- | CR 612.1: for each of `keywords` a layer-3 text change gave its present
+    -- words, the words its instances were printed with, and how many of each.
+    --
+    -- Not copiable, for wordChanges' reason and by the same construction.
+    rewordedKeywords :: Map.Map Keyword.Keyword (Map.Map Keyword.Keyword Natural.Natural),
     -- | CR 510.1a: the amount this creature assigns rather than its power's.
     combatDamageAmount :: Maybe CombatDamageAmount.CombatDamageAmount,
     -- | CR 510.1b-c: where this creature assigns its combat damage instead,

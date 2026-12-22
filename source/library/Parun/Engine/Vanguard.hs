@@ -36,7 +36,7 @@
 -- game: Parun.Legality.checkGame.
 module Parun.Engine.Vanguard where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
@@ -129,7 +129,7 @@ homeZoneOf oid gs = if functionsFromCommandZone oid gs then Zone.Command else Zo
 -- a vanguard card in a supplementary deck is misplaced. An unchecked deck can,
 -- so the tie is broken.
 vanguardOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
-vanguardOf pid gs = List.find (\oid -> isVanguard oid gs) (Game.zoneMembers Zone.Command pid gs)
+vanguardOf pid gs = Foldable.find (\oid -> isVanguard oid gs) (Game.zoneMembers Zone.Command pid gs)
 
 -- | CR 313.6 \/ 313.7: the modifiers this player's vanguard prints, if they have
 -- one. THE one reader of Face.vanguard in the engine, so that the three rules

@@ -70,7 +70,7 @@ shape html = case html of
 cases :: [(Html.Html (), Html.Html ())]
 cases =
   let views = [zones "" "", zones "ab" "c", zones "b" "ca", zones "cba" "", zones "aab" "b", list "", list "ab", list "ba", zone "abc", button (), Html.text $ Text.pack "t"]
-   in concatMap (\old -> fmap (\new -> (old, new)) views) views
+   in Foldable.concatMap (\old -> fmap (\new -> (old, new)) views) views
 
 divTag, ulTag, liTag :: Text.Text
 divTag = Text.pack "div"

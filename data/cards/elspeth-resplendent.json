@@ -21,6 +21,44 @@
                       {
                         "type": "PutCounters",
                         "value": {
+                          "also": [
+                            {
+                              "alternatives": [
+                                {
+                                  "type": "Keyword",
+                                  "value": {
+                                    "type": "FirstStrike"
+                                  }
+                                },
+                                {
+                                  "type": "Keyword",
+                                  "value": {
+                                    "type": "Lifelink"
+                                  }
+                                },
+                                {
+                                  "type": "Keyword",
+                                  "value": {
+                                    "type": "Vigilance"
+                                  }
+                                }
+                              ],
+                              "kind": {
+                                "type": "Keyword",
+                                "value": {
+                                  "type": "Flying"
+                                }
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              },
+                              "ref": {
+                                "type": "InSlot",
+                                "value": "target"
+                              }
+                            }
+                          ],
                           "kind": {
                             "type": "PlusOnePlusOne"
                           },
@@ -35,126 +73,6 @@
                         }
                       }
                     ]
-                  },
-                  {
-                    "effects": [
-                      {
-                        "type": "PutCounters",
-                        "value": {
-                          "kind": {
-                            "type": "Keyword",
-                            "value": {
-                              "type": "Flying"
-                            }
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "target"
-                          }
-                        }
-                      }
-                    ],
-                    "orElse": {
-                      "siblings": [
-                        2,
-                        3,
-                        4
-                      ]
-                    }
-                  },
-                  {
-                    "effects": [
-                      {
-                        "type": "PutCounters",
-                        "value": {
-                          "kind": {
-                            "type": "Keyword",
-                            "value": {
-                              "type": "FirstStrike"
-                            }
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "target"
-                          }
-                        }
-                      }
-                    ],
-                    "orElse": {
-                      "siblings": [
-                        1,
-                        3,
-                        4
-                      ]
-                    }
-                  },
-                  {
-                    "effects": [
-                      {
-                        "type": "PutCounters",
-                        "value": {
-                          "kind": {
-                            "type": "Keyword",
-                            "value": {
-                              "type": "Lifelink"
-                            }
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "target"
-                          }
-                        }
-                      }
-                    ],
-                    "orElse": {
-                      "siblings": [
-                        1,
-                        2,
-                        4
-                      ]
-                    }
-                  },
-                  {
-                    "effects": [
-                      {
-                        "type": "PutCounters",
-                        "value": {
-                          "kind": {
-                            "type": "Keyword",
-                            "value": {
-                              "type": "Vigilance"
-                            }
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "target"
-                          }
-                        }
-                      }
-                    ],
-                    "orElse": {
-                      "siblings": [
-                        1,
-                        2,
-                        3
-                      ]
-                    }
                   }
                 ],
                 "targetSlots": {

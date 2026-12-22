@@ -2,6 +2,7 @@
 
 module Parun.Codec.PlayerStaticAbility where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Codec.AbilityName as AbilityName
@@ -40,5 +41,5 @@ codec =
 
 zonesArePrinted :: PlayerStaticAbility.PlayerStaticAbility -> Either Text.Text PlayerStaticAbility.PlayerStaticAbility
 zonesArePrinted ability
-  | all (\x -> elem x [Zone.Type.Battlefield, Zone.Type.Command, Zone.Type.Stack]) (PlayerStaticAbility.functionsFrom ability) = Right ability
+  | Foldable.all (\x -> Foldable.elem x [Zone.Type.Battlefield, Zone.Type.Command, Zone.Type.Stack]) (PlayerStaticAbility.functionsFrom ability) = Right ability
   | otherwise = Left (Text.pack "PlayerStaticAbility: a functionsFrom zone other than Battlefield, Command or Stack is unprinted and not supported")

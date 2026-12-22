@@ -138,8 +138,8 @@ makes within choice card =
   let faces = Card.faces card
       circledMana = (== Just ManaProduction.Circled) . fmap ManaAddition.production . ManaAbility.manaProduced
    in case choice of
-        CircledColors -> any (any (any circledMana . Modal.allEffects . ActivatedAbility.modal) . Face.activatedAbilities) faces
-        CommanderColor -> within == Commander && any (any CharacteristicColors.chosen . Face.characteristicColors) faces
+        CircledColors -> Foldable.any (Foldable.any (Foldable.any circledMana . Modal.allEffects . ActivatedAbility.modal) . Face.activatedAbilities) faces
+        CommanderColor -> within == Commander && Foldable.any (Foldable.any CharacteristicColors.chosen . Face.characteristicColors) faces
 
 -- | A problem as a line a person can read, a name no card has followed by
 -- the name `near` offers for it ('nearest'), if any.
@@ -187,8 +187,8 @@ editDistance from to =
   let target = Text.unpack to
       row previous c = case previous of
         [] -> []
-        above : rest -> List.scanl (\left (t, diagonal, up) -> minimum [left + 1, up + 1, diagonal + if t == c then 0 else 1]) (above + 1) (List.zip3 target previous rest)
-   in Maybe.fromMaybe 0 (Maybe.listToMaybe (List.reverse (List.foldl' row [0 .. length target] (Text.unpack from))))
+        above : rest -> List.scanl (\left (t, diagonal, up) -> Foldable.minimum [left + 1, up + 1, diagonal + if t == c then 0 else 1]) (above + 1) (List.zip3 target previous rest)
+   in Maybe.fromMaybe 0 (Maybe.listToMaybe (List.reverse (Foldable.foldl' row [0 .. Foldable.length target] (Text.unpack from))))
 
 -- | Which part of what a player brings the lines that follow belong to: the
 -- deck or one of Parun.Types.Deck's fields beside it.
@@ -271,8 +271,8 @@ parse registry text = do
       rows = Text.lines text
       -- The section each line is read in: the one the headers before it name.
       within = List.scanl (\section line -> Maybe.fromMaybe section (sectionNamed (Text.strip line))) Main rows
-  looked <- mapM (lineOf registry first) (List.zip3 [1 ..] within rows)
-  pure (fmap assemble (sequence looked))
+  looked <- traverse (lineOf registry first) (List.zip3 [1 ..] within rows)
+  pure (fmap assemble (sequenceA looked))
 
 -- What one line of a deck list means.
 data Line
@@ -302,18 +302,18 @@ assemble results =
           Just _ -> (section, entries, sheets, notes, named, FormatRepeated number name : bad)
         Right (Entry count name printing)
           | count == 0 -> (section, entries, sheets, notes, named, bad)
-          | section == Vanguard && (count > 1 || any (\(s, _, _) -> s == Vanguard) entries) -> (section, entries, sheets, notes, named, VanguardRepeated number name : bad)
+          | section == Vanguard && (count > 1 || Foldable.any (\(s, _, _) -> s == Vanguard) entries) -> (section, entries, sheets, notes, named, VanguardRepeated number name : bad)
           | otherwise -> (section, (section, printing, count) : entries, sheets, notes, named, bad)
         -- In the order written: a player's sheets are told apart by position
         -- (Parun.Types.StickerRef, CR 123.3a).
         Right (Sheet count sheet) -> (section, entries, sheets <> Seq.replicate (Natural.toIntSaturating count) sheet, notes, named, bad)
         -- In the order written, so a zero is kept and a repeated name appends.
         Right (Note name values) -> (section, entries, sheets, Map.insertWith (flip (<>)) name (Seq.fromList values) notes, named, bad)
-      (_, found, brought, noted, header, reported) = List.foldl' step (Main, [], Seq.empty, Map.empty, Nothing, []) results
+      (_, found, brought, noted, header, reported) = Foldable.foldl' step (Main, [], Seq.empty, Map.empty, Nothing, []) results
       gather want =
         Map.fromListWith
           (+)
-          (fmap (\(_, printing, count) -> (printing, count)) (filter (\(section, _, _) -> elem section want) found))
+          (fmap (\(_, printing, count) -> (printing, count)) (filter (\(section, _, _) -> Foldable.elem section want) found))
       once want = Map.keysSet (gather [want])
       sideDecks = Map.filter (not . Map.null) (Map.fromList (fmap (\sideDeck -> (sideDeck, gather [Supplementary sideDeck])) [minBound .. maxBound]))
    in MkListed
@@ -394,7 +394,7 @@ noteOf registry number text =
           Nothing -> pure unreadable
         (name, braced@(_ : _)) | not (Text.null name) -> do
           parsed <- traverse (noteIn registry number) braced
-          case fmap sequence (sequence parsed) of
+          case fmap sequenceA (sequenceA parsed) of
             Right (Right values) -> carrier values name
             Right (Left problem) -> pure (Right (Left problem))
             Left invalid -> pure (Left invalid)
@@ -666,19 +666,19 @@ resolve registry number name =
   let halves = halvesOf name
       carriesEvery card =
         let faces = Set.fromList (fmap (Registry.slugFor . Face.name) (NonEmpty.toList (Card.faces card)))
-         in length halves == 1 || all ((\x -> Set.member x faces) . Registry.slugFor) halves
+         in Foldable.length halves == 1 || Foldable.all ((\x -> Set.member x faces) . Registry.slugFor) halves
    in do
-        looked <- sequence <$> mapM (Registry.fetchCard registry) halves
+        looked <- sequenceA <$> traverse (Registry.fetchCard registry) halves
         case looked of
           Left problem -> pure (Left problem)
-          Right found -> case List.find carriesEvery (Maybe.catMaybes (NonEmpty.toList found)) of
+          Right found -> case Foldable.find carriesEvery (Maybe.catMaybes (NonEmpty.toList found)) of
             Just card -> pure (Right (Right card))
             Nothing -> do
-              whole <- if length halves > 1 then Registry.fetchCard registry name else pure (Right Nothing)
+              whole <- if Foldable.length halves > 1 then Registry.fetchCard registry name else pure (Right Nothing)
               pure . flip fmap whole $ \held -> case held of
                 Just card -> Right card
                 Nothing
-                  | any Maybe.isNothing found -> Left (NoSuchCard number name)
+                  | Foldable.any Maybe.isNothing found -> Left (NoSuchCard number name)
                   | otherwise -> Left (HalvesDisagree number name)
 
 -- The names a written name joins, which for every name but a split card's is

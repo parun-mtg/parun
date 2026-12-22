@@ -9,7 +9,6 @@ module Parun.SearchMulliganSpec where
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
-import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
@@ -80,7 +79,7 @@ spec s registry = Spec.describe s "Search mulligan" $ do
         declared seed = case Identity.runIdentity (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] seats (S.seeded seed) Map.empty Nothing matchup) of
           Right (_, gs) -> pure (declarations S.alice gs)
           Left reason -> Spec.assertFailure s ("finished: " <> Text.unpack reason)
-    Monad.forM_ [1 .. 6] $ \seed -> do
+    Foldable.for_ [1 .. 6] $ \seed -> do
       kept <- declared seed
       Spec.assertEqWith s ("seed " <> show seed) kept [MulliganDeclared.MkMulliganDeclared S.alice MulliganDecision.Keep 0]
 
@@ -89,7 +88,7 @@ spec s registry = Spec.describe s "Search mulligan" $ do
 decided :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural.Natural -> [String] -> m (MulliganDecision.MulliganDecision, [String])
 decided s registry owed names = do
   printings <- traverse (\name -> (,) name <$> S.printingOf s registry name) names
-  let (held, gs) = List.foldl' (\(acc, board) (name, printing) -> let (oid, board') = S.addHandCard printing S.alice board in (acc <> [(oid, name)], board')) ([], Setup.emptyGame S.bothPlayers) printings
+  let (held, gs) = Foldable.foldl' (\(acc, board) (name, printing) -> let (oid, board') = S.addHandCard printing S.alice board in (acc <> [(oid, name)], board')) ([], Setup.emptyGame S.bothPlayers) printings
       (decision, bottomed) = Mulligan.policy gs owed (fmap fst held)
       named oid = Maybe.fromMaybe (show oid) (lookup oid held)
   pure (decision, fmap named bottomed)

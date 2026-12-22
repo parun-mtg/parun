@@ -45,7 +45,7 @@ module Parun.ExileSpec where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -131,8 +131,8 @@ spec s registry = Spec.describe s "Face-down exile" $ do
             "the offer names the face-up card and the PILE the two face-down ones are in (CR 406.4)"
             (offerTo S.alice theSlot board)
             (Set.union (Set.fromList (fmap firstDraw (pilesIn board))) (Set.fromList (fmap Recipient.ToObject (faceUpExiled board))))
-          Spec.assertEqWith s "and that is ONE pile, both cards having been hidden by one casting" (length (pilesIn board)) 1
-          Spec.assertEqWith s "and the face-up card is exactly one" (length (faceUpExiled board)) 1
+          Spec.assertEqWith s "and that is ONE pile, both cards having been hidden by one casting" (Foldable.length (pilesIn board)) 1
+          Spec.assertEqWith s "and the face-up card is exactly one" (Foldable.length (faceUpExiled board)) 1
           -- The other half of the same rule: the pile stands for cards that are
           -- LEGAL targets -- CR 406.4 restricts the announcement, not legality,
           -- and CR 608.2b re-derives this set at resolution.
@@ -274,7 +274,7 @@ spec s registry = Spec.describe s "Face-down exile" $ do
       -- guard. Dropping Event.changeZoneAttaching's destination gate leaves
       -- this green.
       Spec.assertEqWith s "and nothing in a hand is face down in exile" (concealedIn Zone.Hand S.alice after) []
-      Spec.assertEqWith s "the delayed ability was spent" (length (StoredEffects.delayedTriggers (GameState.stored after))) 0
+      Spec.assertEqWith s "the delayed ability was spent" (Foldable.length (StoredEffects.delayedTriggers (GameState.stored after))) 0
 
 -- CR 702.143a's foretold card carries CR 406.3's permission to look at a card
 -- exiled face down off its stamp rather than off an opcode, and CR 406.4 is what
@@ -438,7 +438,7 @@ glimpseRefusedDraws s registry = Spec.describe s "Ledger Glimpse" $ do
 
 -- How many cards left bob's library between two boards.
 libraryDrop :: GameState.GameState -> GameState.GameState -> Int
-libraryDrop before after = length (Game.zoneMembers Zone.Library S.bob before) - length (Game.zoneMembers Zone.Library S.bob after)
+libraryDrop before after = Foldable.length (Game.zoneMembers Zone.Library S.bob before) - Foldable.length (Game.zoneMembers Zone.Library S.bob after)
 
 -- Anti-vacuity for the Ledger Glimpse pair: bob is offered his face-up card by
 -- name and the two-owner pile in place of his own hidden card.
@@ -472,7 +472,7 @@ glimpseBoard s registry = do
   glimpse <- S.printingOf s registry "Synthetic Ledger Glimpse"
   twincast <- S.printingOf s registry "Twincast"
   deflection <- S.printingOf s registry "Deflection"
-  let stocked = foldr (\_ g -> snd (S.addLibraryCard sentry S.bob g)) (S.landsFor island S.bob 5 exiled) [1 .. (3 :: Int)]
+  let stocked = Foldable.foldr (\_ g -> snd (S.addLibraryCard sentry S.bob g)) (S.landsFor island S.bob 5 exiled) [1 .. (3 :: Int)]
       (faceUp, g1) = S.addExiledCard riftsweeper S.bob stocked
       (glimpseId, g2) = S.addHandCard glimpse S.bob g1
       (twincastId, g3) = S.addHandCard twincast S.bob g2
@@ -485,7 +485,7 @@ glimpseBoard s registry = do
                   TurnRegisters.priority = Just S.bob
                 }
           }
-      pikerId = Maybe.fromMaybe S.noSource (List.find (\oid -> namesOf [oid] board == Set.singleton (S.printingName piker)) (faceDownExiled board))
+      pikerId = Maybe.fromMaybe S.noSource (Foldable.find (\oid -> namesOf [oid] board == Set.singleton (S.printingName piker)) (faceDownExiled board))
   pure (board, faceUp, pikerId, glimpseId, twincastId, deflectionId)
 
 -- alice casts Extract Power off six Islands. Each library's top card is a
@@ -588,7 +588,7 @@ attackedHeightsHiding s registry copier hidden = do
         Nothing -> (S.noSource, g5)
         Just _ -> S.addPermanent heights S.alice g5
       (plainsId, g7) = S.addPermanent plains S.alice g6
-      g8 = foldr (\_ g -> snd (S.addPermanent evangel S.alice g)) g7 [1 .. (3 :: Int)]
+      g8 = Foldable.foldr (\_ g -> snd (S.addPermanent evangel S.alice g)) g7 [1 .. (3 :: Int)]
       (_, g9) = S.addHandCard played S.alice g8
       before =
         g9
@@ -644,9 +644,9 @@ attackingWith n p = case p of
 activating :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
 activating landId plainsId p = case p of
   Prompt.ChooseAction _ _ actions ->
-    Maybe.fromMaybe A.Pass (List.find (isActivationOf landId) actions)
+    Maybe.fromMaybe A.Pass (Foldable.find (isActivationOf landId) actions)
   Prompt.ChooseManaSource _ _ _ candidates _ ->
-    Just (Maybe.fromMaybe (NonEmpty.head candidates) (List.find (== plainsId) (NonEmpty.toList candidates)))
+    Just (Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (== plainsId) (NonEmpty.toList candidates)))
   Prompt.OfferedCast {} -> OptionalDecision.Exercises
   _ -> S.identityAnswer p
 
@@ -723,7 +723,7 @@ facesShown pid gs =
 -- shown a face.
 revealedOncePaid :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> CardName.CardName -> CardName.CardName -> GameState.GameState -> GameState.GameState -> Maybe Sightings -> m ()
 revealedOncePaid s drawn other before after seen = do
-  let named name = List.find (\oid -> namesOf [oid] after == Set.singleton name) (faceDownExiled after)
+  let named name = Foldable.find (\oid -> namesOf [oid] after == Set.singleton name) (faceDownExiled after)
       sightings = Maybe.fromMaybe [] seen
   Spec.assertEqWith
     s
@@ -737,7 +737,7 @@ revealedOncePaid s drawn other before after seen = do
       Spec.assertEqWith s "the reveal is over while it is still on the stack" (facesShown S.alice after <> facesShown S.bob after) Set.empty
       -- Proxies, AFTER the behaviour so neither can absorb a mutation: the
       -- draw was asked, a mana window followed it, and nothing showed before.
-      Spec.assertBool s (any (\(window, _, _) -> window) sightings) "a mana window was raised after the draw"
+      Spec.assertBool s (Foldable.any (\(window, _, _) -> window) sightings) "a mana window was raised after the draw"
       Spec.assertEqWith s "before the cast, neither seat sees a face-down card" (facesShown S.alice before <> facesShown S.bob before) Set.empty
       Spec.assertBool s (drawnId /= otherId) "the pile's two cards are two objects"
     _ -> Spec.assertFailure s "both cards of the pile should still be in exile face down"
@@ -846,7 +846,7 @@ pilesIn gs = Set.toList (Set.fromList (Maybe.mapMaybe (\oid -> Exile.pileOf oid 
 
 -- The exiled cards CR 406.3's rider left face down.
 faceDownExiled :: GameState.GameState -> [ObjectId.ObjectId]
-faceDownExiled gs = filter (\oid -> any Object.exiledFaceDown (Game.lookupObject oid gs)) (Set.toList (GameState.exile gs))
+faceDownExiled gs = filter (\oid -> Foldable.any Object.exiledFaceDown (Game.lookupObject oid gs)) (Set.toList (GameState.exile gs))
 
 -- alice casts Ignorant Bliss off two Mountains with Goblin Piker and Lightning
 -- Bolt in hand, and one Ogre Sentry already exiled face up under bob. Her
@@ -885,12 +885,12 @@ endStep gs =
 
 -- The exiled cards CR 406.3's default left face up.
 faceUpExiled :: GameState.GameState -> [ObjectId.ObjectId]
-faceUpExiled gs = filter (\oid -> not (any Object.exiledFaceDown (Game.lookupObject oid gs))) (Set.toList (GameState.exile gs))
+faceUpExiled gs = filter (\oid -> not (Foldable.any Object.exiledFaceDown (Game.lookupObject oid gs))) (Set.toList (GameState.exile gs))
 
 -- The objects in a zone still carrying CR 406.3's face-down flag, which outside
 -- exile must always be none.
 concealedIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-concealedIn zone pid gs = filter (\oid -> any Object.exiledFaceDown (Game.lookupObject oid gs)) (Game.zoneMembers zone pid gs)
+concealedIn zone pid gs = filter (\oid -> Foldable.any Object.exiledFaceDown (Game.lookupObject oid gs)) (Game.zoneMembers zone pid gs)
 
 -- The one target slot of the one triggered ability a printing declares --
 -- Parun.TargetSpec's triggerTargetSlot, kept local so this group reads Riftsweeper

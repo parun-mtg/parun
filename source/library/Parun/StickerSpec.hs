@@ -141,7 +141,7 @@ atLife n gs = gs {GameState.players = Map.adjust (\p -> p {Player.life = n}) S.a
 -- of the permissions the cast can be made under.
 castingFor :: (forall a. NonEmpty.NonEmpty a -> a) -> Prompt.Prompt r -> r
 castingFor way p = case p of
-  Prompt.ChooseCost _ _ _ candidates _ _ -> Maybe.fromMaybe (Cost.firstOffered candidates) (List.find (Maybe.isJust . CandidateCost.keyword) candidates)
+  Prompt.ChooseCost _ _ _ candidates _ _ -> Maybe.fromMaybe (Cost.firstOffered candidates) (Foldable.find (Maybe.isJust . CandidateCost.keyword) candidates)
   Prompt.ChoosePlayPermission _ _ _ options -> way options
   Prompt.OfferedCast {} -> OptionalDecision.Exercises
   _ -> S.identityAnswer p
@@ -283,7 +283,7 @@ placing onto p = case p of
     pure OptionalDecision.Exercises
   Prompt.ChoosePermanent _ _ _ offered _ _ -> do
     State.modify' (\o -> o {permanents = NonEmpty.toList offered : permanents o})
-    pure (case onto of Just oid | List.elem oid offered -> oid; _ -> NonEmpty.head offered)
+    pure (case onto of Just oid | Foldable.elem oid offered -> oid; _ -> NonEmpty.head offered)
   Prompt.ChooseSticker _ _ _ offered -> do
     State.modify' (\o -> o {stickers = NonEmpty.toList offered : stickers o})
     pure (NonEmpty.head offered)
@@ -294,7 +294,7 @@ drain :: Game.Type.Game ()
 drain = do
   Engine.settleForPriority
   stack <- State.gets (TurnRegisters.stack . GameState.turn)
-  Monad.unless (null stack) (Stack.resolveTop >> drain)
+  Monad.unless (Foldable.null stack) (Stack.resolveTop >> drain)
 
 -- A Pyrodancer enters under alice with its enters event, and everything it
 -- triggers resolves under `placing onto`.
@@ -348,7 +348,7 @@ chitteringHost rats scavengers base =
           }
       after = S.runPure S.identityAnswer atCombat (Engine.runStep >> Engine.priorityLoop)
       hostName = CardName.MkCardName (Text.pack "Chittering Host")
-   in (List.find (\oid -> fmap S.nameOf (Game.cardOf oid after) == Just hostName) (Game.zoneMembers Zone.Battlefield S.alice after), after)
+   in (Foldable.find (\oid -> fmap S.nameOf (Game.cardOf oid after) == Just hostName) (Game.zoneMembers Zone.Battlefield S.alice after), after)
 
 -- The objects of alice's in `zone` showing this card's name.
 namedIn :: Zone.Zone -> Printing.Printing -> GameState.GameState -> [ObjectId.ObjectId]
@@ -359,9 +359,9 @@ namedIn zone card gs = filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Jus
 mutateKicked :: [CandidateCost.CandidateCost] -> CandidateCost.CandidateCost
 mutateKicked candidates =
   let whites c = case Cost.Type.mana (CandidateCost.cost c) of
-        Just (ManaCost.MkManaCost symbols) -> length (filter (== MutateSpec.theWhite) symbols)
+        Just (ManaCost.MkManaCost symbols) -> Foldable.length (filter (== MutateSpec.theWhite) symbols)
         Nothing -> 0
-   in Maybe.fromMaybe (Cost.firstOffered candidates) (List.find ((== 2) . whites) candidates)
+   in Maybe.fromMaybe (Cost.firstOffered candidates) (Foldable.find ((== 2) . whites) candidates)
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> n ()
 spec s dataRoot registry = Spec.describe s "Sticker" $ do
@@ -370,7 +370,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
   Spec.it s "CR 123.2 every sticker sheet says what its Oracle text says" $ do
     let root = StickerSheets.rootIn dataRoot
     loaded <- StickerSheets.loadRoot root
-    Spec.assertBool s (length loaded >= 4) "at least four sheets are committed"
+    Spec.assertBool s (Foldable.length loaded >= 4) "at least four sheets are committed"
     let offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right sheet ->
@@ -385,16 +385,16 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
                         (k, n) <- Map.toList (AbilitySticker.keywords a)
                         _ <- [1 .. n]
                         pure (Oracle.Keyword.printed Text.empty k)
-                   in not (null (AbilitySticker.abilities a)) || not (null (AbilitySticker.castingPermissions a)) || any (\p -> length p /= 1) printed || List.sort (Normalise.normalise (CardName.MkCardName Text.empty) rest) == List.sort (fmap Text.toLower (concat printed))
+                   in not (Foldable.null (AbilitySticker.abilities a)) || not (Foldable.null (AbilitySticker.castingPermissions a)) || Foldable.any (\p -> Foldable.length p /= 1) printed || List.sort (Normalise.normalise (CardName.MkCardName Text.empty) rest) == List.sort (fmap Text.toLower (Foldable.concat printed))
                 checks =
                   [ ("file named for the sheet", Slug.unwrap (Slug.fromText (StickerSheet.name sheet)) <> Text.pack ".json" == Text.pack (reverse (takeWhile (/= '/') (reverse path)))),
                     ("names join to the name", Text.unwords (Foldable.toList (StickerSheet.names sheet)) == StickerSheet.name sheet),
-                    ("three name, three art, two ability, two P/T stickers", (length (StickerSheet.names sheet), StickerSheet.art sheet, length abilityStickers, length ptStickers) == (3, 3, 2, 2)),
-                    ("four Oracle lines", length lines_ == 4),
+                    ("three name, three art, two ability, two P/T stickers", (Foldable.length (StickerSheet.names sheet), StickerSheet.art sheet, Foldable.length abilityStickers, Foldable.length ptStickers) == (3, 3, 2, 2)),
+                    ("four Oracle lines", Foldable.length lines_ == 4),
                     ("ability ticket costs", fmap AbilitySticker.tickets abilityStickers == fmap fst abilityLines),
                     ("P/T ticket costs", fmap PowerToughnessSticker.tickets ptStickers == fmap fst ptLines),
                     ("P/T values", fmap ptText ptStickers == fmap snd ptLines),
-                    ("keyword stickers", and (zipWith keywordsAgree abilityStickers abilityLines))
+                    ("keyword stickers", Foldable.and (zipWith keywordsAgree abilityStickers abilityLines))
                   ]
              in case ( do
                          (what, False) <- checks
@@ -408,7 +408,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     mountain <- S.printingOf s registry "Mountain"
     let plain = Deck.fromCards (Map.singleton mountain 10)
         (gs, asked) = startedWith ((S.alice, withSheetsDeck sheets plain) :| [(S.bob, plain)])
-    Spec.assertEqWith s "the four committed sheets load" (length sheets) 4
+    Spec.assertEqWith s "the four committed sheets load" (Foldable.length sheets) 4
     Spec.assertEqWith s "CR 103.2d three of the four sheets are chosen" (chosenOf S.alice gs) (Set.fromList [1, 2, 3])
     Spec.assertEqWith s "each drawn from those not yet drawn" asked [[0, 1, 2, 3], [0, 1, 2], [0, 1]]
     Spec.assertEqWith s "and bob, who brought none, plays without stickers" (chosenOf S.bob gs) Set.empty
@@ -459,7 +459,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     case (stickersIn Zone.Graveyard killed, placed) of
       ([(kept, stamp)], [placement]) -> do
         Spec.assertEqWith s "CR 123.5 the same art sticker is on the card in the graveyard" (fmap StickerPlacement.sticker (Foldable.toList kept)) [StickerPlacement.sticker placement]
-        Spec.assertBool s (all (\p -> StickerPlacement.timestamp p > stamp) kept) "CR 613.7k restamped right after the card's new timestamp"
+        Spec.assertBool s (Foldable.all (\p -> StickerPlacement.timestamp p > stamp) kept) "CR 613.7k restamped right after the card's new timestamp"
       other -> Spec.assertFailure s ("expected one graveyard card and one placement, got " <> show other)
     Spec.assertEqWith s "CR 123.5 the card bounced to hand has none" (fmap fst (stickersIn Zone.Hand bounced)) [Seq.empty]
   -- Review Focus 2. Twenty cards a deck so nobody is decked.
@@ -492,8 +492,8 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         stickered = stickerOn pikerId parent
         placed = foldMap (Foldable.toList . fmap StickerPlacement.sticker . Object.stickers) (Game.lookupObject pikerId stickered)
         sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice stickered) (Setup.startGameFromCards S.performer Set.empty)
-    Spec.assertEqWith s "the main game has one sticker on the Piker, used up" (fmap (\x -> List.elem x (Sticker.available S.alice art stickered)) placed) [False]
-    Spec.assertEqWith s "CR 730.4 the subgame offers it again" (fmap (\x -> List.elem x (Sticker.available S.alice art sub)) placed) [True]
+    Spec.assertEqWith s "the main game has one sticker on the Piker, used up" (fmap (\x -> Foldable.elem x (Sticker.available S.alice art stickered)) placed) [False]
+    Spec.assertEqWith s "CR 730.4 the subgame offers it again" (fmap (\x -> Foldable.elem x (Sticker.available S.alice art sub)) placed) [True]
   Spec.it s "CR 123.3 a stickered card changing owners frees its sticker for its first owner" $ do
     sheets <- committedSheets dataRoot
     piker <- S.printingOf s registry "Goblin Piker"
@@ -502,9 +502,9 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         stickered = stickerOn pikerId board
         placed = foldMap (Foldable.toList . fmap StickerPlacement.sticker . Object.stickers) (Game.lookupObject pikerId stickered)
         changed = Game.setOwner pikerId S.bob stickered
-    Spec.assertEqWith s "on alice's card, it is used up" (fmap (\x -> List.elem x (Sticker.available S.alice art stickered)) placed) [False]
+    Spec.assertEqWith s "on alice's card, it is used up" (fmap (\x -> Foldable.elem x (Sticker.available S.alice art stickered)) placed) [False]
     Spec.assertEqWith s "the Piker keeps it" (stickerKindsOn pikerId changed) [StickerKind.Art]
-    Spec.assertEqWith s "CR 123.3 on bob's card, alice may choose it again" (fmap (\x -> List.elem x (Sticker.available S.alice art changed)) placed) [True]
+    Spec.assertEqWith s "CR 123.3 on bob's card, alice may choose it again" (fmap (\x -> Foldable.elem x (Sticker.available S.alice art changed)) placed) [True]
   -- Tug of War's rulings (2022-10-07) over CR 123.5: its owner "removes all
   -- stickers from it" going in, and "No counters, stickers, or other effects
   -- from the subgame move back into the main game".
@@ -526,7 +526,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         Spec.assertEqWith s "the commander took a sticker in the main game" (stickerKindsOn commander stickered) [StickerKind.Art]
         Spec.assertEqWith s "CR 730.2c it is in the subgame's command zone" (Set.toList (GameState.command sub)) [commander]
         Spec.assertEqWith s "with no sticker" (stickerKindsOn commander sub) []
-        Spec.assertEqWith s "CR 123.3 which is free to use again there" (fmap (\x -> List.elem x (Sticker.available S.alice art sub)) placed) [True]
+        Spec.assertEqWith s "CR 123.3 which is free to use again there" (fmap (\x -> Foldable.elem x (Sticker.available S.alice art sub)) placed) [True]
         Spec.assertEqWith s "it took a sticker in the subgame" (stickerKindsOn commander stickeredInSub) [StickerKind.Art]
         Spec.assertEqWith s "CR 730.5c it is back in the main game's command zone" (Set.toList (GameState.command back)) [commander]
         Spec.assertEqWith s "with neither game's sticker" (stickerKindsOn commander back) []
@@ -549,7 +549,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 728.5 it stayed in exile" (Set.member pikerId (GameState.exile restarted)) True
     Spec.assertEqWith s "with both stickers" (stickerKindsOn pikerId restarted) [StickerKind.Name, StickerKind.Name]
     Spec.assertEqWith s "the undrawn sheet's word still shows" (nameTexts pikerId restarted) [Text.pack "Otter Night Goblin Piker"]
-    Spec.assertEqWith s "and the drawn sheet's sticker is still used" (List.elem otter words') False
+    Spec.assertEqWith s "and the drawn sheet's sticker is still used" (Foldable.elem otter words') False
   -- The spec's retention bullet as the whole card: Pyrodancer stickers itself
   -- (the only nonland permanent alice owns) and dies to a Bolt.
   Spec.it s "CR 123.9 whole card: Pyrodancer's art sticker is on it, and stays through its death" $ do
@@ -613,7 +613,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         granted = CardName.MkCardName (Text.pack "Granted")
         casting = S.runPure S.identityAnswer stickered (Cast.castSpell S.manaPerformer S.alice faeId granted Facing.FaceUp)
         resolved = S.runPure S.identityAnswer casting Stack.resolveTop
-        shown g = concatMap (\oid -> nameTexts oid g)
+        shown g = Foldable.concatMap (\oid -> nameTexts oid g)
     Spec.assertEqWith s "CR 123.6c in exile it is Fae of Otter Wishes" (nameTexts faeId stickered) [Text.pack "Fae of Otter Wishes"]
     Spec.assertEqWith s "CR 123.6c on the stack it is Granted Otter" (shown casting (TurnRegisters.stack (GameState.turn casting))) [Text.pack "Granted Otter"]
     Spec.assertEqWith s "CR 123.6c/716.3d exiled again it is Fae of Otter Wishes" (shown resolved (Game.zoneMembers Zone.Exile S.alice resolved)) [Text.pack "Fae of Otter Wishes"]
@@ -683,7 +683,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
   Spec.it s "CR 123.3c/107.17a a sticker's ticket cost is printed on its sheet, and name and art stickers cost nothing" $ do
     sheets <- withJuggler dataRoot
     let gs = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
-    Spec.assertEqWith s "the five sheets load" (length sheets) 5
+    Spec.assertEqWith s "the five sheets load" (Foldable.length sheets) 5
     Spec.assertEqWith s "CR 123.3c four, two, none and none" (fmap (\ref -> Sticker.ticketCost ref gs) [jugglerIndestructible, otterFiveOne, night, aliceSticker 2 StickerKind.Art 0]) [4, 2, 0, 0]
     Spec.assertEqWith s "CR 123.8 Otter's sticker is a 5/1" (Game.stickerContent otterFiveOne gs) (Just (StickerContent.PowerToughness PowerToughnessSticker.MkPowerToughnessSticker {PowerToughnessSticker.tickets = 2, PowerToughnessSticker.power = 5, PowerToughnessSticker.toughness = 1}))
     Spec.assertEqWith
@@ -711,7 +711,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
           GrantedAbility.Activated _ -> False
           GrantedAbility.Triggered _ -> False
           GrantedAbility.Replacement _ -> False
-        offends a = any selfOnly (AbilitySticker.abilities a) || not (null (KeywordEngine.mintedStaticAbilitiesOf (Map.keysSet (AbilitySticker.keywords a))))
+        offends a = Foldable.any selfOnly (AbilitySticker.abilities a) || not (Foldable.null (KeywordEngine.mintedStaticAbilitiesOf (Map.keysSet (AbilitySticker.keywords a))))
     Spec.assertEqWith
       s
       "no such sheet"
@@ -741,7 +741,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
             plain = attackedWith (withSheets sheets board)
             stickered = attackedWith (Sticker.put S.alice bearsId sandwich Nothing (withSheets sheets board))
             blocked = S.runPure S.aggressiveAnswer stickered (Combat.declareBlockers S.manaPerformer >> drain)
-        Spec.assertEqWith s "the sheet loads" (length sheets) 1
+        Spec.assertEqWith s "the sheet loads" (Foldable.length sheets) 1
         Spec.assertBool s (Combat.legalBlockDeclaration S.bob Map.empty plain) "CR 509.1c without the sticker bob may decline to block"
         -- The proving assertion.
         Spec.assertBool s (not (Combat.legalBlockDeclaration S.bob Map.empty stickered)) "CR 509.1c with it declining is illegal"
@@ -760,9 +760,9 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         keywordsOn ref = let (oid, gs) = stickered ref in Map.keysSet (Projection.keywordsOf oid gs)
         (hasteBears, hasteBoard) = stickered (aliceSticker 2 StickerKind.Ability 0)
         (bolsterBears, bolsterBoard) = stickered (aliceSticker 4 StickerKind.Ability 0)
-    Spec.assertEqWith s "CR 113.3b Contortionist's {T} ability is the Bears' one activated ability" (length (Activatable.abilitiesFor hasteBears hasteBoard)) 1
+    Spec.assertEqWith s "CR 113.3b Contortionist's {T} ability is the Bears' one activated ability" (Foldable.length (Activatable.abilitiesFor hasteBears hasteBoard)) 1
     Spec.assertEqWith s "CR 613.1f each keyword sticker's keywords" (fmap keywordsOn [nightMenace, aliceSticker 0 StickerKind.Ability 1, aliceSticker 1 StickerKind.Ability 0, aliceSticker 1 StickerKind.Ability 1, aliceSticker 2 StickerKind.Ability 1, aliceSticker 3 StickerKind.Ability 0, hotDogFlying, jugglerIndestructible]) (fmap Set.fromList [[Keyword.Menace], [Keyword.Persist], [Keyword.Bushido (KeywordCount.Fixed 2)], [Keyword.DoubleStrike], [Keyword.Deathtouch, Keyword.Lifelink], [Keyword.Afflict 2], [Keyword.Flying], [Keyword.Indestructible]])
-    Spec.assertEqWith s "CR 113.3c Juggler's bolster trigger is the Bears' one triggered ability" (length (PC.triggeredAbilities (Projection.project bolsterBears bolsterBoard))) 1
+    Spec.assertEqWith s "CR 113.3c Juggler's bolster trigger is the Bears' one triggered ability" (Foldable.length (PC.triggeredAbilities (Projection.project bolsterBears bolsterBoard))) 1
   -- Eldrazi Guacamole Tightrope's second ability sticker, on a card in alice's
   -- graveyard: the sticker is the only permission on the board, and 2 life the
   -- only cost it adds.
@@ -792,12 +792,12 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
   Spec.it s "CR 702.138a Eldrazi Guacamole Tightrope's 2 life is not owed by a stickered Chimera's escape" $ do
     (chimera, bare) <- tightropeBoard dataRoot s registry "Forest" 5 "Loathsome Chimera"
     bears <- S.printingOf s registry "Grizzly Bears"
-    let fodder n gs = List.foldl' (\g _ -> snd (S.addGraveyardCard bears S.alice g)) gs [1 .. n :: Int]
+    let fodder n gs = Foldable.foldl' (\g _ -> snd (S.addGraveyardCard bears S.alice g)) gs [1 .. n :: Int]
         escaped = S.runPure (castingFor NonEmpty.head) (S.runPure (castingFor NonEmpty.head) (atLife 1 (fodder 3 bare)) (S.cast S.alice chimera)) Stack.resolveTop
         printed = S.runPure S.identityAnswer (atLife 3 (fodder 2 bare)) (S.cast S.alice chimera)
         printedFirst :: Prompt.Prompt r -> r
         printedFirst p = case p of
-          Prompt.ChooseCost _ _ _ candidates _ _ -> Maybe.fromMaybe (Cost.firstOffered candidates) (List.find (Maybe.isNothing . CandidateCost.keyword) candidates)
+          Prompt.ChooseCost _ _ _ candidates _ _ -> Maybe.fromMaybe (Cost.firstOffered candidates) (Foldable.find (Maybe.isNothing . CandidateCost.keyword) candidates)
           _ -> S.identityAnswer p
         askedPrinted = S.runPure printedFirst (S.runPure printedFirst (atLife 1 (fodder 3 bare)) (S.cast S.alice chimera)) Stack.resolveTop
     Spec.assertBool s (S.castable S.alice chimera (atLife 1 (fodder 3 bare))) "CR 702.138a at 1 life the escape cost is payable"
@@ -911,13 +911,13 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
               slot = SlotName.MkSlotName (Text.pack "melding")
               bound = Map.singleton slot (Set.fromList [Recipient.ToObject rId, Recipient.ToObject vId])
               after = S.runPure S.identityAnswer placed (Resolve.applyEffect S.noSource S.noSource S.alice bound Map.empty (Effect.Meld (Meld.MkMeld (ObjectRef.InSlot slot) (Printing.card giant) EntryRiders.defaultValue)))
-           in (List.find (\x -> Set.notMember x (GameState.battlefield placed)) (Set.toList (GameState.battlefield after)), after)
+           in (Foldable.find (\x -> Set.notMember x (GameState.battlefield placed)) (Set.toList (GameState.battlefield after)), after)
         pt (mHost, g) = fmap (\h -> (Projection.powerOf h g, Projection.toughnessOf h g)) mHost
         -- Rats then Scavengers, the later on the Scavengers: 1/4.
         bNumbers = Just (Just 1, Just 4) :: Maybe (Maybe Integer, Maybe Integer)
         -- Scavengers then Rats, the later on the Rats: 5/1.
         aNumbers = Just (Just 5, Just 1) :: Maybe (Maybe Integer, Maybe Integer)
-    Spec.assertEqWith s "CR 123.5a Chittering Host has both stickers" (fmap (\h -> length (stickerKindsOn h melded_)) hosts) [2]
+    Spec.assertEqWith s "CR 123.5a Chittering Host has both stickers" (fmap (\h -> Foldable.length (stickerKindsOn h melded_)) hosts) [2]
     Spec.assertEqWith s "CR 613.7k the later sticker sets its P/T" (pt (meldExiled (True, otterFiveOne) (False, minotaurOneFour))) bNumbers
     Spec.assertEqWith s "and the other way round" (pt (meldExiled (False, minotaurOneFour) (True, otterFiveOne))) aNumbers
     Spec.assertEqWith s "the Rats and the Scavengers left the battlefield" (filter (\x -> Set.member x (GameState.battlefield melded_)) [ratsId, scavId]) []
@@ -934,7 +934,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         answer :: Prompt.Prompt r -> r
         answer p = case p of
           Prompt.ChooseKicker _ _ _ (OptionalCostSource.OfKeyword keyword) _ _ -> KickerDecision.Pays (stickerKick keyword)
-          Prompt.ChooseStickerOrNone _ _ _ offered -> if List.elem otterFiveOne offered then Just otterFiveOne else Nothing
+          Prompt.ChooseStickerOrNone _ _ _ offered -> if Foldable.elem otterFiveOne offered then Just otterFiveOne else Nothing
           Prompt.ChooseCost _ _ _ candidates _ _ -> mutateKicked candidates
           _ -> MutateSpec.mutatingAt MutateSide.Over bearsId p
         cast = S.runPure answer board (S.cast S.alice card)
@@ -954,7 +954,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
             dies keep = State.runState (Engine.runGame (keeping (idOf keep) S.identityAnswer) stickered (Event.destroy Settle.none Regenerability.Regenerable [hostId])) 0
             ((_, g), askedKeeper) = dies rats
             ((_, g'), _) = dies scavengers
-            kindsOf card board = concatMap (\oid -> stickerKindsOn oid board) (namedIn Zone.Graveyard card board)
+            kindsOf card board = Foldable.concatMap (\oid -> stickerKindsOn oid board) (namedIn Zone.Graveyard card board)
         Spec.assertEqWith s "CR 123.5c alice was asked, and Graf Rats keeps the sticker" (askedKeeper > 0, kindsOf rats g, kindsOf scavengers g) (True, [StickerKind.Art], [])
         Spec.assertEqWith s "and Midnight Scavengers when she picks it" (kindsOf rats g', kindsOf scavengers g') ([], [StickerKind.Art])
       (Nothing, _) -> Spec.assertFailure s "expected Chittering Host"
@@ -983,8 +983,8 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
                 )
                 0
             hand = Game.zoneMembers Zone.Hand S.alice g
-        Spec.assertEqWith s "CR 123.5 not asked, and no card in hand has a sticker" (askedKeeper > 0, concatMap (\c -> stickerKindsOn c g) hand) (False, [])
-        Spec.assertEqWith s "both cards are in alice's hand" (length hand) 2
+        Spec.assertEqWith s "CR 123.5 not asked, and no card in hand has a sticker" (askedKeeper > 0, Foldable.concatMap (\c -> stickerKindsOn c g) hand) (False, [])
+        Spec.assertEqWith s "both cards are in alice's hand" (Foldable.length hand) 2
       (Nothing, _) -> Spec.assertFailure s "expected Chittering Host"
   -- The merged Bears of the 123.5b case dies: alice picks the Bears card, which
   -- is not the first offered (Cubwarden, on top), so the default cannot pass.
@@ -999,12 +999,12 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         answer :: Prompt.Prompt r -> r
         answer p = case p of
           Prompt.ChooseKicker _ _ _ (OptionalCostSource.OfKeyword keyword) _ _ -> KickerDecision.Pays (stickerKick keyword)
-          Prompt.ChooseStickerOrNone _ _ _ offered -> if List.elem otterFiveOne offered then Just otterFiveOne else Nothing
+          Prompt.ChooseStickerOrNone _ _ _ offered -> if Foldable.elem otterFiveOne offered then Just otterFiveOne else Nothing
           Prompt.ChooseCost _ _ _ candidates _ _ -> mutateKicked candidates
           _ -> MutateSpec.mutatingAt MutateSide.Over bearsId p
         merged = S.runPure answer board (S.cast S.alice card >> drain)
         ((_, g), askedKeeper) = State.runState (Engine.runGame (keeping (Map.lookup bears (Bookkeeping.printingIds (GameState.bookkeeping merged))) S.identityAnswer) merged (Event.destroy Settle.none Regenerability.Regenerable [bearsId])) 0
-        kindsOf c = concatMap (\oid -> stickerKindsOn oid g) (namedIn Zone.Graveyard c g)
+        kindsOf c = Foldable.concatMap (\oid -> stickerKindsOn oid g) (namedIn Zone.Graveyard c g)
     Spec.assertEqWith s "CR 123.5c the Bears card keeps the P/T sticker, the Cubwarden card has none" (kindsOf bears, kindsOf cubwarden) ([StickerKind.PowerToughness], [])
     Spec.assertEqWith s "alice was asked" (askedKeeper > 0) True
   -- CR 903.9c with 123.5c: Griptide puts alice's melded Hanweir commander on
@@ -1025,8 +1025,8 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         let stickered = Sticker.put S.alice meldedId (aliceSticker 1 StickerKind.Art 0) Nothing board
             designated = MeldSpec.designatingComponent meldedId firstPid stickered
             ((_, g), askedKeeper) = State.runState (Engine.runGame (keeping Nothing (MeldSpec.returningComponent meldedId)) designated (S.cast S.alice griptideId >> Stack.resolveTop)) 0
-            kinds = concatMap (\oid -> stickerKindsOn oid g)
+            kinds = Foldable.concatMap (\oid -> stickerKindsOn oid g)
         Spec.assertEqWith s "CR 123.5c the commander card in the command zone keeps the art sticker, the card in the library none" (kinds (Set.toList (GameState.command g)), kinds (Game.zoneMembers Zone.Library S.alice g)) ([StickerKind.Art], [])
         Spec.assertEqWith s "and alice was not asked, one object being public" (askedKeeper > 0) False
-        Spec.assertEqWith s "setup: one card in each zone" (length (GameState.command g), length (Game.zoneMembers Zone.Library S.alice g)) (1, 1)
+        Spec.assertEqWith s "setup: one card in each zone" (Foldable.length (GameState.command g), Foldable.length (Game.zoneMembers Zone.Library S.alice g)) (1, 1)
       _ -> Spec.assertFailure s "expected a melded Hanweir, the Writhing Township"

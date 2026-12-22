@@ -9,7 +9,6 @@
 -- (Parun.Types.CardIdentity) the report reads.
 module Parun.AnteSpec where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -103,8 +102,8 @@ spec s registry = Spec.describe s "Ante" $ do
         matchup = (S.alice, deck) :| [(S.bob, deck)]
         (anted, asked) = startedWith anteGame matchup
         (plain, plainAsked) = startedWith GameSettings.plain matchup
-    Spec.assertEqWith s "CR 407.2 each player has one card in the ante" (fmap (\pid -> length (anteOf pid anted)) [S.alice, S.bob]) [1, 1]
-    Spec.assertEqWith s "CR 407.2 drawn from the whole library, before any draw" (fmap length asked) [10, 10]
+    Spec.assertEqWith s "CR 407.2 each player has one card in the ante" (fmap (\pid -> Foldable.length (anteOf pid anted)) [S.alice, S.bob]) [1, 1]
+    Spec.assertEqWith s "CR 407.2 drawn from the whole library, before any draw" (fmap Foldable.length asked) [10, 10]
     Spec.assertEqWith s "CR 103.5 and the opening hands are still seven" (fmap (\pid -> S.handSize pid anted) [S.alice, S.bob]) [7, 7]
     Spec.assertEqWith s "CR 407.1 a game not played for ante antes nothing" (GameState.ante plain, plainAsked) (Set.empty, [])
   -- An empty library antes nothing and asks nothing; a lone card is not a draw.
@@ -112,7 +111,7 @@ spec s registry = Spec.describe s "Ante" $ do
     mountain <- S.printingOf s registry "Mountain"
     let matchup = (S.alice, Deck.fromCards (Map.singleton mountain 1)) :| [(S.bob, Deck.fromCards Map.empty)]
         (anted, asked) = startedWith anteGame matchup
-    Spec.assertEqWith s "CR 407.2 alice's one card is in the ante, bob has none" (length (anteOf S.alice anted), length (anteOf S.bob anted)) (1, 0)
+    Spec.assertEqWith s "CR 407.2 alice's one card is in the ante, bob has none" (Foldable.length (anteOf S.alice anted), Foldable.length (anteOf S.bob anted)) (1, 0)
     Spec.assertEqWith s "and nobody was asked to draw at random" asked []
   -- Three seats, each library a different size so each draw's candidates name
   -- whose library they came from.
@@ -121,8 +120,8 @@ spec s registry = Spec.describe s "Ante" $ do
     let deckOf n = Deck.fromCards (Map.singleton mountain n)
         matchup = (S.alice, deckOf 10) :| [(S.bob, deckOf 11), (S.carol, deckOf 12)]
         (anted, asked) = startedWith anteGame matchup
-    Spec.assertEqWith s "CR 407.2 each seat's own card is in the ante" (fmap (\pid -> length (anteOf pid anted)) [S.alice, S.bob, S.carol]) [1, 1, 1]
-    Spec.assertEqWith s "drawn from each seat's own library, in turn order" (fmap length asked) [10, 11, 12]
+    Spec.assertEqWith s "CR 407.2 each seat's own card is in the ante" (fmap (\pid -> Foldable.length (anteOf pid anted)) [S.alice, S.bob, S.carol]) [1, 1, 1]
+    Spec.assertEqWith s "drawn from each seat's own library, in turn order" (fmap Foldable.length asked) [10, 11, 12]
   -- Two different cards, so WHICH one the draw landed on is readable by printing.
   -- The answer is the last candidate offered: a draw that ignored it and took
   -- the offered set's front antes the other card.
@@ -153,7 +152,7 @@ spec s registry = Spec.describe s "Ante" $ do
         (anted, _) = startedWith anteGame ((S.alice, deck) :| [(S.bob, deck)])
         restarted = S.runPure S.identityAnswer anted (Setup.restartGame S.performer Set.empty S.alice)
         inAnte oid = fmap Object.zone (Game.lookupObject oid restarted) == Just Zone.Ante
-    Spec.assertEqWith s "CR 407.2 two cards in the ante again, each really there" (Set.size (GameState.ante restarted), all inAnte (Set.toList (GameState.ante restarted))) (2, True)
+    Spec.assertEqWith s "CR 407.2 two cards in the ante again, each really there" (Set.size (GameState.ante restarted), Foldable.all inAnte (Set.toList (GameState.ante restarted))) (2, True)
     Spec.assertEqWith s "CR 728.2 and nobody's cards went missing" (ownedBy S.alice restarted, ownedBy S.bob restarted) (20, 20)
   -- CR 728.1: a restarted game has no winner, so nothing is paid; CR 728.2:
   -- ownership does not change, so a card alice took before the restart (the
@@ -169,7 +168,7 @@ spec s registry = Spec.describe s "Ante" $ do
         Spec.assertEqWith s "CR 728.2 the card alice took is reported, bob's to begin and hers now" (changesOf restarted) [(S.bob, S.alice)]
         Spec.assertEqWith s "CR 728.1 nobody won the restarted game" (GameState.result restarted) Nothing
         Spec.assertEqWith s "CR 728.2 and nothing else changed hands" (ownedBy S.alice restarted, ownedBy S.bob restarted) (21, 19)
-      other -> Spec.assertFailure s ("bob anted " <> show (length other) <> " cards")
+      other -> Spec.assertFailure s ("bob anted " <> show (Foldable.length other) <> " cards")
   -- CR 730.2 moves the main-game libraries, and a seat whose library is empty
   -- brings nothing to ante.
   Spec.it s "CR 730.2/407.2 a subgame seat with no library antes nothing" $ do
@@ -179,7 +178,7 @@ spec s registry = Spec.describe s "Ante" $ do
         sub0 = Setup.subgameStateFrom S.alice parent
         sub = S.runPure S.identityAnswer sub0 (Setup.startGameFromCards S.performer Set.empty)
     Spec.assertEqWith s "CR 730.2 the subgame starts with no ante of its own" (GameState.ante sub0) Set.empty
-    Spec.assertEqWith s "CR 407.2 alice antes one of her two cards, bob nothing" (length (anteOf S.alice sub), length (anteOf S.bob sub)) (1, 0)
+    Spec.assertEqWith s "CR 407.2 alice antes one of her two cards, bob nothing" (Foldable.length (anteOf S.alice sub), Foldable.length (anteOf S.bob sub)) (1, 0)
   -- CR 800.4n: three seats so bob's concession leaves a game to stay in, and
   -- a card of his in exile that CR 800.4a does take.
   Spec.it s "CR 800.4n a departed player's card in the ante stays in the game" $ do
@@ -196,41 +195,41 @@ spec s registry = Spec.describe s "Ante" $ do
   -- Three seats, because a two-seat concession ends the game first.
   Spec.it s "CR 800.4n/730.5 a player who leaves a subgame played for ante gets their main-game library back once" $ do
     mountain <- S.printingOf s registry "Mountain"
-    let stock pid gs0 = foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
+    let stock pid gs0 = Foldable.foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
         parent = stock S.carol (stock S.bob (stock S.alice (Setup.gameWith anteGame S.threePlayers)))
         sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty)
         left = S.departs Departure.Type.Conceded S.bob sub
         back = Setup.funnelBack left parent
-    Spec.assertEqWith s "CR 730.5 bob's main-game library is whole again, and not one card more" (length (Game.zoneMembers Zone.Library S.bob back)) 9
-    Spec.assertEqWith s "CR 800.4n bob's subgame ante card stayed behind him" (length (anteOf S.bob left)) 1
+    Spec.assertEqWith s "CR 730.5 bob's main-game library is whole again, and not one card more" (Foldable.length (Game.zoneMembers Zone.Library S.bob back)) 9
+    Spec.assertEqWith s "CR 800.4n bob's subgame ante card stayed behind him" (Foldable.length (anteOf S.bob left)) 1
   -- CR 407.3 / 730.5: alice takes bob's subgame ante card (Darkpact's write,
   -- through the function its opcode calls), then bob concedes. The card goes
   -- to alice's main-game library, and bob's is rebuilt without it.
   Spec.it s "CR 730.5 a card whose owner changed in a subgame goes home once, to its new owner" $ do
     mountain <- S.printingOf s registry "Mountain"
-    let stock pid gs0 = foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
+    let stock pid gs0 = Foldable.foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
         parent = stock S.carol (stock S.bob (stock S.alice (Setup.gameWith anteGame S.threePlayers)))
         sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty)
     case anteOf S.bob sub of
       [bobs] -> do
         let back = Setup.funnelBack (S.departs Departure.Type.Conceded S.bob (Game.setOwner bobs S.alice sub)) parent
-        Spec.assertEqWith s "CR 730.5 bob's main-game library is rebuilt without it" (length (Game.zoneMembers Zone.Library S.bob back)) 8
-        Spec.assertEqWith s "CR 730.5 and alice's holds it" (length (Game.zoneMembers Zone.Library S.alice back)) 10
-      other -> Spec.assertFailure s ("bob anted " <> show (length other) <> " cards")
+        Spec.assertEqWith s "CR 730.5 bob's main-game library is rebuilt without it" (Foldable.length (Game.zoneMembers Zone.Library S.bob back)) 8
+        Spec.assertEqWith s "CR 730.5 and alice's holds it" (Foldable.length (Game.zoneMembers Zone.Library S.alice back)) 10
+      other -> Spec.assertFailure s ("bob anted " <> show (Foldable.length other) <> " cards")
   -- CR 407.3 / 800.4a / 730.5: alice takes a card of bob's in the subgame
   -- (Darkpact's write), then she and bob concede. The card left with alice, so
   -- it is rebuilt from the main game under her, not under bob.
   Spec.it s "CR 730.5 a card that left a subgame with its new owner goes home to them when its old owner left too" $ do
     mountain <- S.printingOf s registry "Mountain"
-    let stock pid gs0 = foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
+    let stock pid gs0 = Foldable.foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
         parent = stock S.carol (stock S.bob (stock S.alice (Setup.gameWith anteGame S.threePlayers)))
         sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty)
     case Game.zoneMembers Zone.Hand S.bob sub of
       bobs : _ -> do
         let left = S.departs Departure.Type.Conceded S.bob (S.departs Departure.Type.Conceded S.alice (Game.setOwner bobs S.alice sub))
             back = Setup.funnelBack left parent
-        Spec.assertEqWith s "CR 730.5 alice's main-game library holds it" (length (Game.zoneMembers Zone.Library S.alice back)) 10
-        Spec.assertEqWith s "CR 730.5 and bob's is rebuilt without it" (length (Game.zoneMembers Zone.Library S.bob back)) 8
+        Spec.assertEqWith s "CR 730.5 alice's main-game library holds it" (Foldable.length (Game.zoneMembers Zone.Library S.alice back)) 10
+        Spec.assertEqWith s "CR 730.5 and bob's is rebuilt without it" (Foldable.length (Game.zoneMembers Zone.Library S.bob back)) 8
         Spec.assertEqWith s "CR 108.3 the report lists it, from bob to alice" (changesOf back) [(S.bob, S.alice)]
       [] -> Spec.assertFailure s "bob drew no opening hand"
   -- CR 108.3 / 730.4a: a card alice took from bob in the main game (its
@@ -240,7 +239,7 @@ spec s registry = Spec.describe s "Ante" $ do
   Spec.it s "CR 730.4a a card brought into a subgame from the main game keeps its identity" $ do
     mountain <- S.printingOf s registry "Mountain"
     bears <- S.printingOf s registry "Grizzly Bears"
-    let stock pid gs0 = foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
+    let stock pid gs0 = Foldable.foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
         (bearsId, g1) = S.addObjectIn Zone.Hand bears S.alice (stock S.carol (stock S.bob (stock S.alice (Setup.gameWith anteGame S.threePlayers))))
         bobs obj = obj {Object.identity = fmap (\i -> i {CardIdentity.startingOwner = S.bob}) (Object.identity obj)}
         parent = g1 {GameState.objects = Map.adjust bobs bearsId (GameState.objects g1)}
@@ -254,12 +253,12 @@ spec s registry = Spec.describe s "Ante" $ do
   Spec.it s "CR 730.5 a subgame ante card goes back to its owner's main-game library" $ do
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"
-    let stock pid gs0 = foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
+    let stock pid gs0 = Foldable.foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
         (mainAnte, parent) = S.addObjectIn Zone.Ante piker S.alice (stock S.bob (stock S.alice (Setup.gameWith anteGame S.bothPlayers)))
         sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty)
         back = Setup.funnelBack sub parent
-    Spec.assertEqWith s "CR 730.5 each main-game library is whole again, the anted card in it" (fmap (\pid -> length (Game.zoneMembers Zone.Library pid back)) [S.alice, S.bob]) [9, 9]
-    Spec.assertEqWith s "CR 407.2 the subgame had anted one card from each library" (fmap (\pid -> length (anteOf pid sub)) [S.alice, S.bob]) [1, 1]
+    Spec.assertEqWith s "CR 730.5 each main-game library is whole again, the anted card in it" (fmap (\pid -> Foldable.length (Game.zoneMembers Zone.Library pid back)) [S.alice, S.bob]) [9, 9]
+    Spec.assertEqWith s "CR 407.2 the subgame had anted one card from each library" (fmap (\pid -> Foldable.length (anteOf pid sub)) [S.alice, S.bob]) [1, 1]
     Spec.assertEqWith s "CR 730.1a the main game's own ante is as it was" (GameState.ante back) (Set.singleton mainAnte)
   -- CR 800.4n / 728.2: bob's ante card stayed when he left, and a restart
   -- involves every card in the game. bob is not in the new game and has no
@@ -280,7 +279,7 @@ spec s registry = Spec.describe s "Ante" $ do
         after = S.runPure S.identityAnswer g2 (Event.changeZone Settle.none card Zone.Hand)
     Spec.assertEqWith s "CR 400.1 alice's graveyard holds bob's card" (Game.pileHolderOf card g2) (Just S.alice)
     Spec.assertEqWith s "CR 400.1 alice's graveyard no longer holds it" (Game.zoneMembers Zone.Graveyard S.alice after) []
-    Spec.assertEqWith s "CR 400.3 it is in bob's hand" (length (Game.zoneMembers Zone.Hand S.bob after)) 1
+    Spec.assertEqWith s "CR 400.3 it is in bob's hand" (Foldable.length (Game.zoneMembers Zone.Hand S.bob after)) 1
   -- CR 400.7 / Tempest Efreet's "from anywhere": a card is followed through
   -- every move it made this turn to the object it is now, and is lost once it
   -- leaves the game (CR 800.4a). Three seats so alice's concession leaves a game.
@@ -289,7 +288,7 @@ spec s registry = Spec.describe s "Ante" $ do
     let (start, g1) = S.addObjectIn Zone.Battlefield piker S.alice (Setup.gameWith anteGame S.threePlayers)
         twice = do
           arrived <- Event.changeZoneReturning Settle.none start Zone.Graveyard
-          Monad.forM_ arrived (\gy -> Event.changeZone Settle.none gy Zone.Exile)
+          Foldable.for_ arrived (\gy -> Event.changeZone Settle.none gy Zone.Exile)
         after = S.runPure S.identityAnswer g1 twice
         zoneNow gs = fmap Object.zone (Maybe.mapMaybe (\x -> Game.lookupObject x gs) (Game.currentIncarnations start gs))
     Spec.assertEqWith s "CR 400.7 it is followed into exile" (zoneNow after) [Zone.Exile]

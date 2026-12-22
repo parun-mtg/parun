@@ -163,7 +163,7 @@ definedSlots = foldMap Slots.boundSlots
 -- resolution cost is still caught by the dataflow lint.
 gateDefinedSlots :: Mode.Mode card ability -> Set.Set SlotName.SlotName
 gateDefinedSlots mode
-  | any (Maybe.isJust . Clause.payGate) (Mode.clauses mode) = Set.singleton Binding.gatePlayers
+  | Foldable.any (Maybe.isJust . Clause.payGate) (Mode.clauses mode) = Set.singleton Binding.gatePlayers
   | otherwise = Set.empty
 
 -- gateDefinedSlots' twin for CR 603.5's "may": the seats that took it
@@ -175,7 +175,7 @@ mayDefinedSlots mode =
   let isOptional o = case o of
         Optionality.Mandatory -> False
         Optionality.Optional _ _ -> True
-   in if any (isOptional . Clause.optionality) (Mode.clauses mode)
+   in if Foldable.any (isOptional . Clause.optionality) (Mode.clauses mode)
         then Set.singleton Binding.mayPlayers
         else Set.empty
 
@@ -185,7 +185,7 @@ mayDefinedSlots mode =
 -- that name outside one is still caught by the dataflow lint.
 orElseDefinedSlots :: Mode.Mode card ability -> Set.Set SlotName.SlotName
 orElseDefinedSlots mode
-  | any (Maybe.isJust . Clause.orElse) (Mode.clauses mode) = Set.singleton Binding.facingPlayers
+  | Foldable.any (Maybe.isJust . Clause.orElse) (Mode.clauses mode) = Set.singleton Binding.facingPlayers
   | otherwise = Set.empty
 
 -- CR 700.2d: run ONE chosen instance's clauses with its own namespace for the
@@ -345,7 +345,7 @@ fizzles slots legal =
         IllegalTarget.Removes -> True
         IllegalTarget.StillResolves -> False
       targeted = Map.restrictKeys legal (Map.keysSet (Map.filter counts slots))
-   in not (Map.null targeted) && all Set.null (Map.elems targeted)
+   in not (Map.null targeted) && Foldable.all Set.null (Map.elems targeted)
 
 -- CR 608.2b then CR 608.2: re-validate every filled slot; if the spell has slots
 -- and ALL are now illegal it fizzles to the graveyard with no effect applied.
@@ -396,7 +396,7 @@ resolveSpellWith runSubgame oid = do
                 -- City's "if you have the city's blessing, draw three cards
                 -- instead" reads the mark this line may just have granted.
                 PlayerDesignation.ascendOnSpellResolution oid effectController
-                Monad.forM_ (modesOf oid gs) $ \(mi, mode) -> withDefinedSlots oid mi mode $ do
+                Foldable.for_ (modesOf oid gs) $ \(mi, mode) -> withDefinedSlots oid mi mode $ do
                   let idx = ModeInstance.index mi
                       -- CR 608.2c's printed order, and the lookup CR 608.2d's
                       -- either-or reads its SIBLING back out of.
@@ -604,8 +604,8 @@ giftOnSpellResolution runSubgame oid controller = do
         Monad.guard (Map.member (PlayerChoice.Promised (Keyword.Engine.printedGift something) which) promised)
         pure (something, which)
       give (something, which) = Resolve.Effect.applyEffectWith runSubgame oid oid controller slots slots (Keyword.Engine.giftEffect something which)
-  Monad.when (Keyword.Engine.isSpellCard (Projection.cardTypesOf oid gs) && not (null gifts)) $ do
-    Monad.forM_ gifts give
+  Monad.when (Keyword.Engine.isSpellCard (Projection.cardTypesOf oid gs) && not (Foldable.null gifts)) $ do
+    Foldable.for_ gifts give
     Resolve.Effect.applyEffectWith runSubgame oid oid controller slots slots Effect.GiveGift
 
 -- CR 702.50a's two SPELL abilities, performed as the last part of the spell's
@@ -658,7 +658,7 @@ applyEpic oid controller = do
     -- Expiry.Never is what makes the delayed entry repeat: one carrying an expiry
     -- is never spent (Parun.Engine.Event.Trigger), which is "each of your upkeeps
     -- for the rest of the game".
-    Monad.forM_ (Game.lookupObject oid gs) $ \obj ->
+    Foldable.for_ (Game.lookupObject oid gs) $ \obj ->
       let archived = obj {Object.bindings = Binding.setCopy (Keyword.Engine.withoutEpic (Event.copiedSnapshot oid gs)) (Object.bindings obj)}
        in State.modify' $ \g ->
             Event.armDelayed
@@ -760,8 +760,8 @@ applyCipher settle oid controller = do
       -- replacement that sent it elsewhere leaves nothing encoded.
       State.modify' $ \g ->
         let arrived = filter (\x -> Set.member x (GameState.exile g)) (Foldable.toList landed)
-         in g {GameState.encoded = foldr (\x -> Map.insert x chosen) (GameState.encoded g) arrived}
-      pure (not (null landed))
+         in g {GameState.encoded = Foldable.foldr (\x -> Map.insert x chosen) (GameState.encoded g) arrived}
+      pure (not (Foldable.null landed))
 
 -- CR 608.2n / 702.27a / 702.88a / 716.3d / 721.3d: where the spell goes as the
 -- last part of its resolution -- its owner's graveyard, unless one of four riders
@@ -840,7 +840,7 @@ finishSpell settle oid face controller =
         landed <- Event.changeZoneResolvingReturning settle oid Zone.Graveyard
         moved <- State.get
         let took = maybe False (\ts -> Replacement.rowApplied oid ts moved)
-        Monad.forM_ landed $ \newId -> do
+        Foldable.for_ landed $ \newId -> do
           -- Rule 702.88a makes the delayed ability part of the SAME rewrite as the
           -- exile, so it is armed only where that rewrite is what moved the card.
           Monad.when (took reboundRow) $
@@ -877,7 +877,7 @@ resolveModesWith runSubgame stackId srcId modes = do
   before <- State.get
   resolveChosenModes runSubgame stackId srcId modes
   -- CR 607.2d: a choice the ability made for itself ends with it.
-  State.modify' (Common.endOwnChoices stackId srcId before (concatMap (Foldable.toList . Mode.allEffects . snd) modes))
+  State.modify' (Common.endOwnChoices stackId srcId before (Foldable.concatMap (Foldable.toList . Mode.allEffects . snd) modes))
 
 -- resolveModesWith's resolution, short of ending the ability's own choices.
 resolveChosenModes :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> [(ModeInstance.ModeInstance, Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> Game.Type.Game ()
@@ -1059,8 +1059,8 @@ resolveChosenModes runSubgame stackId srcId modes = do
               Monad.unless spent $ do
                 chooseDefendingPlayer stackId srcId effectController (fmap snd modes)
                 folds <- traverse resolveOne modes
-                Monad.forM_ instruction $ \(named, record) ->
-                  Monad.when (any (\(_, _, ran) -> Set.member named ran) folds) (State.modify' (Event.instructionTaken record))
+                Foldable.for_ instruction $ \(named, record) ->
+                  Monad.when (Foldable.any (\(_, _, ran) -> Set.member named ran) folds) (State.modify' (Event.instructionTaken record))
             State.modify' (Game.cease stackId)
             Monad.unless removed (recordAbilityFinished effectController obj)
 
@@ -1078,10 +1078,10 @@ chooseDefendingPlayer stackId srcId controller modes = do
   gs <- State.get
   let bindings = Slots.resolvingBindings stackId gs
       framed = Projection.framedByBindings gs bindings (Projection.sourceContext gs (Just controller) srcId)
-  Monad.when (any Mentions.readsDefendingPlayer modes && Map.notMember Binding.chosenDefendingPlayers bindings && null (Filter.defendingPlayers framed)) $ do
+  Monad.when (Foldable.any Mentions.readsDefendingPlayer modes && Map.notMember Binding.chosenDefendingPlayers bindings && Foldable.null (Filter.defendingPlayers framed)) $ do
     let legal = Players.table (Just controller) gs
-    picked <- Players.chooseOne controller srcId Nothing (filter (\pid -> elem pid legal) (Defender.designatedPlayers gs))
-    Monad.forM_ picked (State.modify' . Common.overHolderBindings stackId . Map.insert Binding.chosenDefendingPlayers . Binding.toPlayer)
+    picked <- Players.chooseOne controller srcId Nothing (filter (\pid -> Foldable.elem pid legal) (Defender.designatedPlayers gs))
+    Foldable.for_ picked (State.modify' . Common.overHolderBindings stackId . Map.insert Binding.chosenDefendingPlayers . Binding.toPlayer)
 
 -- CR 608.2n / 608.2i: file this resolution against the ability that is
 -- resolving, so a clause of that very ability can ask how many times it has
@@ -1147,9 +1147,9 @@ recordAbilityFinished controller obj = case Object.source obj of
 ifTakenHolds :: Set.Set ClauseIndex.ClauseIndex -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 ifTakenHolds ran clause = case Clause.ifTaken clause of
   Nothing -> True
-  Just (IfTaken.AnyTaken names) -> any (\x -> Set.member x ran) names
-  Just (IfTaken.NoneTaken names) -> not (any (\x -> Set.member x ran) names)
-  Just (IfTaken.Couldnt names) -> not (all (\x -> Set.member x ran) names)
+  Just (IfTaken.AnyTaken names) -> Foldable.any (\x -> Set.member x ran) names
+  Just (IfTaken.NoneTaken names) -> not (Foldable.any (\x -> Set.member x ran) names)
+  Just (IfTaken.Couldnt names) -> not (Foldable.all (\x -> Set.member x ran) names)
 
 -- The clauses an IfTaken names, whichever way it reads them.
 namedByIfTaken :: IfTaken.IfTaken -> [ClauseIndex.ClauseIndex]
@@ -1162,9 +1162,9 @@ namedByIfTaken ifTaken = case ifTaken of
 -- you can't", so that it is not started unless it can be done in full?
 namedByCouldnt :: [(ClauseIndex.ClauseIndex, Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> ClauseIndex.ClauseIndex -> Bool
 namedByCouldnt indexed cIdx =
-  any
+  Foldable.any
     ( \(_, clause) -> case Clause.ifTaken clause of
-        Just (IfTaken.Couldnt named) -> elem cIdx named
+        Just (IfTaken.Couldnt named) -> Foldable.elem cIdx named
         _ -> False
     )
     indexed
@@ -1177,7 +1177,7 @@ namedByCouldnt indexed cIdx =
 -- and "costs aren't effects".
 asCostWhenNamed :: [(ClauseIndex.ClauseIndex, Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> ClauseIndex.ClauseIndex -> Game.Type.Game a -> Game.Type.Game a
 asCostWhenNamed indexed cIdx body =
-  if any (elem cIdx . foldMap namedByIfTaken . Clause.ifTaken . snd) indexed then Event.payingOnResolution True body else body
+  if Foldable.any (Foldable.elem cIdx . foldMap namedByIfTaken . Clause.ifTaken . snd) indexed then Event.payingOnResolution True body else body
 
 -- The other end of the same fold: a clause's ordinal is recorded exactly when
 -- its instructions ran, which is what CR 118.12's "If you do" asks about. One
@@ -1275,11 +1275,11 @@ wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf o
               Optionality.Optional _ _ -> False
             destroys (mi, mode) clause =
               let legalHere = Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) legal
-                  gated = all (Condition.holds (Projection.viewWithLastKnownAnywhere gs) (Slots.effectContext gs oid controller oid legalHere bindings) gs oid) (Clause.condition clause)
+                  gated = Foldable.all (Condition.holds (Projection.viewWithLastKnownAnywhere gs) (Slots.effectContext gs oid controller oid legalHere bindings) gs oid) (Clause.condition clause)
                in if unconditional clause && gated
-                    then concatMap (Slots.objectRefObjects legalHere oid controller oid gs) (filter Slots.namesWithoutChoice (Maybe.mapMaybe Slots.destroyedRef (Foldable.toList (Clause.effects clause))))
+                    then Foldable.concatMap (Slots.objectRefObjects legalHere oid controller oid gs) (filter Slots.namesWithoutChoice (Maybe.mapMaybe Slots.destroyedRef (Foldable.toList (Clause.effects clause))))
                     else []
-         in filter (\x -> Set.member x (GameState.battlefield gs)) (ListUtils.nubOrd (concatMap (\m -> concatMap (destroys m) (Mode.clauses (snd m))) (modesOf oid gs)))
+         in filter (\x -> Set.member x (GameState.battlefield gs)) (ListUtils.nubOrd (Foldable.concatMap (\m -> Foldable.concatMap (destroys m) (Mode.clauses (snd m))) (modesOf oid gs)))
   _ -> []
 
 -- CR 608.2d: which branch of an either-or clause pair happens -- Twiddle's "you
@@ -1369,7 +1369,7 @@ chosenBranch resolving source controller idx cIdx legal eligible limbOf picked c
           let (announced, committed) = settled memo
           State.modify' (bindPlayersSlot resolving Binding.facingPlayers (won (snd memo)))
           pure (announced, committed, picked')
-        neither = all (maybe False (declinesAlone (OrElse.chooser orElse)) . limbOf) branches
+        neither = Foldable.all (maybe False (declinesAlone (OrElse.chooser orElse)) . limbOf) branches
         seatCanTake seat branch gsNow = case limbOf branch >>= Clause.payGate of
           Just gate | gatesOnPayment (OrElse.chooser orElse) gate -> Common.gateAffordable resolving source controller legal seat gate gsNow
           _ -> True
@@ -1400,7 +1400,7 @@ chosenBranch resolving source controller idx cIdx legal eligible limbOf picked c
                           )
                       )
                   )
-                  $ Monad.foldM
+                  $ Foldable.foldlM
                     ( \made chooser -> do
                         gs1 <- State.get
                         -- CR 608.2d per SEAT: a branch whose cost this seat
@@ -1408,7 +1408,7 @@ chosenBranch resolving source controller idx cIdx legal eligible limbOf picked c
                         mine <- Monad.filterM (State.gets . seatCanTake chooser) offered
                         let fallback opts = if neither then Nothing else Just (NonEmpty.head opts)
                             filtered opts answered = case answered of
-                              Just branch | elem branch opts -> Just branch
+                              Just branch | Foldable.elem branch opts -> Just branch
                               _ -> fallback opts
                         announcedHere <- case NonEmpty.nonEmpty mine of
                           Nothing -> pure Nothing
@@ -1464,7 +1464,8 @@ orElseLimbs cIdx orElse = NonEmpty.sort (cIdx :| Set.toList (Set.delete cIdx (Or
 -- No drain follows the bracket: a limb putting a land would leave Land
 -- Equilibrium's sacrifice (Resolve.Effect.runEntryEffects) for the next
 -- instruction's. Every plain group in data/cards/ (2026-12-20) creates tokens
--- or taps; none puts a land.
+-- or taps; none puts a land. The same pool leaves Common.observeControl nothing
+-- to see here; it runs because CR 608.2f makes the group one action.
 --
 -- Plain means mandatory and unconditional, with no cost paid on resolution and
 -- no "If you do" (CR 118.12): such a limb has no decline or payment to take
@@ -1479,17 +1480,17 @@ foldActions step =
           | Just orElse <- Clause.orElse clause,
             not (OrElse.villainous orElse),
             let limbs = NonEmpty.toList (orElseLimbs cIdx orElse)
-                (action, rest) = List.splitAt (length limbs) clauses,
+                (action, rest) = List.splitAt (Foldable.length limbs) clauses,
             fmap fst action == limbs,
-            all (plain . snd) action -> do
-              acc2 <- Event.simultaneously (Event.together (Monad.foldM step acc action))
+            Foldable.all (plain . snd) action -> do
+              acc2 <- Event.simultaneously (Event.together (Foldable.foldlM step acc action)) <* Common.observeControl Nothing
               go acc2 rest
         next : rest -> step acc next >>= (\x -> go x rest)
       plain limb =
         Maybe.isNothing (Clause.ifTaken limb)
           && Maybe.isNothing (Clause.condition limb)
           && Maybe.isNothing (Clause.payGate limb)
-          && length (Clause.effects limb) == 1
+          && Foldable.length (Clause.effects limb) == 1
           && case Clause.optionality limb of
             Optionality.Mandatory -> True
             Optionality.Optional _ _ -> False
@@ -1563,7 +1564,7 @@ villainousPass resolving source controller idx legal orElse limbs performLimb ac
         -- No "neither": CR 701.55a's chooser performs one option or the other.
         answered <- Game.choose (Prompt.ChooseClause (Decide.deciderFor chooser gs1) chooser resolving idx limbs False made)
         let chosen = case answered of
-              Just branch | elem branch limbs -> branch
+              Just branch | Foldable.elem branch limbs -> branch
               _ -> NonEmpty.head limbs
         State.modify' (bindPlayersSlot resolving Binding.facingPlayers (Set.singleton chooser))
         performed <- performLimb chosen (Set.singleton chooser) acc
@@ -1573,11 +1574,11 @@ villainousPass resolving source controller idx legal orElse limbs performLimb ac
         -- CR 101.4b: each seat is told the choices the seats before it made. No test
         -- drives two seats through this pass, so the payload is unproven here.
         fmap fst $
-          Monad.foldM
+          Foldable.foldlM
             ( \seat chooser -> do
                 outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.FaceVillainousChoice Nothing chooser 1)
                 let times = maybe 0 (Natural.toIntSaturating . snd) (outcome >>= Replacement.asPerformed PlayerInstruction.FaceVillainousChoice)
-                Monad.foldM (\faced _ -> face chooser faced) seat (List.replicate times ())
+                Foldable.foldlM (\faced _ -> face chooser faced) seat (List.replicate times ())
             )
             (acc0, Seq.empty)
             (Common.apnapDecidersOf (OrElse.chooser orElse) legal resolving source controller gs)
@@ -1663,7 +1664,7 @@ exercises couldnt resolving source controller idx cIdx bound legal announced com
                   || not (Common.clauseIsImpossible asked resolving source controller (Map.insert Binding.mayPlayers (Set.singleton (Recipient.ToPlayer pid)) legal) gs clause)
           -- CR 101.4b: each seat is told the answers the seats before it gave.
           answers <-
-            Monad.foldM
+            Foldable.foldlM
               ( \made pid -> do
                   gs1 <- State.get
                   decision <-
@@ -1721,7 +1722,7 @@ mayPass resolving source controller legal announced clause attempt acc0 = case C
     gs <- State.get
     let seats = Common.announcedOnly announced (Common.apnapDecidersOf asker legal resolving source controller gs)
     (acc, _, accepted) <-
-      Monad.foldM
+      Foldable.foldlM
         ( \(accIn, made, acceptedIn) pid -> do
             (accOut, made2, took) <- attempt (Just (Set.singleton pid)) made accIn
             pure (accOut, made2, if took then Set.insert pid acceptedIn else acceptedIn)
@@ -1768,8 +1769,8 @@ clauseIsInert bound legal clause =
         Nothing -> not (Set.member name bound)
       inert effect =
         let names = Map.keysSet (Slots.slotsOf effect)
-         in Slots.slotsAreExhaustive effect && not (Set.null names) && all dead names
-   in not (null effects) && all inert effects
+         in Slots.slotsAreExhaustive effect && not (Set.null names) && Foldable.all dead names
+   in not (Foldable.null effects) && Foldable.all inert effects
 
 -- CR 118.12: does this clause's instruction list happen, given the cost paid on
 -- resolution it may state? A clause stating none always does; one that states one

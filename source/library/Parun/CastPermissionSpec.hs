@@ -11,7 +11,7 @@ module Parun.CastPermissionSpec where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -92,14 +92,14 @@ vedalkenOrrerySpec s registry =
       piker <- S.printingOf s registry "Goblin Piker"
       let (oid, board) = CastProhibitionSpec.flashOnOwnTurn mountain piker []
       Spec.assertBool s (S.castable S.alice oid board) "castable"
-      Spec.assertBool s (any (S.isCastOf oid) (Action.legalActions S.alice board)) "offered"
+      Spec.assertBool s (Foldable.any (S.isCastOf oid) (Action.legalActions S.alice board)) "offered"
 
     Spec.it s "CR 117.1a on the opponent's turn it is not" $ do
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       let (oid, _, board) = CastProhibitionSpec.flashBoard mountain piker []
       Spec.assertBool s (not (S.castable S.alice oid board)) "not castable"
-      Spec.assertBool s (not (any (S.isCastOf oid) (Action.legalActions S.alice board))) "not offered"
+      Spec.assertBool s (not (Foldable.any (S.isCastOf oid) (Action.legalActions S.alice board))) "not offered"
 
     -- CR 307.5: the reason the permission is read BESIDE Cast.instantSpeed and
     -- not inside it, nor inside Turn.sorcerySpeedWindow under it. Bonesplitter's
@@ -112,14 +112,14 @@ vedalkenOrrerySpec s registry =
       piker <- S.printingOf s registry "Goblin Piker"
       bonesplitter <- S.printingOf s registry "Bonesplitter"
       let (equipment, board) = CastProhibitionSpec.equipBoard mountain piker bonesplitter [] S.alice
-      Spec.assertBool s (any (CastProhibitionSpec.isActivateOf equipment) (Action.legalActions S.alice board)) "offered"
+      Spec.assertBool s (Foldable.any (CastProhibitionSpec.isActivateOf equipment) (Action.legalActions S.alice board)) "offered"
 
     Spec.it s "CR 307.5 and not on bob's" $ do
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       bonesplitter <- S.printingOf s registry "Bonesplitter"
       let (equipment, board) = CastProhibitionSpec.equipBoard mountain piker bonesplitter [] S.bob
-      Spec.assertBool s (not (any (CastProhibitionSpec.isActivateOf equipment) (Action.legalActions S.alice board))) "not offered"
+      Spec.assertBool s (not (Foldable.any (CastProhibitionSpec.isActivateOf equipment) (Action.legalActions S.alice board))) "not offered"
 
 sigardasAidSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sigardasAidSpec s registry =
@@ -161,8 +161,8 @@ untimelyAlurenSpec s registry =
         Spec.it s "CR 601.3b Untimely Aluren lets Protean Hydra begin on the opponent's turn" $ do
           (oid, gs) <- board True
           (bareOid, bare) <- board False
-          Spec.assertBool s (any (S.isCastOf oid) (Action.legalActions S.alice gs)) "offered under the Aluren"
-          Spec.assertBool s (not (any (S.isCastOf bareOid) (Action.legalActions S.alice bare))) "and not without it"
+          Spec.assertBool s (Foldable.any (S.isCastOf oid) (Action.legalActions S.alice gs)) "offered under the Aluren"
+          Spec.assertBool s (not (Foldable.any (S.isCastOf bareOid) (Action.legalActions S.alice bare))) "and not without it"
 
 -- CR 601.3's search exception is untimed, so neither CR 601.3b's narrowing nor
 -- its CR 601.2e re-check reaches it. Synthetic Glacial Blessing lets alice cast
@@ -201,7 +201,7 @@ searchIsUntimedSpec s registry =
         -- Under the Aluren X = 2 is outside "4 or greater"; the search needs no flash.
         Spec.it s "CR 601.3 Protean Hydra is cast from the library at X = 2 beside Untimely Aluren" $ do
           gs <- board "Forest" "Protean Hydra" "Synthetic Untimely Aluren"
-          Spec.assertEqWith s "the Hydra is on the stack" (length (TurnRegisters.stack (GameState.turn (castThere 2 gs)))) 1
+          Spec.assertEqWith s "the Hydra is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn (castThere 2 gs)))) 1
 
 -- ONE board for Yawgmoth's Will, built once and branched. alice has six untapped
 -- Swamps -- three for the Will's {2}{B} and three left over, so no assertion
@@ -216,7 +216,7 @@ searchIsUntimedSpec s registry =
 willBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 willBoard swamp will signInBlood =
   let lands = S.landsFor swamp S.bob 6 (S.landsInPlay swamp 6)
-      stock pid gs = List.foldl' (\g _ -> snd (S.addLibraryCard swamp pid g)) gs [1 :: Int .. 3]
+      stock pid gs = Foldable.foldl' (\g _ -> snd (S.addLibraryCard swamp pid g)) gs [1 :: Int .. 3]
       stocked = stock S.bob (stock S.alice lands)
       (willId, withWill) = S.addHandCard will S.alice stocked
       (hers, withHers) = S.addGraveyardCard signInBlood S.alice withWill
@@ -262,7 +262,7 @@ yawgmothsWillSpec s registry =
           (willId, hers, _, gs) <- board
           Spec.assertBool s (S.castable S.alice willId gs) "the Will itself is castable"
           Spec.assertBool s (not (S.castable S.alice hers gs)) "but the card in the graveyard is not"
-          Spec.assertBool s (not (any (S.isCastOf hers) (Action.legalActions S.alice gs))) "and not offered"
+          Spec.assertBool s (not (Foldable.any (S.isCastOf hers) (Action.legalActions S.alice gs))) "and not offered"
 
 -- THREE SEATS, each with a Mountain in hand and a Swamp in their own graveyard,
 -- and `present` says whether alice also controls a Crucible of Worlds. It is
@@ -361,7 +361,7 @@ crucibleSpec s registry =
           -- graveyard is offered nothing. Implied by the equality above and
           -- asserted anyway, because it is the reading the equality is guarding
           -- against.
-          Spec.assertBool s (notElem (Action.Type.Play sorcererId Nothing) (Action.legalActions S.alice with)) "the nonland card in the same graveyard is not offered"
+          Spec.assertBool s (Foldable.notElem (Action.Type.Play sorcererId Nothing) (Action.legalActions S.alice with)) "the nonland card in the same graveyard is not offered"
 
         -- CR 109.5 at three seats, which is what tells "you" from "an opponent"
         -- and from "the next seat in turn order". Each opponent is asked in
@@ -385,17 +385,17 @@ crucibleSpec s registry =
                           TurnRegisters.priority = Just S.carol
                         }
                   }
-          Spec.assertBool s (elem (Zone.Graveyard, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice with) S.alice with)) "alice has the permission"
-          Spec.assertBool s (notElem (Zone.Graveyard, S.bob) (PlayerEffect.playLandPiles (PlayerEffect.applying S.bob with) S.bob with)) "bob does not"
-          Spec.assertBool s (notElem (Zone.Graveyard, S.carol) (PlayerEffect.playLandPiles (PlayerEffect.applying S.carol with) S.carol with)) "nor carol"
+          Spec.assertBool s (Foldable.elem (Zone.Graveyard, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice with) S.alice with)) "alice has the permission"
+          Spec.assertBool s (Foldable.notElem (Zone.Graveyard, S.bob) (PlayerEffect.playLandPiles (PlayerEffect.applying S.bob with) S.bob with)) "bob does not"
+          Spec.assertBool s (Foldable.notElem (Zone.Graveyard, S.carol) (PlayerEffect.playLandPiles (PlayerEffect.applying S.carol with) S.carol with)) "nor carol"
           Spec.assertEqWith s "bob is offered his hand and nothing else" (filter CastProhibitionSpec.isPlay (Action.legalActions S.bob bobsTurn)) [Action.Type.Play hisMountain Nothing]
-          Spec.assertBool s (notElem (Action.Type.Play his Nothing) (Action.legalActions S.bob bobsTurn)) "not bob's own graveyard Swamp"
-          Spec.assertBool s (notElem (Action.Type.Play theirs Nothing) (Action.legalActions S.carol carolsTurn)) "nor carol's"
+          Spec.assertBool s (Foldable.notElem (Action.Type.Play his Nothing) (Action.legalActions S.bob bobsTurn)) "not bob's own graveyard Swamp"
+          Spec.assertBool s (Foldable.notElem (Action.Type.Play theirs Nothing) (Action.legalActions S.carol carolsTurn)) "nor carol's"
           -- And the GRANTED player's own Swamp is not offered to them either,
           -- which is the other way a zone permission could leak: exile is
           -- shared, a graveyard is not (CR 400.1), so carol may not play out of
           -- alice's even though alice may.
-          Spec.assertBool s (notElem (Action.Type.Play hers Nothing) (Action.legalActions S.carol carolsTurn)) "and carol cannot reach alice's graveyard"
+          Spec.assertBool s (Foldable.notElem (Action.Type.Play hers Nothing) (Action.legalActions S.carol carolsTurn)) "and carol cannot reach alice's graveyard"
 
         -- CR 305.2a: the count is applied ABOVE this in
         -- Parun.Engine.Action.legalActions and the grant does not touch it. One
@@ -406,8 +406,8 @@ crucibleSpec s registry =
           let played = with {GameState.landsPlayed = Map.singleton S.alice 1}
           Spec.assertEqWith s "the allowance is still one" (PlayerEffect.landPlaysAllowed (PlayerEffect.applying S.alice played) S.alice played) (Just 1)
           Spec.assertEqWith s "and no land play is offered at all" (filter CastProhibitionSpec.isPlay (Action.legalActions S.alice played)) []
-          Spec.assertBool s (elem (Zone.Graveyard, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice played) S.alice played)) "though the permission is still standing"
-          Spec.assertBool s (notElem (Action.Type.Play hers Nothing) (Action.legalActions S.alice played)) "so the Swamp is refused by the count"
+          Spec.assertBool s (Foldable.elem (Zone.Graveyard, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice played) S.alice played)) "though the permission is still standing"
+          Spec.assertBool s (Foldable.notElem (Action.Type.Play hers Nothing) (Action.legalActions S.alice played)) "so the Swamp is refused by the count"
 
 -- Cast ONE named object and pass at every other prompt -- playOnly above for a
 -- cast. Pinned to an id rather than to "whichever cast is offered", so a board
@@ -482,37 +482,37 @@ garruksHordeSpec s registry =
         -- is the permission and can be nothing else.
         Spec.it s "CR 601.3 without the Horde the same top card is not castable" $ do
           (herTop, _, _, _, herHand, without) <- board "Llanowar Elves" False
-          Spec.assertBool s (not (any (S.isCastOf herTop) (Action.legalActions S.alice without))) "the top card is not offered"
+          Spec.assertBool s (not (Foldable.any (S.isCastOf herTop) (Action.legalActions S.alice without))) "the top card is not offered"
           Spec.assertBool s (not (S.castable S.alice herTop without)) "nor castable"
           Spec.assertBool s (not (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library herTop without)) "and the typed question says no"
-          Spec.assertBool s (any (S.isCastOf herHand) (Action.legalActions S.alice without)) "though her hand is offered on the same board"
+          Spec.assertBool s (Foldable.any (S.isCastOf herHand) (Action.legalActions S.alice without)) "though her hand is offered on the same board"
 
         -- PermissionVerb.Cast: the Filter admits Dryad Arbor, a land creature,
         -- and the permission still plays no land (CR 305.1: a land is never
         -- cast). Serra Paragon's Play verb is the one that would.
         Spec.it s "CR 305.1 a creature land on top is not playable under a cast permission" $ do
           (herTop, _, _, _, _, gs) <- board "Dryad Arbor" True
-          Spec.assertBool s (notElem (herTop, Nothing) (Action.playableLands S.alice gs)) "Dryad Arbor on top is not playable"
+          Spec.assertBool s (Foldable.notElem (herTop, Nothing) (Action.playableLands S.alice gs)) "Dryad Arbor on top is not playable"
           Spec.assertBool s (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library herTop gs) "though the permission's Filter matches it"
 
         -- The Filter half: "creature spells". The refusal is not cost or timing,
         -- which the identical card in her HAND on the same board shows.
         Spec.it s "CR 601.3 a noncreature card on top is not offered" $ do
           (herTop, _, _, _, herHand, gs) <- board "Rampant Growth" True
-          Spec.assertBool s (not (any (S.isCastOf herTop) (Action.legalActions S.alice gs))) "the sorcery on top is not offered"
+          Spec.assertBool s (not (Foldable.any (S.isCastOf herTop) (Action.legalActions S.alice gs))) "the sorcery on top is not offered"
           Spec.assertBool s (not (S.castable S.alice herTop gs)) "nor castable"
           Spec.assertBool s (not (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library herTop gs)) "the permission does not match it"
-          Spec.assertBool s (any (S.isCastOf herHand) (Action.legalActions S.alice gs)) "while the same card in her hand is offered"
+          Spec.assertBool s (Foldable.any (S.isCastOf herHand) (Action.legalActions S.alice gs)) "while the same card in her hand is offered"
 
         -- The zone half: "the TOP of your library". The second Llanowar Elves is
         -- a creature the permission matches, and it is one card down -- so this
         -- is Cast.pileCandidates' narrowing and nothing else.
         Spec.it s "CR 601.3 only the top card is reached, not the creature beneath it" $ do
           (herTop, herDeep, _, _, _, gs) <- board "Llanowar Elves" True
-          Spec.assertBool s (not (any (S.isCastOf herDeep) (Action.legalActions S.alice gs))) "the creature one card down is not offered"
+          Spec.assertBool s (not (Foldable.any (S.isCastOf herDeep) (Action.legalActions S.alice gs))) "the creature one card down is not offered"
           Spec.assertBool s (not (S.castable S.alice herDeep gs)) "nor castable"
           Spec.assertBool s (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library herDeep gs) "so the refusal is not the permission's own filter"
-          Spec.assertBool s (any (S.isCastOf herTop) (Action.legalActions S.alice gs)) "while the card above it is offered"
+          Spec.assertBool s (Foldable.any (S.isCastOf herTop) (Action.legalActions S.alice gs)) "while the card above it is offered"
 
         -- CR 109.5 at three seats. Each opponent is asked in their OWN main
         -- phase, so CR 307.1's window is open and the refusal is the scope.
@@ -534,14 +534,14 @@ garruksHordeSpec s registry =
                           TurnRegisters.priority = Just S.carol
                         }
                   }
-          Spec.assertBool s (not (any (S.isCastOf hisTop) (Action.legalActions S.bob bobsTurn))) "bob is not offered his own top card"
-          Spec.assertBool s (not (any (S.isCastOf theirTop) (Action.legalActions S.carol carolsTurn))) "nor carol hers"
+          Spec.assertBool s (not (Foldable.any (S.isCastOf hisTop) (Action.legalActions S.bob bobsTurn))) "bob is not offered his own top card"
+          Spec.assertBool s (not (Foldable.any (S.isCastOf theirTop) (Action.legalActions S.carol carolsTurn))) "nor carol hers"
           Spec.assertBool s (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library herTop gs) "alice has the permission"
           Spec.assertBool s (not (PlayerEffect.mayCastFrom VariableChoice.Announced S.bob Zone.Library hisTop gs)) "bob does not"
           Spec.assertBool s (not (PlayerEffect.mayCastFrom VariableChoice.Announced S.carol Zone.Library theirTop gs)) "nor carol"
           -- And a library is a per-player pile (CR 400.1), so the player who
           -- HOLDS the permission cannot reach anybody else's top card either.
-          Spec.assertBool s (not (any (S.isCastOf hisTop) (Action.legalActions S.alice gs))) "and alice cannot cast bob's top card"
+          Spec.assertBool s (not (Foldable.any (S.isCastOf hisTop) (Action.legalActions S.alice gs))) "and alice cannot cast bob's top card"
           Spec.assertBool s (not (S.castable S.alice hisTop gs)) "nor is it castable by her"
 
 -- alice, bob and carol each have a library whose top card is a land; alice's
@@ -621,16 +621,16 @@ futureSightSpec s registry =
             "with it the library's top Swamp joins the Forest"
             (filter CastProhibitionSpec.isPlay (Action.legalActions S.alice with))
             [Action.Type.Play herHand Nothing, Action.Type.Play herTop Nothing]
-          Spec.assertBool s (notElem (Zone.Library, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice without) S.alice without)) "and the permission is absent on the board without it"
+          Spec.assertBool s (Foldable.notElem (Zone.Library, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice without) S.alice without)) "and the permission is absent on the board without it"
 
         -- The zone half: "the TOP of your library". The Mountain one card down is
         -- a land the grant's pile holds, and it is refused -- so this is
         -- Cast.pileCandidates' narrowing and nothing else.
         Spec.it s "CR 305.1 only the top card is reached, not the land beneath it" $ do
           (herTop, herDeep, _, _, _, with) <- board True
-          Spec.assertBool s (notElem (Action.Type.Play herDeep Nothing) (Action.legalActions S.alice with)) "the land one card down is not offered"
-          Spec.assertBool s (elem (Action.Type.Play herTop Nothing) (Action.legalActions S.alice with)) "while the card above it is"
-          Spec.assertBool s (elem (Zone.Library, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice with) S.alice with)) "so the refusal is not the permission, which names her library"
+          Spec.assertBool s (Foldable.notElem (Action.Type.Play herDeep Nothing) (Action.legalActions S.alice with)) "the land one card down is not offered"
+          Spec.assertBool s (Foldable.elem (Action.Type.Play herTop Nothing) (Action.legalActions S.alice with)) "while the card above it is"
+          Spec.assertBool s (Foldable.elem (Zone.Library, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice with) S.alice with)) "so the refusal is not the permission, which names her library"
 
         -- The CAST half of the same sentence, which Future Sight states
         -- unrestricted where Garruk's Horde above narrows it to creature spells.
@@ -655,7 +655,7 @@ futureSightSpec s registry =
 -- over.
 castAnyOf :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 castAnyOf wanted p = case p of
-  Prompt.ChooseAction _ _ actions -> case filter (\a -> any (\x -> S.isCastOf x a) wanted) actions of
+  Prompt.ChooseAction _ _ actions -> case filter (\a -> Foldable.any (\x -> S.isCastOf x a) wanted) actions of
     h : _ -> h
     [] -> Action.Type.Pass
   _ -> S.identityAnswer p
@@ -722,17 +722,17 @@ johannSpec s registry =
           (topU, deepU, unlimited) <- board (Just "Future Sight")
           let after = S.runPure (castAnyOf [top, deep]) budgeted Engine.priorityLoop
               afterU = S.runPure (castAnyOf [topU, deepU]) unlimited Engine.priorityLoop
-          Spec.assertEqWith s "only one Fog left alice's library under Johann" (length (Game.zoneMembers Zone.Library S.alice after)) 3
-          Spec.assertEqWith s "so exactly one Fog is in her graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-          Spec.assertEqWith s "while Future Sight's unlimited permission casts both off the same library" (length (Game.zoneMembers Zone.Graveyard S.alice afterU)) 2
-          Spec.assertEqWith s "and leaves it two cards shorter" (length (Game.zoneMembers Zone.Library S.alice afterU)) 2
+          Spec.assertEqWith s "only one Fog left alice's library under Johann" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 3
+          Spec.assertEqWith s "so exactly one Fog is in her graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
+          Spec.assertEqWith s "while Future Sight's unlimited permission casts both off the same library" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice afterU)) 2
+          Spec.assertEqWith s "and leaves it two cards shorter" (Foldable.length (Game.zoneMembers Zone.Library S.alice afterU)) 2
 
         -- The pair's other half: WITHOUT Johann the same top card is not
         -- castable at all, so the first cast above was his permission and not
         -- some rule of the game.
         Spec.it s "CR 601.3 without Johann the top card is not castable" $ do
           (top, _, bare) <- board Nothing
-          Spec.assertBool s (not (any (S.isCastOf top) (Action.legalActions S.alice bare))) "the top card is not offered"
+          Spec.assertBool s (not (Foldable.any (S.isCastOf top) (Action.legalActions S.alice bare))) "the top card is not offered"
           Spec.assertBool s (not (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library top bare)) "and the typed question says no"
 
 -- Jared Carthalion, True Heir {R}{G}{W} Legendary Creature -- Human Warrior 3/3
@@ -880,7 +880,7 @@ voidWinnowerBoard ::
   (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 voidWinnowerBoard mountain piker bolt disaster extra =
   let base = S.landsInPlay mountain 9
-      withBobsLands = List.foldl' (\g _ -> snd (S.addPermanent mountain S.bob g)) base [1 .. 9 :: Int]
+      withBobsLands = Foldable.foldl' (\g _ -> snd (S.addPermanent mountain S.bob g)) base [1 .. 9 :: Int]
       (alicesPiker, gs1) = S.addHandCard piker S.alice withBobsLands
       (bobsPiker, gs2) = S.addHandCard piker S.bob gs1
       (bobsBolt, gs3) = S.addHandCard bolt S.bob gs2
@@ -890,9 +890,9 @@ voidWinnowerBoard mountain piker bolt disaster extra =
         bobsPiker,
         bobsBolt,
         bobsDisaster,
-        (List.foldl' put gs4 extra)
+        (Foldable.foldl' put gs4 extra)
           { GameState.turn =
-              (GameState.turn (List.foldl' put gs4 extra))
+              (GameState.turn (Foldable.foldl' put gs4 extra))
                 { TurnRegisters.phase = Phase.PrecombatMain
                 }
           }
@@ -1044,7 +1044,7 @@ serraParagonSpec s registry =
         -- Without the Paragon nothing in the graveyard is playable.
         Spec.it s "CR 305.1 without Serra Paragon the graveyard Forest is not playable" $ do
           b <- board "Llanowar Elves" "Forest" False
-          Spec.assertBool s (notElem (pbGraveForest b, Nothing) (Action.playableLands S.alice (pbState b))) "the graveyard Forest is not offered"
+          Spec.assertBool s (Foldable.notElem (pbGraveForest b, Nothing) (Action.playableLands S.alice (pbState b))) "the graveyard Forest is not offered"
 
         -- "Once during each of YOUR turns": on bob's turn, with alice holding
         -- priority, Pouncing Cheetah's flash lets the one in her hand be cast,
@@ -1059,9 +1059,9 @@ serraParagonSpec s registry =
                         { TurnRegisters.activePlayer = S.bob
                         }
                   }
-          Spec.assertBool s (not (any (S.isCastOf (pbBuried b)) (Action.legalActions S.alice bobs))) "the graveyard Cheetah is not offered on bob's turn"
-          Spec.assertBool s (any (S.isCastOf (pbHeld b)) (Action.legalActions S.alice bobs)) "though flash offers the one in her hand"
-          Spec.assertBool s (any (S.isCastOf (pbBuried b)) (Action.legalActions S.alice gs)) "and the graveyard one is offered on her own turn"
+          Spec.assertBool s (not (Foldable.any (S.isCastOf (pbBuried b)) (Action.legalActions S.alice bobs))) "the graveyard Cheetah is not offered on bob's turn"
+          Spec.assertBool s (Foldable.any (S.isCastOf (pbHeld b)) (Action.legalActions S.alice bobs)) "though flash offers the one in her hand"
+          Spec.assertBool s (Foldable.any (S.isCastOf (pbBuried b)) (Action.legalActions S.alice gs)) "and the graveyard one is offered on her own turn"
 
         -- The rider (CR 400.7b / 611.3d). The Elves cast from the graveyard
         -- resolve into a permanent that keeps the granted trigger after the
@@ -1139,16 +1139,16 @@ dawnhandSpec s registry =
   Spec.describe s "DawnhandDissident" $ do
     Spec.it s "CR 607.2a only her own cards exiled with it are reached" $ do
       (linked, unlinked, bobs, _, _, _, gs) <- dawnhandBoard s registry 2 S.alice
-      let offered oid = any (S.isCastOf oid) (Action.legalActions S.alice gs)
+      let offered oid = Foldable.any (S.isCastOf oid) (Action.legalActions S.alice gs)
       Spec.assertBool s (not (offered unlinked)) "her Cheetah exiled by nothing is not offered"
       Spec.assertBool s (not (offered bobs)) "nor bob's Cheetah exiled with it"
       Spec.assertBool s (offered linked) "while her Cheetah exiled with it is"
     -- The pair: three counters among her creatures and two.
     Spec.it s "CR 118.3 two counters among her creatures do not pay for three" $ do
       (short, _, _, _, _, _, shortBoard) <- dawnhandBoard s registry 0 S.alice
-      Spec.assertBool s (not (any (S.isCastOf short) (Action.legalActions S.alice shortBoard))) "the linked Cheetah is not offered with two counters"
+      Spec.assertBool s (not (Foldable.any (S.isCastOf short) (Action.legalActions S.alice shortBoard))) "the linked Cheetah is not offered with two counters"
       (enough, _, _, _, _, _, gs) <- dawnhandBoard s registry 1 S.alice
-      Spec.assertBool s (any (S.isCastOf enough) (Action.legalActions S.alice gs)) "and is with three"
+      Spec.assertBool s (Foldable.any (S.isCastOf enough) (Action.legalActions S.alice gs)) "and is with three"
 
 -- CR 122.1b's vigilance counter.
 dawnhandVigilance :: CounterKind.CounterKind Keyword.Keyword
@@ -1224,13 +1224,13 @@ uriangerSpec s registry =
   Spec.describe s "UriangerAugurelt" $ do
     Spec.it s "CR 601.3f the player who looked may cast the face-down card she exiled" $ do
       (hidden, shown, urianger, gs) <- uriangerBoard s registry S.alice
-      let offered oid = any (S.isCastOf oid) (Action.legalActions S.alice gs)
+      let offered oid = Foldable.any (S.isCastOf oid) (Action.legalActions S.alice gs)
       Spec.assertBool s (offered hidden) "alice is offered the Ornithopter she exiled face down"
       Spec.assertBool s (offered shown) "and the face-up Memnite"
       Spec.assertEqWith s "she controls Urianger" (View.controllerOf urianger gs) (Just S.alice)
     Spec.it s "CR 601.3f a new controller may not begin to cast a face-down card they cannot look at" $ do
       (hidden, shown, urianger, gs) <- uriangerBoard s registry S.bob
-      let offered oid = any (S.isCastOf oid) (Action.legalActions S.bob gs)
+      let offered oid = Foldable.any (S.isCastOf oid) (Action.legalActions S.bob gs)
       Spec.assertBool s (not (offered hidden)) "bob is not offered the Ornithopter alice exiled face down"
       -- Proxies, AFTER the behaviour: the permission is bob's, and control moved.
       Spec.assertBool s (offered shown) "though the face-up Memnite exiled with Urianger is"
@@ -1244,13 +1244,13 @@ uriangerSpec s registry =
       let landPlayFrom oid =
             let played = S.runPure exilingAnswer gs (Cast.playLand Settle.none False S.alice oid Nothing)
              in S.runPure exilingAnswer played (Engine.settleForPriority >> Monad.void Stack.resolveTop)
-          offered oid = any (isPlayOf oid) (Action.legalActions S.alice gs)
+          offered oid = Foldable.any (isPlayOf oid) (Action.legalActions S.alice gs)
       -- The gameplay-level claims, first.
       Spec.assertEqWith s "CR 305.1: the Island played from exile gains alice 2 life" (S.lifeOf S.alice (landPlayFrom exiledIsland)) (Just 22)
       Spec.assertEqWith s "and the Island played from her hand gains nothing" (S.lifeOf S.alice (landPlayFrom handIsland)) (Just 20)
       -- The fixture: both plays were legal, and both landed.
       Spec.assertBool s (offered exiledIsland && offered handIsland) "alice is offered both land plays"
-      Spec.assertEqWith s "each Island reached the battlefield" (fmap (length . Game.zoneMembers Zone.Battlefield S.alice . landPlayFrom) [exiledIsland, handIsland]) [2, 2]
+      Spec.assertEqWith s "each Island reached the battlefield" (fmap (Foldable.length . Game.zoneMembers Zone.Battlefield S.alice . landPlayFrom) [exiledIsland, handIsland]) [2, 2]
 
     -- CR 601.2f: "spells you cast this way cost {2} less to cast". Two
     -- Mountains pay a Hill Giant ({3}{R}) cast from among the cards exiled with
@@ -1258,7 +1258,7 @@ uriangerSpec s registry =
     -- not castable off them.
     Spec.it s "CR 601.2f a spell cast with Play Arcanum costs {2} less, and the same spell from hand does not" $ do
       (exiledGiant, handGiant, gs) <- uriangerPlayBoard s registry "Hill Giant" 2
-      let offered oid = any (S.isCastOf oid) (Action.legalActions S.alice gs)
+      let offered oid = Foldable.any (S.isCastOf oid) (Action.legalActions S.alice gs)
           -- Cast as the offered action names it: Draw Arcanum exiled the card
           -- face down, and CR 708.2a leaves it no name of its own until then.
           casting = case ( do
@@ -1271,7 +1271,7 @@ uriangerSpec s registry =
           cast = S.runPure exilingAnswer gs casting
           giants = filter (\oid -> fmap S.nameOf (Game.cardOf oid cast) == Just (CardName.MkCardName (Text.pack "Hill Giant"))) (Game.zoneMembers Zone.Battlefield S.alice cast)
       -- The gameplay-level claims, first.
-      Spec.assertEqWith s "CR 601.2f: the exiled Hill Giant resolves off two Mountains" (length giants) 1
+      Spec.assertEqWith s "CR 601.2f: the exiled Hill Giant resolves off two Mountains" (Foldable.length giants) 1
       Spec.assertBool s (not (offered handGiant)) "and the one in her hand, which no permission reduces, is not castable off them"
       Spec.assertBool s (offered exiledGiant) "the exiled Hill Giant is offered"
 
@@ -1291,8 +1291,8 @@ uriangerSpec s registry =
             pure name
           cast = S.runPure exilingAnswer gs (Cast.castSpell S.manaPerformer S.alice exiledRatchet racer Facing.FaceUp >> Monad.void Stack.resolveTop)
           racers = filter (\oid -> Projection.namesOf oid cast == Set.singleton racer) (Game.zoneMembers Zone.Battlefield S.alice cast)
-      Spec.assertEqWith s "CR 702.162a cast converted from exile, it arrives as Ratchet, Rescue Racer" (length racers) 1
-      Spec.assertBool s (elem racer offeredNames) "and the converted face is offered there"
+      Spec.assertEqWith s "CR 702.162a cast converted from exile, it arrives as Ratchet, Rescue Racer" (Foldable.length racers) 1
+      Spec.assertBool s (Foldable.elem racer offeredNames) "and the converted face is offered there"
 
 -- Urianger's play board: alice's Urianger and `mountains` Mountains, one copy
 -- of `name` on top of her library and another in her hand, Draw Arcanum run

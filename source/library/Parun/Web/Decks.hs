@@ -233,7 +233,7 @@ detailView screen =
                   Element.el "input" ["rename-name"] [Element.attr "id" (Text.pack "rename-name"), Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "value" typed, Element.attr "data-focus" Text.empty, Element.attr "data-enter" (Text.pack "save-rename"), Element.on "input" MkRenameName] []
                 ]
                   <> ( do
-                         Monad.guard (not (null problems))
+                         Monad.guard (not (Foldable.null problems))
                          [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) problems)]
                      )
                   <> [ Element.el

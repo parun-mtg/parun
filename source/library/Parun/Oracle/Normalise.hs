@@ -49,7 +49,8 @@ normalise name =
 -- "she" or "him" is written "it", the pronoun the renderer gives the source
 -- (Edgar, Ancient Bloodlord's "He gains menace"; Scarlet Spider, Kaine's
 -- "on him"), and their "his owner" and "her owner" are written "its owner"
--- (Bob, Reluctant HYDRA Agent).
+-- (Bob, Reluctant HYDRA Agent). "Her" is also a possessive, so it is written
+-- "it" only after "counter on" (Mockingbird, Bobbi Morse).
 selfReferences :: CardName.CardName -> Text.Text -> Text.Text
 selfReferences name =
   let full = Text.toLower (CardName.unwrap name)
@@ -65,7 +66,7 @@ selfReferences name =
         title : _ : rest | Just (_, final) <- List.unsnoc rest -> Text.unwords [title, final]
         _ -> Text.empty
       regnal = case List.unsnoc (Text.words short) of
-        Just (rest@(_ : _ : _), numeral) | Text.all (\x -> Foldable.elem x "ivxlc") numeral -> Text.unwords rest
+        Just (rest@(_ : _ : _), numeral) | Text.all (\x -> Foldable.elem x ("ivxlc" :: String)) numeral -> Text.unwords rest
         _ -> Text.empty
    in referring [full, short, titled, regnal, beforeOf, epithet " the ", epithet " of "]
 
@@ -82,7 +83,7 @@ referring :: [Text.Text] -> Text.Text -> Text.Text
 referring names text =
   let nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft"]
       named = Foldable.foldl' (\t needle -> replaceWord needle (Text.pack "~") t) text (nouns <> names)
-      pronouns = fmap (\pronoun -> (pronoun, "it")) ["he", "she", "him"] <> [("his owner", "its owner"), ("her owner", "its owner")]
+      pronouns = fmap (\pronoun -> (pronoun, "it")) ["he", "she", "him"] <> [("counter on her", "counter on it"), ("his owner", "its owner"), ("her owner", "its owner")]
    in Foldable.foldl' (\t (pronoun, replacement) -> replaceWord (Text.pack pronoun) (Text.pack replacement) t) named pronouns
 
 -- | Every occurrence of the needle standing as whole words replaced, so a card
@@ -154,7 +155,7 @@ withoutHeadingsBut kept =
       flavorWord punctuation heading =
         maybe False (Char.isAlphaNum . fst) (Text.uncons heading)
           && not (Text.any (\x -> Foldable.elem x punctuation) (withoutThousandsSeparators heading))
-          && not (Text.all (\x -> Foldable.elem x "IVX") heading)
+          && not (Text.all (\x -> Foldable.elem x ("IVX" :: String)) heading)
           && Set.notMember (headingKey heading) kept
       withoutThousandsSeparators heading =
         let cs = Text.unpack heading

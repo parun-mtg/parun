@@ -8,6 +8,7 @@
 module Parun.DepartureSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -113,7 +114,7 @@ soleObjectOf printing gs =
   let isIt obj = case Object.source obj of
         Source.OfCard printingId -> Game.printingOf printingId gs == Just printing
         _ -> False
-   in List.find (\(_, obj) -> isIt obj) (Map.toList (GameState.objects gs))
+   in Foldable.find (\(_, obj) -> isIt obj) (Map.toList (GameState.objects gs))
 
 -- Hand `holder` control of a permanent by CR 110.2a alone, whoever owns it --
 -- the state the Towershell case reaches through the engine, written directly.
@@ -272,7 +273,7 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
     -- Command hold nothing here, so including them would pass vacuously --
     -- Game.zoneMembers filters through ownedBy, which is False for a
     -- deleted id regardless of whether it was ever a member.
-    Spec.assertEqWith s "nothing of bob's is left in any zone that received an object" (concatMap (\z -> Game.zoneMembers z S.bob gone) [Zone.Library, Zone.Hand, Zone.Graveyard, Zone.Battlefield, Zone.Stack]) []
+    Spec.assertEqWith s "nothing of bob's is left in any zone that received an object" (Foldable.concatMap (\z -> Game.zoneMembers z S.bob gone) [Zone.Library, Zone.Hand, Zone.Graveyard, Zone.Battlefield, Zone.Stack]) []
     Spec.assertEqWith s "and alice's permanent is untouched -- the sweep is keyed to the OWNER" (fmap Object.owner (Game.lookupObject aliceKeeps gone)) (Just S.alice)
 
   -- The gate's control, one card over and the same board otherwise: Humility
@@ -406,7 +407,7 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
         gone = S.departs Departure.Type.Conceded S.bob g5
         ownedBy who = Map.keys (Map.filter (\obj -> Object.owner obj == who) (GameState.objects gone))
         controlledBy who = filter (\oid -> Projection.controllerOf oid gone == Just who) (Map.keys (GameState.objects gone))
-    Spec.assertBool s (all (\oid -> Map.member oid (GameState.objects g5)) [bobsPiker, bobsSpell, bobsSlaver]) "the fixture put bob's permanent, spell, and Mindslaver into play before he left"
+    Spec.assertBool s (Foldable.all (\oid -> Map.member oid (GameState.objects g5)) [bobsPiker, bobsSpell, bobsSlaver]) "the fixture put bob's permanent, spell, and Mindslaver into play before he left"
     Spec.assertEqWith s "bob really controlled alice's Myr before he left" (Projection.controllerOf aliceMyr g5) (Just S.bob)
     Spec.assertEqWith s "bob owns nothing" (ownedBy S.bob) []
     Spec.assertEqWith s "bob controls nothing" (controlledBy S.bob) []
@@ -459,7 +460,7 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
         after = S.runPure S.identityAnswer settled Engine.priorityLoop
     Spec.assertEqWith s "carol both owns and controls the Soul Warden" (fmap Object.owner (Game.lookupObject wardenId board), Projection.controllerOf wardenId board) (Just S.carol, Just S.carol)
     Spec.assertEqWith s "carol gains 1 life: the trigger was hers all along" (S.lifeOf S.carol after) (Just 21)
-    Spec.assertEqWith s "the same settle that took bob out of the game put her trigger on the stack" (length (TurnRegisters.stack (GameState.turn settled)), statusOf S.bob settled) (1, Just (Status.Departed Departure.Type.Lost))
+    Spec.assertEqWith s "the same settle that took bob out of the game put her trigger on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled)), statusOf S.bob settled) (1, Just (Status.Departed Departure.Type.Lost))
 
   -- CR 800.4h inside CR 800.4a's own exile: the fourth clause happens after the
   -- player has left, so a CR 616.1 race over a permanent they control goes to

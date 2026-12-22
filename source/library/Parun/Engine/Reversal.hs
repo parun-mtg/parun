@@ -17,7 +17,6 @@
 -- Parun.Engine.Cost.composeReversal is the caller.
 module Parun.Engine.Reversal where
 
-import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import Data.List ((\\))
 import qualified Data.Map.Strict as Map
@@ -579,7 +578,7 @@ objectWith before entry between closed =
         source <- field Object.source
         zone <- field Object.zone
         tapped <-
-          if Object.tapped before /= Object.tapped entry && any ((/= Object.tapped entry) . Object.tapped) (between <> [closed])
+          if Object.tapped before /= Object.tapped entry && Foldable.any ((/= Object.tapped entry) . Object.tapped) (between <> [closed])
             then Just (Object.tapped closed)
             else field Object.tapped
         facing <- field Object.facing
@@ -907,7 +906,7 @@ pooled before entry closed =
   let without xs y = case break (== y) xs of
         (above, _ : below) -> Just (above <> below)
         (_, []) -> Nothing
-   in fmap (<> (before \\ entry)) (Monad.foldM without closed (entry \\ before))
+   in fmap (<> (before \\ entry)) (Foldable.foldlM without closed (entry \\ before))
 
 -- The rule every leaf takes. `before` is where the action began, `entry` where
 -- the mana window opened, `closed` where it shut.
@@ -927,8 +926,8 @@ leaf before entry closed
 -- `before`'s: that would put back a shuffle the window performed.
 libraryOrder :: (Eq a) => [a] -> [a] -> [a] -> [a]
 libraryOrder before entry closed =
-  let stayed = filter (\x -> elem x before || notElem x entry) closed
-      taken = fmap (\(i, x) -> (i, x)) (filter (\(_, x) -> notElem x entry && notElem x closed) (zip [0 :: Int ..] before))
+  let stayed = filter (\x -> Foldable.elem x before || Foldable.notElem x entry) closed
+      taken = fmap (\(i, x) -> (i, x)) (filter (\(_, x) -> Foldable.notElem x entry && Foldable.notElem x closed) (zip [0 :: Int ..] before))
    in putBackAt stayed taken
 
 -- A library the WHOLE action is reversed over, CR 734.1's last sentence still
@@ -937,7 +936,7 @@ libraryOrder before entry closed =
 -- caller. Where the membership is unchanged this is `since` itself.
 restoredOrder :: (Eq a) => [a] -> [a] -> [a]
 restoredOrder snapshot since =
-  putBackAt (filter (\y -> elem y snapshot) since) (filter (\(_, x) -> notElem x since) (zip [0 :: Int ..] snapshot))
+  putBackAt (filter (\y -> Foldable.elem y snapshot) since) (filter (\(_, x) -> Foldable.notElem x since) (zip [0 :: Int ..] snapshot))
 
 -- Each card at its index, in ascending order of index.
 putBackAt :: [a] -> [(Int, a)] -> [a]
@@ -983,5 +982,5 @@ members before entry closed =
 -- not -- so this answers a sequence rather than a Maybe.
 elements :: (Eq a) => [a] -> [a] -> [a] -> [a]
 elements before entry closed =
-  filter (\x -> elem x closed || notElem x entry) before
-    <> filter (\x -> notElem x before && notElem x entry) closed
+  filter (\x -> Foldable.elem x closed || Foldable.notElem x entry) before
+    <> filter (\x -> Foldable.notElem x before && Foldable.notElem x entry) closed

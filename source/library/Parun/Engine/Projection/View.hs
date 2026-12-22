@@ -136,7 +136,7 @@ viewOfCardLapsed :: Set.Set Condition.Type.Condition -> Face.Face Card.Type.Card
 viewOfCardLapsed lapsed face =
   let typeLine = Face.typeLine face
       roster = filter (Count.grantHeld lapsed) (printedAbilitiesOf face)
-      activated = ManaAbility.abilityCosts (length (Subtype.intrinsicMana (TypeLine.types typeLine) (Set.fromList (TypeLine.subtypes typeLine)))) roster
+      activated = ManaAbility.abilityCosts (Foldable.length (Subtype.intrinsicMana (TypeLine.types typeLine) (Set.fromList (TypeLine.subtypes typeLine)))) roster
    in Filter.MkView
         { -- CR 201.1 off the printed FACE. A multi-faced card's combined view
           -- carries the halves joined for rendering (Engine.Card.merge2); CR
@@ -427,38 +427,38 @@ printedHasAbility activated face = maybe (printedHasAnyAbility activated face) (
 -- abilityNameOffends keeps it out of card data.
 printedHasNamedAbility :: AbilityName.AbilityName -> Face.Face Card.Type.Card -> Bool
 printedHasNamedAbility name face =
-  elem (Just name) (fmap ActivatedAbility.name (Face.activatedAbilities face))
-    || elem (Just name) (fmap TriggeredAbility.name (Face.triggeredAbilities face))
-    || elem (Just name) (fmap PrintedReplacement.name (Face.replacementEffects face))
+  Foldable.elem (Just name) (fmap ActivatedAbility.name (Face.activatedAbilities face))
+    || Foldable.elem (Just name) (fmap TriggeredAbility.name (Face.triggeredAbilities face))
+    || Foldable.elem (Just name) (fmap PrintedReplacement.name (Face.replacementEffects face))
 
 printedHasAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> Face.Face Card.Type.Card -> Bool
 printedHasAnyAbility activated face =
   let types = TypeLine.types (Face.typeLine face)
-   in not (null activated)
+   in not (Foldable.null activated)
         || not (Map.null (Face.keywords face))
         || Maybe.isJust (Face.characteristicPT face)
         || Maybe.isJust (Face.characteristicColors face)
-        || not (null (Face.triggeredAbilities face))
-        || not (null (Face.replacementEffects face))
-        || not (null (Face.staticAbilities face))
-        || not (null (Face.playerAbilities face))
+        || not (Foldable.null (Face.triggeredAbilities face))
+        || not (Foldable.null (Face.replacementEffects face))
+        || not (Foldable.null (Face.staticAbilities face))
+        || not (Foldable.null (Face.playerAbilities face))
         || ruleAbilitiesOfFace face /= mempty
-        || not (null (Face.specialActions face))
-        || not (null (Face.costReductions face))
-        || not (null (Face.alternativeCosts face))
-        || not (null (Face.additionalCosts face))
-        || not (null (Face.additionalCostChoices face))
-        || not (null (Face.optionalCosts face))
-        || not (null (Face.enchant face))
-        || not (null (Face.castingPermissions face))
-        || not (null (Face.castingRestrictions face))
-        || not (null (Face.mulliganActions face))
-        || not (null (Face.openingHandActions face))
-        || not (null (Face.gameStartActions face))
+        || not (Foldable.null (Face.specialActions face))
+        || not (Foldable.null (Face.costReductions face))
+        || not (Foldable.null (Face.alternativeCosts face))
+        || not (Foldable.null (Face.additionalCosts face))
+        || not (Foldable.null (Face.additionalCostChoices face))
+        || not (Foldable.null (Face.optionalCosts face))
+        || not (Foldable.null (Face.enchant face))
+        || not (Foldable.null (Face.castingPermissions face))
+        || not (Foldable.null (Face.castingRestrictions face))
+        || not (Foldable.null (Face.mulliganActions face))
+        || not (Foldable.null (Face.openingHandActions face))
+        || not (Foldable.null (Face.gameStartActions face))
         || Face.counterability face /= Counterability.Counterable
         || Face.copyability face /= Copyability.Copyable
-        || any (\x -> Set.member x types) [CardType.Planeswalker, CardType.Battle]
-        || (any (\x -> Set.member x types) [CardType.Instant, CardType.Sorcery] && not (null (Modal.Type.modes (Face.spell face))))
+        || Foldable.any (\x -> Set.member x types) [CardType.Planeswalker, CardType.Battle]
+        || (Foldable.any (\x -> Set.member x types) [CardType.Instant, CardType.Sorcery] && not (Foldable.null (Modal.Type.modes (Face.spell face))))
 
 -- viewOfCard's activated-ability roster: the face's own list and rule 702's.
 printedAbilitiesOf :: Face.Face Card.Type.Card -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
@@ -514,7 +514,7 @@ printedToughness face = case Face.characteristicPT face of
 -- CR 302.6: has `controller` had this object under their control continuously
 -- since their most recent turn began? Object.sickness is the engine's record of
 -- rule 302.6's condition, and it names a PLAYER because the rule's subject is
--- one: Parun.Engine.Engine.checkControlContinuity drops a `Settled p` the moment p stops
+-- one: Parun.Engine.Summoning.checkControlContinuity drops a `Settled p` the moment p stops
 -- controlling the object, so the comparison is what makes a creature stolen this
 -- turn answer False under its NEW controller as well as its old one.
 settledUnder :: ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> GameState.GameState -> Bool
@@ -696,19 +696,19 @@ viewOfCharacteristics peers oid pc controller counters gs =
           | Set.notMember oid (Combat.attackingNothing (TurnRegisters.combat (GameState.turn gs))),
             Set.member pw (GameState.battlefield gs),
             Maybe.maybe
-              (List.any (\defending -> controllerOf pw gs == Just defending) (Defender.defendingPlayers gs))
+              (Foldable.any (\defending -> controllerOf pw gs == Just defending) (Defender.defendingPlayers gs))
               (\seat -> controllerOf pw gs == Just seat)
               (Map.lookup oid (Combat.attackedUnder (TurnRegisters.combat (GameState.turn gs)))),
             -- CR 506.4's protector clause for one that is a battle too. A
             -- regression fence, as below: the battle field's twin arm is the
             -- proven one.
             attackedProtectorHeld oid target gs,
-            any (Set.member CardType.Planeswalker . Filter.cardTypes) (peers pw),
+            Foldable.any (Set.member CardType.Planeswalker . Filter.cardTypes) (peers pw),
             -- CR 506.4e's second sentence, Parun.Engine.Combat.noteAttackingNothing's
             -- walkerUnprotected asked live. A regression fence: no test reads this
             -- field mid-resolution on that board.
             Map.notMember oid (Combat.attackedControlledBy (TurnRegisters.combat (GameState.turn gs)))
-              || any (Set.member CardType.Battle . Filter.cardTypes) (peers pw)
+              || Foldable.any (Set.member CardType.Battle . Filter.cardTypes) (peers pw)
               || controllerOf pw gs == Battle.protectorOf pw gs ->
               controllerOf pw gs
         -- CR 506.4e: a battle announcement whose permanent stopped being a
@@ -723,8 +723,8 @@ viewOfCharacteristics peers oid pc controller counters gs =
             attackedProtectorHeld oid target gs,
             Maybe.isJust (Battle.protectorOf pw gs),
             controllerOf pw gs == Battle.protectorOf pw gs,
-            List.any (\defending -> controllerOf pw gs == Just defending) (Defender.defendingPlayers gs),
-            any (Set.member CardType.Planeswalker . Filter.cardTypes) (peers pw) ->
+            Foldable.any (\defending -> controllerOf pw gs == Just defending) (Defender.defendingPlayers gs),
+            Foldable.any (Set.member CardType.Planeswalker . Filter.cardTypes) (peers pw) ->
               controllerOf pw gs
         _ -> Nothing,
       -- CR 310.9d: the SAME map's last arm, followed to the attacked battle's
@@ -777,7 +777,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
             Set.member battle (GameState.battlefield gs),
             attackedControllerHeld oid target gs,
             attackedProtectorHeld oid target gs,
-            any (Set.member CardType.Battle . Filter.cardTypes) (peers battle) ->
+            Foldable.any (Set.member CardType.Battle . Filter.cardTypes) (peers battle) ->
               Battle.protectorOf battle gs
         -- CR 506.4e: a planeswalker announcement whose permanent is a battle
         -- too, or stopped being a planeswalker but is still a battle, is a battle
@@ -789,7 +789,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
             Set.member battle (GameState.battlefield gs),
             attackedControllerHeld oid target gs,
             attackedProtectorHeld oid target gs,
-            any (Set.member CardType.Battle . Filter.cardTypes) (peers battle) ->
+            Foldable.any (Set.member CardType.Battle . Filter.cardTypes) (peers battle) ->
               Battle.protectorOf battle gs
         _ -> Nothing,
       -- CR 509.1g: likewise. Combat.blockers is keyed by ATTACKER, so blocking is
@@ -850,7 +850,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.dealtDamageEarlier = Count.dealtDamageEarlier oid gs,
       -- CR 302.6: Object.sickness, compared against the PROJECTED controller
       -- rather than read as a bare flag -- rule 302.6's subject is a player, so
-      -- `Settled` names one, and Parun.Engine.Engine.checkControlContinuity drops a
+      -- `Settled` names one, and Parun.Engine.Summoning.checkControlContinuity drops a
       -- settle whose player stopped controlling the object.
       Filter.controlledSinceTurnBegan = settledUnder oid controller gs,
       -- CR 701.3a: not a characteristic, so the attachment comes off
@@ -1018,7 +1018,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.paidCosts = foldMap Object.paidCosts (Game.lookupObject oid gs),
       -- CR 702.104b: read live off the object, with no last-known override, for
       -- the reason the field's own comment in Parun.Engine.Filter gives.
-      Filter.tributePaid = any Object.tributePaid (Game.lookupObject oid gs),
+      Filter.tributePaid = Foldable.any Object.tributePaid (Game.lookupObject oid gs),
       -- CR 400.7d: read live off the object. For one that has left its zone,
       -- Count.lastKnownView overrides this with LastKnown.castUsing.
       Filter.castUsing = Object.castUsing =<< Game.lookupObject oid gs,
@@ -1028,9 +1028,9 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 719.3c / 719.3d: a copy's answer rides its copiable values (CR
       -- 719.2a); the object's own flag answers for an original whose copiable
       -- values are something else's, face down (CR 708.2) or a copy (CR 707.2).
-      Filter.prototyped = PC.prototyped pc || any Object.prototyped (Game.lookupObject oid gs),
+      Filter.prototyped = PC.prototyped pc || Foldable.any Object.prototyped (Game.lookupObject oid gs),
       -- CR 723.3c / 723.3d: read live off the object, `tributePaid`'s posture.
-      Filter.preparedSpell = any Object.castPrepared (Game.lookupObject oid gs),
+      Filter.preparedSpell = Foldable.any Object.castPrepared (Game.lookupObject oid gs),
       -- CR 700.2 / 700.2d: the modes the projection prints, the chosen ones
       -- off the object's bindings, live.
       Filter.modesChosen = modesChosenOf oid pc controller gs,
@@ -1059,11 +1059,11 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- PROJECTION, so a land that lost its basic land type in layer 4 has lost
       -- the ability with it (CR 305.7) and one that lost all its abilities in
       -- layer 6 has too (CR 613.1f).
-      Filter.activatedAbilityCosts = ManaAbility.abilityCosts (length (Subtype.intrinsicManaOf pc)) (abilitiesFromCharacteristics peers pc oid gs),
+      Filter.activatedAbilityCosts = ManaAbility.abilityCosts (Foldable.length (Subtype.intrinsicManaOf pc)) (abilitiesFromCharacteristics peers pc oid gs),
       -- CR 113.1a off the PROJECTION, `activatedAbilityCosts` above among its
       -- disjuncts: a layer-6 grant or wipe moves it (CR 613.1f), and a face-down
       -- permanent's projection holds no ability (CR 708.2a).
-      Filter.hasAbility = Count.characteristicsHaveAbility (ManaAbility.abilityCosts (length (Subtype.intrinsicManaOf pc)) (abilitiesFromCharacteristics peers pc oid gs)) pc,
+      Filter.hasAbility = Count.characteristicsHaveAbility (ManaAbility.abilityCosts (Foldable.length (Subtype.intrinsicManaOf pc)) (abilitiesFromCharacteristics peers pc oid gs)) pc,
       -- CR 702.184c / 702.179d off the PROJECTION, applyModification's GrantsController
       -- arm being layer 6's only writer.
       Filter.controllerGrants = PC.controllerGrants pc,
@@ -1088,7 +1088,7 @@ attackingAloneAmong oid attackers = case Map.lookup oid attackers of
         alone among = case among of
           AloneAmong.EveryAttacker -> Map.null others
           AloneAmong.AttackersOfItsPlayer -> case attacked of
-            AttackTarget.OfPlayer _ -> notElem attacked (Map.elems others)
+            AttackTarget.OfPlayer _ -> Foldable.notElem attacked (Map.elems others)
             _ -> False
      in Set.fromList (filter alone [minBound .. maxBound])
 
@@ -1129,7 +1129,7 @@ attackedProtectorHeld attacker target gs =
         AttackTarget.OfPlaneswalker pw -> maybe True (held pw) (Map.lookup attacker (Combat.attackedProtectedBy c))
         AttackTarget.OfBattle battle ->
           maybe
-            (List.any (held battle) (Defender.defendingPlayers gs))
+            (Foldable.any (held battle) (Defender.defendingPlayers gs))
             (held battle)
             (Map.lookup attacker (Combat.attackedUnder c))
 
@@ -1148,7 +1148,7 @@ modesChosenOf oid pc controller gs = case Game.lookupObject oid gs of
       not (Game.isAbility oid gs),
       Modal.modeCount (PC.spell pc) >= 2 ->
         Just
-          ( if any ((/= controller) . Just) (Map.lookup Binding.modeChooser (Binding.playerSlots (Object.bindings o)))
+          ( if Foldable.any ((/= controller) . Just) (Map.lookup Binding.modeChooser (Binding.playerSlots (Object.bindings o)))
               then 0
               else Natural.length (Binding.modesOf (Object.bindings o))
           )
@@ -1169,7 +1169,7 @@ copiableCharacteristics :: ObjectId.ObjectId -> GameState.GameState -> PC.Projec
 copiableCharacteristics oid gs =
   let rebuilt owed face =
         let excepted = withCopyExceptions Nothing Nothing (foldMap PC.exceptions owed) (baseCharacteristics face oid gs)
-         in List.foldl' (flip withMergedAbilities) excepted (foldMap PC.mergedDonors owed)
+         in Foldable.foldl' (flip withMergedAbilities) excepted (foldMap PC.mergedDonors owed)
    in case copiableReadingOf oid gs of
         Snapshot snapshot -> snapshot
         -- CR 709.5's last sentence puts a copy of a Room on this arm rather than the
@@ -1204,8 +1204,8 @@ copiableCharacteristics oid gs =
 -- settled list no longer asks about.
 withCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 withCopyExceptions this own exceptions pc =
-  (List.foldl' (applyCopyException this own) pc exceptions)
-    { PC.exceptions = PC.exceptions pc <> concatMap (settleCopyException this own) exceptions
+  (Foldable.foldl' (applyCopyException this own) pc exceptions)
+    { PC.exceptions = PC.exceptions pc <> Foldable.concatMap (settleCopyException this own) exceptions
     }
 
 -- CR 707.9: an exception with the copy effect's context answered, so it means
@@ -1271,7 +1271,7 @@ keptActivated activated =
 -- 707.9b), so a Clone of a Dack's Duplicate loses the Duplicate's haste too.
 -- Parun.KeywordTriggerSpec's Backup group's CR 702.165c cases prove it.
 withoutExceptedAbilities :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
-withoutExceptedAbilities pc = List.foldl' withoutExceptedAbility pc (PC.exceptions pc)
+withoutExceptedAbilities pc = Foldable.foldl' withoutExceptedAbility pc (PC.exceptions pc)
 
 -- One arm per CopyException constructor, applyCopyException's reason. Each
 -- removes the LAST equal instance, the one applyCopyException appended.
@@ -1888,7 +1888,7 @@ abilityFaceOf oid obj gs
   | Game.keptFaceDown oid gs = Nothing
   | otherwise =
       let stamped =
-            if Maybe.isNothing (Game.copyStampOf obj) && not (Object.flipped obj) && null (StoredEffects.copyEffects (GameState.stored gs))
+            if Maybe.isNothing (Game.copyStampOf obj) && not (Object.flipped obj) && Foldable.null (StoredEffects.copyEffects (GameState.stored gs))
               then Nothing
               else copiableSnapshotOf oid gs
           overlay face pc =
@@ -1941,7 +1941,7 @@ textBoxHolderOf oid gs =
         | x == a = b
         | x == b = a
         | otherwise = x
-   in List.foldl' step oid swaps
+   in Foldable.foldl' step oid swaps
 
 -- CR 612.5 / 608.2h: the copy snapshot `carrier`'s rules text is read from,
 -- `holder` being textBoxHolderOf's answer. copiableSnapshotOf's, except for a
@@ -1970,7 +1970,7 @@ staticTimestampOf carrier obj gs
       let touching eff = case (ContinuousEffect.modification eff, ContinuousEffect.affected eff) of
             (Modification.ExchangeTextBoxes, Affected.TheseObjects pair) | Set.member carrier pair -> Just (ContinuousEffect.timestamp eff)
             _ -> Nothing
-       in List.foldl' max (Object.timestamp obj) (Maybe.mapMaybe touching (StoredEffects.continuousEffects (GameState.stored gs)))
+       in Foldable.foldl' max (Object.timestamp obj) (Maybe.mapMaybe touching (StoredEffects.continuousEffects (GameState.stored gs)))
 
 -- CR 707.2a: the static abilities this object's copiable rules text gives it --
 -- its copy snapshot's when it has one, its printed face's otherwise. Equal to
@@ -2081,7 +2081,7 @@ grantedStaticAbilitiesOf oid gs =
                 GrantedAbility.Static sa <- AbilitySticker.abilities sticker
                 pure (StickerPlacement.timestamp placement, sa)
         _ -> []
-   in List.sortOn fst (concatMap grant (StoredEffects.continuousEffects (GameState.stored gs)) <> stickered)
+   in List.sortOn fst (Foldable.concatMap grant (StoredEffects.continuousEffects (GameState.stored gs)) <> stickered)
 
 -- CR 116.2: the special actions this object's copiable rules text grants -- its
 -- copy snapshot's when it has one, its printed face's otherwise.
@@ -2256,6 +2256,7 @@ noCharacteristics =
       PC.hasFullText = False,
       PC.wordChanges = [],
       PC.textChangedKeywords = Map.empty,
+      PC.rewordedKeywords = Map.empty,
       PC.combatDamageAmount = Nothing,
       PC.combatDamageOptions = Map.empty,
       -- CR 702.184c: an ability on the stack grants nothing to its
@@ -2345,7 +2346,7 @@ baseCharacteristics printed oid gs = case printed of
   -- look (CR 406.3), and never this projection. CR 110.5d keeps this apart from
   -- Object.facing, which is CR 708's face-down PERMANENT and reaches the
   -- projection through Game.faceOf.
-  Just _ | any Object.exiledFaceDown (Game.lookupObject oid gs) -> noCharacteristics
+  Just _ | Foldable.any Object.exiledFaceDown (Game.lookupObject oid gs) -> noCharacteristics
   -- CR 121.8: so is a card drawn while a spell is being cast or an ability
   -- activated, until it becomes cast or activated. Parun.Engine.Cost's
   -- discardCandidates reads this seam, which is how the card "can't be used to
@@ -2412,7 +2413,7 @@ baseCharacteristics printed oid gs = case printed of
               -- game does not know (Game.frontFaceOfPrinting), which is Nothing.
               PC.manaValue = case Game.manaCostFacesOf oid gs of
                 faces | Seq.null faces -> Nothing
-                faces -> Just (sum (fmap Quantity.manaValueOf faces)),
+                faces -> Just (Foldable.sum (fmap Quantity.manaValueOf faces)),
               PC.power = seedPower,
               PC.toughness = seedToughness,
               PC.basePower = seedPower,
@@ -2477,6 +2478,7 @@ baseCharacteristics printed oid gs = case printed of
               -- The seed is CR 613.1's starting point, before layer 3 has run.
               PC.wordChanges = [],
               PC.textChangedKeywords = Map.empty,
+              PC.rewordedKeywords = Map.empty,
               -- CR 613.1's starting point, before rules-changing effects.
               PC.combatDamageAmount = Nothing,
               PC.combatDamageOptions = Map.empty,
@@ -2533,7 +2535,7 @@ baseCharacteristics printed oid gs = case printed of
               -- taps for the original's colours.
               PC.circled = Game.circledOf oid gs,
               -- CR 607.2p: rules text, so copiable for enchant's reason.
-              PC.definesChosenColor = any CharacteristicColors.chosen (Face.characteristicColors face),
+              PC.definesChosenColor = Foldable.any CharacteristicColors.chosen (Face.characteristicColors face),
               -- CR 707.2: rules text, so copiable.
               PC.countsAsNamedFor = Face.countsAsNamedFor face,
               -- CR 707.3: a copy stamp's alternative reading, which
@@ -2739,7 +2741,7 @@ definesEveryCreatureType = Set.member Keyword.Type.Changeling
 manaCostColors :: Maybe ManaCost.ManaCost -> Set.Set Color.Color
 manaCostColors mc = case mc of
   Nothing -> Set.empty
-  Just (ManaCost.MkManaCost symbols) -> Set.fromList (concatMap ManaSymbolText.symbolColors symbols)
+  Just (ManaCost.MkManaCost symbols) -> Set.fromList (Foldable.concatMap ManaSymbolText.symbolColors symbols)
 
 -- CR 113.6 / 614.12: the battlefield permanents whose static abilities FUNCTION
 -- right now. Everything on the battlefield, minus the permanents entering beside
@@ -2863,7 +2865,7 @@ targetsOfStackObject gs oid = Set.unions (Map.elems (targetSlotsOfStackObject gs
 -- unioned, so an object chosen by two instances of "target" counts twice. What
 -- Parun.Engine.Filter.View's `targetCount` is filled from.
 targetCountOfStackObject :: GameState.GameState -> ObjectId.ObjectId -> Natural.Type.Natural
-targetCountOfStackObject gs oid = sum (fmap Natural.length (Map.elems (targetSlotsOfStackObject gs oid)))
+targetCountOfStackObject gs oid = Foldable.sum (fmap Natural.length (Map.elems (targetSlotsOfStackObject gs oid)))
 
 -- The two above's shared read: the declared target slots' recipients, by slot.
 targetSlotsOfStackObject :: GameState.GameState -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
@@ -2946,7 +2948,7 @@ targetViewsOfStackObject peers gs oid =
 viewOfRecipient :: Count.ViewOf -> GameState.GameState -> Recipient.Recipient -> Maybe Filter.View
 viewOfRecipient peers gs r = case Recipient.playerOf r of
   Just pid
-    | List.elem pid (Game.stillPlaying gs) -> Just (Count.playerView gs pid)
+    | Foldable.elem pid (Game.stillPlaying gs) -> Just (Count.playerView gs pid)
     | otherwise -> Nothing
   Nothing -> Recipient.objectOf r >>= peers
 
@@ -2985,7 +2987,7 @@ controlGrants gs =
   let grantsOf permId = case Game.lookupObject permId gs of
         Nothing -> []
         Just permObj ->
-          let isControl sa = any isControlOp (StaticAbility.modifications sa)
+          let isControl sa = Foldable.any isControlOp (StaticAbility.modifications sa)
               isControlOp m = case m of
                 Modification.SetControllerToSource -> True
                 _ -> False
@@ -3001,7 +3003,7 @@ controlGrants gs =
               -- for the reason permanentParts gathers one.
               fmap (toGrant (staticTimestampOf permId permObj gs)) (filter keeps (staticAbilitiesOf permId gs))
                 <> fmap (\(ts, sa) -> toGrant (max (Object.timestamp permObj) ts) sa) (filter (keeps . snd) (grantedStaticAbilitiesOf permId gs))
-   in concatMap grantsOf (abilitySources gs)
+   in Foldable.concatMap grantsOf (abilitySources gs)
 
 -- CR 110.2 / 108.4a / 613.1b: an object's default controller, or its owner where
 -- it has none, overridden by layer-2 control effects applied in CR 613.7/613.8 order. A lean fold rather than the
@@ -3037,21 +3039,20 @@ controllerOfGiven grants oid gs = case Game.lookupObject oid gs of
             Just $ case Map.lookup oid (Snapshots.controlSample snapshots) of
               Just held
                 | held /= folded,
-                  any (Set.member folded) (Map.lookup oid (Snapshots.controlBarred snapshots)),
-                  List.elem held (Game.stillPlaying gs) ->
+                  Foldable.any (Set.member folded) (Map.lookup oid (Snapshots.controlBarred snapshots)),
+                  Foldable.elem held (Game.stillPlaying gs) ->
                     held
               _ -> folded
 
--- One layer-2 control effect as the fold applies it: a stored
--- Modification.SetController names its player, a control-granting static
--- ability (ControlGrant) hands over to its source's controller.
+-- One layer-2 control effect as the fold applies it: who it hands each object
+-- to, read against the running table's controllers.
 data ControlEffect = MkControlEffect
   { ceIndex :: Int,
     ceTimestamp :: Timestamp.Timestamp,
-    ceSource :: ObjectId.ObjectId,
-    ceAffected :: Affected.Affected,
-    cePlayer :: Maybe PlayerId.PlayerId,
-    ceCondition :: Maybe Condition.Type.Condition
+    -- Whether `ceMoves` ignores the table, so nothing can change what it does:
+    -- a stored effect's set is fixed at creation (CR 611.2c), its player named.
+    ceFixed :: Bool,
+    ceMoves :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Map.Map ObjectId.ObjectId PlayerId.PlayerId
   }
 
 -- CR 613.1b's layer 2 as one fold: every control effect, applied one at a time
@@ -3068,13 +3069,28 @@ data ControlEffect = MkControlEffect
 -- in timestamp order" proves the loop.
 layerTwo :: [ControlGrant] -> GameState.GameState -> Map.Map ObjectId.ObjectId PlayerId.PlayerId
 layerTwo grants gs =
-  let stored =
-        do
-          eff <- StoredEffects.continuousEffects (GameState.stored gs)
-          Modification.SetController pid <- [ContinuousEffect.modification eff]
-          pure (ContinuousEffect.timestamp eff, ContinuousEffect.source eff, ContinuousEffect.affected eff, Just pid, Nothing)
-      granted = fmap (\g -> (cgTimestamp g, cgSource g, cgAffected g, Nothing, cgCondition g)) grants
-      effects = zipWith (\i (ts, src, aff, who, cond) -> MkControlEffect i ts src aff who cond) [0 ..] (stored <> granted)
+  let stored = do
+        eff <- StoredEffects.continuousEffects (GameState.stored gs)
+        Modification.SetController pid <- [ContinuousEffect.modification eff]
+        pure (eff, pid)
+      -- CR 608.2f / 613.7b: the fixed rows at one timestamp are one effect
+      -- (Resolve.Common.asOneControlEffect, an exchange's two sides), so an
+      -- effect waiting on one of them waits for all. Rows are stored newest
+      -- first, and the newest wins, though no card's action moves one object twice.
+      -- data/scenarios's
+      -- the-fall-of-lord-konda-returns-control-magic-before-the-creature-it-enchants
+      -- proves it.
+      fixedRow (eff, pid) = case ContinuousEffect.affected eff of
+        Affected.TheseObjects oids -> Just (ContinuousEffect.timestamp eff, Map.fromSet (const pid) oids)
+        _ -> Nothing
+      fixedRows = Map.toAscList (Map.fromListWith (flip Map.union) (Maybe.mapMaybe fixedRow stored))
+      fixed (ts, moves) i = MkControlEffect i ts True (const moves)
+      loose (eff, pid) i = MkControlEffect i (ContinuousEffect.timestamp eff) False (\ctrl -> Map.fromSet (const pid) (controlNames ctrl gs (ContinuousEffect.source eff) (ContinuousEffect.affected eff)))
+      granted g i = MkControlEffect i (cgTimestamp g) False (grantMoves g)
+      effects = zipWith (\i build -> build i) [0 ..] (fmap fixed fixedRows <> fmap loose (filter (Maybe.isNothing . fixedRow) stored) <> fmap granted grants)
+      grantMoves g ctrl
+        | holdsIn ctrl g, Just pid <- ctrl (cgSource g) = Map.fromSet (const pid) (controlNames ctrl gs (cgSource g) (cgAffected g))
+        | otherwise = Map.empty
       controllerIn table o = case Map.lookup o table of
         Just pid -> Just pid
         Nothing -> fmap defaultControllerOf (Game.lookupObject o gs)
@@ -3086,25 +3102,14 @@ layerTwo grants gs =
       -- the clause is one this effect waits on (CR 613.8a). Parun.AuraSpec's
       -- "CR 604.2/613.8a a control grant applies only while its as-long-as
       -- clause holds" proves both.
-      holdsIn ctrl e = case ceCondition e of
+      holdsIn ctrl g = case cgCondition g of
         Nothing -> True
         Just cond ->
-          let src = ceSource e
+          let src = cgSource g
               lean = Just . leanViewOf ctrl gs
            in Condition.holds lean (SourceContext.staticContext lean gs (ctrl src) src) gs src cond
-      outcome table e =
-        let ctrl = controllerIn table
-            named = if holdsIn ctrl e then controlNames ctrl gs (ceSource e) (ceAffected e) else Set.empty
-         in (named, Foldable.asum [cePlayer e, ctrl (ceSource e)])
-      apply table e = case outcome table e of
-        (named, Just pid) -> Set.foldr (\y -> Map.insert y pid) table named
-        (_, Nothing) -> table
-      -- A stored effect's set is fixed at creation (CR 611.2c) and its player
-      -- named, so nothing can change what it does.
-      fixed e = Maybe.isJust (cePlayer e) && isTheseObjects (ceAffected e)
-      isTheseObjects a = case a of
-        Affected.TheseObjects _ -> True
-        _ -> False
+      outcome table e = ceMoves e (controllerIn table)
+      apply table e = Map.union (outcome table e) table
       go table pending = case pending of
         [] -> table
         _ ->
@@ -3113,11 +3118,11 @@ layerTwo grants gs =
               afterOf = Map.fromList (fmap (\f -> (ceIndex f, apply table f)) pending)
               dependsOn e f =
                 ceIndex f /= ceIndex e
-                  && not (fixed e)
+                  && not (ceFixed e)
                   && case Map.lookup (ceIndex f) afterOf of
                     Just after -> after /= table && Just (outcome after e) /= Map.lookup (ceIndex e) now
                     Nothing -> False
-              waits e = any (dependsOn e) pending
+              waits e = Foldable.any (dependsOn e) pending
               ready = filter (not . waits) pending
               edges = Map.fromList (fmap (\e -> (ceIndex e, fmap ceIndex (filter (dependsOn e) pending))) pending)
               reach seen queue = case queue of
@@ -3134,12 +3139,12 @@ layerTwo grants gs =
                 [] -> case filter onCycle pending of
                   [] -> pending
                   cyclic -> cyclic
-              next = List.minimumBy (Ord.comparing (\e -> (ceTimestamp e, ceIndex e))) batch
+              next = Foldable.minimumBy (Ord.comparing (\e -> (ceTimestamp e, ceIndex e))) batch
            in go (apply table next) (filter ((/= ceIndex next) . ceIndex) pending)
       byTimestamp = List.sortOn (\e -> (ceTimestamp e, ceIndex e))
    in -- Nothing waits when every effect is fixed, so CR 613.7 alone orders them.
-      if all fixed effects
-        then List.foldl' apply Map.empty (byTimestamp effects)
+      if Foldable.all ceFixed effects
+        then Foldable.foldl' apply Map.empty (byTimestamp effects)
         else go Map.empty effects
 
 -- CR 801.2d: is this object within @you@'s range of influence -- controlled by a
@@ -3181,7 +3186,7 @@ inSourceRangeUnder :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectI
 inSourceRangeUnder ctrl protector source oid gs =
   Map.null (RangeOfInfluence.unwrap (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))))
     || Plane.exemptFromRange source gs
-    || all (\you -> objectInRangeUnder ctrl protector you oid gs) (ctrl source)
+    || Foldable.all (\you -> objectInRangeUnder ctrl protector you oid gs) (ctrl source)
 
 -- Which objects an affected set NAMES, for the CR 613.1b layer-2 control fold,
 -- with every controller it needs read off `ctrl` -- the fold's running table.
@@ -3247,7 +3252,7 @@ controlReaches :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> GameState.Ga
 controlReaches ctrl gs source oid =
   Map.null (RangeOfInfluence.unwrap (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))))
     || Plane.exemptFromRange source gs
-    || all (\you -> objectInRangeUnder ctrl (\o -> Battle.protectorOf o gs) you oid gs) (ctrl source)
+    || Foldable.all (\you -> objectInRangeUnder ctrl (\o -> Battle.protectorOf o gs) you oid gs) (ctrl source)
 
 -- Does `oid` match a layer-2 affected set's Filter, read at the copiable values
 -- controlNames explains and with CR 109.5's "you" bound to the SOURCE's

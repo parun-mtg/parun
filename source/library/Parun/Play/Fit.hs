@@ -46,11 +46,11 @@ main arguments = do
   contents <- traverse TextIO.readFile files
   case traverse rowsOf contents of
     Left problem -> TextIO.hPutStrLn IO.stderr problem >> Exit.exitFailure
-    Right parsed -> case fit (concat parsed) of
+    Right parsed -> case fit (Foldable.concat parsed) of
       Left problem -> TextIO.hPutStrLn IO.stderr problem >> Exit.exitFailure
       Right fitted -> do
-        mapM_ TextIO.putStrLn (report fitted)
-        Monad.forM_
+        Foldable.traverse_ TextIO.putStrLn (report fitted)
+        Foldable.for_
           ( do
               Out path <- flags
               pure path
@@ -70,7 +70,7 @@ fromArguments arguments = do
 -- | Whether the last help flag asks for the usage.
 helped :: [Flag] -> Bool
 helped flags =
-  List.foldl'
+  Foldable.foldl'
     (\_ flag -> flag)
     False
     ( do
@@ -129,14 +129,14 @@ rowsOf contents =
   let parsed line = case Text.Extra.splitOn (pure '\t') line of
         key : turn : winner : counts -> do
           turnNumber <- Read.readMaybe (Text.unpack turn)
-          seat <- Monad.mfilter (\x -> elem x seats) (Read.readMaybe (Text.unpack winner))
+          seat <- Monad.mfilter (\x -> Foldable.elem x seats) (Read.readMaybe (Text.unpack winner))
           numbers <- traverse (Read.readMaybe . Text.unpack) counts
-          Monad.guard (length numbers == width * length seats)
+          Monad.guard (Foldable.length numbers == width * Foldable.length seats)
           features <- Monad.zipWithM (\n chunk -> (,) (Command.idOf n) <$> featuresFrom chunk) seats (chunked numbers)
           pure (key, Command.idOf seat, Position.MkPosition {Position.turn = turnNumber, Position.features = Map.fromList features})
         _ -> Nothing
-      width = length Search.featureFields
-      chunked numbers = fmap (\k -> take width (drop (width * k) numbers)) [0 .. length seats - 1]
+      width = Foldable.length Search.featureFields
+      chunked numbers = fmap (\k -> take width (drop (width * k) numbers)) [0 .. Foldable.length seats - 1]
    in case Text.lines contents of
         first : rest | first == header -> traverse (\line -> maybe (Left (Text.pack "not a position: " <> line)) Right (parsed line)) (filter (not . Text.null) rest)
         _ -> Left (Text.pack "not a positions file: its first line is not the header parun match --positions writes")
@@ -186,7 +186,7 @@ fit rows = do
   let count = Natural.length (Set.fromList (fmap (\(key, _, _) -> key) rows))
       summed samples = do
         (w, won, x) <- samples
-        pure (w, won, [sum x])
+        pure (w, won, [Foldable.sum x])
       fitted with kept = newton (crossValidated with kept) (samplesOf with kept)
       chosen = crossValidated plain rows
   Monad.when (count < 2) $ Left (Text.pack "too few games to hold any out: fit needs positions from at least two games")
@@ -215,9 +215,9 @@ crossLoss train samples rows =
   let held k =
         let within = fifth k rows
             (inside, outside) = List.partition (\(key, _, _) -> Set.member key within) rows
-         in if null inside || null outside then (0, 0) else lossTotal (train outside) (samples inside)
+         in if Foldable.null inside || Foldable.null outside then (0, 0) else lossTotal (train outside) (samples inside)
       totals = fmap held [0 .. 4]
-   in sum (fmap fst totals) / max 1e-12 (sum (fmap snd totals))
+   in Foldable.sum (fmap fst totals) / max 1e-12 (Foldable.sum (fmap snd totals))
 
 -- | Of 'ridges', the one under which the fit to four fifths of the games
 -- predicts the other fifth best ('crossLoss'), the first on a tie.
@@ -284,7 +284,7 @@ longest = 20
 weighted :: [Double] -> Weights.Weights
 weighted betas =
   let integral = fmap (\beta -> round (beta * Integer.toDouble Search.won / 2) :: Integer) betas
-      width = length Search.featureFields
+      width = Foldable.length Search.featureFields
       side = Maybe.fromMaybe (Features.MkFeatures 0 0 0 0 0 0) . featuresFrom
    in Weights.MkWeights {Weights.ours = side (take width integral), Weights.theirs = side (take width (drop width integral))}
 
@@ -319,13 +319,13 @@ lossTotal :: [Double] -> [Sample] -> (Double, Double)
 lossTotal betas samples =
   let tiny = 1e-12 :: Double
    in let one (w, won, x) = let p = logistic (dotted betas x) in w * negate (log (max tiny (if won then p else 1 - p)))
-       in (sum (fmap one samples), sum (fmap (\(w, _, _) -> w) samples))
+       in (Foldable.sum (fmap one samples), Foldable.sum (fmap (\(w, _, _) -> w) samples))
 
 logistic :: Double -> Double
 logistic z = 1 / (1 + exp (negate z))
 
 dotted :: [Double] -> [Double] -> Double
-dotted xs ys = sum (zipWith (*) xs ys)
+dotted xs ys = Foldable.sum (zipWith (*) xs ys)
 
 -- | The coefficients of a weighted logistic regression of the results on the
 -- features, with no intercept, by Newton's method from zero, their spread
@@ -337,7 +337,7 @@ newton penalty samples =
   let weights' = fmap (\(w, _, _) -> w) samples
       results = fmap (\(_, won, _) -> if won then 1 else 0 :: Double) samples
       columns = List.transpose (fmap (\(_, _, x) -> x) samples)
-      total = sum weights'
+      total = Foldable.sum weights'
       width = Natural.toDouble (Natural.length columns)
       -- The penalty's matrix: penalty * total * (I - J / width), plus the trace.
       penalized = fmap (\(i, _) -> fmap (\(j, _) -> (if i == j then penalty * total + 1e-9 * total else 0) - penalty * total / width) indexed) indexed
@@ -345,16 +345,16 @@ newton penalty samples =
       go left betas
         | left <= 0 = betas
         | otherwise =
-            let predicted = fmap logistic (foldr (zipWith (+)) (fmap (const 0) weights') (zipWith (\beta column -> fmap (* beta) column) betas columns))
+            let predicted = fmap logistic (Foldable.foldr (zipWith (+)) (fmap (const 0) weights') (zipWith (\beta column -> fmap (* beta) column) betas columns))
                 residuals = zipWith3 (\w p y -> w * (p - y)) weights' predicted results
                 curvatures = zipWith (\w p -> w * p * (1 - p)) weights' predicted
                 gradient = zipWith (+) (fmap (dotted betas) penalized) (fmap (dotted residuals) columns)
-                hessian = zipWith (zipWith (+)) penalized (fmap (\one -> fmap (sum . zipWith3 (\c a b -> c * a * b) curvatures one) columns) columns)
+                hessian = zipWith (zipWith (+)) penalized (fmap (\one -> fmap (Foldable.sum . zipWith3 (\c a b -> c * a * b) curvatures one) columns) columns)
              in case solve hessian gradient of
                   Nothing -> betas
                   Just step ->
                     let next = zipWith (-) betas step
-                     in if maximum (0 : fmap abs step) < 1e-9 then next else go (left - 1) next
+                     in if Foldable.maximum (0 : fmap abs step) < 1e-9 then next else go (left - 1) next
    in go (50 :: Integer) (fmap (const 0) columns)
 
 -- | The solution of a square linear system, by Gaussian elimination with
@@ -364,7 +364,7 @@ solve matrix vector =
   let forward rows = case rows of
         [] -> Just []
         _ -> do
-          let pivot = List.maximumBy (\a b -> compare (abs (head' a)) (abs (head' b))) rows
+          let pivot = Foldable.maximumBy (\a b -> compare (abs (head' a)) (abs (head' b))) rows
               rest = List.delete pivot rows
           Monad.guard (abs (head' pivot) > 1e-12)
           let eliminated = fmap (\r -> zipWith (\x y -> x - y * (head' r / head' pivot)) (drop 1 r) (drop 1 pivot)) rest

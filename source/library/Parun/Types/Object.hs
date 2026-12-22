@@ -197,7 +197,7 @@ data Object = MkObject
     damageBySource :: Map.Map ObjectId.ObjectId Natural.Natural,
     -- | CR 302.6, carrying WHICH player the permanent settled under -- the rule's
     -- subject is a player, not the object. Per-incarnation state: reset by
-    -- newIncarnation. Not purely stored: Engine.checkControlContinuity drops the
+    -- newIncarnation. Not purely stored: Summoning.checkControlContinuity drops the
     -- claim when the derived controller stops matching it.
     sickness :: Sickness.Sickness,
     -- | CR 702.30a's window, per player: for a seat that has come to control
@@ -893,7 +893,8 @@ data Object = MkObject
     landPlayedBy :: Maybe PlayerId.PlayerId,
     -- | CR 601.2b: the keyword ability that offered the cost this SPELL was cast
     -- for -- Parun.Types.CandidateCost's tag, stamped by Parun.Engine.Cast onto the
-    -- stack incarnation. Nothing for a printed or effect-granted cost. Read by
+    -- stack incarnation, an evoke as it was printed (Keyword.paidAsPrinted).
+    -- Nothing for a printed or effect-granted cost. Read by
     -- Quantity.CastUsing: CR 702.74a's "if its evoke cost was paid", CR
     -- 702.109a's and CR 702.152a's "as long as this permanent's [dash or blitz]
     -- cost was paid", and CR 702.138b's "escaped". The rules core reads it once

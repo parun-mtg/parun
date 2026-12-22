@@ -235,20 +235,20 @@ view naming kept ending =
 -- the seat `me` called "You", its line bolder.
 summary :: Naming.Naming -> Maybe PlayerId.PlayerId -> [(Natural.Natural, [(PlayerId.PlayerId, Integer)])] -> Html.Html msg
 summary naming me samples =
-  let seats = ListUtils.nubOrd (concatMap (fmap fst . snd) samples)
+  let seats = ListUtils.nubOrd (Foldable.concatMap (fmap fst . snd) samples)
       lifeOf pid sample = Maybe.fromMaybe 0 (lookup pid (snd sample))
       lives = do
         sample <- samples
         pid <- seats
         pure (lifeOf pid sample)
-      lo = minimum (0 : lives)
-      hi = maximum (20 : lives)
+      lo = Foldable.minimum (0 : lives)
+      hi = Foldable.maximum (20 : lives)
       width = 320 :: Integer
       height = 120 :: Integer
       -- Room around the plot for the labels: the scale on the left, the
       -- final lives on the right, the turns below.
       margin = 28 :: Integer
-      count = length samples
+      count = Foldable.length samples
       x i = if count <= 1 then 0 else div (toInteger i * width) (toInteger (count - 1))
       y life = height - div ((life - lo) * height) (max 1 (hi - lo))
       name pid = if Just pid == me then Text.pack "You" else Wording.player naming pid
@@ -278,7 +278,7 @@ summary naming me samples =
       -- Between "Start" and the last turn, the turns at a round step that
       -- keeps them to a handful, each where the turn's first sample is, each
       -- clear of its neighbours' labels.
-      step = Maybe.fromMaybe 1 (List.find (\s -> div turns s <= 5) (concatMap (\p -> fmap (* p) [1, 2, 5]) (iterate (* 10) 1)))
+      step = Maybe.fromMaybe 1 (Foldable.find (\s -> div turns s <= 5) (Foldable.concatMap (\p -> fmap (* p) [1, 2, 5]) (iterate (* 10) 1)))
       starts = fmap (\(i, turn, _) -> (turn, x i)) (filter (\(_, turn, before) -> Just turn /= before) (List.zip3 [0 :: Int ..] (fmap fst samples) (Nothing : fmap (Just . fst) samples)))
       clear at starts' = case starts' of
         [] -> []
@@ -295,7 +295,7 @@ summary naming me samples =
           (hue pid)
           []
           [ Element.el "strong" [] [] [Element.text (name pid)],
-            Element.text (Text.pack (": ended on " <> show (maybe 0 (lifeOf pid) final) <> " life, lowest " <> show (maybe 0 minimum (NonEmpty.nonEmpty (fmap (lifeOf pid) samples))) <> ", biggest hit " <> show (maximum (0 : drops pid))))
+            Element.text (Text.pack (": ended on " <> show (maybe 0 (lifeOf pid) final) <> " life, lowest " <> show (maybe 0 Foldable.minimum (NonEmpty.nonEmpty (fmap (lifeOf pid) samples))) <> ", biggest hit " <> show (Foldable.maximum (0 : drops pid))))
           ]
    in Element.el
         "section"

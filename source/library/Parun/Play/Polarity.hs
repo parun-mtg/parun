@@ -28,6 +28,7 @@ import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Polarity as Polarity
 import qualified Parun.Types.PutCounters as PutCounters
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Tap as Tap
@@ -50,14 +51,14 @@ polarity slot effect =
       helps named = if named then Just Polarity.Helps else Nothing
       names ref = case ref of
         ObjectRef.InSlot s -> s == slot
-        ObjectRef.AllOf refs -> any names refs
+        ObjectRef.AllOf refs -> Foldable.any names refs
         _ -> False
       player ref = case ref of
         PlayerRef.InSlot s -> s == slot
         PlayerRef.EachInSlot s -> s == slot
         _ -> False
    in case effect of
-        Effect.DealDamage d -> harms (any (names . DamagePart.ref) (DealDamage.parts d))
+        Effect.DealDamage d -> harms (Foldable.any (names . DamagePart.ref) (DealDamage.parts d))
         Effect.Destroy d -> harms (names (Destroy.ref d))
         Effect.Counter c -> harms (names (Counter.ref c))
         Effect.Tap t -> harms (names (Tap.ref t))
@@ -67,7 +68,7 @@ polarity slot effect =
         Effect.ModifyTarget m
           | names (ModifyTarget.ref m) -> modification (ModifyTarget.modification m)
         Effect.PutCounters p
-          | names (PutCounters.ref p) -> counterKind (PutCounters.kind p)
+          | Just part <- Foldable.find (names . PutCountersPart.ref) (PutCounters.parts p) -> counterKind (PutCountersPart.kind part)
         Effect.Draw d -> helps (player (Draw.player d))
         Effect.GainLife q -> helps (player (PlayerQuantity.player q))
         Effect.LoseLife l -> harms (player (LifeLoss.player l))

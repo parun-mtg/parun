@@ -13,6 +13,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Except as Except
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
 import qualified Data.IORef as IORef
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -335,11 +336,11 @@ spec s registry = Spec.describe s "Play" $ do
           Monad.guard (Object.owner o == pid)
           pure oid
     case Identity.runIdentity (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] seats (S.seeded 1) Map.empty Nothing matchup) of
-      Right (_, gs) -> Spec.assertEqWith s "the goldfish's permanents, and the bot's" (null (ownedBy S.alice gs), null (ownedBy S.bob gs)) (True, False)
+      Right (_, gs) -> Spec.assertEqWith s "the goldfish's permanents, and the bot's" (Foldable.null (ownedBy S.alice gs), Foldable.null (ownedBy S.bob gs)) (True, False)
       Left reason -> Spec.assertBool s False ("finished: " <> Text.unpack reason)
 
   Spec.it s "CR 201.4 the goldfish names a card the reference holds and the choice allows" $ do
-    reference <- mapM (S.cardOf s registry) ["Forest", "Goblin Piker"]
+    reference <- traverse (S.cardOf s registry) ["Forest", "Goblin Piker"]
     let fixture :: Registry.Registry Identity.Identity
         fixture = S.fixtureRegistry reference
         naming = Prompt.ChooseCardName (Decider.MkDecider S.alice) S.alice (ObjectId.MkObjectId 7) CastProhibitionSpec.nonBasicLandName Seq.empty
@@ -390,7 +391,7 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEq s (Wording.result Wording.unnamed Nothing (Result.TeamWon (TeamId.MkTeamId 1))) (Text.pack "Team 2 wins.")
 
   Spec.it s "CR 201.4 / 201.4a a name chosen over the line is refused, saying why, unless the reference holds it and the choice allows it" $ do
-    reference <- mapM (S.cardOf s registry) ["Forest", "Goblin Piker"]
+    reference <- traverse (S.cardOf s registry) ["Forest", "Goblin Piker"]
     let naming = Prompt.ChooseCardName (Decider.MkDecider S.alice) S.alice (ObjectId.MkObjectId 7) CastProhibitionSpec.nonBasicLandName Seq.empty
         asked = Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = naming}
         judged name = Identity.runIdentity (Game.playing (S.seeded 1) (Game.judgingNames (S.fixtureRegistry reference) asked (CardName.MkCardName (Text.pack name))))
@@ -407,7 +408,7 @@ spec s registry = Spec.describe s "Play" $ do
     plains <- S.printingOf s registry "Plains"
     mountain <- S.printingOf s registry "Mountain"
     nullChamber <- S.printingOf s registry "Null Chamber"
-    reference <- mapM (S.cardOf s registry) ["Plains", "Goblin Piker", "Cancel"]
+    reference <- traverse (S.cardOf s registry) ["Plains", "Goblin Piker", "Cancel"]
     let (oid, board) = CastProhibitionSpec.nullChamberBoard plains mountain nullChamber
         fixture :: Registry.Registry Identity.Identity
         fixture = S.fixtureRegistry reference
@@ -432,15 +433,15 @@ spec s registry = Spec.describe s "Play" $ do
                 Just name <- [Map.lookup pid names]
                 pure name
             )
-    Spec.assertBool s (all Maybe.isJust runs) "Null Chamber reached the battlefield every time"
+    Spec.assertBool s (Foldable.all Maybe.isJust runs) "Null Chamber reached the battlefield every time"
     Spec.assertEqWith s "alice named each allowed name, and only those" (namedBy S.alice) allowed
     Spec.assertEqWith s "bob named each allowed name, and only those" (namedBy S.bob) allowed
     Spec.assertBool
       s
-      ( and
+      ( Foldable.and
           ( do
               Just (names, faces) <- runs
-              pure (all (\x -> Map.member x faces) (Set.unions (Map.elems names)))
+              pure (Foldable.all (\x -> Map.member x faces) (Set.unions (Map.elems names)))
           )
       )
       "CR 108.1 each name was looked up in the reference"
@@ -452,7 +453,7 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith s "the answer decides" (fmap (\seed -> (firstWhen [plays] seed, firstWhen [draws] seed)) seeds) (fmap (\seed -> let chooser = firstWhen [plays] seed in (chooser, fmap otherSeat chooser)) seeds)
     Spec.assertEqWith s "either seat may be picked" (Set.fromList (fmap (firstWhen [plays]) seeds)) (Set.fromList [Just 1, Just 2])
     Spec.assertEqWith s "the picked seat is asked" (fmap askedOf seeds) (fmap (Maybe.maybeToList . firstWhen [plays]) seeds)
-    Spec.assertBool s (all (\seed -> snd (fst (starting PlayOptions.none [plays] seed)) /= S.seeded seed) seeds) "drawn from the game's generator"
+    Spec.assertBool s (Foldable.all (\seed -> snd (fst (starting PlayOptions.none [plays] seed)) /= S.seeded seed) seeds) "drawn from the game's generator"
     Spec.assertEqWith s "end of input" (fst (fst (starting PlayOptions.none [] 3))) Nothing
 
   Spec.it s "CR 103.1 among three seats, the seat picked chooses which seat takes the first turn" $ do
@@ -474,7 +475,7 @@ spec s registry = Spec.describe s "Play" $ do
                 picked <- pickedIn (said heard)
                 pure (picked, Set.singleton first)
             )
-    Spec.assertBool s (any ((> 1) . Set.size) choices) "a bot does not always choose the same seat"
+    Spec.assertBool s (Foldable.any ((> 1) . Set.size) choices) "a bot does not always choose the same seat"
 
   Spec.it s "CR 103.1 --first names the seat that plays first, asking and drawing nothing" $ do
     let ((first, generator), heard) = starting PlayOptions.none {PlayOptions.first = Just 2} [] 5
@@ -487,7 +488,7 @@ spec s registry = Spec.describe s "Play" $ do
         runs = fmap (starting bots []) [0 .. 15 :: Word.Word32]
     Spec.assertEqWith s "first" (Set.fromList (fmap (fst . fst) runs)) (Set.fromList [Just 1, Just 2])
     Spec.assertEqWith s "asked" (fmap (asks . snd) runs) (fmap (const []) runs)
-    Spec.assertBool s (any (\((first, _), heard) -> any (\n -> elem (otherSeat n) (pickedIn (said heard))) first) runs) "the bot sometimes draws"
+    Spec.assertBool s (Foldable.any (\((first, _), heard) -> Foldable.any (\n -> Foldable.elem (otherSeat n) (pickedIn (said heard))) first) runs) "the bot sometimes draws"
 
   Spec.it s "parun play refuses a seat neither the bot nor the line protocol plays" $ do
     Spec.assertEqWith s "no seat the bot's" (Config.unplayed PlayOptions.none 2) (Just 1)
@@ -543,7 +544,7 @@ startingAmong seats options given seed =
 
 -- The seats told they were picked to choose who plays first.
 pickedIn :: [Text.Text] -> [Natural.Natural]
-pickedIn reports = filter (\n -> elem (Text.pack ("Seat " <> show n <> " was picked at random to choose who plays first.")) reports) [1, 2, 3]
+pickedIn reports = filter (\n -> Foldable.elem (Text.pack ("Seat " <> show n <> " was picked at random to choose who plays first.")) reports) [1, 2, 3]
 
 -- The seat a saved game names as picked to choose who plays first.
 pickedOf :: Start.Start -> Maybe Label.Label
@@ -567,7 +568,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     (_, recorded) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none Search.known (S.fixtureRegistry []) GameSettings.plain (deck :| [deck]) seed
     Spec.assertEqWith s "description" (Scenario.description recorded) (Text.pack "Played with the web client, seed " <> Key.toHex seed <> Text.pack ".")
     reports <- reported
-    Spec.assertEqWith s "only the seat picked to choose is told, none choosing" (length (pickedIn reports), length reports) (1, 1)
+    Spec.assertEqWith s "only the seat picked to choose is told, none choosing" (Foldable.length (pickedIn reports), Foldable.length reports) (1, 1)
 
   Spec.it s "CR 103.1 the seat picked to choose who plays first, and its choice, are told to the reporter and logged for the seat first shown the game" $ do
     matchup <- BotSpec.bears s registry
@@ -599,7 +600,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
         let said' = do
               Log.MkEvent _ line <- snd (Log.unseen Wording.unnamed Map.empty view)
               pure line
-        Spec.assertEqWith s "in the web log" (filter (\x -> elem x [about "are picked at random to choose who plays first." "is picked at random to choose who plays first.", about "play first." "plays first."]) said') [about "are picked at random to choose who plays first." "is picked at random to choose who plays first.", about "play first." "plays first."]
+        Spec.assertEqWith s "in the web log" (filter (\x -> Foldable.elem x [about "are picked at random to choose who plays first." "is picked at random to choose who plays first.", about "play first." "plays first."]) said') [about "are picked at random to choose who plays first." "is picked at random to choose who plays first.", about "play first." "plays first."]
       _ -> Spec.assertBool s False ("one seat picked, and a seat shown the game: " <> show reports)
 
   Spec.it s "CR 104.3a / 104.2a a concession while the other seat decides ends a game of two there, its recording replaying to it" $ do
@@ -664,7 +665,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
         Spec.assertEqWith s "Player 2 conceded" (filter (Text.isPrefixOf (Text.pack "Player 2")) (Wording.departures Wording.unnamed Nothing gs)) [Text.pack "Player 2 conceded."]
         Spec.assertBool s (maybe False (< TurnRegisters.turnNumber (GameState.turn gs)) left) ("the others played on past the turn it left in: " <> show (left, TurnRegisters.turnNumber (GameState.turn gs)))
       _ -> Spec.assertBool s False ("the game has a winner: " <> show (fmap fst outcome))
-    Spec.assertBool s (any (\t -> Timed.entry t == Entry.Do Move.Concede && When.player (Timed.when t) == Map.findWithDefault (Label.MkLabel Text.empty) S.bob (Command.labels 3)) (Scenario.timeline recorded)) "its recording holds the concession"
+    Spec.assertBool s (Foldable.any (\t -> Timed.entry t == Entry.Do Move.Concede && When.player (Timed.when t) == Map.findWithDefault (Label.MkLabel Text.empty) S.bob (Command.labels 3)) (Scenario.timeline recorded)) "its recording holds the concession"
     (_, replayed) <- Scenario.Runner.replay registry Scenario.Runner.unkept Nothing recorded
     case replayed of
       Right (Stop.MkEnded _) -> pure ()

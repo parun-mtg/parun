@@ -15,6 +15,7 @@
 module Parun.Engine.RulePermission where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -93,14 +94,14 @@ granted candidates gs =
       -- CR 613.1f: what a stored grant gave the permanent (Prison Barricade's
       -- kicked entry), with no CR 612.1 word swap (CR 612.3).
       grantedRules = Projection.grantedRuleAbilities gs
-      fromGrant source = concatMap (fromPermission source []) (RuleAbilities.rulePermissions (grantedRules source))
+      fromGrant source = Foldable.concatMap (fromPermission source []) (RuleAbilities.rulePermissions (grantedRules source))
       fromPermanent source = case RuleAbilities.rulePermissions (Projection.ruleAbilitiesOf source gs) of
         -- Every permanent in almost every game.
         [] -> []
         permissions ->
-          if (null setEffs || Projection.liveAfterLayers setEffs source gs)
+          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
             && not (removed source)
-            then concatMap (fromPermission source (Projection.readerTextChanges source gs)) permissions
+            then Foldable.concatMap (fromPermission source (Projection.readerTextChanges source gs)) permissions
             else []
       -- The "as long as" (CR 611.3a), BlockPermission's `granted`: asked once
       -- per permission, against the source, since CR 109.5 fixes the "you"
@@ -113,7 +114,7 @@ granted candidates gs =
             (Projection.sourceContext gs (Projection.controllerOf source gs) source)
             gs
             source
-            (if null changes then condition else Projection.rewriteCondition changes condition)
+            (if Foldable.null changes then condition else Projection.rewriteCondition changes condition)
       -- CR 109.5: the "you" of "your opponents" is the source's controller. A
       -- slot names nobody, a static ability having no resolution to fill one.
       reach source permission = case RulePermission.against permission of
@@ -129,14 +130,14 @@ granted candidates gs =
            in Just (Set.fromList ((,) <$> players <*> Set.toList kinds))
       fromPermission source changes permission =
         let affected = RulePermission.affected permission
-            attackers = (if null changes then id else WordSwap.rewrite changes) <$> RulePermission.attackers permission
+            attackers = (if Foldable.null changes then id else WordSwap.rewrite changes) <$> RulePermission.attackers permission
             -- CR 612.2: a land type word in the landwalk named is a word a
             -- text change reaches, as in the attackers filter.
             waives = case RulePermission.waives permission of
-              RuleWaiver.LandwalkEvasion criterion | not (null changes) -> RuleWaiver.LandwalkEvasion (WordSwap.rewrite changes <$> criterion)
+              RuleWaiver.LandwalkEvasion criterion | not (Foldable.null changes) -> RuleWaiver.LandwalkEvasion (WordSwap.rewrite changes <$> criterion)
               waiver -> waiver
          in if gated source changes permission
-              then (\candidate -> (candidate, waives, reach source permission, attackers)) <$> filter (named source (if null changes then affected else Projection.rewriteAffected changes affected)) candidates
+              then (\candidate -> (candidate, waives, reach source permission, attackers)) <$> filter (named source (if Foldable.null changes then affected else Projection.rewriteAffected changes affected)) candidates
               else []
       -- CR 611.2c: a stored row's class and gate re-read live, CR 109.5's "you"
       -- the STORED controller (Parun.Types.ActiveRuleWaiver). A gate naming a
@@ -145,8 +146,8 @@ granted candidates gs =
       fromStored row =
         let context = Projection.sourceContext gs (Just (ActiveRuleWaiver.controller row)) (ActiveRuleWaiver.source row)
             holds = Condition.holds (Projection.fullView gs) context gs (ActiveRuleWaiver.source row)
-         in if all holds (ActiveRuleWaiver.while row)
+         in if Foldable.all holds (ActiveRuleWaiver.while row)
               then (\candidate -> (candidate, ActiveRuleWaiver.waives row, Nothing, Nothing)) <$> filter (\candidate -> Filter.matches context (Projection.viewOfObject candidate gs) (ActiveRuleWaiver.affected row)) candidates
               else []
-   in concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
-        <> concatMap fromStored (StoredEffects.ruleWaivers (GameState.stored gs))
+   in Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
+        <> Foldable.concatMap fromStored (StoredEffects.ruleWaivers (GameState.stored gs))

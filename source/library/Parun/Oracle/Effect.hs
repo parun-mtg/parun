@@ -6,6 +6,7 @@
 module Parun.Oracle.Effect where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -89,6 +90,7 @@ import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounters as PutCounters
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
@@ -110,7 +112,7 @@ import qualified Parun.Types.Zone as Zone
 -- you." (Adarkar Wastes). Not rendered: shared clauses (Modal.shared).
 modal :: Target.Context -> Modal.Modal Card.Card Continuous.Ability -> [Text.Text]
 modal context m = case (Foldable.toList (Modal.modes m), Modal.selection m) of
-  _ | not (null (Modal.shared m)) -> []
+  _ | not (Foldable.null (Modal.shared m)) -> []
   ([only], ModeSelection.ChooseExactly 1) | Modal.memory m == ModeMemory.NoMemory -> mode context only
   (modes@(_ : _ : _), selection)
     | Just added' <- traverse manaMode modes,
@@ -119,11 +121,11 @@ modal context m = case (Foldable.toList (Modal.modes m), Modal.selection m) of
     | (selection, Modal.memory m) == (ModeSelection.ChooseExactly 1, ModeMemory.NoMemory),
       Just split <- traverse manaThen modes,
       (_, rest) : others <- split,
-      all ((== rest) . snd) others -> do
+      Foldable.all ((== rest) . snd) others -> do
         following <- mode context rest
         followedBy context (Prose.sentence (Text.pack "add " <> Prose.listing "or" (fmap fst split))) following
     | otherwise -> do
-        heading <- choose context (Modal.memory m) selection (length modes)
+        heading <- choose context (Modal.memory m) selection (Foldable.length modes)
         bodies <- traverse (mode context {Target.breaks = [Text.pack " "]}) modes
         [heading <> mconcat (zipWith (\b body -> Text.pack "\n" <> b <> body) (bullets selection) bodies)]
   _ -> []
@@ -161,7 +163,7 @@ choose context memory selection count =
             | ModeSelection.ChooseExactly n <- ChooseInstead.ordinary ci -> do
                 (words', _) <- condition context (ChooseInstead.condition ci)
                 casting <-
-                  Text.empty : (Monad.guard (elem (Text.pack "\n") (Target.breaks context)) *> [Text.pack " as you cast this spell"])
+                  Text.empty : (Monad.guard (Foldable.elem (Text.pack "\n") (Target.breaks context)) *> [Text.pack " as you cast this spell"])
                 widened <- case ChooseInstead.instead ci of
                   ModeSelection.ChooseExactly k | k > n -> [Text.pack "choose " <> many k]
                   ModeSelection.ChooseBetween b | ChooseBetween.least b == 1, n == 1, toInteger (ChooseBetween.most b) == toInteger count, count > 2 -> [Text.pack "choose one or more"]
@@ -196,7 +198,7 @@ manaMode m =
         ([c], True)
           | c == (unridden c) {Clause.effects = Clause.effects c},
             Just ps <- traverse addition (Foldable.toList (Clause.effects c)),
-            [Predicate.MkPredicate {Predicate.mana = Just (Predicate.Symbols symbols)}] <- List.foldr addedTogether [] ps ->
+            [Predicate.MkPredicate {Predicate.mana = Just (Predicate.Symbols symbols)}] <- Foldable.foldr addedTogether [] ps ->
               Just symbols
         _ -> Nothing
 
@@ -224,10 +226,10 @@ mode context m =
       clauses' = zip (fmap ClauseIndex.MkClauseIndex [0 ..]) (Foldable.toList (Mode.clauses m))
       named' = do
         rendered <- steps inner clauses'
-        Monad.guard (List.sort (concatMap snd rendered) == Map.keys (Mode.targetSlots m))
+        Monad.guard (List.sort (Foldable.concatMap snd rendered) == Map.keys (Mode.targetSlots m))
         case fmap fst rendered of
           [] -> [Text.empty]
-          first : rest -> Monad.foldM (followedBy context) first rest
+          first : rest -> Foldable.foldlM (followedBy context) first rest
       -- A mode's one player or creature target that its first instruction,
       -- unconditioned, does not read is announced first, and "the chosen
       -- player" or "that creature" after (Haunt the Network's "Choose target
@@ -245,12 +247,12 @@ mode context m =
         -- opponent sacrifices ...").
         let alone = clause inner c {Clause.effects = Seq.singleton e}
         refer <- Maybe.maybeToList (lookup (TargetSlot.pool slot) [(Pool.Players, Text.pack "the chosen player"), (Pool.Creatures, Text.pack "that creature")])
-        Monad.guard (c == unridden c && not (null alone) && notElem s (concatMap snd alone))
+        Monad.guard (c == unridden c && not (Foldable.null alone) && Foldable.notElem s (Foldable.concatMap snd alone))
         announced <- Target.target inner s
         rendered <- steps inner {Target.bound = Map.insert s refer (Target.bound inner)} clauses'
-        Monad.guard (all (null . snd) rendered && any (Text.isInfixOf refer . fst) rendered)
+        Monad.guard (Foldable.all (Foldable.null . snd) rendered && Foldable.any (Text.isInfixOf refer . fst) rendered)
         (first, rest) <- Maybe.maybeToList (List.uncons (fmap fst rendered))
-        body <- Monad.foldM (followedBy context) first rest
+        body <- Foldable.foldlM (followedBy context) first rest
         separator <- Target.breaks context
         [Prose.sentence (Text.pack "choose " <> Target.wording announced) <> separator <> body]
    in named' <> chosen
@@ -350,7 +352,7 @@ steps context cs = case cs of
       d == (unridden d) {Clause.ifTaken = Clause.ifTaken d} -> do
         p <- predicate context c
         q <- predicate context d
-        Monad.guard (maybe True ((== Text.pack "you") . Target.wording) (Predicate.subject p) && null (Predicate.after q) && Maybe.isNothing (Predicate.mana q))
+        Monad.guard (maybe True ((== Text.pack "you") . Target.wording) (Predicate.subject p) && Foldable.null (Predicate.after q) && Maybe.isNothing (Predicate.mana q))
         let step = (Prose.sentence ((if Predicate.implied q then Predicate.verb q else clauseText q) <> Text.pack " unless you " <> Predicate.verb p), allMentions q <> Predicate.mentions p)
         fmap (step :) (steps (noted context [c, d]) rest)
     | Just o <- Clause.orElse c,
@@ -368,7 +370,7 @@ steps context cs = case cs of
         q <- predicate context d
         let (one, object) = Text.Extra.breakOn (Text.pack " ") (Predicate.verb p)
             (other, object') = Text.Extra.breakOn (Text.pack " ") (Predicate.verb q)
-        Monad.guard (Maybe.isNothing (Predicate.subject p) && Maybe.isNothing (Predicate.subject q) && object == object' && Predicate.mentions p == Predicate.mentions q && null (Predicate.after p) && null (Predicate.after q))
+        Monad.guard (Maybe.isNothing (Predicate.subject p) && Maybe.isNothing (Predicate.subject q) && object == object' && Predicate.mentions p == Predicate.mentions q && Foldable.null (Predicate.after p) && Foldable.null (Predicate.after q))
         let either' = one <> Text.pack " or " <> other <> object
         text <- case Clause.optionality c of
           Optionality.Mandatory -> [Prose.sentence either']
@@ -392,7 +394,7 @@ steps context cs = case cs of
       [Effect.MoveToZone m2] <- Foldable.toList (Clause.effects d),
       c == unridden c,
       d == unridden d,
-      not (null (Object.revealedSplit context m1 m2)) -> do
+      not (Foldable.null (Object.revealedSplit context m1 m2)) -> do
         text <- Object.revealedSplit context m1 m2
         fmap ((text, []) :) (steps (noted context [c, d]) rest)
   -- Free: one clause after another in a sentence, as ", then" (Angel of Glory's
@@ -400,8 +402,8 @@ steps context cs = case cs of
   (_, c) : (j, d) : rest
     | c == unridden c,
       d == unridden d,
-      not (null (Clause.effects c)),
-      not (null (Clause.effects d)) ->
+      not (Foldable.null (Clause.effects c)),
+      not (Foldable.null (Clause.effects d)) ->
         ( do
             step <- clause context c
             fmap (step :) (steps (noted context [c]) ((j, d) : rest))
@@ -477,13 +479,13 @@ closingFirst body closing = case Text.breakOn (Text.pack ". ") body of
 
 -- | The context once these clauses have named their objects.
 noted :: Target.Context -> [Clause.Clause Card.Card ability] -> Target.Context
-noted context = noting context . concatMap (Foldable.toList . Clause.effects)
+noted context = noting context . Foldable.concatMap (Foldable.toList . Clause.effects)
 
 -- | A clause's one instruction, its riders aside.
 predicate :: Target.Context -> Clause.Clause Card.Card Continuous.Ability -> [Predicate.Predicate]
 predicate context c = do
   predicates <- instructions context (Foldable.toList (Clause.effects c))
-  case List.foldr addedTogether [] predicates of
+  case Foldable.foldr addedTogether [] predicates of
     [p] -> [p]
     _ -> []
 
@@ -518,7 +520,7 @@ clause context c
         if itself
           then [context {Target.self = Text.pack "it"}]
           else
-            context : (Monad.guard (Target.self context == Text.pack "it" || elem again (Target.earlier context)) *> [context {Target.self = Target.ownName context, Target.earlier = filter (/= again) (Target.earlier context)}])
+            context : (Monad.guard (Target.self context == Text.pack "it" || Foldable.elem again (Target.earlier context)) *> [context {Target.self = Target.ownName context, Target.earlier = filter (/= again) (Target.earlier context)}])
       (body, ms) <- clause renamed c {Clause.condition = Nothing}
       -- Free: "also" before instructions that add to the ones before them
       -- (Dark Dabbling).
@@ -556,7 +558,7 @@ clause context c
         -- If you do, this creature deals 3 damage to that player.").
         named <- context : (Monad.guard (Target.self context == Text.pack "it" && Maybe.isJust (Clause.payGate c)) *> [context {Target.self = Target.ownName context}])
         predicates <- instructions named (Foldable.toList (Clause.effects c))
-        case (Clause.payGate c, Clause.optionality c, List.foldr addedTogether [] predicates) of
+        case (Clause.payGate c, Clause.optionality c, Foldable.foldr addedTogether [] predicates) of
           (Just g, Optionality.Mandatory, together) -> paid context False g together
           -- The "may" of the instruction the payment gates, asked after it
           -- (CR 118.12a): Wandering Archaic's "If they don't, you may copy that
@@ -568,14 +570,14 @@ clause context c
           -- (Blightcaster's "you may have target creature get -2/-2").
           (Nothing, Optionality.Optional (PlayerRef.Relative PlayerRelation.You) _, [p])
             | maybe True ((== Text.pack "you") . Target.wording) (Predicate.subject p),
-              not (any (Maybe.isJust . modifyTarget) (Clause.effects c)) ->
+              not (Foldable.any (Maybe.isJust . modifyTarget) (Clause.effects c)) ->
                 [(Prose.sentence (Text.pack "you may " <> Predicate.verb p) <> trailing p, Predicate.mentions p)]
           -- The "may" of another player, whose own instruction it is: "that
           -- spell's controller may draw a card" (Vex).
           (Nothing, Optionality.Optional chooser _, [p])
             | Just who <- Predicate.subject p,
               Just base <- baseForm (Predicate.verb p),
-              any (\(decider, person) -> person == Target.Third && Target.wording decider == Target.wording who) (Target.player context chooser) ->
+              Foldable.any (\(decider, person) -> person == Target.Third && Target.wording decider == Target.wording who) (Target.player context chooser) ->
                 [(Prose.sentence (Target.wording who <> Text.pack " may " <> base) <> trailing p, allMentions p)]
           _ -> []
 
@@ -604,18 +606,18 @@ perColor context c =
               Effect.MoveToZone m <- Foldable.toList (Clause.effects c)
               ObjectRef.InSlot s <- [MoveToZone.ref m]
               pure (s, m)
-        Monad.guard (length moves == Seq.length (Clause.effects c))
+        Monad.guard (Foldable.length moves == Seq.length (Clause.effects c))
         (s, m) <- take 1 moves
         slots <- Maybe.maybeToList (traverse ((\x -> Map.lookup x (Target.slots context)) . fst) moves)
         first <- take 1 slots
         bases <- Maybe.maybeToList (traverse colorless (zip [minBound ..] slots))
         base <- take 1 bases
-        Monad.guard (length slots == length [minBound .. maxBound :: Color.Color] && all (== base) bases)
-        Monad.guard (all (\slot -> slot {TargetSlot.filter = Nothing} == first {TargetSlot.filter = Nothing}) slots)
-        Monad.guard (all (\(s', m') -> m' == m {MoveToZone.ref = ObjectRef.InSlot s'}) moves)
+        Monad.guard (Foldable.length slots == Foldable.length [minBound .. maxBound :: Color.Color] && Foldable.all (== base) bases)
+        Monad.guard (Foldable.all (\slot -> slot {TargetSlot.filter = Nothing} == first {TargetSlot.filter = Nothing}) slots)
+        Monad.guard (Foldable.all (\(s', m') -> m' == m {MoveToZone.ref = ObjectRef.InSlot s'}) moves)
         let context' = context {Target.slots = Map.insert s first {TargetSlot.filter = Just base} (Target.slots context)}
         predicates <- instructions context' [Effect.MoveToZone m]
-        (text, ms) <- joined context' (List.foldr addedTogether [] predicates)
+        (text, ms) <- joined context' (Foldable.foldr addedTogether [] predicates)
         reference <- Target.object context' Target.All (ObjectRef.InSlot s)
         -- The color qualifies the noun, ahead of the zone it is found in.
         wording <- Maybe.maybeToList (NonEmpty.nonEmpty (Text.unpack (Target.wording reference)))
@@ -633,7 +635,7 @@ perColor context c =
 -- break ('Target.breaks').
 condition :: Target.Context -> Condition.Condition -> [(Text.Text, Bool)]
 condition context c =
-  let spell = elem (Text.pack "\n") (Target.breaks context)
+  let spell = Foldable.elem (Text.pack "\n") (Target.breaks context)
       stated = fmap (\words' -> (words', False)) (Trigger.condition context c)
    in case c of
         Condition.Compares (Compares.MkCompares measured Comparison.AtLeast (Quantity.Literal 1)) -> case measured of
@@ -643,13 +645,13 @@ condition context c =
             [(Text.pack "this spell's " <> name <> Text.pack " cost was paid", False)]
           Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot s Quantity.WasToken) -> do
             it <- Target.object context Target.All (ObjectRef.InSlot s)
-            Monad.guard (null (Target.mentions it) && Target.number it == Filter.Singular)
+            Monad.guard (Foldable.null (Target.mentions it) && Target.number it == Filter.Singular)
             [(Target.wording it <> Text.pack " was a token", False)]
           _ -> stated
         -- CR 705.2: an earlier instruction's flip, won or lost.
         Condition.Compares (Compares.MkCompares (Quantity.InSlot s) Comparison.Exactly (Quantity.Literal n))
-          | elem s (Target.flips context), n == 1 -> [(Text.pack "you win the flip", False)]
-          | elem s (Target.flips context), n == 0 -> [(Text.pack "you lose the flip", False)]
+          | Foldable.elem s (Target.flips context), n == 1 -> [(Text.pack "you win the flip", False)]
+          | Foldable.elem s (Target.flips context), n == 0 -> [(Text.pack "you lose the flip", False)]
         _ -> stated
 
 -- | Instructions with a cost paid on resolution (CR 118.12): "You may pay
@@ -700,7 +702,7 @@ paid context mayYou g predicates
             (PayBranch.IfNotPaid, payer) -> Target.player context payer
             _ -> []
           p <- case predicates of
-            [p] | null (Predicate.after p), Maybe.isNothing (Predicate.mana p) -> [p]
+            [p] | Foldable.null (Predicate.after p), Maybe.isNothing (Predicate.mana p) -> [p]
             _ -> []
           let pays = if person == Target.Third then third else second
               instruction
@@ -748,7 +750,7 @@ instructions context es = case es of
   -- Garenbrig's "Add six {G}").
   Effect.AddMana a : _
     | Maybe.isJust (ManaAddition.restriction a),
-      length (filter isRestrictedMana es) > 2 ->
+      Foldable.length (filter isRestrictedMana es) > 2 ->
         []
   e@(Effect.ModifyTarget m) : rest
     | Maybe.isNothing (ModifyTarget.each m) -> do
@@ -757,48 +759,23 @@ instructions context es = case es of
         let more = Maybe.mapMaybe (fmap ModifyTarget.modification . modifyTarget) run
         p <- modified context m more <> becoming context m more
         fmap (p :) (instructions (noting context (e : run)) others)
-  -- Placements on one object, as Oracle text puts them in one: "Put a +1/+1
-  -- counter and a trample counter on target creature" (Champion of Dusan),
-  -- "Put a flying counter, a deathtouch counter, and a lifelink counter on
-  -- target creature" (Qarsi Revenant). Free: the first apart, below.
+  -- One instruction's placements, on one object: "Put a +1/+1 counter and a
+  -- trample counter on target creature" (Champion of Dusan); or on several,
+  -- the verb shared: "put a +1/+1 counter on each creature you control and a
+  -- loyalty counter on each planeswalker you control" (Brokers Ascendancy).
   e@(Effect.PutCounters p) : rest
-    | Maybe.isNothing (PutCounters.totalAtMost p),
-      Maybe.isNothing (PutCounters.putter p),
-      null (PutCounters.alternatives p),
-      (run, others) <- span (placedOn p) rest,
-      not (null run) ->
-        let together = do
-              ref <- Target.object context Target.Each (PutCounters.ref p)
-              each' <- traverse (\q -> Object.counters (Target.keyword context) (PutCounters.kind q) (PutCounters.quantity q)) (p : Maybe.mapMaybe putCounters run)
-              let put = Text.pack "put " <> Prose.listing "and" each' <> Text.pack " on " <> Target.wording ref
-              pure (Predicate.MkPredicate Nothing put [] (Target.mentions ref) Nothing False)
-            apart = do
-              pe <- effect context e
-              fmap (pe :) (instructions (noting context [e]) rest)
-         in ( do
-                pt <- together
-                fmap (pt :) (instructions (noting context (e : run)) others)
-            )
-              <> apart
-  -- Placements on two or more objects, the verb shared: "put a +1/+1 counter
-  -- on each creature you control and a loyalty counter on each planeswalker
-  -- you control" (Brokers Ascendancy), "put a -1/-1 counter on target
-  -- creature, two -1/-1 counters on another target creature, and three -1/-1
-  -- counters on a third target creature" (Raven's Run). Free: the first two
-  -- or more together, the most first, or the first apart, below.
-  e@(Effect.PutCounters p) : rest
-    | unlimited p,
-      run@(_ : _) <- spread p rest ->
-        let together k = do
-              let placing = e : fmap Effect.PutCounters (take k run)
-              (items, mentioned) <- placements context (p : take k run)
-              let put = Text.pack "put " <> Prose.listing "and" items
-              pt <- [Predicate.MkPredicate Nothing put [] mentioned Nothing False]
-              fmap (pt :) (instructions (noting context placing) (drop (length placing) (e : rest)))
-            apart = do
-              pe <- effect context e
-              fmap (pe :) (instructions (noting context [e]) rest)
-         in concatMap together [length run, length run - 1 .. 1] <> apart
+    | not (Foldable.null (PutCounters.also p)) -> do
+        Monad.guard (Maybe.isNothing (PutCounters.totalAtMost p) && Maybe.isNothing (PutCounters.putter p) && Foldable.all (Foldable.null . PutCountersPart.alternatives) (PutCounters.parts p))
+        let parts = Foldable.toList (PutCounters.parts p)
+            ref = PutCounters.ref p
+        (items, mentioned) <-
+          if Foldable.all ((== ref) . PutCountersPart.ref) parts
+            then do
+              on <- Target.object context Target.Each ref
+              these <- traverse (\q -> Object.counters (Target.keyword context) (PutCountersPart.kind q) (PutCountersPart.quantity q)) parts
+              pure (Prose.listing "and" these <> Text.pack " on " <> Target.wording on, Target.mentions on)
+            else fmap (Bifunctor.first (Prose.listing "and")) (placements context parts)
+        fmap (Predicate.MkPredicate Nothing (Text.pack "put " <> items) [] mentioned Nothing False :) (instructions (noting context [e]) rest)
   -- Shields alike but for their recipients, as Oracle text puts them in one:
   -- "Prevent the next 1 damage that would be dealt to each creature and each
   -- player this turn" (Kitsune Palliator). Free: the pair together, or apart.
@@ -835,7 +812,7 @@ instructions context es = case es of
   -- mana value equal to the number of charge counters on this artifact from
   -- your hand onto the battlefield" (Aether Vial). Free: the move alone, below.
   e@(Effect.BindAmount b) : next@(Effect.MoveToZone m) : rest
-    | not (null (Object.putFromHand context (Just (BindAmount.slot b, BindAmount.quantity b)) m)) -> do
+    | not (Foldable.null (Object.putFromHand context (Just (BindAmount.slot b, BindAmount.quantity b)) m)) -> do
         p <- Object.putFromHand context (Just (BindAmount.slot b, BindAmount.quantity b)) m
         fmap (p :) (instructions (noting context [e, next]) rest)
   e : rest
@@ -854,7 +831,7 @@ isRestrictedMana e = case e of
 
 -- | The context once these instructions have named their objects.
 noting :: Target.Context -> [Effect.Effect Card.Card ability] -> Target.Context
-noting context es = context {Target.earlier = Target.earlier context <> concatMap objectsOf es, Target.pumped = Target.pumped context <> concatMap pumpedOf es, Target.flips = Target.flips context <> concatMap flipsOf es, Target.made = Target.made context <> concatMap madeOf es}
+noting context es = context {Target.earlier = Target.earlier context <> Foldable.concatMap objectsOf es, Target.pumped = Target.pumped context <> Foldable.concatMap pumpedOf es, Target.flips = Target.flips context <> Foldable.concatMap flipsOf es, Target.made = Target.made context <> Foldable.concatMap madeOf es}
 
 -- | The tokens an instruction creates: "Create two 1/1 white Human creature
 -- tokens. ... create five of those tokens instead." (Gather the Townsfolk).
@@ -885,7 +862,7 @@ objectsOf e = case e of
   Effect.Destroy d -> [Destroy.ref d]
   Effect.Counter c -> [Counter.ref c]
   Effect.MoveToZone m -> [MoveToZone.ref m]
-  Effect.PutCounters p -> [PutCounters.ref p]
+  Effect.PutCounters p -> fmap PutCountersPart.ref (Foldable.toList (PutCounters.parts p))
   Effect.Tap t -> [Tap.ref t]
   Effect.Untap r -> [r]
   Effect.GainControl g -> [GainControl.ref g]
@@ -900,11 +877,11 @@ objectsOf e = case e of
 returnOf :: Target.Context -> Effect.Effect card Continuous.Ability -> Maybe [ObjectRef.ObjectRef]
 returnOf context e =
   let hosted = case e of
-        Effect.MoveToZone m | ObjectRef.AllOf refs <- MoveToZone.ref m -> elem (ObjectRef.EachMatching Filter.Type.IsHostOfSource) refs
+        Effect.MoveToZone m | ObjectRef.AllOf refs <- MoveToZone.ref m -> Foldable.elem (ObjectRef.EachMatching Filter.Type.IsHostOfSource) refs
         _ -> False
       targeted ref = case ref of
         ObjectRef.InSlot s -> case Map.lookup s (Target.slots context) of
-          Just slot -> elem (TargetSlot.pool slot) [Pool.Creatures, Pool.Permanents]
+          Just slot -> Foldable.elem (TargetSlot.pool slot) [Pool.Creatures, Pool.Permanents]
           Nothing -> s == Target.selfSlot && hosted
         -- Free: the Aura's host and the Aura itself (Disappear's "return enchanted
         -- creature and this Aura to their owners' hands").
@@ -917,46 +894,22 @@ returnOf context e =
             Maybe.isNothing (MoveToZone.duration m),
             Maybe.isNothing (MoveToZone.origin m),
             ObjectRef.AllOf refs <- MoveToZone.ref m,
-            all targeted refs ->
+            Foldable.all targeted refs ->
               Just (NonEmpty.toList refs)
         _ -> Nothing
 
--- | The instruction's continuous effect, if it is one.
--- | Whether an instruction is an unlimited placement of counters on the
--- object this placement puts them on.
-placedOn :: PutCounters.PutCounters -> Effect.Effect card ability -> Bool
-placedOn p e = case e of
-  Effect.PutCounters q -> PutCounters.ref q == PutCounters.ref p && Maybe.isNothing (PutCounters.totalAtMost q) && Maybe.isNothing (PutCounters.putter q) && null (PutCounters.alternatives q)
-  _ -> False
-
--- | Whether a placement is unlimited, of one kind, by the instruction's
--- controller.
-unlimited :: PutCounters.PutCounters -> Bool
-unlimited p = Maybe.isNothing (PutCounters.totalAtMost p) && Maybe.isNothing (PutCounters.putter p) && null (PutCounters.alternatives p)
-
--- | The plain placements following one, each on another object than the
--- one before it.
-spread :: PutCounters.PutCounters -> [Effect.Effect card ability] -> [PutCounters.PutCounters]
-spread p es = case es of
-  f@(Effect.PutCounters q) : rest | unlimited q, not (placedOn p f) -> q : spread q rest
-  _ -> []
-
 -- | Each placement as "[counters] on [object]", each object named in the
 -- context of those before it, and every object mentioned.
-placements :: Target.Context -> [PutCounters.PutCounters] -> [([Text.Text], [SlotName.SlotName])]
+placements :: Target.Context -> [PutCountersPart.PutCountersPart] -> [([Text.Text], [SlotName.SlotName])]
 placements context ps = case ps of
   [] -> [([], [])]
   p : rest -> do
-    ref <- Target.object context Target.Each (PutCounters.ref p)
-    these <- Object.counters (Target.keyword context) (PutCounters.kind p) (PutCounters.quantity p)
-    (items, mentioned) <- placements (noting context [Effect.PutCounters p]) rest
+    ref <- Target.object context Target.Each (PutCountersPart.ref p)
+    these <- Object.counters (Target.keyword context) (PutCountersPart.kind p) (PutCountersPart.quantity p)
+    (items, mentioned) <- placements context {Target.earlier = Target.earlier context <> [PutCountersPart.ref p]} rest
     pure (these <> Text.pack " on " <> Target.wording ref : items, Target.mentions ref <> mentioned)
 
-putCounters :: Effect.Effect card ability -> Maybe PutCounters.PutCounters
-putCounters e = case e of
-  Effect.PutCounters q -> Just q
-  _ -> Nothing
-
+-- | The instruction's continuous effect, if it is one.
 modifyTarget :: Effect.Effect card ability -> Maybe (ModifyTarget.ModifyTarget ability)
 modifyTarget e = case e of
   Effect.ModifyTarget m -> Just m
@@ -975,23 +928,23 @@ becoming context m more = do
       subtypes = Maybe.mapMaybe (\x -> case x of Modification.CreatureSubtype _ t -> Just t; _ -> Nothing) mods
       sizes = Maybe.mapMaybe (\x -> case x of Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just (Quantity.Literal p)) (Just (Quantity.Literal t))) -> Just (p, t); _ -> Nothing) mods
       keywords = Maybe.mapMaybe (\x -> case x of Modification.GainKeyword k -> Just k; _ -> Nothing) mods
-  Monad.guard (Maybe.isNothing (ModifyTarget.each m) && ModifyTarget.ref m == ObjectRef.InSlot Target.selfSlot && elem CardType.Creature added && length mods == length added + length subtypes + length sizes + length keywords)
+  Monad.guard (Maybe.isNothing (ModifyTarget.each m) && ModifyTarget.ref m == ObjectRef.InSlot Target.selfSlot && Foldable.elem CardType.Creature added && Foldable.length mods == Foldable.length added + Foldable.length subtypes + Foldable.length sizes + Foldable.length keywords)
   -- Only a source that is nothing but artifact and land keeps its types in
   -- words; any other says "in addition to its other types".
-  Monad.guard (all (\t -> elem t [CardType.Artifact, CardType.Land, CardType.Kindred]) (Target.types context))
+  Monad.guard (Foldable.all (\t -> Foldable.elem t [CardType.Artifact, CardType.Land, CardType.Kindred]) (Target.types context))
   who <- Target.object context Target.Affected (ModifyTarget.ref m)
   (power, toughness) <- sizes
   gained <- traverse (Target.keyword context) keywords
   Just period <- Continuous.duration (ModifyTarget.duration m)
-  let land = elem CardType.Land (Target.types context) && notElem CardType.Land added
+  let land = Foldable.elem CardType.Land (Target.types context) && Foldable.notElem CardType.Land added
       shown = List.sort (ListUtils.nubOrd (added <> filter (== CardType.Artifact) (Target.types context)))
       size = Text.pack (show power <> "/" <> show toughness)
       kinds = fmap Subtype.subtypeWord subtypes <> fmap (Filter.cardType Filter.Singular) shown
-      with = if null gained then Text.empty else Text.pack " with " <> Prose.listing "and" gained
+      with = if Foldable.null gained then Text.empty else Text.pack " with " <> Prose.listing "and" gained
       -- Free: the size after the types, as "base power and toughness" (Mimic).
       stated = Text.unwords (size : kinds)
       based = Text.unwords kinds <> Text.pack " with base power and toughness " <> size
-  description <- stated : (Monad.guard (null gained) *> [based])
+  description <- stated : (Monad.guard (Foldable.null gained) *> [based])
   [ Predicate.MkPredicate
       (Just who)
       (Text.pack "becomes " <> Prose.article description <> Text.pack " " <> description <> with <> Text.pack " " <> period)
@@ -1028,13 +981,13 @@ modified context m more = do
   let pumping = case ModifyTarget.modification m of
         Modification.ModifyPowerToughness _ -> True
         _ -> False
-      again = pumping && elem (ModifyTarget.ref m) (Target.pumped context)
+      again = pumping && Foldable.elem (ModifyTarget.ref m) (Target.pumped context)
       narrower = case ModifyTarget.ref m of
         ObjectRef.EachMatching f ->
           let within r = case r of
-                ObjectRef.EachMatching g -> g /= f && all (\x -> elem x (Filter.Type.HasCardType CardType.Creature : conjuncts f)) (conjuncts g)
+                ObjectRef.EachMatching g -> g /= f && Foldable.all (\x -> Foldable.elem x (Filter.Type.HasCardType CardType.Creature : conjuncts f)) (conjuncts g)
                 _ -> False
-           in pumping && any within (Target.pumped context)
+           in pumping && Foldable.any within (Target.pumped context)
         _ -> False
       additional = (\(v, rest) -> v <> Text.pack " an additional" <> rest) (Text.Extra.breakOn (Text.pack " ") change')
       -- Some of the objects an earlier instruction changed "also" change:
@@ -1048,10 +1001,10 @@ modified context m more = do
       among = case ModifyTarget.ref m of
         ObjectRef.EachMatching f ->
           let within r = case r of
-                ObjectRef.EachMatching g -> all (\x -> elem x (conjuncts f)) (conjuncts g)
+                ObjectRef.EachMatching g -> Foldable.all (\x -> Foldable.elem x (conjuncts f)) (conjuncts g)
                 _ -> False
-           in any within (Target.earlier context)
-        ref@(ObjectRef.InSlot _) -> elem ref (Target.earlier context)
+           in Foldable.any within (Target.earlier context)
+        ref@(ObjectRef.InSlot _) -> Foldable.elem ref (Target.earlier context)
         _ -> False
   changed <-
     if again
@@ -1073,7 +1026,7 @@ modified context m more = do
   -- turn." (Hope and Glory).
   let eachOfThem = case ModifyTarget.ref m of
         ref@(ObjectRef.InSlot _)
-          | elem ref (Target.earlier context),
+          | Foldable.elem ref (Target.earlier context),
             Target.number who == Filter.Plural -> do
               (single, singleDefined) <- Continuous.modifications Continuous.Created Filter.Singular distributed context (ModifyTarget.modification m : more)
               pure (Text.pack "each of them " <> single <> singleDefined)
@@ -1104,7 +1057,7 @@ followedBy context text next =
         -- "and you" (Sword of Feast and Famine's "that player discards a card
         -- and you untap all lands you control").
         <> do
-          Monad.guard (Text.isPrefixOf (Text.pack "That player ") text && not (any (\opening -> Text.isPrefixOf (Text.pack opening) next) ["You ", "That ", "It ", "Then "]))
+          Monad.guard (Text.isPrefixOf (Text.pack "That player ") text && not (Foldable.any (\opening -> Text.isPrefixOf (Text.pack opening) next) ["You ", "That ", "It ", "Then "]))
           Just body <- [Text.stripSuffix (Text.pack ".") text]
           Monad.guard (not (Text.isInfixOf (Text.pack ". ") body))
           [body <> Text.pack " and you " <> Prose.decapitalise next]
@@ -1166,9 +1119,9 @@ joined context predicates = case predicates of
         -- damage to any target, then you draw five cards.").
         spliced =
           do
-            Monad.guard (null (Predicate.after p))
+            Monad.guard (Foldable.null (Predicate.after p))
             [q, r] <- [rest]
-            Monad.guard (null (Predicate.after q))
+            Monad.guard (Foldable.null (Predicate.after q))
             pure (Prose.sentence (clauseText p <> Text.pack ", " <> clauseText q <> Text.pack ", then " <> clauseText r) <> trailing r, allMentions p <> allMentions q <> allMentions r)
         apart = do
           (first, rest') <- [splitAt 1 predicates, splitAt 2 predicates]
@@ -1184,15 +1137,15 @@ joined context predicates = case predicates of
             Just body <- [Text.stripSuffix (Text.pack ".") text]
             Monad.guard (not (Text.isInfixOf (Text.pack ". ") body))
             pure (body <> Text.pack ", then " <> (if Text.isPrefixOf (Target.self context) next then next else Prose.decapitalise next))
-        imperatives = all (\q -> Predicate.implied q || Maybe.isNothing (Predicate.subject q)) predicates
+        imperatives = Foldable.all (\q -> Predicate.implied q || Maybe.isNothing (Predicate.subject q)) predicates
         series = do
-          Monad.guard (all (sameSubject p) rest || imperatives)
+          Monad.guard (Foldable.all (sameSubject p) rest || imperatives)
           -- Free: an imperative series drops its "you" (Mascot Exhibition).
           opening <-
             clauseText p : (Monad.guard imperatives *> [Predicate.verb p])
           Just (middle, q) <- [List.unsnoc rest]
-          Monad.guard (all (null . Predicate.after) (p : middle))
-          Monad.guard (all (Maybe.isNothing . Predicate.mana) predicates)
+          Monad.guard (Foldable.all (Foldable.null . Predicate.after) (p : middle))
+          Monad.guard (Foldable.all (Maybe.isNothing . Predicate.mana) predicates)
           (middle', q') <- (fmap Predicate.verb middle, Predicate.verb q) : sharedVerbElided (Predicate.verb p) (fmap Predicate.verb middle) (Predicate.verb q)
           last' <- [", then ", ", and "]
           -- Free: every step after the first opened by ", then" (Urza's Guilt's
@@ -1206,7 +1159,7 @@ joined context predicates = case predicates of
         sharedVerbElided vp vms vq =
           do
             let word = fst (Text.Extra.breakOn (Text.pack " ") vp) <> Text.pack " "
-            Monad.guard (all (Text.isPrefixOf word) (vq : vms))
+            Monad.guard (Foldable.all (Text.isPrefixOf word) (vq : vms))
             [(fmap (Text.drop (Text.length word)) vms, Text.drop (Text.length word) vq)]
      in ListUtils.nubOrd (apart <> series <> spliced)
   [p, q] ->
@@ -1274,7 +1227,7 @@ joined context predicates = case predicates of
         eachDoes =
           do
             Monad.guard (Predicate.implied p)
-            Monad.guard (null (Predicate.after p))
+            Monad.guard (Foldable.null (Predicate.after p))
             let (word, rest) = Text.Extra.breakOn (Text.pack " ") (Predicate.verb p)
             Monad.guard (Predicate.verb q == word <> Text.pack "s" <> rest)
             Just s <- [Predicate.subject q]
@@ -1284,7 +1237,7 @@ joined context predicates = case predicates of
         -- opponent. Those players each discard two cards at random.").
         thosePlayers =
           do
-            Monad.guard (null (Predicate.after p))
+            Monad.guard (Foldable.null (Predicate.after p))
             Just s <- [Predicate.subject q]
             Monad.guard (Target.wording s == Text.pack "each opponent")
             Monad.guard (Text.isSuffixOf (Text.pack " each opponent") (Predicate.verb p))
@@ -1312,8 +1265,8 @@ joined context predicates = case predicates of
             )
         -- Free: mana added after a stated "you" clause, as one sentence (Carnival
         -- of Souls's "you lose 1 life and add {B}").
-        manaAfterYou = Monad.guard ((fmap Target.wording (Predicate.subject p) == Just (Text.pack "you")) && not (Predicate.implied p) && null (Predicate.after p) && Maybe.isNothing (Predicate.mana p) && Maybe.isJust (Predicate.mana q) && null (Predicate.after q)) *> [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
-     in if not (null (Predicate.after p)) || Maybe.isJust (Predicate.mana p) || Maybe.isJust (Predicate.mana q)
+        manaAfterYou = Monad.guard ((fmap Target.wording (Predicate.subject p) == Just (Text.pack "you")) && not (Predicate.implied p) && Foldable.null (Predicate.after p) && Maybe.isNothing (Predicate.mana p) && Maybe.isJust (Predicate.mana q) && Foldable.null (Predicate.after q)) *> [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
+     in if not (Foldable.null (Predicate.after p)) || Maybe.isJust (Predicate.mana p) || Maybe.isJust (Predicate.mana q)
           then apart <> manaAfterYou
           -- Free for "you": repeated (Ancient Craving) or not (Ambition's Cost).
           -- Free: "and" (Ancient Craving) or ", then" (Owl Familiar).
@@ -1373,7 +1326,7 @@ equalToX :: Text.Text -> [(Text.Text, Text.Text)]
 equalToX v =
   let splits e = do
         let parts = Text.Extra.splitOn (' ' :| "to ") e
-        n <- [1 .. length parts - 1]
+        n <- [1 .. Foldable.length parts - 1]
         let (a, b) = splitAt n parts
         pure (Text.intercalate (Text.pack " to ") a, Text.intercalate (Text.pack " to ") b)
    in let (before, rest) = Text.Extra.breakOn (Text.pack " equal to ") v
@@ -1390,7 +1343,7 @@ equalToX v =
 -- Particles).
 sameSubject :: Predicate.Predicate -> Predicate.Predicate -> Bool
 sameSubject p q = case (Predicate.subject p, Predicate.subject q) of
-  (Just a, Just b) -> a == b || (not (null (Target.antecedents b)) && Target.antecedents b == Target.mentions a)
+  (Just a, Just b) -> a == b || (not (Foldable.null (Target.antecedents b)) && Target.antecedents b == Target.mentions a)
   _ -> False
 
 -- | The sentences that must follow a predicate, each after a space.

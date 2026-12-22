@@ -7,12 +7,13 @@ module Parun.Engine.Event.Propose where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Coin as Coin
 import qualified Parun.Engine.Decide as Decide
@@ -90,8 +91,9 @@ proposeUntap oid = do
     _ -> pure False
 
 -- CR 122.1 / 122.6: putCounters' player half -- the ONE place a player's counters
--- go up. Takes a batch of simultaneous placements, one each (cause, player, kind,
--- count), and answers how many actually landed for each, which is not what was
+-- go up. Takes a batch of simultaneous placements, one each (cause, player, the
+-- kinds and counts one action gives them, which are one event: CR 608.2f), and
+-- answers how many of each kind actually landed, which is not what was
 -- asked for: the CR 616.1 loop may have grown the placement (Vorinclex, Monstrous
 -- Raider's doubling), shrunk it or erased it. Nobody reads the answer yet; it is
 -- the shape putCounters already has, and dropping it would make the two funnels
@@ -107,51 +109,50 @@ proposeUntap oid = do
 -- reason). Proved by
 -- data/scenarios/team/cr-810-10c-melira-the-living-cure-s-bar-stops-a-teammate-s-simultaneous-poison*.
 --
+-- One CR 616.1 loop per placement, whatever its kinds (CR 614.5), proved by the
+-- scenario
+-- proliferate-orders-winding-constrictor-and-vorinclex-once-for-every-kind-on-a-player.
+--
 -- Records GameEvent.PlayerCountersPut, putCounters' CountersPut for a player,
 -- which a counter trigger whose holder admits players reads (All Will Be One).
-putPlayerCounters :: [(CounterCause.CounterCause, PlayerId.PlayerId, PlayerCounterKind.PlayerCounterKind, Natural.Type.Natural)] -> Game.Type.Game [Natural.Type.Natural]
+putPlayerCounters :: [(CounterCause.CounterCause, PlayerId.PlayerId, Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural)] -> Game.Type.Game [Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural]
 putPlayerCounters placements = do
-  settled <- Monad.forM placements $ \(cause, pid, kind, n) -> do
+  settled <- Traversable.for placements $ \(cause, pid, asked) -> do
     -- CR 101.2 with CR 122.1: a player an effect in force says can't get counters
-    -- gets none (Solemnity, Melira, Sylvok Outcast). putCountersWithin's gate on
+    -- gets none (Solemnity, Melira, Sylvok Outcast). putCountersTogether's gate on
     -- the player axis, ahead of CR 616.1's loop for CR 614.17c's reason.
-    prohibited <- State.gets (PlayerEffect.prohibitsCounters pid kind)
-    resolved <- if prohibited then pure Nothing else resolvePlayerCounters cause pid kind n
+    allowed <- State.gets (\gs -> Map.filterWithKey (\kind _ -> not (PlayerEffect.prohibitsCounters pid kind gs)) asked)
+    resolved <- if Map.null allowed then pure Nothing else resolvePlayerCounters cause pid allowed
     -- Past the gate, a prohibition in force now is one this placement's own
     -- replacement installed.
-    ownBar <- State.gets (\gs -> any (\(target, settledKind, _) -> PlayerEffect.prohibitsCounters target settledKind gs) resolved)
-    pure (cause, resolved, ownBar)
-  Monad.forM settled $ \(cause, resolved, ownBar) -> case resolved of
-    Nothing -> pure 0
-    Just (target, settledKind, settledCount)
-      | settledCount == 0 -> pure 0
-      | otherwise -> do
-          barred <- State.gets (PlayerEffect.prohibitsCounters target settledKind)
-          if barred && not ownBar
-            then pure 0
-            else do
-              -- Zero is the guard putCounters puts on its own write, and the two
-              -- shrinking scalings are what make it reachable here: half of one
-              -- counter, rounded down, and one counter minus one, are replacements
-              -- that remove the event.
-              --
-              -- CR 810.10: the counters happen to the player and land on their
-              -- team's shared count, which every sharer holds (Game.counterSharers).
-              --
-              -- One event, for the player the placement named: the sharers' count is
-              -- one count (CR 810.10), so "before" is the target's.
-              State.modify' $ \gs ->
-                let bump p = p {Player.counters = Map.insertWith (+) settledKind settledCount (Player.counters p)}
-                    before = maybe 0 (Map.findWithDefault 0 settledKind . Player.counters) (Map.lookup target (GameState.players gs))
-                    placed = PlayerCountersPlaced.MkPlayerCountersPlaced (CounterCause.putter cause) target settledKind before (before + settledCount)
-                 in Record.recordEvent (GameEvent.PlayerCountersPut placed) gs {GameState.players = List.foldl' (flip (Map.adjust bump)) (GameState.players gs) (Game.counterSharers settledKind target gs)}
-              pure settledCount
+    ownBars <- State.gets (\gs -> foldMap (\(target, kinds) -> Set.filter (\kind -> PlayerEffect.prohibitsCounters target kind gs) (Map.keysSet kinds)) resolved)
+    pure (cause, resolved, ownBars)
+  Traversable.for settled $ \(cause, resolved, ownBars) -> case resolved of
+    Nothing -> pure Map.empty
+    Just (target, kinds) -> do
+      -- Zero is the guard putCounters puts on its own write, and the two
+      -- shrinking scalings are what make it reachable here: half of one
+      -- counter, rounded down, and one counter minus one, are replacements
+      -- that remove the event.
+      landing <- State.gets (\gs -> Map.filterWithKey (\kind n -> n > 0 && (Set.member kind ownBars || not (PlayerEffect.prohibitsCounters target kind gs))) kinds)
+      -- CR 810.10: the counters happen to the player and land on their
+      -- team's shared count, which every sharer holds (Game.counterSharers).
+      --
+      -- One event per kind, for the player the placement named: the sharers' count
+      -- is one count (CR 810.10), so "before" is the target's.
+      Foldable.for_ (Map.toAscList landing) $ \(settledKind, settledCount) ->
+        State.modify' $ \gs ->
+          let bump p = p {Player.counters = Map.insertWith (+) settledKind settledCount (Player.counters p)}
+              before = maybe 0 (Map.findWithDefault 0 settledKind . Player.counters) (Map.lookup target (GameState.players gs))
+              placed = PlayerCountersPlaced.MkPlayerCountersPlaced (CounterCause.putter cause) target settledKind before (before + settledCount)
+           in Record.recordEvent (GameEvent.PlayerCountersPut placed) gs {GameState.players = Foldable.foldl' (flip (Map.adjust bump)) (GameState.players gs) (Game.counterSharers settledKind target gs)}
+      pure landing
 
 -- CR 122.1: resolveCounters for a player recipient, and read the same way -- the
 -- cause rides the event and the rows decide which causes they reach.
-resolvePlayerCounters :: CounterCause.CounterCause -> PlayerId.PlayerId -> PlayerCounterKind.PlayerCounterKind -> Natural.Type.Natural -> Game.Type.Game (Maybe (PlayerId.PlayerId, PlayerCounterKind.PlayerCounterKind, Natural.Type.Natural))
-resolvePlayerCounters cause pid kind n = do
-  outcome <- Core.applyReplacements (ProposedEvent.WouldPutPlayerCounters cause pid kind n)
+resolvePlayerCounters :: CounterCause.CounterCause -> PlayerId.PlayerId -> Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural -> Game.Type.Game (Maybe (PlayerId.PlayerId, Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural))
+resolvePlayerCounters cause pid kinds = do
+  outcome <- Core.applyReplacements (ProposedEvent.WouldPutPlayerCounters cause pid kinds)
   pure (outcome >>= Replacement.asPlayerCounters)
 
 -- CR 120.3c / 120.3h / 120.4c: settle how many counters of a kind damage

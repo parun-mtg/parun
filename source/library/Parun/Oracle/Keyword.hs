@@ -5,6 +5,7 @@ module Parun.Oracle.Keyword where
 
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
@@ -56,9 +57,9 @@ import qualified Parun.Types.Ward as Ward
 -- no printed order to follow, and Parun.Oracle matches them as a multiset.
 abilities :: Text.Text -> Map.Map Keyword.Keyword Natural.Natural -> [[Text.Text]]
 abilities self keywords =
-  let instances = concatMap (\(k, n) -> List.genericReplicate n k) (Map.toAscList keywords)
+  let instances = Foldable.concatMap (\(k, n) -> List.genericReplicate n k) (Map.toAscList keywords)
       (protections, others) = List.partition isProtection instances
-   in fmap (printed self) others <> (Monad.guard (not (null protections)) *> [protectionLine self protections])
+   in fmap (printed self) others <> (Monad.guard (not (Foldable.null protections)) *> [protectionLine self protections])
 
 -- | Whether the keyword is a protection (CR 702.16).
 isProtection :: Keyword.Keyword -> Bool
@@ -82,11 +83,11 @@ protectionLine self protections = case protections of
         -- Oracle orders colours as a mana cost does: "from red and from
         -- white" (Phyrexian Crusader).
         orders = case traverse colorOf protections >>= Filter.colorOrder of
-          Just cs | length cs == length protections -> [fmap (Keyword.Protection . (\c -> Protection.MkProtection (Filter.Type.HasColor c) Nothing)) cs]
+          Just cs | Foldable.length cs == Foldable.length protections -> [fmap (Keyword.Protection . (\c -> Protection.MkProtection (Filter.Type.HasColor c) Nothing)) cs]
           -- Oracle prints no other order a rule fixes (Kitsune Riftwalker's
           -- "from Spirits and from Arcane" against the face's sorted keywords),
           -- so every order of a short list is a wording.
-          _ | length protections <= 3 -> List.permutations protections
+          _ | Foldable.length protections <= 3 -> List.permutations protections
           _ -> [protections]
     ordered <- orders
     qs <- traverse from ordered
@@ -113,13 +114,13 @@ printed self keyword = case keyword of
         options -> do
           before <- Cost.cost self (keywordWord self) (Equip.cost e)
           choices <- traverse (fmap fst . Cost.paymentChoice self (keywordWord self)) options
-          let shared = Monad.guard (not (null (Cost.Type.components (Equip.cost e))) || maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana (Equip.cost e))) *> [before]
+          let shared = Monad.guard (not (Foldable.null (Cost.Type.components (Equip.cost e))) || maybe False (not . Foldable.null . ManaCost.unwrap) (Cost.Type.mana (Equip.cost e))) *> [before]
           [Text.pack "Equip\8212" <> Prose.sentence (Text.intercalate (Text.pack ", ") (shared <> choices))]
       -- CR 602.5b: its own sentence, after "Equip {0}" (Leather Armor) or the
       -- cost's (Shredder's Armor).
       rider <- case Equip.timesEachTurn e of
         Nothing -> [Text.empty]
-        Just 1 -> [Text.pack (if null (Cost.Type.components (Equip.cost e)) && null (Equip.costChoices e) then ". " else " ") <> Text.pack "Activate only once each turn."]
+        Just 1 -> [Text.pack (if Foldable.null (Cost.Type.components (Equip.cost e)) && Foldable.null (Equip.costChoices e) then ". " else " ") <> Text.pack "Activate only once each turn."]
         Just _ -> []
       [text <> rider]
     _ -> []
@@ -321,7 +322,7 @@ printed self keyword = case keyword of
       ([Supertype.Legendary], Just loyalty) -> [[Text.pack "isn't legendary", startingLoyalty loyalty]]
       _ -> []
     let amount = maybe (Text.pack "Casualty X") (numbered "Casualty") (Casualty.amount c)
-    [if null rider then amount else amount <> Text.pack ". The copy " <> Text.intercalate (Text.pack " and ") rider <> Text.pack "."]
+    [if Foldable.null rider then amount else amount <> Text.pack ". The copy " <> Text.intercalate (Text.pack " and ") rider <> Text.pack "."]
   Keyword.ReadAhead -> [Text.pack "Read ahead"]
   Keyword.BedtimeStory -> [Text.pack "Bedtime story"]
   Keyword.Ravenous -> [Text.pack "Ravenous"]
@@ -419,7 +420,7 @@ quality self f =
         Filter.Type.HasColor c -> [Filter.color c]
         -- Free: a spell type's protection says "spells" (Devoted Caretaker's
         -- "from instant spells and from sorcery spells").
-        Filter.Type.HasCardType t | elem t [CardType.Instant, CardType.Sorcery] -> spelled t <> general
+        Filter.Type.HasCardType t | Foldable.elem t [CardType.Instant, CardType.Sorcery] -> spelled t <> general
         _ -> general
 
 -- | A keyword as a filter names it: "with flying".

@@ -15,7 +15,7 @@
 -- TWO places ask, for the reason Parun.Engine.ObjectRestriction's header gives
 -- about its own two: CR 101.2 makes the "can't" beat the "can", so a refused
 -- placement must neither be WRITTEN (CR 122.6's two roads: counters put on a
--- permanent already on the battlefield, Parun.Engine.Event.Core.putCountersWithin,
+-- permanent already on the battlefield, Parun.Engine.Event.Core.putCountersTogether,
 -- and counters an object is given as it enters,
 -- Parun.Engine.Replacement.matchingEnteringCounters, with Event.settleCounters
 -- fencing both) nor be reached around by CR 122.5's move, whose third impossibility is "the second object
@@ -28,6 +28,7 @@
 -- admits only a self-replacement (CR 614.17c), and no CounterR is one.
 module Parun.Engine.CounterRestriction where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
@@ -78,14 +79,14 @@ prohibited oid kind gs =
       -- Projection.grantedRuleAbilities has asked already, with no CR 612.1
       -- word swap (CR 612.3) -- CombatRestriction.gathered's reading.
       grantedRules = Projection.grantedRuleAbilities gs
-      fromGrant source = any (fromRestriction source []) (RuleAbilities.counterRestrictions (grantedRules source))
+      fromGrant source = Foldable.any (fromRestriction source []) (RuleAbilities.counterRestrictions (grantedRules source))
       fromPermanent source = case RuleAbilities.counterRestrictions (Projection.ruleAbilitiesOf source gs) of
         -- Every permanent in almost every game.
         [] -> False
         restrictions ->
-          (null setEffs || Projection.liveAfterLayers setEffs source gs)
+          (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
             && not (removed source)
-            && any (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
+            && Foldable.any (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
       -- The CR 305.7 setEffs gate and the CR 612.1 rewrite are REGRESSION FENCES
       -- rather than proven behaviour, exactly as Parun.Engine.EntryRestriction's
       -- header records of its own: neither printing in the pool is a land, and no
@@ -98,9 +99,9 @@ prohibited oid kind gs =
          in -- Nothing is Solemnity's "counters", every kind; Just is Melira's
             -- "-1/-1 counters" and refuses that kind alone.
             maybe True (== kind) (CounterRestriction.kind restriction)
-              && named source (if null changes then affected else Projection.rewriteAffected changes affected)
+              && named source (if Foldable.null changes then affected else Projection.rewriteAffected changes affected)
       -- CR 611.2a: a resolution's stored row (Suncleanser), every kind, read
       -- beside the printed ones; Parun.Types.ActiveObjectProhibition says why
       -- no ability loss reaches it.
       stored = Set.member oid (RestrictedCreatures.prohibited Prohibition.Counters [oid] gs)
-   in stored || any (\source -> fromPermanent source || fromGrant source) (Set.toList (GameState.battlefield gs))
+   in stored || Foldable.any (\source -> fromPermanent source || fromGrant source) (Set.toList (GameState.battlefield gs))

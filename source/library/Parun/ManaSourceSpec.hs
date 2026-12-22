@@ -11,7 +11,6 @@ module Parun.ManaSourceSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -173,7 +172,7 @@ treasonousOgreSpec s registry = Spec.describe s "Treasonous Ogre" $ do
     eleven <- ogreBoard s registry 1 11
     let offered board =
           let (withSpell, oid) = S.handOne hillGiant board
-           in any (S.isCastOf oid) (Action.legalActions S.alice withSpell)
+           in Foldable.any (S.isCastOf oid) (Action.legalActions S.alice withSpell)
     Spec.assertBool s (offered twelve) "12 life pays for four activations"
     Spec.assertBool s (not (offered eleven)) "11 pays for three, and {3}{R} wants four"
 
@@ -229,7 +228,7 @@ sharedVictimSpec s registry = Spec.describe s "Two mana sources over one creatur
     two <- sharedVictimBoard s registry 2
     let offered board =
           let (withSpell, oid) = S.handOne arbiter board
-           in any (S.isCastOf oid) (Action.legalActions S.alice withSpell)
+           in Foldable.any (S.isCastOf oid) (Action.legalActions S.alice withSpell)
     Spec.assertBool s (not (offered one)) "not offered"
     Spec.assertBool s (offered two) "offered once a second creature can pay for the second sacrifice"
 
@@ -239,7 +238,7 @@ sharedVictimBoard s registry victims = do
   altar <- S.printingOf s registry "Ashnod's Altar"
   tower <- S.printingOf s registry "Phyrexian Tower"
   piker <- S.printingOf s registry "Goblin Piker"
-  pure (foldr (\p gs -> snd (S.addPermanent p S.alice gs)) (Setup.emptyGame S.bothPlayers) (altar : tower : replicate victims piker))
+  pure (Foldable.foldr (\p gs -> snd (S.addPermanent p S.alice gs)) (Setup.emptyGame S.bothPlayers) (altar : tower : replicate victims piker))
 
 -- Whether alice could pay {n} off this board.
 paysGeneric :: Natural.Natural -> GameState.GameState -> Bool
@@ -347,7 +346,7 @@ villageRitesSpec s registry = Spec.describe s "A cost's own sacrifice and its so
     piker <- S.printingOf s registry "Goblin Piker"
     let pays victims =
           let (gs, oid) = S.handOne rites (ManaSpec.alicePermanents (tower : replicate victims piker))
-           in any (\cost -> Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) S.alice oid cost gs) (Cost.costsFor S.alice (S.printingName rites) oid gs)
+           in Foldable.any (\cost -> Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) S.alice oid cost gs) (Cost.costsFor S.alice (S.printingName rites) oid gs)
     Spec.assertBool s (not (pays 1)) "one Piker is not enough"
     Spec.assertBool s (pays 2) "two are"
 
@@ -355,7 +354,7 @@ villageRitesSpec s registry = Spec.describe s "A cost's own sacrifice and its so
 offersCast :: Printing.Printing -> GameState.GameState -> Bool
 offersCast printing board =
   let (withSpell, oid) = S.handOne printing board
-   in any (S.isCastOf oid) (Action.legalActions S.alice withSpell)
+   in Foldable.any (S.isCastOf oid) (Action.legalActions S.alice withSpell)
 
 -- One green mana with no production tags, plainRed's twin: what the Emissary's
 -- trigger adds alongside it.
@@ -526,7 +525,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     elf <- S.printingOf s registry "Llanowar Elves"
     let (elves, board) = elfBoard elf 3
         (offers, paid, after) = greenWindow board
-    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap length offers) [1]
+    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap Foldable.length offers) [1]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -538,8 +537,8 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         (twin, g2) = S.addPermanent piker S.alice g1
         (grown, board) = S.addPermanent piker S.alice g2
         counted = board {GameState.objects = Map.adjust (\o -> o {Object.counters = Map.singleton CounterKind.PlusOnePlusOne 1}) grown (GameState.objects board)}
-        moved = List.foldl' (\g oid -> S.runPure S.identityAnswer g (Event.changeZone Settle.none oid Zone.Graveyard)) counted [plain, twin, grown]
-        cardOf gs oid = List.find (\card -> Count.Engine.departedAs gs card == Just oid) (Game.zoneMembers Zone.Graveyard S.alice gs)
+        moved = Foldable.foldl' (\g oid -> S.runPure S.identityAnswer g (Event.changeZone Settle.none oid Zone.Graveyard)) counted [plain, twin, grown]
+        cardOf gs oid = Foldable.find (\card -> Count.Engine.departedAs gs card == Just oid) (Game.zoneMembers Zone.Graveyard S.alice gs)
         alike gs x y = Interchangeable.objects (Projection.projectAll gs) gs <$> cardOf gs x <*> cardOf gs y
         (holder, bound) = S.addPermanent piker S.alice moved
         naming = Common.bindObjectsSlot holder (SlotName.MkSlotName (Text.pack "sacrificed")) (Seq.singleton plain) bound
@@ -575,7 +574,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         (weapon, armed) = S.addPermanent splitter S.alice plain
         board = S.attach weapon (NonEmpty.head elves) armed
         (offers, paid, after) = greenWindow board
-    Spec.assertEqWith s "asked once, with the equipped Elf beside the two that are alike" (fmap length offers) [2]
+    Spec.assertEqWith s "asked once, with the equipped Elf beside the two that are alike" (fmap Foldable.length offers) [2]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -591,7 +590,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         ooze = (Printing.card grime) {Card.Type.faces = NonEmpty.fromList (CardSpec.mintedFaces (S.combinedFace grime))}
         (_, board) = S.addToken (Projection.bakeCreator (NonEmpty.head elves) ooze) S.alice plain
         (offers, paid, after) = greenWindow board
-    Spec.assertEqWith s "asked once, with the named Elf beside the two that are alike" (fmap length offers) [2]
+    Spec.assertEqWith s "asked once, with the named Elf beside the two that are alike" (fmap Foldable.length offers) [2]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -604,7 +603,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     let (elves, plain) = elfBoard elf 3
         board = freeze (NonEmpty.head elves) plain
         (offers, paid, after) = greenWindow board
-    Spec.assertEqWith s "asked once, with the frozen Elf beside the two that are alike" (fmap length offers) [2]
+    Spec.assertEqWith s "asked once, with the frozen Elf beside the two that are alike" (fmap Foldable.length offers) [2]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -633,7 +632,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         (offers, paid, after) = greenWindow onStack
     -- [1] is what a lost target or a rewound cast would leave, so this is also
     -- the guard that the two steps above did what they say.
-    Spec.assertEqWith s "asked once, with the targeted Elf beside the two that are alike" (fmap length offers) [2]
+    Spec.assertEqWith s "asked once, with the targeted Elf beside the two that are alike" (fmap Foldable.length offers) [2]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -650,7 +649,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         (weapon, armed) = S.addPermanent splitter S.alice plain
         board = S.withEffect weapon nothingMore armed
         (offers, paid, after) = greenWindow board
-    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap length offers) [1]
+    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap Foldable.length offers) [1]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -664,7 +663,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         (_, armed) = S.addPermanent splitter S.alice plain
         board = S.withEffect (NonEmpty.head elves) nothingMore armed
         (offers, paid, after) = greenWindow board
-    Spec.assertEqWith s "asked once, with the named Elf beside the two that are alike" (fmap length offers) [2]
+    Spec.assertEqWith s "asked once, with the named Elf beside the two that are alike" (fmap Foldable.length offers) [2]
     Spec.assertEqWith s "and the three Elves project identically" (fmap (\z -> S.powerToughnessOf z board) (NonEmpty.toList elves)) (replicate 3 (Just (1, 1)))
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
@@ -683,8 +682,8 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         chosenFor oid = Modification.GainEnchant (TargetSlot.chosenBy (PlayerRef.HolderOfObject Holder.Controller oid) (TargetSlot.required Pool.Creatures Nothing))
         (offers, paid, after) = greenWindow (S.withEffect weapon (chosenFor (NonEmpty.head elves)) armed)
         (unnamed, _, _) = greenWindow (S.withEffect weapon (chosenFor weapon) armed)
-    Spec.assertEqWith s "asked once, with the named Elf beside the two that are alike" (fmap length offers) [2]
-    Spec.assertEqWith s "and with the chooser naming the Bonesplitter, the three Elves are one candidate" (fmap length unnamed) [1]
+    Spec.assertEqWith s "asked once, with the named Elf beside the two that are alike" (fmap Foldable.length offers) [2]
+    Spec.assertEqWith s "and with the chooser naming the Bonesplitter, the three Elves are one candidate" (fmap Foldable.length unnamed) [1]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -702,8 +701,8 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         (_, afterAll) = fmap (S.withEffect bear nothingMore) (addTwo withBears)
         (offers, paid, after) = greenWindow between
         (aligned, _, _) = greenWindow afterAll
-    Spec.assertEqWith s "asked once, with the first Elf beside the two stamped after the row" (fmap length offers) [2]
-    Spec.assertEqWith s "and stamped after all three, the Elves are one candidate" (fmap length aligned) [1]
+    Spec.assertEqWith s "asked once, with the first Elf beside the two stamped after the row" (fmap Foldable.length offers) [2]
+    Spec.assertEqWith s "and stamped after all three, the Elves are one candidate" (fmap Foldable.length aligned) [1]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount elves after) 1
 
@@ -719,8 +718,8 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         lasting criterion = board {GameState.stored = (GameState.stored board) {StoredEffects.continuousEffects = fmap (\row -> row {ContinuousEffect.expiry = Expiry.While (While.MkWhile S.alice (onBattlefield criterion) Nothing WhileLimit.Unlimited)}) (StoredEffects.continuousEffects (GameState.stored board))}}
         (offers, paid, after) = greenWindow (lasting (Filter.HeldByPlayer Holder.Controller S.bob))
         (named, _, _) = greenWindow (lasting (Filter.IsObject (NonEmpty.head elves)))
-    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap length offers) [1]
-    Spec.assertEqWith s "and lasting while one Elf is on the battlefield, that Elf is a candidate of its own" (fmap length named) [2]
+    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap Foldable.length offers) [1]
+    Spec.assertEqWith s "and lasting while one Elf is on the battlefield, that Elf is a candidate of its own" (fmap Foldable.length named) [2]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -731,8 +730,8 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
   Spec.it s "CR 615.7 Mending Hands shielding another creature leaves the elision standing" $ do
     (elves, shielded) <- mendingHandsBoard s registry (\_ bear -> bear)
     let (offers, paid, after) = greenWindow shielded
-    Spec.assertBool s (not (null (StoredEffects.replacements (GameState.stored shielded)))) "the shield is stored"
-    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap length offers) [1]
+    Spec.assertBool s (not (Foldable.null (StoredEffects.replacements (GameState.stored shielded)))) "the shield is stored"
+    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap Foldable.length offers) [1]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -741,7 +740,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
   Spec.it s "CR 615.7 an Elf Mending Hands shields is a candidate of its own" $ do
     (elves, shielded) <- mendingHandsBoard s registry (\elves _ -> NonEmpty.head elves)
     let (offers, paid, after) = greenWindow shielded
-    Spec.assertEqWith s "asked once, with the shielded Elf beside the two that are alike" (fmap length offers) [2]
+    Spec.assertEqWith s "asked once, with the shielded Elf beside the two that are alike" (fmap Foldable.length offers) [2]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -770,8 +769,8 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         together = hit [(first, elfA), (first, elfB)] ready
         (offers, paid, after) = greenWindow apart
         (alike, _, _) = greenWindow together
-    Spec.assertEqWith s "asked once, with each damaged Elf a candidate of its own beside the untouched one" (fmap length offers) [3]
-    Spec.assertEqWith s "and damaged by the same Bears, the two are one candidate" (fmap length alike) [2]
+    Spec.assertEqWith s "asked once, with each damaged Elf a candidate of its own beside the untouched one" (fmap Foldable.length offers) [3]
+    Spec.assertEqWith s "and damaged by the same Bears, the two are one candidate" (fmap Foldable.length alike) [2]
     -- The premises, after the assertions above.
     Spec.assertEqWith s "CR 120.3e: one damage on each damaged Elf" (fmap (\z -> S.damageOf z apart) [elfA, elfB]) [Just 1, Just 1]
     Spec.assertEqWith s "and the same on the other board" (fmap (\z -> S.damageOf z together) [elfA, elfB]) [Just 1, Just 1]
@@ -798,12 +797,12 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         together = Engine.beginTurnOf S.bob (hit [(first, elfA), (first, elfB)] ready)
         (offers, paid, after) = greenWindow apart
         (alike, _, _) = greenWindow together
-        damageLogged = length . Game.damageInLog . TurnRegisters.events . GameState.turn
-    Spec.assertEqWith s "asked once, with each damaged Elf a candidate of its own beside the untouched one" (fmap length offers) [3]
-    Spec.assertEqWith s "and damaged by the same Bears, the two are one candidate" (fmap length alike) [2]
+        damageLogged = Foldable.length . Game.damageInLog . TurnRegisters.events . GameState.turn
+    Spec.assertEqWith s "asked once, with each damaged Elf a candidate of its own beside the untouched one" (fmap Foldable.length offers) [3]
+    Spec.assertEqWith s "and damaged by the same Bears, the two are one candidate" (fmap Foldable.length alike) [2]
     -- The premises, after the assertions above.
     Spec.assertEqWith s "the handoff cleared the log of the damage" (fmap damageLogged [apart, together]) [0, 0]
-    Spec.assertEqWith s "and filed it under the finished turn" (fmap (length . Game.damageBeforeThisTurn) [apart, together]) [2, 2]
+    Spec.assertEqWith s "and filed it under the finished turn" (fmap (Foldable.length . Game.damageBeforeThisTurn) [apart, together]) [2, 2]
     Spec.assertEqWith s "the same damage still marked on each damaged Elf, either board" (fmap (\z -> S.damageOf z apart) [elfA, elfB]) (fmap (\z -> S.damageOf z together) [elfA, elfB])
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
@@ -831,8 +830,8 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
           GameEvent.BecameBlocking b <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
           let snapshot = BecameBlocking.attackerSnapshot b
           pure (PC.power (ObjectSnapshot.characteristics snapshot))
-    Spec.assertEqWith s "asked once, with each blocking Elf a candidate of its own beside the untouched one" (fmap length offers) [3]
-    Spec.assertEqWith s "and having blocked the same Bears alike, the two are one candidate" (fmap length alike) [2]
+    Spec.assertEqWith s "asked once, with each blocking Elf a candidate of its own beside the untouched one" (fmap Foldable.length offers) [3]
+    Spec.assertEqWith s "and having blocked the same Bears alike, the two are one candidate" (fmap Foldable.length alike) [2]
     -- The premises, after the assertions above.
     Spec.assertEqWith s "the Bears was 2/2 at the first block and 3/3 at the second" (partnerPowers apart) [Just 2, Just 3]
     Spec.assertEqWith s "and 2/2 at both on the other board" (partnerPowers together) [Just 2, Just 2]
@@ -854,8 +853,8 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         together = hit [(elfA, 1), (elfB, 1)] ready
         (offers, paid, after) = greenWindow apart
         (alike, _, _) = greenWindow together
-    Spec.assertEqWith s "asked once, with each Elf that dealt damage a candidate of its own beside the untouched one" (fmap length offers) [3]
-    Spec.assertEqWith s "and having dealt the same amount, the two are one candidate" (fmap length alike) [2]
+    Spec.assertEqWith s "asked once, with each Elf that dealt damage a candidate of its own beside the untouched one" (fmap Foldable.length offers) [3]
+    Spec.assertEqWith s "and having dealt the same amount, the two are one candidate" (fmap Foldable.length alike) [2]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -868,7 +867,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     (elves, armed) <- saltRoadBoard s registry
     let (offers, paid, after) = greenWindow armed
     Spec.assertEqWith s "the sacrifice is armed" (Seq.length (StoredEffects.delayedTriggers (GameState.stored armed))) 1
-    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap length offers) [1]
+    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap Foldable.length offers) [1]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -879,7 +878,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     let aimed binding = binding {Binding.objects = Just (Seq.singleton (NonEmpty.head elves))}
         moved = armed {GameState.stored = (GameState.stored armed) {StoredEffects.delayedTriggers = fmap (\entry -> entry {DelayedTrigger.bindings = fmap aimed (DelayedTrigger.bindings entry)}) (StoredEffects.delayedTriggers (GameState.stored armed))}}
         (offers, paid, after) = greenWindow moved
-    Spec.assertEqWith s "asked once, with the doomed Elf beside the two that are alike" (fmap length offers) [2]
+    Spec.assertEqWith s "asked once, with the doomed Elf beside the two that are alike" (fmap Foldable.length offers) [2]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -891,7 +890,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     let (elves, plain) = elfBoard elf 3
         (bear, withBears) = S.addPermanent bears S.bob plain
         (offers, paid, after) = greenWindow (unregeneratable bear bear withBears)
-    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap length offers) [1]
+    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap Foldable.length offers) [1]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -903,7 +902,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     let (elves, plain) = elfBoard elf 3
         (bear, withBears) = S.addPermanent bears S.bob plain
         (offers, paid, after) = greenWindow (unregeneratable bear (NonEmpty.head elves) withBears)
-    Spec.assertEqWith s "asked once, with the marked Elf beside the two that are alike" (fmap length offers) [2]
+    Spec.assertEqWith s "asked once, with the marked Elf beside the two that are alike" (fmap Foldable.length offers) [2]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -943,7 +942,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     let (elves, plain) = elfBoard elf 3
         (bear, withBears) = S.addPermanent bears S.bob plain
         (offers, paid, after) = greenWindow (inCombat bear Nothing withBears)
-    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap length offers) [1]
+    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap Foldable.length offers) [1]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -958,7 +957,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         (bear, withBears) = S.addPermanent bears S.bob plain
         board = inCombat bear (Just (NonEmpty.head elves)) withBears
         (offers, paid, after) = greenWindow board
-    Spec.assertEqWith s "asked once, with the blocking Elf beside the two that are alike" (fmap length offers) [2]
+    Spec.assertEqWith s "asked once, with the blocking Elf beside the two that are alike" (fmap Foldable.length offers) [2]
     Spec.assertEqWith s "and the three Elves project identically" (fmap (\z -> S.powerToughnessOf z board) (NonEmpty.toList elves)) (replicate 3 (Just (1, 1)))
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
@@ -973,7 +972,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     let (elves, plain) = elfBoard elf 3
         (bear, withBears) = S.addPermanent bears S.bob plain
         (offers, paid, after) = greenWindow (attacked bear S.bob S.alice withBears)
-    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap length offers) [1]
+    Spec.assertEqWith s "asked once, and the three Elves are one candidate" (fmap Foldable.length offers) [1]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -984,7 +983,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     let (elves, plain) = elfBoard elf 3
         (_, withBears) = S.addPermanent bears S.bob plain
         (offers, paid, after) = greenWindow (attacked (NonEmpty.head elves) S.alice S.bob withBears)
-    Spec.assertEqWith s "asked once, with the Elf that attacked beside the two that are alike" (fmap length offers) [2]
+    Spec.assertEqWith s "asked once, with the Elf that attacked beside the two that are alike" (fmap Foldable.length offers) [2]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
@@ -993,7 +992,7 @@ elfBoard :: Printing.Printing -> Int -> (NonEmpty.NonEmpty ObjectId.ObjectId, Ga
 elfBoard printing n =
   let (first, placed) = S.addPermanent printing S.alice (Setup.emptyGame S.bothPlayers)
       (rest, final) =
-        List.foldl'
+        Foldable.foldl'
           (\(oids, gs) _ -> let (oid, next) = S.addPermanent printing S.alice gs in (oids <> [oid], next))
           ([], placed)
           (replicate (n - 1) ())
@@ -1013,7 +1012,7 @@ greenWindowOf payer board =
 
 -- How many of these permanents are tapped.
 tappedCount :: [ObjectId.ObjectId] -> GameState.GameState -> Int
-tappedCount oids gs = length (filter (\oid -> fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Tapped) oids)
+tappedCount oids gs = Foldable.length (filter (\oid -> fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Tapped) oids)
 
 -- A fixture write standing in for haunt's dies trigger (CR 702.55b): the row
 -- saying which object a card already in exile haunts. Blind Hunter writing one
@@ -1034,7 +1033,7 @@ castResolving lands spell aimed board =
       answer :: Prompt.Prompt r -> r
       answer p = case p of
         Prompt.ChooseTargets _ _ _ offer -> S.preferring ((==) (Just aimed) . Recipient.objectOf) offer
-        Prompt.ChooseManaSource _ _ _ candidates _ -> Just (Maybe.fromMaybe (NonEmpty.head candidates) (List.find (\x -> Set.member x lands) (NonEmpty.toList candidates)))
+        Prompt.ChooseManaSource _ _ _ candidates _ -> Just (Maybe.fromMaybe (NonEmpty.head candidates) (Foldable.find (\x -> Set.member x lands) (NonEmpty.toList candidates)))
         _ -> S.identityAnswer p
    in S.runPure answer (S.runPure answer inHand (S.cast S.alice card)) Stack.resolveTop
 
@@ -1061,7 +1060,7 @@ saltRoadBoard s registry = do
   skirmish <- S.printingOf s registry "Salt Road Skirmish"
   let (elves, plain) = elfBoard elf 3
       (bear, withBears) = S.addPermanent bears S.bob plain
-      (swamps, board) = List.foldl' (\(oids, gs) _ -> let (oid, next) = S.addPermanent swamp S.alice gs in (Set.insert oid oids, next)) (Set.empty, withBears) (replicate 4 ())
+      (swamps, board) = Foldable.foldl' (\(oids, gs) _ -> let (oid, next) = S.addPermanent swamp S.alice gs in (Set.insert oid oids, next)) (Set.empty, withBears) (replicate 4 ())
   pure (elves, castResolving swamps skirmish bear board)
 
 -- Whether a stored continuous effect grants an ability.
@@ -1090,7 +1089,7 @@ namedRowOffers s registry write = do
   let (elves, plain) = elfBoard elf 3
       (bear, withBears) = S.addPermanent bears S.bob plain
       (offers, _, _) = greenWindow (write bear (NonEmpty.head elves) withBears)
-  pure (fmap length offers)
+  pure (fmap Foldable.length offers)
 
 -- A +0/+0: a stored continuous effect that changes no projection, so a board
 -- carrying one differs from its control only in what the row names.

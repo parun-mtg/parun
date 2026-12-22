@@ -13,6 +13,7 @@ import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.Except as Except
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
@@ -103,9 +104,9 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         firstReady = Lobby.heard 0 (Link.MkReady True) hostReady
         allReady = Lobby.heard 1 (Link.MkReady True) firstReady
         dropped = Lobby.linked 1 (const (Lobby.newInvite 1)) allReady
-        offered = foldr (\i -> Lobby.linked i (\invite -> invite {Lobby.link = Just (Text.pack ("https://example.test/#offer=" <> show i))})) invited [0, 1]
+        offered = Foldable.foldr (\i -> Lobby.linked i (\invite -> invite {Lobby.link = Just (Text.pack ("https://example.test/#offer=" <> show i))})) invited [0, 1]
         shown = Html.toText (Lobby.view offered)
-    Spec.assertBool s (all (\i -> Text.isInfixOf (Text.pack ("id=\"invite-reply-" <> show i <> "\"")) shown && Text.isInfixOf (Text.pack ("#offer=" <> show i)) shown) [0 :: Int, 1]) "each invited seat has its own link and its own reply box"
+    Spec.assertBool s (Foldable.all (\i -> Text.isInfixOf (Text.pack ("id=\"invite-reply-" <> show i <> "\"")) shown && Text.isInfixOf (Text.pack ("#offer=" <> show i)) shown) [0 :: Int, 1]) "each invited seat has its own link and its own reply box"
     Spec.assertEqWith s "starts" (fmap Lobby.starts [invited, chosen, hostReady, firstReady, allReady, dropped]) [False, False, False, False, True, False]
     Spec.assertEqWith s "each guest is shown itself as You and the other as a player" (fmap (Link.placeLabels . (\i -> Lobby.placesFor uncoloured uncoloured i allReady)) [0, 1]) [[Text.pack "Player 1", Text.pack "You", Text.pack "Player 3"], [Text.pack "Player 1", Text.pack "Player 2", Text.pack "You"]]
     Spec.assertEqWith s "a guest dropping clears every ready flag" (Lobby.ready dropped, fmap Lobby.guestReady (Lobby.invites dropped)) (False, Map.fromList [(0, False), (1, False)])
@@ -128,7 +129,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         banks :: Double -> Link.Banks
         banks n = Map.fromList [(S.bob, n), (S.carol, 60)]
         decisions = [(S.alice, S.threePlayerGame, banks 300), (S.alice, S.threePlayerGame, banks 290), (S.alice, hurt, banks 280), (S.bob, hurt, banks 270)]
-        sent = State.execState (Monad.foldM (\last' (seat, gs, clocks) -> Link.telling channels seat gs 0 clocks last') Map.empty decisions) []
+        sent = State.execState (Foldable.foldlM (\last' (seat, gs, clocks) -> Link.telling channels seat gs 0 clocks last') Map.empty decisions) []
         told g seat gs n = (g, Link.MkDeciding seat ((PlayerView.Engine.viewFor g gs) {PlayerView.priority = Nothing}) 0 (banks n))
     Spec.assertEq s sent [told S.bob S.alice S.threePlayerGame 300, told S.carol S.alice S.threePlayerGame 300, told S.bob S.alice hurt 280, told S.carol S.alice hurt 280, told S.carol S.bob hurt 270]
 
@@ -139,7 +140,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         clocks :: State.State (Double, [Link.Message]) Link.Banks
         clocks = State.state (\(n, sent') -> (Map.fromList [(S.alice, 300 - 10 * n), (S.bob, 60)], (n + 1, sent')))
         replies :: State.State (Double, [Link.Message]) (Maybe Link.Message)
-        replies = State.state (\(n, sent') -> (if any isAsk (drop 1 sent') then Just (Link.MkAnswer (R.Text (Text.pack "Play"))) else Nothing, (n, sent')))
+        replies = State.state (\(n, sent') -> (if Foldable.any isAsk (drop 1 sent') then Just (Link.MkAnswer (R.Text (Text.pack "Play"))) else Nothing, (n, sent')))
         isAsk message = case message of
           Link.MkAsk {} -> True
           _ -> False
@@ -162,7 +163,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         handed = fmap (Html.content . Question.Web.handOff Wording.unnamed) (handedOver (Set.singleton S.alice) inOrder)
     Spec.assertBool s (case outcome of Right (Result.Won _, _) -> True; _ -> False) ("finished: " <> show (fmap fst outcome))
     Spec.assertEqWith s "both seats asked on the one page" (ListUtils.nubOrd seats) [S.alice, S.bob]
-    Spec.assertBool s (any (Text.isPrefixOf (Text.pack "Pass the screen to Player 2 to ")) handed && any (Text.isPrefixOf (Text.pack "Pass the screen to Player 1 to ")) handed) "handed each way, saying what is waiting"
+    Spec.assertBool s (Foldable.any (Text.isPrefixOf (Text.pack "Pass the screen to Player 2 to ")) handed && Foldable.any (Text.isPrefixOf (Text.pack "Pass the screen to Player 1 to ")) handed) "handed each way, saying what is waiting"
     Spec.assertEqWith s "no bot seated" (PlayOptions.bots options) Map.empty
 
   Spec.it s "a whole goldfish game, both seats played by the one person at the screen: never handed over, each question naming its seat" $ do
@@ -171,8 +172,8 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         named seat = fmap (\request -> Html.content (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.seatNamed = True})) (filter (\request -> Question.seat (Request.question request) == seat) inOrder)
     Spec.assertBool s (case outcome of Right (Result.Won _, _) -> True; _ -> False) ("finished: " <> show (fmap fst outcome))
     Spec.assertEqWith s "both seats asked on the one page" (ListUtils.nubOrd seats) [S.alice, S.bob]
-    Spec.assertEqWith s "no hand-off" (length (handedOver (Set.fromList [S.alice, S.bob]) inOrder)) 0
-    Spec.assertBool s (all (Text.isInfixOf (Text.pack "You're playing Player 2.")) (named S.bob) && all (Text.isInfixOf (Text.pack "You're playing Player 1.")) (named S.alice)) "each question names its seat"
+    Spec.assertEqWith s "no hand-off" (Foldable.length (handedOver (Set.fromList [S.alice, S.bob]) inOrder)) 0
+    Spec.assertBool s (Foldable.all (Text.isInfixOf (Text.pack "You're playing Player 2.")) (named S.bob) && Foldable.all (Text.isInfixOf (Text.pack "You're playing Player 1.")) (named S.alice)) "each question names its seat"
 
   Spec.it s "a whole game on the clocks: each seat charged only while it decides, and the game stopping as Player 2's runs out, lost to Player 1" $ do
     matchup <- cut 7 <$> BotSpec.bears s registry
@@ -262,7 +263,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
       (fmap (\(seat, kind, _) -> (seat, kind)) (filter (\(seat, _, _) -> seat == S.carol) after))
       [(S.carol, "Concede")]
     Spec.assertEqWith s "Player 1's priority is asked again, in the turn Player 3 left in" (take 1 actions) (fmap ((,) S.alice) (Maybe.maybeToList left))
-    Spec.assertBool s (elem S.bob (fmap fst actions)) "Player 2 plays on"
+    Spec.assertBool s (Foldable.elem S.bob (fmap fst actions)) "Player 2 plays on"
 
   Spec.it s "CR 104.3a / 730.1a in a Shahrazad subgame of a game of two, the seat without priority conceding leaves the subgame at once, losing it, and the main game resumes with both seats" $ do
     printings <- traverse (S.printingOf s registry) ["Plains", "Mountain", "Shahrazad"]
@@ -353,7 +354,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     let replayed whole k = State.runStateT (resumedGame matchup) (MkResumed (take k whole) 0 [] [] [])
     (outcome, whole) <- replayed [] 0
     let replies = reverse (kept whole)
-        k = div (length replies) 2
+        k = div (Foldable.length replies) 2
     (again, resumed) <- replayed replies k
     Spec.assertBool s (k > 0) "the game asks something"
     Spec.assertEqWith s "ends the same" (fmap fst again) (fmap fst outcome)
@@ -366,9 +367,9 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     let replayed whole k = State.runStateT (againstSearch matchup) (MkResumed (take k whole) 0 [] [] [])
     (outcome, whole) <- replayed [] 0
     let replies = reverse (kept whole)
-        k = div (length replies) 2
+        k = div (Foldable.length replies) 2
     (again, resumed) <- replayed replies k
-    Spec.assertBool s (any (< k) (searches whole)) "the bot decides before the replies stored run out"
+    Spec.assertBool s (Foldable.any (< k) (searches whole)) "the bot decides before the replies stored run out"
     Spec.assertEqWith s "ends the same" (fmap fst again) (fmap fst outcome)
     Spec.assertEqWith
       s
@@ -388,31 +389,31 @@ wholeGame s matchup guests = do
   case outcome of
     Right (Result.Won _, _) -> do
       let endingOf g = Link.ending Wording.unnamed Ending.MkStopped [Text.pack "over"] Text.empty g False outcome (Map.findWithDefault Ending.unseen g (hostSeen wire))
-      told <- State.execStateT (Monad.forM_ guests $ \g -> Link.send (channel g) (Link.MkEnd (endingOf g))) wire
+      told <- State.execStateT (Foldable.for_ guests $ \g -> Link.send (channel g) (Link.MkEnd (endingOf g))) wire
       Spec.assertEqWith s "each guest is told how it ended" (ended told) (Map.fromList (fmap (\g -> (g, Link.MkEnded (endingOf g))) guests))
       -- The game ends on something no request follows: a guest's ending
       -- shows it only as its end's view does (#9658).
-      Monad.forM_ guests $ \g -> do
+      Foldable.for_ guests $ \g -> do
         let own = Ending.loggedFor g (Map.findWithDefault Ending.unseen g (pageSeen wire))
             (before, after) = Seq.splitAt (Seq.length own) (Ending.witnessed (endingOf g))
         Spec.assertEqWith s ("guest " <> show g <> " is told the log its page kept") before own
-        Spec.assertBool s (any (\entry -> case entry of Log.MkEvent _ _ -> True; Log.MkMana _ _ -> True; Log.MkTurn {} -> False; Log.MkPregame -> False) after) ("guest " <> show g <> " is told what happened after its last request: " <> show after)
+        Spec.assertBool s (Foldable.any (\entry -> case entry of Log.MkEvent _ _ -> True; Log.MkMana _ _ -> True; Log.MkTurn {} -> False; Log.MkPregame -> False) after) ("guest " <> show g <> " is told what happened after its last request: " <> show after)
     _ -> Spec.assertBool s False ("finished: " <> show (fmap fst outcome))
   let host = do
         (pid, _) <- NonEmpty.toList matchup
-        Monad.guard (notElem pid guests)
+        Monad.guard (Foldable.notElem pid guests)
         pure pid
       askedOf which = Map.findWithDefault [] which (asked wire)
-  Spec.assertBool s (not (null (askedOf hostPage)) && all ((\x -> elem x host) . fst) (askedOf hostPage)) "the host's page answers only its own seat"
-  Monad.forM_ guests $ \g -> do
-    Spec.assertBool s (not (null (askedOf (Just g))) && all ((== g) . fst) (askedOf (Just g))) ("guest " <> show g <> "'s page answers only its own seat")
+  Spec.assertBool s (not (Foldable.null (askedOf hostPage)) && Foldable.all ((\x -> Foldable.elem x host) . fst) (askedOf hostPage)) "the host's page answers only its own seat"
+  Foldable.for_ guests $ \g -> do
+    Spec.assertBool s (not (Foldable.null (askedOf (Just g))) && Foldable.all ((== g) . fst) (askedOf (Just g))) ("guest " <> show g <> "'s page answers only its own seat")
     Spec.assertEqWith s ("guest " <> show g <> " is sent only its own seat's view") (ListUtils.nubOrd (Maybe.mapMaybe snd (askedOf (Just g)))) [g]
     let collapsed :: [PlayerId.PlayerId] -> [PlayerId.PlayerId]
         collapsed = fmap NonEmpty.head . NonEmpty.group
         changes = collapsed (reverse (deciders wire))
         heard = reverse (Map.findWithDefault [] g (waitedOn wire))
         toldOf = fmap (\(seat, _, _) -> seat) heard
-    Spec.assertBool s (not (null heard)) ("guest " <> show g <> " is told whom the game waits on")
+    Spec.assertBool s (not (Foldable.null heard)) ("guest " <> show g <> " is told whom the game waits on")
     Spec.assertEqWith s ("guest " <> show g <> " is told of each other seat as the seat asked changes to it") (collapsed toldOf) (collapsed (filter (/= g) changes))
     Spec.assertEqWith
       s
@@ -479,7 +480,7 @@ hosted guests matchup =
   let decides seat gs depth = do
         let owing g = if g == seat then Nothing else Just (seat, (PlayerView.Engine.viewFor g gs) {PlayerView.priority = Nothing}, depth)
             owe g due = if take 1 due == [owing g] then due else owing g : due
-        State.modify' (\w -> w {deciders = seat : deciders w, owed = foldr (\g -> Map.alter (Just . owe g . Maybe.fromMaybe []) g) (owed w) guests})
+        State.modify' (\w -> w {deciders = seat : deciders w, owed = Foldable.foldr (\g -> Map.alter (Just . owe g . Maybe.fromMaybe []) g) (owed w) guests})
         now <- State.gets lastTold >>= Link.telling (Map.fromList (fmap (\g -> (g, channel g)) guests)) seat gs depth Map.empty
         State.modify' (\w -> w {lastTold = now})
    in Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [Link.deciding decides] (Map.fromList (fmap (\(pid, _) -> (pid, Game.wired (S.fixtureRegistry []) (Protocol.bySeat (Map.fromList (fmap (\g -> (g, Link.seeing (\shown -> State.modify' (\w -> w {hostSeen = seenBy shown (hostSeen w)})) (Link.remote (rejoined g) played (Map.findWithDefault Ending.unseen g . hostSeen <$> State.get) (pure Map.empty) (pure Nothing) (channel g)))) guests)) (page hostPage)))) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty Nothing matchup
@@ -533,7 +534,7 @@ searching :: (Monad m) => Answerer.Answerer (Asked.Asked GameState.GameState) (G
 searching =
   let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = SearchMethod.Flat}
    in Answerer.MkAnswerer $ \prompted -> do
-        Monad.when (Maybe.isJust (Protocol.requestFor prompted)) $ Game.underneath (State.modify' (\r -> r {searches = length (kept r) : searches r}))
+        Monad.when (Maybe.isJust (Protocol.requestFor prompted)) $ Game.underneath (State.modify' (\r -> r {searches = Foldable.length (kept r) : searches r}))
         Answerer.unwrap (Search.search (S.fixtureRegistry []) budget Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) Search.unhurried) prompted
 
 -- Each request answered from the replies stored, then by a page that passes.
@@ -629,13 +630,13 @@ shahrazadSubgame printings exchange start =
       (_, g2) = S.addHandCard shahrazad S.alice g1
       gStart = g2 {GameState.turn = (GameState.turn g2) {TurnRegisters.activePlayer = S.alice, TurnRegisters.phase = Phase.PrecombatMain, TurnRegisters.priority = Just S.alice}}
       seat = Answerer.MkAnswerer $ \prompted ->
-        if null (Asked.enclosing prompted)
+        if Foldable.null (Asked.enclosing prompted)
           then pure (GameSpec.subgameAnswer (Asked.prompt prompted))
           else Answerer.unwrap (Game.wired (S.fixtureRegistry []) exchange) prompted
       logging request =
         let question = Request.question request
          in Game.underneath (Trans.lift (State.modify' (fmap (<> [(Question.seat question, Text.unpack (Question.kind question), Request.depth request)]))))
-      answered = Driver.ask [Observer.MkObserver {Observer.before = \prompted -> Monad.forM_ (Protocol.requestFor prompted) logging, Observer.after = \_ _ -> pure ()}] (Game.consulting (S.fixtureRegistry []) (Map.fromList [(S.alice, seat), (S.bob, seat)]))
+      answered = Driver.ask [Observer.MkObserver {Observer.before = \prompted -> Foldable.for_ (Protocol.requestFor prompted) logging, Observer.after = \_ _ -> pure ()}] (Game.consulting (S.fixtureRegistry []) (Map.fromList [(S.alice, seat), (S.bob, seat)]))
    in State.runState (Except.runExceptT (Game.playing (S.seeded 1) (fmap snd (Command.rewinding Except.catchE answered (State.runStateT Engine.priorityLoop gStart))))) (start, [])
 
 -- | The checks the two Shahrazad cases share: `leaver` left the subgame at
@@ -651,7 +652,7 @@ leftTheSubgame s leaver gs logged = do
         pure i
       afterLast = drop (maybe 0 NonEmpty.last (NonEmpty.nonEmpty priorities)) logged
       winner = if leaver == S.alice then S.bob else S.alice
-  Spec.assertBool s (not (null priorities)) "setup: the subgame reached a priority"
+  Spec.assertBool s (not (Foldable.null priorities)) "setup: the subgame reached a priority"
   Spec.assertEqWith s "after the last subgame priority asked, the leaver is asked its concession question again, then the subgame ends" (takeWhile inSubgame afterLast) [(leaver, "Concede", 1)]
   Spec.assertEqWith s "Shahrazad: the leaver lost the subgame, and half its life" (S.lifeOf leaver gs, S.lifeOf winner gs) (Just 10, Just 20)
   Spec.assertEqWith s "CR 730.1a: both seats are still in the main game" (fmap Player.status (Map.lookup S.alice (GameState.players gs)), fmap Player.status (Map.lookup S.bob (GameState.players gs))) (Just Status.Playing, Just Status.Playing)

@@ -5,7 +5,6 @@ module Parun.Engine.Players where
 import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -116,7 +115,7 @@ resolution controllerRead ownerRead viewRead acquisitionRead slots reach control
           viewOf = viewRead,
           acquisitionOf = acquisitionRead,
           roster = reached,
-          reaches = \x -> elem x reached,
+          reaches = \x -> Foldable.elem x reached,
           sourceObject = Nothing
         }
 
@@ -127,7 +126,7 @@ resolution controllerRead ownerRead viewRead acquisitionRead slots reach control
 -- keys; an unframed evaluation has no controller to measure range from, and
 -- cuts nothing else.
 table :: Maybe PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
-table viewer gs = filter (\pid -> all (\you -> Game.inRangeOf you pid gs) viewer) (Game.stillPlaying gs)
+table viewer gs = filter (\pid -> Foldable.all (\you -> Game.inRangeOf you pid gs) viewer) (Game.stillPlaying gs)
 
 -- | The players on 'table' standing in this relation to the perspective,
 -- judged once through PlayerRelation.holds. Nothing where the relation needs a
@@ -173,7 +172,7 @@ chooserOffer :: PlayerId.PlayerId -> GameState.GameState -> PlayerRelation.Playe
 chooserOffer you gs relation = case offer you gs relation of
   [] ->
     let playing = Game.stillPlaying gs
-        stands pid = List.elem pid playing && PlayerRelation.holds (Game.teams gs) relation you pid
+        stands pid = Foldable.elem pid playing && PlayerRelation.holds (Game.teams gs) relation you pid
      in take 1 (filter stands (drop 1 (Game.seatsFrom you gs)))
   inRange -> inRange
 
@@ -186,7 +185,7 @@ chooserOffer you gs relation = case offer you gs relation of
 chooseOne :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe PlayerChoice.PlayerChoice -> [PlayerId.PlayerId] -> Game.Type.Game (Maybe PlayerId.PlayerId)
 chooseOne chooser source promise =
   let question decider asked offered =
-        if elem asked offered
+        if Foldable.elem asked offered
           then Prompt.ChoosePlayer decider asked source offered
           else Prompt.ChooseOpponent decider asked source promise offered
    in Game.chooseAmong question chooser
@@ -235,12 +234,12 @@ namedUncut given gs ref =
         -- Subgame Tithe case proves it.
         PlayerRef.EachPlayerExcept name -> do
           excluded <- excluding name
-          fmap (filter (\x -> notElem x excluded)) (related' PlayerRelation.AnyPlayer)
+          fmap (filter (\x -> Foldable.notElem x excluded)) (related' PlayerRelation.AnyPlayer)
         -- CR 702.116a's "each opponent other than defending player": the arm
         -- above narrowed by CR 102.2 / 102.3.
         PlayerRef.EachOpponentExcept name -> do
           excluded <- excluding name
-          fmap (filter (\x -> notElem x excluded)) (related' PlayerRelation.Opponent)
+          fmap (filter (\x -> Foldable.notElem x excluded)) (related' PlayerRelation.Opponent)
         -- ONE player or none: declining a slot that names several (CR 601.2c
         -- lets one hold them) is the answer Binding.onlyOne gives every other
         -- such reader. A slot's target is in range already (CR 801.4).
@@ -281,7 +280,7 @@ namedUncut given gs ref =
         -- an unbound slot.
         PlayerRef.HoldersOfBound holder hop slots -> case Maybe.mapMaybe (slotObjects given) (NonEmpty.toList slots) of
           [] -> Nothing
-          found -> Just (Set.toList (Set.fromList (concatMap (Maybe.mapMaybe (hopped hop >=> holderOf holder)) found)))
+          found -> Just (Set.toList (Set.fromList (Foldable.concatMap (Maybe.mapMaybe (hopped hop >=> holderOf holder)) found)))
         -- CR 607.2a / 108.3: the owners of the cards in exile linked to the
         -- object a slot names, through Game.linkedPile, the one sweep every
         -- "exiled with" reader shares. The reader is named as printed (Nothing):
@@ -347,7 +346,7 @@ namedUncut given gs ref =
         -- CR 607.1: Targeted is read off the stack, not the record.
         PlayerRef.ChosenPlayerOfBound slot (PlayerChoice.Targeted ability target) -> do
           oid <- slotObject given slot
-          Monad.mfilter (not . null) (Just (Game.targetedBy ability target (acquisitionOf given oid) oid gs))
+          Monad.mfilter (not . Foldable.null) (Just (Game.targetedBy ability target (acquisitionOf given oid) oid gs))
         PlayerRef.ChosenPlayerOfBound slot choice -> fmap pure (slotObject given slot >>= \oid -> Game.choiceWithLastKnown Chosen.Players (acquisitionOf given oid) oid gs >>= Map.lookup choice)
         -- CR 508.6: the players controlling a creature attacking the player a
         -- slot names, narrowed by the printed relation -- Curse of Vitality's
@@ -362,19 +361,19 @@ namedUncut given gs ref =
             _ -> Nothing
           let sentAt = Map.keys (Map.filter (== AttackTarget.OfPlayer attacked) (Combat.attackers (TurnRegisters.combat (GameState.turn gs))))
               attackers = Maybe.mapMaybe (controllerOf given) sentAt
-          fmap (filter (\x -> elem x attackers)) (related' relation)
+          fmap (filter (\x -> Foldable.elem x attackers)) (related' relation)
         -- The leaders on a measure, compared among the 'roster' players in the
         -- superlative's relation alone: CR 801.11 gives a spell or ability no
         -- information from outside its controller's range.
         PlayerRef.Superlative leading -> fmap (\compared -> superlative (controllerOf given) (viewOf given) (numbersChosen given gs) compared gs leading) (related' (Superlative.among leading))
         -- CR 102.1 / 802.2: read off the turn, PlayerScope.InRole's answer.
-        PlayerRef.InRole role -> Just (filter (\x -> elem x (Turn.roleHolders role gs)) (roster given))
+        PlayerRef.InRole role -> Just (filter (\x -> Foldable.elem x (Turn.roleHolders role gs)) (roster given))
         -- Every part's players in turn, a player two parts name named twice, so
         -- Resolve.Arms.Zones.gainLife can sum the gains (Angel of Destiny's
         -- ruling). Unanswered only where no part answers.
         PlayerRef.Together refs -> case Maybe.mapMaybe (namedUncut given gs) (NonEmpty.toList refs) of
           [] -> Nothing
-          found -> Just (concat found)
+          found -> Just (Foldable.concat found)
 
 -- CR 508.1b: the player an attack target is, if it is one.
 attackedPlayer :: AttackTarget.AttackTarget -> Maybe PlayerId.PlayerId
@@ -399,16 +398,16 @@ attackedPlayer target = case target of
 superlative :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe Filter.View) -> Map.Map PlayerId.PlayerId Natural.Natural -> [PlayerId.PlayerId] -> GameState.GameState -> Superlative.Superlative -> [PlayerId.PlayerId]
 superlative controllerOf' viewOf' chosen roster' gs leading =
   let measureOf pid = case Superlative.measure leading of
-        PlayerMeasure.PermanentsControlled -> Just (toInteger (length (filter ((== Just pid) . controllerOf') (Set.toList (GameState.battlefield gs)))))
+        PlayerMeasure.PermanentsControlled -> Just (toInteger (Foldable.length (filter ((== Just pid) . controllerOf') (Set.toList (GameState.battlefield gs)))))
         PlayerMeasure.CountersOf kind -> Just (maybe 0 (toInteger . Map.findWithDefault 0 kind . Player.counters) (Map.lookup pid (GameState.players gs)))
         PlayerMeasure.LifeTotal -> Just (maybe 0 Player.life (Map.lookup pid (GameState.players gs)))
-        PlayerMeasure.CardsInHand -> Just (maybe 0 (toInteger . length) (Map.lookup pid (GameState.hand gs)))
+        PlayerMeasure.CardsInHand -> Just (maybe 0 (toInteger . Foldable.length) (Map.lookup pid (GameState.hand gs)))
         PlayerMeasure.ChosenNumber -> toInteger <$> Map.lookup pid chosen
         PlayerMeasure.TopCardOfLibrary measure -> do
           top <- Map.lookup pid (Game.libraryTops gs)
           Filter.measureOf measure =<< viewOf' top
       tallies = Maybe.mapMaybe (\pid -> (,) pid <$> measureOf pid) roster'
-      stands (pid, n) = all (\(other, m) -> other == pid || Filter.compares (Superlative.comparison leading) n m) tallies
+      stands (pid, n) = Foldable.all (\(other, m) -> other == pid || Filter.compares (Superlative.comparison leading) n m) tallies
    in fmap fst (filter stands tallies)
 
 -- | CR 608.2d: the number each player last chose for the position's source
@@ -448,4 +447,4 @@ activatorPermits controllerOf' activator usual oid pid gs =
    in case activator of
         Activator.Related relation -> PlayerRelation.holds (Game.teams gs) relation usual pid
         Activator.Owner -> fmap Object.owner (Game.lookupObject oid gs) == Just pid
-        Activator.Player ref -> maybe False (elem pid) (named given gs ref)
+        Activator.Player ref -> maybe False (Foldable.elem pid) (named given gs ref)

@@ -178,8 +178,8 @@ spec s registry =
                       | budget <= (0 :: Int) || done gs = gs
                       | otherwise = go (budget - 1) (S.runPure S.identityAnswer (Engine.workOn n gs) (Engine.runUnit False))
                  in go 400
-              markerAt pid underWay gs = any (\m -> TurnMarker.holder m == pid && TurnMarker.underWay m == underWay) (GameState.turnMarkers gs)
-              upkeepOf pid gs = any (\r -> TurnRegisters.activePlayer r == pid && TurnRegisters.phase r == Phase.Beginning BeginningStep.Upkeep) (Turn.runningRegisters gs)
+              markerAt pid underWay gs = Foldable.any (\m -> TurnMarker.holder m == pid && TurnMarker.underWay m == underWay) (GameState.turnMarkers gs)
+              upkeepOf pid gs = Foldable.any (\r -> TurnRegisters.activePlayer r == pid && TurnRegisters.phase r == Phase.Beginning BeginningStep.Upkeep) (Turn.runningRegisters gs)
               waiting = drive 1 (markerAt (seat 1) False) conceded
               nineUpkeep = drive 3 (upkeepOf (seat 9)) waiting
               oneBegun = fmap snd (filter ((== seat 1) . fst . fst) (turnStates 2 nineUpkeep))
@@ -204,7 +204,7 @@ spec s registry =
               main = untilPhase Phase.PrecombatMain staged
               resolved = snd (Engine.runGamePure S.identityAnswer (S.runPure S.identityAnswer main (S.cast (seat 0) spellId)) Engine.priorityLoop)
               conceded = S.departs Departure.Type.Conceded (seat 1) resolved
-          Spec.assertEqWith s "the extra turn is pending" (length (GameState.extraTurns conceded)) 1
+          Spec.assertEqWith s "the extra turn is pending" (Foldable.length (GameState.extraTurns conceded)) 1
           Spec.assertEqWith
             s
             "CR 807.4j the extra turn comes just before seat 0's next turn"
@@ -237,7 +237,7 @@ spec s registry =
           capture <- S.printingOf s registry "Capture of Jingzhou"
           meditate <- S.printingOf s registry "Meditate"
           let staged = captureAndMeditate forest island capture meditate 8 0
-          Spec.assertEqWith s "the extra turn is pending" (length (GameState.extraTurns staged)) 1
+          Spec.assertEqWith s "the extra turn is pending" (Foldable.length (GameState.extraTurns staged)) 1
           Spec.assertEqWith s "CR 807.4i seat 0's extra turn is passed over" (turnsAfter 5 staged) (fmap (\n -> (seat n, False)) [1, 5, 2, 6, 3])
 
         -- CR 807.4i / 614.10: the same extra turn under seat 1's Stranglehold, which
@@ -251,7 +251,7 @@ spec s registry =
           let (_, held) = S.addPermanent stranglehold (seat 1) (melee forest 8)
               (captureId, withCapture) = S.addHandCard capture (seat 0) (S.landsFor island (seat 0) 5 held)
               staged = snd (Engine.runGamePure S.identityAnswer (S.runPure S.identityAnswer (untilPhase Phase.PrecombatMain withCapture) (S.cast (seat 0) captureId)) Engine.priorityLoop)
-          Spec.assertEqWith s "the extra turn is pending" (length (GameState.extraTurns staged)) 1
+          Spec.assertEqWith s "the extra turn is pending" (Foldable.length (GameState.extraTurns staged)) 1
           Spec.assertEqWith s "CR 807.4i seat 0's extra turn is passed over" (turnsAfter 5 staged) (fmap (\n -> (seat n, False)) [1, 5, 2, 6, 3])
 
         -- CR 807.4i / 614.10a: the same cast by seat 4 on its first turn, which
@@ -265,7 +265,7 @@ spec s registry =
           capture <- S.printingOf s registry "Capture of Jingzhou"
           meditate <- S.printingOf s registry "Meditate"
           let staged = captureAndMeditate forest island capture meditate 8 1
-          Spec.assertEqWith s "the extra turn is pending" (length (GameState.extraTurns staged)) 1
+          Spec.assertEqWith s "the extra turn is pending" (Foldable.length (GameState.extraTurns staged)) 1
           Spec.assertEqWith
             s
             "CR 807.4i seat 4 passed its marker on, the extra turn waiting"
@@ -319,7 +319,7 @@ spec s registry =
               resolved = snd (Engine.runGamePure S.identityAnswer cast Engine.priorityLoop)
               parked = Map.lookup 2 (GameState.parkedTurns resolved)
           Spec.assertEqWith s "CR 725.1 seat 0's turn ends" (TurnRegisters.endTurnSignal (GameState.turn resolved)) EndTurnSignal.Ended
-          Spec.assertEqWith s "Shock is on seat 4's stack" (length (TurnRegisters.stack (GameState.turn onFour))) 1
+          Spec.assertEqWith s "Shock is on seat 4's stack" (Foldable.length (TurnRegisters.stack (GameState.turn onFour))) 1
           Spec.assertEqWith s "CR 807.5 Shock stays on seat 4's stack" (fmap TurnRegisters.stack parked) (Just (TurnRegisters.stack (GameState.turn onFour)))
           Spec.assertEqWith s "CR 807.5 seat 4's turn runs on" (fmap TurnRegisters.endTurnSignal parked) (Just EndTurnSignal.Running)
           -- CR 807.4b: seat 4's own Time Stop ends turn 2 before seat 0's turn 1,
@@ -349,7 +349,7 @@ spec s registry =
               ((_, countered), offered) = State.runState (Engine.runGame recordTargets staged (S.cast (seat 3) counterId)) []
               counterspells = filter (Set.member (CardName.MkCardName (Text.pack "Counterspell")) . (\x -> Projection.namesOf x countered)) (Game.allStacks countered)
               aimed = foldMap (Foldable.fold . (\x -> Slots.targetsOnStack x countered)) counterspells
-          Spec.assertEqWith s "a Shock is on each stack" (fmap length [TurnRegisters.stack (GameState.turn zeroCast), TurnRegisters.stack (GameState.turn fourCast), Game.allStacks staged]) [1, 1, 2]
+          Spec.assertEqWith s "a Shock is on each stack" (fmap Foldable.length [TurnRegisters.stack (GameState.turn zeroCast), TurnRegisters.stack (GameState.turn fourCast), Game.allStacks staged]) [1, 1, 2]
           Spec.assertEqWith s "CR 807.5b nobody was asked for a target" offered []
           Spec.assertEqWith s "CR 807.5b the Counterspell aims at seat 4's Shock" aimed (Set.fromList (fmap Recipient.ToObject (TurnRegisters.stack (GameState.turn fourCast))))
 
@@ -415,7 +415,7 @@ spec s registry =
               resolveTop = Stack.resolveTopWith Engine.playSubgame >> Engine.settleForPriority
               ((_, resolved), resolveAsked) = State.runState (Engine.runGame chooseLast cast (resolveTop >> resolveTop)) []
           Spec.assertEqWith s "CR 807.5b Mogg Sentry's trigger is on seat 4's stack, unasked" (castAsked, stackSizes cast) ([], Map.fromList [(1, 0), (2, 2)])
-          Spec.assertEqWith s "a Forest entered" (length (GameState.battlefield resolved) - length (GameState.battlefield cast)) 1
+          Spec.assertEqWith s "a Forest entered" (Foldable.length (GameState.battlefield resolved) - Foldable.length (GameState.battlefield cast)) 1
           Spec.assertEqWith s "CR 807.5b Ankh of Mishra's trigger is on seat 4's stack, unasked" (resolveAsked, stackSizes resolved) ([], Map.fromList [(1, 0), (2, 1)])
 
         -- CR 102.1 / 807.4: seat 4's Gideon Blackblade is a 4/4 creature while
@@ -484,7 +484,7 @@ spec s registry =
               (auraId, withAura) = S.addPermanent wiitigo (seat 4) withBears
               staged = S.attach auraId bearsId withAura
               secondTurn r = TurnRegisters.activePlayer r == seat 4 && TurnRegisters.turnNumber r > 2
-              drawing gs = any (\r -> secondTurn r && TurnRegisters.phase r == Phase.Beginning BeginningStep.DrawStep) (Turn.runningRegisters gs)
+              drawing gs = Foldable.any (\r -> secondTurn r && TurnRegisters.phase r == Phase.Beginning BeginningStep.DrawStep) (Turn.runningRegisters gs)
               go budget gs
                 | budget <= (0 :: Int) || drawing gs = gs
                 | otherwise = go (budget - 1) (S.runPure (S.attackTo (seat 5)) gs Engine.runStep)
@@ -522,7 +522,7 @@ spec s registry =
               goblinName = S.printingName goblin
           Spec.assertEqWith s "seat 0's turn is in its cleanup step" (TurnRegisters.activePlayer (GameState.turn cleaning)) (seat 0)
           Spec.assertEqWith s "seat 0 cast two spells" (S.countOnBattlefieldByName goblinName (seat 0) cleaning) 2
-          Spec.assertEqWith s "CR 807.4b seat 0's turn has closed" (List.notElem zeroTurn (fmap fst (runningTurns closed))) True
+          Spec.assertEqWith s "CR 807.4b seat 0's turn has closed" (Foldable.notElem zeroTurn (fmap fst (runningTurns closed))) True
           Spec.assertEqWith s "seat 4's turn is worked" (TurnRegisters.activePlayer (GameState.turn closed)) (seat 4)
           Spec.assertEqWith s "the Feat left seat 4's hand" (S.countByName (S.printingName feat) (seat 4) closed) 0
           Spec.assertEqWith s "seat 4 can cast one more spell" (S.castable (seat 4) fourFirst closed) True
@@ -547,13 +547,13 @@ spec s registry =
               (deserterId, withDeserter) = S.addPermanent deserter (seat 5) zeroMain
               cast = snd (Engine.runGamePure S.identityAnswer (S.runPure S.identityAnswer (Engine.workOn 2 withDeserter) (S.cast (seat 4) goblinId)) Engine.priorityLoop)
               closeMarker n gs = S.runPure S.identityAnswer (driveMarker n (\r -> TurnRegisters.phase r == Phase.Ending EndingStep.Cleanup && TurnRegisters.turnResume r == TurnResume.AtStepEnd) gs) (Engine.runUnit False)
-              drawing gs = any (\r -> TurnRegisters.activePlayer r == seat 5 && TurnRegisters.phase r == Phase.Beginning BeginningStep.DrawStep) (Turn.runningRegisters gs)
+              drawing gs = Foldable.any (\r -> TurnRegisters.activePlayer r == seat 5 && TurnRegisters.phase r == Phase.Beginning BeginningStep.DrawStep) (Turn.runningRegisters gs)
               go budget gs
                 | budget <= (0 :: Int) || drawing gs = gs
                 | otherwise = go (budget - 1) (S.runPure S.identityAnswer gs Engine.runStep)
               zeroLast = closeMarker 1 (closeMarker 2 cast)
               fourLast = closeMarker 2 (closeMarker 1 cast)
-              lastTaken gs = fmap PastTurn.activePlayers (Seq.lookup (length (History.pastTurns (GameState.history gs)) - 1) (History.pastTurns (GameState.history gs)))
+              lastTaken gs = fmap PastTurn.activePlayers (Seq.lookup (Foldable.length (History.pastTurns (GameState.history gs)) - 1) (History.pastTurns (GameState.history gs)))
           Spec.assertEqWith s "seat 4 cast the Goblin" (S.countOnBattlefieldByName (S.printingName goblin) (seat 4) cast) 1
           Spec.assertEqWith s "CR 807.4b both turns have closed, seat 1's and seat 5's begun" (fmap runningTurns [zeroLast, fourLast]) (replicate 2 [(4, 2), (3, 1)])
           Spec.assertEqWith s "the turn that ended most recently" (fmap lastTaken [zeroLast, fourLast]) [Just [seat 0], Just [seat 4]]
@@ -585,8 +585,8 @@ spec s registry =
               ordinary = declaring {GameState.parkedTurns = fmap (\r -> r {TurnRegisters.extraTurnUnderWay = Nothing}) (GameState.parkedTurns declaring)}
           Spec.assertEqWith s "seat 0's extra turn runs beside seat 4's" (fmap (\r -> (TurnRegisters.activePlayer r, Maybe.isJust (TurnRegisters.extraTurnUnderWay r))) (Turn.runningRegisters declaring)) [(seat 4, False), (seat 0, True)]
           Spec.assertEqWith s "seat 4 is declaring attackers" (TurnRegisters.phase (GameState.turn declaring)) (Phase.Combat CombatStep.DeclareAttackers)
-          Spec.assertEqWith s "CR 807.4 Medomai can't attack during seat 0's extra turn" (elem medomaiId (Combat.legalAttackers (seat 4) declaring)) False
-          Spec.assertEqWith s "Medomai can attack were seat 0's turn not extra" (elem medomaiId (Combat.legalAttackers (seat 4) ordinary)) True
+          Spec.assertEqWith s "CR 807.4 Medomai can't attack during seat 0's extra turn" (Foldable.elem medomaiId (Combat.legalAttackers (seat 4) declaring)) False
+          Spec.assertEqWith s "Medomai can attack were seat 0's turn not extra" (Foldable.elem medomaiId (Combat.legalAttackers (seat 4) ordinary)) True
 
         -- CR 733.3 / 807.4b: each running turn's active player -- seats 0 and 4 --
         -- activates Synthetic Self Tapper, the seat to their left untaps it with
@@ -660,7 +660,7 @@ runningTurns gs =
 -- the state as it begins, its turn worked. Bounded at 400 units a turn.
 turnStates :: Int -> GameState.GameState -> [((PlayerId.PlayerId, Bool), GameState.GameState)]
 turnStates n gs0 =
-  let highest gs = maximum (fmap fst (runningTurns gs))
+  let highest gs = Foldable.maximum (fmap fst (runningTurns gs))
       go k budget gs
         | k <= 0 || budget <= (0 :: Int) = []
         | otherwise =
@@ -668,9 +668,9 @@ turnStates n gs0 =
                 begun = List.sortOn fst (filter ((> highest gs) . fst) (runningTurns next))
                 states = fmap (\(_, marker) -> Engine.workOn marker next) begun
                 entries = fmap (\st -> ((TurnRegisters.activePlayer (GameState.turn st), Maybe.isJust (TurnRegisters.extraTurnUnderWay (GameState.turn st))), st)) states
-             in if null begun
+             in if Foldable.null begun
                   then go k (budget - 1) next
-                  else take k entries <> go (k - length entries) 400 next
+                  else take k entries <> go (k - Foldable.length entries) 400 next
    in go n 400 gs0
 
 -- Who takes each of the next `n` turns, and whether it is an extra turn.
@@ -702,7 +702,7 @@ chooseLast p = case p of
 
 -- How many objects are on each running turn's stack, by marker number.
 stackSizes :: GameState.GameState -> Map.Map Natural.Natural Int
-stackSizes gs = Map.insert (Maybe.fromMaybe 0 (Turn.workedMarker gs)) (length (TurnRegisters.stack (GameState.turn gs))) (fmap (length . TurnRegisters.stack) (GameState.parkedTurns gs))
+stackSizes gs = Map.insert (Maybe.fromMaybe 0 (Turn.workedMarker gs)) (Foldable.length (TurnRegisters.stack (GameState.turn gs))) (fmap (Foldable.length . TurnRegisters.stack) (GameState.parkedTurns gs))
 
 -- Seat 4 holds priority in its worked marker 2's precombat main phase window
 -- and seat 3 in parked marker 1's, where seat 2 has passed.
@@ -739,7 +739,7 @@ recordTargets p = case p of
 lapUnits :: Map.Map PlayerId.PlayerId (PlayerId.PlayerId, ObjectId.ObjectId) -> Int -> GameState.GameState -> Map.Map PlayerId.PlayerId [Bool]
 lapUnits laps budget0 gs0 =
   let go budget gs lapped
-        | budget <= 0 || any inCombat (GameState.turn gs : Map.elems (GameState.parkedTurns gs)) = lapped
+        | budget <= 0 || Foldable.any inCombat (GameState.turn gs : Map.elems (GameState.parkedTurns gs)) = lapped
         | otherwise =
             let ((_, next), lapped') = State.runState (Engine.runGame (lapping laps) gs Engine.runStep) lapped
              in go (budget - 1) next lapped'
@@ -778,7 +778,7 @@ lapping laps p =
               case stage :: Int of
                 0 | pid == tapping -> case activationsOf tapperId of
                   action : _ | activations < (3 :: Int) -> put (1, activations + 1, offered <> [True]) action
-                  seen -> put (0, activations, offered <> [not (null seen)]) Action.Pass
+                  seen -> put (0, activations, offered <> [not (Foldable.null seen)]) Action.Pass
                 1 | pid == rousing -> put (2, activations, offered) Action.Pass
                 2 | pid == rousing -> case rouses of
                   action : _ -> put (3, activations, offered) action
@@ -787,5 +787,5 @@ lapping laps p =
                 _ -> pure Action.Pass
             [] -> pure Action.Pass
         -- Each Rouser reaches only the tapper beside it (CR 807.2a).
-        Prompt.ChooseTargets _ _ _ sets -> pure (fmap (Set.filter (\x -> elem x (fmap (\(_, tapperId) -> Recipient.ToCreature tapperId) (Map.elems laps))) . snd) sets)
+        Prompt.ChooseTargets _ _ _ sets -> pure (fmap (Set.filter (\x -> Foldable.elem x (fmap (\(_, tapperId) -> Recipient.ToCreature tapperId) (Map.elems laps))) . snd) sets)
         _ -> pure (S.identityAnswer p)

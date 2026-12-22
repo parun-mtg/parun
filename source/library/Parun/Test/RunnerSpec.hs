@@ -4,7 +4,6 @@
 module Parun.Test.RunnerSpec where
 
 import qualified Control.Concurrent as Concurrent
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Writer as Writer
 import qualified Data.Foldable as Foldable
 import qualified Data.IORef as IORef
@@ -81,8 +80,8 @@ spec s =
             Spec.assertEq s (Runner.summarize ran) Runner.MkSummary {Runner.total = 4, Runner.failures = 3}
             reported <- IORef.readIORef sink
             Spec.assertEq s (Seq.sort . Seq.fromList $ fmap (Text.takeWhile (/= ':')) reported) (Seq.fromList $ fmap Text.pack ["FAIL g.asserts", "FAIL g.hangs", "FAIL g.throws"])
-            Spec.assertBool s (any (Text.isPrefixOf $ Text.pack "FAIL g.hangs: timed out") reported) "no timeout line"
-            Spec.assertBool s (any (Text.isPrefixOf $ Text.pack "FAIL g.throws: user error (bang)") reported) "no exception line"
+            Spec.assertBool s (Foldable.any (Text.isPrefixOf $ Text.pack "FAIL g.hangs: timed out") reported) "no timeout line"
+            Spec.assertBool s (Foldable.any (Text.isPrefixOf $ Text.pack "FAIL g.throws: user error (bang)") reported) "no exception line"
           Spec.it s "carries an assertion's call stack into its failure line" $ do
             cases <- collect . Spec.it r "asserts" $ Spec.assertFailure r "boom"
             sink <- IORef.newIORef []
@@ -98,13 +97,13 @@ spec s =
             sink <- IORef.newIORef []
             _ <- Runner.run (failuresInto sink) Config.initial (Foldable.toList cases)
             reported <- fmap (Text.Extra.replace (pure '\\') (Text.pack "/")) <$> IORef.readIORef sink
-            Spec.assertBool s (any (Text.isInfixOf $ Text.pack "Parun/Test/RunnerSpec.hs") reported && not (any (Text.isInfixOf $ Text.pack "Parun/Spec.hs") reported)) $ "unexpected frames: " <> show reported
+            Spec.assertBool s (Foldable.any (Text.isInfixOf $ Text.pack "Parun/Test/RunnerSpec.hs") reported && not (Foldable.any (Text.isInfixOf $ Text.pack "Parun/Spec.hs") reported)) $ "unexpected frames: " <> show reported
           Spec.it s "starts no case after a failure under --fail-fast" $ do
             cases <- collect $ do
               Spec.it r "fails" $ Spec.assertFailure r "boom"
-              Monad.forM_ [1 .. 50 :: Int] $ \i -> Spec.it r (show i) $ Concurrent.threadDelay 20000
+              Foldable.for_ [1 .. 50 :: Int] $ \i -> Spec.it r (show i) $ Concurrent.threadDelay 20000
             ran <- Runner.run (const $ pure ()) Config.initial {Config.failFast = True} (Foldable.toList cases)
-            Spec.assertBool s (any ((== Text.pack "fails") . Runner.title) ran && length ran < 51) $ "ran " <> show (length ran) <> " cases"
+            Spec.assertBool s (Foldable.any ((== Text.pack "fails") . Runner.title) ran && Foldable.length ran < 51) $ "ran " <> show (Foldable.length ran) <> " cases"
           Spec.it s "answers each case with its path, its failure and how long it ran" $ do
             cases <- collect . Spec.describe r "g" $ do
               Spec.it r "quick" $ pure ()
@@ -112,8 +111,8 @@ spec s =
             ran <- Runner.run (const $ pure ()) Config.initial (Foldable.toList cases)
             let named n = filter ((== Text.pack n) . Runner.title) ran
             Spec.assertEq s (fmap Runner.failure $ named "g.quick") [Nothing]
-            Spec.assertBool s (all (maybe False (Text.isPrefixOf $ Text.pack "boom") . Runner.failure) (named "g.slow") && length (named "g.slow") == 1) $ "no failure: " <> show ran
-            Spec.assertBool s (all ((>= 50000000) . Runner.nanoseconds) $ named "g.slow") $ "too quick: " <> show ran
+            Spec.assertBool s (Foldable.all (maybe False (Text.isPrefixOf $ Text.pack "boom") . Runner.failure) (named "g.slow") && Foldable.length (named "g.slow") == 1) $ "no failure: " <> show ran
+            Spec.assertBool s (Foldable.all ((>= 50000000) . Runner.nanoseconds) $ named "g.slow") $ "too quick: " <> show ran
 
         Spec.describe s "assertEqWith" $ do
           Spec.it s "names the actual value and the expected one on lines of their own" $ do

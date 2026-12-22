@@ -66,7 +66,7 @@ spec s registry = Spec.describe s "Match" $ do
 
   Spec.it s "the decks take turns playing first, game by game" $ do
     decks <- pair <$> BotSpec.sevens s registry
-    starts <- mapM (\index -> firstToAct . Match.timeline . snd <$> Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) index [] (Match.both decks)) [0, 1, 2, 3]
+    starts <- traverse (\index -> firstToAct . Match.timeline . snd <$> Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) index [] (Match.both decks)) [0, 1, 2, 3]
     Spec.assertEqWith s "first to act on turn 1" starts (fmap (Just . Label.MkLabel . Text.pack) ["player1", "player2", "player1", "player2"])
 
   Spec.it s "each game of a match replays clean to its result" $ do
@@ -114,7 +114,7 @@ spec s registry = Spec.describe s "Match" $ do
       first : _ -> do
         Spec.assertEqWith s "the first decision's turn" (Position.turn first) 1
         Spec.assertEqWith s "the first decision's lives" (fmap Features.life (Position.features first)) (Map.fromList [(PlayerId.MkPlayerId 0, 20), (PlayerId.MkPlayerId 1, 20)])
-    Spec.assertBool s (and (zipWith (<=) turns (drop 1 turns))) "turns in order"
+    Spec.assertBool s (Foldable.and (zipWith (<=) turns (drop 1 turns))) "turns in order"
     case outcome of
       Right (Result.Won winner, _) -> Spec.assertEqWith s "read back" (Fit.rowsOf (Text.unlines (Fit.header : Match.rows (key 7) outcome (Match.positions played)))) (Right (fmap (\position -> (Key.Hex.toHex (key 7), winner, position)) kept))
       _ -> Spec.assertFailure s "game 0 not won"
@@ -133,7 +133,7 @@ spec s registry = Spec.describe s "Match" $ do
                       }
                 }
             )
-        tally = foldr Match.tallied Tally.empty [ended 9 (Result.Won S.alice), ended 12 (Result.Won S.bob), ended 10 (Result.Won S.alice), ended 6 Result.Drawn, Left (Text.pack "end of input")]
+        tally = Foldable.foldr Match.tallied Tally.empty [ended 9 (Result.Won S.alice), ended 12 (Result.Won S.bob), ended 10 (Result.Won S.alice), ended 6 Result.Drawn, Left (Text.pack "end of input")]
     Spec.assertEqWith s "tally" tally Tally.MkTally {Tally.results = Map.fromList [(Result.Won S.alice, 2), (Result.Won S.bob, 1), (Result.Drawn, 1)], Tally.stopped = 1, Tally.turns = 37}
     Spec.assertEqWith
       s

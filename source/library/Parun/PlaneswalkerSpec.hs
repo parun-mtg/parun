@@ -53,7 +53,7 @@ module Parun.PlaneswalkerSpec where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -140,7 +140,7 @@ jaceOnBattlefield island jace =
 -- assertion about loyalty and about who drew from resting on a deck-out.
 stockLibraries :: Printing.Printing -> GameState.GameState -> GameState.GameState
 stockLibraries island base =
-  List.foldl' (\gs pid -> snd (S.addLibraryCard island pid gs)) base (concat (replicate 4 [S.alice, S.bob]))
+  Foldable.foldl' (\gs pid -> snd (S.addLibraryCard island pid gs)) base (Foldable.concat (replicate 4 [S.alice, S.bob]))
 
 -- The planeswalker on the battlefield, found by name because CR 400.7 mints a new
 -- object as the spell moves and the hand's id does not survive the cast.
@@ -197,11 +197,11 @@ spec s registry = Spec.describe s "Parun.Engine.Planeswalker" $ do
         after = useAbility plusTwo jace jaceId board
         offered = Action.legalActions S.alice after
     Spec.assertEqWith s "the +2 resolved" (S.counterOf CounterKind.Loyalty jaceId after) 5
-    Spec.assertBool s (all (\x -> notElem x offered) (activation jaceId plusTwo jace)) "the +2 is not offered again"
-    Spec.assertBool s (all (\x -> notElem x offered) (activation jaceId minusOne jace)) "and neither is the -1"
+    Spec.assertBool s (Foldable.all (\x -> Foldable.notElem x offered) (activation jaceId plusTwo jace)) "the +2 is not offered again"
+    Spec.assertBool s (Foldable.all (\x -> Foldable.notElem x offered) (activation jaceId minusOne jace)) "and neither is the -1"
     Spec.assertBool
       s
-      (all (\x -> elem x (Action.legalActions S.alice (alicesNextTurn after))) (activation jaceId plusTwo jace))
+      (Foldable.all (\x -> Foldable.elem x (Action.legalActions S.alice (alicesNextTurn after))) (activation jaceId plusTwo jace))
       "but the limit expires with the turn"
 
 -- CR 606.5's cases are scenarios: data/scenarios/planeswalker/cr-606-5-*.json and
@@ -329,7 +329,7 @@ tamiyoMinusXSpec s registry = Spec.describe s "TamiyoMinusX" $ do
       (fmap (\oid -> (Game.isToken oid after, Projection.namesOf oid after)) minted)
       [(True, Set.singleton (CardName.MkCardName (Text.pack "Kalakscion, Hunger Tyrant")))]
     Spec.assertEqWith s "CR 606.4: the announced 3 loyalty counters came off her 5" (S.counterOf CounterKind.Loyalty tamiyoId after) 2
-    let plusOneOffered gs = any (\a -> Activatable.activatable S.alice tamiyoId a gs) (abilityAt 0 tamiyo)
+    let plusOneOffered gs = Foldable.any (\a -> Activatable.activatable S.alice tamiyoId a gs) (abilityAt 0 tamiyo)
     Spec.assertEqWith s "CR 606.3: the -X was her one loyalty activation this turn, so the +1 offered before it is not offered after" (plusOneOffered board, plusOneOffered after) (True, False)
     Spec.assertEqWith s "the card itself was exiled" (namesIn Zone.Exile S.alice after) [Just (CardName.MkCardName (Text.pack "Kalakscion, Hunger Tyrant"))]
 
@@ -337,7 +337,7 @@ tamiyoMinusXSpec s registry = Spec.describe s "TamiyoMinusX" $ do
   -- loyalty, since a greater one is a cost she cannot pay.
   Spec.it s "CR 606.6 the ChooseX bound is the loyalty on her" $ do
     (tamiyo, tamiyoId, _, board) <- tamiyoMinusXBoard s registry
-    let bounds = State.execState (Engine.runGame answerAtBoundX board (mapM_ (Activate.activateAbility S.alice tamiyoId) (abilityAt 1 tamiyo))) []
+    let bounds = State.execState (Engine.runGame answerAtBoundX board (Foldable.traverse_ (Activate.activateAbility S.alice tamiyoId) (abilityAt 1 tamiyo))) []
     Spec.assertEqWith s "five loyalty bounds X at 5" bounds [5]
 
 -- The Wandering Emperor {2}{W}{W}, loyalty 3: "Flash. As long as The Wandering

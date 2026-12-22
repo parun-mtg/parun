@@ -102,7 +102,7 @@ resolveTop gs = S.runPure S.identityAnswer gs Stack.resolveTop
 
 -- Resolve EVERYTHING the gather put on the stack, not just its top.
 resolveStack :: GameState.GameState -> GameState.GameState
-resolveStack gs = foldr (\_ g -> resolveTop g) gs (TurnRegisters.stack (GameState.turn gs))
+resolveStack gs = Foldable.foldr (\_ g -> resolveTop g) gs (TurnRegisters.stack (GameState.turn gs))
 
 -- The face this permanent is showing, by name (CR 709.4a).
 faceNameOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe CardName.CardName

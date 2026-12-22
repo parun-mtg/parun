@@ -37,31 +37,30 @@
                       {
                         "type": "PutCounters",
                         "value": {
+                          "also": [
+                            {
+                              "kind": {
+                                "type": "Keyword",
+                                "value": {
+                                  "type": "Flying"
+                                }
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              },
+                              "ref": {
+                                "type": "InSlot",
+                                "value": "self"
+                              }
+                            }
+                          ],
                           "kind": {
                             "type": "PlusOnePlusOne"
                           },
                           "quantity": {
                             "type": "Literal",
                             "value": 2
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "self"
-                          }
-                        }
-                      },
-                      {
-                        "type": "PutCounters",
-                        "value": {
-                          "kind": {
-                            "type": "Keyword",
-                            "value": {
-                              "type": "Flying"
-                            }
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
                           },
                           "ref": {
                             "type": "InSlot",

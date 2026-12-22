@@ -3,6 +3,7 @@
 
 module Parun.Web.HistorySpec where
 
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -24,7 +25,7 @@ spec s = Spec.describe s "Parun.Web.History" $ do
   Spec.describe s "codec" $ do
     Spec.it s "reads back the line it writes" $ do
       let line = History.encode game
-      Spec.assertEqWith s "one line" (length (Text.lines line)) 1
+      Spec.assertEqWith s "one line" (Foldable.length (Text.lines line)) 1
       Spec.assertEqWith s "round trip" (History.decode line) (Right game)
 
     Spec.it s "reads back each verdict, a shared screen's winner too, writing the others as bare tags" $ do

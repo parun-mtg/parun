@@ -6,6 +6,7 @@ module Parun.Play.Command.Config where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
 import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -49,14 +50,14 @@ initial = MkConfig {options = PlayOptions.none, decks = [], dataRoot = CommandLi
 fromFlags :: (Stack.HasCallStack, Catch.MonadThrow m) => [Flag.Flag] -> [String] -> m Config
 fromFlags fs positional = do
   let (botFlags, otherFlags) = List.partition isBotFlag fs
-  config <- Monad.foldM applyFlag initial (otherFlags <> botFlags)
+  config <- Foldable.foldlM applyFlag initial (otherFlags <> botFlags)
   let o = options config
       count = List.genericLength positional :: Natural.Natural
   Monad.unless (help config) $ do
     CommandLine.positionals ["DECK", "DECK"] Nothing positional
-    Monad.forM_ (List.find (> count) (Maybe.maybeToList (PlayOptions.first o) <> Set.toList (Map.keysSet (PlayOptions.bots o) <> PlayOptions.arrangesGraveyard o))) $ \n ->
+    Foldable.for_ (Foldable.find (> count) (Maybe.maybeToList (PlayOptions.first o) <> Set.toList (Map.keysSet (PlayOptions.bots o) <> PlayOptions.arrangesGraveyard o))) $ \n ->
       Exception.Extra.throw (InvalidOption.MkInvalidOption ("not a seat: " <> show n))
-    Monad.forM_ (unplayed o count) $ \n ->
+    Foldable.for_ (unplayed o count) $ \n ->
       Exception.Extra.throw (InvalidOption.MkInvalidOption ("seat " <> show n <> " has no player: name it with --bot, or speak the line protocol with --json"))
   pure config {decks = positional}
 
@@ -107,7 +108,7 @@ seatNamed s = CommandLine.orInvalid ("not a seat: " <> s) (Monad.mfilter (>= 1) 
 unplayed :: PlayOptions.PlayOptions -> Natural.Natural -> Maybe Natural.Natural
 unplayed o count
   | PlayOptions.json o = Nothing
-  | otherwise = List.find (\x -> Map.notMember x (PlayOptions.bots o)) [1 .. count]
+  | otherwise = Foldable.find (\x -> Map.notMember x (PlayOptions.bots o)) [1 .. count]
 
 -- | `parun play` as tab completion sees it.
 command :: Command.Command

@@ -5,6 +5,7 @@
 module Parun.Engine.Emperor where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -57,7 +58,7 @@ setUp teams emperors gs =
 ranges :: Teams.Teams -> Emperors.Emperors -> [PlayerId.PlayerId] -> Map.Map PlayerId.PlayerId Natural.Natural
 ranges teams emperors seats =
   let apart a b = case (List.elemIndex a seats, List.elemIndex b seats) of
-        (Just i, Just j) -> let d = abs (i - j) in Just (min d (length seats - d))
+        (Just i, Just j) -> let d = abs (i - j) in Just (min d (Foldable.length seats - d))
         _ -> Nothing
       general pid = Maybe.isJust (Teams.teamOf teams pid) && not (Emperors.isEmperor emperors pid)
       opposingGenerals pid = filter (\other -> general other && Teams.areOpponents teams pid other) seats
@@ -83,10 +84,10 @@ fallsWith reason leaving gs =
       emperors = GameSettings.emperors settings
       teams = GameSettings.teams settings
       falling = filter (Emperors.isEmperor emperors) leaving
-      followed pid = List.notElem pid leaving && any (\emperor -> Teams.sameTeam teams emperor pid) falling
+      followed pid = Foldable.notElem pid leaving && Foldable.any (\emperor -> Teams.sameTeam teams emperor pid) falling
       -- CR 104.3a: conceding is the emperor's own act; the team loses.
       theirs = case reason of
         Departure.Drew -> Departure.Drew
         Departure.Lost -> Departure.Lost
         Departure.Conceded -> Departure.Lost
-   in fmap (\pid -> (theirs, pid)) (filter (\pid -> List.elem pid (Game.stillPlaying gs) && followed pid) (GameState.seating gs))
+   in fmap (\pid -> (theirs, pid)) (filter (\pid -> Foldable.elem pid (Game.stillPlaying gs) && followed pid) (GameState.seating gs))

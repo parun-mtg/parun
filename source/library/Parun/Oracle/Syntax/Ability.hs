@@ -198,7 +198,7 @@ sentences =
         [] -> []
         c : rest
           | start && Char.isAlpha c -> Char.toUpper c : go False rest
-          | Foldable.elem c ".:\8226" -> c : opened rest
+          | Foldable.elem c (".:\8226" :: String) -> c : opened rest
           | Char.isSpace c -> c : go start rest
           | otherwise -> c : go False rest
       opened s = case s of

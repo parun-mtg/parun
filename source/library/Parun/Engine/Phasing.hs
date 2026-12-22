@@ -105,7 +105,7 @@
 -- 611.3a), which walks only GameState.battlefield.
 module Parun.Engine.Phasing where
 
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -182,10 +182,10 @@ phasingEvent pid gs = phaseTogether pid Nothing Nothing (Set.fromList (phasingOu
 -- something actually phases out.
 phaseTogether :: PlayerId.PlayerId -> Maybe ReturnEnding.ReturnEnding -> Maybe TapState.TapState -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
 phaseTogether fallback ending phasesIn leaving returning gs
-  | null returning = phaseOutSet fallback ending phasesIn leaving gs
+  | Foldable.null returning = phaseOutSet fallback ending phasesIn leaving gs
   | otherwise =
-      let phased = Event.simultaneouslyPure (\g -> recordActs PermanentAction.PhaseIn returning (foldr phaseIn (phaseOutSet fallback ending phasesIn leaving g) returning)) gs
-       in foldr Prepare.mintOnPhasedIn phased returning
+      let phased = Event.simultaneouslyPure (\g -> recordActs PermanentAction.PhaseIn returning (Foldable.foldr phaseIn (phaseOutSet fallback ending phasesIn leaving g) returning)) gs
+       in Foldable.foldr Prepare.mintOnPhasedIn phased returning
 
 -- | CR 702.26b: `hosts` phase out, and -- CR 702.26g -- so does everything
 -- attached to them. The whole of "phasing out" for both of the two things that
@@ -236,7 +236,7 @@ phaseOutSet fallback ending phasesIn hosts gs =
         -- For the turn-based action the two coincide, phasingOut having filtered
         -- on control.
         | otherwise = maybe PhasedOut.Directly (\e under -> PhasedOut.Until under (Just e) phasesIn) ending (heldBy fallback oid gs)
-      gone = foldr (\oid -> phaseOut (status oid) oid) gs (Set.toAscList leaving)
+      gone = Foldable.foldr (\oid -> phaseOut (status oid) oid) gs (Set.toAscList leaving)
    in if Set.null leaving
         then gs
         else Event.simultaneouslyPure (recordActs PermanentAction.PhaseOut (Set.toAscList leaving) . Event.fileBoardBefore gs) gone
@@ -244,7 +244,7 @@ phaseOutSet fallback ending phasesIn hosts gs =
 -- CR 603.2: one GameEvent.PermanentActed per permanent, in ascending order,
 -- each against the board as it stands once every write is made.
 recordActs :: PermanentAction.PermanentAction -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
-recordActs action oids gs = List.foldl' (\g oid -> Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action oid Nothing Nothing [])) g) gs oids
+recordActs action oids gs = Foldable.foldl' (\g oid -> Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action oid Nothing Nothing [])) g) gs oids
 
 -- CR 702.26a's first half: the phased-in permanents with phasing this player
 -- controls.
@@ -430,12 +430,12 @@ phaseInDue gs =
       batch g due =
         let holding = held due g
             returning = Set.toAscList (closeOver indirect (Set.difference (Set.fromList due) holding) g)
-            heldSpent = List.foldl' spend g (Set.toList holding)
+            heldSpent = Foldable.foldl' spend g (Set.toList holding)
             phased
-              | null returning = heldSpent
-              | otherwise = Event.simultaneouslyPure (\g' -> recordActs PermanentAction.PhaseIn returning (foldr phaseIn (foldr phasesInAs g' returning) returning)) heldSpent
-         in foldr Prepare.mintOnPhasedIn phased returning
-   in if Map.null batches then (False, gs) else (True, List.foldl' batch gs (Map.elems batches))
+              | Foldable.null returning = heldSpent
+              | otherwise = Event.simultaneouslyPure (\g' -> recordActs PermanentAction.PhaseIn returning (Foldable.foldr phaseIn (Foldable.foldr phasesInAs g' returning) returning)) heldSpent
+         in Foldable.foldr Prepare.mintOnPhasedIn phased returning
+   in if Map.null batches then (False, gs) else (True, Foldable.foldl' batch gs (Map.elems batches))
 
 -- Oubliette's "tap that creature as it phases in this way": the status an Until
 -- row names, written before the phase-in and as no tap or untap event, so
@@ -558,7 +558,7 @@ hostRemains oid gs = case Game.lookupObject oid gs >>= Object.attachedTo of
   Just recipient -> case Recipient.playerOf recipient of
     -- "or that player is still in the game" -- the roster Game.stillPlaying
     -- answers, which CR 800.4 empties as players leave.
-    Just pid -> elem pid (Game.stillPlaying gs)
+    Just pid -> Foldable.elem pid (Game.stillPlaying gs)
     Nothing ->
       maybe
         False

@@ -14,6 +14,7 @@ module Parun.Engine.Contraption where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -56,7 +57,7 @@ import qualified Parun.Types.Subtype as Subtype
 assemble :: Settle.Settle -> Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 assemble settle assembler pid = do
   outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Assemble assembler pid 1)
-  Monad.forM_ (outcome >>= Replacement.asPerformed PlayerInstruction.Assemble) $ \(assembling, times) ->
+  Foldable.for_ (outcome >>= Replacement.asPerformed PlayerInstruction.Assemble) $ \(assembling, times) ->
     Monad.replicateM_ (Natural.toIntSaturating times) (assembleOne settle assembling)
 
 -- One Contraption: onto the battlefield first, then onto the sprocket its
@@ -66,9 +67,9 @@ assemble settle assembler pid = do
 assembleOne :: Settle.Settle -> PlayerId.PlayerId -> Game.Type.Game ()
 assembleOne settle pid = do
   entered <- Attraction.enterTop settle SideDeck.Contraption pid
-  Monad.forM_ entered $ \oid -> do
+  Foldable.for_ entered $ \oid -> do
     picked <- Game.chooseAmong (\decider who -> Prompt.ChooseDesignation decider who oid) pid (NonEmpty.toList Sector.sprockets)
-    Monad.forM_ picked (State.modify' . putOnSprocket oid)
+    Foldable.for_ picked (State.modify' . putOnSprocket oid)
 
 -- Mark this permanent as on this sprocket, and on no other.
 putOnSprocket :: ObjectId.ObjectId -> Designation.Designation -> GameState.GameState -> GameState.GameState
@@ -86,7 +87,7 @@ putOnSprocket oid sprocket gs =
 -- Implementation-defined: one whose control the gain did not reach is not
 -- moved either, the FAQ being silent on a control change that fails.
 reassemble :: (ObjectId.ObjectId -> Game.Type.Game ()) -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game ()
-reassemble gainControl pid oids = Monad.forM_ oids $ \oid -> do
+reassemble gainControl pid oids = Foldable.for_ oids $ \oid -> do
   before <- State.get
   Monad.when (Set.member oid (GameState.battlefield before)) $ do
     let held = Projection.controllerOf oid before == Just pid
@@ -96,7 +97,7 @@ reassemble gainControl pid oids = Monad.forM_ oids $ \oid -> do
     after <- State.get
     Monad.when (Set.member oid (GameState.battlefield after) && Projection.controllerOf oid after == Just pid) $ do
       picked <- Game.chooseAmong (\decider who -> Prompt.ChooseDesignation decider who oid) pid offered
-      Monad.forM_ picked (State.modify' . putOnSprocket oid)
+      Foldable.for_ picked (State.modify' . putOnSprocket oid)
 
 -- | The FAQ: "any Contraption that's on the battlefield and wasn't assembled
 -- immediately heads to the scrapyard" -- a Contraption on no sprocket, judged
@@ -105,7 +106,7 @@ reassemble gainControl pid oids = Monad.forM_ oids $ \oid -> do
 -- Metamorph's) and a Contraption that left and came back are on none.
 unassembled :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [ObjectId.ObjectId]
 unassembled pcs gs =
-  filter (\oid -> maybe False (Set.member Subtype.Contraption . PC.subtypes) (Map.lookup oid pcs) && maybe False (not . any Sector.isSprocket . Object.designations) (Game.lookupObject oid gs)) (Set.toList (GameState.battlefield gs))
+  filter (\oid -> maybe False (Set.member Subtype.Contraption . PC.subtypes) (Map.lookup oid pcs) && maybe False (not . Foldable.any Sector.isSprocket . Object.designations) (Game.lookupObject oid gs)) (Set.toList (GameState.battlefield gs))
 
 -- | Which sprocket this player's CRANK! counter is on.
 crankCounterOf :: PlayerId.PlayerId -> GameState.GameState -> Designation.Designation
@@ -138,5 +139,5 @@ crank pid = do
     -- crank, a turn-based action, has no source of its own to name.
     first : _ -> do
       chosen <- Game.choose (Prompt.ChooseAnyNumber (Decide.deciderFor pid moved) pid first AnyNumberOf.ToCrank candidates Nothing Seq.empty)
-      Monad.forM_ (filter (\x -> Set.member x chosen) candidates) $ \oid ->
+      Foldable.for_ (filter (\x -> Set.member x chosen) candidates) $ \oid ->
         State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Crank oid Nothing Nothing [])))

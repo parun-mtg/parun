@@ -90,7 +90,7 @@ announcingCount n p = case p of
 takingTargets :: Natural.Natural -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 takingTargets n wanted p = case p of
   Prompt.AnnounceTargets {} -> announcingCount n p
-  Prompt.ChooseTargets _ _ _ sets -> S.preferring (maybe False (\oid -> elem oid wanted) . Recipient.objectOf) sets
+  Prompt.ChooseTargets _ _ _ sets -> S.preferring (maybe False (\oid -> Foldable.elem oid wanted) . Recipient.objectOf) sets
   _ -> S.identityAnswer p
 
 -- The +1/+1 counters on one permanent.
@@ -193,7 +193,7 @@ amassSpec s registry = Spec.describe s "Amass" $ do
         -- Orc rather than being replaced by it.
         Spec.assertEqWith s "an Orc Zombie Army" (Projection.subtypesOf army after) (Set.fromList [Subtype.Orc, Subtype.Zombie, Subtype.Army])
         Spec.assertEqWith s "0/0 plus four counters" (S.powerToughnessOf army after) (Just (4, 4))
-      other -> Spec.assertFailure s ("expected exactly one token, got " <> show (length other))
+      other -> Spec.assertFailure s ("expected exactly one token, got " <> show (Foldable.length other))
 
 -- alice has six Islands and six Swamps untapped, Relentless Advance and Mordor
 -- Muster in hand, and a card left in her library for the Muster's draw (CR 104.3c).
@@ -523,9 +523,9 @@ blightSimultaneitySpec s registry =
         morcant <- S.printingOf s registry "High Perfect Morcant"
         wall <- S.printingOf s registry "Wall of Stone"
         swamp <- S.printingOf s registry "Swamp"
-        let stocked = foldr (\_ g -> snd (S.addLibraryCard swamp S.alice g)) game [1 .. 3 :: Int]
+        let stocked = Foldable.foldr (\_ g -> snd (S.addLibraryCard swamp S.alice g)) game [1 .. 3 :: Int]
             withCensus = snd (S.addPermanent census S.alice stocked)
-            (walls, withWalls) = List.foldl' (\(acc, g) pid -> let (oid, g2) = S.addPermanent wall pid g in (acc <> [oid], g2)) ([], withCensus) opponents
+            (walls, withWalls) = Foldable.foldl' (\(acc, g) pid -> let (oid, g2) = S.addPermanent wall pid g in (acc <> [oid], g2)) ([], withCensus) opponents
             (_, entered) = S.entersWithTrigger morcant S.alice withWalls
         pure (walls, snd (Engine.runGamePure S.identityAnswer entered Engine.settleForPriority))
       -- Settle and resolve until the stack is empty: the Morcant's trigger puts the
@@ -533,7 +533,7 @@ blightSimultaneitySpec s registry =
       -- 117.5 scan after it. Resolving the top alone would leave the card undrawn.
       resolveEverything gs =
         let settled = S.runPure S.identityAnswer gs Engine.settleForPriority
-         in if null (TurnRegisters.stack (GameState.turn settled))
+         in if Foldable.null (TurnRegisters.stack (GameState.turn settled))
               then settled
               else resolveEverything (S.runPure S.identityAnswer settled Stack.resolveTop)
    in Spec.describe s "BlightSimultaneity" $ do
@@ -609,7 +609,7 @@ perCreatureCountersSpec s registry =
         morcant <- S.printingOf s registry "High Perfect Morcant"
         wall <- S.printingOf s registry "Wall of Stone"
         let (toolsId, withTools) = S.addPermanent tools S.alice game
-            (walls, withWalls) = List.foldl' (\(acc, g) pid -> let (oid, g2) = S.addPermanent wall pid g in (acc <> [oid], g2)) ([], withTools) opponents
+            (walls, withWalls) = Foldable.foldl' (\(acc, g) pid -> let (oid, g2) = S.addPermanent wall pid g in (acc <> [oid], g2)) ([], withTools) opponents
             (_, entered) = S.entersWithTrigger morcant S.alice withWalls
         pure (toolsId, walls, snd (Engine.runGamePure S.identityAnswer entered Engine.settleForPriority))
       -- Settle and resolve until the stack is empty, blightSimultaneitySpec's copy:
@@ -617,7 +617,7 @@ perCreatureCountersSpec s registry =
       -- reach the stack at the CR 117.5 scan after it.
       resolveEverything gs =
         let settled = S.runPure S.identityAnswer gs Engine.settleForPriority
-         in if null (TurnRegisters.stack (GameState.turn settled))
+         in if Foldable.null (TurnRegisters.stack (GameState.turn settled))
               then settled
               else resolveEverything (S.runPure S.identityAnswer settled Stack.resolveTop)
    in Spec.describe s "PerCreatureCounters" $ do
@@ -702,7 +702,7 @@ sweptCountersSpec s registry =
       -- triggers only reach the stack at the CR 117.5 scan after it.
       resolveEverything gs =
         let settled = S.runPure S.identityAnswer gs Engine.settleForPriority
-         in if null (TurnRegisters.stack (GameState.turn settled))
+         in if Foldable.null (TurnRegisters.stack (GameState.turn settled))
               then settled
               else resolveEverything (S.runPure S.identityAnswer settled Stack.resolveTop)
    in Spec.describe s "SweptCounters" $ do
@@ -729,10 +729,10 @@ sweptCountersSpec s registry =
           snuffers <- S.printingOf s registry "Soul Snuffers"
           wall <- S.printingOf s registry "Wall of Stone"
           swamp <- S.printingOf s registry "Swamp"
-          let stocked = foldr (\_ g -> snd (S.addLibraryCard swamp S.alice g)) (Setup.emptyGame S.bothPlayers) [1 .. 6 :: Int]
+          let stocked = Foldable.foldr (\_ g -> snd (S.addLibraryCard swamp S.alice g)) (Setup.emptyGame S.bothPlayers) [1 .. 6 :: Int]
               (_, withCensus) = S.addPermanent census S.alice stocked
               (toolsId, withTools) = S.addPermanent tools S.alice withCensus
-              (aliceWalls, withAlice) = List.foldl' (\(acc, g) _ -> let (oid, g2) = S.addPermanent wall S.alice g in (acc <> [oid], g2)) ([], withTools) [1 .. 3 :: Int]
+              (aliceWalls, withAlice) = Foldable.foldl' (\(acc, g) _ -> let (oid, g2) = S.addPermanent wall S.alice g in (acc <> [oid], g2)) ([], withTools) [1 .. 3 :: Int]
               (bobWall, withBob) = S.addPermanent wall S.bob withAlice
               (snuffersId, entered) = S.entersWithTrigger snuffers S.alice withBob
               board = snd (Engine.runGamePure S.identityAnswer entered Engine.settleForPriority)
@@ -805,7 +805,7 @@ blightCostSpec s registry = Spec.describe s "BlightCost" $ do
     Spec.assertEqWith s "the Wall, whom she named, took the counter" (minusCountersOn wallId after) (Just 1)
     Spec.assertEqWith s "her Piker took none" (minusCountersOn pikerId after) (Just 0)
     Spec.assertEqWith s "nor did bob's Rats" (minusCountersOn ratsId after) (Just 0)
-    Spec.assertEqWith s "and the two Goblins arrived" (length (S.tokensOf after)) 2
+    Spec.assertEqWith s "and the two Goblins arrived" (Foldable.length (S.tokensOf after)) 2
   -- The same board and the same trigger, differing in NOTHING but the answer.
   -- alice COULD pay, so the empty board below is her refusal rather than CR 118.3's.
   Spec.it s "CR 118.12 declining Boggart Mischief's blight makes no token and no counter" $ do
@@ -814,7 +814,7 @@ blightCostSpec s registry = Spec.describe s "BlightCost" $ do
     Spec.assertEqWith s "alice was asked exactly once, and declined" (payResponses transcript) [Response.ChoseToPay PaymentDecision.Declines]
     Spec.assertEqWith s "the Wall took nothing" (minusCountersOn wallId after) (Just 0)
     Spec.assertEqWith s "nor did the Piker" (minusCountersOn pikerId after) (Just 0)
-    Spec.assertEqWith s "and no token was created" (length (S.tokensOf after)) 0
+    Spec.assertEqWith s "and no token was created" (Foldable.length (S.tokensOf after)) 0
 
 -- Boggart Mischief cast from alice's hand off three Swamps and resolved, with its
 -- CR 603.6a enters trigger settled onto the stack but NOT resolved --
@@ -1087,9 +1087,9 @@ soulfireEruptionSpec s registry =
         wallOfStone <- S.printingOf s registry "Wall of Stone"
         nessianAsp <- S.printingOf s registry "Nessian Asp"
         sandbarCrocodile <- S.printingOf s registry "Sandbar Crocodile"
-        stocked <- mapM (S.printingOf s registry) ["Benalish Hero", "Hill Giant"]
+        stocked <- traverse (S.printingOf s registry) ["Benalish Hero", "Hill Giant"]
         let g1 = S.landsFor mountain S.alice 9 S.threePlayerGame
-            g2 = List.foldl' (\g pr -> snd (S.addLibraryCard pr S.alice g)) g1 stocked
+            g2 = Foldable.foldl' (\g pr -> snd (S.addLibraryCard pr S.alice g)) g1 stocked
             (wall, g3) = S.addPermanent wallOfStone S.bob g2
             (asp, g4) = S.addPermanent nessianAsp S.bob g3
             (crocodile, g5) = S.addPermanent sandbarCrocodile S.carol g4
@@ -1149,7 +1149,7 @@ soulfireEruptionSpec s registry =
 soulfireOrdering :: [Recipient.Recipient] -> [Natural.Natural] -> Prompt.Prompt r -> r
 soulfireOrdering wanted order p = case p of
   Prompt.AnnounceTargets {} -> announcingCount 2 p
-  Prompt.ChooseTargets _ _ _ sets -> S.preferring (\x -> elem x wanted) sets
+  Prompt.ChooseTargets _ _ _ sets -> S.preferring (\x -> Foldable.elem x wanted) sets
   Prompt.OrderForEach {} -> order
   _ -> S.identityAnswer p
 

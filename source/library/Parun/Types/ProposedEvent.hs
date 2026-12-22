@@ -2,6 +2,7 @@
 
 module Parun.Types.ProposedEvent where
 
+import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Cause as Cause
@@ -101,7 +102,10 @@ data ProposedEvent
     -- is about the event's PROVENANCE rather than its content. It rides the event
     -- rather than being consumed before the loop because the two clauses disagree
     -- about which causes they reach, so only a row can decide.
-    WouldPutCounters CounterCause.CounterCause ObjectId.ObjectId (CounterKind.CounterKind Keyword.Keyword) Natural.Natural
+    --
+    -- Every kind the one instruction puts there is this one event (CR 608.2f), so
+    -- a row gets one opportunity over all of them (CR 614.5).
+    WouldPutCounters CounterCause.CounterCause ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)
   | -- | CR 122.1 / 122.6: counters would be put on a PLAYER.
     --
     -- A separate arm from WouldPutCounters rather than one arm over a recipient
@@ -109,7 +113,7 @@ data ProposedEvent
     -- kinds and its player ones share no constructor, which is why
     -- Parun.Types.PlayerCounterKind is its own type. One arm would have to admit
     -- a +1/+1 counter on a player.
-    WouldPutPlayerCounters CounterCause.CounterCause PlayerId.PlayerId PlayerCounterKind.PlayerCounterKind Natural.Natural
+    WouldPutPlayerCounters CounterCause.CounterCause PlayerId.PlayerId (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural)
   | -- | CR 111.1: this player would create these tokens, lot by lot. A sequence
     -- of lots rather than one card and a count so that a CR 614.1a append
     -- (Parun.Types.TokenR.plus) stays inside the ONE event a later row scales.

@@ -232,7 +232,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         let held = Count.zoneHolder context ref
          in case readPlayers held of
               Just [pid] -> Just [pid]
-              Just pids | held /= ref, not (null pids) -> Just pids
+              Just pids | held /= ref, not (Foldable.null pids) -> Just pids
               _ -> Nothing
 
       -- Every entry onto the battlefield this log records for one id. A list and not
@@ -282,12 +282,12 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                   Monad.guard (Keyword.familyOf keyword == Just family)
                   n <- Maybe.maybeToList (Keyword.definedCountOf keyword)
                   pure (toInteger count * Maybe.fromMaybe 0 (recur (Keyword.keywordCount n)))
-             in fmap (+ sum defined) (Filter.measureOf measure view)
+             in fmap (+ Foldable.sum defined) (Filter.measureOf measure view)
         Quantity.Measure measure ->
           mView >>= \view ->
             Foldable.asum
               [ Filter.measureOf measure view,
-                if Filter.zeroMissingPowerToughness context && Maybe.isNothing (Filter.playerIdentity view) && elem measure [Measure.Power, Measure.Toughness, Measure.TotalPowerAndToughness] then Just 0 else Nothing
+                if Filter.zeroMissingPowerToughness context && Maybe.isNothing (Filter.playerIdentity view) && Foldable.elem measure [Measure.Power, Measure.Toughness, Measure.TotalPowerAndToughness] then Just 0 else Nothing
               ]
         -- Alchemy's intensity, read off the same view in every zone: Static
         -- Discharge reads its own on the stack.
@@ -295,7 +295,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- Off the same view, so a copy reads its copiable cost (CR 707.2) and a
         -- countered spell its last known one (CR 608.2h); CR 709.4b's combined
         -- cost included, and no mana cost holds none.
-        Quantity.ManaSymbolCount kind -> fmap (toInteger . length . filter (ManaSymbolText.isOfKind kind) . foldMap ManaCost.unwrap . Filter.manaCost) mView
+        Quantity.ManaSymbolCount kind -> fmap (toInteger . Foldable.length . filter (ManaSymbolText.isOfKind kind) . foldMap ManaCost.unwrap . Filter.manaCost) mView
         -- A value bound into the slot, read off the effect's SOURCE, then off the
         -- object on the stack, then out of the announcement the context carries, and
         -- last out of the ambient channel. Nothing when none of the four holds an
@@ -502,7 +502,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile inner) ->
           case Filter.source context of
             Nothing -> Nothing
-            Just src -> fmap sum (traverse (\o -> evaluateAgainst viewOf context gs announcedOn (Just o) (viewOf o) inner) (Game.linkedPile (Filter.perspective context) (Filter.reader context) (Count.readerAcquisition context src gs) pile src gs))
+            Just src -> fmap Foldable.sum (traverse (\o -> evaluateAgainst viewOf context gs announcedOn (Just o) (viewOf o) inner) (Game.linkedPile (Filter.perspective context) (Filter.reader context) (Count.readerAcquisition context src gs) pile src gs))
         -- The arm above narrowed to ONE card, lastCardExiledWith's, so there is
         -- nothing to sum. Nothing when no linked card matches: "the last creature
         -- card exiled with it" is then no card at all.
@@ -533,7 +533,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- Filter.zeroMissingPowerToughness, which a resolution's context sets.
         Quantity.AtMost (AtMost.MkAtMost inner limits) ->
           let limit = evaluateAgainst viewOf context {Filter.zeroMissingPowerToughness = False} gs announcedOn mOid mView
-           in fmap (\n -> minimum (n : Maybe.mapMaybe limit (Foldable.toList limits))) (recur inner)
+           in fmap (\n -> Foldable.minimum (n : Maybe.mapMaybe limit (Foldable.toList limits))) (recur inner)
         -- CR 208.2a / 608.2h: delegate to the general Count fold (Parun.Engine.Count),
         -- which reads the CR 613 projection through the injected ViewOf. The second
         -- injection is this function itself, aimed at whichever CANDIDATE the fold is
@@ -589,7 +589,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           _ -> Nothing
         -- CR 103.2a: StartingLifeTotal's arm over the deck setup recorded.
         Quantity.StartingDeckSize ref -> case playersOf ref of
-          Just [pid] -> fmap (toInteger . sum . Player.startingDeck) (Map.lookup pid (GameState.players gs))
+          Just [pid] -> fmap (toInteger . Foldable.sum . Player.startingDeck) (Map.lookup pid (GameState.players gs))
           _ -> Nothing
         -- CR 702.179e / 702.179f: a player's speed. LifeTotal's arm in every respect
         -- above -- read live, resolved through the same playersOf, and Nothing
@@ -624,15 +624,15 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- this comparison by accident and would be the wrong claim about the rule.
         Quantity.IsMonarch (Crowned.MkCrowned crown ref) -> case playersOf ref of
           Nothing -> Nothing
-          Just pids -> Just (if any (\pid -> Map.lookup crown (GameState.crowns gs) == Just pid) pids then 1 else 0)
+          Just pids -> Just (if Foldable.any (\pid -> Map.lookup crown (GameState.crowns gs) == Just pid) pids then 1 else 0)
         -- Tenacious Pup's ruling: a one-time boon is a delayed trigger that goes
         -- away as it fires (DelayedTrigger.expiry Nothing), so every marked
         -- entry still stored is unfired. Summed over the named seats.
         Quantity.Boons ref -> case playersOf ref of
           Nothing -> Nothing
           Just pids ->
-            let held entry = DelayedTrigger.kind entry == DelayedKind.OneTimeBoon && elem (DelayedTrigger.controller entry) pids
-             in Just (toInteger (length (Seq.filter held (StoredEffects.delayedTriggers (GameState.stored gs)))))
+            let held entry = DelayedTrigger.kind entry == DelayedKind.OneTimeBoon && Foldable.elem (DelayedTrigger.controller entry) pids
+             in Just (toInteger (Foldable.length (Seq.filter held (StoredEffects.delayedTriggers (GameState.stored gs)))))
         -- CR 732.1: the game's designation, IsMonarch's posture -- the neither-state
         -- (Nothing) answers 0.
         Quantity.HasDaytime daytime -> Just (if GameState.daytime gs == Just daytime then 1 else 0)
@@ -652,12 +652,12 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- that could not be resolved at all.
         Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally ref mark) -> case playersOf ref of
           Nothing -> Nothing
-          Just pids -> Just (if any (\pid -> maybe False (Set.member mark . Player.designations) (Map.lookup pid (GameState.players gs))) pids then 1 else 0)
+          Just pids -> Just (if Foldable.any (\pid -> maybe False (Set.member mark . Player.designations) (Map.lookup pid (GameState.players gs))) pids then 1 else 0)
         -- HasPlayerDesignation's disjunction over the named seats, over
         -- Player.eventTeam.
         Quantity.OnEventTeam (EventTeamTally.MkEventTeamTally ref team) -> case playersOf ref of
           Nothing -> Nothing
-          Just pids -> Just (if any (\pid -> maybe False ((== Just team) . Player.eventTeam) (Map.lookup pid (GameState.players gs))) pids then 1 else 0)
+          Just pids -> Just (if Foldable.any (\pid -> maybe False ((== Just team) . Player.eventTeam) (Map.lookup pid (GameState.players gs))) pids then 1 else 0)
         -- CR 103.1: is that player the starting player? IsMonarch's arm down to the
         -- arity argument -- there is exactly one starting player, so a disjunction over
         -- the named seats and a sum over them agree on every board.
@@ -673,14 +673,14 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- reference that could not be resolved at all.
         Quantity.IsStartingPlayer ref -> case playersOf ref of
           Nothing -> Nothing
-          Just pids -> Just (if any (\pid -> Maybe.listToMaybe (GameState.seating gs) == Just pid) pids then 1 else 0)
+          Just pids -> Just (if Foldable.any (\pid -> Maybe.listToMaybe (GameState.seating gs) == Just pid) pids then 1 else 0)
         -- CR 102.1: is that player the active player? The two arms above's shape again,
         -- and the simplest of the three: TurnRegisters.activePlayer is a PlayerId rather
         -- than a Maybe, so there is no "no active player" board for this arm to have a
         -- posture about.
         Quantity.IsActivePlayer ref -> case playersOf ref of
           Nothing -> Nothing
-          Just pids -> Just (if any (Turn.hasTurnRunning gs) pids then 1 else 0)
+          Just pids -> Just (if Foldable.any (Turn.hasTurnRunning gs) pids then 1 else 0)
         -- CR 500.7: the count CastingRestriction.NotDuringFirstTurns reads, of
         -- exactly one player, LifeTotal's arity.
         Quantity.TurnsBegun kind ref -> case playersOf ref of
@@ -740,7 +740,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                   -- CR 608.2d: a ChooseQuality earlier in the same resolution
                   -- wrote the source's choice (Nyx, Hotel of Fears).
                   DevotionColors.SourceChosen -> Filter.sourceChosenColors context
-             in Just (sum (fmap (\pid -> devotionOf viewOf colors pid gs) pids))
+             in Just (Foldable.sum (fmap (\pid -> devotionOf viewOf colors pid gs) pids))
           _ -> Nothing
         -- CR 700.8a: the size of that player's party, Devotion's arity and
         -- control-off-the-view for Devotion's reasons. See partySizeOf.
@@ -766,7 +766,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- same field and the same view the arm above reads, so CR 608.2h answers this one
         -- for a gone object too. An object with no counters at all sums to 0, which is the
         -- answer "it had no counters on it" wants rather than a Nothing.
-        Quantity.ObjectCountersOfAnyKind -> fmap (toInteger . sum . Filter.counters) mView
+        Quantity.ObjectCountersOfAnyKind -> fmap (toInteger . Foldable.sum . Filter.counters) mView
         -- CR 122.6: the amount Filter.CountersMovedThisTurn asks is positive, off the
         -- same view, so an InHistory member reads its one placement (Iridescent
         -- Hornbeetle's "for each +1/+1 counter you've put").
@@ -776,7 +776,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           fmap
             ( \v ->
                 toInteger
-                  ( sum
+                  ( Foldable.sum
                       ( do
                           StickerContent.Name w <- Foldable.toList (Filter.stickers v)
                           pure (NameWords.letterCount letters w)
@@ -788,7 +788,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           fmap
             ( \v ->
                 toInteger
-                  ( length
+                  ( Foldable.length
                       ( do
                           StickerContent.Name w <- Foldable.toList (Filter.stickers v)
                           Monad.guard (passesNameStickerTest (Filter.sourceChosenNumber context) test w)
@@ -800,7 +800,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.PowerOfStickers ->
           fmap
             ( \v ->
-                sum
+                Foldable.sum
                   ( do
                       StickerContent.PowerToughness pt <- Foldable.toList (Filter.stickers v)
                       pure (PowerToughnessSticker.power pt)
@@ -810,7 +810,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.ToughnessOfStickers ->
           fmap
             ( \v ->
-                sum
+                Foldable.sum
                   ( do
                       StickerContent.PowerToughness pt <- Foldable.toList (Filter.stickers v)
                       pure (PowerToughnessSticker.toughness pt)
@@ -854,7 +854,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- CR 601.2b / 400.7d: was the candidate this object was cast for
         -- offered by a keyword the designator names -- a family, or one
         -- instance (CR 702.152b)? Off the view, WasForetold's read.
-        Quantity.CastUsing designator -> fmap (\view -> if any (Keyword.designatesCast (Map.keysSet (Filter.keywords view)) designator) (Filter.castUsing view) then 1 else 0) mView
+        Quantity.CastUsing designator -> fmap (\view -> if Foldable.any (Keyword.designatesCast designator) (Filter.castUsing view) then 1 else 0) mView
         -- CR 107.4h's third sentence as a 0/1, WasForetold's arm in every respect --
         -- including the object it reads, which for Berg Strider is the PERMANENT the
         -- spell became (CR 400.7d) and for Forsworn Paladin is the CR 602.2a ability
@@ -899,7 +899,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- rather than a 0/1: rule 702.191a's "the amount of mana spent to cast that
         -- spell". Zero for a spell cast for no mana, which is an ordinary answer.
         Quantity.ManaSpent part -> case part of
-          ManaSpent.Total -> fmap (toInteger . length . Mana.unwrap . Filter.manaSpent) mView
+          ManaSpent.Total -> fmap (toInteger . Foldable.length . Mana.unwrap . Filter.manaSpent) mView
           -- CR 601.2h / 400.7d: Catharsis's "if {W}{W} was spent to cast it" off
           -- the whole payment, Soul Burn's "the amount of {B} spent on X" off
           -- the mana the payer spent on X (Object.manaSpentOnX), 0 where none
@@ -909,7 +909,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
             let spentOn = case portion of
                   CostPortion.TotalCost -> Filter.manaSpent
                   CostPortion.OnX -> Filter.manaSpentOnX
-             in fmap (toInteger . length . filter ((== manaType) . ManaUnit.manaType) . Mana.unwrap . spentOn) mView
+             in fmap (toInteger . Foldable.length . filter ((== manaType) . ManaUnit.manaType) . Mana.unwrap . spentOn) mView
           -- CR 601.2h / 106.1a: Converge's count, a SET of colours so two mana of
           -- one colour count once and colourless (CR 106.1b) counts none.
           ManaSpent.Colors -> fmap (toInteger . Set.size . ManaSymbolText.colorsOf . Filter.manaSpent) mView
@@ -917,7 +917,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           -- cast it", a COUNT of the units carrying the tag where TagWasSpent
           -- asks only whether one did. A classification, never an effect's
           -- identity.
-          ManaSpent.Tagged tag -> fmap (toInteger . length . filter (Set.member tag . ManaUnit.tags) . Mana.unwrap . Filter.manaSpent) mView
+          ManaSpent.Tagged tag -> fmap (toInteger . Foldable.length . filter (Set.member tag . ManaUnit.tags) . Mana.unwrap . Filter.manaSpent) mView
         -- CR 111.6's status as a 0/1, WasForetold's arm in every respect. Filter.token
         -- rather than Game.isToken: reading the object directly answers False for an
         -- id naming nothing, which is the whole case this arm exists for; see #1102.
@@ -1006,8 +1006,8 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction by kind to) -> do
           recipients <- traverse historyPlayersOf to
           let judged = context {Filter.evaluated = mOid, Filter.evaluatedView = mView}
-              dealtTo ev = all (\pids -> any (\x -> elem x pids) (Recipient.playerOf (DamageEvent.target ev))) recipients
-              admits ev = all (== DamageEvent.kind ev) kind && all (Filter.matches judged (Filter.dealtByView ev)) by && dealtTo ev
+              dealtTo ev = Foldable.all (\pids -> Foldable.any (\x -> Foldable.elem x pids) (Recipient.playerOf (DamageEvent.target ev))) recipients
+              admits ev = Foldable.all (== DamageEvent.kind ev) kind && Foldable.all (Filter.matches judged (Filter.dealtByView ev)) by && dealtTo ev
           fmap (toInteger . Game.damageDealtThisTurn direction admits gs) (Foldable.asum [mOid, mView >>= Filter.identity])
         -- CR 508.3b: how many of that player's opponents they declared attacked this
         -- combat phase. LifeTotal's arm in shape -- live, one player only, resolved
@@ -1047,7 +1047,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
             let attacked = case window of
                   AttackWindow.ThisCombat -> Map.findWithDefault Set.empty pid (Combat.declaredAttackedBy (TurnRegisters.combat (GameState.turn gs)))
                   AttackWindow.ThisTurn -> Game.attackedThisTurnBy gs pid
-             in Just (toInteger (length (filter (attackedOpponent (Game.teams gs) pid) (Set.toList attacked))))
+             in Just (toInteger (Foldable.length (filter (attackedOpponent (Game.teams gs) pid) (Set.toList attacked))))
           _ -> Nothing
         -- CR 508.1a / 608.2i: how many creatures that player has declared as attackers
         -- this turn -- rule 207.2c's raid, compared against 1. OpponentsAttacked's arm
@@ -1064,7 +1064,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- An EMPTY log answers 0 rather than Nothing, as Tallied's does.
         -- What is unanswered is only the reference.
         Quantity.AttackersDeclaredThisTurn ref -> case yoursOf playersOf ref of
-          Just pids -> Just (toInteger (sum (fmap (Game.attackersDeclaredThisTurn gs) pids)))
+          Just pids -> Just (toInteger (Foldable.sum (fmap (Game.attackersDeclaredThisTurn gs) pids)))
           _ -> Nothing
         -- CR 508.1a / 506.4: Combat.declaredAttackers, which keeps an attacker
         -- that has since left the battlefield and never holds one CR 508.4 put
@@ -1089,7 +1089,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- An EMPTY record answers 0 rather than Nothing: nobody having discarded is
         -- an answered question. What is unanswered is only the reference.
         Quantity.Tallied tally ref ->
-          fmap (sum . fmap (\pid -> tallied viewOf context tally pid gs)) (historyPlayersOf ref)
+          fmap (Foldable.sum . fmap (\pid -> tallied viewOf context tally pid gs)) (historyPlayersOf ref)
         -- CR 119.3 / 608.2i: how much life the players the tally names gained or lost
         -- during the turn it names, SUMMED -- a live fold over that turn's log
         -- (Game.turnLog). Summed rather than asked of one player, so "an opponent
@@ -1110,7 +1110,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- An EMPTY log answers 0 rather than Nothing, as Tallied's does.
         -- What is unanswered is only the reference.
         Quantity.LifeChanged tally -> case historyPlayersOf (LifeTally.player tally) of
-          Just pids -> Just (toInteger (Game.lifeChangedAmong (LifeTally.direction tally) (Game.turnLog (LifeTally.turn tally) (Filter.windowPlayer (LifeTally.turn tally) context) gs) (\x -> elem x pids)))
+          Just pids -> Just (toInteger (Game.lifeChangedAmong (LifeTally.direction tally) (Game.turnLog (LifeTally.turn tally) (Filter.windowPlayer (LifeTally.turn tally) context) gs) (\x -> Foldable.elem x pids)))
           Nothing -> Nothing
         -- CR 120.1 / 608.2i: how many of the players this reference names were dealt
         -- damage during the turn the tally names. LifeChanged's arm in footing -- a
@@ -1141,7 +1141,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           let dealt = DamageTally.dealt tally
            in case historyPlayersOf (DealtDamage.recipient dealt) of
                 Nothing -> Nothing
-                Just pids -> Just (toInteger (length (filter (wasDealtDamage (DamageTally.turn tally) (DealtDamage.kind dealt) (DealtDamage.by dealt)) pids)))
+                Just pids -> Just (toInteger (Foldable.length (filter (wasDealtDamage (DamageTally.turn tally) (DealtDamage.kind dealt) (DealtDamage.by dealt)) pids)))
         -- CR 120.1 / 608.2i: how much damage in total the players this reference names
         -- were dealt this turn -- rule 702.54b's "the total damage your opponents have
         -- been dealt this turn", which Parun.Engine.Event's Bloodthirst arm asks with
@@ -1158,7 +1158,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- happened earlier in the turn").
         Quantity.DamageDealtToPlayersThisTurn tally -> case historyPlayersOf (DealtDamage.recipient tally) of
           Nothing -> Nothing
-          Just pids -> Just (toInteger (sum (fmap (Game.damageDealtToPlayerThisTurn (DealtDamage.kind tally) (DealtDamage.by tally) gs) pids)))
+          Just pids -> Just (toInteger (Foldable.sum (fmap (Game.damageDealtToPlayerThisTurn (DealtDamage.kind tally) (DealtDamage.by tally) gs) pids)))
         -- CR 601.2i / 608.2i: how many spells that player cast during the turn the
         -- tally names, folded off that turn's log (Game.turnLog), TheirLastTurn
         -- read as each tallied player's own. LifeTotal's arm in
@@ -1180,7 +1180,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- The history roster, LifeChanged's: a spell cast by a player who has since
         -- left the game was still cast (CR 800.4i).
         Quantity.SpellsCast tally -> case yoursOf historyPlayersOf (SpellTally.player tally) of
-          Just pids -> Just (toInteger (sum (fmap (\pid -> Map.findWithDefault 0 pid (Game.castsPerPlayer (Game.turnLog (SpellTally.turn tally) (Filter.windowPlayer (SpellTally.turn tally) context {Filter.recipient = Just pid}) gs))) pids)))
+          Just pids -> Just (toInteger (Foldable.sum (fmap (\pid -> Map.findWithDefault 0 pid (Game.castsPerPlayer (Game.turnLog (SpellTally.turn tally) (Filter.windowPlayer (SpellTally.turn tally) context {Filter.recipient = Just pid}) gs))) pids)))
           _ -> Nothing
         -- CR 701.26a's taps, CR 508.1a's declarations, CR 702.140d's mutations and
         -- CR 701.19a's regenerations counted off the log of the turns named (Game.turnLog), WasBlockedThisTurn's
@@ -1240,13 +1240,13 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           obj <- Foldable.asum [Game.lookupObject oid gs, Map.lookup oid (Snapshots.stackArchive (GameState.snapshots gs))]
           pure . toInteger $ case act of
             AbilityAct.Resolved ->
-              length (filter (== Object.source obj) (Maybe.mapMaybe (Game.abilityResolved . LoggedEvent.event) (Foldable.toList (Game.turnLog which (Filter.windowPlayer which context) gs))))
+              Foldable.length (filter (== Object.source obj) (Maybe.mapMaybe (Game.abilityResolved . LoggedEvent.event) (Foldable.toList (Game.turnLog which (Filter.windowPlayer which context) gs))))
             AbilityAct.Activated -> case Object.source obj of
               Source.OfAbility activated ->
                 let this past =
                       ObjectSnapshot.object (PastActivation.source past) == ActivatedAbilitySource.source activated
                         && PastActivation.ability past == Just (ActivatedAbilitySource.ability activated)
-                 in length (filter this (Foldable.toList (Turn.activationsThisTurn gs)))
+                 in Foldable.length (filter this (Foldable.toList (Turn.activationsThisTurn gs)))
               _ -> 0
         -- CR 602.2 / 608.2i: the turn's activations by those players, off the same
         -- log, each asked of its source as the activation began (Count.pastView)
@@ -1258,10 +1258,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.ActivationsThisTurn tally -> case historyPlayersOf (ActivationsThisTurn.activator tally) of
           Just pids@(_ : _) ->
             let counts past =
-                  elem (PastActivation.activator past) pids
+                  Foldable.elem (PastActivation.activator past) pids
                     && Filter.matches context (Count.pastView (PastActivation.source past)) (ActivationsThisTurn.source tally)
                     && Count.activationMeets (ActivationsThisTurn.criteria tally) past
-             in Just (toInteger (length (filter counts (Foldable.toList (Turn.activationsThisTurn gs)))))
+             in Just (toInteger (Foldable.length (filter counts (Foldable.toList (Turn.activationsThisTurn gs)))))
           _ -> Nothing
         -- CR 706.1 / 608.2i: off TurnRegisters.rollsThisTurn, keyed as
         -- TimesHappened's Resolved count is, by the Source of the ability this
@@ -1281,9 +1281,9 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           let earlier past =
                 PastRoll.ability past == Object.source obj
                   && PastRoll.resolution past /= oid
-                  && elem (PastRoll.roller past) pids
+                  && Foldable.elem (PastRoll.roller past) pids
                   && PastRoll.total past == total
-          pure (toInteger (length (filter earlier (Foldable.toList (Turn.tallyThisTurn TurnRegisters.rollsThisTurn gs)))))
+          pure (toInteger (Foldable.length (filter earlier (Foldable.toList (Turn.tallyThisTurn TurnRegisters.rollsThisTurn gs)))))
         -- CR 700.4 / 702.69a: how many permanents, of any controller, were put into
         -- a graveyard from the battlefield this turn. The arm above's log fold with
         -- no keying on the evaluation's own object: rule 702.69a counts the whole
@@ -1297,7 +1297,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- Always a number, never Nothing: the fold answers for an evaluation aimed
         -- at no object at all, nothing here being read off one.
         Quantity.PermanentsDiedThisTurn ->
-          Just (toInteger (length (Maybe.mapMaybe (Game.diedChange . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))))
+          Just (toInteger (Foldable.length (Maybe.mapMaybe (Game.diedChange . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))))
         -- CR 615.5: off the game-long tally, the log being cleared before a next
         -- end step on a later turn can read it. Nothing aimed at no source.
         Quantity.DamagePreventedThisWay ->
@@ -1310,7 +1310,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- Always a number, never Nothing, for the arm above's reason.
         Quantity.SpellsCastUsingThisTurn family ->
           let casts = Maybe.mapMaybe (Game.castOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))
-           in Just (toInteger (length (filter (\c -> (Keyword.familyOf =<< SpellWasCast.castUsing c) == Just family) casts)))
+           in Just (toInteger (Foldable.length (filter (\c -> (Keyword.familyOf =<< SpellWasCast.castUsing c) == Just family) casts)))
         -- CR 500.1: how many times that step or phase has begun this turn, off
         -- the turn's log (Turn.phasesBegun). Always a number, never Nothing, for
         -- PermanentsDiedThisTurn's reason.
@@ -1361,8 +1361,8 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                   DraftNote.Number n <- Foldable.toList (maybe Seq.empty (Map.findWithDefault Seq.empty name . Player.draftNotes) (Map.lookup pid (GameState.players gs)))
                   pure n
                 folded = case fold of
-                  NoteFold.Total -> sum noted
-                  NoteFold.Highest -> foldr max 0 noted
+                  NoteFold.Total -> Foldable.sum noted
+                  NoteFold.Highest -> Foldable.foldr max 0 noted
              in Just (toInteger folded)
           _ -> Nothing
         -- CR 903.4 / 702.124c off Commander.commanderColorIdentity, which reads
@@ -1405,7 +1405,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- walked away from and back to is a new object only once CR 311.6 has
         -- made it one.
         Quantity.PlaneswalkedTo ref -> case (playersOf ref, mOid) of
-          (Just pids, Just oid) -> Just (if any (walkedTo pids oid . LoggedEvent.event) (Turn.eventsThisTurn gs) then 1 else 0)
+          (Just pids, Just oid) -> Just (if Foldable.any (walkedTo pids oid . LoggedEvent.event) (Turn.eventsThisTurn gs) then 1 else 0)
           _ -> Nothing
         -- CR 400.7 / 400.3 read as a 0/1: did the object this evaluation is aimed at
         -- enter the battlefield out of the named player's copy of the named zone?
@@ -1455,8 +1455,8 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           oid <- mOid
           pids <- playersOf (InZone.player inZone)
           owner <- Filter.owner =<< viewOf oid
-          let entered = any (\zc -> ZoneChange.from zc == InZone.zone inZone) (entriesOf oid)
-          pure (if elem owner pids && entered then 1 else 0)
+          let entered = Foldable.any (\zc -> ZoneChange.from zc == InZone.zone inZone) (entriesOf oid)
+          pure (if Foldable.elem owner pids && entered then 1 else 0)
         -- CR 601.2a / 400.3 read as a 0/1: was the object this evaluation is aimed at
         -- cast, by a player the payload's `caster` names, out of a copy of the zone its
         -- `from` names, if it names one?
@@ -1515,10 +1515,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                   Monad.guard (Moved.duringResolution m)
                   pure (ZoneChange.departed zc)
               castFromZone cast =
-                elem (SpellWasCast.spell cast) spells
-                  && all (\inZone -> SpellWasCast.zone cast == Just (InZone.zone inZone)) (CastFrom.from castFrom)
-                  && elem (SpellWasCast.player cast) casters
-                  && all (\n -> ordinalOf cast == Just n) (CastFrom.ordinal castFrom)
+                Foldable.elem (SpellWasCast.spell cast) spells
+                  && Foldable.all (\inZone -> SpellWasCast.zone cast == Just (InZone.zone inZone)) (CastFrom.from castFrom)
+                  && Foldable.elem (SpellWasCast.player cast) casters
+                  && Foldable.all (\n -> ordinalOf cast == Just n) (CastFrom.ordinal castFrom)
               -- CR 601.2i: the caster's own casts this turn up to and
               -- including this one, which castsBefore's position fixes, so a
               -- spell cast later in the turn does not move it.
@@ -1526,8 +1526,8 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                 fmap
                   ((1 +) . Natural.length . filter ((== SpellWasCast.player cast) . SpellWasCast.player))
                   (Game.castsBefore (SpellWasCast.spell cast) gs)
-              wasCast = any (maybe False castFromZone . Game.castOf . LoggedEvent.event) (Turn.eventsThisTurn gs)
-          pure (if all (elem owner) zoneOwners && wasCast then 1 else 0)
+              wasCast = Foldable.any (maybe False castFromZone . Game.castOf . LoggedEvent.event) (Turn.eventsThisTurn gs)
+          pure (if Foldable.all (Foldable.elem owner) zoneOwners && wasCast then 1 else 0)
         -- CR 509.1g: how many creatures are blocking the object this
         -- evaluation is aimed at, less the skipped count, floored at 0 -- one for rule
         -- 702.23a's "beyond the first", none for Gang of Elk's "each creature
@@ -1595,7 +1595,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
 -- board to walk.
 grantedToController :: Count.ViewOf -> GameState.GameState -> ControllerGrant.ControllerGrant -> PlayerId.PlayerId -> Bool
 grantedToController viewOf gs grant you =
-  any
+  Foldable.any
     (maybe False (\v -> Filter.controller v == Just you && Set.member grant (Filter.controllerGrants v)) . viewOf)
     (Set.toList (GameState.battlefield gs))
 
@@ -1741,7 +1741,7 @@ objectSlots =
 -- names one outright. Resolve.slotsAreExhaustive is the sole caller and carries
 -- the whole account.
 slotsAreExhaustive :: Quantity.Quantity -> Bool
-slotsAreExhaustive = all (either playerRefIsSlotless (const False)) . QuantitySlot.nestedRefs
+slotsAreExhaustive = Foldable.all (either playerRefIsSlotless (const False)) . QuantitySlot.nestedRefs
 
 -- Only InSlot names a slot; the other three are answered from the evaluation
 -- context alone (Resolve.playerRefSlots says the same thing as a set).
@@ -1786,7 +1786,7 @@ playerRefIsSlotless ref = case ref of
   PlayerRef.Superlative _ -> True
   PlayerRef.InRole _ -> True
   -- Slotless when every part is.
-  PlayerRef.Together refs -> all playerRefIsSlotless refs
+  PlayerRef.Together refs -> Foldable.all playerRefIsSlotless refs
 
 -- CR 611.2b: replace every PlayerRef.InSlot this quantity names with the baked
 -- PlayerRef.Specific arm, off the players the resolution's bindings name, and
@@ -1946,7 +1946,7 @@ bakePlayerRef players objects ref = case ref of
 recordOf :: PlayerRecord.PlayerRecord -> Player.Player -> Integer
 recordOf record p = toInteger $ case record of
   PlayerRecord.DungeonsCompleted -> Player.completedDungeons p
-  PlayerRecord.CommanderCasts -> sum (Player.commanderCasts p)
+  PlayerRecord.CommanderCasts -> Foldable.sum (Player.commanderCasts p)
   PlayerRecord.RingTemptations -> Player.ringTemptations p
 
 -- Does this quantity make the read `wanted` names, anywhere inside it? CR
@@ -2124,7 +2124,7 @@ manaValueOf face = maybe 0 manaCostValue (Face.manaCost face)
 -- cost no face prints: CR 719.2's inset frame
 -- (Parun.Engine.Projection.View.withPrototype).
 manaCostValue :: ManaCost.ManaCost -> Integer
-manaCostValue (ManaCost.MkManaCost symbols) = sum (fmap symbolValue symbols)
+manaCostValue (ManaCost.MkManaCost symbols) = Foldable.sum (fmap symbolValue symbols)
 
 symbolValue :: ManaSymbol.ManaSymbol -> Integer
 symbolValue symbol = case symbol of
@@ -2158,7 +2158,7 @@ symbolValue symbol = case symbol of
 -- CR 107.3: how many {X} a mana cost prints. A count, since each moves the mana
 -- value by the announced X (CR 202.3e).
 variablesOf :: ManaCost.ManaCost -> Integer
-variablesOf = toInteger . length . filter (== ManaSymbol.Variable) . ManaCost.unwrap
+variablesOf = toInteger . Foldable.length . filter (== ManaSymbol.Variable) . ManaCost.unwrap
 
 -- CR 700.5: one player's devotion to a colour or combination of colours.
 --
@@ -2176,9 +2176,9 @@ variablesOf = toInteger . length . filter (== ManaSymbol.Variable) . ManaCost.un
 devotionOf :: Count.ViewOf -> Set.Set Color.Color -> PlayerId.PlayerId -> GameState.GameState -> Integer
 devotionOf viewOf colors pid gs =
   let controlled = filter (\view -> Filter.controller view == Just pid) (Maybe.mapMaybe viewOf (Set.toList (GameState.battlefield gs)))
-      counts symbol = any (\x -> Set.member x colors) (ManaSymbolText.symbolColors symbol)
-      symbols = concatMap (filter counts . foldMap ManaCost.unwrap . Filter.manaCost) controlled
-   in toInteger (length symbols) + toInteger (sum (fmap Filter.devotionBonus controlled))
+      counts symbol = Foldable.any (\x -> Set.member x colors) (ManaSymbolText.symbolColors symbol)
+      symbols = Foldable.concatMap (filter counts . foldMap ManaCost.unwrap . Filter.manaCost) controlled
+   in toInteger (Foldable.length symbols) + toInteger (Foldable.sum (fmap Filter.devotionBonus controlled))
 
 -- CR 700.8a / 700.8b: how many creatures that player controls can fill
 -- distinct slots among CR 700.8's four creature types, each filling one slot at
@@ -2200,10 +2200,10 @@ partySizeOf viewOf pid gs =
         _ -> Set.empty
       members = filter (not . Set.null) (fmap slotsOf (Set.toList (GameState.battlefield gs)))
       fillable types =
-        all
-          (\subset -> length (filter (not . Set.disjoint subset) members) >= Set.size subset)
+        Foldable.all
+          (\subset -> Foldable.length (filter (not . Set.disjoint subset) members) >= Set.size subset)
           (Set.toList (Set.powerSet types))
-   in toInteger (foldr (max . Set.size) 0 (filter fillable (Set.toList (Set.powerSet partyTypes))))
+   in toInteger (Foldable.foldr (max . Set.size) 0 (filter fillable (Set.toList (Set.powerSet partyTypes))))
 
 -- CR 702.30a's clock for one object, live or remembered: Object.controlClock
 -- while the permanent is on the battlefield, and CR 608.2h's
@@ -2222,7 +2222,7 @@ partySizeOf viewOf pid gs =
 -- else `current`, the controller it has or last had.
 controlGainedThisTurn :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> Bool
 controlGainedThisTurn gs pid oid current =
-  any ((== pid) . ControlChanged.after) (Game.controlChangesThisTurn oid gs) || Game.enteredUnderThisTurn oid current gs == Just pid
+  Foldable.any ((== pid) . ControlChanged.after) (Game.controlChangesThisTurn oid gs) || Game.enteredUnderThisTurn oid current gs == Just pid
 
 -- | CR 608.2i: how many times this player did what the tally names this turn,
 -- or during the turns a discard or draw tally names (Game.turnLog and
@@ -2257,7 +2257,7 @@ tallied viewOf context tally pid gs =
                 Discarded.player discarded == pid
                   && Game.discardAdmits way discarded
                   && maybe False (\view -> Filter.matches context view f) (Map.lookup (Discarded.card discarded) leftHand >>= Count.snapshotView viewOf context gs (EventShape.MovedFrom Zone.Hand))
-           in toInteger (length (filter admits (Maybe.mapMaybe Game.discardOf events)))
+           in toInteger (Foldable.length (filter admits (Maybe.mapMaybe Game.discardOf events)))
         TurnTally.CardsDrawn which -> toInteger (Game.drawsDuring which (windowOf which) pid gs)
         TurnTally.ActionsDone acts -> toInteger (Game.actionsDoneThisTurn acts gs pid)
         TurnTally.DilemmasFaced -> toInteger (Game.doneThisTurn Game.dilemmaFacer gs pid)
@@ -2265,7 +2265,7 @@ tallied viewOf context tally pid gs =
         TurnTally.LandsPlayed excluding
           | not (Turn.hasTurnRunning gs pid) -> 0
           | Set.null excluding -> toInteger (Map.findWithDefault 0 pid (GameState.landsPlayed gs))
-          | otherwise -> toInteger (length (filter (playedNotFrom excluding pid gs) (Maybe.mapMaybe (landPlayedOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))))
+          | otherwise -> toInteger (Foldable.length (filter (playedNotFrom excluding pid gs) (Maybe.mapMaybe (landPlayedOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))))
 
 -- CR 305.1 / 400.3: was this play `pid`'s, from none of `excluding` as `pid`'s
 -- own zone? A per-player zone is its card's owner's, so a land played from
@@ -2315,7 +2315,7 @@ walkedTo pids oid event = case event of
   GameEvent.TurnedUpOffDeck turned ->
     TurnedUpOffDeck.deck turned == SideDeck.Planar
       && TurnedUpOffDeck.card turned == oid
-      && elem (TurnedUpOffDeck.player turned) pids
+      && Foldable.elem (TurnedUpOffDeck.player turned) pids
   _ -> False
 
 -- | CR 123.6 / 123.6d: does the word on a name sticker pass the test, given

@@ -43,6 +43,7 @@
 -- sentence is proved.
 module Parun.UntapRestrictionSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
@@ -119,7 +120,7 @@ hunterBoard s registry atGiant = do
       -- ability would activate nothing and let the victim untap, which is the
       -- assertion below failing rather than a fixture passing quietly.
       activate g ab = S.runPure (aimAt victim) g (Activate.activateAbility S.alice hunterId ab >> Stack.resolveTop)
-      activated = foldr (flip activate) board (take 1 (Face.activatedAbilities (S.combinedFace hunter)))
+      activated = Foldable.foldr (flip activate) board (take 1 (Face.activatedAbilities (S.combinedFace hunter)))
   pure (hunterId, pikerId, giantId, activated)
 
 -- Alice's board for the PRINTED carrier's power-filtered affected set: a tapped
@@ -333,8 +334,8 @@ existenceSpec s registry = Spec.describe s "Existence" $ do
   -- printed mana ability and rule 702.77a's minted one, on a permanent.
   Spec.it s "CR 702.77b the reinforce ability exists on the battlefield" $ do
     (clachanId, seatId, _, gs) <- webBoard s registry False
-    Spec.assertEqWith s "the Clachan has two activated abilities there" (length (Projection.abilitiesOf clachanId gs)) 2
-    Spec.assertEqWith s "and the Seat of the Synod has only its mana ability" (length (Projection.abilitiesOf seatId gs)) 1
+    Spec.assertEqWith s "the Clachan has two activated abilities there" (Foldable.length (Projection.abilitiesOf clachanId gs)) 2
+    Spec.assertEqWith s "and the Seat of the Synod has only its mana ability" (Foldable.length (Projection.abilitiesOf seatId gs)) 1
   -- CR 702.77a's other half, as a pair of boards differing in the Clachan's ZONE
   -- and in nothing else: the same two Plains pay the same {1}{W}, and the same
   -- Goblin Piker is the same legal target. So the offer flipping is CR 113.6m
@@ -369,16 +370,16 @@ existenceSpec s registry = Spec.describe s "Existence" $ do
                   { TurnRegisters.priority = Just S.alice
                   }
             }
-    Spec.assertBool s (any (activateOf handId) (Action.legalActions S.alice inHand)) "the hand's Clachan offers its reinforce ability"
-    Spec.assertBool s (not (any (activateOf fieldId) (Action.legalActions S.alice onField))) "the battlefield's Clachan offers no activation"
+    Spec.assertBool s (Foldable.any (activateOf handId) (Action.legalActions S.alice inHand)) "the hand's Clachan offers its reinforce ability"
+    Spec.assertBool s (not (Foldable.any (activateOf fieldId) (Action.legalActions S.alice onField))) "the battlefield's Clachan offers no activation"
     -- CR 113.6m, said of the list rather than of the offer: the mana ability is
     -- the only one that functions on the battlefield, so the ability the
     -- projection just reported as EXISTING there is not on it. CR 605.3b is why
     -- the mana ability is no Action.Activate either.
-    Spec.assertEqWith s "one ability functions on the battlefield" (length (Activatable.abilitiesFor fieldId onField)) 1
+    Spec.assertEqWith s "one ability functions on the battlefield" (Foldable.length (Activatable.abilitiesFor fieldId onField)) 1
     Spec.assertBool
       s
-      (not (any (elem (CostComponent.DiscardThis DiscardCause.Ordinary) . Cost.components . ActivatedAbility.cost) (Activatable.abilitiesFor fieldId onField)))
+      (not (Foldable.any (Foldable.elem (CostComponent.DiscardThis DiscardCause.Ordinary) . Cost.components . ActivatedAbility.cost) (Activatable.abilitiesFor fieldId onField)))
       "and it is not the one whose cost discards the card"
 
 -- Was an activation of THIS source offered? `any isActivate` cannot say, and both

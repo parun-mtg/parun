@@ -18,13 +18,14 @@
 -- what would need one.
 module Parun.Engine.Populate where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Parun.Engine.Event.Copy as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Game as Game
@@ -77,10 +78,10 @@ populate :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type
 populate settle pid resolving = do
   gs <- State.get
   chosen <- Game.chooseAmong (\decider asked pool -> Prompt.ChoosePermanent decider asked resolving pool Seq.empty Nothing) pid (candidates pid gs)
-  fmap concat . Monad.forM chosen $ \token -> do
+  fmap Foldable.concat . Traversable.for chosen $ \token -> do
     -- Against the LIVE state and not `gs`, Parun.Engine.Event.Outside.bringInto's care:
     -- the choice above wrote the answer into the transcript, and minting off
     -- the state from before the prompt would drop that.
     minting <- State.get
-    fmap concat . Monad.forM (Event.copiedTokenCard token minting) $ \card ->
+    fmap Foldable.concat . Traversable.for (Event.copiedTokenCard token minting) $ \card ->
       Event.createTokens settle pid (NonEmpty.singleton (card, Just (Event.copiedToken token minting))) Nothing 1 TapState.Untapped Map.empty Nothing Set.empty

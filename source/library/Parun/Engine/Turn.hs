@@ -92,8 +92,8 @@ turnScopeAdmits :: (PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]) -> GameSta
 turnScopeAdmits named gs scope active own = case scope of
   TurnScope.FirstTurnOfGame -> isFirstTurn gs
   TurnScope.PlayersTurn ref -> case ref of
-    PlayerRef.Relative _ -> any (\player -> sharesTurn gs active player && scopeNames named gs scope own player) (GameState.seating gs)
-    _ -> maybe False (any (sharesTurn gs active)) (named ref)
+    PlayerRef.Relative _ -> Foldable.any (\player -> sharesTurn gs active player && scopeNames named gs scope own player) (GameState.seating gs)
+    _ -> maybe False (Foldable.any (sharesTurn gs active)) (named ref)
 
 -- CR 103.8 / 807.4b: is this a turn the game began with -- its first turn, or
 -- in Grand Melee any opening marker's, those turns starting together and
@@ -117,7 +117,7 @@ scopeNames named gs scope own player = case scope of
   TurnScope.FirstTurnOfGame -> isFirstTurn gs
   TurnScope.PlayersTurn ref -> case ref of
     PlayerRef.Relative relation -> PlayerRelation.holds (GameSettings.teams (MatchScope.settings (GameState.match gs))) relation own player
-    _ -> maybe False (elem player) (named ref)
+    _ -> maybe False (Foldable.elem player) (named ref)
 
 -- | CR 109.5 / 603.3a: is the scope "your turn" as such -- the controller's own,
 -- and no other seat's? The turn-scope classification
@@ -149,14 +149,14 @@ isActive gs = sharesTurn gs (TurnRegisters.activePlayer (GameState.turn gs))
 -- number; that one turn outside Grand Melee.
 runningTurns :: GameState.GameState -> [(PlayerId.PlayerId, Phase.Phase)]
 runningTurns gs =
-  (Monad.guard (null (GameState.turnMarkers gs) || Maybe.isJust (workedMarker gs)) *> [(TurnRegisters.activePlayer (GameState.turn gs), TurnRegisters.phase (GameState.turn gs))])
+  (Monad.guard (Foldable.null (GameState.turnMarkers gs) || Maybe.isJust (workedMarker gs)) *> [(TurnRegisters.activePlayer (GameState.turn gs), TurnRegisters.phase (GameState.turn gs))])
     <> fmap (\r -> (TurnRegisters.activePlayer r, TurnRegisters.phase r)) (Map.elems (GameState.parkedTurns gs))
 
 -- | CR 807.4b: the Grand Melee marker whose turn is GameState.turn --
 -- the one under way that is not parked. Nothing outside the variant, and once
 -- that turn has ended and before another is worked.
 workedMarker :: GameState.GameState -> Maybe Natural.Type.Natural
-workedMarker gs = fmap TurnMarker.number (List.find (\m -> TurnMarker.underWay m && Map.notMember (TurnMarker.number m) (GameState.parkedTurns gs)) (GameState.turnMarkers gs))
+workedMarker gs = fmap TurnMarker.number (Foldable.find (\m -> TurnMarker.underWay m && Map.notMember (TurnMarker.number m) (GameState.parkedTurns gs)) (GameState.turnMarkers gs))
 
 -- | CR 807.4b: every running turn's registers, GameState.turn first, then each
 -- parked Grand Melee turn by marker number. A history read ("this turn") reads
@@ -184,7 +184,7 @@ eventsThisCombat gs =
       combatBegan entry = case LoggedEvent.event entry of
         GameEvent.StepBegan began -> StepBegan.phase began == Phase.Combat CombatStep.BeginningOfCombat
         _ -> False
-      ownBegan = List.find combatBegan (List.reverse (Foldable.toList (TurnRegisters.events (GameState.turn gs))))
+      ownBegan = Foldable.find combatBegan (List.reverse (Foldable.toList (TurnRegisters.events (GameState.turn gs))))
    in case TurnRegisters.phase (GameState.turn gs) of
         Phase.Combat _ -> Seq.reverse (Seq.takeWhileL (\entry -> Just entry /= ownBegan) (Seq.reverse logged))
         _ -> Seq.empty
@@ -200,7 +200,7 @@ pregame gs =
    in let registers = GameState.turn gs
        in TurnRegisters.turnNumber registers == 1
             && TurnRegisters.phase registers == Phase.Beginning BeginningStep.Untap
-            && not (any began (TurnRegisters.events registers))
+            && not (Foldable.any began (TurnRegisters.events registers))
 
 -- | CR 121.1: the cards each player has drawn this turn, in draw order. Each
 -- running turn's entries take the groups of that log's GameEvent.Drew for the
@@ -250,14 +250,14 @@ mergedOn key =
         (x : xs, y : ys)
           | key y < key x -> y : merge left ys
           | otherwise -> x : merge xs right
-   in Seq.fromList . foldr (merge . Foldable.toList) []
+   in Seq.fromList . Foldable.foldr (merge . Foldable.toList) []
 
 -- | CR 102.1 / 807.4: is it this player's turn -- an active player of some
 -- running turn? The relation read
 -- (docs/decisions/which-turn-a-grand-melee-read-of-the-active-player-means.md);
 -- isActive outside Grand Melee.
 hasTurnRunning :: GameState.GameState -> PlayerId.PlayerId -> Bool
-hasTurnRunning gs pid = any (\(active, _) -> sharesTurn gs active pid) (runningTurns gs)
+hasTurnRunning gs pid = Foldable.any (\(active, _) -> sharesTurn gs active pid) (runningTurns gs)
 
 -- | CR 102.1 / 500.1 / 807.4: does some running turn belong to the scope, and
 -- stand in the window when one is named? Both read off the same turn
@@ -265,7 +265,7 @@ hasTurnRunning gs pid = any (\(active, _) -> sharesTurn gs active pid) (runningT
 -- `own` is turnScopeAdmits' own.
 duringRunningTurn :: (PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]) -> GameState.GameState -> Maybe PhaseSelector.PhaseSelector -> TurnScope.TurnScope -> PlayerId.PlayerId -> Bool
 duringRunningTurn named gs window scope own =
-  any (\(active, phase) -> maybe True (\x -> inWindow x phase) window && turnScopeAdmits named gs scope active own) (runningTurns gs)
+  Foldable.any (\(active, phase) -> maybe True (\x -> inWindow x phase) window && turnScopeAdmits named gs scope active own) (runningTurns gs)
 
 -- | CR 103.1 / glossary "Starting Player": is the turn being worked the game's
 -- first, the starting player's, numbered 1 at setup? In Grand Melee the other
@@ -287,7 +287,7 @@ isFirstTurnOfGame gs = TurnRegisters.turnNumber (GameState.turn gs) == 1
 hasTrait :: TurnTrait.TurnTrait -> GameState.GameState -> Bool
 hasTrait trait gs = case trait of
   TurnTrait.FirstOfGame -> isFirstTurnOfGame gs
-  TurnTrait.Extra -> any (Maybe.isJust . TurnRegisters.extraTurnUnderWay) (runningRegisters gs)
+  TurnTrait.Extra -> Foldable.any (Maybe.isJust . TurnRegisters.extraTurnUnderWay) (runningRegisters gs)
 
 -- | CR 500.7: how many turns of this kind this player has begun this game.
 turnsBegun :: TurnKind.TurnKind -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
@@ -298,7 +298,7 @@ turnsBegun kind pid gs = maybe 0 (Map.findWithDefault 0 pid) (Map.lookup kind (G
 -- turn's own kind.
 countTurnBegun :: TurnKind.TurnKind -> [PlayerId.PlayerId] -> Map.Map TurnKind.TurnKind (Map.Map PlayerId.PlayerId Natural.Type.Natural) -> Map.Map TurnKind.TurnKind (Map.Map PlayerId.PlayerId Natural.Type.Natural)
 countTurnBegun kind takers tallies =
-  let count tally = List.foldl' (\counted p -> Map.insertWith (+) p 1 counted) tally takers
+  let count tally = Foldable.foldl' (\counted p -> Map.insertWith (+) p 1 counted) tally takers
    in Foldable.foldl' (flip (Map.alter (Just . count . Maybe.fromMaybe Map.empty))) tallies (Set.fromList [TurnKind.AnyTurn, kind])
 
 -- | CR 103.1 / 805.4: GameState.turnsBegun as a game begins with `starter`'s
@@ -315,7 +315,7 @@ firstTurnBegun settings order starter = countTurnBegun TurnKind.AnyTurn (filter 
 thatExtraTurn :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Maybe Timestamp.Timestamp
 thatExtraTurn source controller gs =
   let created turn = ExtraTurn.source turn == source && sharesTurn gs controller (ExtraTurn.taker turn)
-   in fmap ExtraTurn.createdAt (List.find created (GameState.extraTurns gs))
+   in fmap ExtraTurn.createdAt (Foldable.find created (GameState.extraTurns gs))
 
 -- | CR 101.4: the turn order -- GameState.seating, run the other way round
 -- while exactly one of GameState.turnOrderReversed (Aeon Engine) and
@@ -416,7 +416,7 @@ sorcerySpeedWindow :: PlayerId.PlayerId -> GameState.GameState -> Bool
 sorcerySpeedWindow pid gs =
   isMainPhase (TurnRegisters.phase (GameState.turn gs))
     && isActive gs pid
-    && null (TurnRegisters.stack (GameState.turn gs))
+    && Foldable.null (TurnRegisters.stack (GameState.turn gs))
 
 isMainPhase :: Phase.Phase -> Bool
 isMainPhase phase = case phase of
@@ -470,7 +470,7 @@ lastStepOf phase = case phase of
 -- after this phase" (CR 500.8) is the head.
 thisPhase :: Phase.Phase -> Seq.Seq Phase.Phase -> (Seq.Seq Phase.Phase, Seq.Seq Phase.Phase)
 thisPhase phase remaining = case lastStepOf phase >>= \step -> Seq.elemIndexL step remaining of
-  Just i | not (or (Seq.zipWith (\before -> Maybe.isJust . phaseBeginningAt (Just before)) (phase <| remaining) (Seq.take i remaining))) -> Seq.splitAt (i + 1) remaining
+  Just i | not (Foldable.or (Seq.zipWith (\before -> Maybe.isJust . phaseBeginningAt (Just before)) (phase <| remaining) (Seq.take i remaining))) -> Seq.splitAt (i + 1) remaining
   _ -> (Seq.empty, remaining)
 
 -- CR 500.11 / CR 725.2d: everything left of the turn AFTER this phase. The other
@@ -785,7 +785,7 @@ duringCombatBefore target phase = case phase of
 beforeStep :: Phase.Phase -> GameState.GameState -> Bool
 beforeStep target gs =
   let rank = turnRank (TurnRegisters.phasesReversed (GameState.turn gs))
-   in all (\step -> rank step < rank target) (TurnRegisters.phase (GameState.turn gs) : stepsBegun gs)
+   in Foldable.all (\step -> rank step < rank target) (TurnRegisters.phase (GameState.turn gs) : stepsBegun gs)
 
 -- CR 506.8 / 506.8d: has the turn's first combat phase ended? Jabari's
 -- Influence's "only after combat" prints no "during combat", so CR 506.8d names
@@ -807,7 +807,7 @@ afterCombat gs =
         Phase.PostcombatMain -> False
         Phase.Ending _ -> False
       steps = dropWhile (not . isCombat) (stepsBegun gs <> [TurnRegisters.phase (GameState.turn gs)])
-   in any (\(before, phase) -> not (isCombat phase) || Maybe.isJust (phaseBeginningAt (Just before) phase)) (zip steps (drop 1 steps))
+   in Foldable.any (\(before, phase) -> not (isCombat phase) || Maybe.isJust (phaseBeginningAt (Just before) phase)) (zip steps (drop 1 steps))
 
 -- CR 500.1: every step, and every main phase, that has begun this turn, oldest
 -- first, off the turn's log. A skipped one records no beginning (CR 500.11).

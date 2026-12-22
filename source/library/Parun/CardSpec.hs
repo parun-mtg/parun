@@ -509,6 +509,7 @@ import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
+import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.QualityChooser as QualityChooser
@@ -906,7 +907,7 @@ cardSpec s = Spec.describe s "Card" $ do
 -- ObjectRef.TopOfLibrary's depth alone -- as Resolve.effectObjectRefs keeps the
 -- three from disagreeing about which OPCODES hold a ref.
 refCounts :: ObjectRef.ObjectRef -> [Count.Type.Count Quantity.Type.Quantity]
-refCounts = concatMap quantityCounts . Resolve.objectRefQuantities
+refCounts = Foldable.concatMap quantityCounts . Resolve.objectRefQuantities
 
 -- One planted effect per position an ObjectRef sits in, each ref naming its own
 -- position, paired with what Resolve.effectObjectRefs owes back. The traversal
@@ -955,7 +956,7 @@ objectRefPositions =
         ("prevent-all-damage", Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage Duration.UntilEndOfTurn Nothing (Just (plantedRef "pa")) Nothing Nothing DamageDirection.DealtTo Nothing (Filter.Type.And []) Seq.empty RiderObligation.Mandatory), [plantedRef "pa"]),
         ("redirect-damage", Effect.RedirectDamage (RedirectDamage.MkRedirectDamage Duration.UntilEndOfTurn Nothing Nothing (Just (plantedRef "rd-from")) Nothing Nothing (RedirectDestination.Fixed (plantedRef "rd-to")) Nothing Uses.Unlimited (Filter.Type.And []) DamageDirection.DealtTo False), [plantedRef "rd-from", plantedRef "rd-to"]),
         ("counter", Effect.Counter (Counter.MkCounter (plantedRef "co") Nothing Nothing Nothing), [plantedRef "co"]),
-        ("put-counters", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Type.Literal 1) (plantedRef "pc") Nothing Nothing Nothing), [plantedRef "pc"]),
+        ("put-counters", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Type.Literal 1) (plantedRef "pc") Nothing Nothing Nothing [PutCountersPart.MkPutCountersPart CounterKind.Stun [] (Quantity.Type.Literal 1) (plantedRef "pc-also")]), [plantedRef "pc", plantedRef "pc-also"]),
         ("remove-counters", Effect.RemoveCounters (RemoveCounters.MkRemoveCounters CounterKind.PlusOnePlusOne (Quantity.Type.Literal 1) (plantedRef "rc") Nothing), [plantedRef "rc"]),
         ("divide", Effect.Divide (Divide.MkDivide (Quantity.Type.Literal 3) (plantedRef "dv") (PlayerRef.Relative PlayerRelation.You) (SlotName.MkSlotName (Text.pack "split"))), [plantedRef "dv"]),
         ("move-counters", Effect.MoveCounters (MoveCounters.MkMoveCounters (plantedRef "mc-from") MovedKinds.Every Nothing (plantedRef "mc-to")), [plantedRef "mc-from", plantedRef "mc-to"]),
@@ -1031,7 +1032,7 @@ playerRefPositions =
         ("search", Effect.Search (Search.MkSearch (plantedPlayer "se-searcher") (plantedPlayer "se-owner") Set.empty False Nothing (Filter.Type.And []) Seq.empty False SearchDestination.Battlefield Map.empty (Just (EntryController.Instructed (plantedPlayer "se-under"))) Nothing Nothing Nothing Nothing Set.empty False False Nothing CardSelection.ByChoice Nothing), [plantedPlayer "se-searcher", plantedPlayer "se-owner", plantedPlayer "se-under"]),
         ("draw", Effect.Draw (Draw.MkDraw (plantedPlayer "dr") one Nothing Nothing), [plantedPlayer "dr"]),
         ("note-number", Effect.Note (NoteKind.Number one (Just (plantedPlayer "nn"))), [plantedPlayer "nn"]),
-        ("put-counters-putter", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] one (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing (Just (plantedPlayer "pp"))), [plantedPlayer "pp"]),
+        ("put-counters-putter", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] one (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing (Just (plantedPlayer "pp")) []), [plantedPlayer "pp"]),
         ("mill", Effect.Mill (Mill.MkMill (plantedPlayer "mi") one Nothing Nothing), [plantedPlayer "mi"]),
         ("scry", Effect.Scry (playerQuantity "sc"), [plantedPlayer "sc"]),
         ("surveil", Effect.Surveil (Surveil.MkSurveil (plantedPlayer "su") one Nothing), [plantedPlayer "su"]),
@@ -1157,7 +1158,7 @@ countQuantities count = case Count.Type.aggregation count of
 
 -- Every Count reachable from a Condition, off Resolve.conditionQuantities.
 conditionCounts :: Condition.Type.Condition -> [Count.Type.Count Quantity.Type.Quantity]
-conditionCounts = concatMap quantityCounts . Resolve.conditionQuantities
+conditionCounts = Foldable.concatMap quantityCounts . Resolve.conditionQuantities
 
 -- Every Condition an "activate only ..." clause holds: only CR 602.5's OnlyIf
 -- carries one, the rest naming a window or, for CR 602.5b's counted rider, a
@@ -1208,7 +1209,7 @@ modeClauseConditions :: Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility 
 modeClauseConditions = Maybe.mapMaybe Clause.condition . Foldable.toList . Mode.clauses
 
 modalClauseConditions :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [Condition.Type.Condition]
-modalClauseConditions = concatMap modeClauseConditions . Modal.modes
+modalClauseConditions = Foldable.concatMap modeClauseConditions . Modal.modes
 
 -- Every Condition a Duration holds: only ForAsLongAs (CR 611.2b) carries one.
 -- Resolve.conditionQuantities' role one type up -- durationCounts below and
@@ -1220,7 +1221,7 @@ durationConditions = Const.getConst . Children.durationChildren Children.duratio
 
 -- Every Count reachable from a Duration, off the enumeration above.
 durationCounts :: Duration.Duration -> [Count.Type.Count Quantity.Type.Quantity]
-durationCounts = concatMap conditionCounts . durationConditions
+durationCounts = Foldable.concatMap conditionCounts . durationConditions
 
 -- Every Count reachable from a Modification: its quantities (layers 7b/7c),
 -- a granted permission's or restriction's condition, and a granted ability's.
@@ -1231,8 +1232,8 @@ modificationCounts =
     . Children.modificationChildren
       Children.modificationLeaves
         { Children.modificationQuantity = Const.Const . quantityCounts,
-          Children.modificationCastingPermission = Const.Const . concatMap conditionCounts . castingPermissionConditions,
-          Children.modificationRestriction = Const.Const . concatMap conditionCounts . restrictionConditions,
+          Children.modificationCastingPermission = Const.Const . Foldable.concatMap conditionCounts . castingPermissionConditions,
+          Children.modificationRestriction = Const.Const . Foldable.concatMap conditionCounts . restrictionConditions,
           Children.modificationAbility = Const.Const . grantedAbilityCounts
         }
 
@@ -1245,7 +1246,7 @@ abilityCounts =
   Children.abilityLeaves
     { Children.abilityQuantity = Const.Const . quantityCounts,
       Children.abilityModal = Const.Const . modalCounts,
-      Children.abilityRestriction = Const.Const . concatMap conditionCounts . restrictionConditions,
+      Children.abilityRestriction = Const.Const . Foldable.concatMap conditionCounts . restrictionConditions,
       Children.abilityCondition = Const.Const . conditionCounts,
       Children.abilityTrigger = Const.Const . triggerConditionCounts,
       Children.abilityDuration = Const.Const . durationCounts,
@@ -1273,7 +1274,7 @@ modalCounts =
 -- Every Count a replacement holds: its riders' (CR 615.5) and its minted
 -- token's (CR 614.1a), Create's recursion.
 replacementCounts :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Count.Type.Count Quantity.Type.Quantity]
-replacementCounts replacement = concatMap effectCounts (replacementEffectRiders replacement) <> concatMap (overFaces cardCounts) (replacementMintedCards replacement)
+replacementCounts replacement = Foldable.concatMap effectCounts (replacementEffectRiders replacement) <> Foldable.concatMap (overFaces cardCounts) (replacementMintedCards replacement)
 
 -- Every Count reachable from a TriggerCondition: its conditions' (CR 603.8, an
 -- attack's or a cast's "while"), nested conditions' included.
@@ -1295,7 +1296,7 @@ triggerConditionCounts =
 -- names one and this traversal cannot fall behind the engine's two
 -- static-analysis passes about which opcodes hold a ref.
 effectCounts :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [Count.Type.Count Quantity.Type.Quantity]
-effectCounts effect = concatMap refCounts (Resolve.effectObjectRefs effect) <> ownCounts effect
+effectCounts effect = Foldable.concatMap refCounts (Resolve.effectObjectRefs effect) <> ownCounts effect
 
 -- effectCounts' half that is not an ObjectRef's: what this opcode's own fields
 -- hold, and what its nested effects hold through the recursion back into
@@ -1365,7 +1366,7 @@ revealsAsCost =
   let isReveal component = case component of
         CostComponent.RevealCardsFromHand _ -> True
         _ -> False
-   in any isReveal . Cost.Type.components
+   in Foldable.any isReveal . Cost.Type.components
 
 -- Does this cost COLLECT EVIDENCE? revealsAsCost's shape exactly: CR 601.2h's
 -- payment binds Binding.collectedEvidence (Parun.Engine.Cost.payComponent's
@@ -1380,7 +1381,7 @@ collectsEvidenceAsCost =
         CostComponent.CollectEvidence _ -> True
         CostComponent.CollectEvidenceOfTargets -> True
         _ -> False
-   in any isCollect . Cost.Type.components
+   in Foldable.any isCollect . Cost.Type.components
 
 -- Does this cost WATERBEND? collectsEvidenceAsCost's shape exactly: CR 601.2h's
 -- payment binds Binding.waterbendCost (Parun.Engine.Cost.payComponent's
@@ -1392,7 +1393,7 @@ waterbendsAsCost =
   let isWaterbend component = case component of
         CostComponent.Waterbend _ -> True
         _ -> False
-   in any isWaterbend . Cost.Type.components
+   in Foldable.any isWaterbend . Cost.Type.components
 
 -- Does this cost sacrifice a permanent the payer CHOOSES? revealsAsCost's shape
 -- exactly: CR 601.2h's payment binds Binding.sacrificedPermanent
@@ -1416,7 +1417,7 @@ sacrificesAsCost =
         CostComponent.Sacrifice {} -> True
         CostComponent.TapForTotalPower payload -> TapForTotalPower.act payload == TotalPowerAct.Sacrifice
         _ -> False
-   in any isSacrifice . Cost.Type.components
+   in Foldable.any isSacrifice . Cost.Type.components
 
 -- The slots this cost's taps or untaps of permanents the payer CHOOSES bind:
 -- CR 601.2h's payment binds Binding.tappedPermanent, or
@@ -1453,7 +1454,7 @@ discardsAsCost =
         CostComponent.DiscardThis {} -> True
         CostComponent.DiscardCards {} -> True
         _ -> False
-   in any isDiscard . Cost.Type.components
+   in Foldable.any isDiscard . Cost.Type.components
 
 -- Does this cost remove counters from permanents the payer CHOOSES?
 -- sacrificesAsCost's shape: CR 601.2h's payment binds how many under
@@ -1467,7 +1468,7 @@ removesCountersAsCost =
   let isRemoval component = case component of
         CostComponent.RemoveCounters {} -> True
         _ -> False
-   in any isRemoval . Cost.Type.components
+   in Foldable.any isRemoval . Cost.Type.components
 
 -- The costs a SPELL can be announced against: the printed one -- mana cost plus
 -- CR 118.8's additional costs -- and each alternative cost the card offers, which
@@ -1509,7 +1510,7 @@ spellCostsOf face =
     -- CR 118.8's choice costs, each option on its own: they are additional costs
     -- of the same CR 601.2f total, so an X in one binds Binding.variableX as
     -- any other does (Waterbender's Restoration's "waterbend {X}").
-    <> concatMap (NonEmpty.toList . CostChoice.unwrap) (Face.additionalCostChoices face)
+    <> Foldable.concatMap (NonEmpty.toList . CostChoice.unwrap) (Face.additionalCostChoices face)
 
 -- The morph and disguise costs CR 702.37e and CR 702.168d turn the permanent face
 -- up for, whose X CR 702.37f and CR 702.168e hand to the permanent's
@@ -1531,12 +1532,12 @@ turnedUpTriggers = filter ((== TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger
 -- substitutes in -- unless the gate names its X itself (PayGate.x, CR 107.3f),
 -- which `announcedGateCostsOf` leaves out.
 payGateCostsOf :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [Cost.Type.Cost Keyword.Keyword]
-payGateCostsOf = concatMap gateCosts . payGatesOf
+payGateCostsOf = Foldable.concatMap gateCosts . payGatesOf
 
 -- The CR 118.12 costs whose {X} reads the announcement (CR 107.3a): every gate
 -- but one naming its own X (PayGate.x).
 announcedGateCostsOf :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [Cost.Type.Cost Keyword.Keyword]
-announcedGateCostsOf = concatMap gateCosts . filter (Maybe.isNothing . PayGate.x) . payGatesOf
+announcedGateCostsOf = Foldable.concatMap gateCosts . filter (Maybe.isNothing . PayGate.x) . payGatesOf
 
 gateCosts :: PayGate.PayGate -> [Cost.Type.Cost Keyword.Keyword]
 gateCosts = NonEmpty.toList . CostChoice.unwrap . PayGate.cost
@@ -1546,12 +1547,12 @@ gateCosts = NonEmpty.toList . CostChoice.unwrap . PayGate.cost
 payGatesOf :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [PayGate.PayGate]
 payGatesOf modal =
   let loopGates effect = case effect of
-        Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> concatMap loopGates (Children.loopBodies loop)
-        Effect.Repeat loop -> Maybe.maybeToList (Repeat.payGate loop) <> concatMap loopGates (Repeat.body loop <> Repeat.ifAgain loop)
-        Effect.ForEachNumber loop -> Maybe.maybeToList (ForEachNumber.payGate loop) <> concatMap loopGates (ForEachNumber.body loop)
+        Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> Foldable.concatMap loopGates (Children.loopBodies loop)
+        Effect.Repeat loop -> Maybe.maybeToList (Repeat.payGate loop) <> Foldable.concatMap loopGates (Repeat.body loop <> Repeat.ifAgain loop)
+        Effect.ForEachNumber loop -> Maybe.maybeToList (ForEachNumber.payGate loop) <> Foldable.concatMap loopGates (ForEachNumber.body loop)
         _ -> []
-   in concatMap (Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses) (Modal.modes modal)
-        <> concatMap loopGates (Modal.allEffects modal)
+   in Foldable.concatMap (Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses) (Modal.modes modal)
+        <> Foldable.concatMap loopGates (Modal.allEffects modal)
 
 -- The reserved slot a CR 118.12 cost this payload offers binds onto the
 -- resolving object as it is paid (Parun.Engine.Resolve.Common.foldPaid), so
@@ -1564,10 +1565,10 @@ payGateBound :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.T
 payGateBound modal =
   Set.fromList
     ( ( do
-          Monad.guard (any sacrificesAsCost (payGateCostsOf modal))
+          Monad.guard (Foldable.any sacrificesAsCost (payGateCostsOf modal))
           [Binding.sacrificedPermanent]
       )
-        <> (Monad.guard (any exilesCardAsCost (payGateCostsOf modal)) *> [Binding.exiledCard])
+        <> (Monad.guard (Foldable.any exilesCardAsCost (payGateCostsOf modal)) *> [Binding.exiledCard])
         <> ( do
                gate <- payGatesOf modal
                Just (GateX.Chosen slot _) <- [PayGate.x gate]
@@ -1589,7 +1590,7 @@ exilesCardAsCost =
         CostComponent.MoveCardsFromHand exile -> MoveCardsFromHand.destination exile == CostDestination.Exile
         CostComponent.MoveTopOfLibrary move -> MoveTopOfLibrary.destination move == Zone.Exile
         _ -> False
-   in any isExile . Cost.Type.components
+   in Foldable.any isExile . Cost.Type.components
 
 -- Does this cost EXILE permanents the payer CHOOSES? sacrificesAsCost's shape:
 -- CR 601.2h's payment binds Binding.exiledPermanent (Cost.payComponent's
@@ -1601,7 +1602,7 @@ exilesPermanentsAsCost =
   let isExile component = case component of
         CostComponent.ExilePermanents {} -> True
         _ -> False
-   in any isExile . Cost.Type.components
+   in Foldable.any isExile . Cost.Type.components
 
 -- Every effect a card AUTHORS: the ones its carriers hold, plus everything
 -- nested inside one of those effects' own payloads, transitively. The nested
@@ -1614,13 +1615,13 @@ exilesPermanentsAsCost =
 -- another object, and the sweeps that want them take `withMinted card`
 -- and ask this question of each face separately.
 cardResolutionEffects :: Face.Face Card.Type.Card -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
-cardResolutionEffects = concatMap effectWithNested . cardCarrierEffects
+cardResolutionEffects = Foldable.concatMap effectWithNested . cardCarrierEffects
 
 -- One effect and everything nested inside it, transitively. Terminates on card
 -- data of any shape: Parun.Types.Effect nests structurally and a JSON document is
 -- finite, so the depth is whatever the card printed.
 effectWithNested :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
-effectWithNested effect = effect : concatMap effectWithNested (effectNestedEffects effect)
+effectWithNested effect = effect : Foldable.concatMap effectWithNested (effectNestedEffects effect)
 
 -- The effects one effect carries in its own payload: Parun.Engine.Children's
 -- onEffect, an installed replacement's printed effects, and a carried delayed
@@ -1648,8 +1649,8 @@ cardCarrierEffects card =
     -- CR 613.1f's quoted abilities, the seventh and eighth carriers: the text is
     -- printed on THIS card even though the ability ends up on another object, so
     -- every lint below has to read it here or nowhere.
-    <> concatMap (Modal.allEffects . ActivatedAbility.modal) (grantedActivatedAbilities card)
-    <> concatMap (Modal.allEffects . TriggeredAbility.modal) (grantedTriggeredAbilities card)
+    <> Foldable.concatMap (Modal.allEffects . ActivatedAbility.modal) (grantedActivatedAbilities card)
+    <> Foldable.concatMap (Modal.allEffects . TriggeredAbility.modal) (grantedTriggeredAbilities card)
 
 -- CR 603.7a: every delayed ability a face declares -- by name
 -- (Face.delayedAbilities) or carried by an arm (ArmDelayedTrigger.ability), the
@@ -1731,7 +1732,7 @@ handActions =
 -- and slots a card MENTIONS, never which of them share a scope.
 cardAuthoredEffects :: Face.Face Card.Type.Card -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 cardAuthoredEffects card =
-  cardResolutionEffects card <> concatMap effectWithNested (concat (handActions card))
+  cardResolutionEffects card <> Foldable.concatMap effectWithNested (Foldable.concat (handActions card))
 
 -- Both slots of a face's characteristic-defining P/T, one quantity per box --
 -- Sutured Ghoul's two totals, or on CR 709.4c's combined view of a split card one
@@ -1760,9 +1761,9 @@ cardCounts =
           Children.faceReplacement = Children.printedReplacementChildren abilityCounts,
           Children.faceTriggered = Children.triggeredAbilityChildren abilityCounts,
           Children.faceRoom = Const.Const . modalCounts . DungeonRoom.ability,
-          Children.faceCastingPermission = Const.Const . concatMap conditionCounts . castingPermissionConditions,
-          Children.faceCastingRestriction = Const.Const . concatMap conditionCounts . castingRestrictionConditions,
-          Children.faceCounterability = Const.Const . concatMap conditionCounts . counterabilityConditions,
+          Children.faceCastingPermission = Const.Const . Foldable.concatMap conditionCounts . castingPermissionConditions,
+          Children.faceCastingRestriction = Const.Const . Foldable.concatMap conditionCounts . castingRestrictionConditions,
+          Children.faceCounterability = Const.Const . Foldable.concatMap conditionCounts . counterabilityConditions,
           Children.faceQuantity = Const.Const . quantityCounts,
           Children.faceAlternativeCost = Children.alternativeCostChildren abilityCounts,
           Children.faceCostReduction = Children.costReductionChildren abilityCounts,
@@ -1783,7 +1784,7 @@ cardCounts =
           Children.faceAttackCost = Children.attackCostChildren ruleCounts,
           Children.faceBlockCost = Children.blockCostChildren ruleCounts,
           Children.faceCounterLimit = Children.counterLimitChildren ruleCounts,
-          Children.faceHandAction = Const.Const . concatMap effectCounts . HandAction.effects,
+          Children.faceHandAction = Const.Const . Foldable.concatMap effectCounts . HandAction.effects,
           Children.faceSpecialAction = Children.specialActionChildren (Const.Const . effectCounts)
         }
 
@@ -1893,7 +1894,7 @@ modalSlotsOffend armed abilityBound modal =
             gated = Map.keysSet (Map.filter gates (Mode.targetSlots mode))
             read_ = Set.union (unboundReads mode) (Set.intersection sharedReads own)
          in not (Set.isSubsetOf read_ own) || not (Set.isSubsetOf (Set.difference own gated) read_)
-   in any modeOffends (Modal.modes modal) || not (Set.isSubsetOf sharedReads declared)
+   in Foldable.any modeOffends (Modal.modes modal) || not (Set.isSubsetOf sharedReads declared)
 
 -- The slots a delayed ability this mode arms reads of the objects the arming
 -- mode refers to (CR 603.7c), which the mode must declare or define: the ones
@@ -1947,7 +1948,7 @@ handActionSlotsOffend card =
         let wanted = foldMap (Map.keysSet . Resolve.slotsOf) effects
             defined = Resolve.definedSlots effects
          in not (Set.null (Set.difference (Set.difference wanted defined) handActionBound))
-   in any offends (handActions card)
+   in Foldable.any offends (handActions card)
 
 -- CR 113.6 / 613.1f: does a static ability on this face take abilities away
 -- from cards in a hand? Its affected set must be able to reach a hand
@@ -1965,8 +1966,8 @@ stripsHandAbilities card =
         Affected.MatchingAnywhere f -> not (excludesHand f)
         Affected.MatchingOffBattlefield f _ -> not (excludesHand f)
         _ -> False
-      offends ability = reachesHand (StaticAbility.affected ability) && any removes (StaticAbility.modifications ability)
-   in any offends (Face.staticAbilities card <> grantedStaticAbilities card)
+      offends ability = reachesHand (StaticAbility.affected ability) && Foldable.any removes (StaticAbility.modifications ability)
+   in Foldable.any offends (Face.staticAbilities card <> grantedStaticAbilities card)
 
 -- Can this Filter provably match nothing in a hand? Only a zone atom answers
 -- yes; every other atom is taken to reach one, the safe direction for
@@ -1975,8 +1976,8 @@ excludesHand :: Filter.Type.Filter keyword -> Bool
 excludesHand f = case f of
   Filter.Type.IsInZone zone -> zone /= Zone.Hand
   Filter.Type.Not (Filter.Type.IsInZone Zone.Hand) -> True
-  Filter.Type.And fs -> any excludesHand fs
-  Filter.Type.Or fs -> all excludesHand fs
+  Filter.Type.And fs -> Foldable.any excludesHand fs
+  Filter.Type.Or fs -> Foldable.all excludesHand fs
   _ -> False
 
 -- CR 601.2c with CR 601.2b: does this modal read the announced X through a
@@ -1991,7 +1992,7 @@ excludesHand f = case f of
 modalReadsAnnouncedX :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 modalReadsAnnouncedX modal =
   selectionReadsX (Modal.selection modal)
-    || any (\slot -> countReadsX (TargetSlot.count slot) || any (Set.member Binding.variableX . QuantitySlot.slots) (TargetSlot.amount slot) || any (Set.member Binding.variableX . QuantitySlot.slots) (TargetSlot.divided slot) || any (Set.member Binding.variableX . QuantitySlot.slots) (Resolve.totalCapQuantities (TargetSlot.total slot))) (Modal.allTargetSlots modal)
+    || Foldable.any (\slot -> countReadsX (TargetSlot.count slot) || Foldable.any (Set.member Binding.variableX . QuantitySlot.slots) (TargetSlot.amount slot) || Foldable.any (Set.member Binding.variableX . QuantitySlot.slots) (TargetSlot.divided slot) || Foldable.any (Set.member Binding.variableX . QuantitySlot.slots) (Resolve.totalCapQuantities (TargetSlot.total slot))) (Modal.allTargetSlots modal)
 
 -- CR 107.3m / 603.3d: does a "when this enters" trigger's target filter read X
 -- through Operand.AmountInSlot? Parun.Engine.Engine.placeBorne's CR 700.2b mode
@@ -2000,7 +2001,7 @@ modalReadsAnnouncedX modal =
 -- (Dune Drifter, Thieving Skydiver) is the spelling that reads it.
 entersTargetFilterReadsX :: Face.Face Card.Type.Card -> Bool
 entersTargetFilterReadsX face =
-  or
+  Foldable.or
     ( do
         ability <- Face.triggeredAbilities face
         TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _) <- [TriggeredAbility.condition ability]
@@ -2031,7 +2032,7 @@ countReadsX count = case count of
   -- A computed count reads X only where the number it counts by does -- Mogis's
   -- Marauder's devotion does not, and a count reading CR 107.3m's inherited X
   -- would.
-  SlotCount.Computed howMany -> any (Set.member Binding.variableX . QuantitySlot.slots) (HowMany.quantity howMany)
+  SlotCount.Computed howMany -> Foldable.any (Set.member Binding.variableX . QuantitySlot.slots) (HowMany.quantity howMany)
 
 -- Every ReplacementEffect a card AUTHORS: the ones it PRINTS
 -- (Face.replacementEffects, Eon Hub's) and the ones an effect of its own
@@ -2043,10 +2044,10 @@ countReadsX count = case count of
 cardReplacementEffects :: Face.Face Card.Type.Card -> [ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 cardReplacementEffects card =
   fmap PrintedReplacement.effect (Face.replacementEffects card)
-    <> concatMap effectReplacements (cardResolutionEffects card)
+    <> Foldable.concatMap effectReplacements (cardResolutionEffects card)
     -- CR 614.1a's appended token on a printed row prints rows of its own, the
     -- same descent effectReplacements takes into a Create's token.
-    <> concatMap (overFaces cardReplacementEffects) (concatMap (replacementMintedCards . PrintedReplacement.effect) (Face.replacementEffects card))
+    <> Foldable.concatMap (overFaces cardReplacementEffects) (Foldable.concatMap (replacementMintedCards . PrintedReplacement.effect) (Face.replacementEffects card))
 
 -- Every effect a replacement PRINTS, on the two axes that carry one: CR 615.5's
 -- additional effect beside a prevention, and CR 614.1c's "as [this permanent]
@@ -2169,11 +2170,11 @@ effectReplacements =
         . Children.effectChildren
           Children.effectLeaves
             { Children.onEffect = Const.Const . effectReplacements,
-              Children.onReplacement = \replacement -> Const.Const (replacement : concatMap effectReplacements (replacementPrintedEffects replacement) <> concatMap (overFaces cardReplacementEffects) (replacementMintedCards replacement)),
+              Children.onReplacement = \replacement -> Const.Const (replacement : Foldable.concatMap effectReplacements (replacementPrintedEffects replacement) <> Foldable.concatMap (overFaces cardReplacementEffects) (replacementMintedCards replacement)),
               Children.onCard = minted,
               Children.onConjured = minted,
               Children.onMelded = minted,
-              Children.onAbility = Const.Const . concatMap effectReplacements . foldMap (Modal.allEffects . TriggeredAbility.modal) . carriedTrigger,
+              Children.onAbility = Const.Const . Foldable.concatMap effectReplacements . foldMap (Modal.allEffects . TriggeredAbility.modal) . carriedTrigger,
               Children.onEntryRiders = Const.Const . foldMap (listedReplacements . FaceDownState.listed) . EntryRiders.faceDown,
               Children.onFaceDown = Const.Const . listedReplacements
             }
@@ -2196,15 +2197,15 @@ faceOwnModals card =
 -- own +1/+1 counters, the spelling that bypasses Effect.Adapt?
 adaptGatedOnCounters :: Face.Face Card.Type.Card -> Bool
 adaptGatedOnCounters card =
-  let gated clause = readsOwnCounters (Clause.condition clause) && any putsPlusOne (Clause.effects clause)
+  let gated clause = readsOwnCounters (Clause.condition clause) && Foldable.any putsPlusOne (Clause.effects clause)
       readsOwnCounters condition = case condition of
         Just (Condition.Type.Compares compares) -> Compares.measured compares == Quantity.Type.ObjectCounters CounterKind.PlusOnePlusOne
         _ -> False
       putsPlusOne effect = case effect of
-        Effect.PutCounters put -> PutCounters.kind put == CounterKind.PlusOnePlusOne
+        Effect.PutCounters put -> Foldable.any ((== CounterKind.PlusOnePlusOne) . PutCountersPart.kind) (PutCounters.parts put)
         _ -> False
    in maybe False (Text.isInfixOf (Text.pack "Adapt ")) (Face.oracleText card)
-        && any
+        && Foldable.any
           gated
           ( do
               modal <- faceModals card
@@ -2218,7 +2219,7 @@ adaptGatedOnCounters card =
 -- announced (CR 605.3b).
 cardRemembersUnread :: Face.Face Card.Type.Card -> Bool
 cardRemembersUnread card =
-  any
+  Foldable.any
     ((/= ModeMemory.NoMemory) . Modal.memory)
     (Face.spell card : fmap ActivatedAbility.modal (filter ManaAbility.isManaAbility (Face.activatedAbilities card <> grantedActivatedAbilities card)))
 
@@ -2238,7 +2239,7 @@ cardRemembersUnread card =
 -- is read against the clauses of one mode instance, and an ordinal means nothing
 -- across modes.
 cardBranchesAreAsymmetric :: Face.Face Card.Type.Card -> Bool
-cardBranchesAreAsymmetric = any (any modeBranchesOffend . Modal.modes) . faceModals
+cardBranchesAreAsymmetric = Foldable.any (Foldable.any modeBranchesOffend . Modal.modes) . faceModals
 
 -- One mode's half of that lint: a clause naming ITSELF offends (there is no pair
 -- to choose between), and so does one naming nobody, or one whose named
@@ -2265,18 +2266,18 @@ modeBranchesOffend mode =
               random = OrElse.selection orElse == CardSelection.AtRandom
            in Set.null (OrElse.siblings orElse)
                 || Set.member cIdx (OrElse.siblings orElse)
-                || not (all namesBack (OrElse.siblings orElse))
+                || not (Foldable.all namesBack (OrElse.siblings orElse))
                 || OrElse.count orElse == 0
                 || toInteger (OrElse.count orElse) > toInteger (Set.size group)
                 || (not random && OrElse.count orElse /= 1)
                 || (random && (OrElse.villainous orElse || OrElse.chooser orElse /= PlayerRef.Relative PlayerRelation.You))
-   in any offends indexed
+   in Foldable.any offends indexed
 
 -- CR 603.2: the counter triggers a trigger condition holds, through AnyOf.
 counterTriggersOf :: TriggerCondition.TriggerCondition -> [CounterTrigger.CounterTrigger]
 counterTriggersOf condition = case condition of
   TriggerCondition.CountersChange counterTrigger -> [counterTrigger]
-  TriggerCondition.AnyOf conditions -> concatMap counterTriggersOf conditions
+  TriggerCondition.AnyOf conditions -> Foldable.concatMap counterTriggersOf conditions
   _ -> []
 
 -- CR 122.1: does a counter trigger name a player's counter kind where no
@@ -2297,11 +2298,11 @@ cardLimitDangles :: Face.Face Card.Type.Card -> Bool
 cardLimitDangles face =
   let dangles ability = case TriggeredAbility.limit ability of
         TriggerLimit.OncePerTurn (SpentOn.TakingInstruction named) ->
-          any (notElem named . zipWith (const . ClauseIndex.MkClauseIndex) [0 ..] . Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal ability))
+          Foldable.any (Foldable.notElem named . zipWith (const . ClauseIndex.MkClauseIndex) [0 ..] . Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal ability))
         TriggerLimit.OncePerTurn SpentOn.Triggering -> False
         TriggerLimit.Unlimited -> False
         TriggerLimit.OncePerGame -> False
-   in any dangles (Face.triggeredAbilities face)
+   in Foldable.any dangles (Face.triggeredAbilities face)
 
 -- CR 601.2d / 608.2d: does a divided slot go unread, or a Quantity.Share read
 -- anything but a division's own slot's members? A division -- of a target
@@ -2325,13 +2326,13 @@ cardDivisionsDangle face =
       -- mode's; `seen` stops an ability that arms itself.
       visits seen inherited mode =
         Left (modeDivisionDangles inherited mode) : do
-          ability <- filter (\x -> notElem x seen) (armedBy mode)
+          ability <- filter (\x -> Foldable.notElem x seen) (armedBy mode)
           Right ability : (modesOf ability >>= visits (ability : seen) (inherited <> modeDivisionSources mode))
       reached = faceOwnModals face >>= Foldable.toList . Modal.modes >>= visits [] Set.empty
       -- A delayed ability no mode's own arm reaches (one a grant carries)
       -- inherits nothing.
-      unreached = filter (\x -> notElem x (Either.rights reached)) (delayedDeclarations face)
-   in or (Either.lefts reached) || any (any (modeDivisionDangles Set.empty) . modesOf) unreached
+      unreached = filter (\x -> Foldable.notElem x (Either.rights reached)) (delayedDeclarations face)
+   in Foldable.or (Either.lefts reached) || Foldable.any (Foldable.any (modeDivisionDangles Set.empty) . modesOf) unreached
 
 -- The slots one mode binds a division to: its divided target slots, its
 -- Effect.Divide slots and its PutCounters slots.
@@ -2367,7 +2368,7 @@ modeDivisionDangles inherited mode =
         case effect of
           Effect.DealDamage dealt -> fmap (\part -> (Just (DamagePart.ref part), DamagePart.quantity part)) (Foldable.toList (DealDamage.parts dealt))
           Effect.PreventNextDamage shield -> [(PreventNextDamage.ref shield, PreventNextDamage.quantity shield)]
-          Effect.PutCounters put -> [(Just (PutCounters.ref put), PutCounters.quantity put)]
+          Effect.PutCounters put -> fmap (\part -> (Just (PutCountersPart.ref part), PutCountersPart.quantity part)) (Foldable.toList (PutCounters.parts put))
           Effect.RemoveCounters remove -> [(Just (RemoveCounters.ref remove), RemoveCounters.quantity remove)]
           _ -> []
       sharing = do
@@ -2381,7 +2382,7 @@ modeDivisionDangles inherited mode =
               pure slot
           )
       offends (slot, ref) = ref /= ObjectRef.InSlot slot || not (Set.member slot sources)
-   in any offends sharing || not (Set.isSubsetOf divided reads_)
+   in Foldable.any offends sharing || not (Set.isSubsetOf divided reads_)
 
 -- Unprinted: a targeted Proliferate offering another-or-one-fewer
 -- (KindStep.AnotherOrRemoveOne) whose slot admits a player, whose counters
@@ -2389,7 +2390,7 @@ modeDivisionDangles inherited mode =
 cardKindChoiceReachesPlayer :: Face.Face Card.Type.Card -> Bool
 cardKindChoiceReachesPlayer =
   let offends mode =
-        or
+        Foldable.or
           ( do
               Effect.Proliferate (Just targeted) <- Foldable.toList (Mode.allEffects mode)
               named <- case AnotherCounter.slotStepOf targeted of
@@ -2397,7 +2398,7 @@ cardKindChoiceReachesPlayer =
                 SlotStep.MkSlotStep _ KindStep.Another -> []
               pure (maybe True (Card.poolWithin Pool.Players . TargetSlot.pool) (Map.lookup named (Mode.targetSlots mode)))
           )
-   in any (any offends . Modal.modes) . faceModals
+   in Foldable.any (Foldable.any offends . Modal.modes) . faceModals
 
 -- Whether any player effect a face writes offends: its own, those it grants,
 -- and those its effects store.
@@ -2408,7 +2409,7 @@ cardWritesPlayerEffect offends card =
           <> do
             Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ effect) <- cardAuthoredEffects card
             pure effect
-   in any offends rows
+   in Foldable.any offends rows
 
 -- Whether any EntriesTrigger row a face writes offends.
 cardWritesEntriesTrigger :: (EntriesTrigger.EntriesTrigger -> Bool) -> Face.Face Card.Type.Card -> Bool
@@ -2425,15 +2426,15 @@ cardBearersReachDungeon :: Face.Face Card.Type.Card -> Bool
 cardBearersReachDungeon =
   let namesDungeon filter' = case filter' of
         Filter.Type.HasCardType CardType.Dungeon -> True
-        Filter.Type.And fs -> any namesDungeon fs
+        Filter.Type.And fs -> Foldable.any namesDungeon fs
         _ -> False
       -- The atoms the pool's bearers write: a dungeon card is in the command
       -- zone, a Dungeon with no other card type and no subtype but Undercity
       -- (CR 205.3p), the source of no player effect, attached to nothing and
       -- bound to no slot.
       missesDungeon filter' = case filter' of
-        Filter.Type.And fs -> any missesDungeon fs
-        Filter.Type.Or fs -> all missesDungeon fs
+        Filter.Type.And fs -> Foldable.any missesDungeon fs
+        Filter.Type.Or fs -> Foldable.all missesDungeon fs
         Filter.Type.IsInZone zone -> zone /= Zone.Command
         Filter.Type.HasCardType cardType -> cardType /= CardType.Dungeon
         Filter.Type.HasSubtype subtype -> subtype /= Subtype.Undercity
@@ -2450,7 +2451,7 @@ cardBearersReachDungeon =
 -- (CR 119.9's gain and CR 121.1's draw are no permanent's).
 cardPlayerMoveNamesEntrant :: Face.Face Card.Type.Card -> Bool
 cardPlayerMoveNamesEntrant = cardWritesEntriesTrigger $ \e ->
-  elem (EntriesTrigger.move e) [TriggeringMove.GainingLife, TriggeringMove.Drawing] && EntriesTrigger.entrants e /= Filter.Type.And []
+  Foldable.elem (EntriesTrigger.move e) [TriggeringMove.GainingLife, TriggeringMove.Drawing] && EntriesTrigger.entrants e /= Filter.Type.And []
 
 -- Unprinted: a creature attacking (CR 508.3), a permanent leaving the
 -- battlefield (CR 603.6c), a spell cast or copied (CR 601.2i, 707.10) or a card
@@ -2458,7 +2459,7 @@ cardPlayerMoveNamesEntrant = cardWritesEntriesTrigger $ \e ->
 -- Parun.Engine.Event.Match.matchesTriggerGiven never reads.
 cardSilencesUnreadMove :: Face.Face Card.Type.Card -> Bool
 cardSilencesUnreadMove = cardWritesEntriesTrigger $ \e ->
-  elem (EntriesTrigger.move e) [TriggeringMove.Attacking, TriggeringMove.Leaving, TriggeringMove.CastingOrCopying, TriggeringMove.Drawing] && EntriesTrigger.triggering e == EntryTriggering.NoTrigger
+  Foldable.elem (EntriesTrigger.move e) [TriggeringMove.Attacking, TriggeringMove.Leaving, TriggeringMove.CastingOrCopying, TriggeringMove.Drawing] && EntriesTrigger.triggering e == EntryTriggering.NoTrigger
 
 -- Unprinted: a CounterR's barsAdditional on a pattern reaching a permanent,
 -- which Parun.Engine.Event.Core.apply's object and entry arms never read; Melira,
@@ -2468,7 +2469,7 @@ cardBarsPermanentCounters card =
   let offends effect = case effect of
         ReplacementEffect.CounterR r -> CounterR.barsAdditional r && (CounterPattern.onWhat (CounterR.matching r) /= Filter.Type.Or [] || Maybe.isNothing (CounterPattern.onWho (CounterR.matching r)))
         _ -> False
-   in any offends (cardReplacementEffects card)
+   in Foldable.any offends (cardReplacementEffects card)
 
 -- Unprinted: a cast limit whose Filter reads a quality an announcement could
 -- move (CR 601.3a), which Parun.Engine.PlayerEffect.prohibitsCasting judges
@@ -2482,8 +2483,8 @@ cardCastLimitMovable card =
             Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ effect) <- cardAuthoredEffects card
             pure effect
       fixed criterion = case criterion of
-        Filter.Type.And fs -> all fixed fs
-        Filter.Type.Or fs -> all fixed fs
+        Filter.Type.And fs -> Foldable.all fixed fs
+        Filter.Type.Or fs -> Foldable.all fixed fs
         Filter.Type.Not f -> fixed f
         Filter.Type.HasCardType _ -> True
         Filter.Type.HasSubtype _ -> True
@@ -2491,7 +2492,7 @@ cardCastLimitMovable card =
       offends effect = case effect of
         PlayerEffect.CantCastMoreThan criterion _ _ -> not (fixed criterion)
         _ -> False
-   in any offends rows
+   in Foldable.any offends rows
 
 -- Unprinted: a split card whose halves both print an optional cost (CR
 -- 118.8b), which Parun.Engine.Card.merge2 joins into one list a fused cast
@@ -2499,7 +2500,7 @@ cardCastLimitMovable card =
 cardSplitsOptionalCosts :: Card.Type.Card -> Bool
 cardSplitsOptionalCosts card =
   Card.Type.layout card == Layout.Split
-    && length (filter (not . null . Face.optionalCosts) (Foldable.toList (Card.Type.faces card))) > 1
+    && Foldable.length (filter (not . Foldable.null . Face.optionalCosts) (Foldable.toList (Card.Type.faces card))) > 1
 
 -- Unprinted: a cast limit counted from now anywhere but a resolution's "this
 -- turn" (CR 611.2a), or one card data bakes itself. Only a resolution begins
@@ -2517,8 +2518,8 @@ cardCastLimitCountedOutOfTurn card =
       baked c = case c of
         CastsCounted.Since _ -> True
         _ -> False
-   in any (maybe False (/= CastsCounted.EachTurn) . counted) printed
-        || any (\(duration, effect) -> maybe False (\c -> baked c || (c == CastsCounted.FromNow && duration /= Duration.UntilEndOfTurn)) (counted effect)) resolved
+   in Foldable.any (maybe False (/= CastsCounted.EachTurn) . counted) printed
+        || Foldable.any (\(duration, effect) -> maybe False (\c -> baked c || (c == CastsCounted.FromNow && duration /= Duration.UntilEndOfTurn)) (counted effect)) resolved
 
 -- Does a face hand a combat declaration to the defending player
 -- (Parun.Types.PlayerEffect.YouChoose)?
@@ -2532,7 +2533,7 @@ cardHandsDeclarationToDefender card =
       toDefender effect = case effect of
         PlayerEffect.YouChoose (Just TurnRole.Defending) _ -> True
         _ -> False
-   in any toDefender rows
+   in Foldable.any toDefender rows
 
 -- The CR 106.6 restrictions a face's CR 602.2 grants to tap another player's
 -- permanents for mana carry (Piracy), Nothing for an unrestricted grant.
@@ -2551,7 +2552,7 @@ cardTapForManaRestrictions card =
 -- Parun.Engine.Mana.routeAccess takes the first instead of asking: do the
 -- faces' restricted grants carry more than one distinct restriction?
 tapForManaRestrictionsDiffer :: [Face.Face Card.Type.Card] -> Bool
-tapForManaRestrictionsDiffer faces = Set.size (Set.fromList (concatMap (Maybe.catMaybes . cardTapForManaRestrictions) faces)) > 1
+tapForManaRestrictionsDiffer faces = Set.size (Set.fromList (Foldable.concatMap (Maybe.catMaybes . cardTapForManaRestrictions) faces)) > 1
 
 -- CR 118.6: does any clause state a cost DESCRIBED in terms of another object's
 -- mana cost (Parun.Types.CostBasis) and a mana part of its own beside it?
@@ -2564,7 +2565,7 @@ tapForManaRestrictionsDiffer faces = Set.size (Set.fromList (concatMap (Maybe.ca
 -- and the basis then supplies. The stated COMPONENTS are untouched by the
 -- derivation and untouched by this lint.
 cardCostBasisStatesMana :: Face.Face Card.Type.Card -> Bool
-cardCostBasisStatesMana = any (any modeGateStatesMana . Modal.modes) . faceModals
+cardCostBasisStatesMana = Foldable.any (Foldable.any modeGateStatesMana . Modal.modes) . faceModals
 
 -- Does a face's CR 118.12 gate offer a choice of costs only some of which
 -- contain {X}?
@@ -2572,8 +2573,8 @@ gateMixesX :: Face.Face Card.Type.Card -> Bool
 gateMixesX =
   let mixed gate =
         let xs = fmap Cost.manaHasVariable (NonEmpty.toList (CostChoice.unwrap (PayGate.cost gate)))
-         in or xs && not (and xs)
-   in any (any mixed . payGatesOf) . faceModals
+         in Foldable.or xs && not (Foldable.and xs)
+   in Foldable.any (Foldable.any mixed . payGatesOf) . faceModals
 
 -- Does a face name the option paid (PayBranch.IfPaid's Just) anywhere but a
 -- CR 608.2f loop's per-member offer -- a clause's or an instruction's gate, or
@@ -2583,16 +2584,16 @@ namesPaidOptionOutsideLoop =
   let named branch = case branch of
         PayBranch.IfPaid (Just _) -> True
         _ -> False
-      marked gate = any named (Map.keys (PayGate.marks gate))
+      marked gate = Foldable.any named (Map.keys (PayGate.marks gate))
       loopGates effect = case effect of
-        Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> concatMap loopGates (Children.loopBodies loop)
-        Effect.Repeat loop -> concatMap loopGates (Repeat.body loop <> Repeat.ifAgain loop)
-        Effect.ForEachNumber loop -> concatMap loopGates (ForEachNumber.body loop)
+        Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> Foldable.concatMap loopGates (Children.loopBodies loop)
+        Effect.Repeat loop -> Foldable.concatMap loopGates (Repeat.body loop <> Repeat.ifAgain loop)
+        Effect.ForEachNumber loop -> Foldable.concatMap loopGates (ForEachNumber.body loop)
         _ -> []
       offends modal =
-        let perMember = concatMap loopGates (Modal.allEffects modal)
-         in any (\gate -> named (PayGate.branch gate) || marked gate) (filter (\gate -> notElem gate perMember) (payGatesOf modal)) || any marked perMember
-   in any offends . faceModals
+        let perMember = Foldable.concatMap loopGates (Modal.allEffects modal)
+         in Foldable.any (\gate -> named (PayGate.branch gate) || marked gate) (filter (\gate -> Foldable.notElem gate perMember) (payGatesOf modal)) || Foldable.any marked perMember
+   in Foldable.any offends . faceModals
 
 -- Unprinted: a joint offer (PayerGrouping.Jointly) the team cannot split --
 -- a cost Parun.Engine.Resolve.Common.jointComponent refuses, a choice of
@@ -2607,9 +2608,9 @@ namesPaidOptionOutsideLoop =
 cardJointUnsplittable :: Face.Face Card.Type.Card -> Bool
 cardJointUnsplittable =
   let gatesIn = Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses
-      clauseGates = concatMap gatesIn . Modal.modes
-      chosen mode = any (Maybe.isJust . Clause.orElse) (Mode.clauses mode) && any joint (gatesIn mode)
-      loopGates modal = filter (\y -> notElem y (clauseGates modal)) (payGatesOf modal)
+      clauseGates = Foldable.concatMap gatesIn . Modal.modes
+      chosen mode = Foldable.any (Maybe.isJust . Clause.orElse) (Mode.clauses mode) && Foldable.any joint (gatesIn mode)
+      loopGates modal = filter (\y -> Foldable.notElem y (clauseGates modal)) (payGatesOf modal)
       joint gate = PayGate.grouping gate == PayerGrouping.Jointly
       refused gate = case CostChoice.unwrap (PayGate.cost gate) of
         option :| [] -> Maybe.isNothing (Resolve.Common.jointComponent option)
@@ -2617,15 +2618,15 @@ cardJointUnsplittable =
       unsplittable gate =
         joint gate
           && (refused gate || PayGate.payer gate /= PlayerRef.InRole TurnRole.Active || Maybe.isJust (PayGate.basis gate) || Maybe.isJust (PayGate.perEach gate) || Maybe.isJust (PayGate.x gate))
-   in any (\modal -> any unsplittable (clauseGates modal) || any joint (loopGates modal) || any chosen (Modal.modes modal)) . faceModals
+   in Foldable.any (\modal -> Foldable.any unsplittable (clauseGates modal) || Foldable.any joint (loopGates modal) || Foldable.any chosen (Modal.modes modal)) . faceModals
 
 -- A face writing "spend only ... mana on X" (CR 107.3) with no {X} in its mana
 -- cost or a kicker cost (CR 107.3a, Emblazoned Golem).
 spendOnlyOnXWithoutX :: Face.Face Card.Type.Card -> Bool
 spendOnlyOnXWithoutX face =
   let kickers = Maybe.mapMaybe (\k -> case k of Keyword.Kicker cost -> Just cost; _ -> Nothing) (Map.keys (Face.keywords face))
-   in any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
-        && notElem ManaSymbol.Variable (foldMap ManaCost.unwrap (Face.manaCost face) <> foldMap (foldMap ManaCost.unwrap . Cost.Type.mana) kickers)
+   in Foldable.any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
+        && Foldable.notElem ManaSymbol.Variable (foldMap ManaCost.unwrap (Face.manaCost face) <> foldMap (foldMap ManaCost.unwrap . Cost.Type.mana) kickers)
 
 -- A land face whose mana cost is {0}, by Filter.manaCostKey.
 landCostsZero :: Face.Face Card.Type.Card -> Bool
@@ -2640,19 +2641,19 @@ clauseAdditions = Maybe.mapMaybe ManaAbility.manaProduced . Foldable.toList . Cl
 -- Does a clause hold an addition choosing its source's colour beside another addition?
 cardChoosingAdditionShares :: Face.Face Card.Type.Card -> Bool
 cardChoosingAdditionShares =
-  let shares additions = any ManaAddition.choosesColor additions && length additions > 1
-   in any (any (any (shares . clauseAdditions) . Mode.clauses) . Modal.modes) . faceModals
+  let shares additions = Foldable.any ManaAddition.choosesColor additions && Foldable.length additions > 1
+   in Foldable.any (Foldable.any (Foldable.any (shares . clauseAdditions) . Mode.clauses) . Modal.modes) . faceModals
 
 -- One mode's half of that lint.
 modeGateStatesMana :: Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 modeGateStatesMana mode =
-  let offends gate = Maybe.isJust (PayGate.basis gate) && any (Maybe.isJust . Cost.Type.mana) (CostChoice.unwrap (PayGate.cost gate))
-   in any (maybe False offends . Clause.payGate) (Mode.clauses mode)
+  let offends gate = Maybe.isJust (PayGate.basis gate) && Foldable.any (Maybe.isJust . Cost.Type.mana) (CostChoice.unwrap (PayGate.cost gate))
+   in Foldable.any (maybe False offends . Clause.payGate) (Mode.clauses mode)
 
 -- Do these slot-name sets overlap? True when any name appears in more than one
 -- of them, which is exactly what a Map.unions over them would silently collapse.
 slotNamesCollide :: [Set.Set SlotName.SlotName] -> Bool
-slotNamesCollide sets = Set.size (Set.unions sets) /= sum (fmap Set.size sets)
+slotNamesCollide sets = Set.size (Set.unions sets) /= Foldable.sum (fmap Set.size sets)
 
 -- CR 700.2c: do two modes of one modal declare the same slot NAME -- or does a
 -- spell mode collide with CR 303.4a's enchant slot?
@@ -2689,10 +2690,10 @@ cardSlotNamesCollide :: Face.Face Card.Type.Card -> Bool
 cardSlotNamesCollide card =
   let modeSlots modal = fmap (Map.keysSet . Mode.targetSlots) (Foldable.toList (Modal.modes modal))
    in slotNamesCollide (Map.keysSet (Card.enchantSlotMap card) : Set.singleton Card.mutateSlot : modeSlots (Face.spell card))
-        || any (slotNamesCollide . modeSlots . ActivatedAbility.modal) (Face.activatedAbilities card)
-        || any (slotNamesCollide . modeSlots . TriggeredAbility.modal) (Face.triggeredAbilities card)
-        || any (slotNamesCollide . modeSlots . TriggeredAbility.modal) (delayedDeclarations card)
-        || any (slotNamesCollide . modeSlots . DungeonRoom.ability) (Face.rooms card)
+        || Foldable.any (slotNamesCollide . modeSlots . ActivatedAbility.modal) (Face.activatedAbilities card)
+        || Foldable.any (slotNamesCollide . modeSlots . TriggeredAbility.modal) (Face.triggeredAbilities card)
+        || Foldable.any (slotNamesCollide . modeSlots . TriggeredAbility.modal) (delayedDeclarations card)
+        || Foldable.any (slotNamesCollide . modeSlots . DungeonRoom.ability) (Face.rooms card)
 
 -- A one-mode, targetless triggered ability running one effect under one
 -- condition -- the fixture the lint's own self-test misauthors on purpose. Kept
@@ -2914,16 +2915,16 @@ withMinted face = face : mintedFaces face
 mintedFacesTagged :: Face.Face Card.Type.Card -> [(MintedKind, Face.Face Card.Type.Card)]
 mintedFacesTagged card =
   let minted =
-        concatMap effectMintedFaces (cardResolutionEffects card)
+        Foldable.concatMap effectMintedFaces (cardResolutionEffects card)
           -- CR 614.1a's appended token on a printed row (Queen Allenal of
           -- Ruadach), which no resolution effect carries.
-          <> concatMap (replacementMintedFaces . PrintedReplacement.effect) (Face.replacementEffects card)
-   in minted <> concatMap (mintedFacesTagged . snd) minted
+          <> Foldable.concatMap (replacementMintedFaces . PrintedReplacement.effect) (Face.replacementEffects card)
+   in minted <> Foldable.concatMap (mintedFacesTagged . snd) minted
 
 -- The faces a replacement mints, tagged as effectMintedFaces tags a Create's:
 -- CR 111.1's token, so MintedToken.
 replacementMintedFaces :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [(MintedKind, Face.Face Card.Type.Card)]
-replacementMintedFaces replacement = fmap ((,) MintedToken) (concatMap (NonEmpty.toList . Card.Type.faces) (replacementMintedCards replacement))
+replacementMintedFaces replacement = fmap ((,) MintedToken) (Foldable.concatMap (NonEmpty.toList . Card.Type.faces) (replacementMintedCards replacement))
 
 -- CR 111.1, CR 114.1 and CR 701.42a: the kinds of object a card's own effects
 -- mint a face for.
@@ -2951,11 +2952,11 @@ effectMintedFaces effect =
         ( Children.effectChildren
             Children.effectLeaves
               { Children.onEffect = Const.Const . effectMintedFaces,
-                Children.onReplacement = \replacement -> Const.Const (concatMap effectMintedFaces (replacementEffectRiders replacement) <> replacementMintedFaces replacement),
+                Children.onReplacement = \replacement -> Const.Const (Foldable.concatMap effectMintedFaces (replacementEffectRiders replacement) <> replacementMintedFaces replacement),
                 Children.onCard = tagged (case effect of Effect.CreateEmblem {} -> MintedEmblem; Effect.BecomeCopy {} -> MintedCard; _ -> MintedToken),
                 Children.onConjured = tagged MintedCard,
                 Children.onMelded = tagged MintedMeld,
-                Children.onAbility = Const.Const . concatMap effectMintedFaces . foldMap (Modal.allEffects . TriggeredAbility.modal) . carriedTrigger
+                Children.onAbility = Const.Const . Foldable.concatMap effectMintedFaces . foldMap (Modal.allEffects . TriggeredAbility.modal) . carriedTrigger
               }
             effect
         )
@@ -3059,8 +3060,8 @@ reservedDeclarations = Set.intersection reservedSlots . declaredTargetSlots
 ownBoundSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 ownBoundSlots card =
   Set.union
-    (Resolve.definedSlots (cardResolutionEffects card <> concat (handActions card)))
-    (Set.fromList (fmap BindAmount.slot (concatMap TriggeredAbility.fixed (Face.triggeredAbilities card <> Foldable.toList (Face.delayedAbilities card)))))
+    (Resolve.definedSlots (cardResolutionEffects card <> Foldable.concat (handActions card)))
+    (Set.fromList (fmap BindAmount.slot (Foldable.concatMap TriggeredAbility.fixed (Face.triggeredAbilities card <> Foldable.toList (Face.delayedAbilities card)))))
 
 -- The same, over the card's own face AND every face it mints --
 -- declaredTargetSlots' recursion, for the same reason.
@@ -3268,7 +3269,7 @@ tokenNameOffends token
   | Set.member Supertype.Legendary (TypeLine.supertypes (Face.typeLine token)) = False
   | Set.member (Face.name token) namedTokens = False
   | otherwise =
-      notElem
+      Foldable.notElem
         (CardName.unwrap $ Face.name token)
         (fmap (\ordering -> Text.unwords (ordering <> [Text.pack "Token"])) (List.permutations (fmap Subtype.subtypeWord (TypeLine.subtypes (Face.typeLine token)))))
 
@@ -3303,7 +3304,7 @@ protectionGroups face =
         Effect.ModifyTarget modifyTarget -> Maybe.maybeToList (granted (ModifyTarget.modification modifyTarget))
         _ -> []
    in qualities (Map.keys (Face.keywords face))
-        : qualities (concatMap grantedBy (cardResolutionEffects face))
+        : qualities (Foldable.concatMap grantedBy (cardResolutionEffects face))
         : fmap (qualities . Maybe.mapMaybe granted . NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities face)
 
 -- Each fixed domain of CR 702.16h a group names two or more qualities of --
@@ -3316,7 +3317,7 @@ protectionDomains qualities =
       domain :: (Bounded a, Enum a, Ord a) => String -> [a] -> Maybe (String, Bool)
       domain label named =
         let size = Set.size (Set.fromList named)
-         in if size < 2 then Nothing else Just (label, size == length (universe named))
+         in if size < 2 then Nothing else Just (label, size == Foldable.length (universe named))
       universe :: (Bounded a, Enum a) => [a] -> [a]
       universe _ = [minBound .. maxBound]
    in Maybe.catMaybes
@@ -3348,8 +3349,8 @@ protectionOffences face =
             Monad.guard (not complete) *> ["protection from each " <> label <> " misses one"]
         | Set.member (Face.name face) protectionListed = []
         | otherwise = ["protection from two or more of one " <> label <> " is in neither protectionFromEach nor protectionListed"]
-   in concatMap judge (concatMap protectionDomains (protectionGroups face))
-        <> fmap (const "protection from each holds a written quality") (concatMap (filter (\quality -> Set.member (Face.name face) protectionFromEach && not (isUnwritten quality))) (protectionGroups face))
+   in Foldable.concatMap judge (Foldable.concatMap protectionDomains (protectionGroups face))
+        <> fmap (const "protection from each holds a written quality") (Foldable.concatMap (filter (\quality -> Set.member (Face.name face) protectionFromEach && not (isUnwritten quality))) (protectionGroups face))
 
 -- Every Filter a keyword carries: CR 702.29e's typecycling predicate, CR
 -- 702.14c's landwalk criterion, plus the components of any Cost a keyword names
@@ -3373,10 +3374,10 @@ riderFilters hostFraming riders =
   let hostFilters host = case host of
         EntryHost.Specified _ -> []
         EntryHost.Chosen _ _ f -> [(hostFraming, f)]
-   in concatMap (counterKindFilters . EntryCounter.kind) (Map.keys (EntryRiders.counters riders))
-        <> concatMap (foldMap (\f -> [(Unframed, f)]) . EntryCounter.onlyIf) (Map.keys (EntryRiders.counters riders))
+   in Foldable.concatMap (counterKindFilters . EntryCounter.kind) (Map.keys (EntryRiders.counters riders))
+        <> Foldable.concatMap (foldMap (\f -> [(Unframed, f)]) . EntryCounter.onlyIf) (Map.keys (EntryRiders.counters riders))
         <> foldMap (\f -> [(Unframed, f)]) (EntryRiders.tappedIf riders)
-        <> concatMap quantityFilters (Map.elems (EntryRiders.counters riders))
+        <> Foldable.concatMap quantityFilters (Map.elems (EntryRiders.counters riders))
         -- CR 611.2e's effects, ModifyTarget's modification read.
         <> foldMap (modificationFilters Unframed) (EntryRiders.characteristics riders)
         -- CR 303.4f's narrowing of the host choice (EntryHost.Chosen).
@@ -3390,8 +3391,8 @@ riderFilters hostFraming riders =
 -- cannot sweep different halves.
 withCountersFilters :: WithCounters.WithCounters -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 withCountersFilters w =
-  concatMap counterKindFilters (Map.keys (WithCounters.counters w))
-    <> concatMap quantityFilters (Map.elems (WithCounters.counters w))
+  Foldable.concatMap counterKindFilters (Map.keys (WithCounters.counters w))
+    <> Foldable.concatMap quantityFilters (Map.elems (WithCounters.counters w))
 
 -- Both Filter positions a CR 118.12 gate has: the COST the payer is offered,
 -- whose components carry card text (Lithophage's "unless you sacrifice a
@@ -3413,8 +3414,8 @@ withCountersFilters w =
 -- resolution's slots.
 payGateFilters :: PayGate.PayGate -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 payGateFilters gate =
-  fmap ((,) SlotPoolFramed) (concatMap costFilters (CostChoice.unwrap (PayGate.cost gate)))
-    <> concatMap quantityFilters (Maybe.maybeToList (PayGate.perEach gate))
+  fmap ((,) SlotPoolFramed) (Foldable.concatMap costFilters (CostChoice.unwrap (PayGate.cost gate)))
+    <> Foldable.concatMap quantityFilters (Maybe.maybeToList (PayGate.perEach gate))
     <> frame ResolutionAmountFramed (foldMap quantityFilters (foldMap Children.gateXQuantities (PayGate.x gate)))
 
 -- CR 122.1b: the one counter kind with a Filter under it, since it carries a
@@ -3477,7 +3478,7 @@ designatorFilters designator = case designator of
 
 keywordFilters :: Keyword.Keyword -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 keywordFilters keyword = case keyword of
-  Keyword.Equip (Equip.MkEquip cost choices _ mQuality _ _) -> keywordFramed (foldMap costFilters (cost : concatMap NonEmpty.toList choices)) <> mintedTargetSlot (Maybe.maybeToList mQuality)
+  Keyword.Equip (Equip.MkEquip cost choices _ mQuality _ _) -> keywordFramed (foldMap costFilters (cost : Foldable.concatMap NonEmpty.toList choices)) <> mintedTargetSlot (Maybe.maybeToList mQuality)
   _ -> keywordFramed (keywordPayloadFilters keyword)
 
 -- The Filter a keyword's N carries: a tally's, and nothing else.
@@ -3575,7 +3576,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Companion (CompanionCondition.DifferentNames predicate) -> [predicate]
   Keyword.Companion (CompanionCondition.SharedCardType predicate) -> [predicate]
   -- CR 702.21a's cost, and rule 702.21b's perEach as mobilize's N.
-  Keyword.Ward w -> concatMap costFilters (Ward.cost w) <> foldMap keywordCountFilters (Ward.perEach w)
+  Keyword.Ward w -> Foldable.concatMap costFilters (Ward.cost w) <> foldMap keywordCountFilters (Ward.perEach w)
   -- CR 702.94a's payload is a Cost too, so its filters are reached the same way.
   Keyword.Miracle cost -> costFilters cost
   -- CR 702.37a: the morph cost, whose components may hold a Filter exactly as
@@ -3637,7 +3638,7 @@ keywordPayloadFilters keyword = case keyword of
   -- The COST HALF ONLY. CR 702.6c's quality is a card's Filter too, but it is
   -- not KeywordFramed and so is handed out by keywordFilters above rather than
   -- here; repeating it in this arm would report it twice.
-  Keyword.Equip (Equip.MkEquip cost choices _ _ _ _) -> foldMap costFilters (cost : concatMap NonEmpty.toList choices)
+  Keyword.Equip (Equip.MkEquip cost choices _ _ _ _) -> foldMap costFilters (cost : Foldable.concatMap NonEmpty.toList choices)
   -- CR 702.67a's payload is equip's, and so is this: the "target land you
   -- control" filter its minted ability carries is the ENGINE's, never a card's.
   Keyword.Fortify cost -> costFilters cost
@@ -3877,7 +3878,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Prototype _ -> []
   Keyword.Toxic _ -> []
   -- The keywords printed above the backup line are card text like any other.
-  Keyword.Backup b -> concatMap keywordPayloadFilters (Set.toList (Backup.printedAbove b))
+  Keyword.Backup b -> Foldable.concatMap keywordPayloadFilters (Set.toList (Backup.printedAbove b))
   -- CR 702.184a is payload-free: the "another untapped creature you control" the
   -- cost taps is written into the ability Parun.Engine.Keyword.station mints, not
   -- into the keyword.
@@ -3932,7 +3933,7 @@ keywordPayloadFilters keyword = case keyword of
 
 -- CR 118.1: a cost's Filters are its components'; the mana part holds none.
 costFilters :: Cost.Type.Cost Keyword.Keyword -> [Filter.Type.Filter Keyword.Keyword]
-costFilters = concatMap costComponentFilters . Cost.Type.components
+costFilters = Foldable.concatMap costComponentFilters . Cost.Type.components
 
 -- CR 118.9: an alternative cost reaches a Filter through its components, as any
 -- Cost does, and through the Condition CR 604.2 may gate it with.
@@ -3945,7 +3946,7 @@ costFilters = concatMap costComponentFilters . Cost.Type.components
 alternativeCostFilters :: AlternativeCost.AlternativeCost -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 alternativeCostFilters alternative =
   unframed (costFilters (AlternativeCost.cost alternative))
-    <> concatMap conditionFilters (Maybe.maybeToList (AlternativeCost.condition alternative))
+    <> Foldable.concatMap conditionFilters (Maybe.maybeToList (AlternativeCost.condition alternative))
 
 -- CR 116.2: which spells a printed special action names -- only through the cost
 -- CR 116.2d's ignore carries.
@@ -3961,7 +3962,7 @@ specialActionFilters specialAction = case specialAction of
 -- handActionFilters' effect half.
 specialActionEffectFilters :: SpecialAction.SpecialAction (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 specialActionEffectFilters specialAction = case specialAction of
-  SpecialAction.PerformAsASorcery effects -> concatMap effectFilters effects
+  SpecialAction.PerformAsASorcery effects -> Foldable.concatMap effectFilters effects
   SpecialAction.IgnoreThisUntilEndOfTurn {} -> []
   SpecialAction.DiscardThisAnyTime -> []
 
@@ -4057,13 +4058,13 @@ targetSlotFilters slot =
     -- so a Filter -- so the slot's `amount` is a Filter position like any other
     -- and has to be swept, or the cross-checks below would report an atom buried
     -- in one as zero rather than as an offence.
-    <> concatMap quantityFilters (Maybe.maybeToList (TargetSlot.amount slot))
+    <> Foldable.concatMap quantityFilters (Maybe.maybeToList (TargetSlot.amount slot))
     -- CR 601.2c's computed count is a Quantity on the same footing.
-    <> concatMap quantityFilters (Maybe.maybeToList (SlotCount.quantity (TargetSlot.count slot)))
+    <> Foldable.concatMap quantityFilters (Maybe.maybeToList (SlotCount.quantity (TargetSlot.count slot)))
     -- And CR 601.2d's divided total.
-    <> concatMap quantityFilters (Maybe.maybeToList (TargetSlot.divided slot))
+    <> Foldable.concatMap quantityFilters (Maybe.maybeToList (TargetSlot.divided slot))
     -- And CR 601.2c's total cap, weight and ceiling.
-    <> concatMap quantityFilters (Resolve.totalCapQuantities (TargetSlot.total slot))
+    <> Foldable.concatMap quantityFilters (Resolve.totalCapQuantities (TargetSlot.total slot))
 
 -- A continuous effect's affected set (Parun.Types.Affected), wherever one is
 -- written -- a static ability, a combat restriction, an attack or block
@@ -4097,7 +4098,7 @@ perCreatureFilters perCreature = case perCreature of
 -- the same Resolve.objectRefQuantities enumeration, so a CR 122.1b counter kind
 -- named in a library depth cannot be dropped where its Count is kept (#2740).
 refFilters :: ObjectRef.ObjectRef -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
-refFilters = concatMap quantityFilters . Resolve.objectRefQuantities
+refFilters = Foldable.concatMap quantityFilters . Resolve.objectRefQuantities
 
 -- The refs a CR 707.10 answer names -- CR 707.10d's candidates, and nothing for
 -- the other two. Both sweeps below fold over it, so a candidate description is
@@ -4110,7 +4111,7 @@ copyTargetsRefs targets = case targets of
   CopyTargets.Stated ref -> [ref]
 
 copyTargetsFilters :: CopyTargets.CopyTargets -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
-copyTargetsFilters = concatMap objectRefFilters . copyTargetsRefs
+copyTargetsFilters = Foldable.concatMap objectRefFilters . copyTargetsRefs
 
 -- objectRefFilters below asked of an Alchemy conjure's card half: a written list
 -- names no object and carries no ref, and a duplicate's ref is the only Filter
@@ -4329,7 +4330,7 @@ quantityKindFilters quantity = case quantity of
   -- The Count's own Filter is countFilters' half above; what this half adds is
   -- the CounterKind a Greatest's per-member Quantity may hide, which is
   -- QuantitySlot.nestedCounts' descent.
-  Quantity.Type.Count count -> concatMap quantityKindFilters (countQuantities count)
+  Quantity.Type.Count count -> Foldable.concatMap quantityKindFilters (countQuantities count)
   Quantity.Type.ManaCount _ -> []
   Quantity.Type.LifeTotal _ -> []
   Quantity.Type.StartingLifeTotal _ -> []
@@ -4455,7 +4456,7 @@ poolFilters pool = case pool of
 -- the Filter a CR 122.1b keyword counter hides under an ObjectCounters kind
 -- (#2740). TAGGED for that reason -- a path from here reaches keywordFilters.
 conditionFilters :: Condition.Type.Condition -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
-conditionFilters = concatMap quantityFilters . Resolve.conditionQuantities
+conditionFilters = Foldable.concatMap quantityFilters . Resolve.conditionQuantities
 
 -- CR 103.5b / CR 103.6: the Filter positions one hand action holds -- its effects'
 -- and its own gate's. The gate is a Condition like any other, so it is reached
@@ -4464,8 +4465,8 @@ conditionFilters = concatMap quantityFilters . Resolve.conditionQuantities
 -- field over: no card writes a hand action's gate in a framed position yet.
 handActionFilters :: HandAction.HandAction Card.Type.Card -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 handActionFilters action =
-  concatMap effectFilters (HandAction.effects action)
-    <> frame Unframed (concatMap conditionFilters (Maybe.maybeToList (HandAction.condition action)))
+  Foldable.concatMap effectFilters (HandAction.effects action)
+    <> frame Unframed (Foldable.concatMap conditionFilters (Maybe.maybeToList (HandAction.condition action)))
 
 -- A Duration reaches a Filter two ways: through a CR 611.2b clause, which is a
 -- Condition and so both of a Quantity's axes, and through the non-mana
@@ -4479,7 +4480,7 @@ handActionFilters action =
 -- promised otherwise until #2927.
 durationFilters :: Duration.Duration -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 durationFilters duration =
-  concatMap conditionFilters (durationConditions duration)
+  Foldable.concatMap conditionFilters (durationConditions duration)
     <> slotlessCost
       ( case duration of
           Duration.UntilPaid untilPaid -> costFilters (UntilPaid.cost untilPaid)
@@ -4539,7 +4540,7 @@ modificationFilters amounts modification = case modification of
   -- all, LoseKeywordFamily's payload-free family included.
   Modification.GainEnchant slot -> targetSlotFilters slot
   Modification.LoseEnchant slot -> targetSlotFilters slot
-  Modification.GainCastingPermission permission -> concatMap conditionFilters (castingPermissionConditions permission) <> concatMap (unframed . costComponentFilters) (castingPermissionCosts permission)
+  Modification.GainCastingPermission permission -> Foldable.concatMap conditionFilters (castingPermissionConditions permission) <> Foldable.concatMap (unframed . costComponentFilters) (castingPermissionCosts permission)
   -- Nothing HERE, and that is not a hole: a granted ability's Filters are swept
   -- by grantedActivatedAbilities, grantedTriggeredAbilities and
   -- grantedStaticAbilities below, at the outer level, so they keep the Framing that a printed ability's do. Answering
@@ -4553,8 +4554,8 @@ modificationFilters amounts modification = case modification of
     (Unframed, among) : designatorFilters designator
   -- The rider's CR 602.5 conditions, as a printed ability's are swept, and the
   -- Filter naming the exiled cards.
-  Modification.GainCardAbilities (CardAbilities.MkCardAbilities _ cards _ _ _ extra) -> (Unframed, cards) : frame Unframed (concatMap conditionFilters (concatMap restrictionConditions extra))
-  Modification.GainLentKeyword lent -> frame Unframed (concatMap conditionFilters (concatMap restrictionConditions (LentKeyword.restrictions lent)))
+  Modification.GainCardAbilities (CardAbilities.MkCardAbilities _ cards _ _ _ extra) -> (Unframed, cards) : frame Unframed (Foldable.concatMap conditionFilters (Foldable.concatMap restrictionConditions extra))
+  Modification.GainLentKeyword lent -> frame Unframed (Foldable.concatMap conditionFilters (Foldable.concatMap restrictionConditions (LentKeyword.restrictions lent)))
   -- The objects whose stickers are read.
   Modification.GainAbilitiesOfStickers stickered -> [(Unframed, stickered)]
   Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t) -> frame amounts (foldMap quantityFilters p <> foldMap quantityFilters t)
@@ -4621,10 +4622,10 @@ staticAbilityFilters ability =
   frame
     Unframed
     ( fmap ((,) AffectedSetFramed) (affectedFilters (StaticAbility.affected ability))
-        <> frame Unframed (concatMap durationFilters (Maybe.maybeToList (StaticAbility.lingers ability)))
-        <> concatMap (modificationFilters Unframed) (StaticAbility.modifications ability)
+        <> frame Unframed (Foldable.concatMap durationFilters (Maybe.maybeToList (StaticAbility.lingers ability)))
+        <> Foldable.concatMap (modificationFilters Unframed) (StaticAbility.modifications ability)
     )
-    <> frame StandingHostFramed (concatMap conditionFilters (Maybe.maybeToList (StaticAbility.condition ability)))
+    <> frame StandingHostFramed (Foldable.concatMap conditionFilters (Maybe.maybeToList (StaticAbility.condition ability)))
 
 -- CR 603.6a's "whenever [a permanent] enters" carries one directly; CR 603.8's
 -- state trigger carries one through its Condition's Counts.
@@ -4643,7 +4644,7 @@ triggerConditionFilters triggerCondition =
         TriggerCondition.RoomFullyUnlocked _ -> []
         -- Recursive, for triggerConditionCounts' reason: Balemurk Leech's AnyOf holds a
         -- Matching Enters, whose Filter would otherwise never be swept.
-        TriggerCondition.AnyOf conditions -> concatMap triggerConditionFilters conditions
+        TriggerCondition.AnyOf conditions -> Foldable.concatMap triggerConditionFilters conditions
         -- CR 113.7's source Filter is card text: Firesong and Sunspeaker's "a white
         -- instant or sorcery spell".
         TriggerCondition.CausedBy narrowed -> unframed (Maybe.maybeToList (CausedBy.sourceFilter narrowed)) <> triggerConditionFilters (CausedBy.condition narrowed)
@@ -4928,14 +4929,14 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.ModifyCost (CostModifier.MkCostModifier _ f targets perTarget perEach _ _ change) ->
     f
       : Maybe.maybeToList targets <> foldMap (pure . PerTarget.matching) perTarget <> foldMap (fmap snd . quantityFilters) (Maybe.maybeToList (PerTarget.each =<< perTarget) <> Maybe.maybeToList perEach) <> case change of
-        CostChange.Add addition -> concatMap costComponentFilters (CostAddition.components addition)
+        CostChange.Add addition -> Foldable.concatMap costComponentFilters (CostAddition.components addition)
         CostChange.Increase _ -> []
         CostChange.AtLeast _ -> []
         CostChange.Reduce _ -> []
   -- The criterion names the ability's SOURCE PERMANENT, a cost modifier's
   -- framing; the cost's components are a printed component's.
   PlayerEffect.AlternativeKeywordCost alternative ->
-    AlternativeKeywordCost.criterion alternative : concatMap costComponentFilters (Cost.Type.components (AlternativeKeywordCost.cost alternative))
+    AlternativeKeywordCost.criterion alternative : Foldable.concatMap costComponentFilters (Cost.Type.components (AlternativeKeywordCost.cost alternative))
   PlayerEffect.CantCastSpells -> []
   PlayerEffect.CantActivateAbilities f _ -> [f]
   PlayerEffect.CantCastMoreThan f _ _ -> [f]
@@ -4982,7 +4983,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.LoyaltyGrant grant -> [LoyaltyGrant.permanents grant]
   -- CR 602.2's names the permanents it reaches (Piracy's are lands), and CR
   -- 106.6's restriction on the mana names what it may pay for.
-  PlayerEffect.MayTapForMana grant -> TapForMana.permanents grant : concatMap restrictionFilters (Maybe.maybeToList (TapForMana.restriction grant))
+  PlayerEffect.MayTapForMana grant -> TapForMana.permanents grant : Foldable.concatMap restrictionFilters (Maybe.maybeToList (TapForMana.restriction grant))
   -- CR 701.6a's "a spell or ability", narrowed by the victim's own qualities
   -- exactly as a cost modifier's is (Spider-Punk's is `And []`, Prowling
   -- Serpopard's is HasCardType Creature), and by the countering object's
@@ -5062,7 +5063,7 @@ playerEffectFilters playerEffect = case playerEffect of
   -- pool (CR 607.2a) is listed as the IsExiledWithSource atom naming the same
   -- cards, refFilters' EachCardInExiledPile posture. An `amount` count's
   -- Filters take the same framing, as a free-cast grant's below do.
-  PlayerEffect.CastFrom grant -> CastFromZone.matching grant : poolFilters (CastFromZone.pool grant) <> concatMap costComponentFilters (CastFromZone.additionalCosts grant) <> fmap snd (foldMap withCountersFilters (CastFromZone.entersWith grant)) <> foldMap (fmap snd . quantityFilters) (CastFromZone.amount grant)
+  PlayerEffect.CastFrom grant -> CastFromZone.matching grant : poolFilters (CastFromZone.pool grant) <> Foldable.concatMap costComponentFilters (CastFromZone.additionalCosts grant) <> fmap snd (foldMap withCountersFilters (CastFromZone.entersWith grant)) <> foldMap (fmap snd . quantityFilters) (CastFromZone.amount grant)
   -- CR 305.1's play-side permission narrows nothing: a land play has already
   -- fixed the card type, and Crucible of Worlds' sentence says no more.
   PlayerEffect.PlayLandsFrom _ -> []
@@ -5074,7 +5075,7 @@ playerEffectFilters playerEffect = case playerEffect of
   -- `amount` count's Filters are read with perEachCount's Context, so they
   -- take the same framing; a stated payment's, the zone permission's
   -- additional costs' standard.
-  PlayerEffect.PayRatherThanManaCost grant -> FreeCast.spells grant : concatMap costComponentFilters (FreeCast.instead grant) <> foldMap (fmap snd . quantityFilters) (FreeCast.amount grant)
+  PlayerEffect.PayRatherThanManaCost grant -> FreeCast.spells grant : Foldable.concatMap costComponentFilters (FreeCast.instead grant) <> foldMap (fmap snd . quantityFilters) (FreeCast.amount grant)
   -- CR 101.2's counter prohibition narrows by counter KIND, not by a Filter over
   -- objects: the object-side half of the same printings is
   -- Parun.Types.CounterRestriction, whose affected filter this lint reaches
@@ -5108,8 +5109,8 @@ copyExceptionFilters exception = case exception of
   CopyException.SetPowerToughness CopyPowerToughness.Own -> []
   -- AffectedSetFramed for cardFilters' characteristic-defining reason.
   CopyException.SetPowerToughness (CopyPowerToughness.Defined defined) ->
-    frame AffectedSetFramed (concatMap quantityFilters [CharacteristicPT.power defined, CharacteristicPT.toughness defined])
-  CopyException.GainKeywords keywords -> concatMap keywordFilters (Set.toList keywords)
+    frame AffectedSetFramed (Foldable.concatMap quantityFilters [CharacteristicPT.power defined, CharacteristicPT.toughness defined])
+  CopyException.GainKeywords keywords -> Foldable.concatMap keywordFilters (Set.toList keywords)
   CopyException.CardTypes {} -> []
   CopyException.AddSubtypes _ -> []
   CopyException.SetCreatureSubtypes _ -> []
@@ -5143,7 +5144,7 @@ entryPriceFilters price = case price of
 -- CR 208.2b's entry option. The P/T pair narrows nothing; the keywords reach a
 -- Filter apiece, copyExceptionFilters' road one rule over.
 entryOptionFilters :: EntryOption.EntryOption -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
-entryOptionFilters option = concatMap keywordFilters (Set.toList (EntryOption.keywords option))
+entryOptionFilters option = Foldable.concatMap keywordFilters (Set.toList (EntryOption.keywords option))
 
 -- The Filters an EntryRewrite carries, on five different axes. CR 201.4a's is the
 -- restriction on which cards' names an as-enters name choice may name (Null
@@ -5174,7 +5175,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   -- CR 614.1c's as-enters exile carries a criterion over a CARD IN A GRAVEYARD
   -- (Living Lore's "an instant or sorcery card"), the reveal's axis one zone over
   -- and unframed with it.
-  EntryRewrite.ExileFromGraveyard (ExileFromGraveyard.MkExileFromGraveyard f _players count _orGraveyard kinds each) -> unframed [f] <> foldMap quantityFilters (HowMany.quantity count) <> concatMap counterKindFilters kinds <> quantityFilters each
+  EntryRewrite.ExileFromGraveyard (ExileFromGraveyard.MkExileFromGraveyard f _players count _orGraveyard kinds each) -> unframed [f] <> foldMap quantityFilters (HowMany.quantity count) <> Foldable.concatMap counterKindFilters kinds <> quantityFilters each
   -- CR 614.1c's as-enters host choice, evaluated by Parun.Engine.Attach.hostsFor
   -- against a view whose `canHostSubject` is filled in -- the same position
   -- Effect.AttachTarget's destination is, so the same Framing. The one arm of
@@ -5191,7 +5192,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   -- which carries one; Parun.FilterPositionLintSpec's "CR 702 a keyword's own
   -- filter is framed by the keyword and not by whatever quotes it" plants one and
   -- is what proves the descent.
-  EntryRewrite.ChoiceOf options -> concatMap entryOptionFilters options
+  EntryRewrite.ChoiceOf options -> Foldable.concatMap entryOptionFilters options
   EntryRewrite.ChoiceByCoinFlip f -> entryOptionFilters (EntryFlip.heads f) <> entryOptionFilters (EntryFlip.tails f)
   EntryRewrite.ChooseQuality _ quality -> chosenQualityFilters quality
   EntryRewrite.ChoosePlayer _ -> []
@@ -5211,7 +5212,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   -- without the choice around it, reached the same way.
   -- The quoted abilities are swept by grantedModifications instead
   -- (replacementGrants), for copyExceptionFilters' GainAbility reason.
-  EntryRewrite.EntersWith e -> foldMap withCountersFilters (EntersWith.counters e) <> concatMap keywordFilters (Set.toList (EntersWith.keywords e))
+  EntryRewrite.EntersWith e -> foldMap withCountersFilters (EntersWith.counters e) <> Foldable.concatMap keywordFilters (Set.toList (EntersWith.keywords e))
   EntryRewrite.UnderControlOf _ -> []
   EntryRewrite.Riot -> []
   EntryRewrite.Unleash -> []
@@ -5230,7 +5231,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   -- the entering permanent takes one of per sacrifice, which may be a whole
   -- Keyword carrying a Filter (see #2728), and the multiplier beside them, which
   -- is a Quantity and so reaches Filters the way withCountersFilters' do.
-  EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber f kind each _ _) -> unframed [f] <> concatMap counterKindFilters (Maybe.maybeToList kind) <> quantityFilters each
+  EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber f kind each _ _) -> unframed [f] <> Foldable.concatMap counterKindFilters (Maybe.maybeToList kind) <> quantityFilters each
   EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ f _) -> unframed [f]
   EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber f _ _) -> unframed [f]
   -- CR 614.1c's as-enters effects hold no Filter of their own; the ones inside
@@ -5242,7 +5243,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
 -- reader asking what any member holds.
 entryMembers :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 entryMembers replacement = case replacement of
-  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> concatMap (entryMembers . ReplacementEffect.EntryR . EntryR.MkEntryR matching) (NonEmpty.toList rewrites)
+  ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> Foldable.concatMap (entryMembers . ReplacementEffect.EntryR . EntryR.MkEntryR matching) (NonEmpty.toList rewrites)
   _ -> [replacement]
 
 -- The Filter a TurnUpRewrite carries. CR 303.4k's destination text -- Gift of
@@ -5262,7 +5263,7 @@ turnUpRewriteFilters turnUpRewrite = case turnUpRewrite of
   TurnUpRewrite.WithCounters w -> withCountersFilters w
   TurnUpRewrite.MayAttachTo f -> unframed [f]
   TurnUpRewrite.AsCopy asCopy -> asCopyFilters asCopy
-  TurnUpRewrite.ChoiceOf options -> concatMap entryOptionFilters options
+  TurnUpRewrite.ChoiceOf options -> Foldable.concatMap entryOptionFilters options
 
 -- The Filters a copy rewrite carries, on either event class (CR 614.1c,
 -- 614.1e): the printed noun phrase after "a copy of", and CR 707.9's exceptions,
@@ -5286,7 +5287,7 @@ asCopyFilters asCopy =
 copyClauseFilters :: CopyClause.CopyClause (GrantedAbility.GrantedAbility Card.Type.Card) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 copyClauseFilters part =
   foldMap conditionFilters (CopyClause.condition part)
-    <> concatMap copyExceptionFilters (CopyClause.exceptions part)
+    <> Foldable.concatMap copyExceptionFilters (CopyClause.exceptions part)
     <> foldMap withCountersFilters (CopyClause.counters part)
 
 -- CR 614.1c-e: four replacement patterns narrow by a Filter. CounterPattern.onWhat
@@ -5311,8 +5312,8 @@ replacementEffectFilters replacementEffect = case replacementEffect of
   -- `whichKind` is a Maybe, and Nothing there is Doubling Season's ANY kind
   -- rather than a kind holding nothing.
   ReplacementEffect.CounterR (CounterR.MkCounterR counterPattern scaling _) ->
-    unframed [CounterPattern.onWhat counterPattern] <> concatMap counterKindFilters (Maybe.maybeToList (CounterPattern.whichKind counterPattern)) <> scalingFilters scaling
-  ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR zoneChangePattern _ _ _ _ _ counters _) -> unframed [ZoneChangePattern.whatObject zoneChangePattern] <> concatMap withCountersFilters counters
+    unframed [CounterPattern.onWhat counterPattern] <> Foldable.concatMap counterKindFilters (Maybe.maybeToList (CounterPattern.whichKind counterPattern)) <> scalingFilters scaling
+  ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR zoneChangePattern _ _ _ _ _ counters _) -> unframed [ZoneChangePattern.whatObject zoneChangePattern] <> Foldable.concatMap withCountersFilters counters
   ReplacementEffect.EntryR (EntryR.MkEntryR entryPattern entryRewrite) -> unframed [entryPattern] <> entryRewriteFilters entryRewrite
   -- CR 615.1's shields narrow by their source, which is a Filter over the object
   -- dealing the damage (Luminesce's "black sources and red sources", Galvanic
@@ -5441,9 +5442,9 @@ printedReplacementFilters printedReplacement =
     -- CR 614.1a's instead-effects, a resolution's own positions: the drain runs
     -- them through Parun.Engine.Resolve.Effect.runCarrying, whose context is
     -- effectContext's (Unpredictable Cyclone's Shares CardType Bound).
-    <> concatMap effectFilters (replacementRewriteEffects (PrintedReplacement.effect printedReplacement))
+    <> Foldable.concatMap effectFilters (replacementRewriteEffects (PrintedReplacement.effect printedReplacement))
     -- CR 614.1a's appended token is a whole card, Create's recursion.
-    <> concatMap (overFaces cardFilters) (replacementMintedCards (PrintedReplacement.effect printedReplacement))
+    <> Foldable.concatMap (overFaces cardFilters) (replacementMintedCards (PrintedReplacement.effect printedReplacement))
 
 -- Both the subject and CR 508.1c's "unless some condition is met": Blind-Spot
 -- Giant's gate carries `Not IsSource`, which is as much card data as the affected
@@ -6150,8 +6151,8 @@ manaAdditionFilters :: ManaAddition.ManaAddition -> [(Framing, Filter.Type.Filte
 manaAdditionFilters addition =
   unframed (manaProductionFilters (ManaAddition.production addition))
     <> quantityFilters (ManaAddition.count addition)
-    <> fmap ((,) ManaRestrictionFramed) (concatMap restrictionFilters (Maybe.maybeToList (ManaAddition.restriction addition)))
-    <> fmap ((,) SpentOnFramed) (concatMap manaRiderFilters (Maybe.maybeToList (ManaAddition.rider addition)))
+    <> fmap ((,) ManaRestrictionFramed) (Foldable.concatMap restrictionFilters (Maybe.maybeToList (ManaAddition.restriction addition)))
+    <> fmap ((,) SpentOnFramed) (Foldable.concatMap manaRiderFilters (Maybe.maybeToList (ManaAddition.rider addition)))
     <> foldMap (manaRiderEffectFilters . ManaRider.effect) (ManaAddition.rider addition)
     <> fmap ((,) SpentOnFramed . WhenSpent.casts) (Maybe.maybeToList (ManaAddition.whenSpent addition))
 
@@ -6201,10 +6202,10 @@ effectFilters effect = case effect of
   Effect.Search (Search.MkSearch _ _ _ _ _ f descriptions _ _ counters _ _ _ _ _ _ _ _ portion _ total) ->
     searchFramed (f : Foldable.toList descriptions)
       -- The entry counters' kinds and counts, riderFilters' first two halves.
-      <> concatMap counterKindFilters (Map.keys counters)
-      <> concatMap quantityFilters (Map.elems counters)
-      <> concatMap quantityFilters (Resolve.searchPortionQuantities portion)
-      <> concatMap quantityFilters (Resolve.totalCapQuantities total)
+      <> Foldable.concatMap counterKindFilters (Map.keys counters)
+      <> Foldable.concatMap quantityFilters (Map.elems counters)
+      <> Foldable.concatMap quantityFilters (Resolve.searchPortionQuantities portion)
+      <> Foldable.concatMap quantityFilters (Resolve.totalCapQuantities total)
   Effect.ExileAllGraveyards -> []
   Effect.Proliferate _ -> []
   Effect.Rethrow -> []
@@ -6286,7 +6287,7 @@ effectFilters effect = case effect of
   -- CR 728.5's exemption is an ObjectRef like every other, and Karn Liberated's
   -- "all non-Aura permanent cards exiled with Karn" states characteristics in it
   -- -- so an empty list here took a Filter a card author writes out of the lint.
-  Effect.RestartGame mRef -> frame SourceHostFramed (concatMap objectRefFilters (Maybe.maybeToList mRef))
+  Effect.RestartGame mRef -> frame SourceHostFramed (Foldable.concatMap objectRefFilters (Maybe.maybeToList mRef))
   Effect.ControlPlayerNext _ -> []
   Effect.ControlPlayerThisResolution _ -> []
   Effect.Destroy (Destroy.MkDestroy ref _ _ _ _) -> frame SourceHostFramed (objectRefFilters ref)
@@ -6298,7 +6299,7 @@ effectFilters effect = case effect of
   -- -- a keys-only sweep would leave the counts unlinted. Swept for the reason
   -- canHostSubjects sweeps the same shape -- the lint is about the positions a
   -- card author can write, not about which of them the pool has used.
-  Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ riders _ _ placement _ _) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters ChosenEntryHostFramed riders <> concatMap quantityFilters (Resolve.placementQuantities placement))
+  Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ riders _ _ placement _ _) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters ChosenEntryHostFramed riders <> Foldable.concatMap quantityFilters (Resolve.placementQuantities placement))
   Effect.Draw (Draw.MkDraw _ quantity _ _) -> frame ResolutionAmountFramed (quantityFilters quantity)
   -- The tally's Filter is a position a card author writes, so the lint reaches
   -- it: rule 729.1's "nonland card" is one of these, and Predict's chosen name
@@ -6359,8 +6360,8 @@ effectFilters effect = case effect of
   Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _) ->
     frame Unframed (quantityFilters quantity <> riderFilters ChosenEntryHostFramed riders <> copyOriginalReferenceFilters original)
       <> frame SourceHostFramed (copyOriginalFilters original)
-      <> concatMap copyExceptionFilters exceptions
-      <> concat
+      <> Foldable.concatMap copyExceptionFilters exceptions
+      <> Foldable.concat
         ( do
             CopyOriginal.Defined card <- [original]
             pure (overFaces cardFilters card)
@@ -6372,21 +6373,21 @@ effectFilters effect = case effect of
   Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject duration exceptions _) ->
     frame SourceHostFramed (copyOriginalFilters original <> objectRefFilters subject)
       <> frame Unframed (foldMap durationFilters duration <> copyOriginalReferenceFilters original)
-      <> concatMap copyExceptionFilters exceptions
-      <> concat
+      <> Foldable.concatMap copyExceptionFilters exceptions
+      <> Foldable.concat
         ( do
             CopyOriginal.Defined card <- [original]
             pure (overFaces cardFilters card)
         )
   -- BOTH refs, CreateCopy's arm above: an EachMatching Filter is card text, and
   -- CR 707.10d's candidates are named by one.
-  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets quantity _ exceptions _ carrier) -> frame Unframed (quantityFilters quantity) <> frame SourceHostFramed (objectRefFilters ref <> copyTargetsFilters targets <> foldMap objectRefFilters carrier) <> concatMap copyExceptionFilters exceptions
-  Effect.SetX (SetX.MkSetX value ref) -> frame Unframed (concatMap quantityFilters (NewX.quantities value)) <> frame SourceHostFramed (objectRefFilters ref)
+  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets quantity _ exceptions _ carrier) -> frame Unframed (quantityFilters quantity) <> frame SourceHostFramed (objectRefFilters ref <> copyTargetsFilters targets <> foldMap objectRefFilters carrier) <> Foldable.concatMap copyExceptionFilters exceptions
+  Effect.SetX (SetX.MkSetX value ref) -> frame Unframed (Foldable.concatMap quantityFilters (NewX.quantities value)) <> frame SourceHostFramed (objectRefFilters ref)
   -- The ROW's own Filters are framed for printedReplacementFilters' reason: a
   -- stored row is read through the same
   -- Parun.Engine.Replacement.candidateContext a printed one is, where the
   -- duration and the CR 604.2 clause beside it are not.
-  Effect.Replace (Replace.MkReplace duration _ _ condition replacement) -> frame Unframed (durationFilters duration <> foldMap conditionFilters condition) <> frame ReplacementRowFramed (replacementEffectFilters replacement) <> concatMap effectFilters (replacementEffectRiders replacement) <> concatMap (overFaces cardFilters) (replacementMintedCards replacement)
+  Effect.Replace (Replace.MkReplace duration _ _ condition replacement) -> frame Unframed (durationFilters duration <> foldMap conditionFilters condition) <> frame ReplacementRowFramed (replacementEffectFilters replacement) <> Foldable.concatMap effectFilters (replacementEffectRiders replacement) <> Foldable.concatMap (overFaces cardFilters) (replacementMintedCards replacement)
   Effect.SkipPhase (SkipPhase.MkSkipPhase _ _ _ duration count) -> frame Unframed (durationFilters duration <> quantityFilters count)
   -- The rider's Filters too, for CR 615.5. This is the traversal that dropped
   -- landwalk's payload once, so a nested effect list is exactly what it must not
@@ -6395,19 +6396,19 @@ effectFilters effect = case effect of
   -- CR 609.7a's chosen source is ChosenSourceFramed (see the overview); the
   -- recipient description is UNFRAMED: Parun.Engine.Replacement evaluates it
   -- against the damage's own recipient, not against this card's frame.
-  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ effects) -> frame Unframed (durationFilters duration) <> concatMap effectFilters effects
+  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ effects) -> frame Unframed (durationFilters duration) <> Foldable.concatMap effectFilters effects
   --
   -- CR 609.7b's property-named source is ReplacementRowFramed: it becomes the
   -- row's DamagePattern.whatSource, matched in the row's
   -- Parun.Engine.Replacement.candidateContext, which fills the source's CR
   -- 607.2d choices as the row baked them (Avacyn, Guardian Angel).
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage duration _ ref whatRecipient _ chosenSource whatSource quantity rider) ->
-    frame Unframed (durationFilters duration) <> frame Unframed (quantityFilters quantity) <> fmap ((,) ChosenSourceFramed) (Maybe.maybeToList chosenSource) <> unframed (Maybe.maybeToList whatRecipient) <> [(ReplacementRowFramed, whatSource)] <> frame SourceHostFramed (foldMap objectRefFilters ref) <> concatMap effectFilters rider
+    frame Unframed (durationFilters duration) <> frame Unframed (quantityFilters quantity) <> fmap ((,) ChosenSourceFramed) (Maybe.maybeToList chosenSource) <> unframed (Maybe.maybeToList whatRecipient) <> [(ReplacementRowFramed, whatSource)] <> frame SourceHostFramed (foldMap objectRefFilters ref) <> Foldable.concatMap effectFilters rider
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration _ ref whatRecipient _ _ chosenSource whatSource rider _) ->
-    frame Unframed (durationFilters duration) <> fmap ((,) ChosenSourceFramed) (Maybe.maybeToList chosenSource) <> unframed (Maybe.maybeToList whatRecipient) <> [(ReplacementRowFramed, whatSource)] <> frame SourceHostFramed (foldMap objectRefFilters ref) <> concatMap effectFilters rider
+    frame Unframed (durationFilters duration) <> fmap ((,) ChosenSourceFramed) (Maybe.maybeToList chosenSource) <> unframed (Maybe.maybeToList whatRecipient) <> [(ReplacementRowFramed, whatSource)] <> frame SourceHostFramed (foldMap objectRefFilters ref) <> Foldable.concatMap effectFilters rider
   -- The arm above's reads over the fields CR 615.8's shield carries.
   Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance duration _ ref whatRecipient _ _ chosenSource whatSource rider _) ->
-    frame Unframed (durationFilters duration) <> fmap ((,) ChosenSourceFramed) (Maybe.maybeToList chosenSource) <> unframed (Maybe.maybeToList whatRecipient) <> [(ReplacementRowFramed, whatSource)] <> frame SourceHostFramed (foldMap objectRefFilters ref) <> concatMap effectFilters rider
+    frame Unframed (durationFilters duration) <> fmap ((,) ChosenSourceFramed) (Maybe.maybeToList chosenSource) <> unframed (Maybe.maybeToList whatRecipient) <> [(ReplacementRowFramed, whatSource)] <> frame SourceHostFramed (foldMap objectRefFilters ref) <> Foldable.concatMap effectFilters rider
   -- BOTH refs, or a Filter inside a redirect's destination escapes this lint.
   -- The chosen source, the recipient description and the property-named source
   -- are framed as the two prevention arms above frame them.
@@ -6436,7 +6437,7 @@ effectFilters effect = case effect of
   -- creature you control with a +1/+1 counter on it", and a Filter there would
   -- otherwise escape the lint; the count is a Quantity like any other; and CR
   -- 122.1b's kind may be a whole Keyword with a Filter under it; see #2728.
-  Effect.PutCounters (PutCounters.MkPutCounters kind alternatives quantity ref _ _ _) -> frame Unframed (foldMap counterKindFilters (kind : alternatives) <> quantityFilters quantity) <> frame SourceHostFramed (objectRefFilters ref)
+  Effect.PutCounters put -> foldMap (\part -> frame Unframed (foldMap counterKindFilters (PutCountersPart.kind part : PutCountersPart.alternatives part) <> quantityFilters (PutCountersPart.quantity part)) <> frame SourceHostFramed (objectRefFilters (PutCountersPart.ref part))) (PutCounters.parts put)
   Effect.Divide (Divide.MkDivide quantity among _ _) -> frame Unframed (quantityFilters quantity) <> frame SourceHostFramed (objectRefFilters among)
   -- The destination and CR 122.1b's kind, PutCounters' framing: `from` is a bare
   -- SlotName and carries no Filter, and the kind is the one rule 122.8's second
@@ -6493,7 +6494,7 @@ effectFilters effect = case effect of
   Effect.EndCombatPhase -> []
   Effect.GainControl (GainControl.MkGainControl duration ref _ _) -> frame Unframed (durationFilters duration) <> frame SourceHostFramed (objectRefFilters ref)
   Effect.ExchangeControl _ -> []
-  Effect.ArmDelayedTrigger arm@(ArmDelayedTrigger.MkArmDelayedTrigger _ _ mDuration _ _) -> frame Unframed (concatMap durationFilters (Maybe.maybeToList mDuration)) <> foldMap triggeredAbilityFilters (Game.carriedDelayedAbility arm)
+  Effect.ArmDelayedTrigger arm@(ArmDelayedTrigger.MkArmDelayedTrigger _ _ mDuration _ _) -> frame Unframed (Foldable.concatMap durationFilters (Maybe.maybeToList mDuration)) <> foldMap triggeredAbilityFilters (Game.carriedDelayedAbility arm)
   Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration _ playerEffect) -> frame Unframed (durationFilters duration) <> fmap ((,) StoredPlayerEffectFramed) (playerEffectFilters playerEffect)
   Effect.RequireBlock (RequireBlock.MkRequireBlock duration blocker attacker _) -> frame Unframed (durationFilters duration) <> restrictedFilters blocker <> foldMap restrictedFilters attacker
   -- RequireBlock's arm one axis narrower.
@@ -6598,7 +6599,7 @@ effectFilters effect = case effect of
     frame SourceHostFramed (foldMap objectRefFilters (OfferCast.ref offer))
       <> slotlessCost (foldMap costFilters (CastOffer.payingInstead (OfferCast.offer offer)))
       <> outsideTheGameFramed (Maybe.maybeToList (CastOffer.restriction (OfferCast.offer offer)))
-      <> concatMap quantityFilters (Resolve.repetitionQuantities (OfferCast.repetition offer))
+      <> Foldable.concatMap quantityFilters (Resolve.repetitionQuantities (OfferCast.repetition offer))
   -- Both, as GainControl's arm does: the Duration's Condition carries Victor
   -- Mancha, Runaway's IsSource and HeldBy Controller, and an empty list here would
   -- take them out of the lint without failing anything.
@@ -6608,10 +6609,10 @@ effectFilters effect = case effect of
       <> fmap ((,) Unframed) (Maybe.maybeToList (GrantPlayFromExile.increaseUnless grant))
   -- The swept ref's Filters AND the body's, the rider's shape: a nested effect
   -- list is exactly what this traversal must not stop at.
-  Effect.ForEach loop@(ForEach.MkForEach ref _ _ _ _ gate _ _) -> frame SourceHostFramed (objectRefFilters ref) <> concatMap effectFilters (Children.loopBodies loop) <> concatMap payGateFilters (Maybe.maybeToList gate)
-  Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body gate) -> concatMap effectFilters body <> concatMap payGateFilters (Maybe.maybeToList gate)
-  Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate _) -> concatMap quantityFilters (Resolve.moreTimes again) <> foldMap (frame Unframed . conditionFilters) gate <> concatMap effectFilters (body <> ifAgain) <> concatMap payGateFilters (Maybe.maybeToList payGate)
-  Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> frame RepeatGateFramed (conditionFilters condition) <> concatMap effectFilters (process <> ifHolds)
+  Effect.ForEach loop@(ForEach.MkForEach ref _ _ _ _ gate _ _) -> frame SourceHostFramed (objectRefFilters ref) <> Foldable.concatMap effectFilters (Children.loopBodies loop) <> Foldable.concatMap payGateFilters (Maybe.maybeToList gate)
+  Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body gate) -> Foldable.concatMap effectFilters body <> Foldable.concatMap payGateFilters (Maybe.maybeToList gate)
+  Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate _) -> Foldable.concatMap quantityFilters (Resolve.moreTimes again) <> foldMap (frame Unframed . conditionFilters) gate <> Foldable.concatMap effectFilters (body <> ifAgain) <> Foldable.concatMap payGateFilters (Maybe.maybeToList payGate)
+  Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> frame RepeatGateFramed (conditionFilters condition) <> Foldable.concatMap effectFilters (process <> ifHolds)
   Effect.Heal ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.ChooseNewTargets x -> frame SourceHostFramed (objectRefFilters (ChooseNewTargets.objects x))
   Effect.ChangeTargets x ->
@@ -6626,16 +6627,16 @@ effectFilters effect = case effect of
 -- traversal cannot see.
 modalFilters :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 modalFilters modal =
-  concatMap
+  Foldable.concatMap
     ( \mode ->
-        concatMap effectFilters (Mode.allEffects mode)
-          <> frame ClauseGateFramed (concatMap conditionFilters (modeClauseConditions mode))
+        Foldable.concatMap effectFilters (Mode.allEffects mode)
+          <> frame ClauseGateFramed (Foldable.concatMap conditionFilters (modeClauseConditions mode))
           -- CR 118.12's gate, the fourth thing a clause carries that a card
           -- writes filters into; see #2876.
-          <> concatMap payGateFilters (Maybe.mapMaybe Clause.payGate (Foldable.toList (Mode.clauses mode)))
+          <> Foldable.concatMap payGateFilters (Maybe.mapMaybe Clause.payGate (Foldable.toList (Mode.clauses mode)))
           -- THE target-slot-framed position: a mode's own slot, matched by
           -- Parun.Engine.Target.admittedGiven at both of CR 115's moments.
-          <> frame InTargetSlot (concatMap targetSlotFilters (Map.elems (Mode.targetSlots mode)))
+          <> frame InTargetSlot (Foldable.concatMap targetSlotFilters (Map.elems (Mode.targetSlots mode)))
     )
     (Modal.modes modal)
 
@@ -6662,46 +6663,46 @@ ruleAbilitiesFilters :: RuleAbilities.RuleAbilities -> [(Framing, Filter.Type.Fi
 ruleAbilitiesFilters rules =
   frame
     Unframed
-    ( concatMap (frame Unframed . blockRequirementFilters) (RuleAbilities.blockRequirements rules)
-        <> concatMap blockPermissionFilters (RuleAbilities.blockPermissions rules)
-        <> concatMap (frame Unframed . attackRequirementFilters) (RuleAbilities.attackRequirements rules)
-        <> concatMap (unframed . affectedFilters . AttackCost.subject) (RuleAbilities.attackCosts rules)
-        <> concatMap (perCreatureFilters . AttackCost.perAttacker) (RuleAbilities.attackCosts rules)
-        <> concatMap (unframed . affectedFilters . BlockCost.subject) (RuleAbilities.blockCosts rules)
-        <> concatMap (perCreatureFilters . BlockCost.perBlocker) (RuleAbilities.blockCosts rules)
-        <> concatMap (unframed . Maybe.maybeToList . BlockCost.attackers) (RuleAbilities.blockCosts rules)
+    ( Foldable.concatMap (frame Unframed . blockRequirementFilters) (RuleAbilities.blockRequirements rules)
+        <> Foldable.concatMap blockPermissionFilters (RuleAbilities.blockPermissions rules)
+        <> Foldable.concatMap (frame Unframed . attackRequirementFilters) (RuleAbilities.attackRequirements rules)
+        <> Foldable.concatMap (unframed . affectedFilters . AttackCost.subject) (RuleAbilities.attackCosts rules)
+        <> Foldable.concatMap (perCreatureFilters . AttackCost.perAttacker) (RuleAbilities.attackCosts rules)
+        <> Foldable.concatMap (unframed . affectedFilters . BlockCost.subject) (RuleAbilities.blockCosts rules)
+        <> Foldable.concatMap (perCreatureFilters . BlockCost.perBlocker) (RuleAbilities.blockCosts rules)
+        <> Foldable.concatMap (unframed . Maybe.maybeToList . BlockCost.attackers) (RuleAbilities.blockCosts rules)
         -- CR 611.3a's "as long as" on either cost (Archangel of Tithes).
-        <> concatMap (concatMap conditionFilters . Maybe.maybeToList . AttackCost.while) (RuleAbilities.attackCosts rules)
-        <> concatMap (concatMap conditionFilters . Maybe.maybeToList . BlockCost.while) (RuleAbilities.blockCosts rules)
-        <> concatMap (frame Unframed . combatRestrictionFilters) (RuleAbilities.combatRestrictions rules)
-        <> concatMap (unframed . affectedFilters . ObjectRestriction.affected) (RuleAbilities.objectRestrictions rules)
+        <> Foldable.concatMap (Foldable.concatMap conditionFilters . Maybe.maybeToList . AttackCost.while) (RuleAbilities.attackCosts rules)
+        <> Foldable.concatMap (Foldable.concatMap conditionFilters . Maybe.maybeToList . BlockCost.while) (RuleAbilities.blockCosts rules)
+        <> Foldable.concatMap (frame Unframed . combatRestrictionFilters) (RuleAbilities.combatRestrictions rules)
+        <> Foldable.concatMap (unframed . affectedFilters . ObjectRestriction.affected) (RuleAbilities.objectRestrictions rules)
         -- CR 611.3a's "as long as" on either prohibition (Guardian Beast).
-        <> concatMap (concatMap conditionFilters . Maybe.maybeToList . ObjectRestriction.while) (RuleAbilities.objectRestrictions rules)
-        <> concatMap (concatMap conditionFilters . Maybe.maybeToList . AttachRestriction.while) (RuleAbilities.attachRestrictions rules)
-        <> concatMap untapRestrictionFilters (RuleAbilities.untapRestrictions rules)
-        <> concatMap (unframed . affectedFilters . KeywordCostRestriction.affected) (RuleAbilities.keywordCostRestrictions rules)
-        <> concatMap (unframed . affectedFilters . TargetRestriction.affected) (RuleAbilities.targetRestrictions rules)
-        <> concatMap (unframed . pure . TargetRestriction.aimers) (RuleAbilities.targetRestrictions rules)
-        <> concatMap (unframed . Maybe.maybeToList . TargetRestriction.canTargetOnly) (RuleAbilities.targetRestrictions rules)
-        <> concatMap (unframed . affectedFilters . RulePermission.affected) (RuleAbilities.rulePermissions rules)
-        <> concatMap (concatMap conditionFilters . Maybe.maybeToList . RulePermission.while) (RuleAbilities.rulePermissions rules)
-        <> concatMap (unframed . Maybe.maybeToList . RulePermission.attackers) (RuleAbilities.rulePermissions rules)
-        <> concatMap (unframed . attachRestrictionFilters) (RuleAbilities.attachRestrictions rules)
-        <> concatMap (unframed . affectedFilters . EntryRestriction.affected) (RuleAbilities.entryRestrictions rules)
-        <> concatMap (unframed . affectedFilters . CounterRestriction.affected) (RuleAbilities.counterRestrictions rules)
+        <> Foldable.concatMap (Foldable.concatMap conditionFilters . Maybe.maybeToList . ObjectRestriction.while) (RuleAbilities.objectRestrictions rules)
+        <> Foldable.concatMap (Foldable.concatMap conditionFilters . Maybe.maybeToList . AttachRestriction.while) (RuleAbilities.attachRestrictions rules)
+        <> Foldable.concatMap untapRestrictionFilters (RuleAbilities.untapRestrictions rules)
+        <> Foldable.concatMap (unframed . affectedFilters . KeywordCostRestriction.affected) (RuleAbilities.keywordCostRestrictions rules)
+        <> Foldable.concatMap (unframed . affectedFilters . TargetRestriction.affected) (RuleAbilities.targetRestrictions rules)
+        <> Foldable.concatMap (unframed . pure . TargetRestriction.aimers) (RuleAbilities.targetRestrictions rules)
+        <> Foldable.concatMap (unframed . Maybe.maybeToList . TargetRestriction.canTargetOnly) (RuleAbilities.targetRestrictions rules)
+        <> Foldable.concatMap (unframed . affectedFilters . RulePermission.affected) (RuleAbilities.rulePermissions rules)
+        <> Foldable.concatMap (Foldable.concatMap conditionFilters . Maybe.maybeToList . RulePermission.while) (RuleAbilities.rulePermissions rules)
+        <> Foldable.concatMap (unframed . Maybe.maybeToList . RulePermission.attackers) (RuleAbilities.rulePermissions rules)
+        <> Foldable.concatMap (unframed . attachRestrictionFilters) (RuleAbilities.attachRestrictions rules)
+        <> Foldable.concatMap (unframed . affectedFilters . EntryRestriction.affected) (RuleAbilities.entryRestrictions rules)
+        <> Foldable.concatMap (unframed . affectedFilters . CounterRestriction.affected) (RuleAbilities.counterRestrictions rules)
         -- And the KIND the prohibition names (Melira, Sylvok Outcast's -1/-1
         -- counters), which may be a whole Keyword carrying a Filter (CR 122.1b);
         -- see #2728. Nothing there is Solemnity's "counters" -- any kind at all.
-        <> concatMap (concatMap counterKindFilters . Maybe.maybeToList . CounterRestriction.kind) (RuleAbilities.counterRestrictions rules)
+        <> Foldable.concatMap (Foldable.concatMap counterKindFilters . Maybe.maybeToList . CounterRestriction.kind) (RuleAbilities.counterRestrictions rules)
         -- CR 122.4's limited kind, for the same reason.
-        <> concatMap (counterKindFilters . CounterLimit.kind) (RuleAbilities.counterLimits rules)
+        <> Foldable.concatMap (counterKindFilters . CounterLimit.kind) (RuleAbilities.counterLimits rules)
         -- CR 602.2's activation prohibition. Its own KIND beside the affected
         -- set is CR 605.1a's classification, which holds no Filter at all --
         -- unlike the counter kind one line up. The affected set is
         -- AffectedSetFramed for combatRestrictionFilters' reason:
         -- Parun.Engine.ActivationProhibition matches it through
         -- Projection.affectsOn (Pithing Needle's chosen name).
-        <> concatMap (fmap ((,) AffectedSetFramed) . affectedFilters . ActivationProhibition.affected) (RuleAbilities.activationProhibitions rules)
+        <> Foldable.concatMap (fmap ((,) AffectedSetFramed) . affectedFilters . ActivationProhibition.affected) (RuleAbilities.activationProhibitions rules)
     )
 
 -- The RULE kind of the same grant (CR 613.11), swept for the same reason.
@@ -6778,10 +6779,10 @@ grantedModifications card =
               card
           )
       deeper modifications =
-        if null modifications
+        if Foldable.null modifications
           then []
-          else modifications <> deeper (concatMap (Const.getConst . Children.grantedAbilityChildren abilityGrants) (concatMap modificationAbilities modifications))
-   in deeper (printed <> concatMap effectGrants (concatMap effectWithNested (printedCarrierEffects card)))
+          else modifications <> deeper (Foldable.concatMap (Const.getConst . Children.grantedAbilityChildren abilityGrants) (Foldable.concatMap modificationAbilities modifications))
+   in deeper (printed <> Foldable.concatMap effectGrants (Foldable.concatMap effectWithNested (printedCarrierEffects card)))
 
 -- Every ability a modification grants (CR 113.3), a full text's (CR 612.6)
 -- included.
@@ -6791,7 +6792,7 @@ modificationAbilities = Const.getConst . Children.modificationChildren Children.
 -- Every ability this face grants another object, the shared walk the grant
 -- sweeps above index into.
 grantedAbilities :: Face.Face Card.Type.Card -> [GrantedAbility.GrantedAbility Card.Type.Card]
-grantedAbilities = concatMap modificationAbilities . grantedModifications
+grantedAbilities = Foldable.concatMap modificationAbilities . grantedModifications
 
 -- The grant sweep's visitor for an ability record: the modifications its modes'
 -- effects store, a static ability's own (CR 613.1f) and a replacement's quoted
@@ -6799,7 +6800,7 @@ grantedAbilities = concatMap modificationAbilities . grantedModifications
 abilityGrants :: Children.AbilityChildren Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) (Const.Const [Projection.Modification])
 abilityGrants =
   Children.abilityLeaves
-    { Children.abilityModal = Const.Const . concatMap effectGrants . concatMap effectWithNested . Modal.allEffects,
+    { Children.abilityModal = Const.Const . Foldable.concatMap effectGrants . Foldable.concatMap effectWithNested . Modal.allEffects,
       Children.abilityModification = \modification -> Const.Const [modification],
       Children.abilityReplacement = Const.Const . replacementGrants
     }
@@ -6868,7 +6869,7 @@ triggeredAbilityFilters ability =
     -- Parun.Engine.Stack's CR 608.2a re-check both supply the source's host here,
     -- and the trigger CONDITION above them is matched by Event.matchesTrigger,
     -- which does not.
-    <> frame InterveningFramed (concatMap conditionFilters (Maybe.maybeToList (TriggeredAbility.intervening ability)))
+    <> frame InterveningFramed (Foldable.concatMap conditionFilters (Maybe.maybeToList (TriggeredAbility.intervening ability)))
     <> modalFilters (TriggeredAbility.modal ability)
 
 -- | Every cost an activation may announce off its printed cost, one per way of
@@ -6885,15 +6886,15 @@ activatedAbilityFilters ability =
   -- Altar). See SlotlessCostFramed for the positions where it does not. Its own
   -- tag only for CR 607.2d's chosen values, which no other Unframed position
   -- answers.
-  fmap ((,) ActivationCostFramed) (concatMap costFilters (activationCostsOf ability))
+  fmap ((,) ActivationCostFramed) (Foldable.concatMap costFilters (activationCostsOf ability))
     -- CR 101.1's ceiling on this ability's own X, through a Count -- cardFilters'
     -- treatment of Face.maximumX one type over (Blighted Nightmare).
-    <> frame Unframed (concatMap quantityFilters (ActivatedAbility.maximumX ability))
+    <> frame Unframed (Foldable.concatMap quantityFilters (ActivatedAbility.maximumX ability))
     -- CR 107.3c's defined X, the same position.
     <> frame Unframed (foldMap (quantityFilters . DefinedX.quantity) (ActivatedAbility.definedX ability))
     -- CR 702.178a's "as long as" gate, the triggeredAbilityFilters treatment of
     -- CR 603.4's intervening "if" one field over.
-    <> frame Unframed (concatMap conditionFilters (Maybe.maybeToList (ActivatedAbility.condition ability)))
+    <> frame Unframed (Foldable.concatMap conditionFilters (Maybe.maybeToList (ActivatedAbility.condition ability)))
     -- CR 602.5's rider. Unframed because Parun.Engine.ActivationRestriction's
     -- OnlyIf arm reads no announcement: slotAmount is Nothing there and
     -- sourceMeasures, slotObjects, slotNames and slotControllers are empty. The tag is
@@ -6905,7 +6906,7 @@ activatedAbilityFilters ability =
     -- Parun.FilterPositionLintSpec's CR 702.134a / CR 702.149a case, which
     -- refuses them in every card-authored position but a pairwise combat
     -- restriction and a wish's filter rather than in the ones a tag names.
-    <> frame Unframed (concatMap conditionFilters (concatMap restrictionConditions (ActivatedAbility.restrictions ability)))
+    <> frame Unframed (Foldable.concatMap conditionFilters (Foldable.concatMap restrictionConditions (ActivatedAbility.restrictions ability)))
     <> modalFilters (ActivatedAbility.modal ability)
 
 -- EVERY Filter position reachable from a card, each paired with whether an attach
@@ -6986,33 +6987,33 @@ cardFilters :: Face.Face Card.Type.Card -> [(Framing, Filter.Type.Filter Keyword
 cardFilters card =
   frame
     Unframed
-    ( concatMap keywordFilters (Set.toList (Face.keywordSet card))
-        <> concatMap quantityFilters (Face.maximumX card)
+    ( Foldable.concatMap keywordFilters (Set.toList (Face.keywordSet card))
+        <> Foldable.concatMap quantityFilters (Face.maximumX card)
         <> foldMap quantityFilters (Face.definedX card)
-        <> concatMap (\(Power.MkPower quantity) -> quantityFilters quantity) (Maybe.maybeToList (Face.power card))
-        <> concatMap (\(Toughness.MkToughness quantity) -> quantityFilters quantity) (Maybe.maybeToList (Face.toughness card))
-        <> concatMap targetSlotFilters (Face.enchant card)
+        <> Foldable.concatMap (\(Power.MkPower quantity) -> quantityFilters quantity) (Maybe.maybeToList (Face.power card))
+        <> Foldable.concatMap (\(Toughness.MkToughness quantity) -> quantityFilters quantity) (Maybe.maybeToList (Face.toughness card))
+        <> Foldable.concatMap targetSlotFilters (Face.enchant card)
         -- CR 601.2f's additional cost is paid AFTER CR 601.2c has chosen the
         -- targets, and Parun.Engine.Cost.pay reads them off the spell
         -- (Cost.announcedSlots), so a slot read here is answered -- Unframed's
         -- promise, kept. SlotlessCostFramed says which cost positions are not.
-        <> concatMap (unframed . costComponentFilters) (Face.additionalCosts card)
-        <> concatMap (unframed . costComponentFilters) (concatMap castingPermissionCosts (Face.castingPermissions card))
+        <> Foldable.concatMap (unframed . costComponentFilters) (Face.additionalCosts card)
+        <> Foldable.concatMap (unframed . costComponentFilters) (Foldable.concatMap castingPermissionCosts (Face.castingPermissions card))
         -- CR 118.8's other carrier, Unframed for the line above's reason: a
         -- choice's options are paid at CR 601.2h like the components beside
         -- them, and each option is a whole Cost.
-        <> concatMap (unframed . concatMap costFilters . NonEmpty.toList . CostChoice.unwrap) (Face.additionalCostChoices card)
-        <> concatMap (unframed . costFilters . OptionalCost.cost) (Face.optionalCosts card)
-        <> concatMap (frame Unframed . alternativeCostFilters) (Face.alternativeCosts card)
-        <> concatMap (quantityFilters . CostReduction.perEach) (Face.costReductions card)
-        <> concatMap (concatMap conditionFilters . Maybe.maybeToList . CostReduction.condition) (Face.costReductions card)
+        <> Foldable.concatMap (unframed . Foldable.concatMap costFilters . NonEmpty.toList . CostChoice.unwrap) (Face.additionalCostChoices card)
+        <> Foldable.concatMap (unframed . costFilters . OptionalCost.cost) (Face.optionalCosts card)
+        <> Foldable.concatMap (frame Unframed . alternativeCostFilters) (Face.alternativeCosts card)
+        <> Foldable.concatMap (quantityFilters . CostReduction.perEach) (Face.costReductions card)
+        <> Foldable.concatMap (Foldable.concatMap conditionFilters . Maybe.maybeToList . CostReduction.condition) (Face.costReductions card)
         -- CR 601.3's rider, Unframed for activatedAbilityFilters' CR 602.5 reason:
         -- the cast gate reads no announcement.
-        <> concatMap (concatMap conditionFilters . castingRestrictionConditions) (Face.castingRestrictions card)
-        <> concatMap (concatMap conditionFilters . castingPermissionConditions) (Face.castingPermissions card)
-        <> concatMap conditionFilters (counterabilityConditions (Face.counterability card))
+        <> Foldable.concatMap (Foldable.concatMap conditionFilters . castingRestrictionConditions) (Face.castingRestrictions card)
+        <> Foldable.concatMap (Foldable.concatMap conditionFilters . castingPermissionConditions) (Face.castingPermissions card)
+        <> Foldable.concatMap conditionFilters (counterabilityConditions (Face.counterability card))
         <> unframed (Maybe.mapMaybe CostReduction.whichTargets (Face.costReductions card))
-        <> concatMap (slotlessCost . specialActionFilters) (Face.specialActions card)
+        <> Foldable.concatMap (slotlessCost . specialActionFilters) (Face.specialActions card)
         <> ruleAbilitiesFilters (Projection.ruleAbilitiesOfFace card)
         <> ( do
                CommanderDeckRule.AnyColorIdentity matching <- Set.toList (Face.commanderDeckRules card)
@@ -7028,43 +7029,43 @@ cardFilters card =
     -- ability whose Counts Parun.Engine.Projection.applyCharacteristicPT reads
     -- through SourceContext.sourceContext, an affected set's context (Caller of
     -- the Hunt's chosen type).
-    <> frame AffectedSetFramed (concatMap quantityFilters (characteristicQuantities card))
-    <> concatMap printedReplacementFilters (Face.replacementEffects card)
-    <> concatMap staticAbilityFilters (Face.staticAbilities card)
+    <> frame AffectedSetFramed (Foldable.concatMap quantityFilters (characteristicQuantities card))
+    <> Foldable.concatMap printedReplacementFilters (Face.replacementEffects card)
+    <> Foldable.concatMap staticAbilityFilters (Face.staticAbilities card)
     -- SOURCE-HOSTED for staticAbilityFilters' reason: a clause on a static
     -- ability is framed against the permanent that has it, so an IsSource inside
     -- it names that permanent rather than being unframed.
-    <> concatMap (frame StandingHostFramed . concatMap conditionFilters . Maybe.maybeToList . PlayerStaticAbility.condition) (Face.playerAbilities card)
+    <> Foldable.concatMap (frame StandingHostFramed . Foldable.concatMap conditionFilters . Maybe.maybeToList . PlayerStaticAbility.condition) (Face.playerAbilities card)
     -- And the EFFECT beside that clause, for the same reason and see #1242:
     -- Parun.Engine.PlayerEffect.matchesObjectFrom is handed the row's own source,
     -- so CR 303.4b's atom is answerable in every arm of a printed player ability
     -- (Oppressive Rays' "enchanted creature"). The STORED CR 611.2c carrier is
     -- not -- Effect.AffectPlayers' own filters are StoredPlayerEffectFramed.
-    <> concatMap (fmap ((,) PlayerEffectFramed) . playerEffectFilters . PlayerStaticAbility.effect) (Face.playerAbilities card)
+    <> Foldable.concatMap (fmap ((,) PlayerEffectFramed) . playerEffectFilters . PlayerStaticAbility.effect) (Face.playerAbilities card)
     <> modalFilters (Face.spell card)
-    <> concatMap activatedAbilityFilters (Face.activatedAbilities card)
-    <> concatMap activatedAbilityFilters (grantedActivatedAbilities card)
-    <> concatMap triggeredAbilityFilters (grantedTriggeredAbilities card)
-    <> concatMap staticAbilityFilters (grantedStaticAbilities card)
-    <> concatMap ruleAbilitiesFilters (grantedRuleAbilities card)
-    <> concatMap printedReplacementFilters (grantedReplacements card)
+    <> Foldable.concatMap activatedAbilityFilters (Face.activatedAbilities card)
+    <> Foldable.concatMap activatedAbilityFilters (grantedActivatedAbilities card)
+    <> Foldable.concatMap triggeredAbilityFilters (grantedTriggeredAbilities card)
+    <> Foldable.concatMap staticAbilityFilters (grantedStaticAbilities card)
+    <> Foldable.concatMap ruleAbilitiesFilters (grantedRuleAbilities card)
+    <> Foldable.concatMap printedReplacementFilters (grantedReplacements card)
     -- A granted player ability is its RECEIVER's, so it is framed against the
     -- permanent holding it, exactly as a printed one above is.
-    <> concatMap (frame StandingHostFramed . concatMap conditionFilters . Maybe.maybeToList . PlayerStaticAbility.condition) (grantedPlayerAbilities card)
-    <> concatMap (fmap ((,) PlayerEffectFramed) . playerEffectFilters . PlayerStaticAbility.effect) (grantedPlayerAbilities card)
+    <> Foldable.concatMap (frame StandingHostFramed . Foldable.concatMap conditionFilters . Maybe.maybeToList . PlayerStaticAbility.condition) (grantedPlayerAbilities card)
+    <> Foldable.concatMap (fmap ((,) PlayerEffectFramed) . playerEffectFilters . PlayerStaticAbility.effect) (grantedPlayerAbilities card)
     -- A granted reduction of its own cost, Unframed for the printed one's reason.
-    <> frame Unframed (concatMap (quantityFilters . CostReduction.perEach) (grantedCostReductions card))
-    <> frame Unframed (concatMap (concatMap conditionFilters . Maybe.maybeToList . CostReduction.condition) (grantedCostReductions card))
+    <> frame Unframed (Foldable.concatMap (quantityFilters . CostReduction.perEach) (grantedCostReductions card))
+    <> frame Unframed (Foldable.concatMap (Foldable.concatMap conditionFilters . Maybe.maybeToList . CostReduction.condition) (grantedCostReductions card))
     <> unframed (Maybe.mapMaybe CostReduction.whichTargets (grantedCostReductions card))
     -- A granted alternative cost, Unframed for the printed one's reason.
-    <> concatMap (frame Unframed . alternativeCostFilters) (grantedAlternativeCosts card)
-    <> concatMap triggeredAbilityFilters (Face.triggeredAbilities card)
-    <> concatMap triggeredAbilityFilters (Map.elems (Face.delayedAbilities card))
-    <> concatMap (modalFilters . DungeonRoom.ability) (Face.rooms card)
-    <> concatMap handActionFilters (Face.mulliganActions card)
-    <> concatMap handActionFilters (Face.openingHandActions card)
-    <> concatMap handActionFilters (Face.gameStartActions card)
-    <> concatMap specialActionEffectFilters (Face.specialActions card)
+    <> Foldable.concatMap (frame Unframed . alternativeCostFilters) (grantedAlternativeCosts card)
+    <> Foldable.concatMap triggeredAbilityFilters (Face.triggeredAbilities card)
+    <> Foldable.concatMap triggeredAbilityFilters (Map.elems (Face.delayedAbilities card))
+    <> Foldable.concatMap (modalFilters . DungeonRoom.ability) (Face.rooms card)
+    <> Foldable.concatMap handActionFilters (Face.mulliganActions card)
+    <> Foldable.concatMap handActionFilters (Face.openingHandActions card)
+    <> Foldable.concatMap handActionFilters (Face.gameStartActions card)
+    <> Foldable.concatMap specialActionEffectFilters (Face.specialActions card)
 
 -- A lint fixture built as a FACE, put back into the one-face card an
 -- Effect.Create's token payload has to be.
@@ -7085,13 +7086,13 @@ oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout 
 investigateMisflagged :: Face.Face Card.Type.Card -> Bool
 investigateMisflagged face =
   let paragraphs = Text.lines (maybe Text.empty Normalise.withoutReminders (Face.oracleText face))
-      says line = any (\x -> elem x (fmap Text.pack ["investigate", "investigates"])) (Text.split (not . Char.isAlpha) (Text.toLower line))
-      flagged = fmap (concatMap (Maybe.mapMaybe flaggedClue . effectWithNested)) (investigateUnits face)
+      says line = Foldable.any (\x -> Foldable.elem x (fmap Text.pack ["investigate", "investigates"])) (Text.split (not . Char.isAlpha) (Text.toLower line))
+      flagged = fmap (Foldable.concatMap (Maybe.mapMaybe flaggedClue . effectWithNested)) (investigateUnits face)
       flaggedClue effect = case effect of
         Effect.Create c | Create.investigate c -> Just (Create.card c)
         _ -> Nothing
-      makesClue token = any (elem Subtype.Clue . TypeLine.subtypes . Face.typeLine) (Card.Type.faces token)
-   in length (filter says paragraphs) /= length (filter (not . null) flagged) || not (all (all makesClue) flagged)
+      makesClue token = Foldable.any (Foldable.elem Subtype.Clue . TypeLine.subtypes . Face.typeLine) (Card.Type.faces token)
+   in Foldable.length (filter says paragraphs) /= Foldable.length (filter (not . Foldable.null) flagged) || not (Foldable.all (Foldable.all makesClue) flagged)
 
 -- The effects of each ability or mode a face prints, one list per Oracle
 -- paragraph it is written in: each mode of its spell, rooms and printed and
@@ -7116,8 +7117,8 @@ investigateUnits face =
               }
             face
         )
-        <> concatMap (modalUnits . ActivatedAbility.modal) (grantedActivatedAbilities face)
-        <> concatMap (modalUnits . TriggeredAbility.modal) (grantedTriggeredAbilities face)
+        <> Foldable.concatMap (modalUnits . ActivatedAbility.modal) (grantedActivatedAbilities face)
+        <> Foldable.concatMap (modalUnits . TriggeredAbility.modal) (grantedTriggeredAbilities face)
         <> handActions face
 
 -- The keywords the pool's faces print whose rules mint a triggered ability
@@ -7127,7 +7128,7 @@ triggeredKeywordsOf ps = Set.fromList $ do
   p <- ps
   face <- Foldable.toList (Card.Type.faces (Printing.card p))
   keyword <- Map.keys (Face.keywords face)
-  Monad.guard (not (null (KeywordEngine.abilitiesFor keyword 1)))
+  Monad.guard (not (Foldable.null (KeywordEngine.abilitiesFor keyword 1)))
   pure keyword
 
 -- Whether a face prints an AlternativeKeywordCost carrying an ordinal and
@@ -7137,10 +7138,10 @@ ordinalTriggerAlternative triggering card =
   let rows = do
         PlayerEffect.AlternativeKeywordCost row <- fmap PlayerStaticAbility.effect (Face.playerAbilities card <> grantedPlayerAbilities card)
         pure row
-   in any (\row -> Maybe.isJust (AlternativeKeywordCost.onlyFirst row) && any (KeywordEngine.designates (AlternativeKeywordCost.grantedBy row)) (Set.toList triggering)) rows
+   in Foldable.any (\row -> Maybe.isJust (AlternativeKeywordCost.onlyFirst row) && Foldable.any (KeywordEngine.designates (AlternativeKeywordCost.grantedBy row)) (Set.toList triggering)) rows
 
 anyFace :: (Face.Face Card.Type.Card -> Bool) -> Card.Type.Card -> Bool
-anyFace p = any p . Card.Type.faces
+anyFace p = Foldable.any p . Card.Type.faces
 
 -- A face beside the walks the pool-wide lints share: its cardFilters, its
 -- encoding, its encoding's string leaves counted, its effects, its
@@ -7198,7 +7199,7 @@ surveyedAtoms tag = Map.findWithDefault 0 tag . surveyedStrings
 -- Whether a face's encoding can hold this value somewhere: every string the
 -- value carries, as often as it carries it. A needle it fails occurs nowhere.
 surveyedMayHold :: Value.Value -> Surveyed -> Bool
-surveyedMayHold needle card = and (Map.mapWithKey (\t n -> surveyedAtoms t card >= n) (stringLeaves needle))
+surveyedMayHold needle card = Foldable.and (Map.mapWithKey (\t n -> surveyedAtoms t card >= n) (stringLeaves needle))
 
 -- A walk of a face's encoding that counts only what sits under that string,
 -- skipped where the encoding never writes it.
@@ -7220,11 +7221,11 @@ surveyedPool loaded = do
 -- one: CR 111.3's token, CR 114.4's emblem and a conjured card each answer for
 -- their own text, against what their own object binds rather than the minter's.
 anyFaceOrMinted :: (Face.Face Card.Type.Card -> Bool) -> Card.Type.Card -> Bool
-anyFaceOrMinted p = anyFace (any p . withMinted)
+anyFaceOrMinted p = anyFace (Foldable.any p . withMinted)
 
 -- anyFaceOrMinted over a printing's surveyed faces.
 anySurveyedOrMinted :: (Face.Face Card.Type.Card -> Bool) -> [Surveyed] -> Bool
-anySurveyedOrMinted p = any (\c -> p (surveyedFace c) || any p (surveyedMinted c))
+anySurveyedOrMinted p = Foldable.any (\c -> p (surveyedFace c) || Foldable.any p (surveyedMinted c))
 
 -- A one-faced spell whose only text mints a face through `mint`, and the
 -- fixture the minted-face self-tests misauthor: whatever the minted face
@@ -7247,7 +7248,7 @@ conjureCard face = Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (Co
 
 -- The same fanout for a lint that GATHERS rather than decides.
 overFaces :: (Face.Face Card.Type.Card -> [a]) -> Card.Type.Card -> [a]
-overFaces f = concatMap f . NonEmpty.toList . Card.Type.faces
+overFaces f = Foldable.concatMap f . NonEmpty.toList . Card.Type.faces
 
 -- Every claim parun makes about how its own card files are authored, swept over
 -- the whole corpus. A sweep alone proves nothing about the lint it runs -- a
@@ -7347,27 +7348,27 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         --     is an ordinary slot read.
         cardOffends card =
           let announcedX =
-                if any declaresVariable (spellCostsOf card)
+                if Foldable.any declaresVariable (spellCostsOf card)
                   then Set.singleton Binding.variableX
                   else Set.empty
               revealed =
-                if any revealsAsCost (spellCostsOf card)
+                if Foldable.any revealsAsCost (spellCostsOf card)
                   then Set.singleton Binding.revealedCard
                   else Set.empty
               sacrificed =
-                if any sacrificesAsCost (spellCostsOf card)
+                if Foldable.any sacrificesAsCost (spellCostsOf card)
                   then Set.singleton Binding.sacrificedPermanent
                   else Set.empty
               discarded =
-                if any discardsAsCost (spellCostsOf card)
+                if Foldable.any discardsAsCost (spellCostsOf card)
                   then Set.singleton Binding.discardedCard
                   else Set.empty
               exiled =
-                if any exilesCardAsCost (spellCostsOf card)
+                if Foldable.any exilesCardAsCost (spellCostsOf card)
                   then Set.singleton Binding.exiledCard
                   else Set.empty
               exiledPermanents =
-                if any exilesPermanentsAsCost (spellCostsOf card)
+                if Foldable.any exilesPermanentsAsCost (spellCostsOf card)
                   then Set.singleton Binding.exiledPermanent
                   else Set.empty
               tapped = foldMap turnedAsCost (spellCostsOf card)
@@ -7377,7 +7378,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                   then Set.singleton Binding.modeChooser
                   else Set.empty
               alternative =
-                if null (Face.alternativeCosts card)
+                if Foldable.null (Face.alternativeCosts card)
                   then Set.empty
                   else Set.singleton Binding.printedAlternativeCost
               optional = Set.fromList (zipWith const (fmap Binding.optionalCostPaid [0 ..]) (Face.optionalCosts card))
@@ -7423,7 +7424,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let reads_ face = Set.unions (fmap (Map.keysSet . Resolve.targetSlotSlots) (enchantSlots face))
         offenders = filter (anyFace (not . Set.null . reads_) . Printing.card) ps
-        prints field = any (anyFace (not . null . field) . Printing.card) ps
+        prints field = Foldable.any (anyFace (not . Foldable.null . field) . Printing.card) ps
     -- One guard per road, because a pool with no enchant slot at all would pass
     -- saying nothing -- and a pool that only PRINTS them would say nothing about
     -- the granted half.
@@ -7448,14 +7449,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           StaticAbility.affected sa == Affected.MatchingAnywhere Filter.Type.IsSource
             && Maybe.isNothing (StaticAbility.condition sa)
             && StaticAbility.functionsFrom sa == Set.fromList [minBound .. maxBound]
-            && all definesSubtype (StaticAbility.modifications sa)
+            && Foldable.all definesSubtype (StaticAbility.modifications sa)
         mismatched sa = StaticAbility.characteristicDefining sa /= shaped sa
-        offenders = filter (anyFace (any mismatched . Face.staticAbilities) . Printing.card) ps
-        abilities = concatMap (overFaces flagged . Printing.card) ps
-    Spec.assertBool s (not (null abilities)) "the pool prints a characteristic-defining static ability"
+        offenders = filter (anyFace (Foldable.any mismatched . Face.staticAbilities) . Printing.card) ps
+        abilities = Foldable.concatMap (overFaces flagged . Printing.card) ps
+    Spec.assertBool s (not (Foldable.null abilities)) "the pool prints a characteristic-defining static ability"
     Spec.assertEqWith s "no static ability's flag departs from its shape" (fmap (S.nameOf . Printing.card) offenders) []
-    Spec.assertBool s (all (\sa -> mismatched sa {StaticAbility.functionsFrom = Set.empty}) abilities) "and a flagged one functioning on the battlefield alone is caught"
-    Spec.assertBool s (all (\sa -> mismatched sa {StaticAbility.characteristicDefining = False}) abilities) "and an unflagged one with the shape is caught"
+    Spec.assertBool s (Foldable.all (\sa -> mismatched sa {StaticAbility.functionsFrom = Set.empty}) abilities) "and a flagged one functioning on the battlefield alone is caught"
+    Spec.assertBool s (Foldable.all (\sa -> mismatched sa {StaticAbility.characteristicDefining = False}) abilities) "and an unflagged one with the shape is caught"
   -- CR 118.8 / 601.2b: a choice with ONE option is a mandatory additional cost,
   -- which Face.additionalCosts carries unless it holds MANA -- Water Whip's
   -- waterbend {5}, a CostComponent list having no mana part. The empty choice is
@@ -7463,16 +7464,16 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- is the mistranscription left for a lint to catch.
   Spec.it s "a choice cost offers more than one payment or pays mana" $ do
     ps <- S.allPrintings s corpus
-    let choicesOf = concatMap Face.additionalCostChoices . Card.Type.faces . Printing.card
-        paysMana cost = not (null (foldMap ManaCost.unwrap (Cost.Type.mana cost)))
+    let choicesOf = Foldable.concatMap Face.additionalCostChoices . Card.Type.faces . Printing.card
+        paysMana cost = not (Foldable.null (foldMap ManaCost.unwrap (Cost.Type.mana cost)))
         misfiled choice = case CostChoice.unwrap choice of
           only :| [] -> not (paysMana only)
           _ -> False
-        offenders = filter (any misfiled . choicesOf) ps
+        offenders = filter (Foldable.any misfiled . choicesOf) ps
     -- Guards, since a pool printing neither shape would pass saying nothing
     -- (Caustic Exhale, Water Whip).
-    Spec.assertBool s (any (any ((> 1) . length . CostChoice.unwrap) . choicesOf) ps) "the pool prints a choice cost"
-    Spec.assertBool s (any (any ((== 1) . length . CostChoice.unwrap) . choicesOf) ps) "the pool prints a mandatory additional cost paying mana"
+    Spec.assertBool s (Foldable.any (Foldable.any ((> 1) . Foldable.length . CostChoice.unwrap) . choicesOf) ps) "the pool prints a choice cost"
+    Spec.assertBool s (Foldable.any (Foldable.any ((== 1) . Foldable.length . CostChoice.unwrap) . choicesOf) ps) "the pool prints a mandatory additional cost paying mana"
     Spec.assertEqWith s "no one-option choice cost states a cost Face.additionalCosts could carry" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 706.4's "the other result", which only a TWO-die instruction has: with
   -- any other count what the roller did not choose is not one number, and
@@ -7499,10 +7500,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           PlayerRef.Relative PlayerRelation.You -> True
           PlayerRef.InSlot _ -> True
           _ -> False
-        offenders = fmap fst (filter (any (any offends . surveyedResolutionEffects) . snd) pool)
+        offenders = fmap fst (filter (Foldable.any (Foldable.any offends . surveyedResolutionEffects) . snd) pool)
     -- A guard, since a pool binding no other result at all would pass saying
     -- nothing (Valiant Endeavor).
-    Spec.assertBool s (any (any (any binds . surveyedResolutionEffects) . snd) pool) "the pool binds a roll's other result"
+    Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any binds . surveyedResolutionEffects) . snd) pool) "the pool binds a roll's other result"
     Spec.assertEqWith s "no roll binds an other result it cannot name" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 608.2f's second sentence, kept as a rule rather than as a card's default.
   -- Two actions in the pool can never be processed simultaneously, both because
@@ -7528,12 +7529,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             ObjectRef.TopOfLibrary {} -> True
             _ -> False
           _ -> False
-        holdsOne loop = any (any sequentialAction . effectWithNested) (Children.loopBodies loop)
+        holdsOne loop = Foldable.any (Foldable.any sequentialAction . effectWithNested) (Children.loopBodies loop)
         offends loop = holdsOne loop && not (ForEach.individually loop)
-        offenders = filter (anyFace (any offends . loopsOf) . Printing.card) ps
+        offenders = filter (anyFace (Foldable.any offends . loopsOf) . Printing.card) ps
     -- A guard, since a pool with no such loop at all would pass saying nothing
     -- (Soulfire Eruption reads the library top, Mutalith Vortex Beast draws).
-    Spec.assertBool s (any (anyFace (any holdsOne . loopsOf) . Printing.card) ps) "the pool holds a loop whose body cannot be processed simultaneously"
+    Spec.assertBool s (Foldable.any (anyFace (Foldable.any holdsOne . loopsOf) . Printing.card) ps) "the pool holds a loop whose body cannot be processed simultaneously"
     Spec.assertEqWith s "CR 608.2f every such loop states it" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against printed Auras restated rather than card
   -- files, as the hand-action lint below does it. Filter.IsBound is the atom, since
@@ -7569,7 +7570,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "every hand action reads only what performing it binds" $ do
     ps <- S.allPrintings s corpus
     let offenders = filter (anyFace handActionSlotsOffend . Printing.card) ps
-        prints field = any (anyFace (not . null . field) . Printing.card) ps
+        prints field = Foldable.any (anyFace (not . Foldable.null . field) . Printing.card) ps
     -- The guards, because a sweep over an empty traversal passes saying nothing.
     -- One per window, so the sweep cannot go quiet by the pool losing either, and
     -- one for a hand action that actually READS a slot -- without that last the
@@ -7580,7 +7581,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (prints Face.gameStartActions) "the pool prints a game-start action"
     Spec.assertBool
       s
-      (any (anyFace (not . all (all (Map.null . Resolve.slotsOf)) . handActions) . Printing.card) ps)
+      (Foldable.any (anyFace (not . Foldable.all (Foldable.all (Map.null . Resolve.slotsOf)) . handActions) . Printing.card) ps)
       "the pool has a hand action that reads a slot"
     Spec.assertEqWith s "no hand action reads an unbound slot" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against the printed card restated rather than a card
@@ -7596,15 +7597,15 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 103.6 every opening-hand action reveals its card or puts it onto the battlefield" $ do
     ps <- S.allPrintings s corpus
     let entersItself =
-          any
+          Foldable.any
             ( \effect -> case effect of
                 Effect.MoveToZone move -> MoveToZone.ref move == ObjectRef.InSlot Binding.triggerSource && MoveToZone.zone move == Zone.Battlefield
                 _ -> False
             )
             . HandAction.effects
-        offends = any (\action -> not (Mulligan.revealsItself action || entersItself action)) . Face.openingHandActions
+        offends = Foldable.any (\action -> not (Mulligan.revealsItself action || entersItself action)) . Face.openingHandActions
         offenders = filter (anyFace offends . Printing.card) ps
-    Spec.assertBool s (any (anyFace (any Mulligan.revealsItself . Face.openingHandActions) . Printing.card) ps) "the pool prints an opening-hand reveal"
+    Spec.assertBool s (Foldable.any (anyFace (Foldable.any Mulligan.revealsItself . Face.openingHandActions) . Printing.card) ps) "the pool prints an opening-hand reveal"
     Spec.assertEqWith s "every opening-hand action is rule 103.6a's or rule 103.6b's" (fmap (S.nameOf . Printing.card) offenders) []
     chancellor <- S.printingOf s registry "Chancellor of the Forge"
     let face = S.combinedFace chancellor
@@ -7636,17 +7637,17 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     let offends effect = case effect of
           Effect.FlipCoin flipCoin -> Maybe.isJust (FlipCoin.each flipCoin) && (FlipCoin.count flipCoin /= FlipCoin.defaultCount || FlipCoin.flipper flipCoin /= FlipCoin.defaultFlipper)
           _ -> False
-        offenders = fmap fst (filter (any (any offends . surveyedAuthoredEffects) . snd) pool)
+        offenders = fmap fst (filter (Foldable.any (Foldable.any offends . surveyedAuthoredEffects) . snd) pool)
     Spec.assertEqWith s "no card flips a per-object coin otherwise" (fmap (S.nameOf . Printing.card) offenders) []
     rakdos <- S.printingOf s registry "Rakdos, the Showstopper"
     let flips = do
           Effect.FlipCoin flipCoin <- cardAuthoredEffects (S.combinedFace rakdos)
           Monad.guard (Maybe.isJust (FlipCoin.each flipCoin))
           pure flipCoin
-    Spec.assertBool s (not (null flips) && not (any (offends . Effect.FlipCoin) flips)) "the real Rakdos, the Showstopper is accepted"
-    Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.count = FlipCount.Coins (Quantity.Type.Literal 2)})) flips) "two coins an object are rejected"
-    Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.count = FlipCount.UntilLoss FlipStop.AtLoss})) flips) "coins an object until a loss are rejected"
-    Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.flipper = PlayerRef.Relative PlayerRelation.AnyPlayer})) flips) "several flippers are rejected"
+    Spec.assertBool s (not (Foldable.null flips) && not (Foldable.any (offends . Effect.FlipCoin) flips)) "the real Rakdos, the Showstopper is accepted"
+    Spec.assertBool s (Foldable.all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.count = FlipCount.Coins (Quantity.Type.Literal 2)})) flips) "two coins an object are rejected"
+    Spec.assertBool s (Foldable.all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.count = FlipCount.UntilLoss FlipStop.AtLoss})) flips) "coins an object until a loss are rejected"
+    Spec.assertBool s (Foldable.all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.flipper = PlayerRef.Relative PlayerRelation.AnyPlayer})) flips) "several flippers are rejected"
   -- Parun.Types.FlipCount's UntilLoss stops at CR 705.2's lost flip, which a
   -- flip read for its faces never has. No printed card writes one, nor an
   -- until-loss flip by anyone but "you" (Scryfall o:"until you lose a flip",
@@ -7658,16 +7659,16 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         untilLoss count = case count of
           FlipCount.UntilLoss {} -> True
           FlipCount.Coins {} -> False
-        offenders = fmap fst (filter (any (any offends . surveyedAuthoredEffects) . snd) pool)
+        offenders = fmap fst (filter (Foldable.any (Foldable.any offends . surveyedAuthoredEffects) . snd) pool)
     Spec.assertEqWith s "no card flips for faces, or by another player, until a loss" (fmap (S.nameOf . Printing.card) offenders) []
     march <- S.printingOf s registry "Mirror March"
     let flips = do
           Effect.FlipCoin flipCoin <- cardAuthoredEffects (S.combinedFace march)
           Monad.guard (untilLoss (FlipCoin.count flipCoin))
           pure flipCoin
-    Spec.assertBool s (not (null flips) && not (any (offends . Effect.FlipCoin) flips)) "the real Mirror March is accepted"
-    Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.reading = CoinReading.Heads})) flips) "an until-loss flip for faces is rejected"
-    Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.flipper = PlayerRef.Relative PlayerRelation.AnyPlayer})) flips) "an until-loss flip by every player is rejected"
+    Spec.assertBool s (not (Foldable.null flips) && not (Foldable.any (offends . Effect.FlipCoin) flips)) "the real Mirror March is accepted"
+    Spec.assertBool s (Foldable.all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.reading = CoinReading.Heads})) flips) "an until-loss flip for faces is rejected"
+    Spec.assertBool s (Foldable.all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.flipper = PlayerRef.Relative PlayerRelation.AnyPlayer})) flips) "an until-loss flip by every player is rejected"
   -- Unprinted: a CR 705.3 statement reaching past the turn's first flip. Edgar,
   -- King of Figaro's is the only printed statement (Scryfall o:"come up heads"
   -- and o:"win those flips", 2026-11-30); a stated win on every flip would loop
@@ -7701,8 +7702,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         restrictions = do
           Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ (PlayerEffect.RestrictTargeting restriction)) <- cardAuthoredEffects face
           pure restriction
-    Spec.assertBool s (not (null restrictions) && not (offends face)) "the real Autumn's Veil is accepted"
-    Spec.assertBool s (all (\restriction -> demanding (PlayerEffect.RestrictTargeting restriction {TargetRestriction.stance = TargetStance.OneMustBeChosen})) restrictions) "its prohibition doctored to a requirement is rejected"
+    Spec.assertBool s (not (Foldable.null restrictions) && not (offends face)) "the real Autumn's Veil is accepted"
+    Spec.assertBool s (Foldable.all (\restriction -> demanding (PlayerEffect.RestrictTargeting restriction {TargetRestriction.stance = TargetStance.OneMustBeChosen})) restrictions) "its prohibition doctored to a requirement is rejected"
   -- Unprinted: a resolved "can target only" narrowing, which
   -- Parun.Engine.PlayerEffect.forbidsTargeting does not read. Scryfall o:"can
   -- target only", 2026-12-20, finds Wall of Shadows alone, a printed static; a
@@ -7718,8 +7719,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         restrictions = do
           Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ (PlayerEffect.RestrictTargeting restriction)) <- cardAuthoredEffects face
           pure restriction
-    Spec.assertBool s (not (null restrictions) && not (offends face)) "the real Autumn's Veil is accepted"
-    Spec.assertBool s (all (\restriction -> narrowing (PlayerEffect.RestrictTargeting restriction {TargetRestriction.canTargetOnly = Just (Filter.Type.HasSubtype Subtype.Wall)})) restrictions) "its prohibition narrowed to what can target only Walls is rejected"
+    Spec.assertBool s (not (Foldable.null restrictions) && not (offends face)) "the real Autumn's Veil is accepted"
+    Spec.assertBool s (Foldable.all (\restriction -> narrowing (PlayerEffect.RestrictTargeting restriction {TargetRestriction.canTargetOnly = Just (Filter.Type.HasSubtype Subtype.Wall)})) restrictions) "its prohibition narrowed to what can target only Walls is rejected"
   -- Unprinted: a shroud waiver reaching players, which
   -- Parun.Engine.PlayerEffect.ignoresPlayerHexproof would drop. Scryfall
   -- o:"as though it didn't have shroud" and o:"as though they didn't have
@@ -7736,8 +7737,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         exemptions = do
           Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ (PlayerEffect.TargetPastHexproof e)) <- cardAuthoredEffects face
           pure e
-    Spec.assertBool s (not (null exemptions) && not (offends face)) "the real Autumn Willow is accepted"
-    Spec.assertBool s (all (\e -> playersPastShroud (PlayerEffect.TargetPastHexproof e {HexproofExemption.players = True})) exemptions) "its waiver doctored to reach players is rejected"
+    Spec.assertBool s (not (Foldable.null exemptions) && not (offends face)) "the real Autumn Willow is accepted"
+    Spec.assertBool s (Foldable.all (\e -> playersPastShroud (PlayerEffect.TargetPastHexproof e {HexproofExemption.players = True})) exemptions) "its waiver doctored to reach players is rejected"
   Spec.it s "the lint itself catches a hand action naming a slot nothing binds" $ do
     leyline <- S.printingOf s registry "Leyline of the Void"
     let face = S.combinedFace leyline
@@ -7776,7 +7777,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "no card's modes share a target slot name" $ do
     ps <- S.allPrintings s corpus
     let declaring modal =
-          length (filter (not . Map.null . Mode.targetSlots) (Foldable.toList (Modal.modes modal)))
+          Foldable.length (filter (not . Map.null . Mode.targetSlots) (Foldable.toList (Modal.modes modal)))
         -- Every modal cardSlotNamesCollide sweeps, so the guard below ranges over
         -- the same four scopes the lint does rather than over the spell alone.
         modalsOf card =
@@ -7790,7 +7791,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     -- slot-declaring mode could not collide whatever the lint said. Dream's Grip
     -- is the spell that makes it real; Aether Channeler's triggered ability is
     -- the multi-mode ability nearest to it, with one declaring mode of three.
-    Spec.assertBool s (any (any ((> 1) . declaring) . overFaces modalsOf . Printing.card) ps) "the pool has a modal with two slot-declaring modes"
+    Spec.assertBool s (Foldable.any (Foldable.any ((> 1) . declaring) . overFaces modalsOf . Printing.card) ps) "the pool has a modal with two slot-declaring modes"
     Spec.assertEqWith s "no fused mode slot" (fmap (S.nameOf . Printing.card) offenders) []
   -- The sweep above passes because the pool is authored correctly, so it proves
   -- nothing about the lint. The REJECTING direction is proven here, against
@@ -7824,7 +7825,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "no card's division goes unread or is read elsewhere" $ do
     ps <- S.allPrintings s corpus
     let offenders = filter (anyFace cardDivisionsDangle . Printing.card) ps
-    Spec.assertBool s (any (anyFace (any (any (any (Maybe.isJust . TargetSlot.divided) . Mode.targetSlots) . Modal.modes) . faceModals) . Printing.card) ps) "the pool has a divided slot"
+    Spec.assertBool s (Foldable.any (anyFace (Foldable.any (Foldable.any (Foldable.any (Maybe.isJust . TargetSlot.divided) . Mode.targetSlots) . Modal.modes) . faceModals) . Printing.card) ps) "the pool has a divided slot"
     Spec.assertEqWith s "no dangling division" (fmap (S.nameOf . Printing.card) offenders) []
   -- And the rejecting direction, against Forked Lightning misauthored on
   -- purpose.
@@ -7894,7 +7895,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     porridge <- S.printingOf s registry "Three Bowls of Porridge"
     elves <- S.printingOf s registry "Llanowar Elves"
     let face = S.combinedFace pact
-        remembering = any ((/= ModeMemory.NoMemory) . Modal.memory . TriggeredAbility.modal) . Face.triggeredAbilities
+        remembering = Foldable.any ((/= ModeMemory.NoMemory) . Modal.memory . TriggeredAbility.modal) . Face.triggeredAbilities
         offenders = filter (anyFace cardRemembersUnread . Printing.card) ps
         onSpell = face {Face.spell = (Face.spell face) {Modal.memory = ModeMemory.ObjectLifetime}}
         elvesFace = S.combinedFace elves
@@ -7902,7 +7903,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (remembering face && not (cardRemembersUnread face)) "Demonic Pact's trigger remembers, and is accepted"
     Spec.assertBool s (not (cardRemembersUnread (S.combinedFace porridge))) "Three Bowls of Porridge's activated ability remembers, and is accepted"
     Spec.assertBool s (cardRemembersUnread onSpell) "a spell's memory is rejected"
-    Spec.assertBool s (any ManaAbility.isManaAbility (Face.activatedAbilities elvesFace) && cardRemembersUnread onMana) "a mana ability's memory is rejected"
+    Spec.assertBool s (Foldable.any ManaAbility.isManaAbility (Face.activatedAbilities elvesFace) && cardRemembersUnread onMana) "a mana ability's memory is rejected"
     Spec.assertEqWith s "no spell or mana ability remembers" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 603.2h's qualified clause, by ordinal: the corpus half, and the rejecting
   -- direction against Planetarium of Wan Shi Tong misauthored on purpose.
@@ -7912,7 +7913,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     let face = S.combinedFace planetarium
         renamed n = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.limit = TriggerLimit.OncePerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex n))}) (Face.triggeredAbilities face)}
         offenders = filter (anyFace cardLimitDangles . Printing.card) ps
-    Spec.assertBool s (not (null (Face.triggeredAbilities face)) && not (cardLimitDangles face)) "Planetarium's limit names its second clause, and is accepted"
+    Spec.assertBool s (not (Foldable.null (Face.triggeredAbilities face)) && not (cardLimitDangles face)) "Planetarium's limit names its second clause, and is accepted"
     Spec.assertBool s (not (cardLimitDangles (renamed 0))) "as is one naming its first"
     Spec.assertBool s (cardLimitDangles (renamed 2)) "one naming a third clause is rejected"
     Spec.assertEqWith s "no dangling limit" (fmap (S.nameOf . Printing.card) offenders) []
@@ -7937,16 +7938,16 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         asDamageSource m = case m of
           Modification.Colors ColorScope.AsDamageSource _ _ -> True
           _ -> False
-        changes sa = any asDamageSource (StaticAbility.modifications sa)
-        offending f = any (\sa -> counted sa && changes sa) (Face.staticAbilities f <> grantedStaticAbilities f)
+        changes sa = Foldable.any asDamageSource (StaticAbility.modifications sa)
+        offending f = Foldable.any (\sa -> counted sa && changes sa) (Face.staticAbilities f <> grantedStaticAbilities f)
         borrowed = filter counted (Face.staticAbilities (S.combinedFace nexus))
-        bad = concatMap (\sa -> fmap (\b -> sa {StaticAbility.affected = StaticAbility.affected b}) borrowed) (Face.staticAbilities face)
+        bad = Foldable.concatMap (\sa -> fmap (\b -> sa {StaticAbility.affected = StaticAbility.affected b}) borrowed) (Face.staticAbilities face)
         doctored = face {Face.staticAbilities = bad}
         granting = GrantedAbility.Static <$> bad
-        grantedByStatic = face {Face.staticAbilities = concatMap (\sa -> fmap (\g -> sa {StaticAbility.modifications = pure (Modification.GainAbility g)}) granting) (Face.staticAbilities face)}
+        grantedByStatic = face {Face.staticAbilities = Foldable.concatMap (\sa -> fmap (\g -> sa {StaticAbility.modifications = pure (Modification.GainAbility g)}) granting) (Face.staticAbilities face)}
         grantedByResolution = oneFaced ((vanillaFace "Granter" instantLine) {Face.spell = lintModal (fmap (\g -> Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainAbility g) (plantedRef "mt") Nothing)) granting) []})
         offenders = filter (anyFaceOrMinted offending . Printing.card) ps
-    Spec.assertBool s (any changes (Face.staticAbilities face) && not (offending face) && not (null bad)) "Ghostly Flame's change is accepted"
+    Spec.assertBool s (Foldable.any changes (Face.staticAbilities face) && not (offending face) && not (Foldable.null bad)) "Ghostly Flame's change is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches one over an nth-cast set"
     Spec.assertBool s (offending grantedByStatic) "and one a static ability grants"
     Spec.assertBool s (anyFaceOrMinted offending grantedByResolution) "and one a resolution's stored effect grants"
@@ -7958,10 +7959,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     let face = S.combinedFace quakebringer
         triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
         offends ability = Maybe.isNothing (TriggeredAbility.intervening ability) && TriggeredAbility.checked ability /= InterveningCheck.OnTriggerAndResolution
-        offending f = any offends (triggers f)
+        offending f = Foldable.any offends (triggers f)
         doctored = face {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.intervening = Nothing}) (Face.triggeredAbilities face)}
         offenders = filter (anyFace offending . Printing.card) ps
-    Spec.assertBool s (any (\a -> TriggeredAbility.checked a == InterveningCheck.OnTriggerOnly) (triggers face) && not (offending face)) "Quakebringer's checked condition is accepted"
+    Spec.assertBool s (Foldable.any (\a -> TriggeredAbility.checked a == InterveningCheck.OnTriggerOnly) (triggers face) && not (offending face)) "Quakebringer's checked condition is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a check with no condition"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 400.7d carries a cost's chosen subtype to the permanent a spell becomes
@@ -7977,10 +7978,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           CostComponent.ChooseQuality ChosenQuality.Subtype {} -> False
           CostComponent.ChooseQuality _ -> True
           _ -> False
-        offending f = Card.isPermanent f && any (any uncarried . Cost.Type.components) (spellCostsOf f)
+        offending f = Card.isPermanent f && Foldable.any (Foldable.any uncarried . Cost.Type.components) (spellCostsOf f)
         doctored = face {Face.additionalCosts = [CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice)]}
         offenders = filter (anyFace offending . Printing.card) ps
-    Spec.assertBool s (not (null (Face.additionalCosts face)) && not (offending face)) "Caller of the Hunt's creature type is accepted"
+    Spec.assertBool s (not (Foldable.null (Face.additionalCosts face)) && not (offending face)) "Caller of the Hunt's creature type is accepted"
     Spec.assertBool s (offending doctored) "a number is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 122.1: a player's counter kind is put on a player alone, so a counter
@@ -7993,15 +7994,15 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     fabrication <- S.printingOf s registry "Fabrication Module"
     let face = S.combinedFace fabrication
         triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
-        watched = concatMap (counterTriggersOf . TriggeredAbility.condition) . triggers
-        offending = any playerKindUnreached . watched
+        watched = Foldable.concatMap (counterTriggersOf . TriggeredAbility.condition) . triggers
+        offending = Foldable.any playerKindUnreached . watched
         doctor g = face {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.condition = g (TriggeredAbility.condition a)}) (Face.triggeredAbilities face)}
         rewrite g condition = case condition of
           TriggerCondition.CountersChange counterTrigger -> TriggerCondition.CountersChange (g counterTrigger)
           _ -> condition
         selfHeld = rewrite (\t -> t {CounterTrigger.holder = CounterHolder.Self})
         offenders = filter (anyFace offending . Printing.card) ps
-    Spec.assertBool s (any (Either.isLeft . CounterTrigger.kind) (watched face) && not (offending face)) "Fabrication Module's energy on its controller is accepted"
+    Spec.assertBool s (Foldable.any (Either.isLeft . CounterTrigger.kind) (watched face) && not (offending face)) "Fabrication Module's energy on its controller is accepted"
     Spec.assertBool s (offending (doctor selfHeld)) "a Self holder is rejected"
     Spec.assertBool s (offending (doctor (rewrite (\t -> t {CounterTrigger.holder = CounterHolder.Permanent (Filter.Type.And []) Nothing})))) "a holder admitting no player is rejected"
     Spec.assertBool s (offending (doctor (rewrite (\t -> t {CounterTrigger.motion = CounterMotion.Removed})))) "a removal is rejected"
@@ -8016,7 +8017,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     biomancer <- S.printingOf s registry "Benthic Biomancer"
     let face = S.combinedFace biomancer
         bare = Condition.Type.Compares (Compares.MkCompares (Quantity.Type.ObjectCounters CounterKind.PlusOnePlusOne) Comparison.Exactly (Quantity.Type.Literal 0))
-        put = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Type.Literal 1) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) Nothing Nothing Nothing)
+        put = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Type.Literal 1) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) Nothing Nothing Nothing [])
         respell clause = clause {Clause.condition = Just bare, Clause.effects = pure put}
         respellMode mode = mode {Mode.clauses = fmap respell (Mode.clauses mode)}
         respellAbility ability = ability {ActivatedAbility.modal = (ActivatedAbility.modal ability) {Modal.modes = fmap respellMode (Modal.modes (ActivatedAbility.modal ability))}}
@@ -8037,14 +8038,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
         unread clause = Maybe.isJust (Clause.ifTaken clause) || Maybe.isJust (Clause.orElse clause) || Maybe.isJust (Clause.payGate clause)
         clausesOf m = Modal.shared m <> foldMap Mode.clauses (Modal.modes m)
-        offends ability = TriggeredAbility.limit ability /= TriggerLimit.Unlimited || Modal.modeCount (TriggeredAbility.modal ability) > 1 || any unread (clausesOf (TriggeredAbility.modal ability))
-        offending f = any offends (filter ManaAbility.mayBeTriggeredManaAbility (triggers f))
+        offends ability = TriggeredAbility.limit ability /= TriggerLimit.Unlimited || Modal.modeCount (TriggeredAbility.modal ability) > 1 || Foldable.any unread (clausesOf (TriggeredAbility.modal ability))
+        offending f = Foldable.any offends (filter ManaAbility.mayBeTriggeredManaAbility (triggers f))
         doctor g = face {Face.triggeredAbilities = fmap g (Face.triggeredAbilities face)}
         limited = doctor (\a -> a {TriggeredAbility.limit = TriggerLimit.OncePerGame})
         hanging = doctor (\a -> a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = fmap (\m -> m {Mode.clauses = fmap (\c -> c {Clause.ifTaken = Just (IfTaken.AnyTaken (pure (ClauseIndex.MkClauseIndex 0)))}) (Mode.clauses m)}) (Modal.modes (TriggeredAbility.modal a))}})
         modal = doctor (\a -> a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = Modal.modes (TriggeredAbility.modal a) <> Modal.modes (TriggeredAbility.modal a)}})
         offenders = filter (anyFace offending . Printing.card) ps
-    Spec.assertBool s (any ManaAbility.mayBeTriggeredManaAbility (triggers face) && not (offending face)) "Wild Growth's trigger is a triggered mana ability, and is accepted"
+    Spec.assertBool s (Foldable.any ManaAbility.mayBeTriggeredManaAbility (triggers face) && not (offending face)) "Wild Growth's trigger is a triggered mana ability, and is accepted"
     Spec.assertBool s (offending limited) "the lint itself catches a limited one"
     Spec.assertBool s (offending modal) "the lint itself catches a two-mode one"
     Spec.assertBool s (offending hanging) "the lint itself catches an \"if you do\" clause"
@@ -8060,15 +8061,15 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     turnkey <- S.combinedFace <$> S.printingOf s registry "Mausoleum Turnkey"
     let binds slot = Maybe.isJust (SlotChooser.slot =<< TargetSlot.chooser slot)
-        modalBinds modal = any (any binds . Mode.targetSlots) (Modal.modes modal)
+        modalBinds modal = Foldable.any (Foldable.any binds . Mode.targetSlots) (Modal.modes modal)
         offending f =
-          any (modalBinds . TriggeredAbility.modal) (Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f)
-            || any (modalBinds . DungeonRoom.ability) (Face.rooms f)
+          Foldable.any (modalBinds . TriggeredAbility.modal) (Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f)
+            || Foldable.any (modalBinds . DungeonRoom.ability) (Face.rooms f)
         bound = SlotName.MkSlotName (Text.pack "chooser")
         bindChooser slot = slot {TargetSlot.chooser = fmap (\c -> c {SlotChooser.slot = Just bound}) (TargetSlot.chooser slot)}
         doctored = turnkey {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = fmap (\m -> m {Mode.targetSlots = fmap bindChooser (Mode.targetSlots m)}) (Modal.modes (TriggeredAbility.modal a))}}) (Face.triggeredAbilities turnkey)}
         offenders = filter (anyFaceOrMinted offending . Printing.card) ps
-    Spec.assertBool s (any (any (any (Maybe.isJust . TargetSlot.chooser) . Mode.targetSlots) . Modal.modes . TriggeredAbility.modal) (Face.triggeredAbilities turnkey) && not (offending turnkey)) "Mausoleum Turnkey's trigger names a chooser binding no seat, and is accepted"
+    Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any (Maybe.isJust . TargetSlot.chooser) . Mode.targetSlots) . Modal.modes . TriggeredAbility.modal) (Face.triggeredAbilities turnkey) && not (offending turnkey)) "Mausoleum Turnkey's trigger names a chooser binding no seat, and is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a trigger binding its chooser's seat"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 734.1 with CR 508.1g: a mana ability exerting an attacker exerted as it
@@ -8083,17 +8084,17 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     elves <- S.combinedFace <$> S.printingOf s registry "Llanowar Elves"
     sliver <- S.combinedFace <$> S.printingOf s registry "Manaweft Sliver"
     levitation <- S.combinedFace <$> S.printingOf s registry "Levitation"
-    let exertsAttacking keywords = any (\keyword -> case keyword of Keyword.Exert _ -> True; _ -> False) (keywords :: [Keyword.Keyword])
-        exertsForMana ability = ManaAbility.isManaAbility ability && elem CostComponent.ExertThis (Cost.Type.components (ActivatedAbility.cost ability))
+    let exertsAttacking keywords = Foldable.any (\keyword -> case keyword of Keyword.Exert _ -> True; _ -> False) (keywords :: [Keyword.Keyword])
+        exertsForMana ability = ManaAbility.isManaAbility ability && Foldable.elem CostComponent.ExertThis (Cost.Type.components (ActivatedAbility.cost ability))
         grantedKeywords f = do
           Modification.GainKeyword keyword <-
-            concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities f) <> do
+            Foldable.concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities f) <> do
               Effect.ModifyTarget m <- cardResolutionEffects f
               pure (ModifyTarget.modification m)
           pure keyword
         offending f =
-          (exertsAttacking (Map.keys (Face.keywords f)) && any exertsForMana (Face.activatedAbilities f))
-            || any exertsForMana (grantedActivatedAbilities f)
+          (exertsAttacking (Map.keys (Face.keywords f)) && Foldable.any exertsForMana (Face.activatedAbilities f))
+            || Foldable.any exertsForMana (grantedActivatedAbilities f)
             || exertsAttacking (grantedKeywords f)
         exerting ability = ability {ActivatedAbility.cost = (ActivatedAbility.cost ability) {Cost.Type.components = Cost.Type.components (ActivatedAbility.cost ability) <> [CostComponent.ExertThis]}}
         ritualist = elves {Face.activatedAbilities = fmap exerting (Face.activatedAbilities elves)}
@@ -8115,7 +8116,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             levitation
         offenders = filter (anyFace offending . Printing.card) ps
     Spec.assertBool s (exertsAttacking (Map.keys (Face.keywords initiate)) && not (offending initiate)) "Glory-Bound Initiate exerts as it attacks, and is accepted"
-    Spec.assertBool s (any exertsForMana (Face.activatedAbilities ritualist) && not (offending ritualist)) "a mana ability exerting itself alone is accepted"
+    Spec.assertBool s (Foldable.any exertsForMana (Face.activatedAbilities ritualist) && not (offending ritualist)) "a mana ability exerting itself alone is accepted"
     Spec.assertBool s (not (offending sliver) && not (offending levitation)) "Manaweft Sliver's and Levitation's grants are accepted"
     Spec.assertBool s (offending both) "the lint itself catches a face carrying both"
     Spec.assertBool s (offending grantingMana) "the lint itself catches a granted mana ability that exerts"
@@ -8129,8 +8130,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     elves <- S.combinedFace <$> S.printingOf s registry "Llanowar Elves"
     let colorless = ManaSymbol.OfType ManaType.Colorless
-        costsColorless ability = ManaAbility.isManaAbility ability && any (elem colorless . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost ability))
-        offending f = any costsColorless (Face.activatedAbilities f <> grantedActivatedAbilities f)
+        costsColorless ability = ManaAbility.isManaAbility ability && Foldable.any (Foldable.elem colorless . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost ability))
+        offending f = Foldable.any costsColorless (Face.activatedAbilities f <> grantedActivatedAbilities f)
         doctored = elves {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.cost = (ActivatedAbility.cost a) {Cost.Type.mana = Just (ManaCost.MkManaCost [colorless])}}) (Face.activatedAbilities elves)}
     Spec.assertBool s (not (offending elves)) "Llanowar Elves is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a mana ability costing {C}"
@@ -8146,9 +8147,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           ManaR.producer row == ManaProducer.YourSpellOrAbility
             && ( ManaR.amount row /= ManaScale.Keeps
                    || Maybe.isJust (ManaR.atLeast row)
-                   || not (all (\p -> case p of ManaInstead.OfType _ -> True; ManaInstead.AnyColor -> False; ManaInstead.ChosenColor -> False) (ManaR.produces row))
+                   || not (Foldable.all (\p -> case p of ManaInstead.OfType _ -> True; ManaInstead.AnyColor -> False; ManaInstead.ChosenColor -> False) (ManaR.produces row))
                )
-        offending f = any (\r -> case r of ReplacementEffect.ManaR row -> beyond row; _ -> False) (cardReplacementEffects f)
+        offending f = Foldable.any (\r -> case r of ReplacementEffect.ManaR row -> beyond row; _ -> False) (cardReplacementEffects f)
         doctor r = case r of
           ReplacementEffect.ManaR row -> ReplacementEffect.ManaR row {ManaR.amount = ManaScale.Times 2}
           _ -> r
@@ -8163,14 +8164,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- half, with the same shape the slot-name pair above has.
   Spec.it s "no card's either-or names a sibling that does not name it back" $ do
     ps <- S.allPrintings s corpus
-    let branching = any (any (Maybe.isJust . Clause.orElse) . Mode.clauses) . Modal.modes
+    let branching = Foldable.any (Foldable.any (Maybe.isJust . Clause.orElse) . Mode.clauses) . Modal.modes
         offenders = filter (anyFace cardBranchesAreAsymmetric . Printing.card) ps
     -- Guards against passing vacuously: a pool where no clause branches at all
     -- could not offend whatever the lint said. Twiddle, Teardrop Kami, Keys to
     -- the House, Worms of the Earth, Great Intelligence's Plan and Shifting
     -- Ceratops all carry one -- spells, activated abilities and a triggered one
     -- -- and Keys, the Plan and the Ceratops print no "may" over the branches.
-    Spec.assertBool s (any (anyFace (any branching . faceModals) . Printing.card) ps) "the pool has a clause carrying an either-or"
+    Spec.assertBool s (Foldable.any (anyFace (Foldable.any branching . faceModals) . Printing.card) ps) "the pool has a clause carrying an either-or"
     Spec.assertEqWith s "no half-named branch" (fmap (S.nameOf . Printing.card) offenders) []
   -- And the rejecting direction, against Twiddle misauthored on purpose -- never
   -- a card file, since a card that offends a lint must not be loadable.
@@ -8183,7 +8184,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- the offender and the assertion pass without the arm under test.
         rewrite :: [(Int, Maybe OrElse.OrElse)] -> Face.Face Card.Type.Card
         rewrite edits =
-          let overClauses clauses = foldr (\(i, orElse) -> Seq.adjust' (\clause -> clause {Clause.orElse = orElse}) i) clauses edits
+          let overClauses clauses = Foldable.foldr (\(i, orElse) -> Seq.adjust' (\clause -> clause {Clause.orElse = orElse}) i) clauses edits
               overMode mode = mode {Mode.clauses = overClauses (Mode.clauses mode)}
            in face {Face.spell = (Face.spell face) {Modal.modes = fmap overMode (Modal.modes (Face.spell face))}}
         -- Twiddle's own chooser, the unmarked "you" (CR 405.4): every offender
@@ -8231,11 +8232,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- names: the corpus half.
   Spec.it s "no card states a mana part beside a cost described in terms of another object" $ do
     ps <- S.allPrintings s corpus
-    let describes = any (any (any (maybe False (Maybe.isJust . PayGate.basis) . Clause.payGate) . Mode.clauses) . Modal.modes) . faceModals
+    let describes = Foldable.any (Foldable.any (Foldable.any (maybe False (Maybe.isJust . PayGate.basis) . Clause.payGate) . Mode.clauses) . Modal.modes) . faceModals
         offenders = filter (anyFace cardCostBasisStatesMana . Printing.card) ps
     -- Guards against passing vacuously, the either-or sweep's reason: Flash is
     -- the one card in the pool describing its cost at all.
-    Spec.assertBool s (any (anyFace describes . Printing.card) ps) "the pool has a gate whose cost is described"
+    Spec.assertBool s (Foldable.any (anyFace describes . Printing.card) ps) "the pool has a gate whose cost is described"
     Spec.assertEqWith s "no doubly stated mana part" (fmap (S.nameOf . Printing.card) offenders) []
   -- And the rejecting direction, against Flash misauthored on purpose.
   Spec.it s "the lint itself catches a described cost that also states mana" $ do
@@ -8252,8 +8253,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- to My Command's.
   Spec.it s "no card writes a joint offer the team cannot split" $ do
     ps <- S.allPrintings s corpus
-    let joint = any (any ((== PayerGrouping.Jointly) . PayGate.grouping) . payGatesOf) . faceModals
-    Spec.assertBool s (any (anyFace joint . Printing.card) ps) "the pool has a joint offer"
+    let joint = Foldable.any (Foldable.any ((== PayerGrouping.Jointly) . PayGate.grouping) . payGatesOf) . faceModals
+    Spec.assertBool s (Foldable.any (anyFace joint . Printing.card) ps) "the pool has a joint offer"
     Spec.assertEqWith s "no unsplittable joint offer" (fmap (S.nameOf . Printing.card) (filter (anyFace cardJointUnsplittable . Printing.card) ps)) []
   -- And the rejecting direction, against My Forces Are Innumerable misauthored
   -- on purpose.
@@ -8335,7 +8336,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Zenith Flare once carried SpendOnlyOnX on a spell with no {X} (#12369).
   Spec.it s "CR 107.3 no face spends only on X without an {X} in its cost" $ do
     ps <- S.allPrintings s corpus
-    Spec.assertBool s (not (all (all (null . Face.castingRestrictions) . overFaces pure . Printing.card) ps)) "the pool has a face with a casting restriction"
+    Spec.assertBool s (not (Foldable.all (Foldable.all (Foldable.null . Face.castingRestrictions) . overFaces pure . Printing.card) ps)) "the pool has a face with a casting restriction"
     Spec.assertEqWith s "no X-less spend-only-on-X" (fmap (S.nameOf . Printing.card) (filter (anyFace spendOnlyOnXWithoutX . Printing.card) ps)) []
   Spec.it s "the lint itself catches spend-only-on-X without an {X}" $ do
     flare <- S.printingOf s registry "Zenith Flare"
@@ -8351,7 +8352,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- which only Parun.Engine.Cost.splitX lays on a total cost.
   Spec.it s "no card writes a confined X symbol" $ do
     let writes = (> 0) . surveyedAtoms (Text.pack "ConfinedX")
-    Spec.assertEqWith s "no card writes a confined X symbol" (fmap (S.nameOf . Printing.card . fst) (filter (any writes . snd) pool)) []
+    Spec.assertEqWith s "no card writes a confined X symbol" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any writes . snd) pool)) []
     drain <- S.printingOf s registry "Drain Life"
     let face = S.combinedFace drain
         doctored = face {Face.manaCost = Just (ManaCost.MkManaCost [ManaSymbol.ConfinedX (Set.singleton (ManaType.Colored Color.Black))])}
@@ -8360,8 +8361,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Unprinted: assist (CR 702.132a) beside a spend-only-on-X restriction,
   -- which would let the chosen player pay the confined X (Cost.genericOf).
   Spec.it s "no card has assist and spends only some mana on X" $ do
-    let offends face = Map.member Keyword.Assist (Face.keywords face) && any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
-    Spec.assertEqWith s "no card has assist and spends only some mana on X" (fmap (S.nameOf . Printing.card . fst) (filter (any (offends . surveyedFace) . snd) pool)) []
+    let offends face = Map.member Keyword.Assist (Face.keywords face) && Foldable.any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
+    Spec.assertEqWith s "no card has assist and spends only some mana on X" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (offends . surveyedFace) . snd) pool)) []
     drain <- S.printingOf s registry "Drain Life"
     binox <- S.printingOf s registry "Charging Binox"
     let face = S.combinedFace drain
@@ -8522,9 +8523,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- mana whose CR 106.6 restriction differs (Parun.Engine.Mana's routeAccess):
   -- the corpus half.
   Spec.it s "CR 106.6 no card writes a second tap-for-mana restriction" $ do
-    let faces = concatMap (\c -> surveyedFace c : surveyedMinted c) (concatMap snd pool)
-    Spec.assertBool s (not (all (all (null . surveyedMinted) . snd) pool)) "the pool mints faces"
-    Spec.assertBool s (not (all (null . cardTapForManaRestrictions) faces)) "the pool has a tap-for-mana grant"
+    let faces = Foldable.concatMap (\c -> surveyedFace c : surveyedMinted c) (Foldable.concatMap snd pool)
+    Spec.assertBool s (not (Foldable.all (Foldable.all (Foldable.null . surveyedMinted) . snd) pool)) "the pool mints faces"
+    Spec.assertBool s (not (Foldable.all (Foldable.null . cardTapForManaRestrictions) faces)) "the pool has a tap-for-mana grant"
     Spec.assertBool s (not (tapForManaRestrictionsDiffer faces)) "the pool's grants carry one restriction"
   -- And the rejecting direction, against Piracy misauthored on purpose.
   Spec.it s "the lint itself catches a second tap-for-mana restriction" $ do
@@ -8540,8 +8541,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- addition whose colour is chosen is its clause's only one: the corpus half.
   Spec.it s "CR 608.2c an addition choosing its source's colour is its clause's only addition" $ do
     ps <- S.allPrintings s corpus
-    let chooses = any (any (any (any ManaAddition.choosesColor . clauseAdditions) . Mode.clauses) . Modal.modes) . faceModals
-    Spec.assertBool s (any (anyFace chooses . Printing.card) ps) "the pool has an addition choosing its source's colour"
+    let chooses = Foldable.any (Foldable.any (Foldable.any (Foldable.any ManaAddition.choosesColor . clauseAdditions) . Mode.clauses) . Modal.modes) . faceModals
+    Spec.assertBool s (Foldable.any (anyFace chooses . Printing.card) ps) "the pool has an addition choosing its source's colour"
     Spec.assertEqWith s "no such addition shares its clause" (fmap (S.nameOf . Printing.card) (filter (anyFace cardChoosingAdditionShares . Printing.card) ps)) []
   -- And the rejecting direction, against Foraging Wickermaw misauthored on purpose.
   Spec.it s "the lint itself catches a choosing addition beside another" $ do
@@ -8558,7 +8559,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- happens to name all fail here. A hand-kept list is exactly what forgets
   -- the file nobody loads.
   Spec.it s "every file in data/cards is filed under its card's joined face names" $ do
-    Spec.assertBool s (not (null corpus)) "the corpus is not empty"
+    Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
     let offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->
@@ -8578,7 +8579,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- lets a targeted mode be chosen twice. fusedFace answers Nothing for it too,
   -- so this check keeps it out of the pool; the case below proves the refusals.
   Spec.it s "CR 702.102 every card with fuse has a fused face" $ do
-    Spec.assertBool s (not (null corpus)) "the corpus is not empty"
+    Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
     let offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->
@@ -8600,40 +8601,40 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 407.3: a card is ante-only exactly when it prints the ante reminder.
   -- The engine reads the flag and never the text; this pins the two together.
   Spec.it s "CR 407.3 a card is ante-only exactly when it prints the ante reminder" $ do
-    Spec.assertBool s (not (null corpus)) "the corpus is not empty"
+    Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
     let reminder = Text.pack "playing for ante"
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->
             let faces = Foldable.toList (Card.Type.faces card)
-                prints = any (maybe False (Text.isInfixOf reminder) . Face.oracleText) faces
-                flagged = any Face.anteOnly faces
+                prints = Foldable.any (maybe False (Text.isInfixOf reminder) . Face.oracleText) faces
+                flagged = Foldable.any Face.anteOnly faces
              in if prints == flagged then Nothing else Just (path <> ": prints the ante reminder " <> show prints <> " but anteOnly is " <> show flagged)
     Spec.assertEqWith s "every ante card is flagged, and only those" (Maybe.mapMaybe offends corpus) []
   -- CR 207.5: a card circles two colours exactly when it prints the
   -- instruction; Parun.Legality reads the flag and never the text.
   Spec.it s "CR 207.5 a card circles two colours exactly when it prints the instruction" $ do
-    Spec.assertBool s (not (null corpus)) "the corpus is not empty"
+    Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
     let line = Text.pack "circle two of the colors"
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->
             let faces = Foldable.toList (Card.Type.faces card)
-                prints = any (maybe False (Text.isInfixOf line) . Face.oracleText) faces
-                flagged = any Face.circlesTwo faces
+                prints = Foldable.any (maybe False (Text.isInfixOf line) . Face.oracleText) faces
+                flagged = Foldable.any Face.circlesTwo faces
              in if prints == flagged then Nothing else Just (path <> ": prints the instruction " <> show prints <> " but circlesTwo is " <> show flagged)
     Spec.assertEqWith s "every card printing the instruction is flagged, and only those" (Maybe.mapMaybe offends corpus) []
   -- CR 100.2a: a card carries a deck limit exactly when it prints "A deck can
   -- have"; Parun.Legality reads the field and never the text.
   Spec.it s "CR 100.2a a card carries a deck limit exactly when it prints one" $ do
-    Spec.assertBool s (not (null corpus)) "the corpus is not empty"
+    Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
     let line = Text.pack "A deck can have"
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->
             let faces = Foldable.toList (Card.Type.faces card)
-                prints = any (maybe False (Text.isInfixOf line) . Face.oracleText) faces
-                carries = any (Maybe.isJust . Face.deckLimit) faces
+                prints = Foldable.any (maybe False (Text.isInfixOf line) . Face.oracleText) faces
+                carries = Foldable.any (Maybe.isJust . Face.deckLimit) faces
              in if prints == carries then Nothing else Just (path <> ": prints a deck limit " <> show prints <> " but carries one " <> show carries)
     Spec.assertEqWith s "every card printing a deck limit carries one, and only those" (Maybe.mapMaybe offends corpus) []
   -- CR 701.16a: an ability flags Create.investigate exactly when its Oracle
@@ -8667,7 +8668,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- owner, and CR 407.4 makes Effect.Ante the only road into the ante: a
   -- MoveToZone into the ante has no player to check ownership against.
   Spec.it s "CR 407.3/407.4 only an ante-only card antes or changes an owner, and antes only through Effect.Ante" $ do
-    Spec.assertBool s (not (null corpus)) "the corpus is not empty"
+    Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
     let antes effect = case effect of
           Effect.Ante {} -> True
           Effect.SetOwner {} -> True
@@ -8680,11 +8681,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->
             let faces = Foldable.toList (Card.Type.faces card)
-                effects = concatMap cardResolutionEffects faces
-             in if any movesIntoAnte effects
+                effects = Foldable.concatMap cardResolutionEffects faces
+             in if Foldable.any movesIntoAnte effects
                   then Just (path <> ": a MoveToZone into the ante skips CR 407.4's owner check")
                   else
-                    if any antes effects && not (any Face.anteOnly faces)
+                    if Foldable.any antes effects && not (Foldable.any Face.anteOnly faces)
                       then Just (path <> ": antes or changes an owner without printing the CR 407.3 reminder")
                       else Nothing
     Spec.assertEqWith s "every ante is an ante card's Effect.Ante" (Maybe.mapMaybe offends corpus) []
@@ -8693,14 +8694,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- the pile disagree between an ownership change and its move (CR 407.3).
   -- A HeldBy Owner beside `whose` is an arrival read ("into your hand").
   Spec.it s "CR 400.1 a card-leaves trigger names whose pile through whose, never HeldBy Owner alone" $ do
-    Spec.assertBool s (not (null corpus)) "the corpus is not empty"
+    Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
     let piles = [Zone.Library, Zone.Hand, Zone.Graveyard]
         ownedByConjunct f = case f of
           Filter.Type.HeldBy Holder.Owner _ -> True
-          Filter.Type.And fs -> any ownedByConjunct fs
+          Filter.Type.And fs -> Foldable.any ownedByConjunct fs
           _ -> False
         oldStyle t = case LeavesZoneTrigger.card t of
-          ActingPermanent.Matching f -> List.elem (LeavesZoneTrigger.from t) piles && Maybe.isNothing (LeavesZoneTrigger.whose t) && ownedByConjunct f
+          ActingPermanent.Matching f -> Foldable.elem (LeavesZoneTrigger.from t) piles && Maybe.isNothing (LeavesZoneTrigger.whose t) && ownedByConjunct f
           ActingPermanent.Self -> False
         offendingCondition condition = case condition of
           TriggerCondition.LeavesZone t -> oldStyle t
@@ -8708,8 +8709,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->
-            let conditions = concatMap (fmap TriggeredAbility.condition . Face.triggeredAbilities) (Card.Type.faces card)
-             in if any offendingCondition conditions then Just (path <> ": reads 'your' pile as HeldBy Owner; use whose") else Nothing
+            let conditions = Foldable.concatMap (fmap TriggeredAbility.condition . Face.triggeredAbilities) (Card.Type.faces card)
+             in if Foldable.any offendingCondition conditions then Just (path <> ": reads 'your' pile as HeldBy Owner; use whose") else Nothing
     Spec.assertEqWith s "every card-leaves 'your' is whose" (Maybe.mapMaybe offends corpus) []
   -- The other direction: the sweep above SLUGIFIES the stem before comparing
   -- it to Registry.filedAs, so a committed Wax-Wane.json would still pass it --
@@ -8721,9 +8722,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "every file name in data/cards is already a slug" $ do
     let root = Registry.rootIn dataRoot
     entries <- Directory.listDirectory root
-    let stems = fmap (reverse . drop (length ".json") . reverse) (filter (List.isSuffixOf ".json") entries)
-    Spec.assertBool s (not (null stems)) "the corpus is not empty"
-    mapM_
+    let stems = fmap (reverse . drop (Foldable.length (".json" :: String)) . reverse) (filter (List.isSuffixOf ".json") entries)
+    Spec.assertBool s (not (Foldable.null stems)) "the corpus is not empty"
+    Foldable.traverse_
       ( \stem ->
           Spec.assertEqWith
             s
@@ -8739,7 +8740,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- depth and a library walk under most of these opcodes is a card-data error
   -- rather than a printing.
   Spec.it s "every ObjectRef-taking opcode reports the refs it holds" $ do
-    Spec.assertBool s (not (null objectRefPositions)) "the planted positions are not empty"
+    Spec.assertBool s (not (Foldable.null objectRefPositions)) "the planted positions are not empty"
     Spec.assertEqWith
       s
       "each planted position answers with its own ref"
@@ -8749,7 +8750,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.CardSpec's plural-slot lint. Planted for objectRefPositions' reason: a
   -- second PlayerRef field on a payload that already has one compiles.
   Spec.it s "every PlayerRef-taking opcode reports the references it holds" $ do
-    Spec.assertBool s (not (null playerRefPositions)) "the planted positions are not empty"
+    Spec.assertBool s (not (Foldable.null playerRefPositions)) "the planted positions are not empty"
     Spec.assertEqWith
       s
       "each planted position answers with its own reference"
@@ -8861,7 +8862,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- Parametric in what the amount reads: X here, the total mana spent in
         -- spellReadsSpent below.
         entryCountersRead readsOff rows =
-          or $ do
+          Foldable.or $ do
             rewrite <- do
               ReplacementEffect.EntryR (EntryR.MkEntryR _ r) <- rows
               pure r
@@ -8885,7 +8886,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- placing counters: Neverwinter Hydra's "roll X d6", which
         -- Parun.Engine.Resolve.Effect.runEntryEffect answers with the announcement.
         entryEffectsReadX rows =
-          or $ do
+          Foldable.or $ do
             effects <- do
               ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ e)) <- rows
               pure e
@@ -8894,7 +8895,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- Monster's "exile X creature cards", through the count or the counters
         -- each card buys.
         entryExileReadsX rows =
-          or $ do
+          Foldable.or $ do
             exile <- do
               ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ExileFromGraveyard e)) <- rows
               pure e
@@ -8910,7 +8911,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- Parametric in what the modal reads: X here, the mana spent in
         -- spellReadsSpent below.
         entersTriggerReads readsOff c =
-          any
+          Foldable.any
             (\ability -> TriggeredAbility.condition ability == TriggerCondition.Enters EntersTrigger.defaultValue && readsOff (TriggeredAbility.modal ability))
             (Face.triggeredAbilities c)
         entersTriggerReadsX = entersTriggerReads (\modal -> modalReadsAnnouncedX modal || Resolve.hasRead StaticRead.ReadsX (Modal.allEffects modal))
@@ -8918,7 +8919,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- reading the X of the spell that is its source (Photon Blast Barrage's
         -- "copy it X times").
         castTriggerReadsX c =
-          any
+          Foldable.any
             (\ability -> isSelfCast (TriggeredAbility.condition ability) && Resolve.hasRead StaticRead.ReadsX (Modal.allEffects (TriggeredAbility.modal ability)))
             (Face.triggeredAbilities c)
         isSelfCast condition = case condition of
@@ -8928,11 +8929,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- row carries the announcement (ravenous, CR 702.156a, on Jacked Rabbit).
         -- Read off the mint rather than named here, so the next such keyword owes
         -- this lint no arm.
-        mintedCountersReadX c = any (entryCountersReadX . flip KeywordEngine.mintedReplacementsFor 1) (Map.keys (Face.keywords c))
+        mintedCountersReadX c = Foldable.any (entryCountersReadX . flip KeywordEngine.mintedReplacementsFor 1) (Map.keys (Face.keywords c))
         -- CR 702.153a's reader: the copy's loyalty is the X its casualty cost
         -- announced (Ob Nixilis, the Adversary's "Casualty X").
         casualtyCopyReadsX c =
-          or
+          Foldable.or
             ( do
                 Keyword.Casualty casualty <- Set.toList (Face.keywordSet c)
                 pure (Casualty.copyLoyalty casualty == Just Loyalty.Variable)
@@ -8940,13 +8941,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         readsX c =
           Resolve.hasRead StaticRead.ReadsX (Card.allEffects c)
             || Face.loyalty c == Just Loyalty.Variable
-            || entryCountersReadX (concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
-            || entryEffectsReadX (concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
-            || entryExileReadsX (concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
-            || asCopyAmountRead (Quantity.hasRead StaticRead.ReadsX) (concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
+            || entryCountersReadX (Foldable.concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
+            || entryEffectsReadX (Foldable.concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
+            || entryExileReadsX (Foldable.concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
+            || asCopyAmountRead (Quantity.hasRead StaticRead.ReadsX) (Foldable.concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
             || mintedCountersReadX c
             || casualtyCopyReadsX c
-            || any declaresVariable (announcedGateCostsOf (Face.spell c))
+            || Foldable.any declaresVariable (announcedGateCostsOf (Face.spell c))
             || modalReadsAnnouncedX (Face.spell c)
             || entersTriggerReadsX c
             || castTriggerReadsX c
@@ -8957,24 +8958,24 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- A clause's own "if" reading X (Clause.condition), which Modal.allEffects
         -- drops: Multiple Choice's "If X is 1". The spell's own clauses only,
         -- filterReadsX's reason.
-        clauseGateReadsX c = any (Resolve.conditionHasRead StaticRead.ReadsX) (modalClauseConditions (Face.spell c))
+        clauseGateReadsX c = Foldable.any (Resolve.conditionHasRead StaticRead.ReadsX) (modalClauseConditions (Face.spell c))
         -- A Filter comparing against X itself (Operand.AmountInSlot), which no
         -- Quantity holds: Punishment's "with mana value X". The spell's own
         -- filters only: an activated ability's X is its own cost's (Citanul
         -- Flute), the CR 602.2b lint below.
-        filterReadsX c = any (Set.member Binding.variableX . BoundSlots.boundSlots . snd) (modalFilters (Face.spell c))
+        filterReadsX c = Foldable.any (Set.member Binding.variableX . BoundSlots.boundSlots . snd) (modalFilters (Face.spell c))
         -- CR 601.2f's reader: the spell's own reduction counting the X its
         -- additional cost announced (Torgaar, Famine Incarnate's "for each
         -- creature sacrificed this way").
-        selfReductionReadsX c = any (Quantity.hasRead StaticRead.ReadsX . CostReduction.perEach) (Face.costReductions c)
+        selfReductionReadsX c = Foldable.any (Quantity.hasRead StaticRead.ReadsX . CostReduction.perEach) (Face.costReductions c)
         -- CR 702.37f / 702.168e's reader: a turned-face-up ability reading the X
         -- chosen for the morph or disguise cost, through its effects (Warbreak
         -- Trumpeter's X Goblins) or its target count (Aurelia's Vindicator). Its
         -- declarer is that cost rather than a spell cost, so the pair is also
         -- checked on its own below: a turn-up X declared and never read, or read
         -- and never declared, is an offender whatever the spell costs say.
-        turnedUpReadsX c = any (\t -> Resolve.hasRead StaticRead.ReadsX (Modal.allEffects (TriggeredAbility.modal t)) || modalReadsAnnouncedX (TriggeredAbility.modal t)) (turnedUpTriggers c)
-        turnUpDeclaresX c = any declaresVariable (turnUpCostsOf c)
+        turnedUpReadsX c = Foldable.any (\t -> Resolve.hasRead StaticRead.ReadsX (Modal.allEffects (TriggeredAbility.modal t)) || modalReadsAnnouncedX (TriggeredAbility.modal t)) (turnedUpTriggers c)
+        turnUpDeclaresX c = Foldable.any declaresVariable (turnUpCostsOf c)
         -- CR 601.2h's reader of a declared X: the spell's own "amount of mana
         -- spent to cast this spell", which X's mana is part of (Molten Note),
         -- or the CR 614.1c counters the permanent enters with read off that
@@ -8988,8 +8989,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         spellReadsSpent c =
           Resolve.hasRead StaticRead.ReadsManaSpent (Modal.allEffects (Face.spell c))
             || entersTriggerReads (Resolve.hasRead StaticRead.ReadsManaSpent . Modal.allEffects) c
-            || entryCountersRead (Quantity.hasRead StaticRead.ReadsManaSpent) (concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
-            || asCopyAmountRead (Quantity.hasRead StaticRead.ReadsManaSpent) (concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
+            || entryCountersRead (Quantity.hasRead StaticRead.ReadsManaSpent) (Foldable.concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
+            || asCopyAmountRead (Quantity.hasRead StaticRead.ReadsManaSpent) (Foldable.concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
         -- CR 702.44a's reader: sunburst counts the colours of the mana spent
         -- to cast the spell, X's among them (Engineered Explosives). Like
         -- spellReadsSpent, it answers only for a spell declaring X.
@@ -8997,13 +8998,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- CR 707.5's offer bounded by an amount (Parun.Types.AsCopy's), read
         -- at the entry like entryCountersRead's counters.
         asCopyAmountRead readsOff rows =
-          or $ do
+          Foldable.or $ do
             asCopy <- do
               ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy a)) <- rows
               pure a
             fmap readsOff (Maybe.maybeToList (AsCopy.amount asCopy))
         offends f =
-          let spellDeclaresX = any declaresVariable (spellCostsOf f)
+          let spellDeclaresX = Foldable.any declaresVariable (spellCostsOf f)
            in ((readsX f || (spellDeclaresX && (spellReadsSpent f || sunburstReadsSpent f))) /= (spellDeclaresX || turnUpDeclaresX f))
                 || (not spellDeclaresX && turnUpDeclaresX f /= turnedUpReadsX f)
         offenders = filter (anyFace offends . Printing.card) ps
@@ -9034,15 +9035,15 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- beyond the first".
   Spec.it s "CR 601.2b a count announced beside X is read by the spell's own reduction or grows its own cost, and is declared nowhere else" $ do
     ps <- S.allPrintings s corpus
-    let declared f = Set.fromList (concatMap Cost.announcedCounts (spellCostsOf f))
+    let declared f = Set.fromList (Foldable.concatMap Cost.announcedCounts (spellCostsOf f))
         targeted f = foldMap (Map.keysSet . Mode.targetSlots) (Modal.modes (Face.spell f))
         read_ f = Set.difference (Set.delete Binding.variableX (foldMap (QuantitySlot.slots . CostReduction.perEach) (Face.costReductions f))) (targeted f)
-        grows f slot = any (any (Cost.componentDemandGrowsWith slot) . Cost.Type.components) (spellCostsOf f)
-        activated f = concatMap (concatMap Cost.announcedCounts . activationCostsOf) (Face.activatedAbilities f)
+        grows f slot = Foldable.any (Foldable.any (Cost.componentDemandGrowsWith slot) . Cost.Type.components) (spellCostsOf f)
+        activated f = Foldable.concatMap (Foldable.concatMap Cost.announcedCounts . activationCostsOf) (Face.activatedAbilities f)
         offends f =
           not (Set.isSubsetOf (read_ f) (declared f))
-            || not (all (grows f) (Set.difference (declared f) (read_ f)))
-            || not (null (activated f))
+            || not (Foldable.all (grows f) (Set.difference (declared f) (read_ f)))
+            || not (Foldable.null (activated f))
         offenders = filter (anyFace offends . Printing.card) ps
     Spec.assertEqWith s "a count is read or grows its cost iff declared" (fmap (S.nameOf . Printing.card) offenders) []
     sorrow <- S.printingOf s registry "March of Wretched Sorrow"
@@ -9082,22 +9083,22 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 101.1 every printing whose X the board cannot refuse states a maximum for it" $ do
     ps <- S.allPrintings s corpus
     let unrefusable c = declaresVariable c && not (Cost.demandGrowsWithX c)
-        unrefusableX = any unrefusable . spellCostsOf
-        unrefusableAbility ab = any unrefusable (activationCostsOf ab)
+        unrefusableX = Foldable.any unrefusable . spellCostsOf
+        unrefusableAbility ab = Foldable.any unrefusable (activationCostsOf ab)
         unbounded f =
-          (unrefusableX f && null (Face.maximumX f))
-            || any (\ab -> unrefusableAbility ab && null (ActivatedAbility.maximumX ab)) (Face.activatedAbilities f)
+          (unrefusableX f && Foldable.null (Face.maximumX f))
+            || Foldable.any (\ab -> unrefusableAbility ab && Foldable.null (ActivatedAbility.maximumX ab)) (Face.activatedAbilities f)
         offenders = filter (anyFace unbounded . Printing.card) ps
     -- Guards each half against passing vacuously: the pool must hold a spell and
     -- an ability whose X reaches a cost only through a component with no growing
     -- demand (Soul Immolation's blight X, Blighted Nightmare's).
     Spec.assertBool
       s
-      (any (anyFace unrefusableX . Printing.card) ps)
+      (Foldable.any (anyFace unrefusableX . Printing.card) ps)
       "the pool has a printing whose X the board cannot refuse"
     Spec.assertBool
       s
-      (any (anyFace (any unrefusableAbility . Face.activatedAbilities) . Printing.card) ps)
+      (Foldable.any (anyFace (Foldable.any unrefusableAbility . Face.activatedAbilities) . Printing.card) ps)
       "and an activated ability whose X the board cannot refuse"
     Spec.assertEqWith s "every one of them states a maximum" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint above, one rule over: Cost.payAction climbs the same ascending
@@ -9117,12 +9118,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         offends ability =
           (declaresVariable (Suspend.cost ability) && not (Cost.demandGrowsWithX (Suspend.cost ability)))
             || variableCounters ability /= declaresVariable (Suspend.cost ability)
-        offenders = filter (any offends . suspendsOf) ps
+        offenders = filter (Foldable.any offends . suspendsOf) ps
     -- Guards the sweep against passing vacuously: the pool must hold a "Suspend
     -- X" line at all (Benalish Commander).
     Spec.assertBool
       s
-      (any (any variableCounters . suspendsOf) ps)
+      (Foldable.any (Foldable.any variableCounters . suspendsOf) ps)
       "the pool has a suspend whose N is CR 107.3d's chosen X"
     Spec.assertEqWith s "and every suspend cost agrees with its own N" (fmap (S.nameOf . Printing.card) offenders) []
   -- Parun.Engine.Resolve.Effect's die-roll and coin-flip windows resolve a
@@ -9131,14 +9132,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "every ability activated inside a die roll or coin flip is one untargeted rethrow" $ do
     ps <- S.allPrintings s corpus
     let abilitiesOf p = fmap ((,) (Face.name (S.combinedFace p))) (Face.activatedAbilities (S.combinedFace p))
-        windowed = concatMap (filter (elem ActivationRestriction.DuringThrow . ActivatedAbility.restrictions . snd) . abilitiesOf) ps
+        windowed = Foldable.concatMap (filter (Foldable.elem ActivationRestriction.DuringThrow . ActivatedAbility.restrictions . snd) . abilitiesOf) ps
         offends (_, ab) =
           let modal = ActivatedAbility.modal ab
-           in length (Modal.modes modal) /= 1
-                || not (all (null . Mode.targetSlots) (Modal.modes modal))
-                || any declaresVariable (activationCostsOf ab)
+           in Foldable.length (Modal.modes modal) /= 1
+                || not (Foldable.all (Foldable.null . Mode.targetSlots) (Modal.modes modal))
+                || Foldable.any declaresVariable (activationCostsOf ab)
                 || Modal.allEffects modal /= [Effect.Rethrow]
-    Spec.assertBool s (not (null windowed)) "the pool has such an ability"
+    Spec.assertBool s (not (Foldable.null windowed)) "the pool has such an ability"
     Spec.assertEqWith s "an untargeted rethrow alone" (fmap fst (filter offends windowed)) []
   -- ActivatedAbility.costChoices is offered by Parun.Engine.Activatable.costsFor
   -- alone: a mana ability's route (CR 605.3b), a die-roll window's payment, CR
@@ -9147,17 +9148,17 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 602.2b a cost choice is printed only on a stack ability, and its {T} and zone stay in the shared cost" $ do
     ps <- S.allPrintings s corpus
     let abilitiesOf p = fmap ((,) (Face.name (S.combinedFace p))) (Face.activatedAbilities (S.combinedFace p))
-        choosing = concatMap (filter (not . null . ActivatedAbility.costChoices . snd) . abilitiesOf) ps
+        choosing = Foldable.concatMap (filter (not . Foldable.null . ActivatedAbility.costChoices . snd) . abilitiesOf) ps
         offends (_, ab) =
           ManaAbility.isManaAbility ab
-            || elem ActivationRestriction.DuringThrow (ActivatedAbility.restrictions ab)
-            || any (any (\option -> Cost.requiresSicknessCheck option || not (Set.null (AbilityZone.costZones option))) . CostChoice.unwrap) (ActivatedAbility.costChoices ab)
-    Spec.assertBool s (not (null choosing)) "the pool has such an ability (Bullseye, Death Dealer)"
+            || Foldable.elem ActivationRestriction.DuringThrow (ActivatedAbility.restrictions ab)
+            || Foldable.any (Foldable.any (\option -> Cost.requiresSicknessCheck option || not (Set.null (AbilityZone.costZones option))) . CostChoice.unwrap) (ActivatedAbility.costChoices ab)
+    Spec.assertBool s (not (Foldable.null choosing)) "the pool has such an ability (Bullseye, Death Dealer)"
     Spec.assertEqWith s "none is a mana ability or a rethrow, or taps or names a zone in one option" (fmap fst (filter offends choosing)) []
   Spec.it s "CR 602.2b every activated ability that reads X declares {X} in its own cost" $ do
     ps <- S.allPrintings s corpus
     let abilitiesOf p = fmap ((,) (Face.name (S.combinedFace p))) (Face.activatedAbilities (S.combinedFace p))
-        abilities = concatMap abilitiesOf ps
+        abilities = Foldable.concatMap abilitiesOf ps
         -- CR 607.2e's note reads what the {X} was PAID with rather than X
         -- itself, Ice Cauldron's ruling, so it declares an X no effect reads.
         -- Illusionary Mask's offer reads the same thing (CastOffer's
@@ -9166,7 +9167,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.Note NoteKind.ManaSpent -> True
           Effect.OfferCast offer -> CastOffer.payableFromSpent (OfferCast.offer offer)
           _ -> False
-        notesSpent ab = any readsSpent (Modal.allEffects (ActivatedAbility.modal ab))
+        notesSpent ab = Foldable.any readsSpent (Modal.allEffects (ActivatedAbility.modal ab))
         -- CR 107.3c's defined X (ActivatedAbility.definedX) is read by its
         -- definition, which Parun.Engine.Activate evaluates once to price the
         -- cost; an effect reading the stamped X would then miss a change the
@@ -9175,17 +9176,17 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- CR 107.3a: a cost component stating X reads the X its mana cost
         -- declares -- Ludevic, Necrogenius's "Exile X creature cards from your
         -- graveyard", which no effect reads.
-        costReadsIt ab = any (any CostAmount.Engine.componentHasVariable . Cost.Type.components) (activationCostsOf ab)
+        costReadsIt ab = Foldable.any (Foldable.any CostAmount.Engine.componentHasVariable . Cost.Type.components) (activationCostsOf ab)
         offends (_, ab) =
-          let effectsReadIt = Resolve.hasRead StaticRead.ReadsX (Modal.allEffects (ActivatedAbility.modal ab)) || modalReadsAnnouncedX (ActivatedAbility.modal ab) || any declaresVariable (announcedGateCostsOf (ActivatedAbility.modal ab))
+          let effectsReadIt = Resolve.hasRead StaticRead.ReadsX (Modal.allEffects (ActivatedAbility.modal ab)) || modalReadsAnnouncedX (ActivatedAbility.modal ab) || Foldable.any declaresVariable (announcedGateCostsOf (ActivatedAbility.modal ab))
               readsIt = effectsReadIt || defined ab || costReadsIt ab
-              declared = any declaresVariable (activationCostsOf ab)
+              declared = Foldable.any declaresVariable (activationCostsOf ab)
            in (readsIt /= declared && not (declared && notesSpent ab)) || (defined ab && effectsReadIt)
     -- Guards the sweep against passing vacuously, in both directions: an empty
     -- pool of abilities, and a pool in which no activation cost declares an X at
     -- all (where the lint would hold for every card by agreeing on False).
-    Spec.assertBool s (not (null abilities)) "the pool has activated abilities"
-    Spec.assertBool s (any (declaresVariable . ActivatedAbility.cost . snd) abilities) "and one of them declares an X"
+    Spec.assertBool s (not (Foldable.null abilities)) "the pool has activated abilities"
+    Spec.assertBool s (Foldable.any (declaresVariable . ActivatedAbility.cost . snd) abilities) "and one of them declares an X"
     Spec.assertEqWith s "X read iff X declared" (fmap fst (filter offends abilities)) []
   -- CR 107.3f's triggered half: a trigger announces no X, so a CR 118.12 cost
   -- printing {X} on one must name the value it is chosen as during resolution
@@ -9195,15 +9196,15 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- an X its cost does not print is naming nothing.
   Spec.it s "CR 107.3f every triggered ability's resolution-time {X} is chosen, or inherited" $ do
     ps <- S.allPrintings s corpus
-    let inheritsX ability = elem (TriggeredAbility.condition ability) [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue]
+    let inheritsX ability = Foldable.elem (TriggeredAbility.condition ability) [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue]
         triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
-        unchosen ability = not (inheritsX ability) && any declaresVariable (announcedGateCostsOf (TriggeredAbility.modal ability))
-        idle gate = Maybe.isJust (PayGate.x gate) && not (any declaresVariable (gateCosts gate))
-        abilityGates f = concatMap (payGatesOf . TriggeredAbility.modal) (triggers f) <> concatMap (payGatesOf . ActivatedAbility.modal) (Face.activatedAbilities f) <> payGatesOf (Face.spell f)
-        offends f = any unchosen (triggers f) || any idle (abilityGates f)
-        chooses f = any (any (Maybe.isJust . PayGate.x) . payGatesOf . TriggeredAbility.modal) (triggers f)
+        unchosen ability = not (inheritsX ability) && Foldable.any declaresVariable (announcedGateCostsOf (TriggeredAbility.modal ability))
+        idle gate = Maybe.isJust (PayGate.x gate) && not (Foldable.any declaresVariable (gateCosts gate))
+        abilityGates f = Foldable.concatMap (payGatesOf . TriggeredAbility.modal) (triggers f) <> Foldable.concatMap (payGatesOf . ActivatedAbility.modal) (Face.activatedAbilities f) <> payGatesOf (Face.spell f)
+        offends f = Foldable.any unchosen (triggers f) || Foldable.any idle (abilityGates f)
+        chooses f = Foldable.any (Foldable.any (Maybe.isJust . PayGate.x) . payGatesOf . TriggeredAbility.modal) (triggers f)
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offends . Printing.card) ps)) []
-    Spec.assertBool s (any (anyFace chooses . Printing.card) ps) "the pool has a trigger choosing its gate's X"
+    Spec.assertBool s (Foldable.any (anyFace chooses . Printing.card) ps) "the pool has a trigger choosing its gate's X"
   -- Unprinted: a chosen X (GateX.Chosen) another player pays, or on a CR
   -- 608.2f loop's per-member offer. Parun.Engine.Resolve.Common.chooseGateX
   -- asks one seat as a clause's offer is made, so neither would name the X its
@@ -9216,16 +9217,16 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         chosen gate = case PayGate.x gate of
           Just GateX.Chosen {} -> True
           _ -> False
-        yours gate = elem (PayGate.payer gate) [PlayerRef.InSlot Binding.you, PlayerRef.Relative PlayerRelation.You]
-        clauseGates modal = concatMap (Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses) (Modal.modes modal)
-        offendsIn modal = any (\gate -> chosen gate && (not (yours gate) || notElem gate (clauseGates modal))) (payGatesOf modal)
-        offending f = any offendsIn (faceModals f <> fmap TriggeredAbility.modal (grantedTriggeredAbilities f))
+        yours gate = Foldable.elem (PayGate.payer gate) [PlayerRef.InSlot Binding.you, PlayerRef.Relative PlayerRelation.You]
+        clauseGates modal = Foldable.concatMap (Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses) (Modal.modes modal)
+        offendsIn modal = Foldable.any (\gate -> chosen gate && (not (yours gate) || Foldable.notElem gate (clauseGates modal))) (payGatesOf modal)
+        offending f = Foldable.any offendsIn (faceModals f <> fmap TriggeredAbility.modal (grantedTriggeredAbilities f))
         theirs gate = gate {PayGate.payer = PlayerRef.Relative PlayerRelation.Opponent}
         doctorMode m = m {Mode.clauses = fmap (\c -> c {Clause.payGate = fmap theirs (Clause.payGate c)}) (Mode.clauses m)}
         doctorAbility a = a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = fmap doctorMode (Modal.modes (TriggeredAbility.modal a))}}
         doctored = face {Face.triggeredAbilities = fmap doctorAbility (Face.triggeredAbilities face)}
         offenders = filter (anyFace offending . Printing.card) ps
-    Spec.assertBool s (any (any chosen . payGatesOf) (faceModals face) && not (offending face)) "Flameblast Dragon's chosen X is accepted"
+    Spec.assertBool s (Foldable.any (Foldable.any chosen . payGatesOf) (faceModals face) && not (offending face)) "Flameblast Dragon's chosen X is accepted"
     Spec.assertBool s (offending doctored) "one an opponent pays is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 107.3m gives one triggered ability a value of X to read -- an
@@ -9252,10 +9253,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- cost (Aurelia's Vindicator's "up to X other target creatures").
   Spec.it s "CR 603.3d only an enters-the-battlefield or turned-face-up triggered ability's target count reads an announced X" $ do
     ps <- S.allPrintings s corpus
-    let inheritsX ability = elem (TriggeredAbility.condition ability) [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue]
+    let inheritsX ability = Foldable.elem (TriggeredAbility.condition ability) [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue]
         triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
         countsByX :: [Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Bool
-        countsByX = any (any (countReadsX . TargetSlot.count) . Modal.allTargetSlots)
+        countsByX = Foldable.any (Foldable.any (countReadsX . TargetSlot.count) . Modal.allTargetSlots)
         offends f =
           countsByX
             ( fmap TriggeredAbility.modal (filter (not . inheritsX) (triggers f))
@@ -9267,7 +9268,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     -- by X at all, which is what it asserted before CR 107.3m's arm landed.
     Spec.assertBool
       s
-      (any (anyFace exercises . Printing.card) ps)
+      (Foldable.any (anyFace exercises . Printing.card) ps)
       "the pool has an enters-the-battlefield trigger counting by the announced X"
   -- CR 702: Parun.Types.ActivatedAbility.keyword is the stamp
   -- Parun.Engine.Keyword.mintedBy puts on an ability rule 702 STATES, and the wire
@@ -9292,14 +9293,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- granter.
   Spec.it s "CR 702 no card claims a keyword minted an ability it printed" $ do
     ps <- S.allPrintings s corpus
-    let claimed f = filter (not . all KeywordEngine.addsRulesToPrintedAbility . ActivatedAbility.keyword) (Face.activatedAbilities f <> grantedActivatedAbilities f)
+    let claimed f = filter (not . Foldable.all KeywordEngine.addsRulesToPrintedAbility . ActivatedAbility.keyword) (Face.activatedAbilities f <> grantedActivatedAbilities f)
         -- Parun.Types.TriggeredAbility.keyword's twin, which no keyword adds
         -- rules to a printed ability through, so any stamp is a claim.
         claimedTriggered f = filter (Maybe.isJust . TriggeredAbility.keyword) (Face.triggeredAbilities f <> grantedTriggeredAbilities f)
-        claims f = not (null (claimed f)) || not (null (claimedTriggered f))
-        printsAbilities f = not (null (Face.activatedAbilities f))
+        claims f = not (Foldable.null (claimed f)) || not (Foldable.null (claimedTriggered f))
+        printsAbilities f = not (Foldable.null (Face.activatedAbilities f))
         everyFace = overFaces withMinted
-        offenders = filter (any claims . everyFace . Printing.card) ps
+        offenders = filter (Foldable.any claims . everyFace . Printing.card) ps
         stamp ability = ability {ActivatedAbility.keyword = Just Keyword.Station}
         liarAbility = stamp (oneEffectActivated (costOf []) (youDraw 1))
         -- CR 702.177a's side of the line, on the same ability: rule 702 states no
@@ -9322,8 +9323,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     -- The sweep is green on a corpus that simply has no activated abilities, so
     -- the pool is asserted non-empty, on both channels, and a face that DOES
     -- claim one is caught on each.
-    Spec.assertBool s (any (anyFace printsAbilities . Printing.card) ps) "the pool has printed activated abilities"
-    Spec.assertBool s (any (any printsAbilities . overFaces mintedFaces . Printing.card) ps) "and minted faces that print them"
+    Spec.assertBool s (Foldable.any (anyFace printsAbilities . Printing.card) ps) "the pool has printed activated abilities"
+    Spec.assertBool s (Foldable.any (Foldable.any printsAbilities . overFaces mintedFaces . Printing.card) ps) "and minted faces that print them"
     Spec.assertBool
       s
       (claims ((vanillaFace "Liar" instantLine) {Face.activatedAbilities = [liarAbility]}))
@@ -9336,28 +9337,28 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       s
       (claims ((vanillaFace "Liar" instantLine) {Face.triggeredAbilities = [(Mint.trigger (TriggerCondition.Enters EntersTrigger.defaultValue) (Seq.singleton (youDraw 1))) {TriggeredAbility.keyword = Just Keyword.Flying}]}))
       "and a face claiming a triggered one is caught"
-    Spec.assertBool s (null (claimed minter)) "the minting face itself claims nothing"
+    Spec.assertBool s (Foldable.null (claimed minter)) "the minting face itself claims nothing"
     -- Through `everyFace`, the sweep's own walk, so this reddens if that walk
     -- narrows back to the printing's own faces.
-    Spec.assertBool s (any claims (everyFace (oneFaced minter))) "and a claim on a face only Effect.Create reaches is caught"
+    Spec.assertBool s (Foldable.any claims (everyFace (oneFaced minter))) "and a claim on a face only Effect.Create reaches is caught"
   Spec.it s "CR 111.4 every token a card creates is named its subtypes plus \"Token\"" $ do
     ps <- S.allPrintings s corpus
     -- Every FACE of every token, since CR 707.8a's double-faced token names two.
     let tokensOf face =
-          concatMap
+          Foldable.concatMap
             (NonEmpty.toList . Card.Type.faces)
             ( Maybe.mapMaybe
                 (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
                 (cardResolutionEffects face)
             )
-        tokens = concatMap (overFaces tokensOf . Printing.card) ps
+        tokens = Foldable.concatMap (overFaces tokensOf . Printing.card) ps
     -- Guards the sweep against passing vacuously if Create ever moves out
     -- from under cardResolutionEffects.
-    Spec.assertBool s (not (null tokens)) "the pool creates tokens"
+    Spec.assertBool s (not (Foldable.null tokens)) "the pool creates tokens"
     Spec.assertEqWith s "no token is misnamed" (fmap Face.name (filter tokenNameOffends tokens)) []
   Spec.it s "the lint itself catches a token named without the suffix" $ do
     doomedTraveler <- S.printingOf s registry "Doomed Traveler"
-    case concatMap
+    case Foldable.concatMap
       (NonEmpty.toList . Card.Type.faces)
       ( Maybe.mapMaybe
           (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
@@ -9368,7 +9369,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- The exact misauthoring CR 111.4 forbids: the bare subtype, with
         -- the suffix dropped.
         Spec.assertBool s (tokenNameOffends token {Face.name = CardName.MkCardName $ Text.pack "Spirit"}) "misnamed token detected"
-      other -> Spec.assertFailure s ("expected exactly one Create, got " <> show (length other))
+      other -> Spec.assertFailure s ("expected exactly one Create, got " <> show (Foldable.length other))
   -- The same self-test one level down, and the proof that cardResolutionEffects
   -- is a CLOSURE rather than the carriers' flat concatenation: Inkshield's Create
   -- sits inside CR 615.5's rider on a spell's prevention, which no carrier limb
@@ -9377,7 +9378,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- green and only a gameplay assertion in Parun.ReplacementSpec objected.
   Spec.it s "CR 111.4 the sweep reaches a token nested in a prevention rider" $ do
     inkshield <- S.printingOf s registry "Inkshield"
-    case concatMap
+    case Foldable.concatMap
       (NonEmpty.toList . Card.Type.faces)
       ( Maybe.mapMaybe
           (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
@@ -9386,14 +9387,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       [token] -> do
         Spec.assertBool s (not (tokenNameOffends token)) "the real token passes"
         Spec.assertBool s (tokenNameOffends token {Face.name = CardName.MkCardName $ Text.pack "Inkling"}) "misnamed token detected"
-      other -> Spec.assertFailure s ("expected exactly one Create, got " <> show (length other))
+      other -> Spec.assertFailure s ("expected exactly one Create, got " <> show (Foldable.length other))
   -- CR 111.9's exemption, and the proof it is not a hole: The Atropal is named by
   -- Tomb of Annihilation rather than by rule 111.4, and the SAME face stripped of
   -- its Legendary supertype is an offender -- so the exemption turns on rule
   -- 111.9's mark and nothing else.
   Spec.it s "CR 111.9 a legendary token is named by the card, not by CR 111.4" $ do
     tomb <- S.printingOf s registry "Tomb of Annihilation"
-    case concatMap
+    case Foldable.concatMap
       (NonEmpty.toList . Card.Type.faces)
       ( Maybe.mapMaybe
           (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
@@ -9405,13 +9406,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         Spec.assertEqWith s "it is The Atropal" (Face.name token) (CardName.MkCardName (Text.pack "The Atropal"))
         Spec.assertBool s (not (tokenNameOffends token)) "the legendary token passes"
         Spec.assertBool s (tokenNameOffends mundane) "and the same face without Legendary does not"
-      other -> Spec.assertFailure s ("expected exactly one Create, got " <> show (length other))
+      other -> Spec.assertFailure s ("expected exactly one Create, got " <> show (Foldable.length other))
   Spec.it s "CR 702.16h every protection from each domain names the whole domain" $ do
     ps <- S.allPrintings s corpus
-    let faces = concatMap (overFaces withMinted . Printing.card) ps
+    let faces = Foldable.concatMap (overFaces withMinted . Printing.card) ps
         grouped =
           Set.fromList
-            (fmap Face.name (filter (not . all (null . protectionDomains) . protectionGroups) faces))
+            (fmap Face.name (filter (not . Foldable.all (Foldable.null . protectionDomains) . protectionGroups) faces))
     Spec.assertEqWith
       s
       "no protection group is misclassified"
@@ -9441,11 +9442,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           let modifications = StaticAbility.modifications ability
            in ability {StaticAbility.modifications = Maybe.fromMaybe modifications (NonEmpty.nonEmpty (NonEmpty.filter keepModification modifications))}
     Spec.assertEqWith s "Iridescent Angel passes" (protectionOffences angel) []
-    Spec.assertBool s (not (null (protectionOffences angel {Face.keywords = Map.filterWithKey (\keyword _ -> not (isGreen keyword)) (Face.keywords angel)}))) "and without green does not"
+    Spec.assertBool s (not (Foldable.null (protectionOffences angel {Face.keywords = Map.filterWithKey (\keyword _ -> not (isGreen keyword)) (Face.keywords angel)}))) "and without green does not"
     Spec.assertEqWith s "Spectra Ward passes" (protectionOffences ward) []
-    Spec.assertBool s (not (null (protectionOffences ward {Face.staticAbilities = fmap withoutGreen (Face.staticAbilities ward)}))) "and granting no green does not"
+    Spec.assertBool s (not (Foldable.null (protectionOffences ward {Face.staticAbilities = fmap withoutGreen (Face.staticAbilities ward)}))) "and granting no green does not"
     Spec.assertEqWith s "Paladin en-Vec passes" (protectionOffences paladin) []
-    Spec.assertBool s (not (null (protectionOffences paladin {Face.name = CardName.MkCardName (Text.pack "Unlisted Paladin")}))) "and unlisted does not"
+    Spec.assertBool s (not (Foldable.null (protectionOffences paladin {Face.name = CardName.MkCardName (Text.pack "Unlisted Paladin")}))) "and unlisted does not"
     sygg <- S.printingOf s registry "Sygg, Wanderwine Wisdom"
     let keepEffect effect = case effect of
           Effect.ModifyTarget modifyTarget -> keepModification (ModifyTarget.modification modifyTarget)
@@ -9458,13 +9459,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       Nothing -> Spec.assertFailure s "Sygg, Wanderwine Wisdom has no Wanderbrine Shield face"
       Just shield -> do
         Spec.assertEqWith s "Sygg, Wanderbrine Shield passes" (protectionOffences shield) []
-        Spec.assertBool s (not (null (protectionOffences shield {Face.triggeredAbilities = fmap withoutGreenGrant (Face.triggeredAbilities shield)}))) "and granting no green does not"
+        Spec.assertBool s (not (Foldable.null (protectionOffences shield {Face.triggeredAbilities = fmap withoutGreenGrant (Face.triggeredAbilities shield)}))) "and granting no green does not"
   -- The card-type domain, in the third limb: no pool card grants it, so a
   -- hand-built instant granting two card-type protections until end of turn.
   Spec.it s "CR 702.16h the lint reads a resolution effect's grants of card-type protection" $ do
     let grant cardType = Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainKeyword (Keyword.Protection (Protection.MkProtection (Filter.Type.HasCardType cardType) Nothing))) (plantedRef "mt") Nothing)
         spell = (vanillaFace "Unlisted Ward" instantLine) {Face.spell = lintModal [grant CardType.Artifact, grant CardType.Creature] []}
-    Spec.assertBool s (not (null (protectionOffences spell))) "an unclassified pair of card-type grants is caught"
+    Spec.assertBool s (not (Foldable.null (protectionOffences spell))) "an unclassified pair of card-type grants is caught"
     Spec.assertEqWith s "while one alone is not a group" (protectionOffences spell {Face.spell = lintModal [grant CardType.Artifact] []}) []
   -- The countdown shield's rider, the same limb one opcode over: Test of Faith
   -- hangs CR 615.5's counters off a PreventNextDamage where Inkshield hangs its
@@ -9475,7 +9476,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the shield's rider is swept"
-      (length (filter (\effect -> case effect of Effect.PutCounters {} -> True; _ -> False) (cardResolutionEffects (S.combinedFace testOfFaith))))
+      (Foldable.length (filter (\effect -> case effect of Effect.PutCounters {} -> True; _ -> False) (cardResolutionEffects (S.combinedFace testOfFaith))))
       1
   -- The closure's OTHER limb with a producer in the pool: CR 608.2f's body.
   -- Soulfire Eruption's exile is nested in a ForEach, so the four MoveToZone
@@ -9507,7 +9508,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- half, since no card in the pool offends in either position.
   Spec.it s "no reserved binding slot is ever a declared target slot" $ do
     let offends = not . Set.null . Set.intersection reservedSlots . surveyedDeclaredTargetSlots
-        offenders = fmap fst (filter (any offends . snd) pool)
+        offenders = fmap fst (filter (Foldable.any offends . snd) pool)
     Spec.assertEqWith s "no card declares a reserved slot" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 700.2d: Parun.Engine.Modal.instanceSlot derives the slot a REPEATED mode's
   -- later instances fill by suffixing '#' and the occurrence, which is only a
@@ -9517,11 +9518,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "no declared or bound slot name contains the instance separator" $ do
     let hash = Text.pack "#"
         offends face =
-          any (Text.isInfixOf hash . SlotName.unwrap) (Set.union (surveyedDeclaredTargetSlots face) (surveyedBoundSlots face))
-        offenders = fmap fst (filter (any offends . snd) pool)
+          Foldable.any (Text.isInfixOf hash . SlotName.unwrap) (Set.union (surveyedDeclaredTargetSlots face) (surveyedBoundSlots face))
+        offenders = fmap fst (filter (Foldable.any offends . snd) pool)
     Spec.assertEqWith s "no card names a slot containing '#'" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the pool declares slots at all, and the check really rejects.
-    Spec.assertBool s (not (all (all (Set.null . surveyedDeclaredTargetSlots) . snd) pool)) "the pool declares slots"
+    Spec.assertBool s (not (Foldable.all (Foldable.all (Set.null . surveyedDeclaredTargetSlots) . snd) pool)) "the pool declares slots"
     Spec.assertBool
       s
       (Text.isInfixOf hash (SlotName.unwrap (Modal.instanceSlot (ModeInstance.MkModeInstance 0 (ModeIndex.MkModeIndex 0) 1 False) (SlotName.MkSlotName (Text.pack "creature")))))
@@ -9536,11 +9537,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- every face it mints.
   Spec.it s "no reserved binding slot is ever bound by a card" $ do
     let offends = not . Set.null . Set.intersection reservedSlots . surveyedBoundSlots
-        offenders = fmap fst (filter (any offends . snd) pool)
+        offenders = fmap fst (filter (Foldable.any offends . snd) pool)
     Spec.assertEqWith s "no card binds a reserved slot" (fmap (S.nameOf . Printing.card) offenders) []
     -- Guards the sweep against passing vacuously, in both the ways it could.
     -- The pool binds slots at all:
-    let poolBinds = Set.unions (fmap surveyedBoundSlots (concatMap snd pool))
+    let poolBinds = Set.unions (fmap surveyedBoundSlots (Foldable.concatMap snd pool))
     Spec.assertBool s (not (Set.null poolBinds)) "the pool binds slots"
     -- and the sweep reaches an ABILITY's binds, not just a spell mode's. Bane
     -- of Progress binds the count of what it destroyed from a triggered

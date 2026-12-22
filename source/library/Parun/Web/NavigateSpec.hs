@@ -2,7 +2,7 @@
 
 module Parun.Web.NavigateSpec where
 
-import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -35,7 +35,7 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
       Spec.assertEq s (Navigate.nextOf (Route.MkReplay Route.MkPlayingOn cast 3)) (Navigate.MkToPlayOn (Link.playedOn cast 3 (PlayerId.MkPlayerId 0)))
 
     Spec.it s "leads a join route, which carries no offer, home" $ do
-      Monad.forM_ [Route.MkGathering, Route.MkSeated, Route.MkUnderWay] $ \stage ->
+      Foldable.for_ [Route.MkGathering, Route.MkSeated, Route.MkUnderWay] $ \stage ->
         Spec.assertEqWith s (show stage) (Navigate.nextOf (Route.MkJoin stage)) Navigate.MkToHome
 
     Spec.it s "opens the builder on the deck named, its Back leading home" $ do
@@ -54,7 +54,7 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
               Route.MkReplay Route.MkPlayingOn cast 3,
               Route.MkReplay Route.MkWatching (Replay.MkPlayed (Text.pack "17")) 0
             ]
-      Monad.forM_ routes $ \route -> Spec.assertEqWith s (show route) (Navigate.routeOf (Navigate.nextOf route)) route
+      Foldable.for_ routes $ \route -> Spec.assertEqWith s (show route) (Navigate.routeOf (Navigate.nextOf route)) route
 
   Spec.describe s "routeOf" $ do
     Spec.it s "names a match-up's lobby and a game resumed by the screens they reload into" $ do
@@ -96,7 +96,7 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
     Spec.it s "leads each choice to its screen, a replay from its start" $ do
       let decks :: NonEmpty.NonEmpty Text.Text
           decks = NonEmpty.fromList [deck, Text.pack "Bot"]
-      Monad.forM_
+      Foldable.for_
         [ (Home.MkNewGame (Just deck), Navigate.MkToLobby (Just deck)),
           (Home.MkBuildDeck, Navigate.MkToBuilder Nothing Navigate.MkToHome),
           (Home.MkEditDeck deck, Navigate.MkToBuilder (Just deck) Navigate.MkToHome),

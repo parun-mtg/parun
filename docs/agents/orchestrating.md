@@ -100,6 +100,11 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
      already covering it gets a comment naming the card instead; if it has a
      parent elsewhere (an issue has one), link it as blocking the tracker.
 
+   Another set's census may be running: search the open issues again just
+   before filing. A card an open issue of another tracker already adds stays
+   there, linked as blocking this tracker and counted in the snapshot as
+   behind an open issue elsewhere.
+
    Every issue it files is a sub-issue of the tracker, written per "Writing
    an issue". Classify cheaply: start from `parun read --set SET --out
    DIR`'s rejections, judge whether the DSL expresses the blocking passage (a
@@ -133,10 +138,11 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    `rules-correctness`) under the tracker. Record each audit, inline review
    and skip, with its reason and the PR's `Cost:` line, on the tracker.
 5. **Finish.** When every other sub-issue and every issue blocking the
-   tracker is closed, file the finish issue and label it. Its PR commits the
-   set list as `data/decks/sets/<set>/all.txt` (`1 Name` a line, one per
-   card name; `DecksSpec` proves each resolves), adds the set's code, name
-   and release date to `data/decks/sets.json` (`DecksSpec` fails on a set
+   tracker is closed, file the finish issue, and label it once no other set's
+   finish is in flight, since each regenerates `data/legalities.json`. Its PR
+   commits the set list as `data/decks/sets/<set>/all.txt` (`1 Name` a line,
+   one per card name; `DecksSpec` proves each resolves), adds the set's code,
+   name and release date to `data/decks/sets.json` (`DecksSpec` fails on a set
    directory it does not name), regenerates
    `data/legalities.json` with `parun ingest` (no other unit commits it),
    and writes `docs/sets/<set>.md`; once it merges, the orchestrator ticks
@@ -178,8 +184,25 @@ summary, and its title carries no CR numbers.
 
 ## Mechanics
 
-- **Ten at a time**, audit subagents counted. Toposort the tracker's open
-  sub-issues, and the open issues blocking it, by their blocked-by links, and
+- **Other orchestrators** may be running other sets, one to a tracker; these
+  rules narrow the races between them and lock nothing.
+  - Label and edit only issues under your own tracker. A blocker with no
+    parent is adopted as a sub-issue first; one under another open tracker is
+    that orchestrator's to label. `script/wait-issues.sh` exits at once on an
+    unlabelled issue, so wait for such a blocker in the background with:
+
+    ```
+    until [ "$(gh api repos/parun-mtg/parun/issues/N --jq .state)" = closed ]; do sleep 240; done
+    ```
+
+  - Before labelling, read every open issue labelled `claude-opus` or
+    `claude-sonnet`, whatever its tracker: "Shared edit sites serialize"
+    holds across sets.
+  - A ladder's body is one shared text and a `PATCH` replaces all of it.
+    Fetch it immediately before writing, change only your set's line, then
+    fetch it again and redo the edit if the line is not there.
+- **Ten at a time** per tracker, audit subagents counted. Toposort the
+  tracker's open sub-issues, and the open issues blocking it, by their blocked-by links, and
   label those whose blockers are all closed, up to the cap. As each PR merges, label the next. Never label an
   issue with an open blocker.
 - **Shared edit sites serialize.** Two issues that edit the same function or

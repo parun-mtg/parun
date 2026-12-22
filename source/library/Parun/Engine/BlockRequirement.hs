@@ -13,6 +13,7 @@
 module Parun.Engine.BlockRequirement where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -115,7 +116,7 @@ instances able candidates attackers gs =
           -- liveAfterLayers: the projection is finished here, so the setter's
           -- affected set is read against it, exactly as `named` below reads it
           -- for the subject set.
-          if (null setEffs || Projection.liveAfterLayers setEffs source gs)
+          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
             && not (removed source)
             then
               -- CR 612.1's word swap over the source's own text, computed HERE
@@ -160,7 +161,7 @@ instances able candidates attackers gs =
       -- and blocking both still obeys one requirement (CR 509.1c counts
       -- requirements). Proved by the Razorgrass Screen and High Ground scenario.
       fromRequirement source changes requirement =
-        let rewrite clause = if null changes then clause else Projection.rewriteAffected changes clause
+        let rewrite clause = if Foldable.null changes then clause else Projection.rewriteAffected changes clause
             narrow field these = case field requirement of
               Nothing -> these
               Just clause -> filter (named source (rewrite clause)) these
@@ -172,7 +173,7 @@ instances able candidates attackers gs =
               else case BlockRequirement.arity requirement of
                 RequirementArity.EachSubject -> case BlockRequirement.attacker requirement of
                   Nothing -> ([], fmap (anyAttacker wanted) subjects, [])
-                  Just _ -> (concatMap blockersOf wanted, [], [])
+                  Just _ -> (Foldable.concatMap blockersOf wanted, [], [])
                 -- ONE group per ATTACKER the object axis names, which is what
                 -- Gaea's Protector's sentence is about; the subject set is the
                 -- creatures that could obey it. Two attackers under one such
@@ -213,7 +214,7 @@ instances able candidates attackers gs =
             (Projection.sourceContext gs (Projection.controllerOf source gs) source)
             gs
             source
-            (if null changes then condition else Projection.rewriteCondition changes condition)
+            (if Foldable.null changes then condition else Projection.rewriteCondition changes condition)
       -- CR 509.1c again, off the STORED carrier. No CR 305.7 or CR 604.2 gate and
       -- no CR 612.1 rewrite, which is the posture PlayerEffect.applying takes for
       -- its stored rows: those three ask what a permanent's TEXT still says, and a
@@ -247,8 +248,8 @@ instances able candidates attackers gs =
               Monad.guard (able blocker attacker)
               pure (blocker, attacker)
       eachRows = filter ((== RequirementArity.EachSubject) . ActiveBlockRequirement.arity) (StoredEffects.blockRequirements (GameState.stored gs))
-      storedEach = concatMap storedPairs (filter (Maybe.isJust . ActiveBlockRequirement.attacker) eachRows)
-      storedBlockerGroups = concatMap (fmap (anyAttacker attackers) . storedBlockers) (filter (Maybe.isNothing . ActiveBlockRequirement.attacker) eachRows)
+      storedEach = Foldable.concatMap storedPairs (filter (Maybe.isJust . ActiveBlockRequirement.attacker) eachRows)
+      storedBlockerGroups = Foldable.concatMap (fmap (anyAttacker attackers) . storedBlockers) (filter (Maybe.isNothing . ActiveBlockRequirement.attacker) eachRows)
       -- The attackers `blocker` may legally block, as one group: a requirement
       -- naming no attacker, obeyed by blocking any of them.
       anyAttacker these blocker =
@@ -279,4 +280,4 @@ instances able candidates attackers gs =
       atoms (these, _, _) = these
       sets (_, these, _) = these
       exactSets (_, _, these) = these
-   in Requirement.gather (concatMap atoms gathered <> storedEach) (concatMap sets gathered <> storedBlockerGroups <> storedGroups) (concatMap exactSets gathered) []
+   in Requirement.gather (Foldable.concatMap atoms gathered <> storedEach) (Foldable.concatMap sets gathered <> storedBlockerGroups <> storedGroups) (Foldable.concatMap exactSets gathered) []

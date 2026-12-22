@@ -16,11 +16,10 @@
 -- offers nothing.
 module Parun.Engine.EndEffect where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Types.Game as Game
@@ -36,7 +35,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- effect's source: CR 116.2c's price, and the seat as baked when the effect was
 -- stored. Every row one resolution stored states the same offer.
 offerToEnd :: ObjectId.ObjectId -> GameState.GameState -> Maybe (ObjectId.ObjectId, PaidExpiry.PaidExpiry)
-offerToEnd resolution gs = List.find ((== resolution) . PaidExpiry.resolution . snd) (Expiry.paidExpiries gs)
+offerToEnd resolution gs = Foldable.find ((== resolution) . PaidExpiry.resolution . snd) (Expiry.paidExpiries gs)
 
 -- CR 116.2c: may this player end this resolution's effect right now? Three
 -- conjuncts:
@@ -88,7 +87,7 @@ offerIndex :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> I
 offerIndex source resolution gs =
   let payerOf r = fmap (PaidExpiry.player . snd) (offerToEnd r gs)
       siblings = fmap snd (filter (\(s, r) -> (s == source) && (payerOf r == payerOf resolution)) (offers gs))
-   in length (takeWhile (/= resolution) siblings)
+   in Foldable.length (takeWhile (/= resolution) siblings)
 
 -- CR 116.2c, in order: pay the cost, then end the effect.
 --
@@ -101,4 +100,4 @@ endEffect perform pid resolution = do
     Nothing -> pure ()
     Just (source, offer) -> do
       paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid source (PaidExpiry.cost offer)
-      Monad.forM_ paid $ \_ -> State.modify' (Expiry.sweep (Expiry.PaidFor resolution))
+      Foldable.for_ paid $ \_ -> State.modify' (Expiry.sweep (Expiry.PaidFor resolution))

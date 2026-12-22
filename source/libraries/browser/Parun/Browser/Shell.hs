@@ -23,6 +23,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
+import qualified Data.Traversable as Traversable
 import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
@@ -174,7 +175,7 @@ start = do
   named <- (>>= Name.chosen . Text.pack) <$> Environment.lookupEnv "parun_name"
   -- A summary that does not read, or a game past the cap, is forgotten.
   (games, gone) <- History.loaded <$> Browser.playedGames
-  mapM_ Browser.forgetPlayed gone
+  Foldable.traverse_ Browser.forgetPlayed gone
   shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] Map.empty [] Nothing Nothing Nothing False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named
   Exception.catch (opening built >>= \next -> Browser.locate Browser.MkReplace (Route.render (Navigate.routeOf next)) >> follow shell next) $ \problem ->
     Browser.display (page shell) $ message ["The page stopped on an error:", Exception.displayException (problem :: Exception.SomeException)]
@@ -196,8 +197,8 @@ opening build' = do
         Route.MkReplay Route.MkPlayingOn source at | not (Navigate.playsOn source at (Link.origin game)) -> Navigate.nextOf route
         _ -> Navigate.MkToRestore game
   case (offered, route) of
-    (Just code, Route.MkJoin stage) | not (null code) -> pure (Navigate.MkToJoin stage (Text.pack code))
-    (Just code, _) | not (null code) -> pure (Navigate.MkToJoin Route.MkGathering (Text.pack code))
+    (Just code, Route.MkJoin stage) | not (Foldable.null code) -> pure (Navigate.MkToJoin stage (Text.pack code))
+    (Just code, _) | not (Foldable.null code) -> pure (Navigate.MkToJoin Route.MkGathering (Text.pack code))
     (_, Route.MkReplays) -> pure Navigate.MkToReplays
     (_, Route.MkReplay Route.MkWatching source at) -> pure (Navigate.MkToReplay source at)
     _
@@ -294,10 +295,10 @@ lobby shell initial said pending =
             -- one it makes a link made.
             let linksOf = Set.fromList . fmap Lobby.linkNumber . Map.elems . Lobby.invites
                 go next = do
-                  mapM_ Browser.linkClose (Set.difference (linksOf current) (linksOf next))
-                  mapM_ (\n -> Browser.linkHost n (Lobby.inviteStage next)) (Set.difference (linksOf next) (linksOf current))
+                  Foldable.traverse_ Browser.linkClose (Set.difference (linksOf current) (linksOf next))
+                  Foldable.traverse_ (\n -> Browser.linkHost n (Lobby.inviteStage next)) (Set.difference (linksOf next) (linksOf current))
                   go' next (Map.restrictKeys told' (linksOf next))
-                leaving next = mapM_ Browser.linkClose (linksOf current) >> pure next
+                leaving next = Foldable.traverse_ Browser.linkClose (linksOf current) >> pure next
             case woke of
               MkHeard heard' -> heardBy current heard' >>= go
               MkTapped (Screen.MkNav tapped) _
@@ -320,7 +321,7 @@ lobby shell initial said pending =
                       others <- dealtFor shell current
                       files <- Maybe.fromMaybe Map.empty <$> decksRead shell
                       -- A bot with no deck to play keeps the lobby up.
-                      case sequence others >>= traverse (\name -> (,) name <$> Map.lookup name files) . (mine :|) of
+                      case sequenceA others >>= traverse (\name -> (,) name <$> Map.lookup name files) . (mine :|) of
                         Just seats -> do
                           dealt <- listsOf seats >>= sideDealtFor shell current
                           case dealt of
@@ -361,7 +362,7 @@ lobby shell initial said pending =
       tellPlaces current told = do
         (named, listed) <- deckColouring shell
         fmap Map.fromList
-          . Monad.forM
+          . Traversable.for
             (fmap (\(i, invite) -> (Lobby.linkNumber invite, Link.MkMatchup (Lobby.placesFor named listed i current) (Lobby.told current))) (filter (\(_, invite) -> Lobby.connected invite) (Map.toList (Lobby.invites current))))
           $ \(n, news) -> do
             Monad.when (Map.lookup n told /= Just news) $ Link.send (Browser.channel (page shell) (build shell) n) news
@@ -373,7 +374,7 @@ lobby shell initial said pending =
       startWith current told
         | Just game <- Lobby.playedOn current = do
             let invited = Map.fromList (fmap (\(place, invite) -> (PlayerId.MkPlayerId (Int.toNaturalSaturating place), Lobby.linkNumber invite)) (Map.toList (Lobby.invites current)))
-            Monad.forM_ (Map.toList invited) $ \(seat, n) -> Link.send (Browser.channel (page shell) (build shell) n) (Link.MkStart seat Ending.unseen)
+            Foldable.for_ (Map.toList invited) $ \(seat, n) -> Link.send (Browser.channel (page shell) (build shell) n) (Link.MkStart seat Ending.unseen)
             playOnFrom shell game invited Nothing
         | otherwise = do
             others <- dealtFor shell current
@@ -384,14 +385,14 @@ lobby shell initial said pending =
                   Nothing -> traverse (\(held, path) -> (,) held . Encoding.decodeUtf8Lenient <$> ByteString.readFile path) (name >>= \held -> (,) held <$> Map.lookup held files)
             mineFile <- traverse (\name -> traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (Map.lookup name files)) (Lobby.mine current)
             seated <- traverse slot (zip [0 ..] others)
-            dealt <- traverse (sideDealtFor shell current) ((:|) <$> ((,) <$> Lobby.mine current <*> Monad.join mineFile) <*> sequence seated)
+            dealt <- traverse (sideDealtFor shell current) ((:|) <$> ((,) <$> Lobby.mine current <*> Monad.join mineFile) <*> sequenceA seated)
             case dealt of
               Just (Left why) -> go' current {Lobby.ready = False, Lobby.refusal = Just why} told
               Just (Right seats) | Right chosen <- Lobby.settings current -> do
                 -- Each player told the match-up again with every bot's deck drawn,
                 -- which the history of their game names (Join.places), then their seat.
                 (named, listed) <- deckColouring shell
-                Monad.forM_ (Map.toList invited) $ \(i, invite) -> do
+                Foldable.for_ (Map.toList invited) $ \(i, invite) -> do
                   let channel = Browser.channel (page shell) (build shell) (Lobby.linkNumber invite)
                   Link.send channel (Link.MkMatchup (Lobby.placesFor named listed i current {Lobby.theirs = others}) (Lobby.told current))
                   Link.send channel (Link.MkStart (Lobby.seatOf i) Ending.unseen)
@@ -405,7 +406,7 @@ lobby shell initial said pending =
         styles <- IORef.readIORef (opponent shell)
         chosenOptions <- IORef.readIORef (gameOptions shell)
         saved <- IORef.readIORef (yourName shell)
-        heard' <- Monad.foldM heardBy initial {Lobby.bots = styles, Lobby.options = chosenOptions, Lobby.naming = Map.alter (\current -> Foldable.asum [current, saved]) (Lobby.yourPlace initial) (Lobby.naming initial)} said
+        heard' <- Foldable.foldlM heardBy initial {Lobby.bots = styles, Lobby.options = chosenOptions, Lobby.naming = Map.alter (\current -> Foldable.asum [current, saved]) (Lobby.yourPlace initial) (Lobby.naming initial)} said
         go'' heard' Map.empty pending
 
 -- | The lobby with invited slot `i` made afresh, a new link made for it
@@ -447,7 +448,7 @@ importDeck shell showing current = case DeckBrowser.importing current of
               Left problem -> pure [problem]
               Right reg
                 | Maybe.isNothing (deckFiles listed) -> pure [Text.pack "The decks did not load: reload to try again."]
-                | null named -> Command.check Browser.dataRoot reg contents
+                | Foldable.null named -> Command.check Browser.dataRoot reg contents
                 | otherwise -> pure named
             case problems of
               _ : _ -> pure (refuse problems)
@@ -516,7 +517,7 @@ catalogued shell wanted browsed = do
   read' <- case (cards now, deckFiles now) of
     (Just byFile, Just files) -> do
       let root = Registry.rootIn Browser.dataRoot
-      Monad.forM (filter (\name -> Map.notMember name (DeckBrowser.previews browsed)) wanted) $ \name -> do
+      Traversable.for (filter (\name -> Map.notMember name (DeckBrowser.previews browsed)) wanted) $ \name -> do
         contents <- maybe (pure Text.empty) (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (Map.lookup name files)
         pure
           ( name,
@@ -634,7 +635,7 @@ builder shell deck back =
       -- leads.
       go shown lastChecked leaving = do
         now <- IORef.readIORef (loaded shell)
-        named <- if null (Builder.formats shown) then Legality.builtFormats Browser.dataRoot else pure (Builder.formats shown)
+        named <- if Foldable.null (Builder.formats shown) then Legality.builtFormats Browser.dataRoot else pure (Builder.formats shown)
         least <- maybe (Legality.minimumFor Browser.dataRoot (Builder.format shown)) (pure . Just) (Builder.least shown)
         let indexed = if Maybe.isNothing (Builder.index shown) then maybe id Builder.withIndex (cardIndex now) shown else shown
             filled = indexed {Builder.formats = named, Builder.least = least, Builder.sets = Builder.setsNamed (releases now) (Map.keys (setLists now)), Builder.loadProblem = Loading.problem (loading now)}
@@ -733,7 +734,7 @@ legalFormats shell reg contents = case Command.loadText reg "deck" contents of
   Left _ -> pure Set.empty
   Right listed -> do
     checks <- checksOf shell
-    pure (Set.fromList (fmap fst (filter (\(_, checker) -> null (checker GameSettings.plain Nothing (DeckList.deck listed))) checks)))
+    pure (Set.fromList (fmap fst (filter (\(_, checker) -> Foldable.null (checker GameSettings.plain Nothing (DeckList.deck listed))) checks)))
 
 -- | Each built format's check, loaded at the first ask and kept: none where
 -- the legality table did not load, and none for a format that did not.
@@ -784,7 +785,7 @@ randomOf among = (\x -> Seq.lookup x among) <$> randomBelow (Seq.length among)
 randomBelow :: (Stack.HasCallStack) => Int -> IO Int
 randomBelow n = do
   key <- Key.fresh
-  let roll = foldr (\w acc -> acc * 4294967296 + toInteger w) 0 (Key.unwrap key)
+  let roll = Foldable.foldr (\w acc -> acc * 4294967296 + toInteger w) 0 (Key.unwrap key)
   pure (Maybe.fromMaybe 0 (Integer.toInt (mod roll (toInteger (max 1 n)))))
 
 -- | The seats' lists as Start deals them (Lobby.planarDealt,
@@ -823,7 +824,7 @@ decksRead shell = either (const Nothing) Just <$> untilBuilt shell quiet [Loadin
 -- the needs it is built from did not load.
 untilBuilt :: (Stack.HasCallStack) => Shell -> (Loading.Loading -> IO ()) -> [Loading.Need] -> IO (Maybe a) -> IO (Either Text.Text a)
 untilBuilt shell waiting needs built = do
-  mapM_ (need shell) needs
+  Foldable.traverse_ (need shell) needs
   let go before = do
         done <- built
         now <- loading <$> IORef.readIORef (loaded shell)
@@ -882,7 +883,7 @@ play shell seats names settings clock invited here resuming = do
       seed <- maybe Key.fresh (pure . Link.seed) resuming
       -- A game picked up plays its bots as it was kept, and the lobby a
       -- Rematch leads to offers that.
-      Monad.forM_ resuming $ \game -> IORef.writeIORef (opponent shell) (Link.bots game)
+      Foldable.for_ resuming $ \game -> IORef.writeIORef (opponent shell) (Link.bots game)
       bots <- IORef.readIORef (opponent shell)
       Monad.when (Maybe.isNothing resuming) . Browser.keepGame $ Link.saved (build shell) (Link.MkSaved seed (Link.MkLobby (Link.MkDealt seats names (Map.keys invited) here settings clock)) bots [] Nothing)
       parsed <- foldMap LazyMap.elems . cards <$> IORef.readIORef (loaded shell)
@@ -945,7 +946,7 @@ play shell seats names settings clock invited here resuming = do
                     | Map.null invited -> play shell seats names settings clock invited here Nothing
                     | otherwise -> do
                         -- A slot whose channel closed in the game is invited afresh.
-                        back <- Monad.foldM (\l i -> reinvite i connectionClosed l) (Lobby.rematch seats invited here) lost
+                        back <- Foldable.foldlM (\l i -> reinvite i connectionClosed l) (Lobby.rematch seats invited here) lost
                         lobby shell back (reverse said) Nothing
                   MkTapped (Screen.MkEnding Ending.MkNewGame) _ -> closeAll guests >> pure Navigate.MkToHome
                   MkTapped (Screen.MkEnding Ending.MkWatchReplay) _ -> closeAll guests >> pure (maybe Navigate.MkToReplays Navigate.replayOf kept)
@@ -965,10 +966,10 @@ endingScreen called kept = Bar.framed Screen.MkNav (Just Bar.MkPlay) . fmap Scre
 remember :: Shell -> [History.Seat] -> Maybe Text.Text -> Ending.Played -> IO (Maybe Text.Text)
 remember shell seats format played = do
   (at, ahead) <- Browser.clock
-  Monad.forM (History.recordOf at ahead (build shell) seats format played) $ \(game, scenario) -> do
+  Traversable.for (History.recordOf at ahead (build shell) seats format played) $ \(game, scenario) -> do
     (kept, dropped) <- History.adding game <$> IORef.readIORef (finished shell)
     Browser.keepPlayed (History.key game) (History.encode game) scenario
-    mapM_ (Browser.forgetPlayed . History.key) dropped
+    Foldable.traverse_ (Browser.forgetPlayed . History.key) dropped
     IORef.writeIORef (finished shell) kept
     pure (History.key game)
 
@@ -983,7 +984,7 @@ importFile shell file = case History.scenarioOf file of
     let game = Web.Scenario.importedOf at ahead (build shell) scenario
     (kept, dropped) <- History.adding game <$> IORef.readIORef (finished shell)
     Browser.keepPlayed (History.key game) (History.encode game) file
-    mapM_ (Browser.forgetPlayed . History.key) dropped
+    Foldable.traverse_ (Browser.forgetPlayed . History.key) dropped
     IORef.writeIORef (finished shell) kept
     pure (Right (game, kept))
 
@@ -1029,8 +1030,8 @@ guestsOver shell called seated resumed = do
         heeds = Map.mapWithKey (\seat n -> (n, heedOf seat n)) linkOf,
         -- Each guest is told whose decision the game waits on (Link.telling).
         decides = \seat gs depth clocks -> IORef.readIORef told >>= Link.telling (Map.mapWithKey channelOf linkOf) seat gs depth clocks >>= IORef.writeIORef told,
-        tellAll = \endingFor -> Monad.forM_ (Map.toList linkOf) $ \(seat, n) -> Link.send (channelOf seat n) (Link.MkEnd (endingFor seat)),
-        closeAll = mapM_ Browser.linkClose linkOf,
+        tellAll = \endingFor -> Foldable.for_ (Map.toList linkOf) $ \(seat, n) -> Link.send (channelOf seat n) (Link.MkEnd (endingFor seat)),
+        closeAll = Foldable.traverse_ Browser.linkClose linkOf,
         downSeats = IORef.readIORef down
       }
 
@@ -1072,7 +1073,7 @@ rejoin shell n initial =
               case woke of
                 MkHeard heard' -> case Text.unpack (Browser.kind heard') of
                   kind | kind == (if hosting then "offer" else "reply") -> go shown {Rejoin.code = Just (Browser.said heard')}
-                  "open" -> mapM_ (Browser.display (page shell)) before >> pure True
+                  "open" -> Foldable.traverse_ (Browser.display (page shell)) before >> pure True
                   "closed" -> do
                     Monad.when hosting (Browser.linkHost n Route.MkUnderWay)
                     go shown {Rejoin.code = Nothing, Rejoin.typed = Text.empty, Rejoin.problem = Just (Text.pack (if hosting then "That code did not connect: send them the new link." else "That link did not connect: ask the host for a new one."))}
@@ -1265,8 +1266,8 @@ replays shell = do
               MkTapped (Screen.MkReplay Web.Replay.MkImport) _ -> imported (Web.Replay.pasted shown)
               MkTapped (Screen.MkReplay Web.Replay.MkImportFile) file -> imported file
               MkTapped (Screen.MkReplay (Web.Replay.MkPlayAgain k)) _
-                | Just decks <- List.find ((== k) . History.key) (Web.Replay.games shown) >>= traverse History.deckName . History.seats >>= NonEmpty.nonEmpty -> pure (Navigate.MkToMatchup decks)
-              MkTapped (Screen.MkReplay (Web.Replay.MkDownload k)) _ -> mapM_ (Replay.downloadPlayed k) (List.find ((== k) . History.key) (Web.Replay.games shown)) >> go shown
+                | Just decks <- Foldable.find ((== k) . History.key) (Web.Replay.games shown) >>= traverse History.deckName . History.seats >>= NonEmpty.nonEmpty -> pure (Navigate.MkToMatchup decks)
+              MkTapped (Screen.MkReplay (Web.Replay.MkDownload k)) _ -> Foldable.traverse_ (Replay.downloadPlayed k) (Foldable.find ((== k) . History.key) (Web.Replay.games shown)) >> go shown
               MkTapped (Screen.MkReplay Web.Replay.MkConfirmForget) _ -> do
                 case Web.Replay.forgetting shown of
                   Just (Web.Replay.MkForgetGame k) -> Browser.forgetPlayed k >> IORef.modifyIORef' (finished shell) (filter ((/= k) . History.key))
@@ -1296,7 +1297,7 @@ replay shell source at = opened shell source $ \reg title seen scenario -> do
 playOnLobby :: (Stack.HasCallStack) => Shell -> Link.PlayedOn -> Bool -> IO Navigate.Next
 playOnLobby shell game paused = opened shell (Link.replayed game) $ \_ _ played scenario -> do
   let shown = (Lobby.playingOnFrom (if paused then Link.uninvited game else game) (Web.Scenario.placesOf played scenario)) {Lobby.paused = paused}
-  mapM_ (\invite -> Browser.linkHost (Lobby.linkNumber invite) (Lobby.inviteStage shown)) (Lobby.invites shown)
+  Foldable.traverse_ (\invite -> Browser.linkHost (Lobby.linkNumber invite) (Lobby.inviteStage shown)) (Lobby.invites shown)
   lobby shell shown [] Nothing
 
 -- | A game played on from a position of the replay (Hotseat.MkBranched),
@@ -1386,7 +1387,7 @@ opened shell source continue = do
           pure Loading.MkScenarios
   built <- untilBuilt shell (loadingScreen shell) needs $ do
     now <- IORef.readIORef (loaded shell)
-    pure (if all (\x -> Loading.ready x (loading now)) needs then registry now else Nothing)
+    pure (if Foldable.all (\x -> Loading.ready x (loading now)) needs then registry now else Nothing)
   case built of
     Left problem -> notice shell [problem]
     Right reg -> case source of
@@ -1394,7 +1395,7 @@ opened shell source continue = do
         decoded <- Replay.decode name
         either (\problem -> notice shell [Text.pack ("The scenario " <> Text.unpack name <> " does not decode:"), Text.pack problem]) (\scenario -> let (title, rules) = Web.Replay.titled name (Scenario.Type.description scenario) in continue reg title Nothing scenario {Scenario.Type.description = rules}) decoded
       Web.Replay.MkPlayed k -> do
-        game <- List.find ((== k) . History.key) <$> IORef.readIORef (finished shell)
+        game <- Foldable.find ((== k) . History.key) <$> IORef.readIORef (finished shell)
         file <- Browser.playedScenario k
         case (game, History.scenarioOf file) of
           (Nothing, _) -> notice shell [Text.pack "That game is no longer kept here."]
@@ -1443,7 +1444,7 @@ await shell = do
 awaitWork :: (Stack.HasCallStack) => Shell -> IO Bool
 awaitWork shell = do
   chunks <- Browser.arrivals (page shell)
-  if not (null chunks)
+  if not (Foldable.null chunks)
     then arrived shell chunks >> pure True
     else do
       worked <- work shell
@@ -1455,7 +1456,7 @@ arrived shell chunks =
   let arrival a = case a of
         Browser.MkArrived name -> Right name
         Browser.MkFailed name -> Left name
-   in IORef.modifyIORef' (loaded shell) $ \l -> l {loading = foldr (Loading.arrive . arrival) (loading l) chunks}
+   in IORef.modifyIORef' (loaded shell) $ \l -> l {loading = Foldable.foldr (Loading.arrive . arrival) (loading l) chunks}
 
 -- | Asks the worker for what a screen waits on, first.
 need :: Shell -> Loading.Need -> IO ()
@@ -1463,7 +1464,7 @@ need shell wanted = do
   now <- IORef.readIORef (loaded shell)
   let (next, chunks) = Loading.demand wanted (loading now)
   IORef.writeIORef (loaded shell) now {loading = next}
-  mapM_ Browser.want chunks
+  Foldable.traverse_ Browser.want chunks
 
 -- | One batch of loading work, if any is ready to do: the deck list, the
 -- card list, eight decks' colours, or the registry, which goes before the
@@ -1490,7 +1491,7 @@ work shell =
                     pure (Decks.setCode code, path)
                 )
         sets <- DeckBrowser.releasesOf . Encoding.decodeUtf8Lenient <$> ByteString.readFile (Decks.setsPath Browser.dataRoot)
-        Monad.forM_ (Either.lefts [sets]) $ \problem -> Browser.logLine (Text.pack "The sets did not decode: " <> problem)
+        Foldable.for_ (Either.lefts [sets]) $ \problem -> Browser.logLine (Text.pack "The sets did not decode: " <> problem)
         IORef.modifyIORef' (loaded shell) $ \l -> l {deckFiles = Just files, formats = Map.mapMaybe DeckList.formatOf texts, titles = Map.mapMaybe DeckList.nameOf texts, unread = Map.toList files, unchecked = List.sortOn (not . DeckBrowser.isSaved . fst) (Map.toList files), setLists = lists, releases = Either.fromRight Map.empty sets}
       readCards = do
         let root = Registry.rootIn Browser.dataRoot
@@ -1502,7 +1503,7 @@ work shell =
    in do
         now <- IORef.readIORef (loaded shell)
         let ready n = Loading.ready n (loading now)
-            gameWaits = elem Loading.MkRules (Loading.wanted (loading now))
+            gameWaits = Foldable.elem Loading.MkRules (Loading.wanted (loading now))
             buildRegistry = case cards now of
               Just byFile
                 | ready Loading.MkRules,
@@ -1515,11 +1516,11 @@ work shell =
                 let root = Registry.rootIn Browser.dataRoot
                 let (batch, rest) = splitAt 8 (unread now)
                     colours = Lobby.colourIn root byFile
-                read' <- Monad.forM batch $ \(name, path) -> do
+                read' <- Traversable.for batch $ \(name, path) -> do
                   contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
                   size <- Exception.evaluate (Lobby.mainCount contents)
                   shape <- Exception.evaluate (DeckBrowser.curveOf (fmap (uncurry (Lobby.lineOf root byFile)) (Lobby.mainEntries contents)))
-                  _ <- Exception.evaluate (sum shape)
+                  _ <- Exception.evaluate (Foldable.sum shape)
                   Exception.evaluate . (,) name . (,,) size shape $! Lobby.deckColours colours contents
                 IORef.modifyIORef' (loaded shell) $ \l ->
                   l
@@ -1563,8 +1564,8 @@ work shell =
               (_, Just (built, pending, began)) -> Just $ do
                 let (batch, rest) = splitAt 500 pending
                     entries = Seq.fromList (Maybe.mapMaybe (either (const Nothing) CardIndex.entryOf) batch)
-                _ <- Exception.evaluate (foldr (\e n -> Text.length (CardIndex.folded e) + n) 0 entries)
-                if null rest
+                _ <- Exception.evaluate (Foldable.foldr (\e n -> Text.length (CardIndex.folded e) + n) 0 entries)
+                if Foldable.null rest
                   then do
                     ended <- Clock.getMonotonicTime
                     let done = built <> entries
@@ -1583,7 +1584,7 @@ work shell =
             checkDecks = case (registry now, unchecked now) of
               (Just reg, _ : _) | ready Loading.MkRules -> Just $ do
                 let (batch, rest) = splitAt 1 (unchecked now)
-                found <- Monad.forM batch $ \(name, path) -> do
+                found <- Traversable.for batch $ \(name, path) -> do
                   contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
                   problems <- if DeckBrowser.isSaved name then fst <$> deckProblems shell reg contents else pure []
                   legal <- legalFormats shell reg contents
@@ -1591,7 +1592,7 @@ work shell =
                   pure (name, (problems, legal))
                 IORef.modifyIORef' (loaded shell) $ \l ->
                   l
-                    { illegal = Map.union (Map.filter (not . null) (fmap fst (Map.fromList found))) (foldr (Map.delete . fst) (illegal l) batch),
+                    { illegal = Map.union (Map.filter (not . Foldable.null) (fmap fst (Map.fromList found))) (Foldable.foldr (Map.delete . fst) (illegal l) batch),
                       legalIn = Map.union (fmap snd (Map.fromList found)) (legalIn l),
                       unchecked = rest
                     }

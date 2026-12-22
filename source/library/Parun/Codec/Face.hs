@@ -12,6 +12,7 @@
 module Parun.Codec.Face where
 
 import Control.Monad ((>=>))
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -94,7 +95,7 @@ import qualified Parun.Types.TypeLine as TypeLine
 modeCostsInRange :: Face.Face card -> Either Text.Text (Face.Face card)
 modeCostsInRange f =
   let indices = fmap ModeIndex.Type.MkModeIndex (take (Seq.length (Modal.Type.modes (Face.spell f))) [0 ..])
-   in if all (\i -> elem i indices) (Map.keys (Face.modeCosts f))
+   in if Foldable.all (\i -> Foldable.elem i indices) (Map.keys (Face.modeCosts f))
         then Right f
         else Left (Text.pack "modeCosts names a mode the spell does not have")
 

@@ -6,11 +6,13 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Combat as Combat
@@ -106,8 +108,8 @@ onBattlefield oid gs = Set.member oid (GameState.battlefield gs)
 -- assignment of any individual attacking or blocking creature", is about those.
 wellFormedAssignment :: Map.Map Recipient.Recipient Natural.Type.Natural -> Natural.Type.Natural -> Map.Map Recipient.Recipient Natural.Type.Natural -> Bool
 wellFormedAssignment thresholds power answer =
-  sum (Map.elems answer) == power
-    && all (\r -> Map.member r thresholds) (Map.keys answer)
+  Foldable.sum (Map.elems answer) == power
+    && Foldable.all (\r -> Map.member r thresholds) (Map.keys answer)
 
 -- Which gate a recipient sits behind, read off which recipient it IS, because CR
 -- 702.19b's own sentence is that case split: the blocking creatures, then "the
@@ -166,10 +168,10 @@ tiersCleared thresholds assigned lethal answer =
       -- true at tier 0, which is CR 702.19b's "need not assign lethal damage to
       -- all those blocking creatures".
       earlierTiersMet t =
-        all
+        Foldable.all
           (\(r, threshold) -> Set.member r lethal || Map.findWithDefault 0 r assigned >= threshold)
           (filter (\(r, _) -> tier r < t) (Map.toList thresholds))
-   in all (\(r, n) -> n == 0 || earlierTiersMet (tier r)) (Map.toList answer)
+   in Foldable.all (\(r, n) -> n == 0 || earlierTiersMet (tier r)) (Map.toList answer)
 
 -- CR 702.2c: which recipients an assignment has given lethal damage by being
 -- made at all -- "any nonzero amount of combat damage assigned to a creature by
@@ -292,7 +294,7 @@ combatRecipient :: GameState.GameState -> ObjectId.ObjectId -> AttackTarget.Atta
 combatRecipient gs attacker target =
   let -- CR 800.4e: a player who has left the game is nobody to assign to.
       stillPlaying pid =
-        if List.elem pid (Game.stillPlaying gs)
+        if Foldable.elem pid (Game.stillPlaying gs)
           then Just (Recipient.ToPlayer pid)
           else Nothing
       -- CR 506.4c: this attacker's target has not ALREADY been removed from
@@ -433,7 +435,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
             toDefender :: Game.Type.Game Assignment
             toDefender = case defenderEntries of
               _ : _ : _
-                | contested || power > sum (fmap snd defenderEntries) ->
+                | contested || power > Foldable.sum (fmap snd defenderEntries) ->
                     case Projection.controllerOf attacker gs of
                       Nothing -> pure (Nothing, Right [], Map.empty)
                       -- No blocker, so CR 702.22j's inversion cannot apply and CR
@@ -446,7 +448,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
             live = filter (\oid -> onBattlefield oid gs) (Set.toList recorded)
             -- CR 702.22j: a banding creature among these blockers, or two that
             -- band with each other.
-            banded blockers = any (\b -> Projection.hasKeyword Keyword.Banding b gs) blockers || not (null (Combat.bandingWithOther blockers gs))
+            banded blockers = Foldable.any (\b -> Projection.hasKeyword Keyword.Banding b gs) blockers || not (Foldable.null (Combat.bandingWithOther blockers gs))
             -- The assigner's "you may", asked just before the creature
             -- assigns (Siege Behemoth's ruling). An assignment it was asked
             -- for is that player's, so CR 510.1e's return asks it again. A
@@ -468,7 +470,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
             unblocked = case Projection.controllerOf attacker gs of
               Just pid
                 | Projection.hasCombatDamageOption CombatDamageOption.ToDefendingCreature attacker gs,
-                  not (null defendingCreatures) ->
+                  not (Foldable.null defendingCreatures) ->
                     offer CombatDamageOption.ToDefendingCreature (assignerFor pid) (toCreature (assignerFor pid)) toDefender
               _ -> toDefender
             toCreature pid = do
@@ -484,7 +486,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
             asThoughUnblocked blocked = case Projection.controllerOf attacker gs of
               Just pid
                 | Projection.hasCombatDamageOption CombatDamageOption.AsThoughUnblocked attacker gs,
-                  not (null live) || (not trample && Maybe.isJust attacked) ->
+                  not (Foldable.null live) || (not trample && Maybe.isJust attacked) ->
                     offer CombatDamageOption.AsThoughUnblocked (if banded live then Maybe.fromMaybe pid defending else assignerFor pid) toDefender blocked
               _ -> blocked
             -- Butcher Orgg: divided among its defending player and any number
@@ -502,7 +504,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
               (Just pid, Just them)
                 | Projection.hasCombatDamageOption CombatDamageOption.DividedAmongDefender attacker gs,
                   wouldAssign gs (Left (attacker, target)),
-                  not (null defendingCreatures && null live && attacked == Just (Recipient.ToPlayer them)) ->
+                  not (Foldable.null defendingCreatures && Foldable.null live && attacked == Just (Recipient.ToPlayer them)) ->
                     let chooser = if banded live then them else assignerFor pid
                         entries :: [(Recipient.Recipient, Natural.Type.Natural)]
                         entries = (Recipient.ToPlayer them, 0) : fmap (\c -> (Recipient.ToCreature c, 0)) defendingCreatures
@@ -589,7 +591,7 @@ blockerChooser gs attackers controller =
           let chooser = case controllers of
                 [one] -> one
                 _ -> Game.primaryOf gs (TurnRegisters.activePlayer (GameState.turn gs))
-              live = filter (\pid -> List.elem pid (Game.stillPlaying gs) && any (\c -> Game.inRangeOf c pid gs) controllers) (Turn.activePlayers gs)
+              live = filter (\pid -> Foldable.elem pid (Game.stillPlaying gs) && Foldable.any (\c -> Game.inRangeOf c pid gs) controllers) (Turn.activePlayers gs)
            in fmap (Maybe.fromMaybe (TurnRegisters.activePlayer (GameState.turn gs))) (Game.chooseAmong (\decider asked -> Prompt.ChoosePlayer decider asked source) chooser live)
 
 -- CR 510.1d: a blocking creature assigns combat damage to the creatures it's
@@ -727,14 +729,14 @@ gatherCombatDamage assigns = do
       controllerOfEntry entry = Projection.controllerOf (fst entry) gs
       order owned =
         fmap (\pid -> filter (\entry -> controllerOfEntry entry == Just pid) owned) seats
-          <> [filter (Maybe.maybe True (\pid -> List.notElem pid seats) . controllerOfEntry) owned]
+          <> [filter (Maybe.maybe True (\pid -> Foldable.notElem pid seats) . controllerOfEntry) owned]
       -- Every creature's assignment, in the order CR 703.4k asks for them,
       -- grouped by who announces together: each player, or under CR 805.10f
       -- each team. A group past the seats is the creatures no seat controls.
       waves = zipWith (\mine theirs -> fmap Left mine <> fmap Right theirs) (order attackers) (order blocking)
       together a b =
         GameSettings.sharedTeamTurns (MatchScope.settings (GameState.match gs)) && Teams.sameTeam (Game.teams gs) a b
-      groups = fmap (concatMap snd) (List.groupBy (\(a, _) (b, _) -> Maybe.fromMaybe False (together <$> a <*> b)) (zip (fmap Just seats <> [Nothing]) waves))
+      groups = fmap (Foldable.concatMap snd) (List.groupBy (\(a, _) (b, _) -> Maybe.fromMaybe False (together <$> a <*> b)) (zip (fmap Just seats <> [Nothing]) waves))
       -- Each creature's assignment reads the board as its turn to assign
       -- comes, which differs from `gs` only where an earlier creature turned
       -- face up as it assigned (turnUpToAssign): what that creature now is, its
@@ -751,12 +753,12 @@ gatherCombatDamage assigns = do
           Left x -> attackerAssignment now (announcedBy others) (contestedAssignment now attackers x) x
           Right y -> blockerAssignment now y
       announcedBy others =
-        concat
+        Foldable.concat
           ( do
               (Left _, (_, division, _)) <- others
               pure (divisionEvents division)
           )
-      choosing group (_, (chooser, _, _)) = maybe False (\z -> elem z group) chooser
+      choosing group (_, (chooser, _, _)) = maybe False (\z -> Foldable.elem z group) chooser
       -- CR 510.1e: the choosers whose assignment the total makes illegal --
       -- a division that is not one, or an attacking creature's that fails a
       -- CR 702.19b-c gate over every attacking creature's announcement so far,
@@ -784,12 +786,12 @@ gatherCombatDamage assigns = do
       settle rejected current =
         let answersOf group = do
               (_, (Just chooser, division, _)) <- current
-              Monad.guard (elem chooser group)
+              Monad.guard (Foldable.elem chooser group)
               pure division
             due =
               do
                 pid <- seats
-                Monad.guard (elem pid (illegal current))
+                Monad.guard (Foldable.elem pid (illegal current))
                 let group = rewound pid
                 Monad.guard (Set.notMember (group, answersOf group) rejected)
                 pure (group, answersOf group)
@@ -806,16 +808,16 @@ gatherCombatDamage assigns = do
                 redone <- redo [] current
                 settle (Set.insert (group, answers) rejected) redone
   let announce (rejected, sofar) group = do
-        asked <- Monad.foldM (\done entry -> fmap (\fresh -> done <> [(entry, fresh)]) (assignOne done entry)) sofar group
+        asked <- Foldable.foldlM (\done entry -> fmap (\fresh -> done <> [(entry, fresh)]) (assignOne done entry)) sofar group
         settle rejected asked
-  (_, settled) <- Monad.foldM announce (Set.empty, []) groups
+  (_, settled) <- Foldable.foldlM announce (Set.empty, []) groups
   pure
     ( settleAssignments
         ( do
             (Left _, (_, division, thresholds)) <- settled
             pure (divisionEvents division, thresholds)
         )
-        <> concat
+        <> Foldable.concat
           ( do
               (Right _, (_, division, _)) <- settled
               pure (divisionEvents division)
@@ -857,13 +859,13 @@ wouldAssign gs entry =
         Left (attacker, target) ->
           let attacked = Maybe.isJust (combatRecipient gs attacker target)
               trample = Projection.hasKeyword Keyword.Trample attacker gs || Projection.hasKeyword Keyword.TrampleOverPlaneswalkers attacker gs
-              blocking = any (\x -> onBattlefield x gs) (Combat.blockersOf attacker gs)
+              blocking = Foldable.any (\x -> onBattlefield x gs) (Combat.blockersOf attacker gs)
               asThoughUnblocked = Projection.hasCombatDamageOption CombatDamageOption.AsThoughUnblocked attacker gs
               toCreature =
                 Projection.hasCombatDamageOption CombatDamageOption.ToDefendingCreature attacker gs
-                  && any (\pid -> any (\x -> Projection.isCreatureOf x gs) (Projection.controls pid gs)) (Defender.defenderOfAttack Projection.viewWithLastKnownAnywhere attacker target gs)
+                  && Foldable.any (\pid -> Foldable.any (\x -> Projection.isCreatureOf x gs) (Projection.controls pid gs)) (Defender.defenderOfAttack Projection.viewWithLastKnownAnywhere attacker target gs)
            in if Combat.isBlocked attacker gs then blocking || ((trample || asThoughUnblocked) && attacked) else attacked || toCreature
-        Right (_, blocked) -> any (\x -> onBattlefield x gs) blocked
+        Right (_, blocked) -> Foldable.any (\x -> onBattlefield x gs) blocked
 
 -- Can any OTHER attacking creature assigning damage this step pay part of a bar
 -- this one is gated by? The ways CR 702.19b and CR 702.19c let that happen -- a
@@ -905,7 +907,7 @@ contestedAssignment gs attackers (attacker, target) =
                  || not (Set.disjoint mine (blockersFor other))
                  || (redirects other && not (Set.null mine))
              )
-   in any shares attackers
+   in Foldable.any shares attackers
 
 -- CR 510.1e: keep the attacking creatures' announcements whose CR 702.19b /
 -- 702.19c gates the whole step's damage clears.
@@ -920,20 +922,20 @@ contestedAssignment gs attackers (attacker, target) =
 -- drops is a repeated illegal answer the asking kept. The loop is a fence rather
 -- than a proven behaviour, no test being able to distinguish it from one pass.
 settleAssignments :: [([DamageEvent.DamageEvent], Map.Map Recipient.Recipient Natural.Type.Natural)] -> [DamageEvent.DamageEvent]
-settleAssignments = concatMap (fst . snd) . settledAnnouncements . fmap ((,) ())
+settleAssignments = Foldable.concatMap (fst . snd) . settledAnnouncements . fmap ((,) ())
 
 -- settleAssignments' fixpoint, over announcements each carrying a tag that
 -- says which it is.
 settledAnnouncements :: [(a, ([DamageEvent.DamageEvent], Map.Map Recipient.Recipient Natural.Type.Natural))] -> [(a, ([DamageEvent.DamageEvent], Map.Map Recipient.Recipient Natural.Type.Natural))]
 settledAnnouncements announced =
-  let everything = concatMap (fst . snd) announced
+  let everything = Foldable.concatMap (fst . snd) announced
       assigned = totalsOf everything
       -- CR 702.2c, read off the SAME round's events as the totals beside it: an
       -- announcement this round drops takes its deathtouch damage with it, so a
       -- gate only that damage cleared closes again.
       lethal = deathtouchedRecipients everything
       kept = filter (\(_, (events, thresholds)) -> tiersCleared thresholds assigned lethal (totalsOf events)) announced
-   in if length kept == length announced
+   in if Foldable.length kept == Foldable.length announced
         then kept
         else settledAnnouncements kept
 
@@ -1019,8 +1021,8 @@ excessThreshold gs source recipient = do
                 (CardType.Battle, Battle.defenseOn oid gs)
               ]
           )
-  Monad.guard (not (null bars))
-  pure (minimum bars)
+  Monad.guard (not (Foldable.null bars))
+  pure (Foldable.minimum bars)
 
 -- CR 120.4a, the FIRST part of CR 120.4's four-part sequence: "if an effect
 -- that's causing damage to be dealt states that excess damage that would be
@@ -1047,7 +1049,7 @@ redirectExcess gs destination events = case destination of
   Nothing -> events
   -- "Excess damage is dealt to that creature's controller instead", read off the
   -- damaged permanent rather than off the card, which names no one.
-  Just ExcessDestination.ToRecipientController -> concatMap (splitExcess gs) events
+  Just ExcessDestination.ToRecipientController -> Foldable.concatMap (splitExcess gs) events
 
 -- One event, split into what the permanent can take and what its controller
 -- takes instead. Unsplit -- the singleton -- whenever any part of the rewrite
@@ -1085,8 +1087,8 @@ excessDealt :: GameState.GameState -> ObjectId.ObjectId -> [Recipient.Recipient]
 excessDealt before source aimed settled =
   let excessOn recipient = do
         bar <- excessThreshold before source recipient
-        pure (Natural.minusSaturating (sum (fmap DamageEvent.amount (filter ((== recipient) . DamageEvent.target) settled))) bar)
-   in sum (Maybe.mapMaybe excessOn (ListUtils.nubOrd aimed))
+        pure (Natural.minusSaturating (Foldable.sum (fmap DamageEvent.amount (filter ((== recipient) . DamageEvent.target) settled))) bar)
+   in Foldable.sum (Maybe.mapMaybe excessOn (ListUtils.nubOrd aimed))
 
 -- CR 120.10: each event's share of the excess damage its batch dealt a
 -- permanent, against the bar of the board the batch is dealt on, so damage
@@ -1113,7 +1115,7 @@ settleExcess board events =
           let before = Map.findWithDefault 0 oid dealtSoFar
               after = before + DamageEvent.amount ev
            in (Map.insert oid after dealtSoFar, ev {DamageEvent.excess = Natural.minusSaturating after (max bar before)})
-   in snd (List.mapAccumL share Map.empty events)
+   in snd (Traversable.mapAccumL share Map.empty events)
 
 -- CR 120.3: carry out a batch of damage events' results -- mark damage on
 -- creatures (CR 120.3e), drain life from players (CR 120.3a), take loyalty and
@@ -1244,7 +1246,7 @@ processDamage settle events = do
       counterLossOf oid (cardType, kind) =
         ( oid,
           kind,
-          sum
+          Foldable.sum
             (fmap DamageEvent.amount (filter (\ev -> (permanentHit ev == Just oid) && Set.member cardType (damagedTypesOf ev)) survivors))
         )
       -- onPermanent's classification, hoisted so `counterResults` below shares it:
@@ -1382,8 +1384,8 @@ processDamage settle events = do
       -- of CR 120.3's results the recipient earned: a creature has neither kind on
       -- it and yields neither record.
       removalsBetween before after =
-        concatMap
-          (\oid -> concatMap (\kind -> removalOn kind before after oid) [CounterKind.Loyalty, CounterKind.Defense])
+        Foldable.concatMap
+          (\oid -> Foldable.concatMap (\kind -> removalOn kind before after oid) [CounterKind.Loyalty, CounterKind.Defense])
           (ListUtils.nubOrd (Maybe.mapMaybe permanentHit survivors))
       -- CR 120.3b / 702.90b, CR 120.3d / 702.90c / 702.80a and CR 120.3g /
       -- 702.164c: the counters a damage event CAUSES, placed through
@@ -1466,7 +1468,7 @@ processDamage settle events = do
                       -- placements go through putPlayerCounters together.
                       Recipient.ToPlayer pid ->
                         pure
-                          (Monad.guard (poison > 0) *> [(cause, pid, PlayerCounterKind.Poison, poison)])
+                          (Monad.guard (poison > 0) *> [(cause, pid, Map.singleton PlayerCounterKind.Poison poison)])
                       Recipient.ToPile _ -> pure []
   -- CR 120.3f: lifelink damage gains its source's controller that much life, IN
   -- ADDITION to the damage's other results. A pass of its own over the same
@@ -1513,7 +1515,7 @@ processDamage settle events = do
   -- and cr-120-4b-kill-suit-cultist-s-destruction-lands-before-lich-s-lifelink-draws
   -- prove both.
   gains <-
-    Monad.forM (lifelinkGains survivors) $ \(pid, total) -> do
+    Traversable.for (lifelinkGains survivors) $ \(pid, total) -> do
       settled <- Event.resolveLifeGain settle pid total
       Monad.when (settled > 0) (State.modify' (Game.adjustLife pid (toInteger settled)))
       pure (pid, settled)
@@ -1585,10 +1587,10 @@ processDamage settle events = do
               pure (pid, DamageEvent.amount ev)
           )
       loseLife pid n = State.modify' (Game.adjustLife pid (negate n))
-  Monad.forM_ (Map.toList damageTo) (\(pid, total) -> loseLife pid (toInteger total))
+  Foldable.for_ (Map.toList damageTo) (\(pid, total) -> loseLife pid (toInteger total))
   settledLoss <-
     Map.fromList
-      <$> Monad.forM
+      <$> Traversable.for
         (List.sortOn (Replacement.seatOf (Game.apnapOrder board) . fst) (Map.toList damageTo))
         ( \(pid, total) -> do
             loseLife pid (negate (toInteger total))
@@ -1600,7 +1602,7 @@ processDamage settle events = do
         Just pid
           | Set.notMember pid seen -> (Set.insert pid seen, Map.findWithDefault 0 pid settledLoss : acc)
         _ -> (seen, 0 : acc)
-      lost = reverse (snd (List.foldl' shareOf (Set.empty, []) survivors))
+      lost = reverse (snd (Foldable.foldl' shareOf (Set.empty, []) survivors))
   -- CR 120.4c's counter half for a permanent: CR 120.3c's loyalty and CR
   -- 120.3h's defense counters, each removal settled through
   -- Event.resolveCounterLoss, the CR 616.1 loop, so a CounterLossR row
@@ -1608,7 +1610,7 @@ processDamage settle events = do
   -- reason. The DAMAGE is untouched: lifelink, `tallyOne` and the DamageDealt
   -- record all still read DamageEvent.amount, Deification's ruling.
   counterLosses <-
-    Monad.forM
+    Traversable.for
       ( do
           oid <- ListUtils.nubOrd (Maybe.mapMaybe permanentHit survivors)
           result <- counterResultKinds
@@ -1645,10 +1647,10 @@ processDamage settle events = do
   -- (Parun.ReplacementSpec).
   State.modify'
     ( \gs ->
-        let marked = List.foldl' removeCounters (List.foldl' markOne gs survivors) counterLosses
-            tallied = List.foldl' tallyOne marked survivors
-            noted = List.foldl' (\g p -> tallyPrevention p (Event.recordEvent (GameEvent.DamagePrevented (DamagePrevented.MkDamagePrevented (Prevention.by p) (Prevention.amounts p))) g)) tallied (filter (\p -> sum (fmap sum (Prevention.amounts p)) > 0) prevented)
-            dealt = List.foldl' (\g ev -> Event.recordEvent (GameEvent.DamageDealt ev) g) noted survivors
+        let marked = Foldable.foldl' removeCounters (Foldable.foldl' markOne gs survivors) counterLosses
+            tallied = Foldable.foldl' tallyOne marked survivors
+            noted = Foldable.foldl' (\g p -> tallyPrevention p (Event.recordEvent (GameEvent.DamagePrevented (DamagePrevented.MkDamagePrevented (Prevention.by p) (Prevention.amounts p))) g)) tallied (filter (\p -> Foldable.sum (fmap Foldable.sum (Prevention.amounts p)) > 0) prevented)
+            dealt = Foldable.foldl' (\g ev -> Event.recordEvent (GameEvent.DamageDealt ev) g) noted survivors
          in -- CR 119.2's life loss is recorded AFTER the damage that caused it,
             -- which is the same reasoning the prevention/damage order above
             -- follows: both land inside one CR 117.5 boundary, so the triggers
@@ -1665,10 +1667,10 @@ processDamage settle events = do
             -- 120.3c, CR 120.3h), so the cause reads first. `marked` is the board
             -- markOne left, which is what makes the pair the removal that
             -- actually happened.
-            List.foldl'
+            Foldable.foldl'
               (\g record -> Event.recordEvent (record g) g)
               dealt
-              (concatMap (uncurry lifeLostBy) (zip survivors lost) <> fmap const (removalsBetween board marked))
+              (Foldable.concatMap (uncurry lifeLostBy) (zip survivors lost) <> fmap const (removalsBetween board marked))
     )
   -- CR 120.3's counter results, run AFTER the records above for `lifeLostBy`'s
   -- reason: putCounters records CR 122.6's own CountersPut, and a cause reads
@@ -1678,7 +1680,7 @@ processDamage settle events = do
   -- The placements are simultaneous with the damage under CR 120.3, so nothing may
   -- observe the board between the fold above and this pass -- which is why it
   -- reads `board` rather than the state it is running against.
-  playerPlacements <- concat <$> Monad.mapM counterResults survivors
+  playerPlacements <- Foldable.concat <$> traverse counterResults survivors
   Monad.void (Event.putPlayerCounters playerPlacements)
   -- CR 615.5: "the rest of the effect takes place immediately afterward". This
   -- module cannot run it -- Parun.Engine.Resolve depends on this one -- so the
@@ -1709,7 +1711,7 @@ processDamage settle events = do
 tallyPrevention :: Prevention.Prevention -> GameState.GameState -> GameState.GameState
 tallyPrevention p gs = case Replacement.printedBy (Prevention.by p) of
   Nothing -> gs
-  Just printer -> gs {GameState.damagePreventedBy = Map.insertWith (+) printer (sum (fmap sum (Prevention.amounts p))) (GameState.damagePreventedBy gs)}
+  Just printer -> gs {GameState.damagePreventedBy = Map.insertWith (+) printer (Foldable.sum (fmap Foldable.sum (Prevention.amounts p))) (GameState.damagePreventedBy gs)}
 
 -- CR 120.3f's gain, RECORDED -- processDamage performs it and hands back what
 -- it settled -- so that "whenever you gain life" sees lifelink (CR 702.15b) and
@@ -1763,7 +1765,7 @@ tallyPrevention p gs = case Replacement.printedBy (Prevention.by p) of
 recordLifelinkGains :: [(PlayerId.PlayerId, Natural.Type.Natural)] -> Game.Type.Game ()
 recordLifelinkGains gains =
   State.modify' $ \gs ->
-    List.foldl'
+    Foldable.foldl'
       (\g (pid, total) -> Event.recordEvent (Event.lifeGained pid total g) g)
       gs
       (filter ((> 0) . snd) gains)

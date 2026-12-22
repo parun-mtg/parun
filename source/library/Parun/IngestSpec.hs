@@ -147,7 +147,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
           pure (k, Text.toLower p)
         payloaded :: Text.Text -> Bool
         payloaded line = case Text.Extra.breakOnEnd (Text.pack " ") line of
-          (name, payload) -> Text.all (\c -> Char.isLetter c || Foldable.elem c " -") name && not (Text.null payload) && Text.all (\c -> Char.isAlphaNum c || Foldable.elem c "{}/\8212") payload && Text.any (\c -> Char.isDigit c || c == '{') payload
+          (name, payload) -> Text.all (\c -> Char.isLetter c || Foldable.elem c (" -" :: String)) name && not (Text.null payload) && Text.all (\c -> Char.isAlphaNum c || Foldable.elem c ("{}/\8212" :: String)) payload && Text.any (\c -> Char.isDigit c || c == '{') payload
     Spec.assertBool s (Foldable.length lines' > 50) "too few payload keywords in the pool"
     Spec.assertEq
       s
@@ -229,7 +229,7 @@ tagOf =
   let capitalise w = case w of
         c : rest -> Char.toUpper c : rest
         [] -> []
-   in Foldable.concatMap (filter Char.isAlpha . capitalise . Text.unpack) . Text.split (\x -> Foldable.elem x " -")
+   in Foldable.concatMap (filter Char.isAlpha . capitalise . Text.unpack) . Text.split (\x -> Foldable.elem x (" -" :: String))
 
 -- Every tag of the Keyword union whose arm requires nothing but the tag.
 bareTags :: Define.Document -> Either Text.Text [String]

@@ -22,6 +22,7 @@ module Parun.Engine.Learn where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Parun.Engine.Event.Action as Event
 import qualified Parun.Engine.Event.Core as Event
@@ -79,7 +80,7 @@ lessonFromOutside =
 learn :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
 learn settle pid resolving source = do
   outcome <- Event.applyReplacementsIn settle Nothing Set.empty Set.empty (ProposedEvent.WouldPerform PlayerInstruction.Learn Nothing pid 1)
-  Monad.forM_ (outcome >>= Replacement.asPerformed PlayerInstruction.Learn) $ \(learner, times) ->
+  Foldable.for_ (outcome >>= Replacement.asPerformed PlayerInstruction.Learn) $ \(learner, times) ->
     Monad.replicateM_ (Natural.toIntSaturating times) (learnOnce settle learner resolving source)
 
 -- | CR 701.48a: the learner takes one of the rule's two branches, or neither.
@@ -116,15 +117,15 @@ learnOnce settle pid resolving source = do
   let hand = Game.cardsIn Zone.Hand pid gs
       lessons = Event.eligible (FromOutsideTheGame.filter lessonFromOutside) source pid gs
       offered =
-        (Monad.guard (not (null hand)) *> [LearnMode.DiscardAndDraw])
-          <> (Monad.guard (not (null lessons)) *> [LearnMode.TakeLesson])
+        (Monad.guard (not (Foldable.null hand)) *> [LearnMode.DiscardAndDraw])
+          <> (Monad.guard (not (Foldable.null lessons)) *> [LearnMode.TakeLesson])
   mode <- Game.mayChooseAmong (\decider who -> Prompt.ChooseLearn decider who resolving) pid offered
   case mode of
     Nothing -> pure ()
     Just LearnMode.TakeLesson -> Event.bringInto lessonFromOutside source pid
     Just LearnMode.DiscardAndDraw -> do
       picked <- Game.chooseAmong (\decider asked -> Prompt.ChooseCardInHand decider asked resolving) pid hand
-      Monad.forM_ picked $ \discarded -> do
+      Foldable.for_ picked $ \discarded -> do
         -- CR 701.9a, through the one funnel a discard goes through, so anything
         -- watching for a discard sees it. Ordinary rather than ByEffect: rule
         -- 701.48a's "you may discard a card. If you do, draw" makes the discard a

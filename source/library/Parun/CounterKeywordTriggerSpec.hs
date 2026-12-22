@@ -9,6 +9,7 @@
 -- Parun.KeywordTriggerSpec, which keeps the machinery.
 module Parun.CounterKeywordTriggerSpec where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -92,8 +93,8 @@ import qualified Parun.Types.Zone as Zone
 renownSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 renownSpec s registry =
   let board mine theirs = do
-        ours <- mapM (S.printingOf s registry) mine
-        yours <- mapM (S.printingOf s registry) theirs
+        ours <- traverse (S.printingOf s registry) mine
+        yours <- traverse (S.printingOf s registry) theirs
         pure (S.combatBoardOf ours yours)
       -- CR 122.1: what is actually on the permanent, which a +2/+2 EFFECT would
       -- leave empty while reading the same 6/6.
@@ -169,7 +170,7 @@ arborColossusSpec s registry =
                 Engine.settleForPriority
                 Engine.priorityLoop
         [_] -> Left 0
-        other -> Left (length other)
+        other -> Left (Foldable.length other)
       board extra = do
         colossusPrinting <- S.printingOf s registry "Arbor Colossus"
         forest <- S.printingOf s registry "Forest"
@@ -234,7 +235,7 @@ hydraBroodmasterSpec s registry =
                 Engine.settleForPriority
                 Engine.priorityLoop
         [_] -> Left 0
-        other -> Left (length other)
+        other -> Left (Foldable.length other)
       -- Twelve Forests: {2}{2}{G} for the X=2 activation and {3}{3}{G} for the
       -- second one below, so the negative differs from the positive in the
       -- designation alone and not in what alice can pay.
@@ -444,7 +445,7 @@ cumulativeUpkeepSpec s registry =
           -- made and rule 702.24a's "if you don't" runs.
           Spec.assertBool s (not (S.onBattlefield oid second)) "CR 702.24a the second upkeep asked {4} of two lands, so it was sacrificed"
           -- CR 701.21a: a sacrifice is a move to the OWNER's graveyard.
-          Spec.assertEqWith s "into alice's graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice second)) 1
+          Spec.assertEqWith s "into alice's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice second)) 1
           -- The pile read from outside the keyword, through CR 608.2h.
           Spec.assertEqWith s "and its leaves-play trigger gained FOUR life, the pile it died on" (S.lifeOf S.alice second) (Just 24)
         -- The same board and the same upkeep, differing in NOTHING but the answer
@@ -474,7 +475,7 @@ cumulativeUpkeepSpec s registry =
               settled = fst (upkeepOf S.alice gs)
               killed = S.runPure (paysFor S.alice) settled (S.cast S.bob held >> Stack.resolveTop)
               ((_, done), transcript) = Replay.record (paysFor S.alice) killed (Engine.settleForPriority >> Engine.priorityLoop)
-          Spec.assertEqWith s "the trigger really was on the stack when bob cast" (length (TurnRegisters.stack (GameState.turn settled))) 1
+          Spec.assertEqWith s "the trigger really was on the stack when bob cast" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
           Spec.assertEqWith s "CR 603.4 not one Forest went to an ability whose permanent had gone" (S.tappedCount S.alice done) 0
           Spec.assertEqWith s "because alice was never offered rule 702.24a's cost at all" (payResponses transcript) []
           -- The leaves-play trigger read the pile bob's Murder left it on, which
@@ -546,7 +547,7 @@ modularSpec s registry =
             g4 = S.addCounter CounterKind.PlusOnePlusOne 1 otherId g3
             -- CR 104.3c: nothing here draws, but a stocked library keeps a leg
             -- from ending on an empty one.
-            stocked = List.foldl' (\g _ -> snd (S.addLibraryCard swamp S.alice g)) g4 [1 .. 5 :: Int]
+            stocked = Foldable.foldl' (\g _ -> snd (S.addLibraryCard swamp S.alice g)) g4 [1 .. 5 :: Int]
         pure (hybridId, otherId, S.handOne murder stocked)
       -- Cast the Murder, resolve it (the Hybrid dies), settle so the death
       -- trigger is gathered (CR 603.3), then resolve the trigger.
@@ -573,13 +574,13 @@ modularSpec s registry =
                 }
             entered = S.runPure S.identityAnswer gs (S.cast S.alice held >> Stack.resolveTop)
             named oid = fmap Face.name (Game.faceOf oid entered) == Just (CardName.MkCardName (Text.pack name))
-        pure (List.find named (Set.toList (GameState.battlefield entered)), entered)
+        pure (Foldable.find named (Set.toList (GameState.battlefield entered)), entered)
       -- Arcbound Wanderer {6} cast off exactly six lands, so every one of them
       -- pays and the colours spent are the lands' colours.
       castWanderer lands = do
         wanderer <- S.printingOf s registry "Arcbound Wanderer"
         printings <- traverse (\(name, n) -> fmap (\p -> (p, n)) (S.printingOf s registry name)) lands
-        let base = List.foldl' (\acc (land, n) -> S.landsFor land S.alice n acc) (Setup.emptyGame S.bothPlayers) printings
+        let base = Foldable.foldl' (\acc (land, n) -> S.landsFor land S.alice n acc) (Setup.emptyGame S.bothPlayers) printings
             (held, gs0) = S.addHandCard wanderer S.alice base
             gs =
               gs0
@@ -592,7 +593,7 @@ modularSpec s registry =
                 }
             entered = S.runPure S.identityAnswer gs (S.cast S.alice held >> Stack.resolveTop)
             named oid = fmap Face.name (Game.faceOf oid entered) == Just (CardName.MkCardName (Text.pack "Arcbound Wanderer"))
-        pure (List.find named (Set.toList (GameState.battlefield entered)), entered)
+        pure (Foldable.find named (Set.toList (GameState.battlefield entered)), entered)
       -- One upkeep for alice, run to the end of the priority loop, so the
       -- trigger is gathered (CR 603.3) and resolved. vanishingSpec's helper.
       upkeepOf gs =
@@ -633,7 +634,7 @@ modularSpec s registry =
             g8 = S.addCounter CounterKind.PlusOnePlusOne 5 theirsId g7
             -- CR 104.3c: the loop below runs past the upkeep, so both seats need
             -- more library than they draw.
-            stock pid g = List.foldl' (\h _ -> snd (S.addLibraryCard swamp pid h)) g [1 .. 5 :: Int]
+            stock pid g = Foldable.foldl' (\h _ -> snd (S.addLibraryCard swamp pid h)) g [1 .. 5 :: Int]
         pure (overseerId, workerId, golemId, theirsId, stock S.bob (stock S.alice g8))
    in Spec.describe s "Modular" $ do
         -- Rule 702.43a's FIRST ability, at both printed values: the N is the
@@ -670,7 +671,7 @@ modularSpec s registry =
                         }
                   }
               after = S.runPure exercising forgotten Stack.resolveTop
-          Spec.assertEqWith s "the trigger reached the stack" (length (TurnRegisters.stack (GameState.turn settled))) 1
+          Spec.assertEqWith s "the trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
           Spec.assertEqWith s "and resolved off it" (TurnRegisters.stack (GameState.turn after)) []
           Spec.assertEqWith s "and moved nothing, the record being empty" (plusOnes workerId after) 1
         -- The FAMILY, rule 702.43a's N dropped: Arcbound Overseer {8} Artifact
@@ -727,8 +728,8 @@ modularSpec s registry =
 flankingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 flankingSpec s registry =
   let board mine theirs = do
-        ours <- mapM (S.printingOf s registry) mine
-        yours <- mapM (S.printingOf s registry) theirs
+        ours <- traverse (S.printingOf s registry) mine
+        yours <- traverse (S.printingOf s registry) theirs
         pure (S.combatBoardOf ours yours)
       atDamage = S.runToStep (Phase.Combat CombatStep.CombatDamage) S.aggressiveAnswer
    in Spec.describe s "Flanking" $ do
@@ -772,7 +773,7 @@ flankingSpec s registry =
           let abilities = Keyword.abilitiesFor Keyword.Type.Flanking 2
               expected =
                 TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource (BlockCount.EachCreature (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not (Filter.Type.HasKeyword Keyword.Type.Flanking)])) PairwiseFrame.Source Batching.EachOccurrence Nothing)
-          Spec.assertEqWith s "two abilities" (length abilities) 2
+          Spec.assertEqWith s "two abilities" (Foldable.length abilities) 2
           Spec.assertEqWith s "each watching CR 509.3d, filtered on the blocker's own flanking" (fmap TriggeredAbility.condition abilities) [expected, expected]
 
 -- CR 702.45a: "'Bushido N' means 'Whenever this creature blocks or becomes
@@ -795,8 +796,8 @@ flankingSpec s registry =
 bushidoSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 bushidoSpec s registry =
   let board mine theirs = do
-        ours <- mapM (S.printingOf s registry) mine
-        yours <- mapM (S.printingOf s registry) theirs
+        ours <- traverse (S.printingOf s registry) mine
+        yours <- traverse (S.printingOf s registry) theirs
         pure (S.combatBoardOf ours yours)
       -- The board as combat damage is about to be dealt, so the pump is readable
       -- before it decides anything.
@@ -836,7 +837,7 @@ bushidoSpec s registry =
         -- CR 509.3a's event and CR 509.3c's.
         Spec.it s "CR 702.45b each instance of bushido is its own ability" $ do
           Spec.assertEqWith s "bushido 2 held once is its two halves" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Bushido (KeywordCount.Fixed 2)) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Bushido (KeywordCount.Fixed 2))) (Keyword.bushido (KeywordCount.Fixed 2)))
-          Spec.assertEqWith s "and held twice is four abilities" (length (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Bushido (KeywordCount.Fixed 2)) 2))) 4
+          Spec.assertEqWith s "and held twice is four abilities" (Foldable.length (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Bushido (KeywordCount.Fixed 2)) 2))) 4
 
 -- CR 702.130a: "'Afflict N' means 'Whenever this creature becomes blocked,
 -- defending player loses N life.'" Rule 702 states it as a triggered ability,
@@ -941,8 +942,8 @@ dethroneSpec s _ =
 rampageSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 rampageSpec s registry =
   let board mine theirs = do
-        ours <- mapM (S.printingOf s registry) mine
-        yours <- mapM (S.printingOf s registry) theirs
+        ours <- traverse (S.printingOf s registry) mine
+        yours <- traverse (S.printingOf s registry) theirs
         pure (S.combatBoardOf ours yours)
       noBlocks :: Prompt.Prompt r -> r
       noBlocks p = case p of
@@ -961,7 +962,7 @@ rampageSpec s registry =
             [pack] -> do
               let fired after =
                     not
-                      ( null
+                      ( Foldable.null
                           ( Maybe.mapMaybe
                               ( \event -> case event of
                                   GameEvent.AbilityTriggered record

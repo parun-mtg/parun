@@ -93,4 +93,4 @@ flipsThisTurn pid gs =
   let flipped logged = case LoggedEvent.event logged of
         GameEvent.CoinFlipped flipped_ -> CoinFlipped.flipper flipped_ == pid
         _ -> False
-   in length (filter flipped (Foldable.toList (Turn.eventsThisTurn gs)))
+   in Foldable.length (filter flipped (Foldable.toList (Turn.eventsThisTurn gs)))

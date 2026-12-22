@@ -127,7 +127,7 @@ extraStep gs =
       rank = Turn.turnRank (TurnRegisters.phasesReversed (GameState.turn gs))
       begun = Turn.stepsBegun gs
       earlier = foldMap (\(before, latest) -> if latest == current then before else begun) (List.unsnoc begun)
-   in any (\step -> rank step >= rank current) earlier
+   in Foldable.any (\step -> rank step >= rank current) earlier
 
 -- | CR 400.2: a hidden zone by its size and the members `pid` may see; a public
 -- one in full. A library card whose id reached a seat is re-minted when
@@ -216,7 +216,7 @@ objectView pid gs oid = do
         _ -> []
       -- CR 702.140e: a merged permanent's copiable values hold every
       -- component's abilities, which are its cards' printed text.
-      isMerged = not (null under)
+      isMerged = not (Foldable.null under)
       -- A face-up component is public (CR 400.2); a face-down one is seen by
       -- whoever could look at the permanent were it face down (CR 708.5).
       mayLookAt component =
@@ -252,8 +252,8 @@ objectView pid gs oid = do
             else Nothing,
         ObjectView.ownEffects =
           if seen && faceDown
-            then if isMerged || not (null lookedOwn) then Just (Projection.projectFrom lookedOwn oid looked) else Nothing
-            else if shown && (isMerged || not (null own)) then Just (Projection.projectFrom own oid gs) else Nothing,
+            then if isMerged || not (Foldable.null lookedOwn) then Just (Projection.projectFrom lookedOwn oid looked) else Nothing
+            else if shown && (isMerged || not (Foldable.null own)) then Just (Projection.projectFrom own oid gs) else Nothing,
         ObjectView.printedPowerToughness = printedPT,
         ObjectView.merged = Seq.fromList (Maybe.mapMaybe named under),
         ObjectView.beneathCopy = if seen && not faceDown then beneathCopy else Nothing,
@@ -273,7 +273,7 @@ objectView pid gs oid = do
         ObjectView.classLevel = Object.classLevel object,
         ObjectView.unlockedHalves = Object.unlockedHalves object,
         ObjectView.designations = Object.designations object,
-        ObjectView.onAdventure = any ((== PlayPermissionOrigin.Adventure) . ExilePlayPermission.origin) (Object.playPermissions object),
+        ObjectView.onAdventure = Foldable.any ((== PlayPermissionOrigin.Adventure) . ExilePlayPermission.origin) (Object.playPermissions object),
         ObjectView.ventureRoom = Object.ventureRoom object,
         ObjectView.chosenColors = chosen Chosen.Colors,
         ObjectView.chosenColorless = chosen Chosen.Colorless,

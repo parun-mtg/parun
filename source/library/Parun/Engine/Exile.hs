@@ -16,6 +16,7 @@
 module Parun.Engine.Exile where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -77,7 +78,7 @@ mayLookAt pid oid gs = Maybe.fromMaybe False $ do
   pure
     ( not (Object.exiledFaceDown obj)
         || (Maybe.isJust (Object.foretold obj) && Object.owner obj == pid)
-        || any (looksAt pid oid gs) (Object.exileLookers obj)
+        || Foldable.any (looksAt pid oid gs) (Object.exileLookers obj)
     )
 
 -- One grant of CR 406.3's look permission, asked about one player.
@@ -120,7 +121,7 @@ exiledWith oid gs = do
 -- grant it writes is the same one Parun.Engine.Resolve.Effect's
 -- Effect.GrantLookAtExiled writes for the player its payload names.
 --
--- SAMPLED rather than hooked for Parun.Engine.Engine.checkControlContinuity's
+-- SAMPLED rather than hooked for Parun.Engine.Summoning.checkControlContinuity's
 -- reason -- control is DERIVED (CR 613.1b), so no resolution announces the
 -- change a grant could hang on -- and CR 117.5's settle is where
 -- Parun.Engine.Engine takes it, CR 704.3's "whenever a player would get priority"
@@ -146,7 +147,7 @@ accrueLookers gs =
                   oid
                   obj {Object.exileLookers = Set.insert (ExileLooker.ThePlayer pid) (Object.exileLookers obj)}
                   objs
-   in gs {GameState.objects = foldr accrue (GameState.objects gs) (Set.toList (GameState.exile gs))}
+   in gs {GameState.objects = Foldable.foldr accrue (GameState.objects gs) (Set.toList (GameState.exile gs))}
 
 -- | CR 406.4's first half: may this player choose this exiled card SPECIFICALLY?
 --
