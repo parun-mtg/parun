@@ -8317,7 +8317,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (offending doctored) "the lint itself catches a doubling row"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offending . Printing.card) ps)) []
   -- Unprinted: a ManaR row asking for more than two mana, an amount
-  -- Parun.Engine.Production's possibleCounts never tries (CR 106.7).
+  -- Parun.Engine.Production's settlements never tries (CR 106.7).
   Spec.it s "CR 106.12b no card's mana replacement asks for more than two mana" $ do
     ps <- S.allPrintings s corpus
     sphere <- S.combinedFace <$> S.printingOf s registry "Damping Sphere"
