@@ -80,6 +80,7 @@ import qualified Parun.Codec.ScopeSpec
 import qualified Parun.Codec.SearchDestinationSpec
 import qualified Parun.Codec.SearchPortionSpec
 import qualified Parun.Codec.SearchSpec
+import qualified Parun.Codec.SeatSideSpec
 import qualified Parun.Codec.SeatSpec
 import qualified Parun.Codec.SeatViewSpec
 import qualified Parun.Codec.SetBasePowerToughnessSpec
@@ -149,6 +150,7 @@ spec s = do
   Parun.Codec.RuleFamilySpec.spec s
   Parun.Codec.SacrificeTriggerSpec.spec s
   Parun.Codec.SacrificeCauseSpec.spec s
+  Parun.Codec.SeatSideSpec.spec s
   Parun.Codec.SeatViewSpec.spec s
   Parun.Codec.RequestSpec.spec s
   Parun.Codec.SpellTallySpec.spec s

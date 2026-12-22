@@ -8,6 +8,7 @@ import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
@@ -222,4 +223,7 @@ data PlayerRef
     -- Stand or Fall's "for each defending player". PlayerScope's InRole, for a
     -- position that takes a PlayerRef.
     InRole TurnRole.TurnRole
+  | -- | CR 103.1 / 800.5: this neighbor of the perspective -- Barroom Brawl's
+    -- "the opponent to your left", Hithlain Rope's "the player to your right".
+    Neighbor Neighbor.Neighbor
   deriving (Eq, Ord, Show)

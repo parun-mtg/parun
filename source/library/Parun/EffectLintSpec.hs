@@ -260,6 +260,7 @@ import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.NamedCopySource as NamedCopySource
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextDamageOutcome as NextDamageOutcome
 import qualified Parun.Types.NextStepOf as NextStepOf
@@ -352,6 +353,7 @@ import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SetOwner as SetOwner
@@ -704,7 +706,7 @@ phasePatternOffends replacement = case replacement of
     (ControllerRelation.NamedBySource (SourcePlayer.LastChoseWord _)) -> False
     (ControllerRelation.NamedBySource SourcePlayer.Defending) -> False
     (ControllerRelation.NamedBySource SourcePlayer.AttackedThisTurn) -> False
-    ControllerRelation.LeftOf _ -> False
+    ControllerRelation.Neighbor _ _ -> False
   ReplacementEffect.CounterR {} -> False
   ReplacementEffect.CounterLossR {} -> False
   ReplacementEffect.ZoneChangeR {} -> False
@@ -840,7 +842,7 @@ isInstructionR replacement = case replacement of
 -- printing either half would be claiming an ability no rule gives it.
 --
 -- ControllerRelation.Among is the same prohibition on every arm's pattern at once:
--- the players a resolution named, which only an install bakes. So is LeftOf,
+-- the players a resolution named, which only an install bakes. So is Neighbor,
 -- which no printed pattern watches (Replacement.relationHolds).
 --
 -- Exhaustive rather than a wildcard, this file's discipline for a sum.
@@ -851,7 +853,7 @@ engineOnlyOffends replacement =
         ControllerRelation.Related _ -> False
         ControllerRelation.NamedBySource _ -> False
         ControllerRelation.InSlot _ -> False
-        ControllerRelation.LeftOf _ -> True
+        ControllerRelation.Neighbor _ _ -> True
    in Foldable.any isAmong (Resolve.relationsOf replacement) || engineOnlyArmOffends replacement
 
 -- Unprinted: a replacement row watching the SOURCE's chosen player anywhere but
@@ -1599,7 +1601,7 @@ engineOnlyPatternOffends pattern_ =
         ControllerRelation.InSlot _ -> True
         ControllerRelation.Related _ -> False
         ControllerRelation.NamedBySource _ -> False
-        ControllerRelation.LeftOf _ -> False
+        ControllerRelation.Neighbor _ _ -> False
    in Maybe.isJust (DamagePattern.whichRecipient pattern_)
         || Maybe.isJust (DamagePattern.whichSource pattern_)
         || maybe False bakedOnly (DamagePattern.whoRecipient pattern_)
@@ -4422,7 +4424,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any engineOnlyOffends (CardSpec.cardReplacementEffects baked)) "and whosePhase is among the relations Resolve.overRelations reaches"
     let toTheLeft replacement = case replacement of
           ReplacementEffect.PhaseR phasePattern ->
-            ReplacementEffect.PhaseR phasePattern {PhaseR.phases = (PhaseR.phases phasePattern) {PhasePattern.whosePhase = ControllerRelation.LeftOf Nothing}}
+            ReplacementEffect.PhaseR phasePattern {PhaseR.phases = (PhaseR.phases phasePattern) {PhasePattern.whosePhase = ControllerRelation.Neighbor (Neighbor.MkNeighbor SeatSide.Leftward PlayerRelation.AnyPlayer) Nothing}}
           other -> other
     Spec.assertBool s (Foldable.any (engineOnlyOffends . toTheLeft) (CardSpec.cardReplacementEffects card)) "and so is one watching the player to your left"
   -- CR 500.11 / 614.10a: Engine.walkToNextTurn and takeMarkedTurn look again
@@ -6307,6 +6309,8 @@ namesOneSeat player = case player of
   -- A SET -- Relative Opponent's answer: CR 802.2 names every
   -- defending player.
   PlayerRef.InRole _ -> False
+  -- One seat -- the nearest on that side.
+  PlayerRef.Neighbor _ -> True
   -- Several parts, so several seats.
   PlayerRef.Together _ -> False
 

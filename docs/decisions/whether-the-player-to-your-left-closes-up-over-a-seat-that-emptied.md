@@ -9,6 +9,7 @@
   Melee's markers ("Which seats Grand Melee's three-seat window counts") do;
   attack left's reading ("Whether attack left closes up over a seat that
   emptied") reads a variant's seat rule, which a card's player reference is not.
-- **Site**: `Parun.Engine.Filter.leftOfAnchor`, filled by `contextIn`'s
-  `seated`. The scenario `bowie-base-one-goads-a-creature-of-the-player-to-your-left`.
+- **Site**: `Parun.Engine.Filter.neighborOf`. The scenarios
+  `bowie-base-one-goads-a-creature-of-the-player-to-your-left` and
+  `barroom-brawl-is-offered-to-the-next-opponent-once-the-one-to-your-left-leaves`.
 - **Issue**: none.

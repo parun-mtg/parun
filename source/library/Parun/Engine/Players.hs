@@ -350,6 +350,9 @@ namedUncut given gs ref =
         PlayerRef.Superlative leading -> fmap (\compared -> superlative (controllerOf given) (viewOf given) (numbersChosen given gs) compared gs leading) (related' (Superlative.among leading))
         -- CR 102.1 / 802.2: read off the turn, PlayerScope.InRole's answer.
         PlayerRef.InRole role -> Just (filter (\x -> Foldable.elem x (Turn.roleHolders role gs)) (roster given))
+        -- CR 103.1 / 800.5: the seat walk Filter's relation takes, read as the
+        -- effect applies.
+        PlayerRef.Neighbor neighbor -> fmap pure (you >>= Filter.neighborOf (Game.teams gs) (Game.stillPlayingInOrder gs) neighbor)
         -- Every part's players in turn, a player two parts name named twice, so
         -- Resolve.Arms.Zones.gainLife can sum the gains (Angel of Destiny's
         -- ruling). Unanswered only where no part answers.

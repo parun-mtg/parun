@@ -1795,6 +1795,7 @@ playerRefIsSlotless ref = case ref of
   -- A fact about the board, Relative's answer: no slot is read.
   PlayerRef.Superlative _ -> True
   PlayerRef.InRole _ -> True
+  PlayerRef.Neighbor _ -> True
   -- Slotless when every part is.
   PlayerRef.Together refs -> Foldable.all playerRefIsSlotless refs
 
@@ -1875,6 +1876,7 @@ forCandidate pid =
         PlayerRef.Attacking _ -> ref
         PlayerRef.Superlative _ -> ref
         PlayerRef.InRole _ -> ref
+        PlayerRef.Neighbor _ -> ref
         PlayerRef.Together refs -> PlayerRef.Together (fmap substitute refs)
       go =
         Identity.runIdentity
@@ -1946,6 +1948,7 @@ bakePlayerRef players objects ref = case ref of
   -- Nothing to bake: the set is read off the live board, Relative's posture.
   PlayerRef.Superlative _ -> ref
   PlayerRef.InRole _ -> ref
+  PlayerRef.Neighbor _ -> ref
   -- Each part baked as it would be alone.
   PlayerRef.Together refs -> PlayerRef.Together (fmap (bakePlayerRef players objects) refs)
 
