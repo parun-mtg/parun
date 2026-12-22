@@ -4824,7 +4824,8 @@ readsSourceValues predicate = case predicate of
 -- per-player quantity's twin.
 --
 -- A compound answers False, a REGRESSION FENCE: no card counts players through
--- one, and whether a departed player answers its other parts is per part.
+-- one holding an atom that answers True, and whether a departed player answers
+-- its other parts is per part.
 -- Exhaustive, not over Parun.Engine.Children: a classification, every atom judged by someone reading it.
 talliesWhatHappened :: Filter.Filter keyword -> Bool
 talliesWhatHappened predicate = case predicate of
