@@ -171,6 +171,7 @@ import qualified Parun.Types.StatedFlip as StatedFlip
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.TapForMana as TapForMana
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TextWord as TextWord
@@ -3482,7 +3483,7 @@ castPermissionOptions variable rides open own pid origin oid gs =
 -- gives one, Parun.Engine.Event.Leave.permissionRiders), add the same costs (CR
 -- 118.8), take off the same reduction (CR 601.2f), offer the same alternative
 -- cost (CR 118.9), let mana be spent alike (CR 118.14) and give the same entry
--- counters (CR 614.1d) and creature types (CR 205.1b), and an exile rider (CR
+-- counters and tap state (CR 614.1d) and creature types (CR 205.1b), and an exile rider (CR
 -- 614.1a) to both or neither -- `exiles` answers whether a rider's relation
 -- reaches the card's owner from the player (CR 400.3), so Jaya Ballard's
 -- emblem and The Great Work are one way for the caster's own card -- and the
@@ -3493,13 +3494,16 @@ castPermissionOptions variable rides open own pid origin oid gs =
 --
 -- Every budgeted permission is a way of its own, two copies of one card
 -- included: whose use is spent shows once the other leaves the battlefield.
+--
+-- The tap state is a regression fence: the one permission in data/cards/
+-- giving it (Edgar, Master Machinist) is budgeted, so its budget tells it apart.
 permissionOptions :: (ObjectId.ObjectId -> Bool) -> (PlayerRelation.PlayerRelation -> Bool) -> Bool -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)] -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
 permissionOptions rides exiles open usable =
   let rows = do
         (Just sid, grant) <- usable
         pure (sid, grant)
       (unlimited, limited) = List.partition ((== PermissionLimit.Unlimited) . CastFromZone.limit . snd) rows
-      key option = (permissionSpent option, option >>= \(sid, _) -> if rides sid then Just sid else Nothing, permissionCosts option, permissionReductions option, permissionAlternative option, permissionSpending option, option >>= CastFromZone.entersWith . snd, Foldable.any exiles (option >>= CastFromZone.exiledInstead . snd), foldMap (CastFromZone.creatureTypes . snd) option)
+      key option = (permissionSpent option, option >>= \(sid, _) -> if rides sid then Just sid else Nothing, permissionCosts option, permissionReductions option, permissionAlternative option, permissionSpending option, option >>= CastFromZone.entersWith . snd, fmap (CastFromZone.spellEnters . snd) option == Just TapState.Tapped, Foldable.any exiles (option >>= CastFromZone.exiledInstead . snd), foldMap (CastFromZone.creatureTypes . snd) option)
    in ListUtils.nubOrdOn
         key
         ( ( do
