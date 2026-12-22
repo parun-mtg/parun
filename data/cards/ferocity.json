@@ -71,17 +71,29 @@
                             "value": 1
                           },
                           "ref": {
-                            "type": "AllOf",
-                            "value": [
-                              {
-                                "type": "InSlot",
-                                "value": "thatAttackingCreature"
-                              },
-                              {
-                                "type": "InSlot",
-                                "value": "thatBlocker"
-                              }
-                            ]
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "Or",
+                                  "value": [
+                                    {
+                                      "type": "IsBound",
+                                      "value": "thatAttackingCreature"
+                                    },
+                                    {
+                                      "type": "IsBound",
+                                      "value": "thatBlocker"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Battlefield"
+                                }
+                              ]
+                            }
                           }
                         }
                       }

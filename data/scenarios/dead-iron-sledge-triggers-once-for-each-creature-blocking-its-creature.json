@@ -104,14 +104,11 @@
       "turn": 1
     },
     {
-      "check": {
-        "View": {
-          "is": [
-            "trigger of Dead-Iron Sledge",
-            "trigger of Dead-Iron Sledge"
-          ],
-          "of": "Stack"
-        }
+      "do": {
+        "OrderTriggers": [
+          "$sledge",
+          "$sledge"
+        ]
       },
       "player": "alice",
       "step": "DeclareBlockers",

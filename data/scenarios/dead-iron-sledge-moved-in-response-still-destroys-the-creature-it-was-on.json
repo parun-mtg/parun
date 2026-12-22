@@ -154,7 +154,7 @@
       "check": {
         "View": {
           "is": [
-            "trigger of Dead-Iron Sledge"
+            "trigger of $sledge"
           ],
           "of": "Stack"
         }

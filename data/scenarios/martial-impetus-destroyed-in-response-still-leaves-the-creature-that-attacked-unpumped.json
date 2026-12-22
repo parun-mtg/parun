@@ -129,14 +129,7 @@
         "ChooseAttackTarget": "$carol"
       },
       "player": "bob",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "do": {
-        "ChooseAttackTarget": "$carol"
-      },
-      "player": "bob",
+      "source": "$giant",
       "step": "DeclareAttackers",
       "turn": 1
     },
@@ -147,12 +140,7 @@
             "$p0",
             "$p1"
           ],
-          "object": "$dis",
-          "targetsBySlot": {
-            "target": [
-              "$aura"
-            ]
-          }
+          "object": "$dis"
         }
       },
       "player": "bob",

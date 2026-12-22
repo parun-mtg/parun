@@ -124,12 +124,7 @@
             "$p0",
             "$p1"
           ],
-          "object": "$dis",
-          "targetsBySlot": {
-            "target": [
-              "$aura"
-            ]
-          }
+          "object": "$dis"
         }
       },
       "player": "bob",
@@ -139,6 +134,12 @@
     {
       "do": "Pass",
       "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
       "step": "DeclareBlockers",
       "turn": 1
     },
