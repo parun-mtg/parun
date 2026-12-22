@@ -571,7 +571,7 @@ applyClause settle resolving source applyOne clause =
           board <- State.get
           Event.simultaneously . Event.together $ Event.asPartOf board DestructionCause.ByEffect (run (\effect -> applyOne effect <* Event.noteDeparted))
           Settle.entryEffects settle (const True)
-          observeControl (Just resolving)
+          observeAction settle (Just resolving)
           State.modify' Trigger.fileBoards
         else run applyOne
 
