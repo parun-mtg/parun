@@ -15,10 +15,12 @@ import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Types.AgainstLastCardExiledWith as AgainstLastCardExiledWith
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AtMost as AtMost
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackedDuring as AttackedDuring
+import qualified Parun.Types.BlockCompany as BlockCompany
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
@@ -598,14 +600,26 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     Common.assertCodec
       s
       Quantity.codec
-      Quantity.WasAttacking
+      (Quantity.WasAttacking Nothing)
       " {\"type\":\"WasAttacking\"} "
+  Spec.it s "WasAttacking, alone" $
+    Common.assertCodec
+      s
+      Quantity.codec
+      (Quantity.WasAttacking (Just AloneAmong.EveryAttacker))
+      " {\"type\":\"WasAttacking\",\"value\":\"EveryAttacker\"} "
   Spec.it s "WasBlocking" $
     Common.assertCodec
       s
       Quantity.codec
-      Quantity.WasBlocking
+      (Quantity.WasBlocking BlockCompany.AnyCompany)
       " {\"type\":\"WasBlocking\"} "
+  Spec.it s "WasBlocking, alone" $
+    Common.assertCodec
+      s
+      Quantity.codec
+      (Quantity.WasBlocking BlockCompany.Alone)
+      " {\"type\":\"WasBlocking\",\"value\":\"Alone\"} "
   -- CR 702.30a's echo window, which carries a PlayerRef where the three above
   -- carry nothing.
   Spec.it s "ControlGainedSinceLastUpkeep" $

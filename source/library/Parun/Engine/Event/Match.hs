@@ -1382,8 +1382,15 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
       -- event happened.
       contextOn g = Projection.framedByBindings g bindings (maybe (Projection.framedBy bearer g) (\choices -> Projection.framedWith choices bearer g) frozen (Filter.contextIn g (Just you) (Just bearer)))
       -- CR 102.1: the seats a TurnScope.PlayersTurn names, read from the bearer.
-      scopeNamed = Count.scopePlayers (Projection.viewWithLastKnownAnywhere gs) bearerContext gs
+      scopeNamed = namedIn bearerContext
+      namedIn context = Count.scopePlayers (Projection.viewWithLastKnownAnywhere gs) context gs
+      -- bearerContext with CR 120.1's source of the damage in Binding.combatDamager.
+      damagerContext ev = bearerContext {Filter.slotObjects = Map.insert Binding.combatDamager (Set.singleton (DamageEvent.source ev)) (Filter.slotObjects bearerContext)}
       admitsTurn scope = Turn.duringRunningTurn scopeNamed gs Nothing scope you
+      -- "An opponent WHO CONTROLS ...": asked of the event's player in the game
+      -- the event left (CR 603.2) and never re-checked, as attackerTargetHolds
+      -- asks AttackerTarget.PlayerWho.
+      eventPlayerHolds playerWho pid = maybe True (Condition.holds (Projection.viewWithLastKnownAnywhere atEvent) (contextOn atEvent) atEvent bearer . Condition.forCandidate pid) playerWho
       -- A damage condition's watched permanent, the damage's source or recipient:
       -- the bearer by id, or a permanent the Filter admits. The Filter reads it
       -- through `board`, CR 603.10's battlefield immediately after the damage:
@@ -1430,10 +1437,12 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
               -- Players.table's roster. Any other reference reads the creating
               -- effect's slots (CR 603.7), Great Train Heist's "that player". Scenario
               -- cr-603-7-great-train-heist-makes-treasure-only-for-damage-to-the-target-opponent.
+              -- The damager's slot is this event's own, CR 108.3's "its owner".
+              -- Scenario the-beast-deathless-prince-untaps-and-draws-only-for-damage-to-the-damagers-owner.
               DamageRecipient.Player ref -> case (ref, Recipient.playerOf target) of
                 (_, Nothing) -> False
                 (PlayerRef.Relative relation, Just damaged) -> PlayerRelation.holds (Game.teams gs) relation you damaged
-                (_, Just damaged) -> maybe False (Foldable.elem damaged) (scopeNamed ref)
+                (_, Just damaged) -> maybe False (Foldable.elem damaged) (namedIn (damagerContext ev) ref)
               DamageRecipient.Permanent cardType qualifier ->
                 let dealt = Filter.dealtTargetsContext (DamageEvent.dealtByTargets ev) bearerContext {Filter.boundAmounts = Map.insert Binding.eventAmount amount (Filter.boundAmounts bearerContext)}
                  in Set.member cardType (Projection.damagedCardTypes gs target)
@@ -1510,11 +1519,23 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         --
         -- With `excess`, only an event carrying some of CR 120.10's excess, which
         -- Damage.settleExcess stamped on the batch.
-        TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage dealt _ _ excess _) -> case event of
+        --
+        -- "For the first time each turn" (Hercules, Olympian Hero) narrows the
+        -- EVENT as DealsDamage's does, over this recipient's damage whether or
+        -- not the ability was there for it. Scenario
+        -- hercules-olympian-hero-grows-only-for-the-first-damage-each-turn.
+        TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage dealt _ _ excess _ frequency) -> case event of
           GameEvent.DamageDealt ev ->
-            Game.damageCounts (DealtDamage.kind dealt) (DealtDamage.by dealt) ev
-              && (not excess || DamageEvent.excess ev > 0)
-              && maybe False (damageBy id (DealtDamage.recipient dealt)) (Recipient.objectOf (DamageEvent.target ev))
+            let hit = Recipient.objectOf . DamageEvent.target
+                counts e = Game.damageCounts (DealtDamage.kind dealt) (DealtDamage.by dealt) e && (not excess || DamageEvent.excess e > 0)
+                first logged = case logged of
+                  GameEvent.DamageDealt e -> hit e == hit ev && counts e
+                  _ -> False
+             in counts ev
+                  && maybe False (damageBy id (DealtDamage.recipient dealt)) (hit ev)
+                  && case frequency of
+                    TriggerFrequency.EveryTime -> True
+                    TriggerFrequency.FirstTimeEachTurn -> firstThisTurn first groupEvents event atEvent
           _ -> False
         -- CR 120.3: a player the scope admits, read against the bearer (PlayerLosesGame's
         -- reading), was DEALT damage of the kind and from
@@ -1676,7 +1697,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- `exceptFirstInDrawStep` drops the drawer's own CR 504.1 draw, read off
         -- the event as Parun.Engine.Replacement's DrawR arm reads its proposal
         -- (docs/decisions/which-draw-is-the-first-one-drawn-in-a-draw-step.md).
-        TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth within exceptTurnBased) -> case event of
+        TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth within exceptTurnBased playerWho) -> case event of
           GameEvent.Drew (Drew.MkDrew drawer ordinal turnBased) ->
             PlayerEffect.inScopeWithin (Just bearer) (Just you) drawer you gs drawers
               && not (exceptTurnBased && turnBased)
@@ -1687,6 +1708,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                     stepBeginsAdmits scopeNamed atEvent you step began
                       && maybe True (\n -> ordinal == before + n) nth
                   Nothing -> False
+              && eventPlayerHolds playerWho drawer
           _ -> False
         -- CR 726.1: a player BECAME the monarch. Matched against the event the
         -- crowning records, so every route through CR 726.1's "an effect instructs a
@@ -1999,7 +2021,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- A cause is the loss's own (Event.lifeLost): Font of Agonies' "whenever you
         -- pay life" is CR 119.4's ByPayment, which a damage or an effect's loss
         -- does not carry.
-        TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction relation scope _ frequency exactly whichCause) ->
+        TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction relation scope _ frequency exactly whichCause playerWho) ->
           let admits (LifeChange.MkLifeChange pid amount first cause _) =
                 PlayerRelation.holds (Game.teams gs) relation you pid
                   && Turn.duringRunningTurn scopeNamed gs Nothing scope you
@@ -2008,6 +2030,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                     TriggerFrequency.FirstTimeEachTurn -> first
                   && Maybe.maybe True (== amount) exactly
                   && Maybe.maybe True ((== cause) . Just) whichCause
+                  && eventPlayerHolds playerWho pid
            in case (direction, event) of
                 (LifeDirection.Gained, GameEvent.LifeGained change) -> admits change
                 (LifeDirection.Lost, GameEvent.LifeLost change) -> admits change

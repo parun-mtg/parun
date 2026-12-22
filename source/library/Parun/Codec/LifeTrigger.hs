@@ -4,6 +4,7 @@ module Parun.Codec.LifeTrigger where
 
 import qualified Data.Text as Text
 import qualified Parun.Codec.Batching as Batching
+import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.LifeDirection as LifeDirection
 import qualified Parun.Codec.LifeLossCause as LifeLossCause
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
@@ -22,7 +23,7 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequencyType
 import qualified Parun.Types.TurnScope as TurnScopeType
 
 -- | A bare object keyed by the record's field names. @Relative AnyPlayer@, EachOccurrence,
--- EveryTime and a Nothing amount or cause write no key.
+-- EveryTime and a Nothing amount, cause or playerWho write no key.
 --
 -- Unprinted: a cause other than ByPayment, or any cause on a gain. It is
 -- refused, and Parun.Codec.LifeTriggerSpec's "rejects" cases prove it.
@@ -37,6 +38,7 @@ codec =
       <*> Fields.defaulted "frequency" TriggerFrequencyType.EveryTime TriggerFrequency.codec LifeTrigger.frequency
       <*> Fields.defaulted "exactly" Nothing (Common.maybe Common.natural) LifeTrigger.exactly
       <*> Fields.defaulted "whichCause" Nothing (Common.maybe LifeLossCause.codec) LifeTrigger.whichCause
+      <*> Fields.defaulted "playerWho" Nothing (Common.maybe Condition.codec) LifeTrigger.playerWho
 
 causeIsPrinted :: LifeTrigger.LifeTrigger -> Either Text.Text LifeTrigger.LifeTrigger
 causeIsPrinted trigger = case (LifeTrigger.direction trigger, LifeTrigger.whichCause trigger) of

@@ -29,12 +29,14 @@ import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CastingPermission as CastingPermission
+import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.CopyException as CopyException
+import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.Devotion as Devotion
 import qualified Parun.Types.DevotionColors as DevotionColors
@@ -44,12 +46,14 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaSpecification as ManaSpecification
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.Modification as Modification
@@ -73,6 +77,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.WordFamily as WordFamily
+import qualified Parun.Types.XConfinement as XConfinement
 
 -- CR 613.1f's grant carries a whole quoted ability, and a card's abilities are
 -- written against a whole Card (CR 707.8a).
@@ -464,6 +469,58 @@ faceRewrites pair =
       Children.faceTriggered = Identity.Identity . rewriteTriggeredAbility pair,
       Children.faceStatic = Identity.Identity . rewriteStaticAbility pair
     }
+
+-- CR 612.1 over what a face prints about its own casting: its additional,
+-- optional and alternative costs (CR 118.8, 118.9), its modes' costs (CR
+-- 700.2h), its cost changes (CR 601.2f) and its casting restrictions (CR
+-- 113.6e). The rest of the face is left to its own readers.
+rewriteCasting :: [(TextWord.TextWord, TextWord.TextWord)] -> Face.Face card -> Face.Face card
+rewriteCasting pairs =
+  Identity.runIdentity
+    . Children.faceChildren
+      Children.faceLeaves
+        { Children.faceCostComponent = Identity.Identity . WordSwap.rewriteComponent pairs,
+          Children.faceCostChoice = Identity.Identity . CostChoice.MkCostChoice . fmap (WordSwap.rewriteCost pairs) . CostChoice.unwrap,
+          Children.faceCost = Identity.Identity . WordSwap.rewriteCost pairs,
+          Children.faceAlternativeCost = Children.alternativeCostChildren (abilityRewrites pairs),
+          Children.faceCostReduction = Children.costReductionChildren (abilityRewrites pairs),
+          Children.faceCastingRestriction = Identity.Identity . rewriteCastingRestriction pairs
+        }
+
+-- CR 612.1 through one casting restriction: a condition (Talara's Battalion's
+-- "another green spell") and a colour of mana.
+rewriteCastingRestriction :: [(TextWord.TextWord, TextWord.TextWord)] -> CastingRestriction.CastingRestriction -> CastingRestriction.CastingRestriction
+rewriteCastingRestriction pairs restriction = case restriction of
+  CastingRestriction.OnlyIf condition -> CastingRestriction.OnlyIf (rewriteCondition pairs condition)
+  CastingRestriction.SpendOnlyOnX confinement -> CastingRestriction.SpendOnlyOnX (rewriteXConfinement pairs confinement)
+  CastingRestriction.SpendOnly specified -> CastingRestriction.SpendOnly (rewriteManaSpecification pairs specified)
+  CastingRestriction.DuringPhase _ -> restriction
+  CastingRestriction.AttackedThisStep -> restriction
+  CastingRestriction.AfterBlockersDeclared -> restriction
+  CastingRestriction.AfterCombat -> restriction
+  CastingRestriction.BeforeStep _ -> restriction
+  CastingRestriction.DuringCombatBefore _ -> restriction
+  CastingRestriction.DuringTurn _ -> restriction
+  CastingRestriction.NotDuringFirstTurns _ -> restriction
+  CastingRestriction.OnlyFrom _ -> restriction
+
+-- CR 612.2 over "spend only black mana on X", whose colour words the
+-- confinement holds as a symbol. A mana symbol a card prints is no word, and
+-- never comes here.
+rewriteXConfinement :: [(TextWord.TextWord, TextWord.TextWord)] -> XConfinement.XConfinement -> XConfinement.XConfinement
+rewriteXConfinement pairs confinement = case confinement of
+  XConfinement.OneOfEachColor -> confinement
+  XConfinement.EachAs symbol -> XConfinement.EachAs $ case symbol of
+    ManaSymbol.OfType t -> ManaSymbol.OfType (rewriteWrittenManaType pairs t)
+    ManaSymbol.Hybrid (Hybrid.MkHybrid left right) -> ManaSymbol.Hybrid (Hybrid.MkHybrid (rewriteWrittenManaType pairs left) (rewriteWrittenManaType pairs right))
+    -- No confinement's words write the rest.
+    ManaSymbol.Generic _ -> symbol
+    ManaSymbol.MonocoloredHybrid _ -> symbol
+    ManaSymbol.Phyrexian _ -> symbol
+    ManaSymbol.HybridPhyrexian _ -> symbol
+    ManaSymbol.Snow -> symbol
+    ManaSymbol.Variable -> symbol
+    ManaSymbol.ConfinedX _ -> symbol
 
 -- A whole static ability under CR 612.1, for the defined-card walk above. A
 -- permanent's own statics are reached piecemeal instead, being read per layer.

@@ -675,7 +675,8 @@ data Filter keyword
     IsActivatedAbility (ActivationCriteria.ActivationCriteria keyword)
   | -- | CR 113.1c: the candidate is an ability on the stack, of either of CR
     -- 113.3's two kinds -- IsActivatedAbility above widened to take the triggered
-    -- one as well. Uncharacteristic and immutable for IsToken's reason.
+    -- one as well. Uncharacteristic and immutable for IsToken's reason. As a
+    -- hexproof quality (CR 702.11d) the candidate is the aiming object.
     IsAbility
   | -- | CR 114.5: the candidate is an emblem -- "neither a card nor a permanent".
     -- Uncharacteristic and immutable for IsToken's reason, and more strongly: CR

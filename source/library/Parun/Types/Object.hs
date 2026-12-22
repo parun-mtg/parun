@@ -293,8 +293,9 @@ data Object = MkObject
     -- Filter.HasChosenCardType off the effect's SOURCE. Not a copiable value and per-incarnation, for chosenColors's
     -- reasons.
     chosenCardType :: Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty CardType.CardType),
-    -- | CR 201.4: the card names chosen for this object, keyed by who chose each. THREE moments
-    -- write it -- CR 614.1c's as-enters choice (Null Chamber), CR 608.2d's
+    -- | CR 201.4: the card names chosen for this object, keyed by who chose each. FOUR moments
+    -- write it -- CR 614.1c's as-enters choice (Null Chamber), CR 607.2d's as it
+    -- becomes attached (Psychic Paper), CR 608.2d's
     -- on-resolution one (Ancient Vendetta) and CR 702.106a's hidden agenda
     -- (Immediate Action) -- and every reader asks the effect's SOURCE,
     -- chosenColors's direction.
@@ -306,7 +307,7 @@ data Object = MkObject
     -- never chose, which matches no card at all (CR 201.2a). Not a copiable value
     -- and per-incarnation, for chosenColors's reasons.
     --
-    -- ASSIGNED by both writers and never added to, which keeps one choice in force
+    -- ASSIGNED by every writer and never added to, which keeps one choice in force
     -- for a PERMANENT that chooses on two separate resolutions: the later one is
     -- the whole of what "the chosen name" then means (Petra Sphinx activated
     -- twice, Parun.ResolveSpec).

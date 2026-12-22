@@ -12,8 +12,8 @@ import qualified Parun.Types.Zone as Zone
 -- | The payload of Parun.Types.CostComponent's ExileCardsTotalling arm: exile
 -- objects matching the Filter from the zone, at least `fewest` of them, whose
 -- tally compares to the threshold as the Comparison says. Baron Helmut Zemo's
--- graveyard cards reach it (AtLeast); Fabrication Foundry's permanents total
--- an announced X exactly.
+-- graveyard cards reach it (AtLeast), as Nethergoyf's do; Fabrication Foundry's
+-- permanents total an announced X exactly.
 --
 -- PARAMETRIC in the keyword for the Filter it carries, exactly as
 -- Parun.Types.CostComponent is.

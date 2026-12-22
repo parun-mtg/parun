@@ -7,7 +7,6 @@ import qualified Data.Set as Set
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.CardAbilities as CardAbilities
-import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.ChangeMode as ChangeMode
@@ -29,6 +28,7 @@ import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.NameInsertion as NameInsertion
+import qualified Parun.Types.NameSource as NameSource
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
@@ -428,8 +428,8 @@ data Modification ability
   | -- | layer 3, CR 613.1c / 612.6: this object has the full text of the top
     -- card of a graveyard (Volrath's Shapeshifter).
     HasFullText (FullText.FullText ability)
-  | -- | layer 3, CR 612.8: this object has only this name (Witness Protection).
-    SetName CardName.CardName
+  | -- | layer 3, CR 612.8: this object has only this name (Witness Protection, Psychic Paper).
+    SetName NameSource.NameSource
   | -- | layer 3, CR 123.6 / 612.9: a name sticker's word in this object's
     -- names. Engine-minted (Parun.Engine.Projection.stickerGathered); no card
     -- authors it.

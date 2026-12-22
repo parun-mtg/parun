@@ -1590,6 +1590,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
                 CastOffer.Type.MkCastOffer
                   { CastOffer.Type.transformed = True,
                     CastOffer.Type.withoutPayingManaCost = True,
+                    CastOffer.Type.payingManaValue = Nothing,
                     CastOffer.Type.payingInstead = Nothing,
                     CastOffer.Type.spending = ManaSpending.AsProduced,
                     CastOffer.Type.restriction = Nothing,
@@ -2804,6 +2805,11 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     Spec.assertBool
       s
       (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\",\"ordinal\":\"Second\"}}}} ")))
+      "expected a decode failure"
+  Spec.it s "ChooseQuality refuses a card name, ChooseCardName's" $
+    Spec.assertBool
+      s
+      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"quality\":{\"type\":\"CardName\",\"value\":{\"type\":\"And\",\"value\":[]}}}} ")))
       "expected a decode failure"
   -- Menacing Ogre: each player secretly chooses a number.
   Spec.it s "ChooseQuality by each player in secret" $

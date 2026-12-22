@@ -36,14 +36,14 @@ keyword =
     }
 
 -- | A keyword with nothing after its name, or with a colour: "protection from
--- red" (CR 702.16b).
+-- red" (CR 702.16b), or "hexproof from activated and triggered abilities".
 bare :: Grammar Keyword.Type.Keyword
 bare =
   let colors = [minBound .. maxBound :: Color.Color]
       fromColor c = [Keyword.Type.Protection (Protection.MkProtection (Filter.HasColor c) Nothing), Keyword.Type.Hexproof (Just (Filter.HasColor c))]
    in Grammar.spelled
         ( do
-            k <- Keyword.standalone <> Keyword.landwalks <> Foldable.concatMap fromColor colors
+            k <- Keyword.standalone <> [Keyword.Type.Hexproof (Just Filter.IsAbility)] <> Keyword.landwalks <> Foldable.concatMap fromColor colors
             t <- Keyword.printed Text.empty k
             pure (t, k)
         )

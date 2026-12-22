@@ -8,6 +8,7 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.ManaValuePayment as ManaValuePayment
 import qualified Parun.Types.TurnUpEvent as TurnUpEvent
 
 -- | What an effect says about a cast IT offers, beyond what casting the card
@@ -34,20 +35,25 @@ import qualified Parun.Types.TurnUpEvent as TurnUpEvent
 -- gave before it existed: a stated cost is a different rider, not a different
 -- setting of "without paying".
 --
--- CR 118.9a allows a spell only ONE alternative cost, so the two cost riders are
--- never both meaningful at once; Parun.Engine.Resolve.Effect.offerCast reads
--- `withoutPayingManaCost` first, and no producer sets both. Rule 702.94a's
--- miracle and rule 702.35a's madness are what set this one, carried here rather
+-- CR 118.9a allows a spell only ONE alternative cost, so the cost riders
+-- (`payingManaValue` among them) are never meaningful together;
+-- Parun.Engine.Resolve.Effect.offerCastOnce reads `withoutPayingManaCost`, then
+-- `payingManaValue`, and no producer sets two. Rule 702.94a's
+-- miracle and rule 702.35a's madness are what set `payingInstead`, carried here rather
 -- than on the card for this type's own reason: the cost is not a characteristic,
 -- and the same card cast any other way pays what it prints.
 data CastOffer = MkCastOffer
   { transformed :: Bool,
     withoutPayingManaCost :: Bool,
     payingInstead :: Maybe (Cost.Cost Keyword.Keyword),
+    -- | CR 118.9 / 202.3d: the mana value of the half being cast, paid as the
+    -- payload says -- Parun.Types.PermissionCost's PayManaValue on an offer, and
+    -- not a `payingInstead` cost, which is fixed before the half is known.
+    payingManaValue :: Maybe ManaValuePayment.ManaValuePayment,
     -- | CR 118.14's "and mana of any type can be spent to cast that spell",
     -- printed on Tinybones, the Pickpocket beside the offer itself.
     --
-    -- A rider of its OWN and not a setting of the three above, for the reason
+    -- A rider of its OWN and not a setting of the riders above, for the reason
     -- `payingInstead` is its own field: rule 118.14 widens how a cost may be PAID
     -- and says nothing about which cost or which face, so it is independent of
     -- both. Rule 118.14's last sentence is why it rides the offer rather than the
