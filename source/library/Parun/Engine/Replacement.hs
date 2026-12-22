@@ -1452,7 +1452,8 @@ stocked gs rewrite pid = case rewrite of
   DrawRewrite.FromOutsideTheGame _ -> True
   DrawRewrite.YouDraw -> True
   DrawRewrite.OthersMayPayLife _ -> True
-  DrawRewrite.FromGraveyardOrLose -> True
+  -- CR 614.6: replaced even where nothing can be returned; the loss is the rewrite's.
+  DrawRewrite.FromGraveyardOrLose _ _ -> True
   DrawRewrite.RevealUntilChosenKind _ -> True
   DrawRewrite.DrawInstead _ -> True
   DrawRewrite.DiscardThenDrawOrMill -> True
@@ -2918,7 +2919,7 @@ readsApplier re = case re of
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.OthersMayPayLife _)) -> False
   -- The graveyard searched and the player who loses are both the drawer the
   -- EVENT named. GainLife's answer, and for its reason.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ DrawRewrite.FromGraveyardOrLose) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.FromGraveyardOrLose _ _)) -> False
   -- The library walked, the hand reached and the player asked are all the
   -- drawer the EVENT named. GainLife's answer, and for its reason.
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RevealUntilChosenKind _)) -> False
@@ -3116,9 +3117,9 @@ readsSource effect = case effect of
   -- The source only names the offer (Prompt.ChooseToPay); what is paid and where
   -- the card goes do not depend on it.
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.OthersMayPayLife _)) -> False
-  -- The source only names the prompt and the queued loss; which cards are offered
-  -- and who loses do not depend on it.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ DrawRewrite.FromGraveyardOrLose) -> False
+  -- The source names the prompt and the queued loss, and frames the filter, so
+  -- only a filter reading the source's values makes two sources differ.
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.FromGraveyardOrLose filter_ _)) -> Filter.readsSourceValues filter_
   -- The source only names the prompt; what is revealed and where it goes do
   -- not depend on it.
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RevealUntilChosenKind _)) -> False

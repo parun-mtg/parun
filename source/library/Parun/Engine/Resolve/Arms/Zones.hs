@@ -469,9 +469,12 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
               -- resolution can cause to be exiled (The Master, Multiplied), and
               -- a pick of what moves onto the battlefield is offered
               -- only what can enter: not what an entry prohibition bars (the
-              -- funnel's EntryRestriction.prohibited gate), nor an Aura CR
+              -- funnel's EntryRestriction.prohibited gate, and its entry loop's
+              -- first ask, prohibitedArrival), nor an Aura CR
               -- 303.4f would find nothing to enchant (CR 303.4g). The Aura test
               -- is the funnel's, for a move whose riders leave the host to it.
+              -- Not implemented: the same filter on a pick from a hand or a graveyard
+              -- (#14207).
               offered
                 | zone == Zone.Battlefield = Common.Possible enterable
                 | zone == Zone.Exile = Common.Possible (Common.mayBeActedOn CausedAct.Exile resolving source controller)
@@ -479,7 +482,8 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
               enterable target g =
                 let barred = maybe False (\from -> EntryRestriction.prohibited target from g) (Game.zoneOf target g)
                     shown = if EntryRiders.transformed entry then Attach.showingFace (fmap Face.name (Game.cardOf target g >>= Card.backFace)) target g else g
-                    plainEntry = Maybe.isNothing (EntryRiders.attachedTo entry) && Maybe.isNothing (EntryRiders.faceDown entry) && Seq.null (EntryRiders.characteristics entry)
+                    asItself = Maybe.isNothing (EntryRiders.faceDown entry) && Seq.null (EntryRiders.characteristics entry)
+                    plainEntry = Maybe.isNothing (EntryRiders.attachedTo entry) && asItself
                     owner = fmap Object.owner (Game.lookupObject target g)
                     chooser = case EntryRiders.under entry of
                       EntryController.Instructed who -> Common.oneSeat legal resolving source controller g who
@@ -489,7 +493,8 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                     hostless = case chooser of
                       Just who -> plainEntry && Set.member Subtype.Aura (Projection.subtypesOf target shown) && Foldable.null (Attach.entryHostsFor who target shown)
                       Nothing -> False
-                 in not barred && not hostless
+                    refused = asItself && EntryRestriction.prohibitedArrival chooser target shown
+                 in not barred && not refused && not hostless
           -- A move stating its origin finds only what is in that zone: Tinybones,
           -- Bauble Burglar's "from their graveyard" with a discarded card madness
           -- exiled.

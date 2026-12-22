@@ -2926,7 +2926,7 @@ drawRewriteChildren c rewrite = case rewrite of
   DrawRewrite.Dredge _ -> pure rewrite
   DrawRewrite.YouDraw -> pure rewrite
   DrawRewrite.OthersMayPayLife _ -> pure rewrite
-  DrawRewrite.FromGraveyardOrLose -> pure rewrite
+  DrawRewrite.FromGraveyardOrLose filter_ destination -> fmap (\rewritten -> DrawRewrite.FromGraveyardOrLose rewritten destination) (replacementFilter c filter_)
   DrawRewrite.RevealUntilChosenKind _ -> pure rewrite
   DrawRewrite.DrawInstead _ -> pure rewrite
   DrawRewrite.DiscardThenDrawOrMill -> pure rewrite

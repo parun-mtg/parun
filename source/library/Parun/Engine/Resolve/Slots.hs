@@ -2044,7 +2044,7 @@ drawRewriteReads rewrite = case rewrite of
   DrawRewrite.Dredge _ -> ([], [])
   DrawRewrite.YouDraw -> ([], [])
   DrawRewrite.OthersMayPayLife _ -> ([], [])
-  DrawRewrite.FromGraveyardOrLose -> ([], [])
+  DrawRewrite.FromGraveyardOrLose filter_ _ -> ([filter_], [])
   DrawRewrite.RevealUntilChosenKind _ -> ([], [])
   DrawRewrite.DrawInstead _ -> ([], [])
   DrawRewrite.DiscardThenDrawOrMill -> ([], [])
