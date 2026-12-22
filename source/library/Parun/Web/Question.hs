@@ -1523,7 +1523,7 @@ form naming request texts picked focused typed =
                     Monad.guard (ManaUnit.retention u == ManaRetention.Ordinary)
                     pure u
                   nudges =
-                    Monad.guard (not (Foldable.null floating)) *> [nudge (Text.pack "You have " <> foldMap (\u -> Text.pack "{" <> Wording.manaType (ManaUnit.manaType u) <> Text.pack "}") floating <> Text.pack " unspent. It empties when this step ends.")]
+                    Monad.guard (not (Foldable.null floating)) *> [nudging [Element.string "You have ", Mana.pool (Mana.Type.MkMana floating), Element.string " unspent. It empties when this step ends."]]
                   -- What passing gives up, the offer's `lapses`, under a heading of
                   -- its own above the rest, so the buttons are the reminder; passing
                   -- to the turn's end gives up at least as much.
@@ -2186,7 +2186,11 @@ asSeat naming shown who label = case who of
 
 -- | A word of information beside a question, which answers nothing.
 nudge :: Text.Text -> Html.Html msg
-nudge t = Element.el "p" ["nudge"] [Element.attr "role" (Text.pack "note")] (Mana.rich t)
+nudge = nudging . Mana.rich
+
+-- | 'nudge', its words already drawn.
+nudging :: [Html.Html msg] -> Html.Html msg
+nudging = Element.el "p" ["nudge"] [Element.attr "role" (Text.pack "note")]
 
 -- | A button that is on or off, its state read aloud as aria-pressed (a
 -- string, "mixed" where it stands for several options, some on), its

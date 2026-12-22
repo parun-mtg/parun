@@ -370,6 +370,7 @@ import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.InsteadCost as InsteadCost
 import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.InterveningCheck as InterveningCheck
@@ -1123,7 +1124,7 @@ playerRefPositions =
         -- there answers [] rather than failing to compile.
         ("affect-players-named", Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.Named (plantedPlayer "ap-named")) PlayerEffect.CantCastSpells), [plantedPlayer "ap-named"]),
         ("affect-players-all-but", Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.AllBut (plantedPlayer "ap-all-but")) PlayerEffect.CantCastSpells), [plantedPlayer "ap-all-but"]),
-        ("affect-players-cast-from", affecting (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Hand (plantedPlayer "ap-cast"))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing Nothing Nothing Set.empty False False)), [plantedPlayer "ap-cast"]),
+        ("affect-players-cast-from", affecting (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Hand (plantedPlayer "ap-cast"))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False)), [plantedPlayer "ap-cast"]),
         ("affect-players-play-lands-from", affecting (PlayerEffect.PlayLandsFrom (InZone.MkInZone Zone.Graveyard (plantedPlayer "ap-land"))), [plantedPlayer "ap-land"]),
         ("affect-players-plot-from", affecting (PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone (InZone.MkInZone Zone.Library (plantedPlayer "ap-plot")) (Filter.Type.And []))), [plantedPlayer "ap-plot"]),
         -- And an arm carrying none, so the traversal is shown answering nothing where
@@ -3997,6 +3998,13 @@ keywordPayloadFilters keyword = case keyword of
 costFilters :: Cost.Type.Cost Keyword.Keyword -> [Filter.Type.Filter Keyword.Keyword]
 costFilters = Foldable.concatMap costComponentFilters . Cost.Type.components
 
+-- | A stated cost's filters; a suspend cost is the offered card's own, walked
+-- with its keywords.
+insteadFilters :: InsteadCost.InsteadCost -> [Filter.Type.Filter Keyword.Keyword]
+insteadFilters instead = case instead of
+  InsteadCost.Stated cost -> costFilters cost
+  InsteadCost.SuspendCost -> []
+
 -- CR 118.9: an alternative cost reaches a Filter through its components, as any
 -- Cost does, and through the Condition CR 604.2 may gate it with.
 --
@@ -6638,7 +6646,7 @@ effectFilters effect = case effect of
   -- offer's own, OfferCast's arm below.
   Effect.OfferNamedCopy x ->
     namedCopyReferenceFilters (OfferNamedCopy.names x)
-      <> slotlessCost (foldMap costFilters (CastOffer.payingInstead (OfferNamedCopy.offer x)))
+      <> slotlessCost (foldMap insteadFilters (CastOffer.payingInstead (OfferNamedCopy.offer x)))
       <> resolvedMatchFramed (Maybe.maybeToList (CastOffer.restriction (OfferNamedCopy.offer x)))
   Effect.OfferNotedCopy {} -> []
   Effect.GrantCopyCast grant -> frame Unframed (durationFilters (GrantCopyCast.duration grant)) <> foldMap conditionFilters (GrantCopyCast.recopy grant)
@@ -6661,7 +6669,7 @@ effectFilters effect = case effect of
   -- (Projection.viewOfSpell), which keeps the card's identity.
   Effect.OfferCast offer ->
     frame SourceHostFramed (foldMap objectRefFilters (OfferCast.ref offer))
-      <> slotlessCost (foldMap costFilters (CastOffer.payingInstead (OfferCast.offer offer)))
+      <> slotlessCost (foldMap insteadFilters (CastOffer.payingInstead (OfferCast.offer offer)))
       <> resolvedMatchFramed (Maybe.maybeToList (CastOffer.restriction (OfferCast.offer offer)))
       <> Foldable.concatMap quantityFilters (Resolve.repetitionQuantities (OfferCast.repetition offer))
   -- Both, as GainControl's arm does: the Duration's Condition carries Victor

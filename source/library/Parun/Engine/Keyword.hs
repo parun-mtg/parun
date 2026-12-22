@@ -162,6 +162,7 @@ import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.InsteadCost as InsteadCost
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordCount as KeywordCount
@@ -4535,8 +4536,9 @@ splices keywords =
 -- the same breath.
 --
 -- A wildcard, and ONE ability per card (the ascending-least). No printing has
--- two. A granted suspend prints neither half, so it is skipped: it has no
--- special action to offer.
+-- two. A suspend granted with no cost prints neither half, so it is skipped: it
+-- has no special action to offer and no suspend cost for an offer to have paid
+-- (Parun.Types.InsteadCost).
 suspend :: Set.Set Keyword.Keyword -> Maybe (Suspend.Suspend Keyword.Keyword)
 suspend keywords =
   let abilityOf keyword = case keyword of
@@ -8318,7 +8320,7 @@ miracle cost =
               -- trigger's controller, and a "may".
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just cost, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (InsteadCost.Stated cost), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
               -- rule 702.94a's "cast it": one card, the one the slot names.
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
@@ -9260,7 +9262,7 @@ madnessCast manaCost payload =
               -- trigger's controller and the two seats coincide.
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just cost, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just (Keyword.Madness payload), CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (InsteadCost.Stated cost), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just (Keyword.Madness payload), CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
               -- rule 702.35a's "cast it": one card, the one the slot names.
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,

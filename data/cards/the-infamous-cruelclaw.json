@@ -98,22 +98,25 @@
                         "value": {
                           "offer": {
                             "payingInstead": {
-                              "components": [
-                                {
-                                  "type": "DiscardCards",
-                                  "value": {
-                                    "count": {
-                                      "type": "Fixed",
-                                      "value": 1
-                                    },
-                                    "whichCards": {
-                                      "type": "And",
-                                      "value": []
+                              "type": "Stated",
+                              "value": {
+                                "components": [
+                                  {
+                                    "type": "DiscardCards",
+                                    "value": {
+                                      "count": {
+                                        "type": "Fixed",
+                                        "value": 1
+                                      },
+                                      "whichCards": {
+                                        "type": "And",
+                                        "value": []
+                                      }
                                     }
                                   }
-                                }
-                              ],
-                              "mana": []
+                                ],
+                                "mana": []
+                              }
                             }
                           },
                           "ref": {

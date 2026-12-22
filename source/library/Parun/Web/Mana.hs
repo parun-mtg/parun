@@ -8,12 +8,14 @@ module Parun.Web.Mana where
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Text as Text
 import qualified Numeric
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Play.Wording as Wording
+import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Web.Attribute as Attribute
 import qualified Parun.Web.Element as Element
@@ -59,6 +61,16 @@ oracle classes texts =
 -- | A cost's symbols, drawn.
 cost :: ManaCost.ManaCost -> Html.Html msg
 cost c = Element.el "span" ["cost"] [] . rich $ Wording.manaCost c
+
+-- | A pool, each type's symbol once with its count past one: {U}×3 {G}.
+-- Read aloud as "3 blue, 1 green".
+pool :: Mana.Mana -> Html.Html msg
+pool mana =
+  let totals = Wording.manaTotals mana
+      -- One element to a type, so no line breaks between symbol and count.
+      group (t, n) = Element.el "span" ["mana-group"] [] . rich $ Text.pack "{" <> Wording.manaType t <> Text.pack "}" <> (if n > 1 then Text.pack ("\x00d7" <> show n) else Text.empty)
+      said (t, n) = Text.pack (show n <> " ") <> spoken (Wording.manaType t)
+   in Element.el "span" ["mana-pool"] [Element.attr "role" (Text.pack "img"), Element.attr "aria-label" (Text.intercalate (Text.pack ", ") (fmap said totals))] (List.intersperse (Element.string " ") (fmap group totals))
 
 -- | A motif the page's sprite draws (index.html), as the @<symbol>@ whose
 -- id is 'motifId'; Parun.Web.ManaSpec proves the two lists equal.

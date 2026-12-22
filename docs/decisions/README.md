@@ -273,3 +273,4 @@ exist and on an entry the index misses.
 - [Whether Barrin's Spite returns a creature when neither can be sacrificed](whether-barrins-spite-returns-a-creature-when-neither-can-be-sacrificed.md)
 - [Whether Breath of Fury moves when its host can't be sacrificed](whether-breath-of-fury-moves-when-its-host-cant-be-sacrificed.md)
 - [Whether an undefined mana value rivals the greatest](whether-an-undefined-mana-value-rivals-the-greatest.md)
+- [Suspend X's floor outside the special action](suspend-x-floor-outside-the-special-action.md)

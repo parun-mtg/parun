@@ -16,6 +16,7 @@ import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.WithCounters as WithCounters
 
 -- | The payload of Parun.Types.PlayerEffect's CastFrom arm: whose copy of which
@@ -68,6 +69,10 @@ data CastFromZone = MkCastFromZone
     -- | CR 614.1d: the counters the permanent a spell cast under it becomes
     -- enters with (Leonardo, Sewer Samurai). Nothing where it states none.
     entersWith :: Maybe WithCounters.WithCounters,
+    -- | CR 110.5b / 614.1d: how the permanent a spell cast under it becomes
+    -- enters (Edgar, Master Machinist), Parun.Types.GrantPlayFromExile's
+    -- `spellEnters` for a static permission.
+    spellEnters :: TapState.TapState,
     -- | CR 614.1a: whose graveyard a spell cast under it is exiled instead of
     -- being put into, its owner in this relation to the caster: The Great
     -- Work's "a graveyard", Maestros Ascendancy's "your graveyard" (CR 400.3).
