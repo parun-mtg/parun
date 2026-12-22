@@ -2588,7 +2588,7 @@ castable = castableGiven Nothing Nothing
 -- made on that same board: face up, on `gs` itself.
 castableGiven :: Maybe ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Maybe Mana.Sources) -> Maybe ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> Bool
 castableGiven shared up pid oid name facing gs =
-  Foldable.any (\(held, board) -> castableUnderHeld shared (if Maybe.isNothing held && facing == Facing.FaceUp then up else Nothing) pid oid name facing board) (heldBoards pid oid gs)
+  Foldable.any (\(narrowed, board) -> castableUnderHeld shared (if not narrowed && facing == Facing.FaceUp then up else Nothing) pid oid name facing board) (heldBoards pid oid gs)
 
 -- castableGiven on one board heldBoards narrowed. `given` is proposalReads of
 -- the proposal board, where the caller already took them.
@@ -3386,6 +3386,7 @@ castSpellWith perform timed offered offerAdmits applied widened pid oid name fac
   -- captures it: the turn happens just before the announcement rather than
   -- inside it, so a cast the player backs out of leaves the card face up
   -- (docs/decisions/whether-a-reversed-cast-turns-a-face-down-card-back-down.md).
+  lying <- State.get
   State.modify' (turnedUpForPlay oid facing)
   before <- State.get
   -- CR 601.3: which permission the card holds this cast is made under, where
@@ -3395,8 +3396,23 @@ castSpellWith perform timed offered offerAdmits applied widened pid oid name fac
   -- scenario cr-601-3-a-card-holding-two-soul-jar-grants-asks-which-it-is-cast-under
   -- proves the choice.
   let playable board = not timed || castableUnderHeld Nothing Nothing pid oid name facing board
-      bare board = PlayerEffect.mayPlayFromOwnGraveyard Map.empty PermissionVerb.Cast pid oid board && playable board
-  chosen <- if offered then pure Nothing else chooseHeldPermission pid oid playable bare castUnderDiffers (\permission -> let board = asProposed oid name facing before in maybe False (\face -> heldAdmits oid face board permission) (proposedFace oid name board)) before
+      -- Asked of the card as it lay, since CR 406.3a gives one exiled face
+      -- down no permission of its own (faceDownGateOk). The scenario
+      -- khan-vengeful-heart-exiled-face-down-by-tezzerets-reckoning-spends-its-one-play
+      -- proves it.
+      unheld = underHeld oid Nothing lying
+      -- What castWays does not tell from a cast under a held permission: the
+      -- card's own ability to be cast for any cost, and, where every held
+      -- permission states an alternative cost (CR 118.9b), a player's.
+      apart options =
+        let board = asProposed oid name facing unheld
+         in PlayerEffect.mayPlayFromOwnGraveyard Map.empty PermissionVerb.Cast pid oid unheld
+              || ( Game.zoneOf oid unheld == Just Zone.Exile
+                     && ( maybe False (\face -> Cost.ownPermissionOpens Zone.Exile pid oid face board) (proposedFace oid name board)
+                            || (Foldable.all (Maybe.isJust . ExilePlayPermission.alternativeCost) options && PlayerEffect.mayCastFrom (Cost.castChoice pid oid board) pid Zone.Exile oid board)
+                        )
+                 )
+  chosen <- if offered then pure Nothing else chooseHeldPermission pid oid playable (playable unheld) apart castUnderDiffers (\permission -> let board = asProposed oid name facing before in maybe False (\face -> heldAdmits oid face board permission) (proposedFace oid name board)) before
   let held = maybe before (\permission -> underHeld oid permission before) chosen
       -- The state the GATE measured, which is `held` with CR 709.3's half and
       -- CR 708.4's facing stamped on. Read from rather than written to the
@@ -3767,8 +3783,9 @@ playLandAs settle offered asCopy pid oid mName = do
   -- "you may play this card from your graveyard" (CR 305.1) instead; `held` is
   -- the board narrowed to it, which every read of the permission below takes.
   -- dark-depths-under-kaldring-and-kethis-is-played-untapped proves the choice.
-  let bare board = PlayerEffect.mayPlayFromOwnGraveyard Map.empty PermissionVerb.Play pid oid board || PlayerEffect.mayPlayByMayhem pid oid board
-  chosen <- if offered || Maybe.isJust permission then pure Nothing else chooseHeldPermission pid oid (const True) bare landUnderDiffers (verbPlaysLand . ExilePlayPermission.verb) before
+  let unheld = underHeld oid Nothing before
+      bare = PlayerEffect.mayPlayFromOwnGraveyard Map.empty PermissionVerb.Play pid oid unheld || PlayerEffect.mayPlayByMayhem pid oid unheld
+  chosen <- if offered || Maybe.isJust permission then pure Nothing else chooseHeldPermission pid oid (const True) bare (const True) landUnderDiffers (verbPlaysLand . ExilePlayPermission.verb) before
   let held = maybe before (\p -> underHeld oid p before) chosen
       riders played = foldMap (\(src, _) -> Event.permissionRiders src before played) permission
   entryRow <- if Maybe.isNothing permission && not offered then installLandEntry pid oid held else pure Nothing
@@ -3865,12 +3882,15 @@ heldOptions pid oid gs =
 underHeld :: ObjectId.ObjectId -> Maybe ExilePlayPermission.ExilePlayPermission -> GameState.GameState -> GameState.GameState
 underHeld oid permission gs = gs {GameState.objects = Map.adjust (\o -> o {Object.playPermissions = Maybe.maybeToList permission}) oid (GameState.objects gs)}
 
--- CR 601.3: one board per heldOptions entry, underHeld, beside the entry; the
--- board itself, beside Nothing, where `pid` may use none.
-heldBoards :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(Maybe ExilePlayPermission.ExilePlayPermission, GameState.GameState)]
+-- CR 601.3: one board per heldOptions entry, underHeld, then the board holding
+-- none, each beside True; the board itself, beside False, where `pid` may use
+-- none. The scenario
+-- khan-vengeful-heart-exiled-by-elite-spellbinder-is-cast-for-its-own-mana-cost
+-- proves the board holding none.
+heldBoards :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(Bool, GameState.GameState)]
 heldBoards pid oid gs = case heldOptions pid oid gs of
-  [] -> [(Nothing, gs)]
-  options -> fmap (\permission -> (Just permission, underHeld oid (Just permission) gs)) options
+  [] -> [(False, gs)]
+  options -> fmap (\permission -> (True, underHeld oid permission gs)) (fmap Just options <> [Nothing])
 
 -- The first permission `oid` holds, open or not: on a board underHeld narrowed,
 -- the one a play is made under.
@@ -3881,20 +3901,23 @@ heldPermission oid gs = Game.lookupObject oid gs >>= Maybe.listToMaybe . Object.
 -- under, among those `admits` and on whose narrowed board `playable` holds,
 -- asked through Game.chooseAmong. Nothing where `pid` may use none.
 --
--- Just Nothing is the card's own ability instead (Kethis, the Hidden Hand's
--- "you may play this card from your graveyard"), offered where `bare` holds on
--- the board holding none and every entry `differs` from it: an entry that does
--- not is that same play. kaldring-the-rimestaff-under-kethis-casts-jorn-untapped
--- proves it.
-chooseHeldPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> (GameState.GameState -> Bool) -> (GameState.GameState -> Bool) -> (ExilePlayPermission.ExilePlayPermission -> Bool) -> (ExilePlayPermission.ExilePlayPermission -> Bool) -> GameState.GameState -> Game.Type.Game (Maybe (Maybe ExilePlayPermission.ExilePlayPermission))
-chooseHeldPermission pid oid playable bare differs admits gs =
-  let options = filter (\permission -> admits permission && playable (underHeld oid (Just permission) gs)) (heldOptions pid oid gs)
-      own = not (Foldable.null options) && Foldable.all differs options && bare (underHeld oid Nothing gs)
+-- Just Nothing is a play made under no held permission, `able` saying one is
+-- legal. Offered where no entry can be used, and otherwise where `apart` says
+-- of the entries that nothing asked later (castWays) tells that play from
+-- theirs -- the card's own ability (Kethis, the Hidden Hand's "you may play
+-- this card from your graveyard") -- and every entry `differs` from it: an
+-- entry that does not is that same play.
+-- kaldring-the-rimestaff-under-kethis-casts-jorn-untapped proves it.
+chooseHeldPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> (GameState.GameState -> Bool) -> Bool -> ([ExilePlayPermission.ExilePlayPermission] -> Bool) -> (ExilePlayPermission.ExilePlayPermission -> Bool) -> (ExilePlayPermission.ExilePlayPermission -> Bool) -> GameState.GameState -> Game.Type.Game (Maybe (Maybe ExilePlayPermission.ExilePlayPermission))
+chooseHeldPermission pid oid playable able apart differs admits gs =
+  let holds = heldOptions pid oid gs
+      options = filter (\permission -> admits permission && playable (underHeld oid (Just permission) gs)) holds
+      unheld = not (Foldable.null holds) && (Foldable.null options || (Foldable.all differs options && apart options)) && able
    in Game.chooseAmong
         (\decider asked -> Prompt.ChooseHeldPermission decider asked oid)
         pid
         ( ( do
-              Monad.guard own
+              Monad.guard unheld
               [Nothing]
           )
             <> fmap Just options
@@ -4002,27 +4025,25 @@ installSpellEntry pid permission spell gs = case permission of
 -- locke-treasure-hunter-s-one-spell-is-spent-by-a-knight-not-cast-under-haakon
 -- proves the graveyard arm.
 --
--- `castFor` is the keyword the candidate's cost came from: a costless permission
--- of the card's naming that keyword's family (Tenacious Underdog's "using its
--- blitz ability") opens the zone for that cost alone.
+-- `castFor` is the keyword the candidate's cost came from: a permission of the
+-- card's naming that keyword's family (Tenacious Underdog's "using its blitz
+-- ability") opens the zone for that cost alone (ownGraveyardWays).
+--
+-- CR 702.185a: warp's cost names the hand, so out of a graveyard only such a
+-- permission is a way to pay it, and nothing is asked. The scenario
+-- timeline-culler-warped-from-the-graveyard-leaves-locke-treasure-hunter-s-one-spell
+-- proves it.
 castWays :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CastOrigin.CastOrigin -> Face.Face Card.Type.Card -> GameState.GameState -> Maybe Keyword.Type.Keyword -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
 castWays rides pid oid origin face gs castFor =
-  let named =
-        PlayerEffect.inGraveyardAsYours pid oid gs
-          && Foldable.any
-            (\family -> (castFor >>= Keyword.familyOf) == Just family)
-            ( do
-                CastingPermission.CastFrom Zone.Graveyard _ (Just family) [] Nothing Nothing Nothing <- Cost.permissionsOf pid (Projection.project oid gs) oid face gs
-                pure family
-            )
+  let family = castFor >>= Keyword.familyOf
       ownOpen = case origin of
         -- CR 702.143a / 118.9a: a foretold card's own permission is to cast it
         -- for its foretell cost, and for no other cost
         -- (Cost.candidateCostsGiven's foretold arm). CR 702.170d's still opens
         -- to every cost: no grant in data/cards/ that a way tells apart from
         -- it (a budget, a rider, a cost) reaches a plotted card.
-        CastOrigin.FromZone Zone.Exile -> exileOpen ((castFor >>= Keyword.familyOf) == Just KeywordFamily.Foretell) pid oid face gs
-        CastOrigin.FromZone Zone.Graveyard -> permitsCastUnderPermission pid oid face gs || PlayerEffect.mayPlayFromOwnGraveyard Map.empty PermissionVerb.Cast pid oid gs || named
+        CastOrigin.FromZone Zone.Exile -> exileOpen (family == Just KeywordFamily.Foretell) pid oid face gs
+        CastOrigin.FromZone Zone.Graveyard -> permitsCastUnderPermission pid oid face gs || PlayerEffect.mayPlayFromOwnGraveyard Map.empty PermissionVerb.Cast pid oid gs
         _ -> False
       -- CR 118.8: a cast an effect offers never asks, that offer being the
       -- permission it is made under (StickerSpec's "a stickered card offered
@@ -4030,26 +4051,31 @@ castWays rides pid oid origin face gs castFor =
       -- permission's "your graveyard", Shaman's Trance's CR 609.4a widening
       -- included: the scenarios glimpse-the-cosmos-cast-under-trance-* cast
       -- one out of another player's graveyard.
-      own = if origin == CastOrigin.FromZone Zone.Graveyard && PlayerEffect.inGraveyardAsYours pid oid gs then ownPayingWays pid oid face gs else []
-      -- CR 601.3: whether the card's own permission spends a budget of plays,
-      -- so that a cast under another differs from one under it. Not one stating
-      -- an alternative cost (CR 118.9), which no other permission lends: a
-      -- regression fence, no card in data/cards/ opening such a card twice.
-      budgeted = case Expiry.openPermissions pid oid gs of
-        permission : _ -> Maybe.isJust (ExilePlayPermission.budget permission) && Maybe.isNothing (ExilePlayPermission.alternativeCost permission)
+      own = if origin == CastOrigin.FromZone Zone.Graveyard && PlayerEffect.inGraveyardAsYours pid oid gs then ownGraveyardWays pid oid face gs family else []
+      -- CR 601.3: whether a cast under the permission the card holds differs
+      -- from one under another (castUnderDiffers). Not for one stating an
+      -- alternative cost, which no other permission lends (CR 118.9b), so the
+      -- free cast is made under it unasked: the scenario
+      -- idol-of-endurance-beside-yawgmoths-testament-spends-its-one-free-spell.
+      differs = case Expiry.openPermissions pid oid gs of
+        permission : _ -> castUnderDiffers permission && Maybe.isNothing (ExilePlayPermission.alternativeCost permission)
         [] -> False
-   in PlayerEffect.castPermissionOptions (Cost.castChoice pid oid gs) rides ownOpen budgeted own pid origin oid gs
+   in if origin == CastOrigin.FromZone Zone.Graveyard && family == Just KeywordFamily.Warp
+        then fmap (\(source, grant) -> fmap (\sid -> (sid, grant)) source) own
+        else PlayerEffect.castPermissionOptions (Cost.castChoice pid oid gs) rides ownOpen differs own pid origin oid gs
 
 -- CR 118.8 / 118.9 / 601.3: each graveyard permission the card carries for
--- itself, its condition asked of `pid` (CR 109.5), that states an additional cost, an alternative cost, entry counters or
--- an exile rider (Cost.addsToItsCast), as the
--- unlimited CastFrom row a way is: the choice among ways is what lets a cast
--- under another permission skip that cost and those counters.
-ownPayingWays :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)]
-ownPayingWays pid oid face gs =
+-- itself, its condition asked of `pid` (CR 109.5), that names the `family` cast
+-- for (Sabin, Master Monk), or names none and states an additional cost, an
+-- alternative cost, entry counters or an exile rider (Cost.addsToItsCast), as
+-- the unlimited CastFrom row a way is: the choice among ways is what lets a cast
+-- under another permission skip that cost and those counters, and one under
+-- this permission leave another's budget unspent.
+ownGraveyardWays :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Maybe KeywordFamily.KeywordFamily -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)]
+ownGraveyardWays pid oid face gs family =
   do
-    permission@(CastingPermission.CastFrom Zone.Graveyard _ _ additional entersWith alternative exiled) <- Cost.permissionsOf pid (Projection.project oid gs) oid face gs
-    Monad.guard (Cost.addsToItsCast permission)
+    permission@(CastingPermission.CastFrom Zone.Graveyard _ using additional entersWith alternative exiled) <- Cost.permissionsOf pid (Projection.project oid gs) oid face gs
+    Monad.guard (maybe (Cost.addsToItsCast permission) (\named -> family == Just named) using)
     pure
       ( Just oid,
         CastFromZone.MkCastFromZone
@@ -4315,7 +4341,7 @@ installAdditionEntries caster payoffs spell gs0 =
 
 -- CR 614.1a / 608.2n / 701.6a: "If a spell cast this way would be put into a
 -- graveyard, exile it instead" (The Great Work; Glimpse the Cosmos's own,
--- through ownPayingWays), the exile rider of the
+-- through ownGraveyardWays), the exile rider of the
 -- permission the cast of `spell` was made under: one floating ZoneChangeR row
 -- naming the spell by slot, its owner in the rider's relation to the caster
 -- (CR 400.3: "your graveyard" passes over another player's card), stored as the
@@ -5137,7 +5163,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   candidateReductions = CandidateCost.reductions chosenCandidate
               -- CR 601.3: otherwise, which of the permissions admitting the cast
               -- it is made under -- the budget it spends and the rider it gets.
-              -- CR 400.7: a permission the card carries for itself (ownPayingWays)
+              -- CR 400.7: a permission the card carries for itself (ownGraveyardWays)
               -- is named by the spell the card has become.
               -- CR 118.9a: only the ways whose alternative cost, if any, this
               -- candidate can take, that leave the chosen modes legal
