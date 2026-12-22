@@ -2552,6 +2552,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.DontLoseUnspentMana which becomes -> (\named -> PlayerEffect.DontLoseUnspentMana named becomes) <$> playerManaFilter c which
   PlayerEffect.LoseLifeForUnspentMana -> pure effect
   PlayerEffect.MayPayLifeForMana _ _ -> pure effect
+  PlayerEffect.MayPayLifeForSymbol _ -> pure effect
   PlayerEffect.SpendManaAsThough clause -> PlayerEffect.SpendManaAsThough <$> playerSpending c clause
   PlayerEffect.CantBeTargetedBy players quality kind -> (\q -> PlayerEffect.CantBeTargetedBy players q kind) <$> traverse (playerFilter c) quality
   PlayerEffect.HasProtectionFrom quality -> PlayerEffect.HasProtectionFrom <$> playerFilter c quality

@@ -11,6 +11,7 @@ import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.CantSearchLibraries as CantSearchLibraries
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastsCounted as CastsCounted
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CounterProhibition as CounterProhibition
@@ -125,6 +126,9 @@ data PlayerEffect
   | -- | CR 116.2c / 605.3a / 119.4 / Channel: this player may pay this much life
     -- to add one mana of this type, wherever CR 605.3a offers a mana ability.
     MayPayLifeForMana Natural.Natural ManaType.ManaType
+  | -- | CR 107.4f / 119.4 / 601.2h / K'rrik, Son of Yawgmoth: for each mana symbol of
+    -- this color in a cost, this player may pay 2 life rather than that mana.
+    MayPayLifeForSymbol Color.Color
   | -- | CR 609.4b / 613.11 / Celestial Dawn: this player may spend the mana the
     -- payload's filter names as though it were mana of the types it names.
     SpendManaAsThough SpendManaAsThough.SpendManaAsThough

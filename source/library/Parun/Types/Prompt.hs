@@ -320,8 +320,9 @@ data Prompt r where
   -- interchangeability class (Parun.Engine.Interchangeable). The ManaCost is
   -- the cost being paid, before the pool is spent on it. The last ObjectId is
   -- the spell or ability a decline leaves unpaid, so CR 734.1 reverses it: its
-  -- own CR 601.2h / 602.2b payment, with no substitute or assisting player left
-  -- to pay (CR 702.51b, 702.132a); Nothing at any other.
+  -- own CR 601.2h / 602.2b payment, with no substitute, assisting player or life
+  -- (K'rrik, Son of Yawgmoth) left to pay (CR 702.51b, 702.132a); Nothing at any
+  -- other.
   ChooseManaSource :: Decider.Decider -> PlayerId.PlayerId -> ManaCost.ManaCost -> NonEmpty.NonEmpty ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> Prompt (Maybe ObjectId.ObjectId)
   -- | CR 605.3a: which further source to activate once the pool already
   -- covers the cost, or Nothing to pay; never elided, floating being
@@ -1179,7 +1180,9 @@ data Prompt r where
   -- | CR 601.2b: whether 2 life or mana pays each Phyrexian symbol, one prompt
   -- per symbol in printed order at CR 118.13's moments and for a combat toll
   -- (Parun.Engine.Cost.announceToll); a hybrid Phyrexian symbol (CR 107.4f)
-  -- then asks AnnounceHybridHalf. Elided when only one route is payable.
+  -- then asks AnnounceHybridHalf. Elided when only one route is payable. Also CR
+  -- 601.2h, a plain colored symbol K'rrik, Son of Yawgmoth lets 2 life pay for,
+  -- asked once the mana window has shut.
   AnnouncePhyrexianPayment :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaSymbol.ManaSymbol -> NonEmpty.NonEmpty PhyrexianPayment.PhyrexianPayment -> Prompt PhyrexianPayment.PhyrexianPayment
   -- | CR 601.2b: the nonhybrid equivalent for CR 107.4e's monocolored hybrid
   -- ({2\/R}); AnnouncePhyrexianPayment's contract and elision.

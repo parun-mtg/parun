@@ -8,6 +8,8 @@ module Parun.Types.PhyrexianPayment where
 -- 118.13c immediately before a resolution-time cost or a special action's cost
 -- is paid. A cost to attack or to block announces the same way at the same
 -- moment, which is Parun.Engine.Cost.announceToll's reading rather than a rule.
+-- K'rrik, Son of Yawgmoth offers the same two ways for a plain {B}, chosen as CR
+-- 601.2h pays it (Parun.Engine.Mana.chooseLifeForSymbols).
 --
 -- A named sum rather than a Bool, the posture every player-facing choice in this
 -- engine takes, so a transcript reads as the decision it records.

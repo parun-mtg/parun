@@ -135,6 +135,7 @@ import qualified Parun.Types.Claim as Claim.Type
 import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ComputedLife as ComputedLife
 import qualified Parun.Types.Condition as Condition.Type
@@ -2122,7 +2123,11 @@ recordXShares :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> P
 recordXShares subject spending pid oid readsIt split = Foldable.for_ split $ \(rest, onX) -> do
   gs <- State.get
   let clauses = PlayerEffect.spendManaAsThoughFor pid subject gs
-      shares = foldMap (Mana.xShares clauses spending rest onX . Object.manaSpent) (Game.lookupObject oid gs)
+      -- A symbol paid with life took no mana (CR 107.4f), and the amount spent
+      -- says how many were: data/scenarios/krrik-son-of-yawgmoth's Soul Burn
+      -- proves it.
+      colors = lifeForSymbols pid subject gs
+      shares = foldMap (Mana.xShares clauses (Mana.spendingWithLife colors spending) (Mana.payableWithLife colors rest) onX . Object.manaSpent) (Game.lookupObject oid gs)
   chosen <-
     if readsIt
       then Game.chooseAmong (\decider who -> Prompt.ChooseManaSpentOnX decider who oid) pid shares
@@ -4566,8 +4571,8 @@ claimsOfGiven board slots pid oid components gs = Maybe.mapMaybe (\component -> 
 -- part is paid -- CR 601.2g gives the mana window BEFORE CR 601.2h's payment, so
 -- a Mountain tapped for mana is still there to be sacrificed afterwards.
 --
--- LIFE is measured across the two halves rather than within each, CR 107.4f's
--- Phyrexian symbol being the only MANA symbol that spends life: measured
+-- LIFE is measured across the two halves rather than within each, a mana symbol
+-- being payable with life by CR 107.4f or K'rrik, Son of Yawgmoth: measured
 -- separately, {G/P} plus "pay 2 life" reads as payable at 3. OBJECTS go the same
 -- way, through `jointlyPayable`. Within one cost that is CR 118.3; a Phyrexian
 -- Tower's cost beside Village Rites' is CR 118.10. Both are handed ACROSS the halves,
@@ -7379,7 +7384,7 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
       settle <-
         if requiresNoMana manaCost
           then pure (fmap (\(_, extra) -> (True, extra, ManaWindow.MkManaWindow {ManaWindow.payer = pid, ManaWindow.activated = [], ManaWindow.segments = [], ManaWindow.spent = [], ManaWindow.opened = entry, ManaWindow.closed = entry, ManaWindow.unreversible = False})) (announceMana manaCost))
-          else payManaWindowThen perform Set.empty announced subject spending pid announceMana (\gs -> announced <* Monad.guard (not (follows gs))) manaCost
+          else payManaWindowThen perform Set.empty announced subject spending pid (Just (oid, \gs -> lifeOwedBy pid oid gs (Cost.components cost))) announceMana (\gs -> announced <* Monad.guard (not (follows gs))) manaCost
       pure $ do
         (paidMana, substitutes, own) <- settle
         -- CR 101.2 / 601.2h: what an effect forbids paying toward this
@@ -7517,7 +7522,10 @@ payToll perform began held earlier pid charges =
               -- ability's cost (cumulative upkeep) or a cost containing {C}, and
               -- CR 508.1j's toll is none of those.
               else do
-                (paid, _, window) <- payManaWindow perform Set.empty Nothing (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced pid (\mc -> pure (mc, [])) pooled
+                -- K'rrik's question names the first charge's permanent, CR 508.1h's
+                -- total being on none.
+                let owed gs = Foldable.sum (fmap (\(tag, charge) -> lifeOwedBy pid tag gs (Cost.components charge)) announced)
+                (paid, _, window) <- payManaWindow perform Set.empty Nothing (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced pid (fmap (\(tag, _) -> (tag, owed)) (Maybe.listToMaybe announced)) (\mc -> pure (mc, [])) pooled
                 pure (paid, [window])
           standing <- State.gets (Set.isSubsetOf held . GameState.battlefield)
           if not (paidMana && standing)
@@ -8209,7 +8217,7 @@ payManaExcept perform inFlight record subject spending pid cost = do
   before <- State.get
   -- No substitution: CR 702.51a, CR 702.66a and CR 702.126a all function while a
   -- SPELL is on the stack, and every road into this one is something else.
-  (paid, _, window) <- payManaWindow perform inFlight record subject spending pid (\mc -> pure (mc, [])) cost
+  (paid, _, window) <- payManaWindow perform inFlight record subject spending pid Nothing (\mc -> pure (mc, [])) cost
   -- CR 734.1, this payment being the whole of what failed: the payer may keep
   -- what the window activated.
   Monad.unless paid (Monad.void (reverseIllegal [window] before))
@@ -8230,8 +8238,8 @@ payManaExcept perform inFlight record subject spending pid cost = do
 -- The window LOOP still reads the unsubstituted cost, which is what `covered`
 -- below asks about: nothing has been substituted yet while the window is open,
 -- so CR 118.3c's question is put against the whole of it.
-payManaWindow :: ManaAbilityPerformer.ManaAbilityPerformer -> Mana.InFlight -> Maybe ObjectId.ObjectId -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> (ManaCost.ManaCost -> Game.Type.Game (ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])) -> ManaCost.ManaCost -> Game.Type.Game (Bool, [(Keyword.Substitute, Natural.Type.Natural)], ManaWindow.ManaWindow)
-payManaWindow perform inFlight record subject spending pid substituting cost = Monad.join (payManaWindowThen perform inFlight record subject spending pid substituting (const Nothing) cost)
+payManaWindow :: ManaAbilityPerformer.ManaAbilityPerformer -> Mana.InFlight -> Maybe ObjectId.ObjectId -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> Maybe (ObjectId.ObjectId, GameState.GameState -> Natural.Type.Natural) -> (ManaCost.ManaCost -> Game.Type.Game (ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])) -> ManaCost.ManaCost -> Game.Type.Game (Bool, [(Keyword.Substitute, Natural.Type.Natural)], ManaWindow.ManaWindow)
+payManaWindow perform inFlight record subject spending pid paidFor substituting cost = Monad.join (payManaWindowThen perform inFlight record subject spending pid paidFor substituting (const Nothing) cost)
 
 -- `payManaWindow` with the window's activations run and the payment out of the
 -- pool handed back unrun: CR 601.2g puts CR 605.3a's activations before CR
@@ -8239,8 +8247,12 @@ payManaWindow perform inFlight record subject spending pid substituting cost = M
 -- 101.4) runs every window ahead of all of them (`paySubstitutingReadingThen`).
 -- `withdrawn` is what a decline on the board of the pass leaves unpaid
 -- (Prompt.ChooseManaSource); `payManaWindow`'s callers have nothing.
-payManaWindowThen :: ManaAbilityPerformer.ManaAbilityPerformer -> Mana.InFlight -> Maybe ObjectId.ObjectId -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> (ManaCost.ManaCost -> Game.Type.Game (ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Maybe ObjectId.ObjectId) -> ManaCost.ManaCost -> Game.Type.Game (Game.Type.Game (Bool, [(Keyword.Substitute, Natural.Type.Natural)], ManaWindow.ManaWindow))
-payManaWindowThen perform inFlight record subject spending pid substituting withdrawn cost = do
+--
+-- `paidFor` is the object whose cost this is and the life the rest of that cost
+-- owes, which K'rrik, Son of Yawgmoth's 2 life for a {B} is asked about and kept
+-- clear of (CR 118.3). Nothing for a cost holding no colored symbol.
+payManaWindowThen :: ManaAbilityPerformer.ManaAbilityPerformer -> Mana.InFlight -> Maybe ObjectId.ObjectId -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> Maybe (ObjectId.ObjectId, GameState.GameState -> Natural.Type.Natural) -> (ManaCost.ManaCost -> Game.Type.Game (ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Maybe ObjectId.ObjectId) -> ManaCost.ManaCost -> Game.Type.Game (Game.Type.Game (Bool, [(Keyword.Substitute, Natural.Type.Natural)], ManaWindow.ManaWindow))
+payManaWindowThen perform inFlight record subject spending pid paidFor substituting withdrawn cost = do
   -- Where the window OPENED, which is the far end of the announcement's diff:
   -- everything between the caller's own snapshot and this is what the
   -- announcement wrote, and everything after it is the window's. Taken here
@@ -8258,6 +8270,17 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
       -- Asked only where some resolution pays life (Mana.spendsLife): the
       -- budget gates nothing else, and the question sweeps the board.
       settlement life gs = Mana.spend (PlayerEffect.spendManaAsThoughFor pid subject gs) spending (if Mana.spendsLife spending cost then Maybe.fromMaybe 0 life else 0) cost (Mana.Type.MkMana (fst (Mana.spendableFor subject cost pid gs)))
+      -- Whether 2 life for each of some symbols and the pool would pay the cost,
+      -- so that a decline leaves nothing unpaid.
+      lifeCovers gs =
+        let (colors, budget) = lifeForSymbolsWithin gs
+            (available, _) = Mana.spendableFor subject cost pid gs
+         in not (Set.null colors) && Maybe.isJust (Mana.spend (PlayerEffect.spendManaAsThoughFor pid subject gs) (Mana.spendingWithLife colors spending) budget (Mana.payableWithLife colors cost) (Mana.Type.MkMana available))
+      -- Read off the board at hand: a K'rrik that a mana ability sacrificed
+      -- lets no life be paid (CR 604.2).
+      lifeForSymbolsWithin gs = case paidFor of
+        Nothing -> (Set.empty, 0)
+        Just (_, owed) -> (lifeForSymbols pid subject gs, Natural.minusSaturating (Event.mostLifePayable pid gs) (owed gs))
       -- `activated` is the mana abilities this window has run, in the order
       -- they finished, with what each wrote -- CR 734.1's "any legal mana
       -- abilities that player activated", gathered because that rule offers
@@ -8304,7 +8327,7 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
         case offered of
           [] -> shut activated
           candidate : rest -> do
-            answer <- chooseSource covered cost pid (Interchangeable.representatives pcs gs (candidate :| rest)) (withdrawn gs) gs
+            answer <- chooseSource covered cost pid (Interchangeable.representatives pcs gs (candidate :| rest)) (withdrawn gs <* Monad.guard (not (lifeCovers gs))) gs
             case answer of
               Nothing -> shut activated
               Just oid -> do
@@ -8337,7 +8360,7 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
         -- CR 601.2g then the reminder text: the substitutes are offered HERE,
         -- with the window shut and nothing spent, so the payer answers knowing
         -- what their mana abilities produced.
-        (residual, extra) <- substituting cost
+        (unsubstituted, extra) <- substituting cost
         gs <- State.get
         -- The window's own facts, which CR 734.1's reversal (`reverseIllegal`)
         -- takes beside the state the caller's action began in. Built here and
@@ -8348,16 +8371,20 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
         -- unspent, it does not vanish because one cost could not use it).
         let shutWindow = ManaWindow.MkManaWindow {ManaWindow.payer = pid, ManaWindow.activated = activated, ManaWindow.segments = segments, ManaWindow.spent = [], ManaWindow.opened = entry, ManaWindow.closed = closed, ManaWindow.unreversible = False}
             (available, withheld) = Mana.spendableFor subject cost pid gs
-        case Mana.plan (PlayerEffect.spendManaAsThoughFor pid subject gs) spending (if Mana.spendsLife spending residual then Maybe.fromMaybe 0 (Mana.lifeNeeded subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid residual gs) else 0) residual (Mana.Type.MkMana available) of
+            (colors, budget) = lifeForSymbolsWithin gs
+        (residual, residualSpending, chosenLife) <- case paidFor of
+          Just (oid, _) | not (Set.null colors) -> Mana.chooseLifeForSymbols colors (PlayerEffect.spendManaAsThoughFor pid subject gs) spending budget pid oid (Mana.Type.MkMana available) unsubstituted
+          _ -> pure (unsubstituted, spending, 0)
+        case Mana.plan (PlayerEffect.spendManaAsThoughFor pid subject gs) residualSpending (if Mana.spendsLife residualSpending residual then Maybe.fromMaybe 0 (Mana.lifeNeeded subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) residualSpending pid residual gs) else 0) residual (Mana.Type.MkMana available) of
           Nothing -> pure (False, extra, shutWindow)
           Just (steps, life) -> do
-            (Mana.Type.MkMana left, spent) <- Mana.spendChosen pid (Mana.withSpending spending (PlayerEffect.spendManaAsThoughFor pid subject gs)) steps (Mana.Type.MkMana available)
+            (Mana.Type.MkMana left, spent) <- Mana.spendChosen pid (Mana.withSpending residualSpending (PlayerEffect.spendManaAsThoughFor pid subject gs)) steps (Mana.Type.MkMana available)
             -- Three writes in the order the one composed `State.modify'` they
             -- replace applied them in: the pool goes back, then the life is paid,
             -- then CR 400.7d's record of what was spent. Event.payLife is monadic
             -- because CR 119.4's loss goes through the replacement funnel.
             State.modify' (Mana.setPool pid (Mana.Type.MkMana (withheld <> left)))
-            _ <- Event.payLife (ManaAbilityPerformer.settle perform) pid life
+            _ <- Event.payLife (ManaAbilityPerformer.settle perform) pid (life + chosenLife)
             State.modify' (recordSpent spent)
             pure (True, extra, shutWindow {ManaWindow.spent = Mana.Type.unwrap spent})
       -- CR 400.7d's cost record for the MANA, kept where CR 107.4h's third
@@ -8382,6 +8409,10 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
       -- line is only reached once the payment has settled.
       recordSpent spent gs = maybe gs (\sid -> recordPayment sid spent gs) record
   window Set.empty noActivations
+
+-- PlayerEffect.lifeForSymbols toward one payment on this board.
+lifeForSymbols :: PlayerId.PlayerId -> PaymentSubject.PaymentSubject -> GameState.GameState -> Set.Set Color.Color
+lifeForSymbols pid subject gs = PlayerEffect.lifeForSymbolsOf (PlayerEffect.lifeForSymbols (PlayerEffect.applying pid gs)) subject pid gs
 
 -- CR 400.7d's record of mana spent on `sid`, ADDED to what is there: CR
 -- 702.132a's assisting player pays ahead of the caster (`payAssist`), and both
@@ -8540,7 +8571,7 @@ offerAssist perform subject pid sid cost = do
         Traversable.for
           chosen
           ( \helper -> do
-              (_, _, window) <- payManaWindow perform Set.empty Nothing subject ManaSpending.AsProduced helper (\mc -> pure (mc, [])) (ManaCost.MkManaCost [])
+              (_, _, window) <- payManaWindow perform Set.empty Nothing subject ManaSpending.AsProduced helper Nothing (\mc -> pure (mc, [])) (ManaCost.MkManaCost [])
               pure (helper, window)
           )
 
@@ -9077,7 +9108,7 @@ payActivation perform inFlight pid oid named narrowing cost = do
     -- Chromatic Star's {1} -- and mana restricted to casts may not. `oid` is the
     -- ability's SOURCE, which is what "abilities of artifacts" reads.
     Just manaCost -> do
-      (windowPaid, _, window) <- payManaWindow perform inFlight Nothing (PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing narrowing) ManaSpending.AsProduced pid (\mc -> pure (mc, [])) manaCost
+      (windowPaid, _, window) <- payManaWindow perform inFlight Nothing (PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing narrowing) ManaSpending.AsProduced pid (Just (oid, \gs -> lifeOwedBy pid oid gs (Cost.components cost))) (\mc -> pure (mc, [])) manaCost
       pure (windowPaid, [window])
     -- CR 118.6: attempting to pay an unpayable cost is an illegal action.
     Nothing -> pure (False, [])

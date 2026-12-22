@@ -1449,6 +1449,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.DontLoseUnspentMana {} -> False
   PlayerEffect.LoseLifeForUnspentMana -> False
   PlayerEffect.MayPayLifeForMana {} -> False
+  PlayerEffect.MayPayLifeForSymbol _ -> False
   PlayerEffect.SpendManaAsThough _ -> False
   PlayerEffect.CantBeTargetedBy {} -> False
   PlayerEffect.CastAsThoughItHadFlash {} -> False
@@ -1542,6 +1543,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.DontLoseUnspentMana {} -> False
   PlayerEffect.LoseLifeForUnspentMana -> False
   PlayerEffect.MayPayLifeForMana {} -> False
+  PlayerEffect.MayPayLifeForSymbol _ -> False
   PlayerEffect.SpendManaAsThough _ -> False
   PlayerEffect.CantBeTargetedBy {} -> False
   PlayerEffect.CastAsThoughItHadFlash {} -> False

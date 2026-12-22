@@ -3382,6 +3382,72 @@ completions symbols = case symbols of
 hybridHalves :: ManaType.ManaType -> ManaType.ManaType -> [ManaType.ManaType]
 hybridHalves a b = if a == b then [a] else [a, b]
 
+-- CR 107.4f / 119.4: a cost whose symbols of these colors 2 life may pay instead
+-- (K'rrik, Son of Yawgmoth), as the payability questions below read it: each is
+-- payable the way a Phyrexian symbol is. A hybrid symbol is one through the half
+-- of such a color, his 2019-08-23 rulings having the half settled first; it is
+-- met here only in a mana ability's own cost, which nothing has announced yet.
+-- Generic mana is never paid so, by the same rulings.
+payableWithLife :: Set.Set Color.Color -> ManaCost.ManaCost -> ManaCost.ManaCost
+payableWithLife colors (ManaCost.MkManaCost symbols) =
+  let payable symbol = case symbol of
+        ManaSymbol.OfType (ManaType.Colored color) | Set.member color colors -> ManaSymbol.Phyrexian color
+        ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored l) (ManaType.Colored r))
+          | Set.member l colors || Set.member r colors -> ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian l r)
+        _ -> symbol
+   in ManaCost.MkManaCost (if Set.null colors then symbols else fmap payable symbols)
+
+-- `payableWithLife` over the mana cost of a ManaSpending.AnyTypeOn, so that
+-- `symbolRelaxers` still finds its symbols in a cost read that way.
+spendingWithLife :: Set.Set Color.Color -> ManaSpending.ManaSpending -> ManaSpending.ManaSpending
+spendingWithLife colors spending = case spending of
+  ManaSpending.AnyTypeOn owed rest -> ManaSpending.AnyTypeOn (payableWithLife colors owed) rest
+  _ -> spending
+
+-- CR 601.2h: which of a cost's symbols of these colors the payer pays 2 life
+-- for rather than mana, out of a pool with nothing left to add to it. Answers
+-- the cost left for mana, `spending` with those symbols off its mana cost, and
+-- the life. One symbol at a time in printed order, `announce`'s posture, a
+-- route offered only where the pool and `budget` life pay the rest.
+--
+-- On the total cost and at its payment, not among CR 601.2b's announcements:
+-- the 2019-08-23 rulings on K'rrik, Son of Yawgmoth change "only how you may
+-- pay those costs", so CR 601.2f's reductions have already come off.
+chooseLifeForSymbols :: Set.Set Color.Color -> [SpendManaAsThough.SpendManaAsThough] -> ManaSpending.ManaSpending -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> Mana.Mana -> ManaCost.ManaCost -> Game.Type.Game (ManaCost.ManaCost, ManaSpending.ManaSpending, Natural.Type.Natural)
+chooseLifeForSymbols colors clauses spending0 budget pid oid pool (ManaCost.MkManaCost symbols) =
+  let -- `kept` is the symbols mana pays so far, in reverse. They claim their
+      -- share of an AnyTypeOn's mana cost first, as `symbolRelaxers` has it.
+      unclaimed spending kept = case spending of
+        ManaSpending.AnyTypeOn (ManaCost.MkManaCost owed) _ -> owed List.\\ reverse kept
+        _ -> []
+      payable spending kept life rest =
+        let left = unclaimed spending kept
+            probed = case spending of
+              ManaSpending.AnyTypeOn (ManaCost.MkManaCost owed) other ->
+                ManaSpending.AnyTypeOn (ManaCost.MkManaCost ((owed List.\\ left) <> ManaCost.unwrap (payableWithLife colors (ManaCost.MkManaCost left)))) other
+              _ -> spending
+            cost = ManaCost.MkManaCost (reverse kept <> ManaCost.unwrap (payableWithLife colors (ManaCost.MkManaCost rest)))
+         in life <= budget && Maybe.isJust (spend clauses probed (Natural.minusSaturating budget life) cost pool)
+      without symbol spending kept = case spending of
+        ManaSpending.AnyTypeOn (ManaCost.MkManaCost owed) other
+          | Foldable.elem symbol (unclaimed spending kept) -> ManaSpending.AnyTypeOn (ManaCost.MkManaCost (List.delete symbol owed)) other
+        _ -> spending
+      go spending kept life remaining = case remaining of
+        [] -> pure (ManaCost.MkManaCost (reverse kept), spending, life)
+        symbol@(ManaSymbol.OfType (ManaType.Colored color)) : rest | Set.member color colors -> do
+          let spared = without symbol spending kept
+              offers =
+                (if payable spending (symbol : kept) life rest then [PhyrexianPayment.PaysMana] else [])
+                  <> (if payable spared kept (life + phyrexianLife) rest then [PhyrexianPayment.PaysLife] else [])
+          -- No offer is a payment the payer's mana abilities left short, which
+          -- fails on the cost as it stands (CR 601.2h).
+          chosen <- Game.chooseAmong (\decider who -> Prompt.AnnouncePhyrexianPayment decider who oid symbol) pid offers
+          case chosen of
+            Just PhyrexianPayment.PaysLife -> go spared kept (life + phyrexianLife) rest
+            _ -> go spending (symbol : kept) life rest
+        symbol : rest -> go spending (symbol : kept) life rest
+   in go spending0 [] 0 symbols
+
 -- CR 118.3: can this MANA cost be paid at all, with nothing else claiming the
 -- resources? Pure, because Action.legalActions reaches this family of predicates
 -- (through Parun.Engine.Cost.canPaySomeCompletionGiven, which asks
@@ -3457,12 +3523,17 @@ canPayCommitting subject capacity spending pid committed committedEnergy claimed
 --
 -- `costClauses` is costClausesFor's answer for the subject on `gs`.
 canPayCommittingGiven :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool
-canPayCommittingGiven subject spending costClauses sources pcs pid committed committedEnergy claimed cost gs
-  | committed > 0 && PlayerEffect.prohibitsPayingLife subject pid gs = False
-  | Foldable.any demandsNothing (resolutions spending cost) = activatingNothing pid committed committedEnergy claimed gs
-  | plainPayable subject spending costClauses sources pid committed committedEnergy claimed cost gs = True
-  | not (ceilingAdmits spending costClauses sources pid cost gs) = False
-  | otherwise = not (Foldable.null (payableResolutionsGiven subject spending costClauses sources pcs pid committed committedEnergy claimed cost gs))
+canPayCommittingGiven subject stated costClauses sources pcs pid committed committedEnergy claimed printed gs =
+  let colors = PlayerEffect.lifeForSymbolsOf (sourceLifeForSymbols sources) subject pid gs
+      cost = payableWithLife colors printed
+      spending = spendingWithLife colors stated
+      payable
+        | committed > 0 && PlayerEffect.prohibitsPayingLife subject pid gs = False
+        | Foldable.any demandsNothing (resolutions spending cost) = activatingNothing pid committed committedEnergy claimed gs
+        | plainPayable subject spending costClauses sources pid committed committedEnergy claimed cost gs = True
+        | not (ceilingAdmits spending costClauses sources pid cost gs) = False
+        | otherwise = not (Foldable.null (payableResolutionsGiven subject spending costClauses sources pcs pid committed committedEnergy claimed cost gs))
+   in payable
 
 -- Does this resolution of a cost demand no mana, no generic and no life?
 demandsNothing :: ([Demand], Natural.Type.Natural, Natural.Type.Natural) -> Bool
@@ -4340,6 +4411,9 @@ data Sources = MkSources
     -- `sourceClauses`.
     sourceActivating :: ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> [SpendManaAsThough.SpendManaAsThough],
     sourceLifeForMana :: [(ObjectId.ObjectId, Natural.Type.Natural, ManaType.ManaType)],
+    -- PlayerEffect.lifeForSymbols of the board, before CR 119.4b's prohibition,
+    -- which reads the payment.
+    sourceLifeForSymbols :: Set.Set Color.Color,
     sourceLifePayable :: Natural.Type.Natural -> Bool,
     -- The PLAIN sources among `sourceIds` (plainSupplies), each with the
     -- supplies it offers, and the same supplies summed over every plain
@@ -4349,6 +4423,13 @@ data Sources = MkSources
     -- The board's ceilingOf: what ceilingAdmits reads in place of the walk.
     sourceCeiling :: Maybe Ceiling
   }
+
+-- A source's supplies with the mana its abilities eat read by
+-- `payableWithLife`: an activation cost is a cost too (CR 602.2b).
+suppliesWithLife :: Set.Set Color.Color -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
+suppliesWithLife colors pid oid gs supplies =
+  let allowed = PlayerEffect.lifeForSymbolsOf colors (PaymentSubject.Activating oid AbilityKind.ManaAbility Nothing Nothing ManaNarrowing.none) pid gs
+   in if Set.null colors then supplies else fmap (\(activations, yield, cost, own) -> (activations, yield, payableWithLife allowed cost, own)) supplies
 
 -- The supply sweep of `pid`'s board under `capacity`, and what Sources measures
 -- of it. `grants`, `pcs` and `off` MUST be `gs`'s own, as for manaSourcesGiven.
@@ -4361,7 +4442,9 @@ supplySourcesGiven capacity grants pcs off pid gs =
       borrowed = PlayerEffect.tapForManaGrants effects gs
       watch = watchOf pcs grants gs
       rewritesOf = Replacement.manaRewrites gs (Just pid)
-      supplies = fmap (\oid -> manaSuppliesGiven 0 capacity watch rewritesOf pcs pid (borrowed oid) oid gs) ids
+      colors = PlayerEffect.lifeForSymbols effects
+      suppliesAt limit oid = suppliesWithLife colors pid oid gs (manaSuppliesGiven limit capacity watch rewritesOf pcs pid (borrowed oid) oid gs)
+      supplies = fmap (suppliesAt 0) ids
       rows = PlayerEffect.spendManaAsThoughRows pid gs
       clauses = PlayerEffect.spendManaAsThoughEvery rows
       plain =
@@ -4388,8 +4471,9 @@ supplySourcesGiven capacity grants pcs off pid gs =
               clauses
               lifeForMana
               supplies
-              (fmap (\(oid, _) -> manaSuppliesGiven 1 capacity watch rewritesOf pcs pid (borrowed oid) oid gs) (filter (\(_, routes) -> Foldable.any (\(_, yield, _, _) -> Maybe.isJust (yieldX yield)) routes) (zip ids supplies))),
+              (fmap (suppliesAt 1 . fst) (filter (\(_, routes) -> Foldable.any (\(_, yield, _, _) -> Maybe.isJust (yieldX yield)) routes) (zip ids supplies))),
           sourceLifeForMana = lifeForMana,
+          sourceLifeForSymbols = colors,
           sourceLifePayable = Event.lifePayable pid gs
         }
 
@@ -4521,7 +4605,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
         Just (PaymentSubject.Activating oid _ _ _ _, lender) | Just extra <- Map.lookup (oid, lender) activatingAt -> serves . rewriteSupply (clauses <> extra)
         _ -> serves
       pooled = fmap (rewriteSupply clauses . supplyOf admitting) (unitsOf (Game.poolOf pid gs))
-      suppliesAt limit oid = manaSuppliesGiven limit capacity (sourceWatch swept) (sourceRewrites swept) pcs pid (sourceBorrowed swept oid) oid gs
+      suppliesAt limit oid = suppliesWithLife (sourceLifeForSymbols swept) pid oid gs (manaSuppliesGiven limit capacity (sourceWatch swept) (sourceRewrites swept) pcs pid (sourceBorrowed swept oid) oid gs)
       -- CR 601.2b / 602.2b: a route announcing its own X (Wizard's Rockets)
       -- is priced at every X up to D * 2^(m - 1), where D is what the cost and
       -- every other mana-eating group demand at most and m how many such

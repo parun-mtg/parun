@@ -2042,6 +2042,22 @@ manaPaymentWithdrawalSpec s registry = Spec.describe s "Mana payment withdrawal"
         (spell, gs) = S.addHandCard wurm S.alice (mainPhase g2)
         asked = State.execState (Engine.runGame (recording []) gs (S.cast S.alice spell)) []
     Spec.assertEqWith s "the window's first offer" (take 1 asked) [Nothing]
+  -- K'rrik, Son of Yawgmoth: "For each {B} in a cost, you may pay 2 life rather
+  -- than pay that mana." Disfigure's {B} is payable by it and Shock's {R} is not.
+  Spec.it s "CR 601.2h a cast 2 life could still pay for names nothing" $ do
+    krrik <- S.printingOf s registry "K'rrik, Son of Yawgmoth"
+    disfigure <- S.printingOf s registry "Disfigure"
+    shock <- S.printingOf s registry "Shock"
+    swamp <- S.printingOf s registry "Swamp"
+    mountain <- S.printingOf s registry "Mountain"
+    let (_, g1) = S.addPermanent krrik S.alice (Setup.emptyGame S.bothPlayers)
+        (_, g2) = S.addPermanent swamp S.alice g1
+        (_, g3) = S.addPermanent mountain S.alice (mainPhase g2)
+        namesASpell card =
+          let (spell, gs) = S.addHandCard card S.alice g3
+           in fmap Maybe.isJust (take 1 (State.execState (Engine.runGame (recording []) gs (S.cast S.alice spell)) []))
+    Spec.assertEqWith s "Disfigure's first offer" (namesASpell disfigure) [False]
+    Spec.assertEqWith s "Shock's first offer" (namesASpell shock) [True]
   -- Shivan Dragon: "{R}: Shivan Dragon gets +1/+0 until end of turn."
   Spec.it s "CR 602.2b an activation's own payment names the ability" $ do
     dragon <- S.printingOf s registry "Shivan Dragon"
