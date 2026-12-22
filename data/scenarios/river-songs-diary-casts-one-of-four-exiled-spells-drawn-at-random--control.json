@@ -164,8 +164,7 @@
       "do": {
         "Cast": {
           "mana": [
-            "$m3",
-            null
+            "$m3"
           ],
           "object": "$spike",
           "targets": [
@@ -205,8 +204,7 @@
         "Cast": {
           "mana": [
             "$n1",
-            "$n2",
-            null
+            "$n2"
           ],
           "object": "$hammer",
           "targets": [
@@ -271,23 +269,6 @@
       "turn": 3
     },
     {
-      "do": "Pass",
-      "player": "alice",
-      "step": "Upkeep",
-      "turn": 3
-    },
-    {
-      "check": {
-        "Life": {
-          "life": 10,
-          "player": "bob"
-        }
-      },
-      "player": "alice",
-      "step": "Upkeep",
-      "turn": 3
-    },
-    {
       "check": {
         "Count": {
           "card": "Shock",
@@ -297,7 +278,7 @@
         }
       },
       "player": "alice",
-      "step": "Upkeep",
+      "step": "PrecombatMain",
       "turn": 3
     },
     {
@@ -310,7 +291,7 @@
         }
       },
       "player": "alice",
-      "step": "Upkeep",
+      "step": "PrecombatMain",
       "turn": 3
     },
     {
@@ -323,7 +304,7 @@
         }
       },
       "player": "alice",
-      "step": "Upkeep",
+      "step": "PrecombatMain",
       "turn": 3
     },
     {
@@ -336,7 +317,18 @@
         }
       },
       "player": "alice",
-      "step": "Upkeep",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 10,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
       "turn": 3
     },
     {

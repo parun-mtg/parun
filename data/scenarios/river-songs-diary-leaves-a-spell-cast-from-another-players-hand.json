@@ -123,8 +123,7 @@
       "do": {
         "Cast": {
           "mana": [
-            "$m2",
-            null
+            "$m2"
           ],
           "object": "$his",
           "targets": [
@@ -137,15 +136,55 @@
       "turn": 1
     },
     {
-      "do": "Pass",
+      "check": {
+        "Count": {
+          "card": "Shock",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "EndStep",
       "turn": 1
     },
     {
-      "do": "Pass",
+      "check": {
+        "Count": {
+          "card": "Shock",
+          "count": 0,
+          "player": "bob",
+          "zone": "Exile"
+        }
+      },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Lightning Bolt",
+          "count": 1,
+          "player": "alice",
+          "zone": "Exile"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Lightning Bolt",
+          "count": 0,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
       "turn": 1
     },
     {
@@ -156,59 +195,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Count": {
-          "card": "Shock",
-          "count": 1,
-          "player": "bob",
-          "zone": "Graveyard"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Count": {
-          "card": "Shock",
-          "count": 0,
-          "player": "bob",
-          "zone": "Exile"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Count": {
-          "card": "Lightning Bolt",
-          "count": 1,
-          "player": "alice",
-          "zone": "Exile"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Count": {
-          "card": "Lightning Bolt",
-          "count": 0,
-          "player": "alice",
-          "zone": "Graveyard"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
+      "step": "EndStep",
       "turn": 1
     }
   ]
