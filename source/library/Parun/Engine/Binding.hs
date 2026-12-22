@@ -1620,7 +1620,8 @@ blockCreatures = SlotName.MkSlotName (Text.pack "thoseBlockCreatures")
 -- CR 508.3d / 508.3e: the reserved slot under which the player who DECLARED the
 -- attackers is bound. Stamped by Parun.Engine.Event.Binding.eventBindings off
 -- GameEvent.AttackersDeclared and GameEvent.BecameAttacked as the trigger is
--- gathered.
+-- gathered, and for CR 509.3g's batch off GameEvent.AttackerUnblocked, the
+-- unblocked creatures' controller (Coveted Jewel's "that player").
 --
 -- "The attacking player" (Norn's Decree) and "that player" (Archnemesis) are the
 -- printed phrases: Norn's Decree reads it under CR 508.3d, Archnemesis under

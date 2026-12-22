@@ -212,6 +212,7 @@ import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
+import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
 import qualified Parun.Types.WatchedAbility as WatchedAbility
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -338,8 +339,8 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
   -- an attacker whose blockers all left combat blocked. The attacker is read
   -- off `board` too: data/scenarios's
   -- cloak-of-confusion-fires-though-the-block-toll-knocks-it-off-its-host
-  -- proves it.
-  (AttackTrigger.Unblocked f, GameEvent.AttackerUnblocked u) -> Event.Binding.admittedAt context board gs (AttackerUnblocked.attacker u) f
+  -- proves it. Batching is Event.Trigger.batchScoped's, never this arm's.
+  (AttackTrigger.Unblocked t, GameEvent.AttackerUnblocked u) -> Event.Binding.admittedAt context board gs (AttackerUnblocked.attacker u) (UnblockedTrigger.creature t)
   _ -> False
 
 -- CR 508.3c / 107.1b: whether declared creatures with these powers, measured,

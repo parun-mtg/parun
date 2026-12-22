@@ -37,9 +37,11 @@
             "value": {
               "type": "Unblocked",
               "value": {
-                "type": "HasAttached",
-                "value": {
-                  "type": "IsSource"
+                "creature": {
+                  "type": "HasAttached",
+                  "value": {
+                    "type": "IsSource"
+                  }
                 }
               }
             }

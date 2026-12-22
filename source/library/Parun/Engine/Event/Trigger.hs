@@ -193,6 +193,7 @@ import qualified Parun.Types.TurnWindow as TurnWindow
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -1333,6 +1334,11 @@ batchScoped condition = case condition of
   -- Event.Binding.batchPartition splits it per attacked target. Parun.TeamSpec's
   -- "CR 508.3b a player two teammates attack is attacked once" is the proof.
   TriggerCondition.Attacks (AttackTrigger.Attacked t) -> Maybe.isNothing (AttackedTrigger.attacker t)
+  -- CR 603.2c: "one or more creatures ... attack you and aren't blocked" is one
+  -- occurrence per attacking player (Coveted Jewel's 2018-07-13 ruling), split
+  -- by batchPartition; Combat.declareBlockers brackets the declaration's
+  -- GameEvent.AttackerUnblocked records as one group.
+  TriggerCondition.Attacks (AttackTrigger.Unblocked t) -> UnblockedTrigger.batching t == Batching.OneOrMore
   TriggerCondition.Attacks _ -> False
   -- Rule 509.3e's "one or more" is once-per-declaration already, structurally:
   -- its events (GameEvent.BlocksDeclared, GameEvent.AttackerBlocked) are minted

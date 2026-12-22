@@ -4079,7 +4079,8 @@ declareBlockers perform = do
     --
     -- Each event carries CR 508.5's defending player for that attacker, read
     -- and defaulted as becomeBlocked reads it; Parun.KeywordTriggerSpec's
-    -- three-seat Abyssal Nightstalker case proves the per-attacker read.
+    -- three-seat Abyssal Nightstalker case proves the per-attacker read. One
+    -- event group, since the attackers become unblocked together (CR 509.1h).
     State.modify' $ \g ->
       let c = TurnRegisters.combat (GameState.turn g)
           unblocked = filter (\oid -> not (Map.member oid (Combat.blockers c))) (Map.keys (Combat.attackers c))
@@ -4087,7 +4088,7 @@ declareBlockers perform = do
           record h oid = case defendingFor oid of
             Nothing -> h
             Just defending -> Event.recordEvent (GameEvent.AttackerUnblocked (AttackerUnblocked.MkAttackerUnblocked oid defending)) h
-       in Foldable.foldl' record g unblocked
+       in Event.simultaneouslyPure (\g1 -> Foldable.foldl' record g1 unblocked) g
 
 -- CR 509.1 / 700.3 / Camouflage: where an effect makes a declarer's blockers
 -- from piles, each defending player on that declarer's side divides the

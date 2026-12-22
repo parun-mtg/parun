@@ -210,6 +210,7 @@ import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
@@ -897,11 +898,11 @@ trigger n =
         "WhenACreatureAttacksAndIsntBlocked" -> do
           who <- Node.argument n
           case single who of
-            Just "ThisPermanent" -> itself (TriggerCondition.Attacks (AttackTrigger.Unblocked Filter.IsSource))
+            Just "ThisPermanent" -> itself (TriggerCondition.Attacks (AttackTrigger.Unblocked UnblockedTrigger.defaultValue))
             Just _ -> Node.untranslated n
             Nothing -> do
               f <- permanents outermost who
-              Right (TriggerCondition.Attacks (AttackTrigger.Unblocked f), bound [("Trigger_ThatCreature", Oracle.Trigger.attackingCreature), ("Trigger_DefendingPlayer", Oracle.Trigger.thatPlayer)])
+              Right (TriggerCondition.Attacks (AttackTrigger.Unblocked UnblockedTrigger.defaultValue {UnblockedTrigger.creature = f}), bound [("Trigger_ThatCreature", Oracle.Trigger.attackingCreature), ("Trigger_DefendingPlayer", Oracle.Trigger.thatPlayer)])
         "WhenACreatureBlocks" -> itself (blocks BlockRole.Blocker Filter.IsSource BlockCount.Once)
         "WhenACreatureBecomesBlocked" -> do
           who <- Node.argument n
