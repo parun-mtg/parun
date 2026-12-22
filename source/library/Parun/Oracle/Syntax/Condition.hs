@@ -5,6 +5,7 @@
 module Parun.Oracle.Syntax.Condition where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Prose as Prose
@@ -56,7 +57,7 @@ condition =
       controlling relation =
         Grammar.partial
           (Just . fmap (\f -> Noun.conjunction (Noun.conjuncts f <> [held relation])))
-          (traverse (\f -> let fs = Noun.conjuncts f in Monad.guard (elem (held relation) fs) *> Just (Noun.conjunction (filter (/= held relation) fs))))
+          (traverse (\f -> let fs = Noun.conjuncts f in Monad.guard (Foldable.elem (held relation) fs) *> Just (Noun.conjunction (filter (/= held relation) fs))))
       one kind = Grammar.partial (\f -> Just ((Comparison.AtLeast, 1), f)) (\(n, f) -> Monad.guard (n == (Comparison.AtLeast, 1)) *> Just f) (Cost.articled kind)
       many kind =
         let phrase = Noun.phrase kind Oracle.Filter.Plural

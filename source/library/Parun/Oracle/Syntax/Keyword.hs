@@ -6,6 +6,7 @@
 module Parun.Oracle.Syntax.Keyword where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
@@ -56,7 +57,7 @@ protections =
       protected = protecting
       -- What follows the first says "from" and not "protection".
       again = Grammar.MkGrammar {Grammar.parse = \s t -> Grammar.parse quality s (Text.pack "protection " <> t), Grammar.render = \s k -> foldMap (\(t, after) -> foldMap (\rest -> [(rest, after)]) (Text.stripPrefix (Text.pack "protection ") t)) (Grammar.render quality s k)}
-   in Grammar.before "protection " (Grammar.partial (Monad.mfilter ((> 1) . length) . Just) (Monad.mfilter ((> 1) . length) . Just) (Grammar.listed "and" again))
+   in Grammar.before "protection " (Grammar.partial (Monad.mfilter ((> 1) . Foldable.length) . Just) (Monad.mfilter ((> 1) . Foldable.length) . Just) (Grammar.listed "and" again))
 
 keyword :: Grammar Keyword.Type.Keyword
 keyword =
@@ -73,7 +74,7 @@ bare =
       fromColor c = [Keyword.Type.Protection (Protection.MkProtection (Filter.HasColor c) Nothing), Keyword.Type.Hexproof (Just (Filter.HasColor c))]
    in Grammar.spelled
         ( do
-            k <- Keyword.standalone <> Keyword.landwalks <> concatMap fromColor colors
+            k <- Keyword.standalone <> Keyword.landwalks <> Foldable.concatMap fromColor colors
             t <- Keyword.printed Text.empty k
             pure (t, k)
         )
@@ -93,7 +94,7 @@ quoted =
   let upkeep k = case k of
         Keyword.Type.CumulativeUpkeep _ -> True
         _ -> False
-   in Grammar.before "\"" (Grammar.after (Grammar.admitting (const (all upkeep)) alone) ".\"")
+   in Grammar.before "\"" (Grammar.after (Grammar.admitting (const (Foldable.all upkeep)) alone) ".\"")
 
 -- | A keyword's name as its spelling of a sample has it, before what follows.
 name :: String -> Keyword.Type.Keyword -> [String]
@@ -111,10 +112,10 @@ numbered make =
 costed :: (Cost.Type.Cost Keyword.Type.Keyword -> Keyword.Type.Keyword) -> Grammar Keyword.Type.Keyword
 costed make =
   let sample = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Variable]), Cost.Type.components = []}
-      simple c = null (Cost.Type.components c)
+      simple c = Foldable.null (Cost.Type.components c)
       paid wanted = Grammar.partial (\c -> Monad.guard (simple c == wanted) *> Just (make c)) (const Nothing)
       after literal =
         [ paid True (Grammar.before (literal <> " ") Cost.cost),
           paid False (Grammar.before (literal <> "\8212") (Grammar.after Cost.cost "."))
         ]
-   in Grammar.choice (concatMap after (name " {X}" (make sample)))
+   in Grammar.choice (Foldable.concatMap after (name " {X}" (make sample)))

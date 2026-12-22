@@ -5,6 +5,7 @@
 module Parun.Oracle.Syntax.Trigger where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -160,15 +161,15 @@ recurring =
       deals kind recipients = TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self kind (Set.fromList (fmap (DamageRecipient.Player . PlayerRef.Relative) recipients)) 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
       combat = Just DamageKind.Combat
       life direction = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing)
-      permanent slot verb make match = Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c), Scope.kindred = filter (not . null . nounsOf) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs slot (foldMap Noun.conjuncts (match c))}) . about [slot] $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included, Reference.laxly whole]) (" " <> verb))
+      permanent slot verb make match = Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c), Scope.kindred = filter (not . Foldable.null . nounsOf) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs slot (foldMap Noun.conjuncts (match c))}) . about [slot] $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included, Reference.laxly whole]) (" " <> verb))
       -- "That player", of a creature an opponent controls.
-      theirs slot fs = Monad.guard (elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)) fs) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot)
+      theirs slot fs = Monad.guard (Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)) fs) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot)
       another = Noun.filtered (Grammar.before (Reference.self <> " or another ") (Noun.phrase Noun.Permanent Oracle.Filter.Singular))
       -- "~ or another Ally you control", said of an Ally, is any of them.
-      whole = Grammar.admitting (\s f -> all (among (Scope.kinds s)) (Noun.conjuncts f)) another
+      whole = Grammar.admitting (\s f -> Foldable.all (among (Scope.kinds s)) (Noun.conjuncts f)) another
       among kinds f = case f of
         Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> True
-        Filter.Or fs -> any (among kinds) fs
+        Filter.Or fs -> Foldable.any (among kinds) fs
         _ -> Set.member f kinds
       included =
         Grammar.partial
@@ -253,7 +254,7 @@ nounsOf =
         Filter.HasSubtype s -> [Subtype.subtypeWord s]
         Filter.HasCardType t -> [Oracle.Filter.cardType Oracle.Filter.Singular t]
         _ -> []
-   in concatMap noun . Noun.conjuncts
+   in Foldable.concatMap noun . Noun.conjuncts
 
 -- | Whether a filter asks for a creature, which is what "dies" says (CR 700.4).
 aboutCreatures :: Noun.Conjunct -> Bool
@@ -261,10 +262,10 @@ aboutCreatures =
   let creature f = case f of
         Filter.HasCardType t -> t == CardType.Creature
         Filter.HasSubtype s -> Maybe.isJust (Subtype.creatureTypeWord s)
-        Filter.Or fs -> any creature fs
-        Filter.And fs -> any creature fs
+        Filter.Or fs -> Foldable.any creature fs
+        Filter.And fs -> Foldable.any creature fs
         _ -> False
-   in any creature . Noun.conjuncts
+   in Foldable.any creature . Noun.conjuncts
 
 -- | "A noncreature spell": what a player so related to you casts (CR 601.2i),
 -- who controls it (CR 112.2).
@@ -281,7 +282,7 @@ castingBy relation =
             TriggerCondition.SpellCast t
               | ActingPermanent.Matching f <- SpellCast.spell t,
                 t == SpellCast.matching f,
-                all (\g -> elem g (Noun.conjuncts f)) theirs ->
+                Foldable.all (\g -> Foldable.elem g (Noun.conjuncts f)) theirs ->
                   Just (Noun.conjunction (Noun.conjuncts f List.\\ theirs))
             _ -> Nothing
         )

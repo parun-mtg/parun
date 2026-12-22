@@ -103,15 +103,15 @@ statics =
             -- What a restriction applies while is not read yet.
             sentence = MkStatics {changes = fmap (while who gate) (foldMap pure (NonEmpty.nonEmpty ms)), restrictions = fmap (restriction who) rules}
             -- Flash matters where the source is no permanent yet (CR 702.8a).
-            flashing = who == Affected.Matching Filter.IsSource && elem (Modification.GainKeyword Keyword.Flash) ms
-         in Monad.guard ((null rules || null gate) && not flashing) *> Just sentence
+            flashing = who == Affected.Matching Filter.IsSource && Foldable.elem (Modification.GainKeyword Keyword.Flash) ms
+         in Monad.guard ((Foldable.null rules || Foldable.null gate) && not flashing) *> Just sentence
       match flipped s = do
         rules <- traverse ruled (restrictions s)
         (who, ms, gate) <- case (changes s, rules) of
           ([a], _) -> Just (StaticAbility.affected a, Foldable.toList (StaticAbility.modifications a), StaticAbility.condition a)
           ([], (who, _) : _) -> Just (who, [], Nothing)
           _ -> Nothing
-        Monad.guard (not flipped || (not (null ms) && not (null rules)))
+        Monad.guard (not flipped || (not (Foldable.null ms) && not (Foldable.null rules)))
         let (one, other) = (fmap Left ms, fmap (Right . snd) rules)
         Just ((who, if flipped then other <> one else one <> other), gate)
       said number = Grammar.both (Grammar.after (subject number) " ") (Grammar.chunked joint (part number))
@@ -137,11 +137,11 @@ chained :: Grammar Statics
 chained =
   let one = Grammar.both (part Oracle.Filter.Singular) (Grammar.before " as long as " Condition.condition)
       make (who, tiers) = do
-        Monad.guard (length tiers > 1)
+        Monad.guard (Foldable.length tiers > 1)
         as <- traverse (\(said, gate) -> traverse (either Just (const Nothing)) said >>= NonEmpty.nonEmpty >>= Just . while who (Just gate)) tiers
         Just MkStatics {changes = as, restrictions = []}
       match s = do
-        Monad.guard (length (changes s) > 1 && null (restrictions s))
+        Monad.guard (Foldable.length (changes s) > 1 && Foldable.null (restrictions s))
         who <- fmap StaticAbility.affected (Maybe.listToMaybe (changes s))
         tiers <- traverse (\a -> fmap ((,) (fmap Left (Foldable.toList (StaticAbility.modifications a)))) (StaticAbility.condition a)) (changes s)
         Just (who, tiers)
@@ -153,7 +153,7 @@ animated =
   let creature = Filter.HasCardType CardType.Creature
       make (who, said) = do
         f <- matched who
-        Monad.guard (notElem creature (Noun.conjuncts f))
+        Monad.guard (Foldable.notElem creature (Noun.conjuncts f))
         ms <- traverse (either Just (const Nothing)) said >>= NonEmpty.nonEmpty
         let (nouns, qualifiers) = List.break Noun.isQualifier (Noun.conjuncts f)
         Just MkStatics {changes = [while (Affected.Matching (Noun.conjunction (nouns <> [creature] <> qualifiers))) Nothing ms], restrictions = []}
@@ -220,7 +220,7 @@ host =
       described =
         Grammar.partial
           (\fs -> Just (Noun.conjunction (fs <> [attached])))
-          (\f -> let fs = Noun.conjuncts f in Monad.guard (elem attached fs) *> Just (filter (/= attached) fs))
+          (\f -> let fs = Noun.conjuncts f in Monad.guard (Foldable.elem attached fs) *> Just (filter (/= attached) fs))
           (Noun.phrase Noun.Permanent Oracle.Filter.Singular)
       openings = fmap Text.pack ["enchanted ", "equipped ", "fortified "]
    in Grammar.MkGrammar
@@ -228,7 +228,7 @@ host =
             rest <- foldMap (\w -> foldMap pure (Text.stripPrefix w t)) openings
             Grammar.parse described s rest,
           Grammar.render = \s f -> do
-            opening <- take 1 (filter (\w -> any (Text.isPrefixOf w) (Scope.host s)) openings)
+            opening <- take 1 (filter (\w -> Foldable.any (Text.isPrefixOf w) (Scope.host s)) openings)
             fmap (Bifunctor.first (opening <>)) (Grammar.render described s f)
         }
 
@@ -283,6 +283,6 @@ dearer =
         (PlayerScope.Related relation, PlayerEffect.ModifyCost m) | CostChange.Increase k <- CostModifier.change m -> Just ((CostModifier.matching m, relation), k)
         _ -> Nothing
       -- Any other symbol in an increase is announced as the cost is (CR 601.2b).
-      plain k = not (null (ManaCost.unwrap k)) && all (\s -> case s of ManaSymbol.Generic _ -> True; ManaSymbol.OfType _ -> True; _ -> False) (ManaCost.unwrap k)
+      plain k = not (Foldable.null (ManaCost.unwrap k)) && Foldable.all (\s -> case s of ManaSymbol.Generic _ -> True; ManaSymbol.OfType _ -> True; _ -> False) (ManaCost.unwrap k)
       casters = Grammar.choice [Grammar.exactly "" PlayerRelation.AnyPlayer, Grammar.exactly " you cast" PlayerRelation.You, Grammar.exactly " your opponents cast" PlayerRelation.Opponent]
    in Grammar.embed make match (Grammar.both (Grammar.both (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural)) casters) (Grammar.before " cost " (Grammar.after (Grammar.admitting (const plain) Cost.mana) " more to cast")))

@@ -9,6 +9,7 @@ module Parun.IngestSpec where
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -16,6 +17,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Proxy as Proxy
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Extra.Text as Text.Extra
@@ -59,7 +61,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
                 text = Face.oracleText face
             Monad.guard (maybe True (not . Oracle.says card name) text)
             pure (Text.unpack (Slug.unwrap (Registry.filedAs card)), fmap (Normalise.normalise name) text, fmap (Normalise.normalise name) (Oracle.renderFace face))
-    Spec.assertBool s (not (null rendered)) "no card renders"
+    Spec.assertBool s (not (Foldable.null rendered)) "no card renders"
     Spec.assertEq s disagreements []
 
   -- The check above passes over a card that does not render, so each card
@@ -98,7 +100,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
     Spec.assertEq s (fmap (fmap Oracle.render) wax) (Right (Just Nothing))
 
   Spec.it s "each standalone keyword prints as its codec tag spells it" $
-    Monad.forM_
+    Foldable.for_
       Keyword.standalone
       ( \k -> case Keyword.printed (Text.pack "X") k of
           [p] -> Spec.assertEqWith s (show k) (Codec.encode Codec.Keyword.codec k) (Common.nullary (tagOf p))
@@ -113,10 +115,10 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
     case bareTags (Define.run (Codec.schema Codec.Keyword.codec)) of
       Left reason -> Spec.assertFailure s (Text.unpack reason)
       Right tags -> do
-        Spec.assertEq s (length tags) (length Keyword.standalone + length unprinted)
-        Monad.forM_ tags $ \tag -> case Codec.decode Codec.Keyword.codec (Common.nullary tag) of
+        Spec.assertEq s (Foldable.length tags) (Foldable.length Keyword.standalone + Foldable.length unprinted)
+        Foldable.for_ tags $ \tag -> case Codec.decode Codec.Keyword.codec (Common.nullary tag) of
           Left reason -> Spec.assertFailure s (tag <> ": " <> Text.unpack reason)
-          Right k -> Spec.assertBool s (elem k Keyword.standalone || elem k unprinted) (tag <> ": not in Parun.Oracle.Keyword.standalone")
+          Right k -> Spec.assertBool s (Foldable.elem k Keyword.standalone || Foldable.elem k unprinted) (tag <> ": not in Parun.Oracle.Keyword.standalone")
 
   -- The witness that the payload tables are complete over the pool: every
   -- keyword a pool card carries that prints as one line of a name and a
@@ -145,8 +147,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
           pure (k, Text.toLower p)
         payloaded :: Text.Text -> Bool
         payloaded line = case Text.Extra.breakOnEnd (Text.pack " ") line of
-          (name, payload) -> Text.all (\c -> Char.isLetter c || elem c " -") name && not (Text.null payload) && Text.all (\c -> Char.isAlphaNum c || elem c "{}/\8212") payload && Text.any (\c -> Char.isDigit c || c == '{') payload
-    Spec.assertBool s (length lines' > 50) "too few payload keywords in the pool"
+          (name, payload) -> Text.all (\c -> Char.isLetter c || Foldable.elem c " -") name && not (Text.null payload) && Text.all (\c -> Char.isAlphaNum c || Foldable.elem c "{}/\8212") payload && Text.any (\c -> Char.isDigit c || c == '{') payload
+    Spec.assertBool s (Foldable.length lines' > 50) "too few payload keywords in the pool"
     Spec.assertEq
       s
       (fmap (Bifunctor.first show) (filter (\(k, line) -> Ingest.keyword line /= Right k) lines'))
@@ -160,7 +162,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
   -- 702.14a). The rest carry a keyword's payload: a number, a mana cost, or
   -- both (CR 702.62a), Ainok Tracker's beside a bare keyword.
   Spec.it s "candidate builds the card the pool holds" $ do
-    Monad.forM_
+    Foldable.for_
       [ ("Mountain Goat", "{\"name\":\"Mountain Goat\",\"manaCost\":\"{R}\",\"colorIndicator\":null,\"supertypes\":[],\"types\":[\"Creature\"],\"subtypes\":[\"Goat\"],\"power\":\"1\",\"toughness\":\"1\",\"text\":\"Mountainwalk (This creature can't be blocked as long as defending player controls a Mountain.)\"}"),
         ("Ornithopter", "{\"name\":\"Ornithopter\",\"manaCost\":\"{0}\",\"colorIndicator\":null,\"supertypes\":[],\"types\":[\"Artifact\",\"Creature\"],\"subtypes\":[\"Thopter\"],\"power\":\"0\",\"toughness\":\"2\",\"text\":\"Flying\"}"),
         ("Rograkh, Son of Rohgahh", "{\"name\":\"Rograkh, Son of Rohgahh\",\"manaCost\":\"{0}\",\"colorIndicator\":[\"R\"],\"supertypes\":[\"Legendary\"],\"types\":[\"Creature\"],\"subtypes\":[\"Kobold\",\"Warrior\"],\"power\":\"0\",\"toughness\":\"1\",\"text\":\"First strike, menace, trample\\nPartner (You can have two commanders if both have partner.)\"}"),
@@ -227,12 +229,12 @@ tagOf =
   let capitalise w = case w of
         c : rest -> Char.toUpper c : rest
         [] -> []
-   in concatMap (filter Char.isAlpha . capitalise . Text.unpack) . Text.split (\x -> elem x " -")
+   in Foldable.concatMap (filter Char.isAlpha . capitalise . Text.unpack) . Text.split (\x -> Foldable.elem x " -")
 
 -- Every tag of the Keyword union whose arm requires nothing but the tag.
 bareTags :: Define.Document -> Either Text.Text [String]
 bareTags document = case Map.lookup (Name.typeName (Proxy.Proxy :: Proxy.Proxy Keyword.Type.Keyword)) (Define.definitions document) of
-  Just (Schema.OneOf arms) -> fmap Maybe.catMaybes . Monad.forM arms $ \arm -> case arm of
+  Just (Schema.OneOf arms) -> fmap Maybe.catMaybes . Traversable.for arms $ \arm -> case arm of
     Schema.Object properties required -> case Common.lookupPair "type" properties of
       Just (Schema.Constant tag) -> Right (if required == [Text.pack "type"] then Just (Text.unpack tag) else Nothing)
       _ -> Left (Text.pack "expected an arm's type to be a constant")

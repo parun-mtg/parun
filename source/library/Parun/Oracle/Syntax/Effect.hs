@@ -145,7 +145,7 @@ instruction :: Mood -> Grammar [Effect]
 instruction mood =
   let commands = [only (Grammar.choice [move, status, stack, special]), counters, mana]
       statements = [only (damage mood), change mood, players mood]
-   in Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = all modifying es}) . Grammar.choice $ case mood of
+   in Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
         Stated -> only (Grammar.choice [prohibited, unblockable, elided]) : statements <> commands
         Offered -> commands <> [performed Second Reference.you]
         Had -> statements
@@ -165,7 +165,7 @@ apart = Reference.noting (\_ s -> s {Scope.trailing = False}) . Grammar.word
 elided :: Grammar Effect
 elided =
   let -- Not the source, where creatures have been named since.
-      slot = Grammar.admitting (\s _ -> Scope.trailing s && null (Scope.gathered s)) (Reference.pronoun "")
+      slot = Grammar.admitting (\s _ -> Scope.trailing s && Foldable.null (Scope.gathered s)) (Reference.pronoun "")
    in Grammar.choice [unblocked slot "can't be blocked", dealing (Grammar.after slot "deals ")]
 
 -- | "~ deals 2 damage to any target", "it deals 1 damage to each creature and
@@ -210,7 +210,7 @@ dealt dealer =
       shared =
         Grammar.partial
           (\(n, refs) -> Just (fmap ((,) n) refs))
-          (\parts -> case parts of (n, _) : _ | all ((== n) . fst) parts -> Just (n, fmap snd parts); _ -> Nothing)
+          (\parts -> case parts of (n, _) : _ | Foldable.all ((== n) . fst) parts -> Just (n, fmap snd parts); _ -> Nothing)
       flipped :: Grammar (b, a) -> Grammar (a, b)
       flipped = Grammar.partial (\(a, b) -> Just (b, a)) (\(b, a) -> Just (a, b))
       one :: Grammar a -> Grammar [a]
@@ -219,7 +219,7 @@ dealt dealer =
       recipients = Grammar.choice [Grammar.admitting (const (not . overlapping)) alongside, Reference.laxly alongside]
       alongside = Grammar.separated (Grammar.word " and ") damaged
       -- What is of both descriptions is dealt damage once ('Reference.eachOf').
-      overlapping refs = length (filter (\r -> case r of ObjectRef.EachMatching _ -> True; _ -> False) refs) > 1
+      overlapping refs = Foldable.length (filter (\r -> case r of ObjectRef.EachMatching _ -> True; _ -> False) refs) > 1
       part = Grammar.both (Grammar.after Number.amount " damage to ") damaged
       twofold = Grammar.partial (\(a, b) -> Just [a, b]) (\as -> case as of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both part (Grammar.before " and " part))
       -- "Its power" is the dealer's.
@@ -245,7 +245,7 @@ dealt dealer =
           }
    in Grammar.choice
         [ shared (Grammar.both (Grammar.after Number.amount " damage to ") (Grammar.choice [recipients, Reference.theirs])),
-          shared (computed (Grammar.both (Grammar.before "damage " (Grammar.after equal " to ")) (Grammar.admitting (const ((> 1) . length)) recipients))),
+          shared (computed (Grammar.both (Grammar.before "damage " (Grammar.after equal " to ")) (Grammar.admitting (const ((> 1) . Foldable.length)) recipients))),
           twofold,
           one (computed (flipped (Grammar.both (Grammar.before "damage to " (Grammar.after damaged " ")) equal))),
           one (computed (Grammar.both (Grammar.before "damage " (Grammar.after equal " to ")) damaged)),
@@ -288,7 +288,7 @@ move =
           (\e -> case e of Effect.Sacrifice x -> Just (SacrificeEffect.ref x); _ -> Nothing)
       cards relation = fmap (Reference.inSlot . Reference.targetCard relation) [Oracle.Filter.Singular, Oracle.Filter.Plural]
       yours = Grammar.choice (cards PlayerRelation.You)
-      anyones = Grammar.choice (concatMap cards [PlayerRelation.You, PlayerRelation.Opponent, PlayerRelation.AnyPlayer])
+      anyones = Grammar.choice (Foldable.concatMap cards [PlayerRelation.You, PlayerRelation.Opponent, PlayerRelation.AnyPlayer])
       card = Grammar.choice (fmap (Reference.inSlot . Reference.targetCardFrom PlayerRelation.You Nothing "") [Oracle.Filter.Singular, Oracle.Filter.Plural])
       -- "Target creature card and target land card", moved as one.
       pair =
@@ -301,7 +301,7 @@ move =
       named = Reference.inSlot (Grammar.choice [Reference.source, Reference.pronoun "it"])
       -- The card the source became is taken to be in your graveyard; what another
       -- creature became is in its owner's.
-      buried = Grammar.admitting (\s r -> r == ObjectRef.InSlot Target.selfSlot || elem Target.selfSlot (Scope.antecedent s)) named
+      buried = Grammar.admitting (\s r -> r == ObjectRef.InSlot Target.selfSlot || Foldable.elem Target.selfSlot (Scope.antecedent s)) named
       -- "That player" after it, its owner.
       owned e s = case e of
         Effect.MoveToZone m | ObjectRef.InSlot slot <- MoveToZone.ref m -> s {Scope.whom = Just (PlayerRef.HolderOfBound Holder.Owner Hop.Itself slot)}
@@ -389,13 +389,13 @@ counters =
   Grammar.before "put " (Grammar.choice [only placed, Grammar.partial several several (Grammar.listed "and" placed)])
 
 several :: [a] -> Maybe [a]
-several = Monad.mfilter ((> 1) . length) . Just
+several = Monad.mfilter ((> 1) . Foldable.length) . Just
 
 -- | "A +1/+1 counter on it".
 placed :: Grammar Effect
 placed =
   let kinded kind =
-        let counterWord = concatMap Text.unpack (take 1 (Cost.counterWord (const []) kind))
+        let counterWord = Foldable.concatMap Text.unpack (take 1 (Cost.counterWord (const []) kind))
          in Grammar.embed
               ( \(n, r) ->
                   Effect.PutCounters
@@ -456,7 +456,7 @@ blockers :: Grammar Noun.Conjunct
 blockers =
   let creature = Filter.HasCardType CardType.Creature
       -- What blocks is a creature (CR 509.1a), so nothing says so but of a token.
-      unsaid fs = if elem Filter.IsToken fs then fs else filter (/= creature) fs
+      unsaid fs = if Foldable.elem Filter.IsToken fs then fs else filter (/= creature) fs
       described :: Grammar Noun.Conjunct
       described =
         Grammar.partials
@@ -564,7 +564,7 @@ mana =
       among :: ColorSpread.ColorSpread -> Grammar [ManaType.ManaType] -> Grammar ManaProduction.ManaProduction
       among spread =
         Grammar.partial
-          (\ts -> Monad.guard (length ts > 1) *> Just (ManaProduction.OneOf ManaAmong.MkManaAmong {ManaAmong.types = Set.fromList ts, ManaAmong.spread = spread}))
+          (\ts -> Monad.guard (Foldable.length ts > 1) *> Just (ManaProduction.OneOf ManaAmong.MkManaAmong {ManaAmong.types = Set.fromList ts, ManaAmong.spread = spread}))
           (\p -> case p of ManaProduction.OneOf m | ManaAmong.spread m == spread -> Just (Set.toList (ManaAmong.types m)); _ -> Nothing)
       counted production suffix =
         Grammar.embed
@@ -597,7 +597,7 @@ picking g make =
             kind <- take 1 (List.genericDrop i choices)
             pure (fmap make kind, after, rest),
           Grammar.render = \s es -> do
-            Monad.guard (elem es (fmap (fmap make) (Scope.offered s)))
+            Monad.guard (Foldable.elem es (fmap (fmap make) (Scope.offered s)))
             Grammar.render options s (Scope.offered s)
         }
 
@@ -682,10 +682,10 @@ searched who =
         _ -> "their"
       said :: [(String, SearchDestination.SearchDestination)] -> [(Text.Text, SearchDestination.SearchDestination)]
       said = fmap (Bifunctor.first Text.pack)
-      puts verb = concatMap (\c -> said [(", put " <> c <> " into " <> your <> " hand, then shuffle", verb)]) its
-      onto = concatMap (\c -> said [(", put " <> c <> " onto the battlefield, then shuffle", SearchDestination.Battlefield), (", put " <> c <> " onto the battlefield, then shuffle " <> your <> " library", SearchDestination.Battlefield), (" and put " <> c <> " onto the battlefield. then shuffle", SearchDestination.Battlefield), (", put " <> c <> " onto the battlefield tapped, then shuffle", SearchDestination.BattlefieldTapped)]) its
-      tops first rest = concatMap (\c -> said [(", then shuffle and put " <> c <> " on top", first)] <> foldMap (\(place, d) -> said [(", then shuffle and put " <> c <> " " <> place <> " from the top", d)]) rest) its
-      nth = concatMap (\n -> fmap (\w -> (Text.unpack w, SearchDestination.Top (Integer.toNaturalSaturating (n - 1)))) (Prose.ordinal n)) [2 .. 10]
+      puts verb = Foldable.concatMap (\c -> said [(", put " <> c <> " into " <> your <> " hand, then shuffle", verb)]) its
+      onto = Foldable.concatMap (\c -> said [(", put " <> c <> " onto the battlefield, then shuffle", SearchDestination.Battlefield), (", put " <> c <> " onto the battlefield, then shuffle " <> your <> " library", SearchDestination.Battlefield), (" and put " <> c <> " onto the battlefield. then shuffle", SearchDestination.Battlefield), (", put " <> c <> " onto the battlefield tapped, then shuffle", SearchDestination.BattlefieldTapped)]) its
+      tops first rest = Foldable.concatMap (\c -> said [(", then shuffle and put " <> c <> " on top", first)] <> foldMap (\(place, d) -> said [(", then shuffle and put " <> c <> " " <> place <> " from the top", d)]) rest) its
+      nth = Foldable.concatMap (\n -> fmap (\w -> (Text.unpack w, SearchDestination.Top (Integer.toNaturalSaturating (n - 1)))) (Prose.ordinal n)) [2 .. 10]
       revealing :: [(Text.Text, SearchDestination.SearchDestination)] -> [(Text.Text, SearchDestination.SearchDestination)]
       revealing entries = foldMap (\r -> fmap (Bifunctor.first (Text.pack r <>)) entries) [", reveal it", ", reveal that card"]
       destinations = Grammar.spelled (puts SearchDestination.Hand <> onto <> tops (SearchDestination.Top 0) nth <> revealing (puts SearchDestination.RevealThenHand <> tops SearchDestination.RevealThenTop []))
@@ -716,7 +716,7 @@ performed person who =
           Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.listed "and" created)),
           Grammar.partial several several (Grammar.listed "and" g),
           Grammar.partial several several (Grammar.listed ", then" g),
-          Grammar.partial (Monad.mfilter ((> 2) . length) . Just) (Monad.mfilter ((> 2) . length) . Just) (Grammar.separated (Grammar.word ", then ") g),
+          Grammar.partial (Monad.mfilter ((> 2) . Foldable.length) . Just) (Monad.mfilter ((> 2) . Foldable.length) . Just) (Grammar.separated (Grammar.word ", then ") g),
           Grammar.before "for each " (Grammar.partial (\(c, (q, card)) -> Monad.guard (q == Quantity.Literal 1) *> Just [make (Quantity.Count c, card)]) (const Nothing) (Grammar.both (Grammar.after (Count.objects Oracle.Filter.Singular) ", ") (Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting Token.tokens))))
         ]
 
@@ -761,7 +761,7 @@ gate payer branch costs =
       PayGate.obligation = PayObligation.Optional,
       PayGate.perEach = Nothing,
       -- An X no announcement gave is the payer's to choose (CR 107.3f).
-      PayGate.x = Monad.guard (any (elem ManaSymbol.Variable . foldMap ManaCost.unwrap . Cost.Type.mana) costs) *> Just (GateX.Chosen Target.xSlot Nothing),
+      PayGate.x = Monad.guard (Foldable.any (Foldable.elem ManaSymbol.Variable . foldMap ManaCost.unwrap . Cost.Type.mana) costs) *> Just (GateX.Chosen Target.xSlot Nothing),
       PayGate.offeredAt = Nothing,
       PayGate.marks = Map.empty
     }
@@ -828,7 +828,7 @@ units place =
       two g h = Grammar.partial (\(a, b) -> Just [a, b]) (\cs -> case cs of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both g h)
    in [ MkUnit {size = 1, bare = True, grammar = only plain},
         MkUnit {size = 1, bare = False, grammar = only optional},
-        MkUnit {size = 2, bare = False, grammar = Grammar.MkGrammar {Grammar.parse = \s t -> Monad.guard (Scope.lax s || null (Grammar.parse gated s t)) *> Grammar.parse (two optional following) s t, Grammar.render = Grammar.render (two optional following)}},
+        MkUnit {size = 2, bare = False, grammar = Grammar.MkGrammar {Grammar.parse = \s t -> Monad.guard (Scope.lax s || Foldable.null (Grammar.parse gated s t)) *> Grammar.parse (two optional following) s t, Grammar.render = Grammar.render (two optional following)}},
         MkUnit {size = 1, bare = False, grammar = only gated},
         MkUnit {size = 1, bare = False, grammar = only unless},
         MkUnit {size = 1, bare = False, grammar = only refused}
@@ -842,12 +842,12 @@ clauses =
         Grammar.distinct $
           Grammar.partial
             (Just . uncurry (<>))
-            (\cs -> Monad.guard (length cs >= size u) *> Just (splitAt (size u) cs))
+            (\cs -> Monad.guard (Foldable.length cs >= size u) *> Just (splitAt (size u) cs))
             (Grammar.both (grammar u) (more (place + Int.toNaturalSaturating (size u)) (bare u)))
       more place afterBare =
         Grammar.choice
           [ Grammar.exactly "" [],
-            Grammar.partial (Just . snd) (\cs -> Monad.guard (not (null cs)) *> Just ((), cs)) (Grammar.both (Grammar.choice (fmap apart [". ", ". then "])) (from place afterBare))
+            Grammar.partial (Just . snd) (\cs -> Monad.guard (not (Foldable.null cs)) *> Just ((), cs)) (Grammar.both (Grammar.choice (fmap apart [". ", ". then "])) (from place afterBare))
           ]
    in from 0 False
 
@@ -884,7 +884,7 @@ choosing g =
             (_, after, rest) <- Grammar.parse target s t
             Grammar.parse g after rest,
           Grammar.render = \s a -> do
-            Monad.guard (not (any (Map.null . Scope.slots . snd) (Grammar.render g s a)))
+            Monad.guard (not (Foldable.any (Map.null . Scope.slots . snd) (Grammar.render g s a)))
             slot <- Map.keys (Scope.slots s)
             (t1, s1) <- Grammar.render target s slot
             (t2, s2) <- Grammar.render g s1 a
@@ -895,7 +895,7 @@ choosing g =
 activated :: Grammar (Modal.Modal Card.Card Ability)
 activated =
   let either_ = Grammar.choice [ofMana, modal]
-   in either_ {Grammar.render = \s m -> let ofOne = Grammar.render ofMana s m in if null ofOne then Grammar.render modal s m else ofOne}
+   in either_ {Grammar.render = \s m -> let ofOne = Grammar.render ofMana s m in if Foldable.null ofOne then Grammar.render modal s m else ofOne}
 
 -- | "Add {G} or {W}. ~ deals 1 damage to you.": a mode for each kind of mana,
 -- alike in all else.
@@ -903,13 +903,13 @@ ofMana :: Grammar (Modal.Modal Card.Card Ability)
 ofMana =
   let whole = payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory
       parsing s t = do
-        Monad.guard (List.any (\w -> Text.isInfixOf (Text.pack w) t) ["} or {", "}, or {"])
+        Monad.guard (Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) ["} or {", "}, or {"])
         n <- [2 .. 5]
         let reading i = Grammar.parse mode s {Scope.picked = Just (i, n)} t
         (first, after, rest) <- reading 0
-        others <- traverse (take 1 . concatMap (\(m, _, end) -> Monad.guard (end == rest) *> [m]) . reading) [1 .. n - 1]
+        others <- traverse (take 1 . Foldable.concatMap (\(m, _, end) -> Monad.guard (end == rest) *> [m]) . reading) [1 .. n - 1]
         pure (whole (first : others), after {Scope.picked = Nothing}, rest)
-      kinds m = foldMap (takeWhile (not . null) . fmap symbolOf . Foldable.toList . Clause.effects) (take 1 (Foldable.toList (Mode.clauses m)))
+      kinds m = foldMap (takeWhile (not . Foldable.null) . fmap symbolOf . Foldable.toList . Clause.effects) (take 1 (Foldable.toList (Mode.clauses m)))
       symbolOf e = case e of
         Effect.AddMana a | ManaProduction.OfType t <- ManaAddition.production a -> [t]
         _ -> []
@@ -917,10 +917,10 @@ ofMana =
         { Grammar.parse = parsing,
           Grammar.render = \s m -> do
             let modes = Foldable.toList (Modal.modes m)
-            Monad.guard (length modes > 1 && m == whole modes)
-            (t, after) <- foldMap (Grammar.render mode s {Scope.offered = fmap (concat . kinds) modes}) (take 1 modes)
+            Monad.guard (Foldable.length modes > 1 && m == whole modes)
+            (t, after) <- foldMap (Grammar.render mode s {Scope.offered = fmap (Foldable.concat . kinds) modes}) (take 1 modes)
             -- Only the first mode is written, so the rest must be read out of it.
-            Monad.guard (any (\(read_, _, rest) -> read_ == m && Text.null rest) (parsing s (Text.toLower t)))
+            Monad.guard (Foldable.any (\(read_, _, rest) -> read_ == m && Text.null rest) (parsing s (Text.toLower t)))
             pure (t, after {Scope.offered = []})
         }
 
@@ -959,10 +959,10 @@ chosen =
             let modes = Foldable.toList (Modal.modes m)
             (header, memory, select) <- headers
             selection <- foldMap pure (select (List.genericLength modes))
-            Monad.guard (length modes > 1 && m == payload selection memory modes)
+            Monad.guard (Foldable.length modes > 1 && m == payload selection memory modes)
             -- Some wordings of each, fewer the more modes there are to combine.
             let few :: Int
-                few = case length modes of
+                few = case Foldable.length modes of
                   2 -> 12
                   3 -> 6
                   4 -> 6

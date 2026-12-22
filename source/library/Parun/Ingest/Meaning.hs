@@ -73,7 +73,7 @@ said a =
 -- unchecked, so each is two ways to write one thing, never two things.
 canonical :: Value.Value -> Value.Value
 canonical value = case value of
-  Value.Array (Array.MkArray vs) -> Value.array (concatMap (copies . canonical) vs)
+  Value.Array (Array.MkArray vs) -> Value.array (Foldable.concatMap (copies . canonical) vs)
   Value.Object (Object.MkObject ps) -> settled (fmap (\(Pair.MkPair k v) -> (Text.unpack (String.unwrap k), ordered (String.unwrap k) (canonical v))) ps)
   -- A slot's name for the value of X, which cards write in either case.
   Value.String t | Text.toLower (String.unwrap t) == Text.pack "x" -> Value.string "X"
@@ -111,31 +111,31 @@ settled ps =
       sortedOf = List.sortOn written
    in case (lookup "type" ps >>= textOf, lookup "value" ps) of
         (Just "And", Just (Value.Array (Array.MkArray vs))) ->
-          let flat = ListUtils.nubOrdOn written (concatMap (\v -> Maybe.fromMaybe [v] (members "And" v)) vs)
+          let flat = ListUtils.nubOrdOn written (Foldable.concatMap (\v -> Maybe.fromMaybe [v] (members "And" v)) vs)
               -- A filter over permanents looks at the battlefield anyway (CR 109.2).
               placed = filter (/= tagged "IsInZone" (Value.string "Battlefield")) flat
               -- Only a creature attacks or blocks (CR 508.1a, CR 509.1a).
-              asked = if any (\v -> elem v [tag "IsAttacking", tag "IsBlocking"]) placed then List.delete creature placed else placed
+              asked = if Foldable.any (\v -> Foldable.elem v [tag "IsAttacking", tag "IsBlocking"]) placed then List.delete creature placed else placed
               -- What an Equipment or an Aura on a creature is attached to.
               -- "~ or another": what else is asked is so of the source.
-              (mixed, rest) = List.partition ((== Just True) . fmap (elem source) . members "Or") asked
-              over = if elem hosted asked then hosted : List.delete creature (List.delete hosted asked) else asked
+              (mixed, rest) = List.partition ((== Just True) . fmap (Foldable.elem source) . members "Or") asked
+              over = if Foldable.elem hosted asked then hosted : List.delete creature (List.delete hosted asked) else asked
            in case (mixed, sortedOf over) of
                 ([one], _) ->
-                  let others = concatMap (filter (/= source)) (members "Or" one)
+                  let others = Foldable.concatMap (filter (/= source)) (members "Or" one)
                    in tagged "Or" (Value.array (sortedOf [source, settled [("type", Value.string "And"), ("value", Value.array (others <> rest))]]))
                 (_, [v]) -> v
                 (_, sorted) -> tagged "And" (Value.array sorted)
         -- What is so of each of several is so of any.
         (Just "Or", Just (Value.Array (Array.MkArray vs)))
           | v : rest@(_ : _) <- fmap (\x -> Maybe.fromMaybe [x] (members "And" x)) vs,
-            shared@(_ : _) <- filter (\c -> all (elem c) rest) v,
-            notElem source shared ->
+            shared@(_ : _) <- filter (\c -> Foldable.all (Foldable.elem c) rest) v,
+            Foldable.notElem source shared ->
               settled [("type", Value.string "And"), ("value", Value.array (shared <> [settled [("type", Value.string "Or"), ("value", Value.array (fmap (\cs -> settled [("type", Value.string "And"), ("value", Value.array (cs List.\\ shared))]) (v : rest)))]]))]
         -- "~ or another": the source being either, the rest need not be others.
         (Just "Or", Just (Value.Array (Array.MkArray vs))) ->
           let another v = case members "And" v of
-                Just fs | elem source vs -> settled [("type", Value.string "And"), ("value", Value.array (List.delete (tagged "Not" source) fs))]
+                Just fs | Foldable.elem source vs -> settled [("type", Value.string "And"), ("value", Value.array (List.delete (tagged "Not" source) fs))]
                 _ -> v
            in tagged "Or" (Value.array (sortedOf (fmap another vs)))
         (Just "IsHostOfSource", Nothing) -> hosted
@@ -165,7 +165,7 @@ settled ps =
         -- One player a slot holds is that player.
         (Just "Players", Just v) | Just [("players", one)] <- fields v, tagOf one == Just "InSlot" -> one
         -- What an instruction's source measures is read against the source.
-        (Just t, Just v) | elem t ["Draw", "DealDamage", "GainLife", "LoseLife"], v /= sourced v -> tagged t (sourced v)
+        (Just t, Just v) | Foldable.elem t ["Draw", "DealDamage", "GainLife", "LoseLife"], v /= sourced v -> tagged t (sourced v)
         (Just "RemoveCounters", Just v)
           | Just fs <- fields v,
             lookup "whichPermanent" fs == Just source,
@@ -176,11 +176,11 @@ settled ps =
           | lookup "pool" ps == Just (tag "Permanents"),
             Just f <- lookup "filter" ps,
             let fs = Maybe.fromMaybe [f] (members "And" f),
-            elem creature fs ->
-              settled (("pool", tag "Creatures") : fmap ((,) "filter") (Maybe.maybeToList (conjoined (List.delete creature fs))) <> filter (\(k, _) -> notElem k ["pool", "filter"]) ps)
+            Foldable.elem creature fs ->
+              settled (("pool", tag "Creatures") : fmap ((,) "filter") (Maybe.maybeToList (conjoined (List.delete creature fs))) <> filter (\(k, _) -> Foldable.notElem k ["pool", "filter"]) ps)
         -- Only its controller sacrifices a permanent (CR 701.21a).
         (Just "Sacrifice", Just v) | Just fs <- fields v -> tagged "Sacrifice" (object (fmap (fmap unheld) fs))
-        _ -> object (if elem "type" (fmap fst ps) then ps else fmap (joined . fmap worked) kept)
+        _ -> object (if Foldable.elem "type" (fmap fst ps) then ps else fmap (joined . fmap worked) kept)
 
 -- | Conjuncts as one filter, if there are any.
 conjoined :: [Value.Value] -> Maybe Value.Value
@@ -202,7 +202,7 @@ sourced v = case v of
 worked :: Value.Value -> Value.Value
 worked effects = case effects of
   Value.Array (Array.MkArray (bound : used))
-    | length used == 1 || (not (null used) && all ((== Just "ModifyTarget") . tagOf) used),
+    | Foldable.length used == 1 || (not (Foldable.null used) && Foldable.all ((== Just "ModifyTarget") . tagOf) used),
       tagOf bound == Just "BindAmount",
       Just fs <- fields bound >>= lookup "value" >>= fields,
       Just slot <- lookup "slot" fs,
@@ -230,8 +230,8 @@ joined (name, v) = case v of
   Value.Array (Array.MkArray vs)
     | name == "clauses",
       Just clauses <- traverse fields vs,
-      all ((== ["effects"]) . fmap fst) clauses ->
-        (name, Value.array [object [("effects", Value.array (concatMap (concatMap (elements . snd)) clauses))]])
+      Foldable.all ((== ["effects"]) . fmap fst) clauses ->
+        (name, Value.array [object [("effects", Value.array (Foldable.concatMap (Foldable.concatMap (elements . snd)) clauses))]])
   _ -> (name, v)
 
 elements :: Value.Value -> [Value.Value]

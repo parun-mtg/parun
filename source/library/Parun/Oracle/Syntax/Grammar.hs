@@ -9,6 +9,7 @@ module Parun.Oracle.Syntax.Grammar where
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Ord as Ord
@@ -82,8 +83,8 @@ after g literal = partial (Just . fst) (\a -> Just (a, ())) (both g (word litera
 choice :: [Grammar s a] -> Grammar s a
 choice gs =
   MkGrammar
-    { parse = \s t -> concatMap (\g -> parse g s t) gs,
-      render = \s a -> concatMap (\g -> render g s a) gs
+    { parse = \s t -> Foldable.concatMap (\g -> parse g s t) gs,
+      render = \s a -> Foldable.concatMap (\g -> render g s a) gs
     }
 
 -- | A grammar giving each reading once, however many ways the words come to it,
@@ -114,9 +115,9 @@ partials ways g =
   MkGrammar
     { parse = \s t -> do
         (a, s1, rest) <- parse g s t
-        b <- concatMap (\(make, _) -> foldMap pure (make a)) ways
+        b <- Foldable.concatMap (\(make, _) -> foldMap pure (make a)) ways
         pure (b, s1, rest),
-      render = \s b -> concatMap (\(_, match) -> foldMap (render g s) (match b)) ways
+      render = \s b -> Foldable.concatMap (\(_, match) -> foldMap (render g s) (match b)) ways
     }
 
 -- | A grammar for the values the state admits.
@@ -172,7 +173,7 @@ separated separator g =
               )
                 <> [([], s, t)],
             render = \s as ->
-              if null as
+              if Foldable.null as
                 then [(Text.empty, s)]
                 else do
                   (t1, s1) <- render separator s ()
@@ -187,12 +188,12 @@ chunked :: Grammar s () -> Grammar s [a] -> Grammar s [a]
 chunked separator g =
   let chunks = separated separator g
    in MkGrammar
-        { parse = \s t -> fmap (\(as, s1, t1) -> (concat as, s1, t1)) (parse chunks s t),
+        { parse = \s t -> fmap (\(as, s1, t1) -> (Foldable.concat as, s1, t1)) (parse chunks s t),
           render = \s as -> do
-            n <- reverse [1 .. length as]
+            n <- reverse [1 .. Foldable.length as]
             let (chunk, rest) = splitAt n as
             (t1, s1) <- render g s chunk
-            if null rest
+            if Foldable.null rest
               then [(t1, s1)]
               else do
                 (t2, s2) <- render separator s1 ()
@@ -206,10 +207,10 @@ sentenced separator g =
   let chunks = chunked separator g
    in chunks
         { render = \s as -> do
-            n <- [1 .. length as]
+            n <- [1 .. Foldable.length as]
             let (chunk, rest) = splitAt n as
             (t1, s1) <- render g s chunk
-            if null rest
+            if Foldable.null rest
               then [(t1, s1)]
               else do
                 (t2, s2) <- render separator s1 ()
@@ -250,8 +251,8 @@ listedBy conjunctions g =
             (a, s1, rest) <- parse g s t
             from s1 rest [a],
           render = \s as -> do
-            c <- if length as > 1 then filter (\c -> not (any (\article -> List.isSuffixOf article c) [" a", " an"])) conjunctions else take 1 conjunctions
-            let joints = case length as of
+            c <- if Foldable.length as > 1 then filter (\c -> not (Foldable.any (\article -> List.isSuffixOf article c) [" a", " an"])) conjunctions else take 1 conjunctions
+            let joints = case Foldable.length as of
                   2 -> [spaced c]
                   n -> replicate (n - 2) ", " <> [closing c]
                 go state items = case items of
@@ -260,7 +261,7 @@ listedBy conjunctions g =
                     (t1, s1) <- render g state a
                     (t2, s2) <- go s1 rest
                     pure (Text.pack joint <> t1 <> t2, s2)
-            Monad.guard (not (null as))
+            Monad.guard (not (Foldable.null as))
             go s (zip ("" : joints) as)
         }
 

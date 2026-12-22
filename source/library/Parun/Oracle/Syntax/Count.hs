@@ -5,6 +5,7 @@
 module Parun.Oracle.Syntax.Count where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
@@ -63,7 +64,7 @@ objects number =
   let phrase = Noun.phrase Noun.Permanent number
       described = Grammar.choice ([Grammar.before "other " (Reference.other phrase), phrase] <> (Monad.guard (number == Oracle.Filter.Singular) *> [Grammar.heard Noun.together]))
       placed :: [Noun.Conjunct] -> Bool
-      placed = any (\g -> Noun.isHeld g || elem g [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
+      placed = Foldable.any (\g -> Noun.isHeld g || Foldable.elem g [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
       other = Filter.Not Filter.IsSource
       make (fs, at) = case at of
         Within -> Monad.guard (placed fs) *> Just (standing fs)
@@ -82,12 +83,12 @@ objects number =
                 Filter.HeldByBound Holder.Controller slot -> [(rest, Held final), (rest, Began slot)]
                 Filter.HeldByRecipient Holder.Controller -> [(rest, Held final)]
                 _ -> []
-         in filter ((== Just c) . make) ([(fs, Within), (fs, OnTheBattlefield)] <> held <> (Monad.guard (elem other fs) *> [(List.delete other fs, Beside)]))
+         in filter ((== Just c) . make) ([(fs, Within), (fs, OnTheBattlefield)] <> held <> (Monad.guard (Foldable.elem other fs) *> [(List.delete other fs, Beside)]))
       permanents =
         let g = Grammar.both described place
          in Grammar.MkGrammar
               { Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) g),
-                Grammar.render = \s c -> concatMap (Grammar.render g s) (divided c)
+                Grammar.render = \s c -> Foldable.concatMap (Grammar.render g s) (divided c)
               }
    in Grammar.choice
         [ permanents,
@@ -108,7 +109,7 @@ place =
           bound (Grammar.before " " (Grammar.after Reference.thatPlayer " controls")),
           bound (Grammar.admitting (\s _ -> befallen s) (Grammar.before " " (Reference.they "they control"))),
           Grammar.admitting (\s _ -> not (befallen s)) (Grammar.exactly " they control" (Held recipient)),
-          Grammar.admitting (\s _ -> null (Scope.person s)) (Grammar.exactly " that player controls" (Held recipient)),
+          Grammar.admitting (\s _ -> Foldable.null (Scope.person s)) (Grammar.exactly " that player controls" (Held recipient)),
           Grammar.embed Began (\p -> case p of Began slot -> Just slot; _ -> Nothing) (Grammar.before " " (Reference.they "they controlled at the beginning of this turn")),
           Grammar.exactly " on the battlefield" OnTheBattlefield,
           Grammar.exactly (" other than " <> Reference.self) Beside,
@@ -128,7 +129,7 @@ pile =
             bound (Reference.possessed Reference.thatPlayer),
             bound (Reference.possessed Reference.targetPlayer),
             -- What each player of several does is counted for that player.
-            Grammar.admitting (\s _ -> null (Scope.person s)) (Grammar.exactly "their" PlayerRef.Candidate)
+            Grammar.admitting (\s _ -> Foldable.null (Scope.person s)) (Grammar.exactly "their" PlayerRef.Candidate)
           ]
    in Grammar.partial (\(p, z) -> Just (z, p)) (\(z, p) -> Just (p, z)) (Grammar.before " in " (Grammar.both whose zones))
 
@@ -189,7 +190,7 @@ unsourced q = case q of
 floored :: Quantity.Quantity -> Quantity.Quantity
 floored q = case sourced q of
   Quantity.Arithmetic (Arithmetic.Negate n) -> Quantity.Arithmetic (Arithmetic.Negate (floored n))
-  n@(Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot _ (Quantity.Measure m))) | elem m [Measure.Power, Measure.Toughness] -> Quantity.Arithmetic (Arithmetic.NonNegative n)
+  n@(Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot _ (Quantity.Measure m))) | Foldable.elem m [Measure.Power, Measure.Toughness] -> Quantity.Arithmetic (Arithmetic.NonNegative n)
   n -> n
 
 unfloored :: Quantity.Quantity -> Quantity.Quantity

@@ -59,7 +59,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         face <- Foldable.toList (Card.faces card)
         pure (slug card, face, Oracle.readings face)
       findings = fmap (\(name, face, passages) -> (name, misread face passages <> unsaid face passages)) faces
-      misreadings = Map.fromListWith (flip (<>)) (filter (not . null . snd) findings)
+      misreadings = Map.fromListWith (flip (<>)) (filter (not . Foldable.null . snd) findings)
       directory = Registry.rootIn dataRoot <> "/../oracle-misread"
 
   -- Each exception is a file of its own, data/oracle-misread/SLUG.txt, holding
@@ -78,7 +78,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     let twofold = do
           (name, _, passages) <- faces
           (passage, readings) <- passages
-          Monad.guard (length (ListUtils.nubOrdOn (Meaning.written . Meaning.said) readings) > 1)
+          Monad.guard (Foldable.length (ListUtils.nubOrdOn (Meaning.written . Meaning.said) readings) > 1)
           pure (name, passage)
     Spec.assertEq s twofold []
 
@@ -112,7 +112,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           (name, face, passages) <- faces
           (passage, reading : _) <- passages
           let wordings = fmap Text.toLower (Ability.render (Text.pack Reference.self) (Oracle.scopeOf face) reading)
-          Monad.guard (notElem (Just reading) (fmap (Maybe.listToMaybe . Ability.parse (Oracle.scopeOf face) []) wordings))
+          Monad.guard (Foldable.notElem (Just reading) (fmap (Maybe.listToMaybe . Ability.parse (Oracle.scopeOf face) []) wordings))
           pure (name, passage)
     Spec.assertEq s unstable []
 
@@ -131,17 +131,17 @@ bare face = (Oracle.Face.bare (Face.name face) (Face.oracleText face) (Face.mana
 -- | What a face read in full does and its text does not say.
 unsaid :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
 unsaid face passages =
-  let whole = not (null passages) && not (any (null . snd) passages) && not (Oracle.qualified face)
+  let whole = not (Foldable.null passages) && not (Foldable.any (Foldable.null . snd) passages) && not (Oracle.qualified face)
       -- 'held' offers a defining ability in more ways than the text says.
       defining a = case a of
         Ability.Defining _ _ -> True
         _ -> False
-      first = concatMap (take 1 . snd) passages
-      known = Set.fromList (concatMap (fmap (Meaning.written . Meaning.said) . snd) passages)
-      renamed a = any (\names -> any (any ((== Meaning.said a) . Meaning.said) . Ability.parse (Oracle.scopeOf face) {Scope.lax = True} names . fst) passages) (take 24 (List.permutations (slotNames a)))
+      first = Foldable.concatMap (take 1 . snd) passages
+      known = Set.fromList (Foldable.concatMap (fmap (Meaning.written . Meaning.said) . snd) passages)
+      renamed a = Foldable.any (\names -> Foldable.any (Foldable.any ((== Meaning.said a) . Meaning.said) . Ability.parse (Oracle.scopeOf face) {Scope.lax = True} names . fst) passages) (take 24 (List.permutations (slotNames a)))
       silent a = not (defining a || Set.member (Meaning.written (Meaning.said a)) known || renamed a)
-      keywords = Set.fromList (concatMap (\a -> case a of Ability.Keywords ks -> ks; _ -> []) first)
-      parts = Set.fromList (concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf (Static.changes x) (Static.restrictions x); _ -> []) first)
+      keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> ks; _ -> []) first)
+      parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf (Static.changes x) (Static.restrictions x); _ -> []) first)
       -- Whatever no passage could say.
       rest = face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.combatRestrictions = [], Face.characteristicPT = Nothing}
    in Monad.guard whole
@@ -158,19 +158,19 @@ misread face passages =
   let abilities = held face
       -- Reading a passage with an ability's own slot names, in each order the
       -- text may announce them, makes the two comparable.
-      namings = ListUtils.nubOrd ([] : concatMap (take 24 . List.permutations . slotNames) abilities)
+      namings = ListUtils.nubOrd ([] : Foldable.concatMap (take 24 . List.permutations . slotNames) abilities)
       known = Set.fromList (fmap (Meaning.written . Meaning.said) abilities)
       holds :: [Ability.Ability] -> Bool
-      holds = any (\reading -> Set.member (Meaning.written (Meaning.said reading)) known)
+      holds = Foldable.any (\reading -> Set.member (Meaning.written (Meaning.said reading)) known)
       keyworded a = case a of
-        Ability.Keywords ks -> all (\k -> Map.member k (Face.keywords face)) ks
+        Ability.Keywords ks -> Foldable.all (\k -> Map.member k (Face.keywords face)) ks
         -- A sentence may state part of what the data puts in one ability, or
         -- more than one of its abilities.
-        Ability.Static x -> all (\p -> Set.member p parts) (Meaning.partsOf (Static.changes x) (Static.restrictions x))
+        Ability.Static x -> Foldable.all (\p -> Set.member p parts) (Meaning.partsOf (Static.changes x) (Static.restrictions x))
         _ -> False
       parts = Set.fromList (Meaning.partsOf (Face.staticAbilities face) (Face.combatRestrictions face))
-      agrees (passage, readings) = any keyworded readings || holds readings || any (\names -> holds (Ability.parse (Oracle.scopeOf face) {Scope.lax = True} names passage)) namings
-   in fmap fst (filter (\p -> not (null (snd p)) && not (agrees p)) passages)
+      agrees (passage, readings) = Foldable.any keyworded readings || holds readings || Foldable.any (\names -> holds (Ability.parse (Oracle.scopeOf face) {Scope.lax = True} names passage)) namings
+   in fmap fst (filter (\p -> not (Foldable.null (snd p)) && not (agrees p)) passages)
 
 -- | A face's abilities of the kinds 'Ability.parse' reads, but for keywords.
 held :: Face.Face Card.Card -> [Ability.Ability]
@@ -194,7 +194,7 @@ defined face pt =
 
 slotNames :: Ability.Ability -> [SlotName.SlotName]
 slotNames a =
-  let named = concatMap (Map.keys . Mode.targetSlots) . Modal.modes
+  let named = Foldable.concatMap (Map.keys . Mode.targetSlots) . Modal.modes
    in case a of
         Ability.Keywords _ -> []
         Ability.Enchant _ -> []

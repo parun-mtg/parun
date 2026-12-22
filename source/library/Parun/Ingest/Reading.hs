@@ -7,6 +7,7 @@ module Parun.Ingest.Reading where
 
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -53,10 +54,10 @@ face (printed, power, toughness) = do
   abilities <- traverse one (Oracle.readings printed)
   p <- traverse number power
   t <- traverse number toughness
-  whole <- Monad.foldM add printed {Face.power = fmap Power.MkPower p, Face.toughness = fmap Toughness.MkToughness t} abilities
+  whole <- Foldable.foldlM add printed {Face.power = fmap Power.MkPower p, Face.toughness = fmap Toughness.MkToughness t} abilities
   -- A star is what an ability says it is, and nothing else is (CR 208.2a).
   let starred = (p == Just Quantity.Star, t == Just Quantity.Star)
-      defined = foldr (\a (x, y) -> case a of Ability.Defining q r -> (x || Maybe.isJust q, y || Maybe.isJust r); _ -> (x, y)) (False, False) abilities
+      defined = Foldable.foldr (\a (x, y) -> case a of Ability.Defining q r -> (x || Maybe.isJust q, y || Maybe.isJust r); _ -> (x, y)) (False, False) abilities
   Monad.unless (starred == defined) (Left (Text.pack "power/toughness: a star no ability defines, or a number one does"))
   Right whole
 

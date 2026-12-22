@@ -5,7 +5,7 @@
 module Parun.Oracle.Syntax.Cost where
 
 import qualified Control.Monad as Monad
-import qualified Data.List as List
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
@@ -66,7 +66,7 @@ resizing = do
   sign <- [1, -1]
   p <- [0 .. 2]
   t <- [0 .. 2]
-  Monad.guard (notElem (p, t) [(0, 0), (1, 1)])
+  Monad.guard (Foldable.notElem (p, t) [(0, 0), (1, 1)])
   pure (CounterKind.powerToughness (sign * p) (sign * t))
 
 -- | A mana symbol in braces (CR 107.4).
@@ -92,8 +92,8 @@ mana :: Grammar.Grammar s ManaCost.ManaCost
 mana =
   let zero = ManaSymbol.Generic 0
    in Grammar.partial
-        (\ss -> if ss == [zero] then Just (ManaCost.MkManaCost []) else if elem zero ss then Nothing else Just (ManaCost.MkManaCost ss))
-        (\m -> Just (if null (ManaCost.unwrap m) then [zero] else ManaCost.unwrap m))
+        (\ss -> if ss == [zero] then Just (ManaCost.MkManaCost []) else if Foldable.elem zero ss then Nothing else Just (ManaCost.MkManaCost ss))
+        (\m -> Just (if Foldable.null (ManaCost.unwrap m) then [zero] else ManaCost.unwrap m))
         (Grammar.separated (Grammar.word "") symbol)
 
 -- | A cost to activate: its mana, then each other part, with commas between.
@@ -106,7 +106,7 @@ cost =
    in Grammar.choice
         [ Grammar.partial
             (\(m, cs) -> if m == free then Nothing else Just (make m cs))
-            (\c -> do m <- Cost.Type.mana c; Monad.guard (m /= free && not (null (Cost.Type.components c))); Just (m, Cost.Type.components c))
+            (\c -> do m <- Cost.Type.mana c; Monad.guard (m /= free && not (Foldable.null (Cost.Type.components c))); Just (m, Cost.Type.components c))
             (Grammar.both (Grammar.after mana ", ") components),
           Grammar.embed (\m -> make m []) Cost.Type.mana mana,
           Grammar.embed (make free) (Just . Cost.Type.components) components
@@ -173,7 +173,7 @@ paying verb = case verb of
 chosenBy :: Grammar a -> Grammar a
 chosenBy g =
   let also (t, after) = (t, after) : (Monad.guard (Text.isPrefixOf (Text.pack "sacrifice a") t) *> [(t <> Text.pack " of their choice", after)])
-   in g {Grammar.render = \s a -> concatMap also (Grammar.render g s a)}
+   in g {Grammar.render = \s a -> Foldable.concatMap also (Grammar.render g s a)}
 
 -- | One part of a cost besides mana (CR 107.5, CR 118.3, CR 701.21a).
 component :: Grammar Component
@@ -262,4 +262,4 @@ single kind =
 
 -- | "A" or "an", by the letter after it.
 indefinite :: Text.Text -> Text.Text
-indefinite t = Text.pack (if List.any (\v -> Text.isPrefixOf (Text.pack v) (Text.toLower t)) ["a", "e", "i", "o", "u"] then "an" else "a")
+indefinite t = Text.pack (if Foldable.any (\v -> Text.isPrefixOf (Text.pack v) (Text.toLower t)) ["a", "e", "i", "o", "u"] then "an" else "a")
