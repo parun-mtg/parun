@@ -78,31 +78,17 @@
                     "type": "Members"
                   },
                   "filter": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "IsSource"
-                      },
-                      {
-                        "type": "CountersMovedThisTurn",
-                        "value": {
-                          "motion": {
-                            "type": "Put",
-                            "value": "You"
-                          }
-                        }
+                    "type": "CountersMovedThisTurn",
+                    "value": {
+                      "motion": {
+                        "type": "Put",
+                        "value": "You"
                       }
-                    ]
+                    }
                   },
                   "scope": {
-                    "type": "InZone",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Battlefield"
-                    }
+                    "type": "OverBound",
+                    "value": "self"
                   }
                 }
               },

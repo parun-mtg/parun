@@ -151,26 +151,12 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsSource"
-                                },
-                                {
-                                  "type": "HasSubtype",
-                                  "value": "Warrior"
-                                }
-                              ]
+                              "type": "HasSubtype",
+                              "value": "Warrior"
                             },
                             "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
+                              "type": "OverBound",
+                              "value": "self"
                             }
                           }
                         },
@@ -345,26 +331,12 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsSource"
-                                },
-                                {
-                                  "type": "HasSubtype",
-                                  "value": "Spirit"
-                                }
-                              ]
+                              "type": "HasSubtype",
+                              "value": "Spirit"
                             },
                             "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
+                              "type": "OverBound",
+                              "value": "self"
                             }
                           }
                         },

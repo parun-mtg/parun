@@ -60,7 +60,7 @@ data RedirectDamage = MkRedirectDamage
     -- because "any source of your choice" is still a choice.
     chosenSource :: Maybe (Filter.Filter Keyword.Keyword),
     -- | CR 614.3's use count: Jade Monolith's "the next time" is Once, a
-    -- redirection spent by the first damage event it moves, whatever its size;
+    -- redirection spent by the first damage it moves, every simultaneous hit;
     -- Unlimited for every other.
     uses :: Uses.Uses,
     -- | CR 609.7b's property-named source, Parun.Types.PreventAllDamage's field of

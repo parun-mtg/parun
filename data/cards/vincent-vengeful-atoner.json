@@ -118,33 +118,19 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsSource"
-                                },
-                                {
-                                  "type": "Measures",
-                                  "value": {
-                                    "comparison": "AtLeast",
-                                    "measure": "Power",
-                                    "operand": {
-                                      "type": "Literal",
-                                      "value": 7
-                                    }
-                                  }
+                              "type": "Measures",
+                              "value": {
+                                "comparison": "AtLeast",
+                                "measure": "Power",
+                                "operand": {
+                                  "type": "Literal",
+                                  "value": 7
                                 }
-                              ]
+                              }
                             },
                             "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
+                              "type": "OverBound",
+                              "value": "self"
                             }
                           }
                         },

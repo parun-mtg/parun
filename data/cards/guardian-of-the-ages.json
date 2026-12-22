@@ -67,28 +67,14 @@
                     "type": "Members"
                   },
                   "filter": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "IsSource"
-                      },
-                      {
-                        "type": "HasKeyword",
-                        "value": {
-                          "type": "Defender"
-                        }
-                      }
-                    ]
+                    "type": "HasKeyword",
+                    "value": {
+                      "type": "Defender"
+                    }
                   },
                   "scope": {
-                    "type": "InZone",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Battlefield"
-                    }
+                    "type": "OverBound",
+                    "value": "self"
                   }
                 }
               },

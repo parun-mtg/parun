@@ -28,6 +28,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import Data.List ((\\))
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -76,6 +77,7 @@ import qualified Parun.Support as S
 import qualified Parun.Types.AbilityAct as AbilityAct
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
+import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AddPhases as AddPhases
 import qualified Parun.Types.AffectPlayers as AffectPlayers
@@ -321,6 +323,7 @@ import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.PutCountersPart as PutCountersPart
+import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -336,6 +339,7 @@ import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
 import qualified Parun.Types.Repeat as Repeat
+import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RequireAttack as RequireAttack
 import qualified Parun.Types.RequireBlock as RequireBlock
@@ -1035,6 +1039,24 @@ turnSkipOffends card =
 -- | A SkipPhase naming any whole turn and never spent.
 unspentTurnSkip :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 unspentTurnSkip = maybe False ((== Uses.Unlimited) . SkipPhase.uses) . turnSkip
+
+-- Is this a one-use damage replacement whose own effects read the replaced
+-- damage: its amount, or its recipient off the event rather than a target slot?
+oneUseReadsDamage :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+oneUseReadsDamage effect =
+  Foldable.any
+    (Foldable.any (\slot -> Foldable.elem slot [Binding.eventAmount, Binding.sparedPermanent, Binding.triggerPlayer]) . Map.keys . Resolve.slotsOf)
+    (oneUseDamageEffects effect)
+
+-- The effects a one-use damage replacement runs in the damage's place; empty
+-- for any other effect.
+oneUseDamageEffects :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
+oneUseDamageEffects effect = case effect of
+  Effect.Replace replace
+    | Replace.uses replace == Uses.Once,
+      ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.RunEffects effects ifCant) _ _) <- Replace.effect replace ->
+        Foldable.toList (effects <> ifCant)
+  _ -> []
 
 -- | The whole beginning phase as a PhaseSelector encodes.
 beginningPhaseJson :: Value.Value
@@ -3194,6 +3216,24 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Lim-D\251l's Vault shuffles first and states an end" (fmap offends vault) [False]
     Spec.assertEqWith s "a doctored missing end is rejected" (fmap (\a -> offends a {Arrange.end = Nothing}) vault) [True]
     Spec.assertEqWith s "no Arrange shuffles first without an end" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Unprinted: a trigger or count that reads a token or a spell copy put into a
+  -- graveyard, hand, library or exile from anywhere: each printed one says
+  -- "card". The printed card that does read one narrows this lint.
+  Spec.it s "CR 108.2b / 707.10 every trigger or count of things put into a zone from anywhere asks for a card" $ do
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted admitsNonCardArrival . snd) pool)
+        creature = CardSpec.spellLine CardType.Creature Set.empty []
+        notToken = Filter.Type.Not Filter.Type.IsToken
+        watching f origins = (CardSpec.vanillaFace "Watcher" creature) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.card = ActingPermanent.Matching f, PutIntoZoneTrigger.from = Set.fromList origins}) (CardSpec.youDraw 1)]}
+    Spec.assertEqWith s "no card's arrivals admit a token or a copy" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "a watcher from anywhere, or from the stack, excluding only tokens is rejected" (fmap (admitsNonCardArrival . watching notToken) [[], [Zone.Stack]]) [True, True]
+    Spec.assertBool s (not (admitsNonCardArrival (watching notToken [Zone.Library]))) "and one of a library, which holds only cards, is accepted"
+    Spec.assertBool s (not (admitsNonCardArrival (watching (Filter.Type.And [Filter.Type.IsCard]) []))) "and so is one asking for a card"
+    -- The counting half, on Dimir Strandcatcher with its filter loosened.
+    catcher <- S.printingOf s registry "Dimir Strandcatcher"
+    let arrivals = filter (\count -> case Count.Type.scope count of Scope.InHistory (EventShape.CardArrivedIn _) -> True; _ -> False) (CardSpec.cardCounts (S.combinedFace catcher))
+        counting count = (CardSpec.vanillaFace "Counter" creature) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard)) (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count count) Nothing Nothing))]}
+    Spec.assertEqWith s "Dimir Strandcatcher's count asks for a card" (fmap (admitsNonCardArrival . counting) arrivals) [False]
+    Spec.assertEqWith s "and excluding only tokens it is rejected" (fmap (\count -> admitsNonCardArrival (counting count {Count.Type.filter = notToken})) arrivals) [True]
   -- Unprinted: a sacrifice trigger narrowed to SacrificeCause.Ordinary, and a
   -- card-written ActOnPermanents under SacrificeCause.Devour, which only
   -- Parun.Engine.Keyword's CR 702.82a row may carry (CR 702.82b). The printed
@@ -3298,14 +3338,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (offends card)) "its controller is accepted"
     Spec.assertBool s (offends (overGates (repay (PlayerRef.Relative PlayerRelation.Opponent)) card)) "each opponent is rejected"
   -- Unprinted: Parun.Engine.Cost and Parun.Engine.Cast read a play
-  -- permission's keywords, a land play's budget, a per-type budget and an
-  -- increase no target waives off a card in exile only (CR 601.3, 601.2f,
-  -- 400.7h), and no printing writes one on a permission reaching a graveyard
+  -- permission's keywords, a land play's budget and a per-type budget off a
+  -- card in exile only (CR 601.3, 400.7h), and no printing writes one on a permission reaching a graveyard
   -- (Scryfall o:mill o:/you may (play|cast) (a|one|up to)[^.]*(from among|of)
   -- (those|them|the milled)/, 2026-12-22: Locke, Treasure Hunter's one cast is
   -- the only standing budget). The printed card that does builds them and
   -- deletes this lint.
-  Spec.it s "no play permission outside exile carries keywords, a land play's or per-type budget, or an unwaived increase" $ do
+  Spec.it s "no play permission outside exile carries keywords, or a land play's or per-type budget" $ do
     let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted (Foldable.any nonExileRidersOffend . CardSpec.cardResolutionEffects) . snd) pool)
         riders effect = case effect of
           Effect.GrantPlayFromExile grant -> GrantPlayFromExile.zone grant == GrantZone.Exile && exileOnlyRiders grant
@@ -3314,22 +3353,18 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Chiss-Goria, Forge Tyrant carry the riders in exile, which passes.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any riders . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has an exile permission carrying a rider"
     Spec.assertEqWith s "a permission outside exile carries no exile-only rider" (fmap (S.nameOf . Printing.card) offenders) []
-  Spec.it s "the lint itself catches keywords, a land play's or per-type budget and an unwaived increase on a permission outside exile" $ do
+  Spec.it s "the lint itself catches keywords and a land play's or per-type budget on a permission outside exile" $ do
     let bare = GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (ObjectRef.EachMatching (Filter.Type.And [])) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing []
         keyworded zone = (bare zone) {GrantPlayFromExile.keywords = [Keyword.Undaunted]}
         budgeted zone = (bare zone) {GrantPlayFromExile.upTo = Just (PlayAllowance.Plays 1)}
         castOnly grant = grant {GrantPlayFromExile.verb = PermissionVerb.Cast}
         perType zone = castOnly ((bare zone) {GrantPlayFromExile.upTo = Just (PlayAllowance.EachCardTypeBut Set.empty)})
-        increased zone = (bare zone) {GrantPlayFromExile.increase = 1}
-        waived zone = (increased zone) {GrantPlayFromExile.increaseUnless = Just (Filter.Type.And [])}
         caught grant = Foldable.any nonExileRidersOffend (CardSpec.cardResolutionEffects ((CardSpec.vanillaFace "Granter" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.GrantPlayFromExile grant))}))
         zones = [GrantZone.Exile, GrantZone.Graveyard, GrantZone.AnyPublic]
     Spec.assertEqWith s "keywords are rejected outside exile" (fmap (caught . keyworded) zones) [False, True, True]
     Spec.assertEqWith s "and a budget a land play could spend" (fmap (caught . budgeted) zones) [False, True, True]
     Spec.assertEqWith s "and a per-type budget" (fmap (caught . perType) zones) [False, True, True]
     Spec.assertEqWith s "but a count of casts is accepted (Locke, Treasure Hunter)" (fmap (caught . castOnly . budgeted) zones) [False, False, False]
-    Spec.assertEqWith s "and an increase no target waives" (fmap (caught . increased) zones) [False, True, True]
-    Spec.assertEqWith s "but a waivable increase is accepted (Mavinda, Students' Advocate)" (fmap (caught . waived) zones) [False, False, False]
     Spec.assertEqWith s "and so is a bare permission" (fmap (caught . bare) zones) [False, False, False]
   -- CR 608.2d: a choice an effect offers is announced while the effect is
   -- applied, so an opcode that gathers its objects through the pure
@@ -4442,6 +4477,22 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ReplacementEffect.PhaseR phasePattern {PhaseR.phases = (PhaseR.phases phasePattern) {PhasePattern.whosePhase = ControllerRelation.Neighbor (Neighbor.MkNeighbor SeatSide.Leftward PlayerRelation.AnyPlayer) Nothing}}
           other -> other
     Spec.assertBool s (Foldable.any (engineOnlyOffends . toTheLeft) (CardSpec.cardReplacementEffects card)) "and so is one watching the player to your left"
+  -- Unprinted: Parun.Engine.Event.Core queues a one-use damage replacement's
+  -- effects once, off the first of the simultaneous hits it replaces, so one
+  -- reading "that much" would need them summed. Soul Echo's reads it for the
+  -- whole turn; made one-use, it is rejected.
+  Spec.it s "no one-use damage replacement's effects read the damage" $ do
+    soulEcho <- S.printingOf s registry "Soul Echo"
+    let offenders = fmap fst (filter (Foldable.any (Foldable.any oneUseReadsDamage . CardSpec.surveyedAuthoredEffects) . snd) pool)
+        seen = fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any (not . Foldable.null . oneUseDamageEffects) . CardSpec.surveyedAuthoredEffects) . snd) pool)
+        authored = CardSpec.cardAuthoredEffects (S.combinedFace soulEcho)
+        once effect = case effect of
+          Effect.Replace replace -> Effect.Replace replace {Replace.uses = Uses.Once}
+          other -> other
+    Spec.assertBool s (Foldable.elem (CardName.MkCardName (Text.pack "Kill-Suit Cultist")) seen) "the sweep sees Kill-Suit Cultist's"
+    Spec.assertEqWith s "none reads it" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertBool s (not (Foldable.any oneUseReadsDamage authored)) "the real Soul Echo is accepted"
+    Spec.assertBool s (Foldable.any (oneUseReadsDamage . once) authored) "and the same card made one-use is rejected"
   -- CR 500.11 / 614.10a: Engine.walkToNextTurn and takeMarkedTurn look again
   -- after every skipped turn, so a mandatory turn skip that is never spent would
   -- loop them forever. See turnSkipOffends.
@@ -5651,6 +5702,42 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (Foldable.null slots)) "Nurturing Pixie binds its unrevealed return"
     Spec.assertBool s (hiddenMoveCountOffendsIn (CardSpec.cardAuthoredEffects face) (Value.Array (Array.MkArray (fmap asBound slots)))) "the return counted as bound is rejected"
 
+  -- CR 113.7a / 603.4 / 608.2h, swept over the pool. See standingSourceReads.
+  Spec.it s "CR 608.2h no resolving ability reads its own source off the battlefield" $ do
+    let offenders = fmap fst (filter (Foldable.any ((/= 0) . standingSourceReads . CardSpec.surveyedEncoding) . snd) pool)
+    Spec.assertEqWith s "only the cards whose question is the live board, or whose answer matters to the source alone" (List.sort (fmap (S.nameOf . Printing.card) offenders)) (List.sort (fmap (CardName.MkCardName . Text.pack) standingSourceReaders))
+  -- The REJECTING direction: real cards' last known reads rewritten as
+  -- battlefield counts, one per position; and positions that stay allowed.
+  Spec.it s "the lint itself catches a source read off the battlefield" $ do
+    let written name = fmap (Foldable.sum . fmap (standingSourceReads . CardSpec.encodeFace) . Card.Type.faces . Printing.card) (S.printingOf s registry name)
+        planted name = fmap (Foldable.sum . fmap (standingSourceReads . standing . CardSpec.encodeFace) . Card.Type.faces . Printing.card) (S.printingOf s registry name)
+        rejected (position, name) = do
+          real <- written name
+          Spec.assertEqWith s (name <> " is accepted as written") real 0
+          doctored <- planted name
+          Spec.assertBool s (doctored /= 0) (position <> " is rejected")
+        accepted (position, name) = do
+          real <- written name
+          Spec.assertEqWith s (position <> " is accepted") real 0
+    Foldable.traverse_
+      rejected
+      [ ("an intervening if", "Howling Mine"),
+        ("a clause condition", "Treasure Map"),
+        ("an amount", "Scroll of the Masters"),
+        ("a granted ability's condition", "Sorcerer's Wand"),
+        ("a delayed ability's intervening if", "Earthbender Ascension"),
+        ("an entry replacement's granted ability", "Progenitor Mimic")
+      ]
+    Foldable.traverse_
+      accepted
+      [ ("an untap restriction", "Winter Orb"),
+        ("a duration", "Zelyon Sword"),
+        ("an entry replacement's own condition", "Spark Double"),
+        ("an activation restriction", "Skarrgan Hellkite"),
+        ("a static ability an effect gives", "Chimeric Mass"),
+        ("whether the source is there at all", "Myr Servitor")
+      ]
+
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
 spec s registry corpus pool = Spec.describe s "Parun.Engine.Card" $ do
   effectLintSpec s registry corpus pool
@@ -6099,6 +6186,80 @@ hiddenMoveSlots effects =
         Just slot <- [MoveToZone.slot m]
         pure slot
 
+-- CR 113.7a / 603.4 / 608.2h: how many battlefield counts a resolving ability
+-- takes of its own source that ask it for a quality or an amount. A source that
+-- has left is no resident, so each reads nothing where Scope.OverBound on
+-- `self` reads it as it last existed. An intervening "if" and a mode resolve;
+-- the rest of an ability, and what is asked while the source is there (a
+-- duration, a static ability, an entry replacement), does not.
+standingSourceReads :: Value.Value -> Int
+standingSourceReads =
+  let source = FilterPositionLintSpec.atomJson Filter.Type.IsSource
+      text = Value.String . String.MkString . Text.pack
+      under key pairs = fmap Pair.value (filter ((== Text.pack key) . String.unwrap . Pair.name) pairs)
+      fields v = case v of Value.Object o -> Object.unwrap o; _ -> []
+      conjuncts v = case (under "type" (fields v), under "value" (fields v)) of
+        ([t], [Value.Array a]) | t == text "And" -> Foldable.concatMap conjuncts (Array.unwrap a)
+        _ -> [v]
+      onBattlefield v = under "type" (fields v) == [text "InZone"] && Foldable.concatMap (under "zone" . fields) (under "value" (fields v)) == [text "Battlefield"]
+      members v = under "type" (fields v) == [text "Members"]
+      offends pairs =
+        let asked = Foldable.concatMap conjuncts (under "filter" pairs)
+         in Foldable.any onBattlefield (under "scope" pairs)
+              && Foldable.elem source asked
+              && (Foldable.any (/= source) asked || not (Foldable.all members (under "aggregation" pairs)))
+      resolves = fmap Text.pack ["intervening", "modes"]
+      stands = fmap Text.pack ["duration", "modifications", "replacementEffects", "restrictions", "staticAbilities", "while"]
+      go resolving v = case v of
+        Value.Array a -> Foldable.sum (fmap (go resolving) (Array.unwrap a))
+        Value.Object o ->
+          let pairs = Object.unwrap o
+              ability = not (Foldable.null (under "modal" pairs))
+              at key = Foldable.elem key resolves || (resolving && not ability && Foldable.notElem key stands)
+           in fromEnum (resolving && offends pairs) + Foldable.sum (fmap (\p -> go (at (String.unwrap (Pair.name p))) (Pair.value p)) pairs)
+        Value.String _ -> 0
+        Value.Null _ -> 0
+        Value.Boolean _ -> 0
+        Value.Number _ -> 0
+   in go False
+
+-- The cards standingSourceReads finds, and why each stays.
+standingSourceReaders :: [String]
+standingSourceReaders =
+  -- The amount or the condition matters to the source alone.
+  ["Inferno of the Star Mounts", "_____ _____ Rocketship"]
+    -- A mana ability resolves at once (CR 605.3b).
+    <> ["Gyre Sage"]
+    -- No counter is put on or removed from a source that has left, so "if they
+    -- do" fails and "if you can't" holds.
+    <> ["Cheering Crowd", "Cocoon"]
+    -- A count of exactly none, which a departed source meets.
+    <> ["Erg Raiders"]
+    -- Its ruling exiles the token once Sauron has left.
+    <> ["Sauron, the Necromancer"]
+    -- Whether a melding card that has left is still controlled (gap #14849).
+    <> ["Gisela, the Broken Blade", "Graf Rats", "Hanweir Battlements", "Mishra, Claimed by Gix", "Titania, Voice of Gaea", "Urza, Lord Protector", "Vanille, Cheerful l'Cie"]
+
+-- Every last known read of the source in an encoding as the battlefield count
+-- standingSourceReads rejects.
+standing :: Value.Value -> Value.Value
+standing v = case v of
+  Value.Array (Array.MkArray vs) -> Value.Array (Array.MkArray (fmap standing vs))
+  Value.Object (Object.MkObject ps) ->
+    let named key = (== Text.pack key) . String.unwrap . Pair.name
+        lastKnown = Foldable.any (\p -> named "scope" p && Pair.value p == asBound Binding.triggerSource) ps
+        battlefield = Codec.encode (Scope.Codec.codec Keyword.Codec.codec) (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)) :: Scope.Scope Keyword.Keyword)
+        both f = Value.Object (Object.MkObject [Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack "And"))), Pair.MkPair (String.MkString (Text.pack "value")) (Value.Array (Array.MkArray [FilterPositionLintSpec.atomJson Filter.Type.IsSource, f]))])
+        rewritten p
+          | lastKnown && named "scope" p = p {Pair.value = battlefield}
+          | lastKnown && named "filter" p = p {Pair.value = both (Pair.value p)}
+          | otherwise = p {Pair.value = standing (Pair.value p)}
+     in Value.Object (Object.MkObject (fmap rewritten ps))
+  Value.String _ -> v
+  Value.Null _ -> v
+  Value.Boolean _ -> v
+  Value.Number _ -> v
+
 -- Scope.OverBound's AsBound reading of a slot, encoded, as a needle.
 asBound :: SlotName.SlotName -> Value.Value
 asBound slot = Codec.encode (Scope.Codec.codec Keyword.Codec.codec) (Scope.OverBound BoundReading.AsBound slot :: Scope.Scope Keyword.Keyword)
@@ -6410,8 +6571,8 @@ nonExileRidersOffend effect = case effect of
   Effect.GrantPlayFromExile grant -> GrantPlayFromExile.zone grant /= GrantZone.Exile && exileOnlyRiders grant
   _ -> False
 
--- Whether a play permission carries keywords, a budget other than a count of
--- casts, or an increase no target waives.
+-- Whether a play permission carries keywords or a budget other than a count of
+-- casts.
 exileOnlyRiders :: GrantPlayFromExile.GrantPlayFromExile -> Bool
 exileOnlyRiders grant =
   let unreadBudget allowance = case allowance of
@@ -6423,7 +6584,6 @@ exileOnlyRiders grant =
           PermissionVerb.CastAsAdventure -> False
    in not (Foldable.null (GrantPlayFromExile.keywords grant))
         || Foldable.any unreadBudget (GrantPlayFromExile.upTo grant)
-        || (GrantPlayFromExile.increase grant > 0 && Maybe.isNothing (GrantPlayFromExile.increaseUnless grant))
 
 -- CR 122.5 onto a GROUP of permanents under MovedKinds.EachAbsentKind, the one
 -- `kinds` arm Parun.Engine.Resolve.Arms.Counters's distributePair does not ask
@@ -6511,6 +6671,30 @@ sacrificeTriggerCaused p face =
         TriggerCondition.CausedBy narrowed -> caused (CausedBy.condition narrowed)
         _ -> False
    in Foldable.any (caused . TriggeredAbility.condition) (Face.triggeredAbilities face <> CardSpec.grantedTriggeredAbilities face <> CardSpec.delayedDeclarations face)
+
+-- Whether a face watches or counts things put into a zone from anywhere, a
+-- token's battlefield or a spell copy's stack among the origins, without asking
+-- for a card (CR 108.2b, 111.6, 707.10): a trigger, printed, granted or
+-- delayed, or a count of this turn's arrivals. An arrival on the battlefield
+-- may well be a token's.
+admitsNonCardArrival :: Face.Face Card.Type.Card -> Bool
+admitsNonCardArrival face =
+  let asksForCard f = case f of
+        Filter.Type.IsCard -> True
+        Filter.Type.And fs -> Foldable.any asksForCard fs
+        _ -> False
+      triggers condition = case condition of
+        TriggerCondition.PutIntoZone payload -> case PutIntoZoneTrigger.card payload of
+          ActingPermanent.Matching f -> (Set.null (PutIntoZoneTrigger.from payload) || Set.member Zone.Stack (PutIntoZoneTrigger.from payload)) && not (asksForCard f)
+          ActingPermanent.Self -> False
+        TriggerCondition.AnyOf conditions -> Foldable.any triggers conditions
+        TriggerCondition.CausedBy narrowed -> triggers (CausedBy.condition narrowed)
+        _ -> False
+      counts count = case Count.Type.scope count of
+        Scope.InHistory (EventShape.CardArrivedIn arrival) -> CardArrivedIn.to arrival /= Zone.Battlefield && not (asksForCard (Count.Type.filter count))
+        _ -> False
+   in Foldable.any (triggers . TriggeredAbility.condition) (Face.triggeredAbilities face <> CardSpec.grantedTriggeredAbilities face <> CardSpec.delayedDeclarations face)
+        || Foldable.any counts (CardSpec.cardCounts face)
 
 -- Whether a face authors a CR 614.1c sacrifice-any-number whose cause `p`
 -- accepts.

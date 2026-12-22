@@ -79,17 +79,12 @@
                               }
                             },
                             "filter": {
-                              "type": "IsSource"
+                              "type": "And",
+                              "value": []
                             },
                             "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
+                              "type": "OverBound",
+                              "value": "self"
                             }
                           }
                         },
@@ -134,17 +129,12 @@
                               }
                             },
                             "filter": {
-                              "type": "IsSource"
+                              "type": "And",
+                              "value": []
                             },
                             "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
+                              "type": "OverBound",
+                              "value": "self"
                             }
                           }
                         },

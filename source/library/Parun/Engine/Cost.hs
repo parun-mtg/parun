@@ -1685,9 +1685,9 @@ total :: PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keywor
 total pid oid cost gs = totalWith (spellAdjustments (asSpellProjected pid oid gs) (announcedRecords cost) Map.empty pid oid gs) cost
 
 -- CR 601.2f's increases and reductions for a SPELL being cast: the ones CARDS
--- generate (Parun.Engine.PlayerEffect, plus the spell's own text through
--- selfReductions below) plus CR 903.8's commander tax and the increase an exile
--- permission states (permissionIncrease). The tax joins the
+-- generate (Parun.Engine.PlayerEffect, plus the spell's own text and its
+-- permission's increase through selfReductions below) plus CR 903.8's
+-- commander tax. The tax joins the
 -- INCREASES rather than the printed mana cost, rule 903.8 wording it "an
 -- additional {2} for each previous time", so a reduction still applies
 -- afterwards.
@@ -1730,59 +1730,38 @@ spellAdjustments spell announced aiming pid oid gs =
                   (CostDirection.More, _, components) <- self
                   fmap ((,) CostScale.Once) components
           }
-      owed = fmap (\n -> ManaCost.MkManaCost [ManaSymbol.Generic n]) (filter (\n -> n /= 0) [Commander.tax pid oid gs, permissionIncrease pid oid gs])
+      owed = fmap (\n -> ManaCost.MkManaCost [ManaSymbol.Generic n]) (filter (\n -> n /= 0) [Commander.tax pid oid gs])
    in withSelf {CostAdjustments.increases = owed <> CostAdjustments.increases withSelf}
 
--- CR 601.2f: the increase the CR 601.3 permission an exiled `oid` carries puts on
--- `pid`'s cast of it -- Lightstall Inquisitor's "each spell cast this way costs
--- {1} more". Zero for a card anywhere else, or one whose permission is not
--- `pid`'s or not open (Expiry.permissionOpen), candidateCostsGiven's exile arm's
--- scoping, and zero for one a target can waive, which permissionCostChanges
--- applies once the targets are announced.
---
--- Unprinted: an increase no target waives on a graveyard card, kept out of
--- card data by Parun.EffectLintSpec's "no play permission outside exile
--- carries keywords, a land play's or per-type budget, or an unwaived increase".
---
--- Asked of the PRE-MOVE card, Commander.tax's reason: the permission is on the
--- card in exile and CR 400.7's spell on the stack has none, so this answers the
--- gate here and Parun.Engine.Cast.castSpellWith folds it into the candidates
--- before CR 601.2a's move (raiseCandidate).
-permissionIncrease :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
-permissionIncrease pid oid gs = case castPermission [Zone.Exile] pid oid gs of
-  Just permission | Maybe.isNothing (ExilePlayPermission.increaseUnless permission) -> ExilePlayPermission.increase permission
-  _ -> 0
-
--- CR 601.2c / 601.2f: the increase a target can waive, as the sentence
--- selfReductions asks of the announced targets -- Mavinda, Students' Advocate's
--- "If that spell doesn't target a creature you control, it costs {8} more to
--- cast this way". Read off the pre-move card by selfSentences and stamped on
--- the spell by Parun.Engine.Cast (Object.castCostChanges), since CR 601.2c's
--- targets come after CR 601.2a's move.
+-- CR 601.2c / 601.2f: the increase a CR 601.3 permission states, as a sentence
+-- selfReductions reads -- Lightstall Inquisitor's "each spell cast this way
+-- costs {1} more", or one the announced targets can waive, Mavinda, Students'
+-- Advocate's "If that spell doesn't target a creature you control, it costs {8}
+-- more to cast this way". Read off the pre-move card by selfSentences and
+-- stamped on the spell by Parun.Engine.Cast (Object.castCostChanges), since CR
+-- 400.7's spell on the stack has no permission.
 permissionCostChanges :: ExilePlayPermission.ExilePlayPermission -> [CostReduction.CostReduction]
-permissionCostChanges permission = case ExilePlayPermission.increaseUnless permission of
-  Just waiver
-    | ExilePlayPermission.increase permission > 0 ->
-        [ CostReduction.MkCostReduction
-            { CostReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic (ExilePlayPermission.increase permission)],
-              CostReduction.components = [],
-              CostReduction.perEach = Quantity.Type.Literal 1,
-              CostReduction.condition = Nothing,
-              CostReduction.whichTargets = Just waiver,
-              CostReduction.noneTargeted = True,
-              CostReduction.direction = CostDirection.More
-            }
-        ]
-  _ -> []
+permissionCostChanges permission = do
+  Monad.guard (ExilePlayPermission.increase permission > 0)
+  [ CostReduction.MkCostReduction
+      { CostReduction.amount = ManaCost.MkManaCost [ManaSymbol.Generic (ExilePlayPermission.increase permission)],
+        CostReduction.components = [],
+        CostReduction.perEach = Quantity.Type.Literal 1,
+        CostReduction.condition = Nothing,
+        CostReduction.whichTargets = ExilePlayPermission.increaseUnless permission,
+        CostReduction.noneTargeted = True,
+        CostReduction.direction = CostDirection.More
+      }
+    ]
 
 -- CR 400.7h: the keywords the CR 601.3 permission an exiled `oid` carries gives
 -- `pid`'s spell of it -- Durnan of the Yawning Portal's "that spell has
--- undaunted". Scoped and asked of the pre-move card for permissionIncrease's
--- reasons; Parun.Engine.Cast.castGrantsOf stamps them on the spell.
+-- undaunted". Asked of the pre-move card, CR 400.7's spell on the stack having
+-- no permission; Parun.Engine.Cast.castGrantsOf stamps them on the spell.
 --
 -- Unprinted: the keywords on a graveyard card, kept out of card data by
 -- Parun.EffectLintSpec's "no play permission outside exile carries keywords,
--- a land play's or per-type budget, or an unwaived increase".
+-- or a land play's or per-type budget".
 permissionKeywords :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Keyword.Type.Keyword]
 permissionKeywords pid oid gs = foldMap ExilePlayPermission.keywords (castPermission [Zone.Exile] pid oid gs)
 
@@ -1795,15 +1774,6 @@ castPermission zones pid oid gs = case Game.lookupObject oid gs of
       permission : _ <- Expiry.openPermissions pid oid gs ->
         Just permission
   _ -> Nothing
-
--- CR 601.2f: permissionIncrease added to one candidate's mana part,
--- Commander.taxCandidates' shape and reason. A cost with no mana part stays
--- unpayable.
-raiseCandidate :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
-raiseCandidate pid oid gs cost =
-  let owed = permissionIncrease pid oid gs
-      add (ManaCost.MkManaCost symbols) = ManaCost.MkManaCost (symbols <> [ManaSymbol.Generic owed])
-   in if owed == 0 then cost else cost {Cost.mana = fmap add (Cost.mana cost)}
 
 -- CR 601.2f / 113.6d: the reductions a spell's OWN text applies to its
 -- own cost -- the sentence Thrasta, Tempest's Roar prints out, and the one CR
@@ -1874,13 +1844,16 @@ selfReductions spell announced aiming pid oid gs =
 -- granted and keyword ones are read off `spell`, asSpellProjected's answer on
 -- `gs`, so the keywords are `spellKeywords`' reading.
 selfSentences :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [CostReduction.CostReduction]
-selfSentences spell pid oid gs = case (Game.lookupLayerOne oid gs, Game.cardOf oid gs, Game.faceOf oid gs) of
-  (Just obj, Just card, Just printedFace) ->
-    let printed = Face.costReductions (Projection.faceAsCast spell (Game.castingFaceOf obj card printedFace))
-        -- The permission's own, off the card before the move or the spell after it.
-        permitted = Object.castCostChanges obj <> foldMap permissionCostChanges (castPermission [Zone.Exile, Zone.Graveyard] pid oid gs)
-     in printed <> PC.grantedCostReductions spell <> Keyword.selfCostReductionsOf (PC.keywords spell) <> permitted
-  _ -> []
+selfSentences spell pid oid gs =
+  let own = case (Game.lookupLayerOne oid gs, Game.cardOf oid gs, Game.faceOf oid gs) of
+        (Just obj, Just card, Just printedFace) ->
+          let printed = Face.costReductions (Projection.faceAsCast spell (Game.castingFaceOf obj card printedFace))
+           in printed <> PC.grantedCostReductions spell <> Keyword.selfCostReductionsOf (PC.keywords spell)
+        _ -> []
+      -- The permission's own, off the card before the move or the spell after
+      -- it, whatever face the spell has: a face-down one is cast under it too.
+      permitted = foldMap Object.castCostChanges (Game.lookupObject oid gs) <> foldMap permissionCostChanges (castPermission [Zone.Exile, Zone.Graveyard] pid oid gs)
+   in own <> permitted
 
 -- CR 601.2a / 613.1f: the keywords of the spell `pid` is casting, printed and
 -- granted alike, with how many instances of each -- the one reader for what the

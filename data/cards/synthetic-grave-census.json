@@ -31,10 +31,7 @@
                                 "type": "Members"
                               },
                               "filter": {
-                                "type": "Not",
-                                "value": {
-                                  "type": "IsToken"
-                                }
+                                "type": "IsCard"
                               },
                               "scope": {
                                 "type": "InHistory",

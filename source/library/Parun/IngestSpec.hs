@@ -73,15 +73,18 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
     -- The check above passes over a card that does not render, so each card
     -- that does not has an empty marker, data/oracle-unrendered/SLUG.txt, one
     -- path per card so that parallel branches cannot conflict: a card that
-    -- stops rendering fails here, and one that starts loses its marker;
-    -- `parun oracle` syncs them. A listed card's rendered abilities go
-    -- unchecked until parsing and rendering are revisited; see #5488.
-    Spec.it s "the cards that do not render are exactly those listed" $ do
+    -- stops rendering fails here, and so does a marker naming no pool card. A
+    -- card that renders may keep its marker, since a renderer change and a card
+    -- can land in either order; `parun oracle` syncs them. A listed card's
+    -- rendered abilities go unchecked until parsing and rendering are
+    -- revisited; see #5488.
+    Spec.it s "each card that does not render is listed and each marker names a pool card" $ do
       let root = Registry.rootIn dataRoot
       markers <- Directory.listDirectory (root <> "/../oracle-unrendered")
       let listed = Set.fromList (filter within (fmap ((\name -> Text.unpack (Maybe.fromMaybe name (Text.stripSuffix (Text.pack ".txt") name))) . Text.pack) markers))
       let unrendered = Set.fromList (fmap (slug . fst) others)
-      Spec.assertEqWith s "listed, but renders or is no pool card (run `parun oracle`)" (Set.toList (Set.difference listed unrendered)) []
+          pool = Set.union unrendered (Set.fromList (fmap (slug . fst) rendered))
+      Spec.assertEqWith s "listed, but is no pool card (run `parun oracle`)" (Set.toList (Set.difference listed pool)) []
       Spec.assertEqWith s "does not render, but unlisted (run `parun oracle`)" (Set.toList (Set.difference unrendered listed)) []
 
   -- `parun ingest` stamps the text on every card MTGJSON has; a dungeon (CR

@@ -111,6 +111,10 @@
     "name": "Champions of Kamigawa",
     "releaseDate": "2004-10-01"
   },
+  "CLB": {
+    "name": "Commander Legends: Battle for Baldur's Gate",
+    "releaseDate": "2022-06-10"
+  },
   "CON": {
     "name": "Conflux",
     "releaseDate": "2009-02-06"
@@ -358,6 +362,10 @@
   "MBS": {
     "name": "Mirrodin Besieged",
     "releaseDate": "2011-02-04"
+  },
+  "MH2": {
+    "name": "Modern Horizons 2",
+    "releaseDate": "2021-06-18"
   },
   "MH3": {
     "name": "Modern Horizons 3",

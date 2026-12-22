@@ -79,6 +79,9 @@
                   "type": "And",
                   "value": [
                     {
+                      "type": "IsCard"
+                    },
+                    {
                       "type": "Not",
                       "value": {
                         "type": "IsSource"
