@@ -2,6 +2,7 @@
 
 module Parun.Types.PendingTrigger where
 
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
@@ -46,14 +47,16 @@ data PendingTrigger = MkPendingTrigger
     -- it to the stack object; TriggeredAbilitySource.createdAt says what reads
     -- it there.
     createdAt :: Maybe Timestamp.Timestamp,
-    -- | CR 603.2's trigger event, as logged with its event group, and Nothing
-    -- where the gatherer names none -- a state trigger (CR 603.8) and a
+    -- | CR 603.2's trigger event, as logged with its event group: for a
+    -- batch-scoped condition (CR 603.2c) every member of the group it matched,
+    -- in log order, and otherwise the one event. Nothing where the gatherer
+    -- names none -- a state trigger (CR 603.8) and a
     -- reflexive one (CR 603.12), which have no event at all. Neither can be a
     -- mana ability, nor can an inherent ability, CR 605.1b's middle clause
     -- naming events an inherent ability the rulebook states never watches. Read
     -- by Parun.Engine.ManaAbility.isTriggeredManaAbility, CR 605.5a asking what
     -- added the mana rather than only what the ability watches.
-    firedBy :: Maybe LoggedEvent.LoggedEvent,
+    firedBy :: Maybe (NonEmpty.NonEmpty LoggedEvent.LoggedEvent),
     -- | CR 610.3b's "after that ability triggered": the first event group after
     -- it triggered -- the trigger event's next, the reflexive entry's
     -- DelayedTrigger.armedIn (CR 603.12), or the next group of the board a

@@ -3322,6 +3322,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Wood"),
       -- CR 111.10r's Young Hero Role (Cut In).
       CardName.MkCardName (Text.pack "Young Hero"),
+      -- Lita, Mechanical Engineer's "a 5/5 colorless Vehicle artifact token named
+      -- Zeppelin with flying and crew 3".
+      CardName.MkCardName (Text.pack "Zeppelin"),
       -- Great Unclean One's and Nurgle's Rot's "a 1/3 black Demon creature token
       -- named Plaguebearer of Nurgle".
       CardName.MkCardName (Text.pack "Plaguebearer of Nurgle"),

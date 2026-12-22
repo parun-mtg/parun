@@ -2786,7 +2786,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         --
         -- CR 603.6a for WatchedAbility.CausedByEntry: the ability's firing event was
         -- a permanent entering, whichever side of the move its condition names, and
-        -- not an event riding the entry (Engine.triggeredEvent's entrant; Strict
+        -- not an event riding the entry (Engine.triggeredEvent's entrants; Strict
         -- Proctor's ruling of 2021-04-16 on "enters with" effects). Proved by
         -- data/scenarios's Strict Proctor scenarios. The entrant is read off the
         -- game its entry left (atEntry), not one state-based actions have changed
