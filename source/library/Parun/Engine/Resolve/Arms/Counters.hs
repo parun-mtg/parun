@@ -311,15 +311,13 @@ putCounters resolving source controller legal chosen put@PutCounters.MkPutCounte
       fmap (\picked -> ((target, Maybe.fromMaybe kind picked), n)) (Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.PlacedOn target)) controller offered)
   -- Parts putting one kind on one permanent are one placement of the sum
   -- (docs/decisions/a-dragon-chosen-for-two-colours-gets-its-counters-in-one-placement.md),
+  -- and every kind on it is one event (Event.putCountersTogether),
   -- so Hardened Scales adds one counter to a River Heralds' Boon whose two
   -- targets are one Merfolk (CR 614.5). The scenario
   -- river-heralds-boon-on-one-merfolk-is-one-placement-under-hardened-scales
   -- proves it.
-  let summed = Map.fromListWith (+) asked
-      placements = Maybe.mapMaybe (\key@(target, placedKind) -> fmap ((,,) target placedKind) (Map.lookup key summed)) (ListUtils.nubOrd (fmap fst asked))
-  -- CR 122.6's funnel per recipient, so CR 614's counter replacements apply
-  -- against each placement.
-  --
+  let summed = Map.fromListWith (Map.unionWith (+)) (fmap (\((target, placedKind), n) -> (target, Map.singleton placedKind n)) asked)
+      placements = Maybe.mapMaybe (\target -> fmap ((,) target) (Map.lookup target summed)) (ListUtils.nubOrd (fmap (fst . fst) asked))
   -- ONE event for the PLACEMENTS, every part's, which is the Event.simultaneously
   -- bracket: CR 608.2f processes an action taken on multiple objects
   -- simultaneously, and one written instruction is one such action however
@@ -349,10 +347,9 @@ putCounters resolving source controller legal chosen put@PutCounters.MkPutCounte
   mCause <- traverse (State.gets . Event.resolvingCounterCause) (maybe (Just controller) (Common.oneSeat legal resolving source controller gs) mPutter)
   placed <- case mCause of
     Just cause
-      | not (Foldable.null placements) -> Event.simultaneously . fmap Foldable.concat . Traversable.for placements $ \(target, placedKind, n) -> do
-          settled <- Event.putCountersWithin totalAtMost cause target placedKind n
-          pure
-            (Monad.guard (settled > 0) *> [(target, settled)])
+      | not (Foldable.null placements) -> do
+          landed <- Event.simultaneously (Event.putCountersTogether totalAtMost cause placements)
+          pure (filter ((> 0) . snd) (zip (fmap fst placements) (fmap Foldable.sum landed)))
     _ -> pure []
   -- PutCounters.slot: the recipients the funnel settled at least one counter
   -- on, so a placement CR 614 or CR 101.2 brought to none is not among them,
@@ -450,9 +447,8 @@ putCountersFrom resolving source controller legal (PutCountersFrom.MkPutCounters
         Nothing -> foldMap had (Slots.legalOne fromSlot legal >>= Recipient.objectOf)
   -- ONE event for the placements, the PutCounters arm's Event.simultaneously
   -- bracket and its reasons (CR 608.2f), spent only when something crosses.
-  -- ONE call per kind per permanent inside it, which is CR 614.16's own unit.
-  Monad.unless (Map.null tally) . Event.simultaneously . Foldable.for_ targets $ \target ->
-    Foldable.for_ (Map.toList tally) (uncurry (Event.putCounters (CounterCause.ByEffect controller) target))
+  Monad.unless (Map.null tally) . Monad.void . Event.simultaneously $
+    Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (fmap (\target -> (target, tally)) targets)
 
 -- CR 122.6: one counter of each kind `among` names, on what `ref` names: the
 -- kinds on its permanents, or those its trigger event bound (Aragorn, Company
@@ -461,8 +457,7 @@ putCountersFrom resolving source controller legal (PutCountersFrom.MkPutCounters
 -- interchangeable counters). `ref` is asked once per kind, in ascending kind
 -- order, every choice made before any counter lands (CR 608.2d), so Exotic
 -- Pets' "either of those tokens" is chosen kind by kind, each prompt naming
--- its kind. Then ONE CR 608.2f bracket, the PutCounters arm's, with one CR
--- 122.6 funnel call per counter.
+-- its kind. Then ONE CR 608.2f bracket, the PutCounters arm's.
 putCounterOfEachKind :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutCounterOfEachKind.PutCounterOfEachKind -> Game.Type.Game ()
 putCounterOfEachKind resolving source controller legal chosen (PutCounterOfEachKind.MkPutCounterOfEachKind among ref) = do
   gs <- State.get
@@ -471,8 +466,8 @@ putCounterOfEachKind resolving source controller legal chosen (PutCounterOfEachK
         CounterKindsFrom.KindsBound slot -> foldMap Map.keysSet (Binding.kindsOf slot (Slots.resolvingBindings resolving gs))
   picks <- Traversable.for kinds $ \kind -> fmap ((,) kind) (Common.askingObjects Common.Present (Just kind) resolving source controller legal chosen ref)
   cause <- State.gets (Event.resolvingCounterCause controller)
-  Monad.unless (Foldable.all (Foldable.null . snd) picks) . Event.simultaneously . Foldable.for_ picks $ \(kind, targets) ->
-    Foldable.for_ targets $ \target -> Event.putCounters cause target kind 1
+  Monad.unless (Foldable.all (Foldable.null . snd) picks) . Monad.void . Event.simultaneously . Event.putCountersTogether Nothing cause . Map.toList $
+    Map.fromListWith (Map.unionWith (+)) (Foldable.concatMap (\(kind, targets) -> fmap (\target -> (target, Map.singleton kind 1)) targets) picks)
 
 -- CR 201.4 via CR 608.2c: the players the PlayerRef names each name a card,
 -- and the names are stamped on the SOURCE, each under its chooser, so a later
@@ -843,13 +838,13 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
   -- "one or more counters" and the call Parun.Types.PutCounters already made.
   -- The two halves batch DIFFERENTLY, which the sweep below is what forces: one
   -- removal per kind PER FIRST OBJECT, since a removal is off one object and
-  -- rule 122.5 pairs it with one; one placement per kind PER DESTINATION, since
+  -- rule 122.5 pairs it with one; one placement PER DESTINATION, since
   -- CR 608.2f processes an action taken on several objects simultaneously and
   -- every pair's counters land on the destination its own answer named. Where
   -- `to` names ONE object -- every printing but Forgotten Ancient -- that is one
-  -- placement per kind for the whole instruction however many first objects the
+  -- placement for the whole instruction however many first objects the
   -- sweep gathered from; where it names a group the placements are one per
-  -- recipient per kind and batch no further, an arrival being on one object.
+  -- recipient and batch no further, an arrival being on one object.
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -1312,7 +1307,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
   let froms = Slots.objectRefObjects legal resolving controller source gs fromRef
   -- CR 608.2f's FIRST branch, and the whole reason the placement is not inside
   -- movePair: "in most cases, each such action is processed simultaneously", so
-  -- one written instruction puts ONE batch of each kind onto the destination
+  -- one written instruction puts ONE batch onto the destination
   -- however many first objects it took them off. The rule's individual fallback
   -- is for an action that CANNOT be simultaneous -- Soulfire Eruption's example,
   -- where a library can only be exiled off one card at a time -- and nothing
@@ -1326,15 +1321,15 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
   -- is that board.
   --
   -- ANSWERS how many counters made the whole journey, which is neither half on
-  -- its own: Event.putCounters reports what landed after CR 614.16, and a row
+  -- its own: Event.putCountersTogether reports what landed after CR 614.16, and a row
   -- that GREW the placement added counters that never came off a first object,
   -- so they were not moved. The minimum is the journey's overlap.
   --
   -- ONE destination or a GROUP of them is the branch here, and it is the whole
   -- of what the second side's ObjectRef buys: one destination gathers every
-  -- first object's counters into one batch per kind, where a group has the
+  -- first object's counters into one batch, where a group has the
   -- player say how many of each kind land on each recipient, so the placements
-  -- are one per recipient per kind and can batch no further -- an arrival is on
+  -- are one per recipient and can batch no further -- an arrival is on
   -- one object. Ascending by recipient and then by kind (Map.toList), so a
   -- transcript is deterministic either way, and SUMMED, since "moved this way"
   -- counts counters and not kinds.
@@ -1342,7 +1337,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
   -- The cause is Event.resolvingCounterCause's: Goldberry, River-Daughter's
   -- "move ... If you do" is CR 118.12's cost, and CR 122.5's move a put.
   cause <- State.gets (Event.resolvingCounterCause controller)
-  let place to (kind, n) = fmap (min n) (Event.putCounters cause to kind n)
+  let place batches = fmap (Foldable.sum . fmap Foldable.sum . zipWith (Map.intersectionWith min) (fmap snd batches)) (Event.putCountersTogether Nothing cause batches)
   -- One written instruction is one CR 608.2f action, whatever the kinds that
   -- cross, so the whole move is one bracket: Captain Marvel, Apex Avenger sees
   -- Fate Transfer's two kinds arrive at once. The scenario
@@ -1350,10 +1345,10 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
   moved <- Event.simultaneously $ case recipients of
     [to] -> do
       taken <- fmap (Map.unionsWith (+)) (traverse (movePair to) froms)
-      fmap Foldable.sum (traverse (place to) (Map.toList taken))
+      place [(to, taken)]
     firstTo : secondTo : moreTo -> do
       allocated <- fmap (Map.unionsWith (Map.unionWith (+))) (traverse (distributePair (firstTo :| (secondTo : moreTo))) froms)
-      fmap Foldable.sum (traverse (\(to, batch) -> fmap Foldable.sum (traverse (place to) (Map.toList batch))) (Map.toList allocated))
+      place (Map.toList allocated)
     -- A destination naming no object at all: an illegal slot at resolution (CR
     -- 608.2b), a player recipient, or a filter nothing on the battlefield
     -- matches. Nothing crosses and nothing is asked, and the slot below is
@@ -1430,13 +1425,12 @@ proliferate source controller legal targeted =
             -- CR 122.6: through the single funnel, and a player's through theirs, one
             -- CR 608.2f bracket.
             KindStep.Another -> Event.simultaneously $ do
-              Foldable.for_ picks $ \(oid, picked) ->
-                Foldable.for_ picked $ \kind -> Event.putCounters (CounterCause.ByEffect controller) oid kind 1
+              Monad.void (Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (Maybe.mapMaybe (\(oid, picked) -> fmap (\kind -> (oid, Map.singleton kind 1)) picked) picks))
               Monad.void
                 ( Event.putPlayerCounters
                     ( do
                         (pid, Just kind) <- playerPicks
-                        pure (CounterCause.ByEffect controller, pid, kind, 1)
+                        pure (CounterCause.ByEffect controller, pid, Map.singleton kind 1)
                     )
                 )
             -- Clockspinning's: the one kind chosen above is the one kind offered
@@ -1465,12 +1459,12 @@ anotherOrRemoveOne source controller gs candidates = do
       else do
         answer <- Game.choose (Prompt.ChooseMixedCounterRemoval (Decide.deciderFor controller gs) controller source CounterSpread.FromAmongAtMost owed offered)
         pure (Cost.flattenMixed (if Cost.dividesMixedRemoval CounterSpread.FromAmongAtMost owed offered answer then answer else Map.empty))
-  -- CR 122.6 for a counter put, one CR 608.2f bracket for both halves.
-  Event.simultaneously . Foldable.for_ (Map.toList offered) $ \(oid, kinds) ->
-    Foldable.for_ (Map.keys kinds) $ \kind ->
-      if Map.member (oid, kind) removed
-        then Event.removeCounters oid kind 1
-        else Monad.void (Event.putCounters (CounterCause.ByEffect controller) oid kind 1)
+  -- CR 122.6 for a counter put, one CR 608.2f bracket for both halves. The puts
+  -- first, so their CR 616.1 loops read the board before the removals.
+  Event.simultaneously $ do
+    let kept oid = Map.filterWithKey (\kind _ -> not (Map.member (oid, kind) removed))
+    Monad.void (Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (filter (not . Map.null . snd) (Map.toList (Map.mapWithKey kept offered))))
+    Foldable.for_ (Map.keys removed) $ \(oid, kind) -> Event.removeCounters oid kind 1
 
 -- CR 701.39a: "bolster N" -- put N +1/+1 counters on a creature you control
 -- with the least toughness, or tied for least. The prompt is raised only for a
@@ -1890,7 +1884,7 @@ gainPlayerCounters resolving source controller legal (PlayerCounters.MkPlayerCou
           pid <- recipients
           Just n <- [Common.evaluateForRecipient viewOf context gs resolving source pid quantity]
           Monad.guard (n > 0)
-          pure (CounterCause.ByEffect controller, pid, kind, Integer.toNaturalSaturating n)
+          pure (CounterCause.ByEffect controller, pid, Map.singleton kind (Integer.toNaturalSaturating n))
       )
 
 removePlayerCounters :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RemovePlayerCounters.RemovePlayerCounters -> Game.Type.Game ()

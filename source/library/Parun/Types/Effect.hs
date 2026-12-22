@@ -452,8 +452,7 @@ data Effect card ability
     Counter Counter.Counter
   | -- | CR 122.6: put this many counters of this kind on the permanents the
     -- ObjectRef names, with any further placements of the same instruction
-    -- (CR 608.2f), one call to Event.putCounters apiece since CR 614.16
-    -- replaces one placement at a time.
+    -- (CR 608.2f), each permanent's counters one event to CR 614.16.
     PutCounters PutCounters.PutCounters
   | -- | CR 608.2d: divide an amount among any number of the objects a ref
     -- names, as a player chooses, bound for a later instruction to read.

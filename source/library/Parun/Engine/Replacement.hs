@@ -933,9 +933,9 @@ affected event = case event of
   ProposedEvent.WouldEnter oid -> ([oid], [])
   ProposedEvent.WouldDealDamage de -> (Maybe.maybeToList (Recipient.objectOf (DamageEvent.target de)), Maybe.maybeToList (Recipient.playerOf (DamageEvent.target de)))
   ProposedEvent.WouldBeDestroyed oid _ _ -> ([oid], [])
-  ProposedEvent.WouldPutCounters _ oid _ _ -> ([oid], [])
+  ProposedEvent.WouldPutCounters _ oid _ -> ([oid], [])
   ProposedEvent.WouldLoseCountersToDamage oid _ _ -> ([oid], [])
-  ProposedEvent.WouldPutPlayerCounters _ pid _ _ -> ([], [pid])
+  ProposedEvent.WouldPutPlayerCounters _ pid _ -> ([], [pid])
   ProposedEvent.WouldCreateTokens pid _ -> ([], [pid])
   ProposedEvent.WouldBeginPhase _ pid -> ([], [pid])
   ProposedEvent.WouldTurnFaceUp oid _ -> ([oid], [])
@@ -1066,10 +1066,7 @@ matchesPrinted viewOf gs event candidate =
         -- matchingEnteringCounters gate likewise. Proved by the scenarios
         -- hardened-scales-adds-nothing-to-counters-vorinclex-already-halved-to-zero
         -- and melira-applies-to-no-poison-counter-vorinclex-already-halved-to-zero.
-        (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _), ProposedEvent.WouldPutCounters cause oid kind n) ->
-          -- Our own encoding convention, not a rule: `whichKind = Nothing` means
-          -- any kind, never no kind.
-          --
+        (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _), ProposedEvent.WouldPutCounters cause oid kinds) ->
           -- CR 110.1 / 122.6: the pattern's object is a PERMANENT, so a card
           -- given counters in another zone is none of its business, whatever
           -- its filter says. Proved by the scenario
@@ -1078,22 +1075,14 @@ matchesPrinted viewOf gs event candidate =
           -- `onWhat` reads the row's own context, so IsSource names the row's
           -- source (Mowu, Loyal Companion's "on Mowu"). Proved by the scenario
           -- mowu-puts-one-more-plus-one-counter-only-on-itself.
-          n > 0
-            && maybe True (== kind) (CounterPattern.whichKind pat)
+          not (Map.null (matchingCounters pat kinds))
             && Set.member oid (GameState.battlefield gs)
             && matchesPutter gs candidate (CounterPattern.subject pat) cause
             && matchesController gs candidate (CounterPattern.whose pat) oid
             && matchesFiltered viewOf gs candidate (CounterPattern.onWhat pat) oid
-        -- CR 122.1 / 614.1: the same pattern against a PLAYER recipient. A
-        -- pattern naming a kind admits none of these: `whichKind` is the object
-        -- kinds, and a player can hold no counter of one (see
-        -- Parun.Types.CounterPattern), so Hardened Scales stays off a poison
-        -- counter without saying so. `whichPlayerKind` is the player domain's
-        -- kind (Melira, the Living Cure's "poison counters").
-        (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _), ProposedEvent.WouldPutPlayerCounters cause pid kind n) ->
-          n > 0
-            && Maybe.isNothing (CounterPattern.whichKind pat)
-            && maybe True (== kind) (CounterPattern.whichPlayerKind pat)
+        -- CR 122.1 / 614.1: the same pattern against a PLAYER recipient.
+        (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _), ProposedEvent.WouldPutPlayerCounters cause pid kinds) ->
+          not (Map.null (matchingPlayerCounters pat kinds))
             && matchesPutter gs candidate (CounterPattern.subject pat) cause
             && maybe False (\rel -> matchesPlayer gs candidate rel pid) (CounterPattern.onWho pat)
         -- CR 614.16 at the ENTRY level: the counters this permanent is entering
@@ -2380,9 +2369,8 @@ enteringPutter :: GameState.GameState -> ObjectId.ObjectId -> Maybe PlayerId.Pla
 enteringPutter gs oid named = Foldable.asum [named, Projection.controllerOf oid gs]
 
 -- Those of them a row's pattern admits: the shares whose putter its subject
--- admits, each cut to the kind it names. CR 614.16's rows name no kind (Doubling
--- Season doubles any counter), and `whichKind = Nothing` is this module's "any
--- kind" for the reason the WouldPutCounters arm gives. No empty share is kept.
+-- admits, each cut to the kind it names (matchingCounters). No empty share is
+-- kept.
 --
 -- Nor a kind the permanent can't have put on it (CR 122.6, 101.2): that placement
 -- can't happen, so no row may modify it (CR 614.17c). Judged on the subject as
@@ -2392,9 +2380,25 @@ matchingEnteringCounters :: GameState.GameState -> ReplacementCandidate.Replacem
 matchingEnteringCounters gs candidate pat oid =
   let admitted named pending
         | maybe False (matchesPutter gs candidate (CounterPattern.subject pat) . CounterCause.ByEffect) (enteringPutter gs oid named) =
-            Map.filterWithKey (\k v -> v > 0 && maybe True (== k) (CounterPattern.whichKind pat) && not (CounterRestriction.prohibited oid k gs)) pending
+            Map.filterWithKey (\k _ -> not (CounterRestriction.prohibited oid k gs)) (matchingCounters pat pending)
         | otherwise = Map.empty
    in Map.filter (not . Map.null) (Map.mapWithKey admitted (enteringCountersOf gs oid))
+
+-- The kinds of one placement a row's pattern reaches, and so the ones it scales.
+-- Our own encoding convention, not a rule: `whichKind = Nothing` means any kind,
+-- never no kind. A kind at zero is no longer one the event would put (CR 616.1f).
+matchingCounters :: CounterPattern.CounterPattern -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural
+matchingCounters pat = Map.filterWithKey (\k n -> n > 0 && maybe True (== k) (CounterPattern.whichKind pat))
+
+-- matchingCounters for a player recipient. A pattern naming a kind reaches none
+-- of these: `whichKind` is the object kinds, and a player can hold no counter of
+-- one (see Parun.Types.CounterPattern), so Hardened Scales stays off a poison
+-- counter without saying so. `whichPlayerKind` is the player domain's kind
+-- (Melira, the Living Cure's "poison counters").
+matchingPlayerCounters :: CounterPattern.CounterPattern -> Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural -> Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural
+matchingPlayerCounters pat kinds
+  | Maybe.isJust (CounterPattern.whichKind pat) = Map.empty
+  | otherwise = Map.filterWithKey (\k n -> n > 0 && maybe True (== k) (CounterPattern.whichPlayerKind pat)) kinds
 
 -- CR 614.1a: apply a scaling to a number. "Plus one" and "twice that many" are
 -- the same operation with different data, and so is Furnace of Rath's doubling
@@ -3782,11 +3786,11 @@ affectedChooserOf gs event = case event of
     -- target, so nothing deals damage to one.
     Recipient.ToPile _ -> Nothing
   ProposedEvent.WouldBeDestroyed oid _ _ -> Projection.controllerOf oid gs
-  ProposedEvent.WouldPutCounters _ oid _ _ -> Projection.controllerOf oid gs
+  ProposedEvent.WouldPutCounters _ oid _ -> Projection.controllerOf oid gs
   ProposedEvent.WouldLoseCountersToDamage oid _ _ -> Projection.controllerOf oid gs
   -- CR 616.1's affected player is the one the event happens to, which for a
   -- counter put on a PLAYER is that player -- not the one putting it.
-  ProposedEvent.WouldPutPlayerCounters _ pid _ _ -> Just pid
+  ProposedEvent.WouldPutPlayerCounters _ pid _ -> Just pid
   ProposedEvent.WouldCreateTokens pid _ -> Just pid
   -- CR 616.1's "affected player": a step, phase or turn beginning affects no
   -- object, so the player whose turn it is chooses among applicable skips.
@@ -5900,9 +5904,9 @@ asThrow event = case event of
   ProposedEvent.WouldLoseLife {} -> Nothing
   ProposedEvent.WouldGainLife {} -> Nothing
 
-asCounters :: ProposedEvent.ProposedEvent -> Maybe (ObjectId.ObjectId, CounterKind.CounterKind Keyword.Type.Keyword, Natural.Type.Natural)
+asCounters :: ProposedEvent.ProposedEvent -> Maybe (ObjectId.ObjectId, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
 asCounters event = case event of
-  ProposedEvent.WouldPutCounters _ oid kind n -> Just (oid, kind, n)
+  ProposedEvent.WouldPutCounters _ oid kinds -> Just (oid, kinds)
   ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
   ProposedEvent.WouldChangeZone {} -> Nothing
   ProposedEvent.WouldEnter _ -> Nothing
@@ -5928,9 +5932,9 @@ asCounters event = case event of
 -- asCounters' player half. The CAUSE is dropped by both, for the same reason: what
 -- the funnel needs back is the placement to carry out, and the provenance has
 -- already been read by every row that could apply.
-asPlayerCounters :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, PlayerCounterKind.PlayerCounterKind, Natural.Type.Natural)
+asPlayerCounters :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural)
 asPlayerCounters event = case event of
-  ProposedEvent.WouldPutPlayerCounters _ pid kind n -> Just (pid, kind, n)
+  ProposedEvent.WouldPutPlayerCounters _ pid kinds -> Just (pid, kinds)
   ProposedEvent.WouldChangeZone {} -> Nothing
   ProposedEvent.WouldEnter _ -> Nothing
   ProposedEvent.WouldDealDamage _ -> Nothing

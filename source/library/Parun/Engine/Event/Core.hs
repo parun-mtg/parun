@@ -3739,11 +3739,13 @@ apply settle batch applied batchPrevented candidate event =
           pure Nothing
     -- Unreachable: `applies` admits PlaneswalkR only against WouldPlaneswalk.
     (ReplacementEffect.PlaneswalkR {}, _) -> pure (Just event)
-    -- CR 122.6/614.1: Hardened Scales/Doubling Season scale a counter placement.
-    (ReplacementEffect.CounterR (CounterR.MkCounterR _ scaling _), ProposedEvent.WouldPutCounters cause oid kind n) -> do
+    -- CR 122.6/614.1: Hardened Scales/Doubling Season scale a counter placement,
+    -- every kind of it the pattern matches in this one application (CR 614.5).
+    (ReplacementEffect.CounterR (CounterR.MkCounterR pat scaling _), ProposedEvent.WouldPutCounters cause oid kinds) -> do
       Replacement.consume (ReplacementCandidate.identity candidate)
       gs <- State.get
-      pure (Just (ProposedEvent.WouldPutCounters cause oid kind (Replacement.scale gs candidate scaling n)))
+      let scaled = fmap (Replacement.scale gs candidate scaling) (Replacement.matchingCounters pat kinds)
+      pure (Just (ProposedEvent.WouldPutCounters cause oid (Map.union scaled kinds)))
     -- CR 122.1: the same rewrite against a player -- Vorinclex, Monstrous Raider's
     -- "on a permanent or player". Through the same `scale`, so the two recipients
     -- cannot disagree about what doubling or halving means.
@@ -3760,11 +3762,13 @@ apply settle batch applied batchPrevented candidate event =
     -- putPlayerCounters' prohibition check, is not stopped by it -- so a
     -- Vorinclex applied after it still doubles the one counter. Proved by
     -- data/scenarios/melira-the-living-cure-*.
-    (ReplacementEffect.CounterR (CounterR.MkCounterR _ scaling barsAdditional), ProposedEvent.WouldPutPlayerCounters cause pid kind n) -> do
+    (ReplacementEffect.CounterR (CounterR.MkCounterR pat scaling barsAdditional), ProposedEvent.WouldPutPlayerCounters cause pid kinds) -> do
       Replacement.consume (ReplacementCandidate.identity candidate)
-      Monad.when barsAdditional (State.modify' (Counters.barPlayerCounters candidate pid kind))
+      let matched = Replacement.matchingPlayerCounters pat kinds
+      Monad.when barsAdditional . Foldable.for_ (Map.keys matched) $ \kind -> State.modify' (Counters.barPlayerCounters candidate pid kind)
       gs <- State.get
-      pure (Just (ProposedEvent.WouldPutPlayerCounters cause pid kind (Replacement.scale gs candidate scaling n)))
+      let scaled = fmap (Replacement.scale gs candidate scaling) matched
+      pure (Just (ProposedEvent.WouldPutPlayerCounters cause pid (Map.union scaled kinds)))
     -- CR 614.16 at the ENTRY level: the counters this permanent is entering with,
     -- scaled where they sit -- in the pending map, before flushEnteringCounters
     -- places them. The same rewrite as the arm above, one level up, which is what
@@ -3778,9 +3782,7 @@ apply settle batch applied batchPrevented candidate event =
     -- enters, and CR 614.12 lets that rider come from a source other than the
     -- permanent itself -- so CR 614.5's "only one opportunity" spends this row
     -- across EVERY pending kind its pattern matches, here, in this one
-    -- application. The nested counter-placement loop this arm replaced raised a
-    -- WouldPutCounters event per kind and so handed the row an opportunity per
-    -- kind: events the rules do not have. Parun.ReplacementSpec's Perennation
+    -- application. Parun.ReplacementSpec's Perennation
     -- group is the proof -- a permanent returning with a hexproof counter and an
     -- indestructible counter is asked for exactly ONE order between Doubling
     -- Season and an opponent's Vorinclex, and both kinds land on the side that
@@ -4317,9 +4319,17 @@ runEntry settle diverting origin given oid = do
 -- read it at Parun.Engine.Resolve.Arms.Objects's Effect.CounterAndMark arm, and a move of
 -- counters reads it to count what crossed.
 putCounters :: CounterCause.CounterCause -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
-putCounters = putCountersWithin Nothing
+putCounters cause oid kind n = fmap (Foldable.sum . Foldable.concatMap Map.elems) (putCountersTogether Nothing cause [(oid, Map.singleton kind n)])
 
--- The funnel itself, with a limit on the total of the settled kind the settled
+-- The funnel itself, over every placement one action makes: each permanent named
+-- once, with all the kinds it is given (CR 608.2f). One event per permanent, so
+-- CR 616.1 orders its rows once and each gets one opportunity over every kind
+-- (CR 614.5). Every loop runs before any counter lands, so none reads a board a
+-- simultaneous counter has changed. Answers what landed, per placement. Proved by the
+-- scenarios unexpected-fangs-orders-doubling-season-and-vorinclex-once-for-both-kinds
+-- and m-benga-does-not-double-a-counter-arriving-with-the-ones-that-animate-atmospheric-greenhouse.
+--
+-- `totalAtMost` is a limit on the total of the settled kind the settled
 -- object may reach: PutCounters.totalAtMost's reading, asked after CR 616.1's loop
 -- because the loop settles the count it limits, and landing what fits (CR 609.3).
 -- A permanent already past the limit takes none and loses none.
@@ -4329,25 +4339,28 @@ putCounters = putCountersWithin Nothing
 -- AHEAD of the loop: a placement that can't happen admits only a
 -- self-replacement (CR 614.17c), and no CounterR is one, so the loop is skipped
 -- whole and Hardened Scales and Doubling Season are never ordered.
-putCountersWithin :: Maybe Natural.Type.Natural -> CounterCause.CounterCause -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
-putCountersWithin totalAtMost cause oid kind n = do
-  asToughness <- State.gets (Counters.loyaltyAsToughness oid kind)
-  if asToughness
-    then n <$ State.modify' (Counters.moveToughness oid (toInteger n))
-    else putCountersSettled totalAtMost cause oid kind n
-
--- putCountersWithin past Modification.LoyaltyIsToughness's redirect.
-putCountersSettled :: Maybe Natural.Type.Natural -> CounterCause.CounterCause -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
-putCountersSettled totalAtMost cause oid kind n = do
-  prohibited <- State.gets (CounterRestriction.prohibited oid kind)
-  resolved <- if prohibited then pure Nothing else resolveCounters cause oid kind n
-  case resolved of
-    Nothing -> pure 0
-    Just (target, settledKind, settledCount) -> do
-      gs <- State.get
-      let already = maybe 0 (Map.findWithDefault 0 settledKind . Object.counters) (Game.lookupObject target gs)
-          room total = total - min total already
-      Counters.settleCounters (CounterCause.putter cause) target settledKind (maybe settledCount (min settledCount . room) totalAtMost)
+--
+-- Loyalty on a permanent whose loyalty is its toughness moves that instead,
+-- past the loop (Modification.LoyaltyIsToughness).
+putCountersTogether :: Maybe Natural.Type.Natural -> CounterCause.CounterCause -> [(ObjectId.ObjectId, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)] -> Game.Type.Game [Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural]
+putCountersTogether totalAtMost cause placements = do
+  resolved <- Traversable.for placements $ \(oid, asked) -> do
+    gs <- State.get
+    let (toughness, counters) = Map.partitionWithKey (\kind _ -> Counters.loyaltyAsToughness oid kind gs) asked
+        allowed = Map.filterWithKey (\kind _ -> not (CounterRestriction.prohibited oid kind gs)) counters
+    settled <- if Map.null allowed then pure Nothing else resolveCounters cause oid allowed
+    pure (oid, toughness, settled)
+  board <- State.get
+  let capped target = Map.mapWithKey $ \kind n ->
+        let already = maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target board)
+         in maybe n (\total -> min n (total - min total already)) totalAtMost
+      settling (oid, _, settled) = case settled of
+        Nothing -> (CounterCause.putter cause, oid, Map.empty)
+        Just (target, kinds) -> (CounterCause.putter cause, target, capped target kinds)
+  landed <- Counters.settleCounters (fmap settling resolved)
+  Traversable.for (zip resolved landed) $ \((oid, toughness, _), kinds) -> do
+    Foldable.for_ toughness $ \n -> State.modify' (Counters.moveToughness oid (toInteger n))
+    pure (Map.union toughness kinds)
 
 -- CR 122.6a: putCounters with the rule's DEFAULT putter -- "if the effect doesn't
 -- specify a player, the object's controller puts those counters on it". Every
@@ -4383,9 +4396,9 @@ putOwnCounters oid kind n = do
 -- 614.12 for it. What reaches THIS door is a placement onto a permanent that has
 -- already entered, which rule 614.12 says nothing about, so the exclusion has no
 -- subject here.
-resolveCounters :: CounterCause.CounterCause -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> Game.Type.Game (Maybe (ObjectId.ObjectId, CounterKind.CounterKind Keyword.Type.Keyword, Natural.Type.Natural))
-resolveCounters cause oid kind n = do
-  outcome <- applyReplacements (ProposedEvent.WouldPutCounters cause oid kind n)
+resolveCounters :: CounterCause.CounterCause -> ObjectId.ObjectId -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> Game.Type.Game (Maybe (ObjectId.ObjectId, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural))
+resolveCounters cause oid kinds = do
+  outcome <- applyReplacements (ProposedEvent.WouldPutCounters cause oid kinds)
   pure (outcome >>= Replacement.asCounters)
 
 -- CR 119.3 / 119.4 / 119.5 / 120.4c: settle how much life a player actually
