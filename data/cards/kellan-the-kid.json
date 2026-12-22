@@ -97,49 +97,54 @@
                         "value": {
                           "offer": {
                             "restriction": {
-                              "type": "Measures",
-                              "value": {
-                                "comparison": "AtMost",
-                                "measure": "ManaValue",
-                                "operand": {
-                                  "type": "OfBound",
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "Or",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Artifact"
+                                    },
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Battle"
+                                    },
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Creature"
+                                    },
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Enchantment"
+                                    },
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Planeswalker"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "Measures",
                                   "value": {
+                                    "comparison": "AtMost",
                                     "measure": "ManaValue",
-                                    "slot": "thatSpell"
+                                    "operand": {
+                                      "type": "OfBound",
+                                      "value": {
+                                        "measure": "ManaValue",
+                                        "slot": "thatSpell"
+                                      }
+                                    }
                                   }
                                 }
-                              }
+                              ]
                             },
                             "withoutPayingManaCost": true
                           },
                           "ref": {
                             "type": "EachCardInHiddenZone",
                             "value": {
-                              "filter": {
-                                "type": "Or",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Artifact"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Battle"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Enchantment"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Planeswalker"
-                                  }
-                                ]
-                              },
                               "scope": {
                                 "type": "Scoped",
                                 "value": {
