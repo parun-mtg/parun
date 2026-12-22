@@ -1672,13 +1672,15 @@ affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
       -- CR 601.2i: the candidate is the turn's nth cast matching the Filter, on a
       -- turn the scope admits, as Parun.Engine.PlayerEffect.nthCast reads
       -- CostModifier.onlyNth: each earlier cast as it was cast (CR 608.2i), and
-      -- POSITIONALLY (Game.castsBefore), so a spell never cast matches nothing.
+      -- POSITIONALLY (Game.castsBefore). A spell still being cast (Object.castFrom,
+      -- CR 601.2a) follows every cast the log holds, so CR 601.2b offers a granted
+      -- cost; a spell never cast (CR 707.10) matches nothing.
       -- Only casts the Filter admits count, as Wild-Magic Sorcerer's ruling
       -- (2021-07-23) reads the construction: its first spell from exile each
       -- turn has cascade "even if it's not the first spell you've cast that
       -- turn". data/scenarios/planechase/tardis-bay-* prove it, the heir
       -- planar controller's one the turn scope.
-      nthCastFor framed f (TurnOrdinal.MkTurnOrdinal scope n) = case Game.castsBefore oid gs of
+      nthCastFor framed f (TurnOrdinal.MkTurnOrdinal scope n) = case Foldable.asum [Game.castsBefore oid gs, Foldable.toList (Game.castsInLog (Turn.eventsThisTurn gs)) <$ (Object.castFrom =<< Game.lookupObject oid gs)] of
         Nothing -> False
         Just earlier ->
           let active = TurnRegisters.activePlayer (GameState.turn gs)

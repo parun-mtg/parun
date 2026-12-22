@@ -73,9 +73,9 @@ data Affected
     -- exile, the command zone and the stack -- which is what the printed phrase
     -- says. CR 400.1 lists the zones; nothing narrows the phrase further.
     --
-    -- Given an ordinal, only the spell that is the turn's nth cast matching the
-    -- Filter, on a turn the scope admits, as Parun.Types.CostModifier.onlyNth
-    -- reads (TARDIS Bay).
+    -- Given an ordinal, only the spell that is, or is being cast as, the
+    -- turn's nth cast matching the Filter, on a turn the scope admits, as
+    -- Parun.Types.CostModifier.onlyNth reads (TARDIS Bay).
     --
     -- Given an amount, the number the Filter's EnclosingAmount operand compares
     -- against, read for the SOURCE at each projection (CR 611.3a) --
