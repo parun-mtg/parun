@@ -72,7 +72,8 @@ data CastingPermission
     -- mana and its other components, only when the permission is used (Ghitu
     -- Fire's {2}, Molten Exhale's behold). A condition reading a keyword's
     -- optional cost (CR 702.194b) holds once that cost is declared: Quantum
-    -- Reduction's teamwork. The name is the delayed ability (CR 603.7g,
+    -- Reduction's teamwork. One naming a target slot is judged on the targets
+    -- announced (CR 601.2c): Flash Photography. The name is the delayed ability (CR 603.7g,
     -- Face.delayedAbilities) a cast using the permission any time a sorcery
     -- couldn't have been cast (CR 307.5a) creates, Spider Climb's. The
     -- PermissionCost is what a cast using the permission pays rather than the
