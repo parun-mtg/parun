@@ -30,14 +30,14 @@ spec s = Spec.describe s "Parun.Codec.CostSubject" $ do
     Common.assertCodec
       s
       CostSubject.codec
-      (CostSubject.Type.Activations (ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing ProhibitedCost.EveryCost))
+      (CostSubject.Type.Activations (ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing ProhibitedCost.EveryCost False))
       " {\"type\":\"Activations\",\"value\":{}} "
   Spec.it s "Activations, every criterion" $
     Common.assertCodec
       s
       CostSubject.codec
-      (CostSubject.Type.Activations (ActivationCriteria.MkActivationCriteria (Just (KeywordDesignator.OfFamily KeywordFamily.Equip)) (Just AbilityKind.NonManaAbility) (Just LoyaltyKind.LoyaltyAbility) (Just (AbilityName.MkAbilityName (Text.pack "tap"))) ProhibitedCost.WithTapSymbol))
-      " {\"type\":\"Activations\",\"value\":{\"grantedBy\":{\"type\":\"OfFamily\",\"value\":\"Equip\"},\"whichAbility\":\"tap\",\"whichCost\":\"WithTapSymbol\",\"whichKind\":\"NonManaAbility\",\"whichLoyalty\":\"LoyaltyAbility\"}} "
+      (CostSubject.Type.Activations (ActivationCriteria.MkActivationCriteria (Just (KeywordDesignator.OfFamily KeywordFamily.Equip)) (Just AbilityKind.NonManaAbility) (Just LoyaltyKind.LoyaltyAbility) (Just (AbilityName.MkAbilityName (Text.pack "tap"))) ProhibitedCost.WithTapSymbol True))
+      " {\"type\":\"Activations\",\"value\":{\"grantedBy\":{\"type\":\"OfFamily\",\"value\":\"Equip\"},\"thisAbility\":true,\"whichAbility\":\"tap\",\"whichCost\":\"WithTapSymbol\",\"whichKind\":\"NonManaAbility\",\"whichLoyalty\":\"LoyaltyAbility\"}} "
   Spec.it s "SpecialActions" $
     Common.assertCodec
       s

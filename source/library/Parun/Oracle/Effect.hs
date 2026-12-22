@@ -343,9 +343,14 @@ steps context cs = case cs of
         (body, ns) <- clause afterIt d {Clause.ifTaken = Nothing} <> clause afterIt {Target.earlier = filter (/= ObjectRef.InSlot Target.selfSlot) (Target.earlier afterIt)} d {Clause.ifTaken = Nothing}
         let low = lowered context body
             -- Free: another player's action reads "If the player does, they
-            -- draw a card." (Skullknocker Ogre).
+            -- draw a card." (Skullknocker Ogre), or "If the player does, untap
+            -- that creature." (Apathy).
+            theirs = case Clause.optionality c of
+              Optionality.Optional (PlayerRef.Relative PlayerRelation.You) _ -> False
+              Optionality.Optional _ _ -> True
+              Optionality.Mandatory -> False
             readings =
-              (Text.pack " If you do, ", low) : (Monad.guard (Text.isInfixOf (Text.pack "that player draws") low) *> [(Text.pack " If the player does, ", Text.Extra.replace ('t' :| "hat player draws") (Text.pack "they draw") low)])
+              (Text.pack " If you do, ", low) : ((Text.pack " If the player does, ", low) <$ Monad.guard theirs) <> (Monad.guard (Text.isInfixOf (Text.pack "that player draws") low) *> [(Text.pack " If the player does, ", Text.Extra.replace ('t' :| "hat player draws") (Text.pack "they draw") low)])
         (opening, text) <- readings
         fmap ((first <> opening <> text, ms <> ns) :) (steps (noted context [c, d]) rest)
     | Clause.ifTaken d == Just (IfTaken.NoneTaken (NonEmpty.singleton i)),
@@ -777,7 +782,12 @@ instructions context es = case es of
               on <- Target.object context Target.Each ref
               these <- traverse (\q -> Object.counters (Target.keyword context) (PutCountersPart.kind q) (PutCountersPart.quantity q)) parts
               pure (Prose.listing "and" these <> Text.pack " on " <> Target.wording on, Target.mentions on)
-            else fmap (Bifunctor.first (Prose.listing "and")) (placements context parts)
+            else do
+              -- Free: those on one object together (Arwen, Mortal Queen).
+              let apart = fmap (NonEmpty.:| []) parts
+                  grouped = NonEmpty.groupBy (\a b -> PutCountersPart.ref a == PutCountersPart.ref b) parts
+              gs <- ListUtils.nubOrd [apart, grouped]
+              fmap (Bifunctor.first (Prose.listing "and")) (placements context gs)
         fmap (Predicate.MkPredicate Nothing (Text.pack "put " <> items) [] mentioned Nothing False :) (instructions (noting context [e]) rest)
   -- Shields alike but for their recipients, as Oracle text puts them in one:
   -- "Prevent the next 1 damage that would be dealt to each creature and each
@@ -901,16 +911,17 @@ returnOf context e =
               Just (NonEmpty.toList refs)
         _ -> Nothing
 
--- | Each placement as "[counters] on [object]", each object named in the
+-- | Each group of placements as "[counters] on [object]", each object named in the
 -- context of those before it, and every object mentioned.
-placements :: Target.Context -> [PutCountersPart.PutCountersPart] -> [([Text.Text], [SlotName.SlotName])]
+placements :: Target.Context -> [NonEmpty.NonEmpty PutCountersPart.PutCountersPart] -> [([Text.Text], [SlotName.SlotName])]
 placements context ps = case ps of
   [] -> [([], [])]
-  p : rest -> do
-    ref <- Target.object context Target.Each (PutCountersPart.ref p)
-    these <- Object.counters (Target.keyword context) (PutCountersPart.kind p) (PutCountersPart.quantity p)
-    (items, mentioned) <- placements context {Target.earlier = Target.earlier context <> [PutCountersPart.ref p]} rest
-    pure (these <> Text.pack " on " <> Target.wording ref : items, Target.mentions ref <> mentioned)
+  group : rest -> do
+    let on = PutCountersPart.ref (NonEmpty.head group)
+    ref <- Target.object context Target.Each on
+    these <- traverse (\p -> Object.counters (Target.keyword context) (PutCountersPart.kind p) (PutCountersPart.quantity p)) (NonEmpty.toList group)
+    (items, mentioned) <- placements context {Target.earlier = Target.earlier context <> [on]} rest
+    pure (Prose.listing "and" these <> Text.pack " on " <> Target.wording ref : items, Target.mentions ref <> mentioned)
 
 -- | The instruction's continuous effect, if it is one.
 modifyTarget :: Effect.Effect card ability -> Maybe (ModifyTarget.ModifyTarget ability)
@@ -1223,6 +1234,16 @@ joined context predicates = case predicates of
         -- Thousand-Eyed's "You gain 1 life and draw a card").
         statedAndImperative = Monad.guard ((fmap Target.wording (Predicate.subject p) == Just (Text.pack "you")) && not (Predicate.implied p) && Predicate.implied q) *> [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
         andImperative = Monad.guard (Maybe.isNothing (Predicate.subject p) && Predicate.implied q) *> [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
+        -- Free: two amounts alike said once (Lifeblood Hydra's "you gain life
+        -- and draw cards equal to its power").
+        sharedAmount = do
+          let split v = let (before, amount) = Text.Extra.breakOn (Text.pack " equal to ") v in (before, amount) <$ Monad.guard (not (Text.null amount))
+              you r = fmap Target.wording (Predicate.subject r) == Just (Text.pack "you")
+          Monad.guard (you p && (you q || Predicate.implied q))
+          (gained, amount) <- split (Predicate.verb p)
+          (drawn, amount') <- split (Predicate.verb q)
+          Monad.guard (amount == amount')
+          [(Prose.sentence (clauseText p {Predicate.verb = gained} <> Text.pack " and " <> drawn <> amount) <> trailing q, allMentions p <> Predicate.mentions q)]
         -- Free: an imperative joined to a stated subject (Vampire Gourmand).
         imperativeAnd = Monad.guard (Predicate.implied p && not (Predicate.implied q)) *> [(Prose.sentence (Predicate.verb p <> Text.pack " and " <> clauseText q) <> trailing q, allMentions p <> allMentions q)]
         -- Free: "you" and another player given one instruction, "each" (Commander
@@ -1279,6 +1300,7 @@ joined context predicates = case predicates of
                 (Monad.guard (fmap Target.wording (Predicate.subject q) == Just (Text.pack "you")) *> [(Prose.sentence (clauseText p <> Text.pack " and " <> clauseText q) <> trailing q, allMentions p <> allMentions q)])
                   <> [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
                   <> [(Prose.sentence ((if Predicate.implied p then Predicate.verb p else clauseText p) <> Text.pack ", then " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
+                  <> sharedAmount
                   -- Free: two imperatives joined by "and" (Make It So's "create a 1/1
                   -- red Officer creature token and draw two cards").
                   <> (Monad.guard (Predicate.implied p && Predicate.implied q) *> [(Prose.sentence (Predicate.verb p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)])

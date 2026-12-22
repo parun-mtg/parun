@@ -482,7 +482,7 @@ stackedFacts stamp loyalty = AbilityFacts.MkAbilityFacts stamp Nothing AbilityKi
 
 -- IsActivatedAbility's criteria: none, one loyalty kind, and boast.
 everyActivation :: ActivationCriteria.ActivationCriteria Keyword.Keyword
-everyActivation = ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing ProhibitedCost.EveryCost
+everyActivation = ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing ProhibitedCost.EveryCost False
 
 loyaltyCriteria :: LoyaltyKind.LoyaltyKind -> ActivationCriteria.ActivationCriteria Keyword.Keyword
 loyaltyCriteria kind = everyActivation {ActivationCriteria.whichLoyalty = Just kind}
@@ -3135,7 +3135,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- decoded with no costs listed still meets the default criterion.
     Spec.it s "abilityMeets: EveryCost needs no listed cost" $ do
       let facts costs = AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility (Set.fromList costs)
-          criteria = ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing
+          criteria cost = ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing cost False
       Spec.assertBool s (Filter.abilityMeets (criteria ProhibitedCost.EveryCost) (facts [])) "none listed"
       Spec.assertBool s (Filter.abilityMeets (criteria ProhibitedCost.EveryCost) (facts [ProhibitedCost.WithTapSymbol])) "only {T} listed"
       Spec.assertBool s (not (Filter.abilityMeets (criteria ProhibitedCost.WithTapSymbol) (facts [ProhibitedCost.EveryCost]))) "no {T}"

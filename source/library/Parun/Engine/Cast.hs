@@ -3121,6 +3121,10 @@ projectedKeywords oid gs = Map.keysSet (Projection.keywordsOf oid gs)
 -- through (Aven Mindcensor), or Nothing for the whole of it. A card outside it
 -- is not offered
 -- (docs/decisions/whether-a-card-outside-a-narrowed-search-can-be-cast-while-searching.md).
+--
+-- A token awaiting CR 704.5d there is no card (CR 108.2b) and couldn't move to
+-- the stack (CR 111.8), so it is not offered:
+-- cr-108-2b-a-token-in-a-library-is-not-offered-face-down-while-searching.
 castableWhileSearching :: Maybe (Set.Set ObjectId.ObjectId) -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
 castableWhileSearching portion pid gs =
   let allowed oid face facing =
@@ -3137,7 +3141,7 @@ castableWhileSearching portion pid gs =
         facing <- castFacings (Projection.project oid (asProposed oid (Face.name face) Facing.FaceUp gs))
         Monad.guard (allowed oid face facing)
         pure (oid, Face.name face, facing)
-   in Foldable.concatMap proposals (filter (\oid -> maybe True (Set.member oid) portion) (Game.zoneMembers Zone.Library pid gs))
+   in Foldable.concatMap proposals (filter (\oid -> maybe True (Set.member oid) portion) (Game.cardsIn Zone.Library pid gs))
 
 -- CR 608.2g: everything a cast an EFFECT offers must still satisfy, given the
 -- candidate costs that offer supplies. `castable`'s conjuncts minus the two the
@@ -5118,7 +5122,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
               -- CR 601.2b: which keyword's candidate this is, for CR 702.74a's
               -- "if its evoke cost was paid" and CR 702.138b's "escaped".
               -- An evoke is recorded as printed (Keyword.paidAsPrinted).
-              State.modify' (\g -> stampCastUsing (fmap (\keyword -> Projection.paidWording keyword sid g) castFor) sid g)
+              State.modify' (\g -> stampCastUsing (fmap (\keyword -> Projection.paidWording (CandidateCost.instanced chosenCandidate) keyword sid g) castFor) sid g)
               State.modify' (stampCastInstance (CandidateCost.instanced chosenCandidate) sid)
               -- CR 400.7g: and, where that keyword was GRANTED rather than
               -- printed, the spell keeps the ability itself. Stamped HERE and not

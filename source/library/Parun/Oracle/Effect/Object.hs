@@ -393,7 +393,12 @@ movedCounters context m = case (MoveCounters.kinds m, MoveCounters.slot m) of
     counter <- counters (Target.keyword context) kind quantity
     from <- Target.object context Target.Each (MoveCounters.from m)
     to <- Target.object context Target.Each (MoveCounters.to m)
-    [Predicate.MkPredicate Nothing (Text.pack "move " <> counter <> Text.pack " from " <> Target.wording from <> Text.pack " onto " <> Target.wording to) [] (Target.mentions from <> Target.mentions to) Nothing False]
+    -- Free: a target other than the first is "a second" (Daghatar the Adamant).
+    let second = case MoveCounters.to m of
+          ObjectRef.InSlot s | Just (Filter.Type.Not (Filter.Type.IsBound _)) <- Map.lookup s (Target.slots context) >>= TargetSlot.filter -> fmap (Text.pack "a second " <>) (Maybe.maybeToList (Text.stripPrefix (Text.pack "another ") (Target.wording to)))
+          _ -> []
+    onto <- Target.wording to : second
+    [Predicate.MkPredicate Nothing (Text.pack "move " <> counter <> Text.pack " from " <> Target.wording from <> Text.pack " onto " <> onto) [] (Target.mentions from <> Target.mentions to) Nothing False]
   _ -> []
 
 -- | CR 509.1b: "Target creature can't block this turn" (Blinding Flare), the
@@ -606,7 +611,11 @@ moved context m
               eachPlayer = do
                 Monad.guard (everyGraveyard && Text.isSuffixOf graveyards what)
                 pure (Text.pack "each player returns " <> Text.replace graveyards (Text.pack " from their graveyard") what <> Text.pack " to their hand")
-          Text.pack "return " <> what <> Text.pack " to " <> zone : eachPlayer
+              -- CR 400.3: "return this card to your hand" (Michelangelo, on the Scene).
+              thisCard = case ref of
+                ObjectRef.InSlot s | s == Target.becameSlot, Map.lookup s (Target.bound context) == Just (Text.pack "~") -> [Text.pack "return ~ to your hand"]
+                _ -> []
+          Text.pack "return " <> what <> Text.pack " to " <> zone : eachPlayer <> thisCard
         Zone.Battlefield
           | yours,
             plain || riders == EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped} ->

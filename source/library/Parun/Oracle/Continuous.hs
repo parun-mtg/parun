@@ -13,6 +13,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Filter
@@ -24,7 +25,6 @@ import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Arithmetic as Arithmetic
-import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
@@ -54,7 +54,6 @@ import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
-import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
@@ -608,16 +607,6 @@ combatRestrictions context attached enchants rs =
           | affected' == affected'' -> restricted a (Text.pack "can't block and can't be blocked") : combatRestrictions context attached enchants rest
         r : rest -> one r : combatRestrictions context attached enchants rest
 
--- | CR 508.1d: "This creature attacks each combat if able." (Crazed Goblin), a
--- requirement on the source to attack. A requirement with a defender, a
--- condition or a count is not spelled out here.
-attackRequirement :: Target.Context -> Maybe Text.Text -> [TargetSlot.TargetSlot] -> AttackRequirement.AttackRequirement -> [Text.Text]
-attackRequirement context attached enchants r = case r of
-  AttackRequirement.MkAttackRequirement affected'@(Affected.Matching Filter.Type.IsSource) Nothing Nothing Nothing _ RequirementArity.EachSubject -> do
-    subject <- ruled context attached enchants affected'
-    [Prose.sentence (Target.wording subject <> Text.pack " attacks each combat if able")]
-  _ -> []
-
 -- | A static ability's rule for players (CR 604.1) making spells of a
 -- description cost more mana to cast (CR 601.2f): "Red spells cost {2} more
 -- to cast.", "Creature spells your opponents cast cost {1} more to cast.",
@@ -632,19 +621,25 @@ playerRule context a =
       disjoined g = case g of
         Filter.Type.Or _ -> True
         _ -> False
+      -- Spells of either of two colors, each said apart: "Red creature spells
+      -- and green creature spells" (High Seas).
+      split gs = case List.partition disjoined gs of
+        ([Filter.Type.Or colors], rest) | Foldable.all (\g -> case g of Filter.Type.HasColor _ -> True; _ -> False) colors -> fmap (\c -> Filter.Type.And (c : rest)) (Foldable.toList colors)
+        _ -> [Filter.Type.And gs]
    in case a of
         PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related relation) Nothing zones Nothing (PlayerEffect.ModifyCost (CostModifier.MkCostModifier CostSubject.Spells f Nothing Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.Increase k)))
           | Set.null zones,
             not (Foldable.null (ManaCost.unwrap k)),
-            not (Foldable.any disjoined (conjuncts f)) -> do
+            not (Foldable.any disjoined (Foldable.concatMap conjuncts (split (conjuncts f)))) -> do
               casters <- case relation of
                 PlayerRelation.AnyPlayer -> [Text.empty]
                 PlayerRelation.Opponent -> [Text.pack " your opponents cast"]
                 PlayerRelation.You -> [Text.pack " you cast"]
                 _ -> []
               let spell = Filter.noun (Text.pack "spell") (Just (Text.pack "spells"))
-              p <- Filter.phrase f (Target.keyword context)
-              many <- Filter.describe Filter.Plural Target.permanent (Filter.merge p spell)
+              many <- fmap (Prose.listing "and") . Traversable.for (split (conjuncts f)) $ \g -> do
+                p <- Filter.phrase g (Target.keyword context)
+                Filter.describe Filter.Plural Target.permanent (Filter.merge p spell)
               [Prose.sentence (many <> casters <> Text.pack " cost " <> Cost.manaCost k <> Text.pack " more to cast")]
         _ -> []
 

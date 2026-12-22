@@ -62,6 +62,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Modification as Modification
@@ -548,6 +549,7 @@ resolveCardBacked runSubgame oid rest printingId = do
             Monad.when defiant (State.modify' (\g -> g {GameState.objects = Foldable.foldr (Map.adjust (\o -> o {Object.attachedInDefiance = True})) (GameState.objects g) arrivals}))
             -- After the move, against the instances the permanent has.
             State.modify' (\g -> Foldable.foldr settlePromises g arrivals)
+            State.modify' (\g -> Foldable.foldr settleEvoke g arrivals)
             -- CR 400.7d / 707.2: once it has entered as whatever it copied,
             -- the permanent keeps its cast board only for its own abilities.
             State.modify' (\g -> Foldable.foldr (Event.forgetCastBoard snd) g arrivals)
@@ -738,6 +740,20 @@ settlePromises oid gs = case Game.lookupObject oid gs of
         (paid', promises') = Foldable.foldl' settle (Object.paidCosts obj, promises) gifts
         settledObject = obj {Object.paidCosts = paid'}
      in if Foldable.null gifts then gs else Game.recordChoice Chosen.Players acquisition (const (Just promises')) oid (gs {GameState.objects = Map.insert oid settledObject (GameState.objects gs)})
+
+-- CR 702.74a / 607.5: "if its evoke cost was paid" asks about the instance the
+-- trigger belongs to, so a permanent that entered without the instance paid for
+-- (Object.castInstance) forgets the payment, an equal instance it kept having
+-- none. Settled as it enters and not re-asked: only an enters trigger reads it,
+-- and one on the stack outlasts its source's evoke (CR 113.7a). The scenarios
+-- cr-702-74a-subtlety-evoked-for-* prove it.
+settleEvoke :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+settleEvoke oid gs =
+  let evoked obj = fmap Keyword.familyOf (Object.castUsing obj) == Just (Just KeywordFamily.Evoke)
+      forget obj = obj {Object.castUsing = Nothing, Object.castInstance = Nothing}
+   in if Foldable.any evoked (Game.lookupObject oid gs) && not (Projection.hasCastInstance oid gs)
+        then gs {GameState.objects = Map.adjust forget oid (GameState.objects gs)}
+        else gs
 
 -- CR 400.7b's "an ability ... that functions on the battlefield", asked of one
 -- part of a grant. A keyword by Keyword.functionsOnBattlefield; a whole quoted

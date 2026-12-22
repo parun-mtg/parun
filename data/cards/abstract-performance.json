@@ -153,20 +153,8 @@
                             "type": "EachCardFromAmong",
                             "value": {
                               "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "IsInZone",
-                                    "value": "Exile"
-                                  },
-                                  {
-                                    "type": "Not",
-                                    "value": {
-                                      "type": "HasCardType",
-                                      "value": "Land"
-                                    }
-                                  }
-                                ]
+                                "type": "IsInZone",
+                                "value": "Exile"
                               },
                               "slot": "firstPile"
                             }
@@ -175,20 +163,8 @@
                             "type": "EachCardFromAmong",
                             "value": {
                               "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "IsInZone",
-                                    "value": "Exile"
-                                  },
-                                  {
-                                    "type": "Not",
-                                    "value": {
-                                      "type": "HasCardType",
-                                      "value": "Land"
-                                    }
-                                  }
-                                ]
+                                "type": "IsInZone",
+                                "value": "Exile"
                               },
                               "slot": "secondPile"
                             }

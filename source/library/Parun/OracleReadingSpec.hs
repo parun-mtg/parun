@@ -37,6 +37,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Keyword as Keyword
@@ -97,12 +98,16 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
 
   -- A card built from its printed face alone (Parun.Ingest.Reading): one mode per
   -- kind of mana, a star, a static ability, tokens, an Aura, a land that may enter
-  -- tapped, a cost paid as an ability resolves, a preparation card, and a
-  -- power below zero.
+  -- tapped, a cost paid as an ability resolves, a preparation card, a power
+  -- below zero, a spell that can't be countered, counters it enters with, a
+  -- creature that must attack, a rule for players, an Aura that keeps its host
+  -- tapped, and a counter for each color of mana spent.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Skyrider Elf"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
-    Foldable.for_ wanted $ \name -> Spec.assertEqWith s name (fmap (Reading.card . fmap printed . Foldable.toList . Card.faces) (named name)) (fmap Right (named name))
+    Foldable.for_ wanted $ \name -> do
+      Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
+      Spec.assertEqWith s name (fmap (Reading.card . fmap printed . Foldable.toList . Card.faces) (named name)) (fmap Right (named name))
 
   Spec.it s "reads no card with something left unread" $ do
     let alone types text = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.fromList types) []) Nothing Nothing Map.empty
@@ -143,13 +148,13 @@ unsaid face passages =
       renamed a = Foldable.any (\names -> Foldable.any (Foldable.any ((== Meaning.said a) . Meaning.said) . Ability.parse (Oracle.scopeOf face) {Scope.lax = True} names . fst) passages) (take 24 (List.permutations (slotNames a)))
       silent a = not (defining a || Set.member (Meaning.written (Meaning.said a)) known || renamed a)
       keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> ks; _ -> []) first)
-      parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf (Static.changes x) (Static.restrictions x); _ -> []) first)
+      parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf x; _ -> []) first)
       -- Whatever no passage could say.
-      rest = face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.combatRestrictions = [], Face.characteristicPT = Nothing}
+      rest = face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.untapRestrictions = [], Face.counterability = Counterability.Counterable, Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
                <> fmap (Text.pack . show) (Set.toList (Set.difference (Map.keysSet (Face.keywords face)) keywords))
-               <> fmap Text.pack (filter (\p -> Set.notMember p parts) (Meaning.partsOf (Face.staticAbilities face) (Face.combatRestrictions face)))
+               <> fmap Text.pack (filter (\p -> Set.notMember p parts) (Meaning.partsOf (ruledBy face)))
                <> (Monad.guard (rest /= bare face) *> [Text.pack "a field no text says"])
            )
 
@@ -168,9 +173,9 @@ misread face passages =
         Ability.Keywords ks -> Foldable.all (\k -> Map.member k (Face.keywords face)) ks
         -- A sentence may state part of what the data puts in one ability, or
         -- more than one of its abilities.
-        Ability.Static x -> Foldable.all (\p -> Set.member p parts) (Meaning.partsOf (Static.changes x) (Static.restrictions x))
+        Ability.Static x -> Foldable.all (\p -> Set.member p parts) (Meaning.partsOf x)
         _ -> False
-      parts = Set.fromList (Meaning.partsOf (Face.staticAbilities face) (Face.combatRestrictions face))
+      parts = Set.fromList (Meaning.partsOf (ruledBy face))
       agrees (passage, readings) = Foldable.any keyworded readings || holds readings || Foldable.any (\names -> holds (Ability.parse (Oracle.scopeOf face) {Scope.lax = True} names passage)) namings
    in fmap fst (filter (\p -> not (Foldable.null (snd p)) && not (agrees p)) passages)
 
@@ -183,7 +188,12 @@ held face =
     <> fmap Ability.Triggered (Face.triggeredAbilities face)
     <> fmap Ability.Entering (Face.replacementEffects face)
     <> fmap Ability.Rule (Face.playerAbilities face)
+    <> (case Face.counterability face of Counterability.CantBeCountered c -> [Ability.Uncounterable c]; Counterability.Counterable -> [])
     <> foldMap (defined face) (Face.characteristicPT face)
+
+-- | What a face says of permanents and lays down for them.
+ruledBy :: Face.Face Card.Card -> Static.Statics
+ruledBy face = Static.MkStatics {Static.changes = Face.staticAbilities face, Static.restrictions = Face.combatRestrictions face, Static.requirements = Face.attackRequirements face, Static.untapping = Face.untapRestrictions face}
 
 -- | What a characteristic-defining ability says of the numbers the face prints
 -- as stars, for one of both or one of each.
@@ -207,3 +217,4 @@ slotNames a =
         Ability.Entering _ -> []
         Ability.Defining _ _ -> []
         Ability.Rule _ -> []
+        Ability.Uncounterable _ -> []

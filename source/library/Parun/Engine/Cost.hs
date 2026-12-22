@@ -885,6 +885,15 @@ permitsCastForetold pid oid gs = Maybe.fromMaybe False $ do
 -- kentaro-the-smiling-cat-pays-3-for-a-prototyped-blitz-automaton and
 -- as-foretold-casts-a-prototyped-blitz-automaton-for-0-at-3-time-counters prove
 -- it of a standing grant.
+--
+-- So is a cost an effect grants "equal to its mana cost": the grant applies to
+-- the card as the prototyped cast has it (CR 601.3e, 719.3a) and its cost is
+-- re-read off that mana cost (CR 702.1b's Fire//Ice), CR 719.4 notwithstanding.
+-- The scenarios
+-- underworld-breach-escapes-a-prototyped-blitz-automaton-for-its-prototype-cost
+-- and
+-- dream-devourer-foretells-blitz-automaton-and-it-is-cast-prototyped-for-one-red
+-- prove it.
 candidateCostsGiven :: Bool -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> [CandidateCost.CandidateCost]
 candidateCostsGiven permitted projected spell pid name oid gs =
   candidateCostsOn id permitted projected spell pid name oid gs

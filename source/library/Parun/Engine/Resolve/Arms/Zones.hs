@@ -33,7 +33,6 @@ import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Discover as Discover
-import qualified Parun.Engine.EntryRestriction as EntryRestriction
 import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
@@ -468,34 +467,11 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                 _ -> Common.askingObjects offered Nothing resolving source controller legal chosen r
               -- CR 608.2d: a pick of what to exile is offered only what this
               -- resolution can cause to be exiled (The Master, Multiplied), and
-              -- a pick of what moves onto the battlefield is offered
-              -- only what can enter: not what an entry prohibition bars (the
-              -- funnel's EntryRestriction.prohibited gate, and its entry loop's
-              -- first ask, prohibitedArrival), nor an Aura CR
-              -- 303.4f would find nothing to enchant (CR 303.4g). The Aura test
-              -- is the funnel's, for a move whose riders leave the host to it.
-              -- Not implemented: the same filter on a pick from a hand or a graveyard
-              -- (#14207).
+              -- a pick of what moves onto the battlefield only what can enter.
               offered
-                | zone == Zone.Battlefield = Common.Possible State.get enterable
+                | zone == Zone.Battlefield = Common.Possible State.get (Common.canEnter resolving source controller legal entry)
                 | zone == Zone.Exile = Common.Possible State.get (Common.mayBeActedOn CausedAct.Exile resolving source controller)
                 | otherwise = Common.Present
-              enterable target g =
-                let barred = maybe False (\from -> EntryRestriction.prohibited target from g) (Game.zoneOf target g)
-                    shown = if EntryRiders.transformed entry then Attach.showingFace (fmap Face.name (Game.cardOf target g >>= Card.backFace)) target g else g
-                    asItself = Maybe.isNothing (EntryRiders.faceDown entry) && Seq.null (EntryRiders.characteristics entry)
-                    plainEntry = Maybe.isNothing (EntryRiders.attachedTo entry) && asItself
-                    owner = fmap Object.owner (Game.lookupObject target g)
-                    chooser = case EntryRiders.under entry of
-                      EntryController.Instructed who -> Common.oneSeat legal resolving source controller g who
-                      EntryController.EachOwner -> owner
-                      EntryController.Stated Nothing -> owner
-                      EntryController.Stated (Just who) -> Common.oneSeat legal resolving source controller g who
-                    hostless = case chooser of
-                      Just who -> plainEntry && Set.member Subtype.Aura (Projection.subtypesOf target shown) && Foldable.null (Attach.entryHostsFor who target shown)
-                      Nothing -> False
-                    refused = asItself && EntryRestriction.prohibitedArrival chooser target shown
-                 in not barred && not refused && not hostless
           -- A move stating its origin finds only what is in that zone: Tinybones,
           -- Bauble Burglar's "from their graveyard" with a discarded card madness
           -- exiled.
@@ -1923,9 +1899,9 @@ lookAt resolving source controller legal chosen (LookAt.MkLookAt ref slot looker
 -- CR 608.2c: Parun.Types.Guess. `right` is cleared first, so where no guess is
 -- made neither "guessed right" nor "guessed wrong" holds: bindAmountSlot writes
 -- the source too, where an earlier resolution's outcome (a double striker's
--- first trigger) would otherwise be read. A fence: Master of Predicaments' cast
--- reads the cards' slot, empty then, and every later clause of The Toymaker's
--- Trap hangs off its "If you do", so no board in the pool observes the clear.
+-- first trigger) would otherwise be read. A fence: every later clause of The
+-- Toymaker's Trap hangs off its "If you do", so no board in the pool observes
+-- the clear.
 --
 -- Cards are named first and bound -- Master of Predicaments' "choose a card in
 -- your hand" is the ref's CR 608.2d question, asked through askingObjects like
@@ -1934,7 +1910,9 @@ lookAt resolving source controller legal chosen (LookAt.MkLookAt ref slot looker
 -- Pendulum's controller decides whether to reveal knowing it, and the truth is
 -- read off the cards once the answer is in: GuessOver.AnyCard holds when any
 -- matches, so Liar's Pendulum's guess over an empty hand is still made. Under
--- GuessOver.TheCard, no card, or several, is no guess (CR 609.3).
+-- GuessOver.TheCard no guess about no card is right, whatever the answer
+-- (Gollum, Scheming Guide's ruling on an empty library), so the outcome is wrong
+-- and nobody is asked; several cards are no guess (CR 609.3).
 --
 -- A secret number is revealed once the guess is in, or with nobody to guess,
 -- and none left unrevealed is no guess (CR 609.3). The numbers chosen before it
@@ -1949,20 +1927,20 @@ guess resolving source controller legal chosen (Guess.MkGuess subject guesser ri
     GuessSubject.Cards (CardGuess.MkCardGuess cards over slot proposition) -> do
       named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen cards
       Common.bindObjects resolving (Just slot) named
-      let made = case over of
-            GuessOver.TheCard -> Foldable.length named == 1
-            GuessOver.AnyCard -> True
-      Monad.when made $ do
-        asked <- Common.askedChooser resolving source controller legal guesser
-        Foldable.for_ asked $ \pid -> do
-          before <- State.get
-          answer <- Game.choose (Prompt.ChooseGuess (Decide.deciderFor pid before) pid source proposition)
-          Event.announce pid source [AnnouncedChoice.MkGuess answer]
-          gs <- State.get
-          let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-              matching = Foldable.any (\view -> Filter.matches context view proposition) . Slots.effectViewOf resolving source legal gs
-              holds = Foldable.any matching named
-          outcome ((answer == GuessAnswer.Holds) == holds)
+      case (over, named) of
+        (GuessOver.TheCard, []) -> outcome False
+        (GuessOver.TheCard, _ : _ : _) -> pure ()
+        _ -> do
+          asked <- Common.askedChooser resolving source controller legal guesser
+          Foldable.for_ asked $ \pid -> do
+            before <- State.get
+            answer <- Game.choose (Prompt.ChooseGuess (Decide.deciderFor pid before) pid source proposition)
+            Event.announce pid source [AnnouncedChoice.MkGuess answer]
+            gs <- State.get
+            let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+                matching = Foldable.any (\view -> Filter.matches context view proposition) . Slots.effectViewOf resolving source legal gs
+                holds = Foldable.any matching named
+            outcome ((answer == GuessAnswer.Holds) == holds)
     GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most slot) -> do
       before <- State.get
       let acquisition = Game.readingAcquisition resolving source before source
@@ -2245,8 +2223,9 @@ discard settle resolving source controller legal chosen discarding = case discar
     -- The SPLIT is a regression fence rather than a proven behaviour: interleaving
     -- the burials with the picks left the suite green, because `held` is read off
     -- the frozen `gs` either way and no printing lets one player's discard reach
-    -- another player's hand. The ORDER is proven -- ZoneChangeSpec's "CR 101.4:
-    -- asked in turn order from the active player" reads the sequence of prompts.
+    -- another player's hand. The ORDER is proven --
+    -- data/scenarios/zone-change/cr-701-9-101-4-noxious-toad-has-each-opponent-discard-in-apnap-order.json
+    -- reads the sequence of prompts.
     doomed <- traverse pickFor victims
     Common.buryDiscards settle resolving mDiscarded doomed
 

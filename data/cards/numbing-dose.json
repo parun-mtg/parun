@@ -105,28 +105,10 @@
           "affected": {
             "type": "Matching",
             "value": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "Or",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Artifact"
-                    },
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    }
-                  ]
-                },
-                {
-                  "type": "HasAttached",
-                  "value": {
-                    "type": "IsSource"
-                  }
-                }
-              ]
+              "type": "HasAttached",
+              "value": {
+                "type": "IsSource"
+              }
             }
           }
         }

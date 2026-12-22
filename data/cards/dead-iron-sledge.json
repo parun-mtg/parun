@@ -34,13 +34,10 @@
                 "type": "Blocks",
                 "value": {
                   "count": {
-                    "type": "AtLeast",
+                    "type": "EachCreature",
                     "value": {
-                      "floor": 1,
-                      "others": {
-                        "type": "HasCardType",
-                        "value": "Creature"
-                      }
+                      "type": "HasCardType",
+                      "value": "Creature"
                     }
                   },
                   "creature": {
@@ -56,13 +53,10 @@
                 "type": "Blocks",
                 "value": {
                   "count": {
-                    "type": "AtLeast",
+                    "type": "EachCreature",
                     "value": {
-                      "floor": 1,
-                      "others": {
-                        "type": "HasCardType",
-                        "value": "Creature"
-                      }
+                      "type": "HasCardType",
+                      "value": "Creature"
                     }
                   },
                   "creature": {
@@ -89,32 +83,16 @@
                             "type": "AllOf",
                             "value": [
                               {
-                                "type": "EachMatching",
-                                "value": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Creature"
-                                    },
-                                    {
-                                      "type": "HasAttached",
-                                      "value": {
-                                        "type": "IsSource"
-                                      }
-                                    }
-                                  ]
-                                }
+                                "type": "InSlot",
+                                "value": "thatBlockingOrBlockedCreature"
                               },
                               {
-                                "type": "EachCardFromAmong",
-                                "value": {
-                                  "filter": {
-                                    "type": "And",
-                                    "value": []
-                                  },
-                                  "slot": "thoseBlockCreatures"
-                                }
+                                "type": "InSlot",
+                                "value": "thatAttacker"
+                              },
+                              {
+                                "type": "InSlot",
+                                "value": "thatBlocker"
                               }
                             ]
                           },

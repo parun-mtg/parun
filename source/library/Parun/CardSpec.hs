@@ -2892,6 +2892,7 @@ reservedSlots =
         Binding.crewedOrSaddled,
         Binding.crewers,
         Binding.manaSource,
+        Binding.producedMana,
         Binding.castSpell,
         Binding.playedLand,
         Binding.castSpellTargets,
@@ -3318,7 +3319,10 @@ namedTokens =
       CardName.MkCardName (Text.pack "Plaguebearer of Nurgle"),
       -- Ral and the Implicit Maze's "a Spellgorger Weird token", CR 111.11's
       -- token by name.
-      CardName.MkCardName (Text.pack "Spellgorger Weird")
+      CardName.MkCardName (Text.pack "Spellgorger Weird"),
+      -- Moira Brown, Guide Author's "a colorless Book Equipment artifact token
+      -- named Wasteland Survival Guide".
+      CardName.MkCardName (Text.pack "Wasteland Survival Guide")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -7595,37 +7599,47 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     -- nothing (Valiant Endeavor).
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any binds . surveyedResolutionEffects) . snd) pool) "the pool binds a roll's other result"
     Spec.assertEqWith s "no roll binds an other result it cannot name" (fmap (S.nameOf . Printing.card) offenders) []
-  -- CR 608.2f's second sentence, kept as a rule rather than as a card's default.
-  -- Two actions in the pool can never be processed simultaneously, both because
-  -- another rule says so outright: a draw (CR 121.2, "cards may only be drawn one
-  -- at a time") and a repeated read of the top of a library, which is rule
-  -- 608.2f's own Soulfire Eruption example. A loop whose body holds either owes
-  -- ForEach.individually, and the wire key defaults to False, so without this
-  -- lint a new card gets the CR-wrong grouping by saying nothing.
+  -- CR 608.2f, kept as a rule rather than as a card's default, in both
+  -- directions. An action that can't be processed simultaneously makes its loop
+  -- owe ForEach.individually: a draw (CR 121.2) and a repeated read of one
+  -- library's top, rule 608.2f's own Soulfire Eruption example. A read of the
+  -- loop's own member's library is not one, each member's being another library.
+  -- Every other action is processed for every member at once, so a loop saying
+  -- `individually` owes one of those, another action taken in sequence, or
+  -- ForEach.startingWith.
   --
   -- The body is read TRANSITIVELY (effectWithNested), so a loop nested inside a
   -- loop makes the outer one sequential too: the outer action contains the inner.
-  --
-  -- This is also the only observer the True arm has. Dropping the key from
-  -- soulfire-eruption.json or mutalith-vortex-beast.json reddens here and nowhere
-  -- else -- no printing in the pool watches a batch of library exiles or of
-  -- draws, so no gameplay board can yet tell one event from two there.
-  Spec.it s "a ForEach whose body draws or reads a library top says it is not simultaneous" $ do
+  Spec.it s "a ForEach is individually processed exactly where its body is not simultaneous" $ do
     ps <- S.allPrintings s corpus
     let loopsOf face = Maybe.mapMaybe (\effect -> case effect of Effect.ForEach loop -> Just loop; _ -> Nothing) (cardResolutionEffects face)
-        sequentialAction effect = case effect of
-          Effect.Draw {} -> True
-          Effect.MoveToZone move -> case MoveToZone.ref move of
-            ObjectRef.TopOfLibrary {} -> True
-            _ -> False
+        sharedLibrary loop ref = case ref of
+          ObjectRef.TopOfLibrary top -> TopOfLibrary.player top /= PlayerRef.InSlot (ForEach.slot loop)
+          ObjectRef.TopOfLibraryUntil top -> TopOfLibraryUntil.player top /= PlayerRef.InSlot (ForEach.slot loop)
           _ -> False
-        holdsOne loop = Foldable.any (Foldable.any sequentialAction . effectWithNested) (Children.loopBodies loop)
-        offends loop = holdsOne loop && not (ForEach.individually loop)
-        offenders = filter (anyFace (Foldable.any offends . loopsOf) . Printing.card) ps
+        sequentialAction loop effect = case effect of
+          Effect.Draw {} -> True
+          Effect.MoveToZone move -> sharedLibrary loop (MoveToZone.ref move)
+          _ -> False
+        -- Sequential by a ruling or by the action itself: Liege of the
+        -- Hollows' payments (2008-04-01), Hive Mind's copies, put on the stack
+        -- one at a time, a repeated proliferate, and Kaboom!'s reveals.
+        inSequence loop effect =
+          sequentialAction loop effect || case effect of
+            Effect.PayAny {} -> True
+            Effect.CopyStackObject {} -> True
+            Effect.Proliferate {} -> True
+            Effect.Reveal reveal -> sharedLibrary loop (Reveal.ref reveal)
+            _ -> False
+        holds action loop = Foldable.any (Foldable.any (action loop) . effectWithNested) (Children.loopBodies loop)
+        owes loop = holds sequentialAction loop && not (ForEach.individually loop)
+        stray loop = ForEach.individually loop && Maybe.isNothing (ForEach.startingWith loop) && not (holds inSequence loop)
+        cardsWith p = fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any p . loopsOf) . Printing.card) ps)
     -- A guard, since a pool with no such loop at all would pass saying nothing
     -- (Soulfire Eruption reads the library top, Mutalith Vortex Beast draws).
-    Spec.assertBool s (Foldable.any (anyFace (Foldable.any holdsOne . loopsOf) . Printing.card) ps) "the pool holds a loop whose body cannot be processed simultaneously"
-    Spec.assertEqWith s "CR 608.2f every such loop states it" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertBool s (not (Foldable.null (cardsWith (holds sequentialAction)))) "the pool holds a loop whose body cannot be processed simultaneously"
+    Spec.assertEqWith s "CR 608.2f every such loop states it" (cardsWith owes) []
+    Spec.assertEqWith s "CR 608.2f no other loop does" (cardsWith stray) []
   -- The REJECTING direction, against printed Auras restated rather than card
   -- files, as the hand-action lint below does it. Filter.IsBound is the atom, since
   -- BoundSlots.boundSlots is one of the three folds targetSlotSlots joins.
@@ -9702,7 +9716,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                 fmap (\t -> t {TriggeredAbility.modal = overModal (rebind slot) (TriggeredAbility.modal t)}) (Face.triggeredAbilities card)
             }
         offender = withBind Binding.eventAmount (S.combinedFace baneOfProgress)
-        manaOffender = withBind Binding.manaSource (S.combinedFace baneOfProgress)
+        tapSlots = [Binding.manaSource, Binding.producedMana]
+        manaOffenders = fmap (\slot -> withBind slot (S.combinedFace baneOfProgress)) tapSlots
     Spec.assertEqWith
       s
       "CR 615.13 thatMuch bound by a Destroy is caught, and the declaration sweep misses it"
@@ -9720,14 +9735,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       "a Destroy binding thoseKinds, or an assimilate or reassemble slot, is caught"
       (fmap (\slot -> reservedBindings (withBind slot (S.combinedFace baneOfProgress))) [Binding.thoseKinds, Binding.assimilatedPermanents, Binding.assimilatedCards, Binding.reassembledContraption])
       (fmap Set.singleton [Binding.thoseKinds, Binding.assimilatedPermanents, Binding.assimilatedCards, Binding.reassembledContraption])
-    -- CR 106.12a's `thatManaSource`, asserted for the same reason reservedSlots
+    -- CR 106.12a's two slots, asserted for the same reason reservedSlots
     -- is Parun.Engine.Binding's whole list rather than a subset: a name missing
     -- from it is in NEITHER sweep, and nothing else in the tree would say so.
     Spec.assertEqWith
       s
-      "CR 106.12a thatManaSource bound by a Destroy is caught"
-      (reservedBindings manaOffender)
-      (Set.singleton Binding.manaSource)
+      "CR 106.12a thatManaSource or thatProducedMana bound by a Destroy is caught"
+      (fmap reservedBindings manaOffenders)
+      (fmap Set.singleton tapSlots)
   -- A choice binds a slot too, so a misnamed one is the same defect: Siren's
   -- Call naming its chosen player `thatPlayer` would have its CR 603.7 end-step
   -- trigger read CR 102.1's active player instead. Built from the committed

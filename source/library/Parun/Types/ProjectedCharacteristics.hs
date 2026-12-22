@@ -222,8 +222,9 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- above, copiable for the same one, and read by
     -- Parun.Engine.PlayerEffect.playerAbilitiesOf.
     playerAbilities :: [PlayerStaticAbility.PlayerStaticAbility],
-    -- | CR 613.1f / 613.10: the player abilities layer 6 GRANTED the object,
-    -- each with the timestamp of the effect that granted it (CR 613.7a). Apart
+    -- | CR 613.1f / 613.10: the player abilities layer 6 GRANTED the object, a
+    -- lent activated ability's cost instruction among them (CR 602.1b), each
+    -- with the timestamp of the effect that granted it (CR 613.7a). Apart
     -- from playerAbilities because that list is the copiable text
     -- Parun.Engine.PlayerEffect gates by CR 305.7, CR 612 and CR 604.2's removal
     -- itself, none of which a grant answers to here: layer 6's own removal

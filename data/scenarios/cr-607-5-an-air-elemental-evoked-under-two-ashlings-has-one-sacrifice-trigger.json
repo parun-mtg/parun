@@ -96,19 +96,6 @@
     {
       "do": {
         "Cast": {
-          "cost": [
-            {
-              "type": "Generic",
-              "value": 4
-            }
-          ],
-          "costOffer": {
-            "type": "ByKeyword",
-            "value": {
-              "type": "OfFamily",
-              "value": "Evoke"
-            }
-          },
           "mana": [
             "$i0",
             "$i1",
@@ -117,6 +104,17 @@
             null
           ],
           "object": "$air"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCost",
+          "with": 1
         }
       },
       "player": "alice",

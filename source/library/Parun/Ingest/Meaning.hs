@@ -13,8 +13,10 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Codec.ActivatedAbility as Codec.ActivatedAbility
+import qualified Parun.Codec.AttackRequirement as Codec.AttackRequirement
 import qualified Parun.Codec.Card as Codec.Card
 import qualified Parun.Codec.CombatRestriction as Codec.CombatRestriction
+import qualified Parun.Codec.Counterability as Codec.Counterability
 import qualified Parun.Codec.Effect as Codec.Effect
 import qualified Parun.Codec.GrantedAbility as Codec.GrantedAbility
 import qualified Parun.Codec.Modal as Codec.Modal
@@ -24,6 +26,7 @@ import qualified Parun.Codec.Quantity as Codec.Quantity
 import qualified Parun.Codec.StaticAbility as Codec.StaticAbility
 import qualified Parun.Codec.TargetSlot as Codec.TargetSlot
 import qualified Parun.Codec.TriggeredAbility as Codec.TriggeredAbility
+import qualified Parun.Codec.UntapRestriction as Codec.UntapRestriction
 import qualified Parun.Json.Array as Array
 import qualified Parun.Json.Object as Object
 import qualified Parun.Json.Pair as Pair
@@ -31,23 +34,24 @@ import qualified Parun.Json.String as String
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Oracle.Syntax.Ability as Ability
-import qualified Parun.Oracle.Syntax.Effect as Effect
 import qualified Parun.Oracle.Syntax.Static as Static
-import qualified Parun.Types.CombatRestriction as CombatRestriction
+import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.StaticAbility as StaticAbility
 
--- | Static abilities and restrictions, each change of each apart.
-partsOf :: [StaticAbility.StaticAbility Effect.Ability] -> [CombatRestriction.CombatRestriction] -> [String]
-partsOf statics restrictions =
+-- | Static abilities and rules, each change of each apart.
+partsOf :: Static.Statics -> [String]
+partsOf statics =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
    in fmap
         (written . canonical)
         ( ( do
-              a <- statics
+              a <- Static.changes statics
               m <- Foldable.toList (StaticAbility.modifications a)
               pure (Codec.encode (Codec.StaticAbility.codec granted) a {StaticAbility.modifications = NonEmpty.singleton m})
           )
-            <> fmap (Codec.encode Codec.CombatRestriction.codec) restrictions
+            <> fmap (Codec.encode Codec.CombatRestriction.codec) (Static.restrictions statics)
+            <> fmap (Codec.encode Codec.AttackRequirement.codec) (Static.requirements statics)
+            <> fmap (Codec.encode Codec.UntapRestriction.codec) (Static.untapping statics)
         )
 
 written :: Value.Value -> String
@@ -64,10 +68,11 @@ said a =
         Ability.Spell m -> Codec.encode (Codec.Modal.codec Codec.Card.codec granted) m
         Ability.Activated x -> Codec.encode (Codec.ActivatedAbility.codec Codec.Card.codec granted) x
         Ability.Triggered x -> Codec.encode (Codec.TriggeredAbility.codec Codec.Card.codec granted) x
-        Ability.Static x -> Value.string (show (partsOf (Static.changes x) (Static.restrictions x)))
+        Ability.Static x -> Value.string (show (partsOf x))
         Ability.Entering x -> Codec.encode (Codec.PrintedReplacement.codec Codec.Card.codec granted (Codec.Effect.codec Codec.Card.codec granted)) x
         Ability.Defining p t -> Value.array (fmap (maybe (Value.string "") (Codec.encode Codec.Quantity.codec)) [p, t])
         Ability.Rule x -> Codec.encode Codec.PlayerStaticAbility.codec x
+        Ability.Uncounterable x -> Codec.encode Codec.Counterability.codec (Counterability.CantBeCountered x)
 
 -- | The equivalences 'said' applies, innermost first. Everything here goes
 -- unchecked, so each is two ways to write one thing, never two things.

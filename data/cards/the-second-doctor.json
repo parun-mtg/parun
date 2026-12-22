@@ -220,7 +220,6 @@
                                     }
                                   }
                                 ],
-                                "individually": true,
                                 "ref": {
                                   "type": "InSlot",
                                   "value": "drawn"

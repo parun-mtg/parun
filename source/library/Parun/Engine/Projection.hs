@@ -63,6 +63,7 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilitySticker as AbilitySticker
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
+import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Types.AgainstLastCardExiledWith as AgainstLastCardExiledWith
@@ -97,6 +98,8 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostChoice as CostChoice
+import qualified Parun.Types.CostModifier as CostModifier
+import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Counterability as Counterability
@@ -153,8 +156,10 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OtherCandidates as OtherCandidates
+import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PowerToughnessSticker as PowerToughnessSticker
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
@@ -561,7 +566,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
           -- projection with the receiver as its source (CR 113.7).
           -- Parun.PlayerEffectSpec's NerdRage group proves it.
           GrantedAbility.Player p ->
-            pc {PC.grantedPlayerAbilities = PC.grantedPlayerAbilities pc <> [(stamp, p)]}
+            pc {PC.grantedPlayerAbilities = PC.grantedPlayerAbilities pc <> [(stamp, costRowForGranter src oid p)]}
           -- CR 601.2f: recorded for Parun.Engine.Cost.selfReductions, which reads
           -- it off the projection of the card being cast.
           GrantedAbility.SelfCostReduction r ->
@@ -675,6 +680,12 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- battlefield activated or triggered ability (`jq` over the three
         -- payloads, 2026-11-13); "loses flanking" would.
         --
+        -- CR 602.1b: with them the "this ability costs {1} less to activate"
+        -- of each, part of the ability and kept as a player ability beside it
+        -- (lentCostRows). The scenarios
+        -- manascape-refractor-draws-with-an-opponent-s-mariposa-military-base-for-your-rad-counters
+        -- and trazyn-the-infinite-equips-with-plate-armor-for-less prove it.
+        --
         -- CR 603.7: with them the delayed abilities those abilities arm by
         -- name, filed under the lending card's name and titled as the
         -- triggered ones are, so an acquired ability reads its own card's
@@ -712,7 +723,8 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
               keywords card = fmap (\(k, n) -> LentKeyword.MkLentKeyword k n (Binding.acquiredFrom card Nothing) triggered extra) (filter (\(k, n) -> Keyword.lends triggered k n && not (barred (PC.barredKeywords pc) k)) (Map.toAscList (PC.keywords (lenderOf card))))
               fired = if triggered then foldMap (\card -> fst (lentTriggersOf card (lenderOf card))) cards else []
               armable card = snd (lentTriggersOf card (lenderOf card))
-           in pc {PC.activatedAbilities = PC.activatedAbilities pc <> fmap restricted gained, PC.triggeredAbilities = PC.triggeredAbilities pc <> fired, PC.delayedAbilities = Map.union (PC.delayedAbilities pc) (foldMap armable cards), PC.lentKeywords = PC.lentKeywords pc <> foldMap keywords cards}
+              costRows = foldMap (\card -> fmap ((,) stamp) (lentCostRows card (lenderOf card))) cards
+           in pc {PC.activatedAbilities = PC.activatedAbilities pc <> fmap restricted gained, PC.triggeredAbilities = PC.triggeredAbilities pc <> fired, PC.delayedAbilities = Map.union (PC.delayedAbilities pc) (foldMap armable cards), PC.lentKeywords = PC.lentKeywords pc <> foldMap keywords cards, PC.grantedPlayerAbilities = PC.grantedPlayerAbilities pc <> costRows}
         -- CR 702.1d: a keyword a resolving lend took (Resolve.Common's
         -- expandGrant), recorded as the arm above records one, and kept out
         -- by CR 113.11's bar likewise. The scenario
@@ -1194,11 +1206,48 @@ freezesLend from = case from of
 -- CR 113.2c / 201.5a / 607.5: an activated ability `src` grants `receiver`,
 -- named for its granter (Binding.acquiredFrom) where another object lends it,
 -- a rider counts its activations or a quantity of it reads the granter by
--- slot (readsGranter).
+-- slot (readsGranter). A resolving lend has already named the counted one, and
+-- its cost instruction with it (lentCostRows).
 namedForGranter :: ObjectId.ObjectId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 namedForGranter src receiver a
-  | src /= receiver || Keyword.countsActivations a || readsGranter (ActivatedAbility.modal a) = a {ActivatedAbility.name = Just (Binding.acquiredFrom src (ActivatedAbility.name a))}
+  | src /= receiver || (Keyword.countsActivations a && not (Foldable.any Binding.isAcquired (ActivatedAbility.name a))) || readsGranter (ActivatedAbility.modal a) = a {ActivatedAbility.name = Just (Binding.acquiredFrom src (ActivatedAbility.name a))}
   | otherwise = a
+
+-- CR 602.1b: a player ability `src` grants `receiver`, renamed as
+-- namedForGranter renames the activated ability whose cost it modifies: The
+-- Dominion Bracelet's "This ability costs {X} less to activate". A keyword's
+-- is left alone, as GainLentKeyword leaves the keyword's own name.
+costRowForGranter :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerStaticAbility.PlayerStaticAbility -> PlayerStaticAbility.PlayerStaticAbility
+costRowForGranter src receiver row = case costInstruction row of
+  Just (_, criteria) | src /= receiver && Maybe.isNothing (ActivationCriteria.grantedBy criteria) -> lentCostRow src row
+  _ -> row
+
+-- CR 602.1b: the modifier and criteria of a player ability that is an
+-- instruction of one of its source's activated abilities (Filter.ofThisAbility);
+-- Nothing for one that is an ability of its own.
+costInstruction :: PlayerStaticAbility.PlayerStaticAbility -> Maybe (CostModifier.CostModifier, ActivationCriteria.ActivationCriteria Keyword.Type.Keyword)
+costInstruction row = case PlayerStaticAbility.effect row of
+  PlayerEffect.Type.ModifyCost modifier
+    | CostSubject.Activations criteria <- CostModifier.subject modifier,
+      CostModifier.matching modifier == Filter.Type.IsSource,
+      Filter.ofThisAbility criteria ->
+        Just (modifier, criteria)
+  _ -> Nothing
+
+-- CR 602.1b: a cost instruction naming its ability as that ability is named
+-- once lent from `lender` (Binding.acquiredFrom), an unnamed keyword's
+-- included; any other player ability as it is.
+lentCostRow :: ObjectId.ObjectId -> PlayerStaticAbility.PlayerStaticAbility -> PlayerStaticAbility.PlayerStaticAbility
+lentCostRow lender row = case costInstruction row of
+  Just (modifier, criteria) -> row {PlayerStaticAbility.effect = PlayerEffect.Type.ModifyCost modifier {CostModifier.subject = CostSubject.Activations criteria {ActivationCriteria.whichAbility = Just (Binding.acquiredFrom lender (ActivationCriteria.whichAbility criteria))}}}
+  Nothing -> row
+
+-- | CR 602.1b: the cost instructions among `pc`'s player abilities, printed and
+-- granted, as an object lent its activated abilities from `lender` has them:
+-- what Modification.GainCardAbilities lends beside the abilities. One whose
+-- ability the lend leaves out matches nothing, no ability bearing the name.
+lentCostRows :: ObjectId.ObjectId -> PC.ProjectedCharacteristics -> [PlayerStaticAbility.PlayerStaticAbility]
+lentCostRows lender pc = fmap (lentCostRow lender) (filter (Maybe.isJust . costInstruction) (PC.playerAbilities pc <> fmap snd (PC.grantedPlayerAbilities pc)))
 
 -- CR 201.5a / 608.2h: whether the granted ability reads its granter by slot
 -- (Binding.grantingPermanent) -- in a quantity, a player reference or an
@@ -7391,11 +7440,16 @@ keywordsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Object
 keywordsGiven pcs oid gs = PC.keywords (projectGiven pcs oid gs)
 
 -- CR 612.1: what Object.castUsing records for a spell cast for `keyword`: for a
--- Keyword.paidAsPrinted one, the words that ability was printed with. Of two
--- the spell words alike, one whose words changed: asking which is paid is not
--- implemented (#14084).
-paidWording :: Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Keyword.Type.Keyword
-paidWording keyword oid gs
+-- Keyword.paidAsPrinted one, the words that ability was printed with. A granted
+-- instance (`instanced`, Object.castInstance) has the words it was granted with,
+-- a text change reaching no granted ability (CR 612.3). The scenarios
+-- cr-612-1-a-blue-endurance-evoked-for-* prove it.
+--
+-- Unprinted: a card with two evokes a text change words alike would need asking
+-- which is paid.
+paidWording :: Maybe KeywordInstance.KeywordInstance -> Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Keyword.Type.Keyword
+paidWording instanced keyword oid gs
+  | Just KeywordInstance.Granted {} <- instanced = keyword
   | Keyword.paidAsPrinted keyword = maybe keyword fst (Map.lookupMin =<< Map.lookup keyword (PC.rewordedKeywords (project oid gs)))
   | otherwise = keyword
 
@@ -7432,6 +7486,23 @@ keywordInstances keyword oid gs =
         n <- [1 .. shareOf (src, ts)]
         pure (KeywordInstance.Granted src ts n)
    in fmap KeywordInstance.Own [1 .. Natural.minusSaturating total (Natural.length granted)] <> granted
+
+-- CR 702.152b: does `oid` have right now the instance Object.castInstance names
+-- of the keyword Object.castUsing records? One of its own is counted among the
+-- instances worded as printed, `castUsing`'s words; a granted one has the words
+-- it was granted with (paidWording). True where no instance was recorded.
+hasCastInstance :: ObjectId.ObjectId -> GameState.GameState -> Bool
+hasCastInstance oid gs = Maybe.fromMaybe True $ do
+  obj <- Game.lookupObject oid gs
+  keyword <- Object.castUsing obj
+  which <- Object.castInstance obj
+  let pc = project oid gs
+      isGranted instanced = case instanced of
+        KeywordInstance.Own _ -> False
+        KeywordInstance.Granted {} -> True
+      granted = filter isGranted (keywordInstances keyword oid gs)
+      worded = Map.findWithDefault 0 keyword (Keyword.withPrintedPayments (PC.rewordedKeywords pc) (PC.keywords pc))
+  pure (if isGranted which then Foldable.elem which granted else worded > Natural.length granted)
 
 -- CR 105.2 / 613.1e: an object's colours after the layer fold. The sole read
 -- point -- the closed half never reads Face.manaCost for colour.
@@ -8468,7 +8539,10 @@ grantsReplacement = grantsAbilityWhere (\g -> case g of GrantedAbility.Replaceme
 -- CR 613.10 / 613.1f: does this modification hand its affected objects a quoted
 -- player ability? grantsPlayerAbilityAnywhere's grantor question.
 grantsPlayerAbility :: Rewrite.Modification -> Bool
-grantsPlayerAbility = grantsAbilityWhere (\g -> case g of GrantedAbility.Player _ -> True; _ -> False)
+grantsPlayerAbility m = case m of
+  -- CR 602.1b: a lend brings its abilities' cost instructions (lentCostRows).
+  Modification.GainCardAbilities _ -> True
+  _ -> grantsAbilityWhere (\g -> case g of GrantedAbility.Player _ -> True; _ -> False) m
 
 -- CR 613.10: can any permanent hold a GRANTED player ability right now? The
 -- short-circuit in front of Parun.Engine.PlayerEffect's read of

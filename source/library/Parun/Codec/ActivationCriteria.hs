@@ -15,7 +15,7 @@ import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost.Type
 
 -- | A bare object keyed by the record's field names, every one DEFAULTED to
--- Nothing or EveryCost -- every activated ability of a matching source, which
+-- Nothing, EveryCost or False -- every activated ability of a matching source, which
 -- is what most printings say -- so a card file writes only the criteria it
 -- prints.
 --
@@ -29,3 +29,4 @@ codec keywordCodec =
       <*> Fields.defaulted "whichLoyalty" Nothing (Common.maybe LoyaltyKind.codec) ActivationCriteria.whichLoyalty
       <*> Fields.defaulted "whichAbility" Nothing (Common.maybe AbilityName.codec) ActivationCriteria.whichAbility
       <*> Fields.defaulted "whichCost" ProhibitedCost.Type.EveryCost ProhibitedCost.codec ActivationCriteria.whichCost
+      <*> Fields.defaulted "thisAbility" False Common.boolean ActivationCriteria.thisAbility

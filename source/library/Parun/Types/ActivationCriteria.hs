@@ -38,6 +38,13 @@ data ActivationCriteria keyword = MkActivationCriteria
     -- | CR 602.1a / 107.5: which printed activation costs it reaches, Imprison's
     -- "with {T} in its activation cost". Spell-free because a spell's cost
     -- holds no {T}.
-    whichCost :: ProhibitedCost.ProhibitedCost
+    whichCost :: ProhibitedCost.ProhibitedCost,
+    -- | CR 602.1b: whether these words are an instruction of the keyword
+    -- ability `grantedBy` names -- Plate Armor's "Equip {3}. This ability costs
+    -- {1} less" -- rather than an ability beside it, Ghostfire Blade's "This
+    -- Equipment's equip ability costs {2} less". A `whichAbility` says as much
+    -- of a named one (Parun.Engine.Filter.ofThisAbility). Read of a
+    -- Parun.Types.CostModifier alone.
+    thisAbility :: Bool
   }
   deriving (Eq, Ord, Show)

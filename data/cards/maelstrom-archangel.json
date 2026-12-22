@@ -88,13 +88,6 @@
                           "ref": {
                             "type": "EachCardInHiddenZone",
                             "value": {
-                              "filter": {
-                                "type": "Not",
-                                "value": {
-                                  "type": "HasCardType",
-                                  "value": "Land"
-                                }
-                              },
                               "scope": {
                                 "type": "Scoped",
                                 "value": {

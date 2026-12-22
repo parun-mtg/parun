@@ -76,14 +76,21 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
+                                  "type": "Or",
+                                  "value": [
+                                    {
+                                      "type": "IsBound",
+                                      "value": "thatAttackingCreature"
+                                    },
+                                    {
+                                      "type": "IsBound",
+                                      "value": "thatBlocker"
+                                    }
+                                  ]
                                 },
                                 {
-                                  "type": "HasAttached",
-                                  "value": {
-                                    "type": "IsSource"
-                                  }
+                                  "type": "IsInZone",
+                                  "value": "Battlefield"
                                 }
                               ]
                             }

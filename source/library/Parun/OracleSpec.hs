@@ -1309,7 +1309,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let tax relation f = withFace (\g -> g {Face.playerAbilities = [PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related relation) Nothing Set.empty Nothing (PlayerEffect.ModifyCost (CostModifier.MkCostModifier CostSubject.Spells f Nothing Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.Increase (ManaCost.MkManaCost [ManaSymbol.Generic 2]))))]})
     Spec.assertEq s (Just (Text.pack "Red spells cost {2} more to cast.")) (Oracle.render (tax PlayerRelation.AnyPlayer (Filter.HasColor Color.Red)))
     Spec.assertEq s (Just (Text.pack "Noncreature spells your opponents cast cost {2} more to cast.")) (Oracle.render (tax PlayerRelation.Opponent (Filter.Not (Filter.HasCardType CardType.Creature))))
-    Spec.assertEq s Nothing (Oracle.render (tax PlayerRelation.AnyPlayer (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Enchantment])))
+    Spec.assertEq s (Just (Text.pack "Artifact and enchantment spells cost {2} more to cast.")) (Oracle.render (tax PlayerRelation.AnyPlayer (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Enchantment])))
 
   -- CR 601.2f: a spell's own cost change for each target beyond the first
   -- (strive), and the effects of the Journey into Nyx strive cards.

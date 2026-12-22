@@ -1,0 +1,93 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Springjack Pasture",
+            "label": "pasture",
+            "ready": true
+          },
+          {
+            "card": "Maskwood Nexus",
+            "label": "nexus",
+            "ready": true
+          },
+          {
+            "card": "Bog Initiate",
+            "label": "initiate"
+          },
+          {
+            "card": "Skyshroud Elf",
+            "label": "elf"
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Kederekt Creeper",
+            "label": "creeper"
+          },
+          {
+            "card": "Mantis Rider",
+            "label": "rider"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3c two filters Springjack Pasture sacrifices to one activation each filter one of its mana",
+  "note": "Maskwood Nexus makes the creatures Goats, and X = 3 takes all of them for {U}{U}{U}. Bog Initiate and Skyshroud Elf, each open as it leaves, make {B} and {R} for Kederekt Creeper. Mantis Rider's {R}{W} would take the Elf twice.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $creeper",
+            "Activate $nexus",
+            "ActivateManaAbility $pasture",
+            "ActivateManaAbility $initiate",
+            "ActivateManaAbility $elf"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
