@@ -5495,13 +5495,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the unprinted DeclaredDuring windows are rejected"
-      (fmap (combatWindowOffends . CardSpec.survey) [declared AttackedDuring.ThisTurn both, declared AttackedDuring.TheirLastTurn [], declared AttackedDuring.TheirLastTurn [CombatPart.BlockedCreature], declared AttackedDuring.TheirLastTurn both, declared AttackedDuring.SinceTheirLastUpkeep [CombatPart.Attacker, CombatPart.BlockedCreature]])
-      [True, True, True, True, True]
+      (fmap (combatWindowOffends . CardSpec.survey) [declared AttackedDuring.ThisTurn both, declared AttackedDuring.TheirLastTurn [], declared AttackedDuring.TheirLastTurn [CombatPart.BlockedCreature], declared AttackedDuring.TheirLastTurn both, declared AttackedDuring.SinceTheirLastUpkeep [CombatPart.Attacker, CombatPart.BlockedCreature], declared AttackedDuring.TheirLastCombat [CombatPart.Attacker]])
+      [True, True, True, True, True, True]
     Spec.assertEqWith
       s
-      "AttackedYou is accepted over a printed window and rejected since an upkeep"
-      (fmap (\face -> fmap (\during -> combatWindowOffends (CardSpec.survey (attackedYou during face))) [AttackedDuring.TheirLastTurn, AttackedDuring.ThisTurn, AttackedDuring.SinceTheirLastUpkeep]) host)
-      (Just [False, False, True])
+      "AttackedYou is accepted over a printed window and rejected since an upkeep or during a last combat"
+      (fmap (\face -> fmap (\during -> combatWindowOffends (CardSpec.survey (attackedYou during face))) [AttackedDuring.TheirLastTurn, AttackedDuring.ThisTurn, AttackedDuring.SinceTheirLastUpkeep, AttackedDuring.TheirLastCombat]) host)
+      (Just [False, False, True, True])
   -- CR 701.6a, swept over the pool. See counteredAbilityOffends.
   Spec.it s "CR 701.6a no card writes a look-back over countered abilities" $ do
     let offenders = fmap fst (filter (Foldable.any counteredAbilityOffends . snd) pool)
@@ -5774,7 +5774,7 @@ putterOffends card =
 -- your last upkeep"`, `o:"been blocked"`, `o:"blocked since"`, `o:"blocked
 -- during"` and `o:"during your last turn" (o:attacked or o:blocked)`,
 -- 2026-12-20, Giant Turtle, Goblin Rock Sled, Shape of the Wiitigo and
--- Wiitigo alone): PlayerScope.AttackedYou since an upkeep; and any
+-- Wiitigo alone): PlayerScope.AttackedYou since an upkeep or during a last combat; and any
 -- Quantity.DeclaredDuring but "attacked during your last turn", "attacked or
 -- blocked since your last upkeep" and "has blocked or been blocked since your
 -- last upkeep" -- among them this turn, which Filter.DeclaredThisTurn words
@@ -5783,7 +5783,7 @@ putterOffends card =
 combatWindowOffends :: CardSpec.Surveyed -> Bool
 combatWindowOffends card =
   let scopeOffends = writesTagged PlayerScope.Codec.codec ["AttackedYou"] $ \scope -> case scope of
-        PlayerScope.AttackedYou during _ -> during == AttackedDuring.SinceTheirLastUpkeep
+        PlayerScope.AttackedYou during _ -> Foldable.elem during [AttackedDuring.SinceTheirLastUpkeep, AttackedDuring.TheirLastCombat]
         _ -> False
       printed =
         [ (AttackedDuring.TheirLastTurn, Set.fromList [CombatPart.Attacker]),

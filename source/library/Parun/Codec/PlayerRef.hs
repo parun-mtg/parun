@@ -69,6 +69,7 @@ codec =
       Arm.payload "PlayerHostOfBound" SlotName.codec PlayerRef.PlayerHostOfBound (\x -> case x of PlayerRef.PlayerHostOfBound y -> Just y; _ -> Nothing),
       Arm.payload "AttackedByBound" SlotName.codec (PlayerRef.AttackedByBound Nothing) (\x -> case x of PlayerRef.AttackedByBound Nothing y -> Just y; _ -> Nothing),
       Arm.payload "AttackedThisTurnByBound" SlotName.codec (PlayerRef.AttackedByBound (Just AttackedDuring.ThisTurn)) (\x -> case x of PlayerRef.AttackedByBound (Just AttackedDuring.ThisTurn) y -> Just y; _ -> Nothing),
+      Arm.payload "AttackedLastCombatByBound" SlotName.codec (PlayerRef.AttackedByBound (Just AttackedDuring.TheirLastCombat)) (\x -> case x of PlayerRef.AttackedByBound (Just AttackedDuring.TheirLastCombat) y -> Just y; _ -> Nothing),
       Arm.payload "ChosenPlayerOfBound" (Common.tuple SlotName.codec PlayerChoice.codec) (uncurry PlayerRef.ChosenPlayerOfBound) (\x -> case x of PlayerRef.ChosenPlayerOfBound y z -> Just (y, z); _ -> Nothing),
       -- CR 508.6's set, which a card writes: Curse of Vitality names "each
       -- opponent attacking that player".
@@ -99,6 +100,7 @@ tagOf x = case x of
   PlayerRef.PlayerHostOfBound {} -> "PlayerHostOfBound"
   PlayerRef.AttackedByBound Nothing _ -> "AttackedByBound"
   PlayerRef.AttackedByBound (Just AttackedDuring.ThisTurn) _ -> "AttackedThisTurnByBound"
+  PlayerRef.AttackedByBound (Just AttackedDuring.TheirLastCombat) _ -> "AttackedLastCombatByBound"
   -- Unprinted: "attacked during its controller's last turn" or "since their
   -- last upkeep"; no arm decodes either.
   PlayerRef.AttackedByBound (Just AttackedDuring.TheirLastTurn) _ -> "AttackedLastTurnByBound"

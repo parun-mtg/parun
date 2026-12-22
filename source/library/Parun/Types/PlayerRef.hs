@@ -173,7 +173,8 @@ data PlayerRef
     -- attached to, or was as it left, Paradox Haze's "enchanted player".
     PlayerHostOfBound SlotName.SlotName
   | -- | CR 508.1b: the players the creature a slot names is attacking (Nothing,
-    -- Capricopian), or attacked in a window (Angel of Destiny's "this turn").
+    -- Capricopian), or attacked in a window (Angel of Destiny's "this turn",
+    -- Territorial Hellkite's "your last combat", CR 109.5's "you").
     AttackedByBound (Maybe AttackedDuring.AttackedDuring) SlotName.SlotName
   | -- | HolderOfBound's BAKED half, and runtime-only: the controller or owner of
     -- one particular object, read at each check (CR 611.2b, 108.3, 108.4).

@@ -724,7 +724,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.RestartGame payload -> Damage.restartGame performHandAction runSubgame resolving source controller legal payload
   Effect.PlaySubgame payload -> Damage.playSubgame runSubgame resolving payload
   Effect.ChoosePlayer payload -> Damage.choosePlayer resolving source controller legal payload
-  Effect.ChoosePlayerAtRandom payload -> Damage.choosePlayerAtRandom resolving source controller payload
+  Effect.ChoosePlayerAtRandom payload -> Damage.choosePlayerAtRandom resolving source controller legal payload
   Effect.ChooseDamageSource payload -> Damage.chooseDamageSource resolving source controller legal payload
   Effect.ChooseCastSpell payload -> Damage.chooseCastSpell resolving source controller legal payload
   Effect.ChoosePermanents payload -> Damage.choosePermanents resolving source controller legal payload

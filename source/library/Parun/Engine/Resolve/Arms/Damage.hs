@@ -1645,17 +1645,21 @@ choosePlayer resolving source controller legal choice = do
 -- classifies rather than naming a card. Nobody in scope binds nothing (CR 101.3); CR 102.2 leaves
 -- PlayerScope.Related Opponent nothing to pick at two seats.
 --
+-- The players `excluding` names are left out, read as the pick is made and
+-- without CR 801.10's cut. Proved by the territorial-hellkite scenarios.
+--
 -- ONE prompt where the deciding twin picks between two: Prompt.RandomPlayer
 -- carries no Decider, so there is no promise about the chooser for a second
 -- constructor to make.
 --
 -- Through Game.drawAmong: the question goes to the INTERPRETER, and the engine
 -- does not roll and no player picks.
-choosePlayerAtRandom :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ChoosePlayerAtRandom.ChoosePlayerAtRandom -> Game.Type.Game ()
-choosePlayerAtRandom resolving source controller choice = do
+choosePlayerAtRandom :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChoosePlayerAtRandom.ChoosePlayerAtRandom -> Game.Type.Game ()
+choosePlayerAtRandom resolving source controller legal choice = do
   gs <- State.get
   let slot = ChoosePlayerAtRandom.slot choice
-      candidates = Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just source) (Plane.rangePerspective source controller gs) (Just controller) gs (ChoosePlayerAtRandom.scope choice))
+      excluded = foldMap (Common.decidersOf legal resolving source controller gs) (ChoosePlayerAtRandom.excluding choice)
+      candidates = filter (\pid -> Foldable.notElem pid excluded) (Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just source) (Plane.rangePerspective source controller gs) (Just controller) gs (ChoosePlayerAtRandom.scope choice)))
   chosenPlayer <- Game.drawAmong Prompt.RandomPlayer candidates
   Foldable.for_ chosenPlayer $ \pid -> State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton pid))
 
