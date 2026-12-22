@@ -508,8 +508,8 @@ sacrificedAsEntered = SlotName.MkSlotName (Text.pack "thatSacrificedAsEntered")
 -- it devoured -- every one sacrificed to any devour instance it has (Jund's
 -- granted devour beside a printed one), and no other as-enters sacrifice, which
 -- `sacrificedAsEntered` holds. Stamped on the permanent like that record, kept
--- in CR 608.2h's (LastKnown.devoured), and carried onto each ability the
--- permanent triggers that reads it (Parun.Engine.Event.Trigger.devouredRecord):
+-- in CR 608.2h's (LastKnown.record), and carried onto each ability the
+-- permanent triggers that reads it (Parun.Engine.Event.Trigger.bearerRecord):
 -- Marrow Chomper's "each creature it devoured" counts it, Voracious Dragon's
 -- "Goblins it devoured" counts its members' last known information by a
 -- quality (data/scenarios/voracious-dragon-*). Its static abilities read it off
@@ -552,6 +552,19 @@ devouredThisWay = SlotName.MkSlotName (Text.pack "thatManyDevouredThisWay")
 -- targetSlots may name it" sweep as sacrificedAsEntered above.
 sacrificedPermanent :: SlotName.SlotName
 sacrificedPermanent = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
+
+-- CR 702.119a / 702.119c: the reserved slot under which Parun.Engine.Cast binds
+-- the permanent sacrificed for the spell's emerge cost (Cost.emergeVictim) --
+-- Adipose Offspring's "the sacrificed creature's toughness". Apart from
+-- sacrificedPermanent, which names every permanent the whole cost sacrificed,
+-- a granted casualty's (CR 702.153a) among them. Kept by the permanent the
+-- spell becomes (paidCostRecord), and copied with the rest of the bindings by
+-- a copy of the spell (CR 707.10).
+--
+-- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
+-- card's targetSlots may name it" sweep as the slots above.
+emergeSacrifice :: SlotName.SlotName
+emergeSacrifice = SlotName.MkSlotName (Text.pack "thatEmergeSacrifice")
 
 -- CR 601.2h: the reserved slot under which the permanents a COST payment
 -- returned to hand are bound -- what CR 702.49c's "the creature that was
@@ -1095,7 +1108,7 @@ loyaltyRemoved = SlotName.MkSlotName (Text.pack "thatManyLoyaltyRemoved")
 -- becomes keeps -- "information about the spell ... including what costs were
 -- paid to cast that spell". Parun.Engine.Event.Core.changeZoneAttaching writes it
 -- onto the permanent, and Parun.Engine.Event.Trigger stamps
--- triggeredCostRecord below onto every ability that permanent triggers.
+-- triggeredRecord below onto every ability that permanent triggers.
 -- Vitu-Ghazi Inspector is the reader.
 --
 -- collectedEvidence, waterbendCost (Katara, Seeking Revenge), revealedCard
@@ -1106,22 +1119,35 @@ loyaltyRemoved = SlotName.MkSlotName (Text.pack "thatManyLoyaltyRemoved")
 -- is the other slot a cost binds for a later "if" to read, and Scryfall
 -- `o:beheld -t:instant -t:sorcery`, 2026-09-25, returns no permanent that reads
 -- it. A permanent printing "if a [quality] was beheld" would want it here.
+-- emergeSacrifice is Adipose Offspring's.
 paidCostRecord :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 paidCostRecord bindings = Map.restrictKeys bindings paidCostRecordSlots
 
 -- The slots paidCostRecord keeps.
 paidCostRecordSlots :: Set.Set SlotName.SlotName
-paidCostRecordSlots = Set.fromList [collectedEvidence, waterbendCost, revealedCard, returnedPermanent, discardedCard]
+paidCostRecordSlots = Set.fromList [collectedEvidence, waterbendCost, revealedCard, returnedPermanent, discardedCard, emergeSacrifice]
 
--- CR 400.7d / 609.7a: what of paidCostRecord an ability the permanent TRIGGERS
--- carries. Not returnedPermanent: only the entry replacement reads it, and an
+-- CR 608.2h: what of a permanent's bindings its last known information keeps
+-- (LastKnown.record) for an ability it triggers: its cost record, and what it
+-- devoured (CR 702.82b).
+permanentRecord :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+permanentRecord bindings = Map.restrictKeys bindings (Set.insert devoured paidCostRecordSlots)
+
+-- CR 400.7d / 609.7a: what of permanentRecord an ability the permanent TRIGGERS
+-- carries, given the slots the ability reads. emergeSacrifice and devoured only
+-- where it reads them: bound unread, they would be sources the ability refers
+-- to (cr-609-7a-an-emerged-permanents-trigger-does-not-refer-to-the-creature-sacrificed).
+-- Not returnedPermanent: only the entry replacement reads it, and an
 -- ability on the stack holding it would refer to the returned creature, which
 -- no triggered text names. Parun.ScenarioSpec's "CR 609.7a a web-slung
 -- permanent's trigger does not refer to the creature returned for its cost"
 -- proves it. Not discardedCard either, for the same reason: only Dralnu's Pet's
 -- entry replacement reads it.
-triggeredCostRecord :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
-triggeredCostRecord = flip Map.withoutKeys (Set.fromList [returnedPermanent, discardedCard]) . paidCostRecord
+triggeredRecord :: Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+triggeredRecord reads_ bindings =
+  Map.withoutKeys
+    (permanentRecord bindings)
+    (Set.union (Set.fromList [returnedPermanent, discardedCard]) (Set.difference (Set.fromList [emergeSacrifice, devoured]) reads_))
 
 -- CR 702.122b / 702.171c: the reserved slot under which the VEHICLE a creature
 -- just crewed, or the MOUNT it just saddled, is bound -- the "that Vehicle" in

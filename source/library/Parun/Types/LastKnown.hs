@@ -10,6 +10,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
@@ -367,9 +368,10 @@ data LastKnown = MkLastKnown
     -- identity. What My Champion Stands Supreme's "when your commander leaves the
     -- battlefield" asks (data/scenarios/archenemy).
     commander :: !Bool,
-    -- | CR 702.82b: the permanents it devoured -- Binding.devoured as it left,
+    -- | CR 400.7d / 702.82b: what its bindings recorded of the costs paid for the
+    -- spell it was and of what it devoured -- Binding.permanentRecord as it left,
     -- which an ability it triggers after it is gone carries
-    -- (Parun.Engine.Event.Trigger.devouredRecord).
-    devoured :: !(Set.Set ObjectId.ObjectId)
+    -- (Parun.Engine.Event.Trigger.bearerRecord).
+    record :: !(Map.Map SlotName.SlotName Binding.Binding)
   }
   deriving (Eq, Ord, Show)

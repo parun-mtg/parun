@@ -5597,7 +5597,10 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- Parun.Engine.Activate's route one carrier over. CR
                               -- 118.12's payment during a resolution is folded the
                               -- same way (Parun.Engine.Resolve.Common.foldPaid).
-                              State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Binding.setPaid bound (Object.bindings o)}) sid (GameState.objects g)})
+                              -- CR 702.119c: the emerge cost's own sacrifice is
+                              -- named apart from the rest of the payment's.
+                              let emerged = foldMap (Binding.paidObjects Binding.emergeSacrifice . Set.singleton . Recipient.ToObject) (Cost.emergeVictim chosenCandidate)
+                              State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Binding.setPaid (Map.union emerged bound) (Object.bindings o)}) sid (GameState.objects g)})
                               -- CR 107.3 / 601.2h: which of the spent mana paid X
                               -- (Object.manaSpentOnX), split off the total as
                               -- confineX split it.

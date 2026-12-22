@@ -333,8 +333,7 @@ data KeywordFamily
   | -- | CR 702.189a: firebending N. No card in the pool asks yet, and it is owed
     -- at the keyword rather than at the first asker.
     Firebending
-  | -- | CR 702.119a: emerge [cost]. No card in the pool asks yet, and it is owed
-    -- at the keyword rather than at the first asker.
+  | -- | CR 702.119a: emerge [cost], Adipose Offspring's "emerge cost was paid".
     Emerge
   | -- | CR 702.53a: transmute [cost]. No card in the pool asks yet, and it is
     -- owed at the keyword rather than at the first asker.
