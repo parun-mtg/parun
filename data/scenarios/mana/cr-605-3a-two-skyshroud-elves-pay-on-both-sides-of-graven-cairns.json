@@ -1,0 +1,89 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest",
+            "ready": true
+          },
+          {
+            "card": "Graven Cairns",
+            "label": "cairns",
+            "ready": true
+          },
+          {
+            "card": "Skyshroud Elf",
+            "label": "e1"
+          },
+          {
+            "card": "Skyshroud Elf",
+            "label": "e2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Tidehollow Sculler",
+            "label": "sculler"
+          },
+          {
+            "card": "Ayara, First of Locthwain",
+            "label": "ayara"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a two alike mana abilities pay on both sides of another",
+  "note": "The sibling's board with a second summoning-sick Elf, which offers the same casts.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $sculler",
+            "ActivateManaAbility $forest",
+            "ActivateManaAbility $cairns",
+            "ActivateManaAbility $e1",
+            "ActivateManaAbility $e2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

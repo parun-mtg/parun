@@ -1,0 +1,84 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest",
+            "ready": true
+          },
+          {
+            "card": "Satyr Hedonist",
+            "label": "satyr",
+            "ready": true
+          },
+          {
+            "card": "Manaforge Cinder",
+            "label": "cinder"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Hypnotic Specter",
+            "label": "specter"
+          },
+          {
+            "card": "Ayara, First of Locthwain",
+            "label": "ayara"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 602.5b an ability's three activations a turn are one count wherever a payment makes them",
+  "note": "Manaforge Cinder turns the Forest's {G} into {R} for Satyr Hedonist's {R}{R}{R}, two of which it can still make black: Hypnotic Specter's {1}{B}{B} is offered and Ayara's {B}{B}{B}, a fourth activation, is not.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $specter",
+            "ActivateManaAbility $forest",
+            "ActivateManaAbility $satyr",
+            "ActivateManaAbility $cinder"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

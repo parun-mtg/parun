@@ -1,0 +1,77 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mishra's Workshop",
+            "label": "workshop",
+            "ready": true
+          },
+          {
+            "card": "Skyshroud Elf",
+            "label": "elf"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Manalith",
+            "label": "manalith"
+          },
+          {
+            "card": "Boros Swiftblade",
+            "label": "swiftblade"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.6 mana restricted to casts cannot pay a mana ability's own {1}, however often it could be activated",
+  "note": "Mishra's Workshop's {C}{C}{C} casts Manalith and buys none of the summoning-sick Elf's {R} or {W}, so neither the Elf nor Boros Swiftblade is offered.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $manalith",
+            "ActivateManaAbility $workshop"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
