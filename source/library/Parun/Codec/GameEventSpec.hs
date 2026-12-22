@@ -435,7 +435,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.CountersRemoved (CounterChange.MkCounterChange (ObjectId.MkObjectId 3) CounterKind.Defense 2 0 (ObjectSnapshot.MkObjectSnapshot (ObjectId.MkObjectId 3) ProjectedCharacteristicsSpec.testCharacteristics (Just (PlayerId.MkPlayerId 0)) (PlayerId.MkPlayerId 0) Zone.Battlefield Zone.Battlefield Set.empty)))
+      (GameEvent.CountersRemoved (CounterChange.MkCounterChange (ObjectId.MkObjectId 3) CounterKind.Defense 2 0 (ObjectSnapshot.MkObjectSnapshot (ObjectId.MkObjectId 3) ProjectedCharacteristicsSpec.testCharacteristics (Just (PlayerId.MkPlayerId 0)) (PlayerId.MkPlayerId 0) Zone.Battlefield Zone.Battlefield Set.empty) Nothing))
       ( " {\"type\":\"CountersRemoved\",\"value\":{\"object\":3,\"kind\":{\"type\":\"Defense\"},\"before\":2,\"after\":0,\"snapshot\":{\"object\":3,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"controller\":0,\"owner\":0,\"zone\":\"Battlefield\"}}} "

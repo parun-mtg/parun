@@ -285,7 +285,7 @@ defeatSpec s registry = Spec.describe s "Defeat" $ do
       s
       "one ability, conditioned on the last defense counter"
       (fmap TriggeredAbility.condition (Battle.triggeredAbilitiesOf siege))
-      [TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Defense)) CounterMotion.Removed CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))]
+      [TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Defense)) (CounterMotion.Removed Nothing) CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))]
   Spec.it s "CR 310.12b a battle with no battle types does not" $ do
     -- Rule 310.12b says "Sieges", not "battles", and this is the falsifier for
     -- gating the mint on the card type instead: the same real projection with its
@@ -337,7 +337,7 @@ drain oid gs =
 -- Record CR 310.12b's trigger event on the drained battle, unscanned: the removal
 -- of its last two defense counters.
 removal :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-removal battle gs = maybe gs (\snapshot -> Event.recordEvent (GameEvent.CountersRemoved (CounterChange.MkCounterChange battle CounterKind.Defense 2 0 snapshot)) gs) (Projection.objectSnapshot battle gs)
+removal battle gs = maybe gs (\snapshot -> Event.recordEvent (GameEvent.CountersRemoved (CounterChange.MkCounterChange battle CounterKind.Defense 2 0 snapshot Nothing)) gs) (Projection.objectSnapshot battle gs)
 
 -- Answer CR 508.1b's announcement with the given battle whenever it is offered,
 -- and everything else aggressively -- so the DeclareAttackers prompt takes every

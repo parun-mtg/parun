@@ -9989,7 +9989,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- combineLoyalty this is CR 606.5's one combined cost, so the amount is what
   -- was paid, an announced X and Carth the Lion's [+1] included.
   CostComponent.RemoveLoyaltyFromThis amount -> paidAnnounced amount $ \n -> do
-    Event.removeCounters oid CounterKind.Loyalty n
+    Event.removeCounters (Just pid) oid CounterKind.Loyalty n
     pure (Payment.Paid (Map.singleton Binding.loyaltyRemoved (Binding.toAmount n)))
   -- CR 118.1's removal as a cost, through Event.removeCounters -- CR 122's
   -- removal funnel, RemoveLoyaltyFromThis' road above and for its reason: what
@@ -10003,7 +10003,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.RemoveCountersFromThis removal -> paidAnnounced (CountersOnThis.count removal) $ \n -> case counterHolder slots oid removal of
     Nothing -> pure Payment.Unpaid
     Just holder -> do
-      Event.removeCounters holder (CountersOnThis.kind removal) n
+      Event.removeCounters (Just pid) holder (CountersOnThis.kind removal) n
       pure bindsNothing
   -- The same removal aimed at ANOTHER permanent, so the payer chooses which one
   -- and this is a prompt -- elided at exactly one candidate, where the rules
@@ -10038,7 +10038,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents ObjectCount.Every which criterion _ partner) -> do
     gs <- State.get
     let flat = flattenMixed (mixedRemovalCandidates slots pid oid which partner criterion gs)
-    Foldable.for_ (Map.toList flat) (\((chosen, kind), taken) -> Event.removeCounters chosen kind taken)
+    Foldable.for_ (Map.toList flat) (\((chosen, kind), taken) -> Event.removeCounters (Just pid) chosen kind taken)
     pure (Payment.Paid (Map.singleton Binding.removedCounters (Binding.toAmount (Foldable.sum flat))))
   CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly amount) which criterion spread partner) -> paidAnnounced amount $ \n -> do
     gs <- State.get
@@ -10060,12 +10060,12 @@ payPayable perform moment paidFor slots pid oid component = case component of
         if dividesMixedRemoval spread n offered division
           then do
             let flat = flattenMixed division
-            Foldable.for_ (Map.toList flat) (\((chosen, kind), taken) -> Event.removeCounters chosen kind taken)
+            Foldable.for_ (Map.toList flat) (\((chosen, kind), taken) -> Event.removeCounters (Just pid) chosen kind taken)
             pure (removed (Foldable.sum flat))
           else pure Payment.Unpaid
       WhichCounters.OfKind kind -> do
         let removeDivision division = do
-              Foldable.for_ (Map.toList (Map.filter (> 0) division)) (\(chosen, taken) -> Event.removeCounters chosen kind taken)
+              Foldable.for_ (Map.toList (Map.filter (> 0) division)) (\(chosen, taken) -> Event.removeCounters (Just pid) chosen kind taken)
               pure (removed (Foldable.sum division))
         case spread of
           CounterSpread.FromOne -> case counterRemovalCandidates slots pid oid n which partner criterion gs of
@@ -10078,7 +10078,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
                 second : more -> Game.choose (Prompt.ChooseCounterRemoval decider pid oid (first :| (second : more)))
               if Foldable.elem chosen candidates
                 then do
-                  Event.removeCounters chosen kind n
+                  Event.removeCounters (Just pid) chosen kind n
                   pure (removed n)
                 else pure Payment.Unpaid
           CounterSpread.FromAmong -> do

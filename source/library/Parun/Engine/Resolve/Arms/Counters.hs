@@ -644,7 +644,7 @@ removeCounters resolving source controller legal (RemoveCounters.MkRemoveCounter
       -- there being nothing left to count after it.
       present target = maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target gs)
       removing = filter ((> 0) . snd) asked
-  Monad.unless (Foldable.null removing) (Event.simultaneously (Foldable.for_ removing (\(target, n) -> Event.removeCounters target kind n)))
+  Monad.unless (Foldable.null removing) (Event.simultaneously (Foldable.for_ removing (\(target, n) -> Event.removeCounters (Just controller) target kind n)))
   -- Bound even where nothing came off, which is the answer "that much"
   -- wants: Ashling the Pilgrim with no counters deals 0 damage rather
   -- than leaving the clause unanswered, and where nothing is named. Unbound
@@ -691,7 +691,7 @@ removeCountersAmong resolving source controller legal (RemoveCountersAmong.MkRem
               answer <- Game.choose (Prompt.ChooseCounterRemovalAtLeast decider controller source 0 offered)
               pure (if Cost.withinOffer offered answer then answer else Map.empty)
         RemovalCount.All -> pure offered
-      Foldable.for_ (Map.toList (Map.filter (> 0) division)) (\(permanent, taken) -> Event.removeCounters permanent kind taken)
+      Foldable.for_ (Map.toList (Map.filter (> 0) division)) (\(permanent, taken) -> Event.removeCounters (Just controller) permanent kind taken)
       pure (Foldable.sum division)
     -- CR 122.1: with no kind named, the division is by kind as well, through
     -- the cost side's mixed prompt: at an exact count (Spinal Parasite), at a
@@ -712,7 +712,7 @@ removeCountersAmong resolving source controller legal (RemoveCountersAmong.MkRem
                 answer <- Game.choose (Prompt.ChooseMixedCounterRemoval decider controller source spread owed offered)
                 pure (if Cost.dividesMixedRemoval spread owed offered answer then answer else Cost.fillMixedInOrder spread owed offered)
             let flat = Cost.flattenMixed division
-            Foldable.for_ (Map.toList flat) (\((permanent, kind), taken) -> Event.removeCounters permanent kind taken)
+            Foldable.for_ (Map.toList flat) (\((permanent, kind), taken) -> Event.removeCounters (Just controller) permanent kind taken)
             pure (Foldable.sum flat)
           takeFromPlayers division = Foldable.foldlM (\total ((pid, kind), taken) -> (total +) <$> State.state (Event.removePlayerCounters kind pid taken)) 0 (Map.toList (Cost.flattenMixed division))
           dividePlayers spread owed = do
@@ -736,7 +736,7 @@ removeCountersAmong resolving source controller legal (RemoveCountersAmong.MkRem
         RemovalCount.AnyNumber -> divideAll CounterSpread.FromAmongAtLeast 0
         RemovalCount.UpTo quantity -> divideAll CounterSpread.FromAmongAtMost (asked quantity)
         RemovalCount.All -> do
-          Foldable.for_ (Map.toList offered) (\(permanent, kinds) -> Foldable.for_ (Map.toList kinds) (uncurry (Event.removeCounters permanent)))
+          Foldable.for_ (Map.toList offered) (\(permanent, kinds) -> Foldable.for_ (Map.toList kinds) (uncurry (Event.removeCounters (Just controller) permanent)))
           fromPlayers <- takeFromPlayers carried
           pure (Foldable.sum (fmap Foldable.sum offered) + fromPlayers)
         RemovalCount.Exactly quantity -> divideAll CounterSpread.FromAmong (asked quantity)
@@ -898,7 +898,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                      in if taken == 0
                           then pure Map.empty
                           else do
-                            Event.removeCounters from kind taken
+                            Event.removeCounters (Just controller) from kind taken
                             pure (Map.singleton kind taken)
                in case kinds of
                     -- "Move all counters": every kind the first object has, the whole
@@ -1230,7 +1230,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                               -- single-destination ones, and cannot batch across
                               -- recipients, an arrival being on one object.
                               Foldable.for_ (Map.toList (Map.unionsWith (+) (Map.elems allocated))) $ \(kind, n) ->
-                                Monad.when (n > 0) (Event.removeCounters fromOne kind n)
+                                Monad.when (n > 0) (Event.removeCounters (Just controller) fromOne kind n)
                               pure allocated
   -- The FIRST side is swept as this instruction is reached (CR 608.2c), and the
   -- removals run in the order the sweep hands back -- battlefieldMatching's
@@ -1421,7 +1421,7 @@ anotherOrRemoveOne source controller gs candidates = do
   Event.simultaneously $ do
     let kept oid = Map.filterWithKey (\kind _ -> not (Map.member (oid, kind) removed))
     Monad.void (Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (filter (not . Map.null . snd) (Map.toList (Map.mapWithKey kept offered))))
-    Foldable.for_ (Map.keys removed) $ \(oid, kind) -> Event.removeCounters oid kind 1
+    Foldable.for_ (Map.keys removed) $ \(oid, kind) -> Event.removeCounters (Just controller) oid kind 1
 
 -- CR 701.39a: "bolster N" -- put N +1/+1 counters on a creature you control
 -- with the least toughness, or tied for least. The prompt is raised only for a
