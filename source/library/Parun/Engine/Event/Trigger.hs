@@ -20,6 +20,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Binding as Binding
@@ -2668,10 +2669,10 @@ eventTriggersGiven scope standing events gs =
             -- CR 603.2c's key, for `oncePerBatch` below: which ability of which
             -- bearer this pending trigger came from, or Nothing when the condition
             -- is per-occurrence and every member of the batch is its own trigger
-            -- event. Keyed by the ability's POSITION in the bearer's list rather
-            -- than by the ability itself, so a permanent printing the same batch
-            -- condition twice keeps both -- no equality on TriggeredAbility is
-            -- needed and none is assumed.
+            -- event. Keyed by the ability's POSITION in the bearer's list
+            -- (`positioned`) rather than by the ability itself, so a permanent
+            -- printing the same batch condition twice keeps both -- no equality on
+            -- TriggeredAbility is needed and none is assumed.
             --
             -- And by the seats `batchPartition` names, CR 603.2c's second
             -- sentence inside the batch: Norn's Decree's damagers two opponents
@@ -2683,10 +2684,23 @@ eventTriggersGiven scope standing events gs =
             -- the batch's bindings without it.
             key (index, (cond, _)) (extra, trigger) =
               if batchScoped (matched cond) cond
-                then Just ((oid, index :: Natural.Type.Natural, Event.Binding.batchPartition cond (PendingTrigger.bindings trigger)), extra :: Natural.Type.Natural)
+                then Just ((oid, index :: (Bool, Natural.Type.Natural), Event.Binding.batchPartition cond (PendingTrigger.bindings trigger)), extra :: Natural.Type.Natural)
                 else Nothing
+            -- Counted among the abilities that look back and those that do not
+            -- apart, since one group's events do not all offer one list:
+            -- `sameGroup` and `lookedBackAt` keep the look-back abilities alone or
+            -- put them first, each in order. Rinoa, Angel Wing's dies trigger
+            -- (CR 603.10a) follows one that does not look back, and is one trigger
+            -- (CR 603.2c) over her own death and another attacker's:
+            -- data/scenarios/rinoa-angel-wing-dying-with-another-attacker-returns-the-other.json
+            -- proves it.
+            positioned listed =
+              let number seen ability =
+                    let back = looksBack (fst ability)
+                     in (Map.insertWith (+) back 1 seen, ((back, Map.findWithDefault 0 back seen), ability))
+               in snd (Traversable.mapAccumL number Map.empty listed)
             keyed indexed = fmap (\pair -> (key indexed pair, snd pair)) (pends (snd indexed))
-         in Foldable.concatMap keyed (filter (fires . snd) (zip [0 ..] abilities))
+         in Foldable.concatMap keyed (filter (fires . snd) (positioned abilities))
       -- Map.unions is left-biased, so the battlefield reading wins over a
       -- last-known one, a cycled card and a graveyard reading. That rules out a
       -- double fire: one entry per id means one pass of `forOne` per id.

@@ -1644,12 +1644,13 @@ turnedFaceUpSlots subject = case subject of
 -- Nothing for a Haunted subject (rule 702.55b's ability speaks about the
 -- creature it HAUNTS, never the deceased).
 --
--- A OneOrMore batch binds `departedPermanent` alone, as a one-member GROUP per
--- departure that batchBindings joins across the batch (CR 603.2c), and only for
--- a bystander subject, entersBindings' reason: The Skullspore Nexus's "the
--- total power of those creatures", each read by CR 608.2h's last known
--- information. No singular slot: one naming one of several departed permanents
--- is no partial binding but a wrong one.
+-- A OneOrMore batch binds `departedPermanent`, and `became` on the terms above,
+-- each as a GROUP per departure that batchBindings joins across the batch (CR
+-- 603.2c), and only for a bystander subject, entersBindings' reason: The
+-- Skullspore Nexus's "the total power of those creatures", each read by CR
+-- 608.2h's last known information, and Rinoa, Angel Wing's "return one of
+-- them". No singular slot: one naming one of several departed permanents is no
+-- partial binding but a wrong one.
 leavesSlots :: LeavesTrigger.LeavesTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
 leavesSlots t =
   let destinations = LeavesTrigger.destinations t
@@ -1658,12 +1659,14 @@ leavesSlots t =
         | not (Foldable.null public) && Foldable.and public = (Set.singleton slot, Set.empty)
         | Foldable.null public || Foldable.or public = (Set.empty, Set.singleton slot)
         | otherwise = (Set.empty, Set.empty)
-      bystander = let (always, sometimes) = arrival Binding.became in (Set.union (Set.fromList [Binding.departedPermanent, Binding.triggerPlayer]) always, sometimes)
+      (becameAlways, becameSometimes) = arrival Binding.became
+      bystander = (Set.union (Set.fromList [Binding.departedPermanent, Binding.triggerPlayer]) becameAlways, becameSometimes)
+      batch = (Set.insert Binding.departedPermanent becameAlways, becameSometimes)
    in if LeavesTrigger.batching t == Batching.OneOrMore
         then case LeavesTrigger.permanent t of
-          LeavingPermanent.Matching _ -> (Set.singleton Binding.departedPermanent, Set.empty)
-          LeavingPermanent.Bound _ -> (Set.singleton Binding.departedPermanent, Set.empty)
-          LeavingPermanent.Chosen -> (Set.singleton Binding.departedPermanent, Set.empty)
+          LeavingPermanent.Matching _ -> batch
+          LeavingPermanent.Bound _ -> batch
+          LeavingPermanent.Chosen -> batch
           LeavingPermanent.Self -> (Set.empty, Set.empty)
           LeavingPermanent.Attached -> (Set.empty, Set.empty)
           LeavingPermanent.Haunted -> (Set.empty, Set.empty)
@@ -1690,13 +1693,16 @@ leavesBindings gs bearerBecame t event =
         | Game.isHiddenZone (ZoneChange.to (Moved.change m)) = id
         | otherwise = setArrivals slot m
       departed oid = maybe id (Binding.setTriggerPlayer . LastKnown.owner) (Game.lastKnownOf oid gs) . Binding.setDepartedPermanent oid
+      arrivals m
+        | Game.isHiddenZone (ZoneChange.to (Moved.change m)) = id
+        | otherwise = Binding.setBecameGroup (Moved.arrivals m)
       group oid = Map.singleton Binding.departedPermanent (Binding.toObjects (Seq.singleton oid))
    in if LeavesTrigger.batching t == Batching.OneOrMore
         then case (LeavesTrigger.permanent t, event) of
           (LeavingPermanent.Self, _) -> Map.empty
           (LeavingPermanent.Attached, _) -> Map.empty
           (LeavingPermanent.Haunted, _) -> Map.empty
-          (_, GameEvent.Moved m) -> group (ZoneChange.departed (Moved.change m))
+          (_, GameEvent.Moved m) -> arrivals m (group (ZoneChange.departed (Moved.change m)))
           (_, GameEvent.LeftTheGame l) -> group (LeftTheGame.object l)
           _ -> Map.empty
         else case (LeavesTrigger.permanent t, event) of
