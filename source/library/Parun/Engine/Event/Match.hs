@@ -1391,6 +1391,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
       namedIn context = Count.scopePlayers (Projection.viewWithLastKnownAnywhere gs) context gs
       -- bearerContext with CR 120.1's source of the damage in Binding.combatDamager.
       damagerContext ev = bearerContext {Filter.slotObjects = Map.insert Binding.combatDamager (Set.singleton (DamageEvent.source ev)) (Filter.slotObjects bearerContext)}
+      -- bearerContext with CR 602.2a's activator in Binding.triggerPlayer: "an
+      -- artifact THEY control" (Avalanche of Sector 7).
+      activatorContext pid = bearerContext {Filter.slotPlayers = Map.insert Binding.triggerPlayer (Set.singleton pid) (Filter.slotPlayers bearerContext)}
       admitsTurn scope = Turn.duringRunningTurn scopeNamed gs Nothing scope you
       -- "An opponent WHO CONTROLS ...": asked of the event's player in the game
       -- the event left (CR 603.2) and never re-checked, as attackerTargetHolds
@@ -2231,7 +2234,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- runic-armasaur-draws-when-an-opponent-rerolls-with-goblin-bookie the
         -- roll window's, and
         -- unbound-flourishing-triggers-on-wizard-s-rockets-mana-ability-and-copies-nothing
-        -- the activation cost the event carries.
+        -- the activation cost the event carries, and
+        -- avalanche-of-sector-7-pings-an-opponent-only-for-an-artifact-they-control
+        -- the activator the Filter names as "that player".
         --
         -- CR 603.10: activating looks back in time under no CR 603.10a-g
         -- exception, so a source the costs took away has nothing attached to
@@ -2242,7 +2247,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         TriggerCondition.AbilityActivated f -> case event of
           GameEvent.AbilityActivated activated ->
             let activator = AbilityWasActivated.player activated
-                admits view = Filter.matches bearerContext (unattachedIfGone gs view) f
+                admits view = Filter.matches (activatorContext activator) (unattachedIfGone gs view) f
              in case AbilityWasActivated.ability activated of
                   Just abilId -> Maybe.isJust (Game.lookupObject abilId gs) && admits (Projection.viewOfSpell activator abilId gs)
                   Nothing -> admits (Projection.viewOfUnstackedAbility activator (AbilityWasActivated.source activated) (AbilityWasActivated.facts activated) (AbilityWasActivated.activationCost activated) gs)

@@ -191,7 +191,7 @@ data TriggerCondition
     SpellCast SpellCast.SpellCast
   | -- | CR 602.2b / 601.2i: "whenever you activate an ability [of a ...]"
     -- (Kurkesh, Onakke Ancient, Elrond, Moon-Reader), the Filter read against
-    -- the ability.
+    -- the ability with its activator at "thatPlayer" (Avalanche of Sector 7).
     AbilityActivated (Filter.Filter Keyword.Keyword)
   | -- | CR 601.2i / 602.2b / 603.3 / 707.10: a spell or ability the Filter admits was put onto the stack.
     PutOntoStack (Filter.Filter Keyword.Keyword)

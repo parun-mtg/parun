@@ -2761,9 +2761,10 @@ isBoundCounts card =
 --
 -- Only IsBound, of the atoms that read a Context's slots. Shares Name Bound is
 -- fenced to a mode's target slot by its own lint, so a wish's filter already
--- rejects it; IsControllerOfBound and HeldByBound are False wherever
--- Parun.Engine.Filter.matches reaches them -- a fact about every position but a
--- Scope.OverPlayers count's, not about this one.
+-- rejects it; IsControllerOfBound is False wherever Parun.Engine.Filter.matches
+-- reaches it -- a fact about every position but a Scope.OverPlayers count's, not
+-- about this one -- and HeldByBound is False of a card with no controller (CR
+-- 108.4).
 isBoundOffends :: CardSpec.Surveyed -> Bool
 isBoundOffends card =
   let (wished, elsewhere) = isBoundCounts card
