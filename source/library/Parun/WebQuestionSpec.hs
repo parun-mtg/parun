@@ -113,9 +113,11 @@ import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganOffer as MulliganOffer
@@ -224,6 +226,33 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Cards in hand\"><span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-hand\"></use></svg><span class=\"sr-only\">Hand</span></span>1</span>") page) "Hand 1"
     Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Cards in library\"><span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-library\"></use></svg><span class=\"sr-only\">Library</span></span>0</span>") page) "Library 0"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"count turn\" title=\"Whose turn it is: the active player (CR 102.1)\" role=\"img\" aria-label=\"Your turn\"><span class=\"k\"><svg class=\"icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#ui-active\"></use></svg></span></span>") page) "your turn"
+
+  Spec.it s "CR 106.4 a mana pool draws each type once with its count, in the seat's header and in the unspent reminder" $ do
+    let page units = Question.Web.view Wording.unnamed (requestFor (Mana.setPool S.alice (Mana.Type.MkMana units) (inMain (Setup.emptyGame S.bothPlayers))) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])) Question.Web.blank
+        -- The text of the elements of this class, a drawn symbol by its title.
+        drawn cls units =
+          let shown html = case html of
+                Html.MkText t -> t
+                Html.MkElement node -> case Html.propertyOf (Text.pack "title") node of
+                  Just title | Text.isPrefixOf (Text.pack "{") title -> title
+                  _ -> foldMap shown (Html.childList (Html.children node))
+           in within cls (page units) shown
+        said cls units = within cls (page units) Html.spoken
+        within cls html f = do
+          tag <- fmap Text.pack ["div", "p"]
+          found@(Html.MkElement node) <- Html.elements tag html
+          Monad.guard (Html.propertyOf (Text.pack "class") node == Just (Text.pack cls))
+          pure (f found)
+        reminder pool = [Text.pack ("You have " <> pool <> " unspent. It empties when this step ends.")]
+        of' = ManaUnit.plain . ManaType.Colored
+        mixed = [of' Color.Green, of' Color.Blue, of' Color.Green, of' Color.Blue, of' Color.Blue, ManaUnit.plain ManaType.Colorless]
+        single = [of' Color.Red]
+        restricted = [of' Color.Green, (of' Color.Green) {ManaUnit.restrictions = Set.singleton (ManaRestriction.onlyCasts (Filter.Type.And []))}]
+    Spec.assertEqWith s "the header, by type" (drawn "pool" mixed) [Text.pack "Pool{U}\x00d7\&3 {G}\x00d7\&2 {C}"]
+    Spec.assertEqWith s "the reminder, by type" (drawn "nudge" mixed) (reminder "{U}\x00d7\&3 {G}\x00d7\&2 {C}")
+    Spec.assertEqWith s "the reminder, aloud" (said "nudge" mixed) (reminder "3 blue, 2 green, 1 colorless")
+    Spec.assertEqWith s "one mana, no count" (drawn "pool" single, drawn "nudge" single) ([Text.pack "Pool{R}"], reminder "{R}")
+    Spec.assertEqWith s "a restricted unit counts with the rest" (drawn "pool" restricted, drawn "nudge" restricted) ([Text.pack "Pool{G}\x00d7\&2"], reminder "{G}\x00d7\&2")
 
   Spec.it s "CR 702.21a a permanent's sheet lists a keyword too long for its tile" $ do
     dragon <- S.printingOf s registry "Archive Dragon"

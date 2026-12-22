@@ -99,9 +99,11 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.LossCause as LossCause
 import qualified Parun.Types.Loyalty as Loyalty
+import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ManifestedDread as ManifestedDread
 import qualified Parun.Types.Mentored as Mentored
 import qualified Parun.Types.Milled as Milled
@@ -375,6 +377,11 @@ manaType t = Text.pack $ case t of
   ManaType.Colored Color.Red -> "R"
   ManaType.Colored Color.Green -> "G"
   ManaType.Colorless -> "C"
+
+-- | How much of each type a pool holds (CR 106.4), in WUBRG order and then
+-- colorless. A unit's other facts (snow, a restriction) are not told apart.
+manaTotals :: Mana.Mana -> [(ManaType.ManaType, Natural.Natural)]
+manaTotals = Map.toAscList . Map.fromListWith (+) . fmap (\u -> (ManaUnit.manaType u, 1)) . Mana.unwrap
 
 -- | Every object the view shows, by id.
 objects :: PlayerView.PlayerView -> Map.Map ObjectId.ObjectId ObjectView.ObjectView
