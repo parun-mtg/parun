@@ -133,7 +133,7 @@
                 "condition": {
                   "type": "Compares",
                   "value": {
-                    "comparison": "Exactly",
+                    "comparison": "AtLeast",
                     "measured": {
                       "type": "Count",
                       "value": {
@@ -144,19 +144,8 @@
                           "type": "And",
                           "value": [
                             {
-                              "type": "HasCardType",
-                              "value": "Land"
-                            },
-                            {
-                              "type": "HasName",
-                              "value": "Wastes"
-                            },
-                            {
-                              "type": "HeldBy",
-                              "value": {
-                                "holder": "Controller",
-                                "relation": "You"
-                              }
+                              "type": "IsBound",
+                              "value": "found"
                             }
                           ]
                         },
@@ -165,16 +154,16 @@
                           "value": {
                             "player": {
                               "type": "Relative",
-                              "value": "AnyPlayer"
+                              "value": "You"
                             },
-                            "zone": "Battlefield"
+                            "zone": "Library"
                           }
                         }
                       }
                     },
                     "threshold": {
                       "type": "Literal",
-                      "value": 0
+                      "value": 1
                     }
                   }
                 },

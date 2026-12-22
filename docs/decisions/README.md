@@ -112,7 +112,6 @@ exist and on an entry the index misses.
 - [Whether Tainted Pact ends on an empty library](whether-tainted-pact-ends-on-an-empty-library.md)
 - [Whether a commander redirected from the hand was put there](whether-a-commander-redirected-from-the-hand-was-put-there.md)
 - [Transmute Artifact's shuffle follows its sacrifice](transmute-artifacts-shuffle-follows-its-sacrifice.md)
-- [What Bison Whistle's "otherwise" covers](what-bison-whistles-otherwise-covers.md)
 - [Whether Shared Fate offers an opponent whose library is empty](whether-shared-fate-offers-an-opponent-whose-library-is-empty.md)
 - [One creature per opponent for Nihiloor](one-creature-per-opponent-for-nihiloor.md)
 - [The creature Captured by the Consulate redirects to after it leaves](the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md)

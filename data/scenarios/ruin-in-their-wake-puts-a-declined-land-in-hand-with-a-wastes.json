@@ -5,41 +5,32 @@
       {
         "battlefield": [
           {
-            "card": "Bison Whistle",
-            "label": "whistle"
+            "card": "Wastes",
+            "label": "w",
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Ruin in Their Wake",
+            "label": "ruin"
           }
         ],
         "library": [
           {
-            "card": "Grizzly Bears",
-            "label": "top"
+            "card": "Island",
+            "label": "i1"
           },
           {
-            "card": "Island"
+            "card": "Forest",
+            "label": "found"
           },
           {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
+            "card": "Island",
+            "label": "i2"
           }
         ],
-        "manaPool": "C",
+        "manaPool": "GG",
         "name": "alice"
       },
       {
@@ -74,12 +65,13 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 608.2c: Bison Whistle's one offer for a creature card that is no Bison is the hand, and declined it stays on top",
+  "description": "Ruin in Their Wake finds a basic Forest; with Wastes in play Alice declines the battlefield, so it goes to hand.",
+  "note": "\"Otherwise\" asks whether the card was put onto the battlefield: the rulings on Treasure Chest (2021-07-23) and Matter Reshaper (2016-01-22).",
   "timeline": [
     {
       "do": {
-        "Activate": {
-          "object": "$whistle"
+        "Cast": {
+          "object": "$ruin"
         }
       },
       "player": "alice",
@@ -88,6 +80,19 @@
     },
     {
       "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "$found"
+          ]
+        }
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -103,10 +108,10 @@
     {
       "check": {
         "Count": {
-          "card": "Grizzly Bears",
+          "card": "Forest",
           "count": 1,
           "player": "alice",
-          "zone": "Library"
+          "zone": "Hand"
         }
       },
       "player": "alice",
@@ -116,10 +121,24 @@
     {
       "check": {
         "Count": {
-          "card": "Grizzly Bears",
+          "card": "Forest",
           "count": 0,
           "player": "alice",
-          "zone": "Graveyard"
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$i1",
+            "$i2"
+          ]
         }
       },
       "player": "alice",

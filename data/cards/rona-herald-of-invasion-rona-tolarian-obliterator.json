@@ -319,13 +319,6 @@
                                 {
                                   "type": "IsBound",
                                   "value": "exiled"
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasCardType",
-                                    "value": "Land"
-                                  }
                                 }
                               ]
                             },
