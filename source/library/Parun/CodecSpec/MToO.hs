@@ -44,6 +44,7 @@ import qualified Parun.Codec.MentoredSpec
 import qualified Parun.Codec.MergeComponentSpec
 import qualified Parun.Codec.MillSpec
 import qualified Parun.Codec.MillTallySpec
+import qualified Parun.Codec.MillTriggerSpec
 import qualified Parun.Codec.MilledSpec
 import qualified Parun.Codec.ModalSpec
 import qualified Parun.Codec.ModeIndexSpec
@@ -161,6 +162,7 @@ spec s = do
   Parun.Codec.MentoredSpec.spec s
   Parun.Codec.MergeComponentSpec.spec s
   Parun.Codec.MilledSpec.spec s
+  Parun.Codec.MillTriggerSpec.spec s
   Parun.Codec.MillSpec.spec s
   Parun.Codec.MillTallySpec.spec s
   Parun.Codec.ModalSpec.spec s

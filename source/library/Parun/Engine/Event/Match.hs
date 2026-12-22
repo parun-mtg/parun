@@ -1260,7 +1260,7 @@ anyTriggerReads event = case event of
   GameEvent.PickedToChooseStarter {} -> False
   GameEvent.StartingPlayerDetermined {} -> False
   GameEvent.Discarded {} -> True
-  GameEvent.Milled {} -> False
+  GameEvent.Milled {} -> True
   GameEvent.Drew {} -> True
   GameEvent.AttackerDeclared {} -> True
   GameEvent.BecameAttacked {} -> True
@@ -1677,6 +1677,11 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                         event
                         atEvent
                 _ -> False
+        -- CR 701.17a: a card the trigger admits was among those milled at once.
+        -- Batching is `batchScoped`'s and `eventOccurrences`', never this arm's.
+        TriggerCondition.Mills t -> case event of
+          GameEvent.Milled milled -> not (Seq.null (Event.Binding.admittedMilled gs bearer you t milled))
+          _ -> False
         -- CR 121.1: a card was DRAWN, by a player the scope admits, and it was that
         -- player's `nth` draw of the turn. The ordinal comes off the event, which
         -- Event.drawCard stamped from TurnRegisters.drawsThisTurn as the draw happened;
@@ -2051,7 +2056,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- No "one or more" conjunct: each counter record exists only where its count
         -- changed, and settleCounters records one per settled placement. How many
         -- triggers one match makes is the grouping's, read by
-        -- Parun.Engine.Event.Trigger's `batchScoped` and `counterOccurrences`, never
+        -- Parun.Engine.Event.Trigger's `batchScoped` and `eventOccurrences`, never
         -- by this matcher (CR 603.2c).
         --
         -- A threshold crosses the way the counters moved. Going on it is CR 715.2b's

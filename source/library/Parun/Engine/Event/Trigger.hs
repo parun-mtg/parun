@@ -138,6 +138,7 @@ import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManifestedDread as ManifestedDread
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Mentored as Mentored
+import qualified Parun.Types.MillTrigger as MillTrigger
 import qualified Parun.Types.Milled as Milled
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
@@ -1096,6 +1097,7 @@ looksBack condition = case condition of
   TriggerCondition.SelfRevealedForMiracle -> False
   TriggerCondition.RevealedThisWay _ -> False
   TriggerCondition.Discards _ -> False
+  TriggerCondition.Mills _ -> False
   TriggerCondition.PlayerDrawsNthCard {} -> False
   TriggerCondition.Attacks _ -> False
   TriggerCondition.Blocks _ -> False
@@ -1329,6 +1331,11 @@ batchScoped condition = case condition of
   -- -- a cost, Effect.Discard, connive, the cleanup discard -- since an
   -- unbracketed loop gives each card a group of its own.
   TriggerCondition.Discards discardTrigger -> DiscardTrigger.batching discardTrigger == Batching.OneOrMore
+  -- CR 603.2c again, and for a trigger naming no miller the batch spans the
+  -- players milling at once (The Wise Mothman's ruling). Split per miller
+  -- otherwise, by batchPartition. EachOccurrence is one per card
+  -- (`eventOccurrences`), Glowing One's ruling.
+  TriggerCondition.Mills t -> MillTrigger.batching t == Batching.OneOrMore
   TriggerCondition.PlayerDrawsNthCard {} -> False
   -- CR 508.3b / 805.10b: one combined declaration attacks a target once, but
   -- Parun.Engine.Combat records one GameEvent.BecameAttacked per (attacking
@@ -1377,7 +1384,7 @@ batchScoped condition = case condition of
   -- CR 603.2c's FIRST sentence for EachBatch, beside a OneOrMore Leaves and a
   -- OneOrMore LifeChanges: "one or more counters ... on one or more permanents"
   -- names the whole group as the trigger event, which occurs once. The other
-  -- groupings name each permanent, or each counter (`counterOccurrences`).
+  -- groupings name each permanent, or each counter (`eventOccurrences`).
   -- A kind-free EachPermanent is batch-scoped too, split per permanent by
   -- batchPartition: GameEvent.CountersPut is one record per kind, so a +1/+1
   -- and a shield counter put together would otherwise be two occurrences. A
@@ -1520,17 +1527,26 @@ stepCopies gs bearer you cond event ability one =
   let for player = one {PendingTrigger.bindings = Binding.setTriggerPlayer player (PendingTrigger.bindings one)}
    in maybe [one] (fmap for) (stepTriggerPlayers gs bearer you cond event ability)
 
--- CR 603.2c's second sentence for an EachCounter CountersChange: "whenever a
--- [kind] counter is removed from this" triggers once for each counter one event
--- moved (Protean Hydra's ruling). `matches` is the matcher over this event, so
--- an AnyOf counts only a branch that matched. Nothing for every other condition,
--- which keeps its single trigger. Parun.EventSpec's Protean Hydra cases prove it.
-counterOccurrences :: (TriggerCondition.TriggerCondition -> Bool) -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Maybe Natural.Type.Natural
-counterOccurrences matches cond event = case cond of
+-- CR 603.2c's second sentence for an event recorded once for several
+-- occurrences: "whenever a [kind] counter is removed from this" triggers once for
+-- each counter one event moved (an EachCounter CountersChange, Protean Hydra's
+-- ruling), and "whenever a player mills a nonland card" once for each such card
+-- (Glowing One's ruling). `matches` is the matcher over this event and
+-- `admitted` how many cards a mill trigger admits, so an AnyOf counts only a
+-- branch that matched. Nothing for every other condition, which keeps its single
+-- trigger. Parun.EventSpec's Protean Hydra cases and data/scenarios/mill-trigger's
+-- Glowing One prove it.
+eventOccurrences :: (TriggerCondition.TriggerCondition -> Bool) -> (MillTrigger.MillTrigger -> Milled.Milled -> Natural.Type.Natural) -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Maybe Natural.Type.Natural
+eventOccurrences matches admitted cond event = case cond of
   TriggerCondition.CountersChange counterTrigger
     | CounterTrigger.grouping counterTrigger == CounterGrouping.EachCounter && matches cond -> fmap snd (Event.Binding.countersMovedOn event)
-  TriggerCondition.AnyOf conditions -> Maybe.listToMaybe (Maybe.mapMaybe (\c -> counterOccurrences matches c event) conditions)
-  TriggerCondition.CausedBy narrowed -> counterOccurrences matches (CausedBy.condition narrowed) event
+  TriggerCondition.Mills t
+    | Batching.EachOccurrence <- MillTrigger.batching t,
+      GameEvent.Milled milled <- event,
+      matches cond ->
+        Just (admitted t milled)
+  TriggerCondition.AnyOf conditions -> Maybe.listToMaybe (Maybe.mapMaybe (\c -> eventOccurrences matches admitted c event) conditions)
+  TriggerCondition.CausedBy narrowed -> eventOccurrences matches admitted (CausedBy.condition narrowed) event
   _ -> Nothing
 
 -- CR 603.2 / 603.10: every event is checked against every permanent currently
@@ -2639,7 +2655,7 @@ eventTriggersGiven scope standing events gs =
             -- Each paired with which of CR 603.2d's instances it is.
             pends (cond, ab) =
               let perPlayer = stepCopies gs oid (controllerFor cond) cond event ab (pend (cond, ab))
-                  occurrences = maybe perPlayer (\n -> Foldable.concat (List.genericReplicate n perPlayer)) (counterOccurrences (\c -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid (controllerFor cond) c event) cond event)
+                  occurrences = maybe perPlayer (\n -> Foldable.concat (List.genericReplicate n perPlayer)) (eventOccurrences (\c -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid (controllerFor cond) c event) (\t -> Natural.length . Event.Binding.admittedMilled gs oid (controllerFor cond) t) cond event)
                in do
                     extra <- [0 .. additional (cond, ab)]
                     trigger <- occurrences
@@ -3341,6 +3357,9 @@ zonesTriggeredFrom cond =
             | DiscardTrigger.way discardTrigger == DiscardWay.ExiledForMadness -> Set.singleton Zone.Exile
             | otherwise -> Set.singleton Zone.Graveyard
           DiscardSubject.Discarder _ -> battlefield
+        -- CR 113.6's default. Infesting Radroach's graveyard is
+        -- TriggeredAbility.functionsFrom's.
+        TriggerCondition.Mills _ -> battlefield
         -- CR 113.6's default again: Erudite Wizard watches its controller's draws from
         -- the battlefield. CR 702.94a's miracle answers a hand below, and it is a
         -- different condition -- it watches the REVEAL, not the draw.
@@ -3588,6 +3607,7 @@ stateTriggersOn given gs =
               TriggerCondition.SelfRevealedForMiracle -> []
               TriggerCondition.RevealedThisWay _ -> []
               TriggerCondition.Discards _ -> []
+              TriggerCondition.Mills _ -> []
               TriggerCondition.PlayerDrawsNthCard {} -> []
               TriggerCondition.LeavesZone _ -> []
               TriggerCondition.PutIntoZone _ -> []

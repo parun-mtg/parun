@@ -378,6 +378,7 @@ import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Meld as Meld
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.MillTally as MillTally
+import qualified Parun.Types.MillTrigger as MillTrigger
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeSelection as ModeSelection
@@ -1859,6 +1860,7 @@ triggerConditionChildren c condition = case condition of
               DiscardSubject.Discarder acts -> fmap DiscardSubject.Discarder (playerActsOnChildren c acts)
           )
       <*> triggerFrequency c HistoryRead.Discards frequency
+  TriggerCondition.Mills (MillTrigger.MkMillTrigger miller filter_ batching) -> fmap (\renamed -> TriggerCondition.Mills (MillTrigger.MkMillTrigger miller renamed batching)) (triggerFilter c filter_)
   TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth within exceptTurnBased playerWho) -> (\step who -> TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard drawers nth step exceptTurnBased who)) <$> traverse (stepBeginsChildren c) within <*> traverse (triggerState c) playerWho
   TriggerCondition.Attacks trigger -> fmap TriggerCondition.Attacks (attackTriggerChildren c trigger)
   TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature count frame batching while_) ->

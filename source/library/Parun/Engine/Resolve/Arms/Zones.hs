@@ -1772,13 +1772,19 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
   -- The funnel records ONE Milled per miller, holding that player's whole
   -- batch, since they are milled at once (Contaminated Drink's ruling) -- even
   -- a card a replacement diverted elsewhere, since it was milled wherever it
-  -- ended up.
-  milledBy <- Traversable.for wanted $ \(pid, n) -> do
-    (taken, arrived) <- Event.millFromReturningTaken settle pid n
-    -- CR 701.17b / 603.12: a library too short for the count named, the Draw
-    -- arm's shortfall (Wick's Patrol's 2024-07-26 ruling).
-    Monad.when (List.genericLength taken < n) Common.fallShort
-    pure (taken, arrived)
+  -- ended up. One event group across the millers (CR 608.2f), so The Wise
+  -- Mothman triggers once (its ruling, proved by data/scenarios/mill-trigger);
+  -- what a replaced move queued waits for the bracket (runEntryEffects).
+  milledBy <-
+    Event.simultaneously
+      ( Traversable.for wanted $ \(pid, n) -> do
+          (taken, arrived) <- Event.millFromReturningTaken settle pid n
+          -- CR 701.17b / 603.12: a library too short for the count named, the Draw
+          -- arm's shortfall (Wick's Patrol's 2024-07-26 ruling).
+          Monad.when (List.genericLength taken < n) Common.fallShort
+          pure (taken, arrived)
+      )
+      <* Settle.entryEffects settle (const True)
   let milled = Foldable.concatMap fst milledBy
       arrivals = Foldable.concatMap snd milledBy
   -- CR 701.17c: a later clause naming the milled cards -- Midnight Tilling's

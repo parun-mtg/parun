@@ -102,6 +102,8 @@ import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManifestedDread as ManifestedDread
 import qualified Parun.Types.Mentored as Mentored
+import qualified Parun.Types.MillTrigger as MillTrigger
+import qualified Parun.Types.Milled as Milled
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -316,7 +318,7 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
             withAmount = case CounterTrigger.grouping counterTrigger of
               CounterGrouping.EachPermanent -> Binding.setEventAmount amount
               _ -> id
-            -- EachCounter's occurrence is one counter (counterOccurrences).
+            -- EachCounter's occurrence is one counter (eventOccurrences).
             number = case CounterTrigger.grouping counterTrigger of
               CounterGrouping.EachCounter -> 1
               _ -> amount
@@ -470,6 +472,14 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
     (DiscardSubject.Self, Batching.OneOrMore) -> Binding.setEventAmount 1 Map.empty
     (DiscardSubject.Discarder _, Batching.EachOccurrence) -> Binding.setBecame card (Binding.setTriggerPlayer discarder Map.empty)
     (DiscardSubject.Self, Batching.EachOccurrence) -> maybe Map.empty (\x -> Binding.fromChoices Map.empty (Just x) Seq.empty) announcedX
+  -- millSlots' slots: the miller where the trigger names one, and for a batch
+  -- how many of the milled cards it admits (The Wise Mothman's "the number of
+  -- nonland cards milled this way"), summed across millers by batchBindings.
+  (TriggerCondition.Mills t, GameEvent.Milled milled) ->
+    let miller = if Maybe.isJust (MillTrigger.player t) then Binding.setTriggerPlayer (Milled.player milled) else id
+     in miller $ case MillTrigger.batching t of
+          Batching.EachOccurrence -> Map.empty
+          Batching.OneOrMore -> Binding.setEventAmount (Natural.length (admittedMilled gs bearer you t milled)) Map.empty
   -- The drawing player, a discarder's player slot for CR 121.1's draw (Underworld
   -- Dreams' "that player").
   (TriggerCondition.PlayerDrawsNthCard _, GameEvent.Drew (Drew.MkDrew drawer _ _)) ->
@@ -1122,6 +1132,10 @@ batchPartition cond bindings =
         -- data/scenarios/tinybones-pocket-nuisance-makes-each-opponent-discard-and-pings-them-once-per-discarding-player.json
         -- proves the split.
         TriggerCondition.Discards _ -> seat Binding.triggerPlayer
+        -- CR 603.2c: "a player mills one or more creature cards" (Zellix, Sanity
+        -- Flayer) is one occurrence per miller. A trigger naming no player stamps
+        -- none, so The Wise Mothman's batch stays whole (its ruling).
+        TriggerCondition.Mills _ -> seat Binding.triggerPlayer
         -- CR 603.2c: a kind-free EachPermanent is one occurrence per permanent, and
         -- per player (All Will Be One's ruling), its kinds' records joined
         -- (batchBindings sums "that many"). A Self holder and an EachBatch stamp
@@ -1224,6 +1238,23 @@ combatDamagerOn board victim event = case event of
                 Just (DamageEvent.source ev, BattlefieldCandidate.controller candidate)
           _ -> Nothing
   _ -> Nothing
+
+-- CR 701.17a: the milled cards the trigger admits, none when it names another
+-- miller. Each is read where it landed (CR 701.17c), or through CR 608.2h's last
+-- known information once it has moved on, a Discards' card's reading.
+admittedMilled :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> MillTrigger.MillTrigger -> Milled.Milled -> Seq.Seq ObjectId.ObjectId
+admittedMilled gs bearer you t milled =
+  let named = Foldable.all (\relation -> PlayerRelation.holds (Game.teams gs) relation you (Milled.player milled)) (MillTrigger.player t)
+      admits card = maybe False (\view -> Filter.matches (Projection.sourceContext gs (Just you) bearer) view (MillTrigger.filter t)) (Projection.viewWithLastKnown card gs card)
+   in if named then Seq.filter admits (Milled.cards milled) else Seq.empty
+
+-- What eventBindings stamps for a Mills, each guaranteed given a match.
+millSlots :: MillTrigger.MillTrigger -> Set.Set SlotName.SlotName
+millSlots t =
+  Set.fromList
+    ( (Monad.guard (Maybe.isJust (MillTrigger.player t)) *> [Binding.triggerPlayer])
+        <> (Monad.guard (MillTrigger.batching t == Batching.OneOrMore) *> [Binding.eventAmount])
+    )
 
 -- The cards a Moved event took out of the condition's zone that its filter
 -- admits, read off CR 608.2h's last known information: by the time CR 603.10
@@ -1956,6 +1987,7 @@ eventBindingSlots cond = case cond of
     (DiscardSubject.Self, Batching.OneOrMore) -> Set.singleton Binding.eventAmount
     (DiscardSubject.Discarder _, Batching.EachOccurrence) -> Set.fromList [Binding.triggerPlayer, Binding.became]
     (DiscardSubject.Self, Batching.EachOccurrence) -> Set.empty
+  TriggerCondition.Mills t -> millSlots t
   -- CR 121.1's drawing player, a discarder's player slot: Underworld Dreams' "that
   -- player" is the opponent who drew.
   TriggerCondition.PlayerDrawsNthCard {} -> Set.singleton Binding.triggerPlayer

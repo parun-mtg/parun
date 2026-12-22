@@ -28,6 +28,7 @@ import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.LeavesTrigger as LeavesTrigger
 import qualified Parun.Codec.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Codec.LifeTrigger as LifeTrigger
+import qualified Parun.Codec.MillTrigger as MillTrigger
 import qualified Parun.Codec.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Codec.PermanentBecomesDesignated as PermanentBecomesDesignated
 import qualified Parun.Codec.PermanentIsDealtDamage as PermanentIsDealtDamage
@@ -85,6 +86,7 @@ codec =
           Arm.nullary "SelfRevealedForMiracle" TriggerCondition.SelfRevealedForMiracle,
           Arm.payload "RevealedThisWay" RevealedThisWay.codec TriggerCondition.RevealedThisWay (\x -> case x of TriggerCondition.RevealedThisWay y -> Just y; _ -> Nothing),
           Arm.payload "Discards" DiscardTrigger.codec TriggerCondition.Discards (\x -> case x of TriggerCondition.Discards y -> Just y; _ -> Nothing),
+          Arm.payload "Mills" MillTrigger.codec TriggerCondition.Mills (\x -> case x of TriggerCondition.Mills y -> Just y; _ -> Nothing),
           Arm.payload "PlayerDrawsNthCard" PlayerDrawsNthCard.codec TriggerCondition.PlayerDrawsNthCard (\x -> case x of TriggerCondition.PlayerDrawsNthCard y -> Just y; _ -> Nothing),
           Arm.payload "Leaves" LeavesTrigger.codec TriggerCondition.Leaves (\x -> case x of TriggerCondition.Leaves y -> Just y; _ -> Nothing),
           Arm.payload "LeavesZone" LeavesZoneTrigger.codec TriggerCondition.LeavesZone (\x -> case x of TriggerCondition.LeavesZone y -> Just y; _ -> Nothing),
@@ -162,6 +164,7 @@ tagOf x = case x of
   TriggerCondition.SelfRevealedForMiracle {} -> "SelfRevealedForMiracle"
   TriggerCondition.RevealedThisWay {} -> "RevealedThisWay"
   TriggerCondition.Discards {} -> "Discards"
+  TriggerCondition.Mills {} -> "Mills"
   TriggerCondition.PlayerDrawsNthCard {} -> "PlayerDrawsNthCard"
   TriggerCondition.Leaves {} -> "Leaves"
   TriggerCondition.LeavesZone {} -> "LeavesZone"

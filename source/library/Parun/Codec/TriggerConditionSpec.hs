@@ -68,6 +68,7 @@ import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.ManaSpecification as ManaSpecification
+import qualified Parun.Types.MillTrigger as MillTrigger
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
@@ -230,6 +231,14 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
       TriggerCondition.codec
       (TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self DiscardWay.Cycled Batching.EachOccurrence TriggerFrequency.EveryTime))
       " {\"type\":\"Discards\",\"value\":{\"subject\":{\"type\":\"Self\"},\"way\":\"Cycled\"}} "
+  -- Glowing One's "whenever a player mills a nonland card"; the payload's own
+  -- cases are Parun.Codec.MillTriggerSpec's.
+  Spec.it s "Mills" $
+    Common.assertCodec
+      s
+      TriggerCondition.codec
+      (TriggerCondition.Mills (MillTrigger.MkMillTrigger (Just PlayerRelation.AnyPlayer) (Filter.Not (Filter.HasCardType CardType.Land)) Batching.EachOccurrence))
+      " {\"type\":\"Mills\",\"value\":{\"player\":\"AnyPlayer\",\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}} "
   -- CR 702.94a's linked half.
   Spec.it s "SelfRevealedForMiracle" $
     Common.assertCodec
