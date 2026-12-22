@@ -27,6 +27,7 @@ import qualified Parun.Engine.Defender as Defender
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Plane as Plane
+import qualified Parun.Engine.Players as Players
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.CounterLink as CounterLink
@@ -83,7 +84,7 @@ framedWith viewOf choices source gs context =
       Filter.sourcePlayers =
         let acquisition = SourceChoices.acquisition choices
             positions = foldMap (Set.fromList . Map.elems) (Game.choiceWithLastKnown Chosen.NumberBy acquisition source gs)
-            named = [SourcePlayer.Enchanted, SourcePlayer.HostController, SourcePlayer.Chosen, SourcePlayer.Defending] <> fmap SourcePlayer.LastChoseWord (Set.toList positions)
+            named = [SourcePlayer.Enchanted, SourcePlayer.HostController, SourcePlayer.Chosen, SourcePlayer.Defending, SourcePlayer.AttackedThisTurn] <> fmap SourcePlayer.LastChoseWord (Set.toList positions)
          in Map.filter (not . Set.null) (Map.fromList (fmap (\which -> (which, sourcePlayersWithLastKnown (const viewOf) acquisition which source gs)) named)),
       -- CR 108.3 fixes an owner when the game starts, so a live read; a source
       -- the state no longer holds answers Nothing.
@@ -182,7 +183,7 @@ readsEntrant choices source link =
     && EntryLink.acquisition link == SourceChoices.acquisition choices
     && Foldable.all (== EntryLink.resolution link) (SourceChoices.resolution choices)
 
--- | CR 303.4b / 508.5 / 607.2d / 607.2f: the players this object names as
+-- | CR 303.4b / 508.1b / 508.5 / 607.2d / 607.2f: the players this object names as
 -- `which`, live off the board -- the ONE reading every SourcePlayer carrier
 -- goes through. Empty where it enchants, attacks or chose nobody. `viewOf`
 -- answers CR 506.4e's battle question for Defending.
@@ -193,13 +194,14 @@ sourcePlayersOf viewOf which oid gs = case which of
   SourcePlayer.Chosen -> foldMap Set.singleton (Game.chosenPlayerOf oid gs)
   SourcePlayer.LastChoseWord n -> Game.lastChoseWord n (Game.currentChoice Chosen.NumberBy oid gs)
   SourcePlayer.Defending -> foldMap Set.singleton (Defender.defendingPlayerOf viewOf oid gs)
+  SourcePlayer.AttackedThisTurn -> Players.attackedThisTurnBy oid gs
 
 -- sourcePlayersOf through CR 608.2h / 603.10a: an Aura that has left still names
 -- the player it enchanted as it left, and a source still names the words its
 -- choosers last chose under `acquisition` (CR 607.5). A chosen player is read
 -- live, so a scheme abandoned and set in motion again, a new object (CR 400.9),
 -- has chosen nobody until it chooses. A defending player is CR 508.5's either
--- way: the combat record outlives the attacker.
+-- way: the combat record outlives the attacker, and the turn's log every attack.
 sourcePlayersWithLastKnown :: (GameState.GameState -> Count.ViewOf) -> Acquisition.Acquisition -> SourcePlayer.SourcePlayer -> ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
 sourcePlayersWithLastKnown viewOf acquisition which oid gs = case which of
   SourcePlayer.Enchanted -> foldMap Set.singleton (Game.enchantedPlayerWithLastKnown oid gs)
@@ -207,3 +209,4 @@ sourcePlayersWithLastKnown viewOf acquisition which oid gs = case which of
   SourcePlayer.Chosen -> foldMap Set.singleton (Game.chosenPlayerOf oid gs)
   SourcePlayer.LastChoseWord n -> Game.lastChoseWord n (Game.choiceWithLastKnown Chosen.NumberBy acquisition oid gs)
   SourcePlayer.Defending -> foldMap Set.singleton (Defender.defendingPlayerOf viewOf oid gs)
+  SourcePlayer.AttackedThisTurn -> Players.attackedThisTurnBy oid gs

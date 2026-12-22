@@ -448,6 +448,7 @@ import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PlayersActCost as PlayersActCost
@@ -525,6 +526,7 @@ import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
+import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
 import qualified Parun.Types.SpellCast as SpellCast
@@ -3881,7 +3883,9 @@ data RuleChildren f = MkRuleChildren
     -- | The kind of counter a counter restriction or limit names (CR 122.1), whole.
     ruleCounterKind :: CounterKind.CounterKind Keyword.Keyword -> f (CounterKind.CounterKind Keyword.Keyword),
     -- | Which activated abilities an activation prohibition reaches, whole.
-    ruleActivations :: ActivationCriteria.ActivationCriteria Keyword.Keyword -> f (ActivationCriteria.ActivationCriteria Keyword.Keyword)
+    ruleActivations :: ActivationCriteria.ActivationCriteria Keyword.Keyword -> f (ActivationCriteria.ActivationCriteria Keyword.Keyword),
+    -- | The turn's history a rule's own player scope reads (playerScopeReads).
+    ruleLooksBack :: HistoryRead.HistoryRead -> f ()
   }
 
 -- | Every child of a rule left as it is: the base a walk overrides.
@@ -3894,8 +3898,29 @@ ruleLeaves =
       ruleQuantity = pure,
       ruleCost = pure,
       ruleCounterKind = pure,
-      ruleActivations = pure
+      ruleActivations = pure,
+      ruleLooksBack = const (pure ())
     }
+
+-- | CR 608.2i: the part of the turn's history deciding who is in this scope.
+playerScopeReads :: PlayerScope.PlayerScope -> Maybe HistoryRead.HistoryRead
+playerScopeReads players = case players of
+  PlayerScope.Related _ -> Nothing
+  PlayerScope.Superlative _ -> Nothing
+  PlayerScope.InRole _ -> Nothing
+  PlayerScope.NamedBySource which -> sourcePlayerReads which
+  PlayerScope.SourceOwner -> Nothing
+  PlayerScope.AttackedYou _ _ -> Just HistoryRead.Attacks
+
+-- | playerScopeReads for the players a source names.
+sourcePlayerReads :: SourcePlayer.SourcePlayer -> Maybe HistoryRead.HistoryRead
+sourcePlayerReads which = case which of
+  SourcePlayer.Enchanted -> Nothing
+  SourcePlayer.HostController -> Nothing
+  SourcePlayer.Chosen -> Nothing
+  SourcePlayer.LastChoseWord _ -> Nothing
+  SourcePlayer.Defending -> Nothing
+  SourcePlayer.AttackedThisTurn -> Just HistoryRead.Attacks
 
 -- | A RuleAbilities' children (CR 613.11), row by row.
 ruleAbilitiesChildren :: (Applicative f) => RuleChildren f -> RuleAbilities.RuleAbilities -> f RuleAbilities.RuleAbilities
@@ -4174,7 +4199,7 @@ combatRestrictionChildren c restriction =
         CombatRestriction.CantBlockCreatures (CantBlockCreatures.MkCantBlockCreatures affected attackers unless name) ->
           fmap CombatRestriction.CantBlockCreatures (CantBlockCreatures.MkCantBlockCreatures <$> ruleAffected c affected <*> ruleFilter c attackers <*> traverse (ruleCondition c) unless <*> pure name)
         CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer affected defenders kinds unless name) ->
-          fmap CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer <$> ruleAffected c affected <*> pure defenders <*> pure kinds <*> traverse (ruleCondition c) unless <*> pure name)
+          fmap CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer <$> ruleAffected c affected <*> (defenders <$ Foldable.traverse_ (ruleLooksBack c) (playerScopeReads defenders)) <*> pure kinds <*> traverse (ruleCondition c) unless <*> pure name)
         CombatRestriction.CantAttackAlone x -> CombatRestriction.CantAttackAlone <$> aloneUnlessChildren x
         CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless limit defenders unless) ->
           fmap CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless limit defenders <$> traverse (ruleCondition c) unless)

@@ -40,5 +40,11 @@ spec s = Spec.describe s "Parun.Codec.SourcePlayer" $ do
       SourcePlayer.codec
       SourcePlayer.Defending
       " {\"type\":\"Defending\"} "
+  Spec.it s "AttackedThisTurn" $
+    Common.assertCodec
+      s
+      SourcePlayer.codec
+      SourcePlayer.AttackedThisTurn
+      " {\"type\":\"AttackedThisTurn\"} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s SourcePlayer.codec
