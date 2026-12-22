@@ -27,24 +27,33 @@
             "type": "BearersTrigger",
             "value": {
               "bearers": {
-                "type": "Or",
+                "type": "And",
                 "value": [
                   {
-                    "type": "HasSubtype",
-                    "value": "Shaman"
+                    "type": "IsInZone",
+                    "value": "Battlefield"
                   },
                   {
-                    "type": "And",
+                    "type": "Or",
                     "value": [
                       {
-                        "type": "Not",
-                        "value": {
-                          "type": "IsSource"
-                        }
+                        "type": "HasSubtype",
+                        "value": "Shaman"
                       },
                       {
-                        "type": "HasSubtype",
-                        "value": "Wizard"
+                        "type": "And",
+                        "value": [
+                          {
+                            "type": "Not",
+                            "value": {
+                              "type": "IsSource"
+                            }
+                          },
+                          {
+                            "type": "HasSubtype",
+                            "value": "Wizard"
+                          }
+                        ]
                       }
                     ]
                   }

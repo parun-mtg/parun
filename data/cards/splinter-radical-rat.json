@@ -102,6 +102,10 @@
                 "type": "And",
                 "value": [
                   {
+                    "type": "IsInZone",
+                    "value": "Battlefield"
+                  },
+                  {
                     "type": "HasCardType",
                     "value": "Creature"
                   },

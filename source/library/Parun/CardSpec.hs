@@ -2423,34 +2423,38 @@ cardWritesEntriesTrigger offends = cardWritesPlayerEffect $ \effect -> case effe
   PlayerEffect.EntriesTrigger e -> offends e
   _ -> False
 
--- CR 309.2c: a BearersTrigger whose bearers could match a dungeon card without
--- naming one. Parun.Engine.Event.Trigger.inherentTriggers asks the row of a
--- room ability's dungeon card, so "a permanent" (Fractured Realm) must say
--- IsInZone Battlefield itself. Conservative: an atom not known to miss a
--- dungeon card counts as matching it.
-cardBearersReachDungeon :: Face.Face Card.Type.Card -> Bool
-cardBearersReachDungeon =
-  let namesDungeon filter' = case filter' of
-        Filter.Type.HasCardType CardType.Dungeon -> True
-        Filter.Type.And fs -> Foldable.any namesDungeon fs
-        _ -> False
-      -- The atoms the pool's bearers write: a dungeon card is in the command
-      -- zone, a Dungeon with no other card type and no subtype but Undercity
-      -- (CR 205.3p), the source of no player effect, attached to nothing and
-      -- bound to no slot.
-      missesDungeon filter' = case filter' of
-        Filter.Type.And fs -> Foldable.any missesDungeon fs
-        Filter.Type.Or fs -> Foldable.all missesDungeon fs
-        Filter.Type.IsInZone zone -> zone /= Zone.Command
-        Filter.Type.HasCardType cardType -> cardType /= CardType.Dungeon
-        Filter.Type.HasSubtype subtype -> subtype /= Subtype.Undercity
+-- CR 309.2c / 109.2: a BearersTrigger whose bearers could match a dungeon card
+-- or a spell without naming one. Parun.Engine.Event.Trigger.inherentTriggers
+-- asks the row of a room ability's dungeon card, and
+-- Parun.Engine.Event.Match.bearerBoard of a spell, so "a permanent" (Fractured
+-- Realm) or "a Wizard" (Harmonic Prodigy) must say IsInZone Battlefield itself.
+-- Conservative: an atom not known to miss the object counts as matching it.
+cardBearersOverreach :: Face.Face Card.Type.Card -> Bool
+cardBearersOverreach =
+  let settled atom filter' = case filter' of
+        Filter.Type.And fs -> Foldable.any (settled atom) fs
+        Filter.Type.Or fs -> Foldable.all (settled atom) fs
+        -- Either is the source of no player effect, attached to nothing and
+        -- bound to no slot the pool's bearers name.
         Filter.Type.IsSource -> True
         Filter.Type.HasAttached _ -> True
         Filter.Type.IsAttachedTo _ -> True
         Filter.Type.IsBound _ -> True
+        _ -> atom filter'
+      -- A dungeon card is in the command zone, a Dungeon with no other card
+      -- type and no subtype but Undercity (CR 205.3p).
+      dungeon filter' = case filter' of
+        Filter.Type.IsInZone zone -> zone /= Zone.Command
+        Filter.Type.HasCardType _ -> True
+        Filter.Type.HasSubtype subtype -> subtype /= Subtype.Undercity
+        _ -> False
+      -- A spell is named by its zone, and is never a Dungeon (CR 309.2c).
+      spell filter' = case filter' of
+        Filter.Type.IsInZone _ -> True
+        Filter.Type.HasCardType cardType -> cardType == CardType.Dungeon
         _ -> False
    in cardWritesPlayerEffect $ \effect -> case effect of
-        PlayerEffect.BearersTrigger rule -> let bearers = BearersTrigger.bearers rule in not (namesDungeon bearers || missesDungeon bearers)
+        PlayerEffect.BearersTrigger rule -> not (Foldable.all (\atom -> settled atom (BearersTrigger.bearers rule)) [dungeon, spell])
         _ -> False
 
 -- Unprinted: a TriggeringMove.GainingLife or Drawing row naming an entrant
@@ -8438,20 +8442,24 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.Leaving)) "its creatures leaving without triggering are rejected"
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.CastingOrCopying)) "its spells cast without triggering are rejected"
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.Drawing)) "its draws without triggering are rejected"
-  Spec.it s "CR 309.2c no bearer filter reaches a dungeon card unless it names one" $ do
-    Spec.assertEqWith s "no bearers reaching a dungeon" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardBearersReachDungeon . snd) pool)) []
+  Spec.it s "CR 309.2c / 109.2 no bearer filter reaches a dungeon card or a spell unless it names one" $ do
+    Spec.assertEqWith s "no bearers reaching a dungeon or a spell" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardBearersOverreach . snd) pool)) []
   -- And the rejecting direction, against Fractured Realm misauthored on purpose.
-  Spec.it s "the lint itself catches a bearer filter reaching a dungeon card" $ do
+  Spec.it s "the lint itself catches a bearer filter reaching a dungeon card or a spell" $ do
     room <- S.printingOf s registry "Mirror Room"
     hama <- S.printingOf s registry "Hama Pashar, Ruin Seeker"
+    echoes <- S.printingOf s registry "Echoes of Eternity"
     let face = S.combinedFace room
-        widened effect = case effect of
-          PlayerEffect.BearersTrigger rule -> PlayerEffect.BearersTrigger rule {BearersTrigger.bearers = Filter.Type.And []}
+        widened bearers effect = case effect of
+          PlayerEffect.BearersTrigger rule -> PlayerEffect.BearersTrigger rule {BearersTrigger.bearers = bearers}
           other -> other
-        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = widened (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
-    Spec.assertBool s (not (cardBearersReachDungeon (S.combinedFace hama))) "Hama Pashar, Ruin Seeker's dungeons are accepted"
-    Spec.assertBool s (not (cardBearersReachDungeon face)) "Fractured Realm's permanents are accepted"
-    Spec.assertBool s (cardBearersReachDungeon doctored) "its bearers widened to every object are rejected"
+        doctored bearers = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = widened bearers (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+    Spec.assertBool s (not (cardBearersOverreach (S.combinedFace hama))) "Hama Pashar, Ruin Seeker's dungeons are accepted"
+    Spec.assertBool s (not (cardBearersOverreach face)) "Fractured Realm's permanents are accepted"
+    Spec.assertBool s (not (cardBearersOverreach (S.combinedFace echoes))) "Echoes of Eternity's spells and permanents are accepted"
+    Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.And []))) "its bearers widened to every object are rejected"
+    Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.HasSubtype Subtype.Wizard))) "its bearers widened to every Wizard are rejected"
+    Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.IsInZone Zone.Command))) "its bearers moved to the command zone are rejected"
   -- Unprinted: a counter bar on a permanent: the corpus half.
   Spec.it s "barsAdditional only on a player pattern" $ do
     Spec.assertEqWith s "no bar reaching a permanent" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardBarsPermanentCounters . snd) pool)) []
