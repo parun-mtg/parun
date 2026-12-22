@@ -129,12 +129,15 @@
                           "copied": true,
                           "offer": {
                             "payingInstead": {
-                              "mana": [
-                                {
-                                  "type": "Generic",
-                                  "value": 1
-                                }
-                              ]
+                              "type": "Stated",
+                              "value": {
+                                "mana": [
+                                  {
+                                    "type": "Generic",
+                                    "value": 1
+                                  }
+                                ]
+                              }
                             }
                           },
                           "ref": {

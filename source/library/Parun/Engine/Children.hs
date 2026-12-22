@@ -327,6 +327,7 @@ import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.InsteadCost as InsteadCost
 import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.JoinAttack as JoinAttack
@@ -1774,7 +1775,12 @@ castOfferChildren :: (Applicative f) => EffectChildren card ability f -> CastOff
 castOfferChildren c offer = case offer of
   CastOffer.MkCastOffer transformed withoutPaying payingInstead payingManaValue spending restriction offeredBy faceDown payableFromSpent reduction ->
     CastOffer.MkCastOffer transformed withoutPaying
-      <$> traverse (onCost c) payingInstead
+      <$> traverse
+        ( \instead -> case instead of
+            InsteadCost.Stated cost -> InsteadCost.Stated <$> onCost c cost
+            InsteadCost.SuspendCost -> pure instead
+        )
+        payingInstead
       <*> pure payingManaValue
       <*> pure spending
       <*> traverse (onFilter c) restriction

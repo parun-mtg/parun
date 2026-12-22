@@ -2,8 +2,8 @@
 
 module Parun.Codec.CastOffer where
 
-import qualified Parun.Codec.Cost as Cost
 import qualified Parun.Codec.Filter as Filter
+import qualified Parun.Codec.InsteadCost as InsteadCost
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.ManaSpending as ManaSpending
 import qualified Parun.Codec.ManaValuePayment as ManaValuePayment
@@ -20,7 +20,7 @@ codec =
     CastOffer.MkCastOffer
       <$> Fields.defaulted "transformed" False Common.boolean CastOffer.transformed
       <*> Fields.defaulted "withoutPayingManaCost" False Common.boolean CastOffer.withoutPayingManaCost
-      <*> Fields.defaulted "payingInstead" Nothing (Common.maybe (Cost.codec Keyword.codec)) CastOffer.payingInstead
+      <*> Fields.defaulted "payingInstead" Nothing (Common.maybe InsteadCost.codec) CastOffer.payingInstead
       <*> Fields.defaulted "payingManaValue" Nothing (Common.maybe ManaValuePayment.codec) CastOffer.payingManaValue
       <*> Fields.defaulted "spending" ManaSpending.Type.AsProduced ManaSpending.codec CastOffer.spending
       <*> Fields.defaulted "restriction" Nothing (Common.maybe (Filter.codec Keyword.codec)) CastOffer.restriction

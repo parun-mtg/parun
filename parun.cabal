@@ -1203,6 +1203,8 @@ library
     Parun.Codec.InitiativeTargetSpec
     Parun.Codec.InstanceOrdinal
     Parun.Codec.InstanceOrdinalSpec
+    Parun.Codec.InsteadCost
+    Parun.Codec.InsteadCostSpec
     Parun.Codec.InstructionR
     Parun.Codec.InstructionRewrite
     Parun.Codec.InstructionRewriteSpec
@@ -3445,6 +3447,7 @@ library
     Parun.Types.InherentTriggerSource
     Parun.Types.InitiativeTarget
     Parun.Types.InstanceOrdinal
+    Parun.Types.InsteadCost
     Parun.Types.InstructionR
     Parun.Types.InstructionRewrite
     Parun.Types.InterveningCheck
