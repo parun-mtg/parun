@@ -97,7 +97,11 @@ data Affected
     -- CR 704.5m's falls-off check, not by this affected set. "equipped
     -- creature"/"fortified land" ARE typed (CR 301.5f, CR 301.6), and spell the
     -- type out beside this atom's own content: @Matching (And [HasCardType
-    -- Creature, HasAttached IsSource])@, as Bonesplitter's card data does.
+    -- Creature, HasAttached IsSource])@, as Bonesplitter's card data does --
+    -- unless the ability also changes control, name or text: that set is asked
+    -- below layer 4 (CR 613.6), before a host is a creature by a type change, so
+    -- it is this bare atom (Psychic Paper). Parun.FilterPositionLintSpec's
+    -- earlyTypedHostOffends keeps the typed form out of such an ability.
     --
     -- Proven by data/scenarios/aura's "CR 613.1b/704.5m Control Magic keeps a
     -- crewed Vehicle and loses it the instant the crew wears off".

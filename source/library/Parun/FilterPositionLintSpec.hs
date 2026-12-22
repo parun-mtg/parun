@@ -2323,6 +2323,24 @@ hostOfSourceOffends card =
   let (framed, elsewhere) = hostOfSourceCounts card
    in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedAtoms hostOfSourceTag card
 
+-- CR 613.6: does a static ability on this face ask its host's card type below
+-- layer 4? The affected set is asked once, at the lowest layer the effect
+-- reaches, so a host that is a creature only by a layer-4 change is missed at
+-- every layer. "Equipped creature" is whatever the source is attached to (CR
+-- 301.5f, 303.4m), which Affected.Attached says.
+earlyTypedHostOffends :: Face.Face Card.Type.Card -> Bool
+earlyTypedHostOffends card =
+  let conjuncts f = case f of
+        Filter.Type.And fs -> Foldable.concatMap conjuncts fs
+        _ -> [f]
+      hosting f = f == Filter.Type.HasAttached Filter.Type.IsSource || f == Filter.Type.IsHostOfSource
+      typed f = Foldable.any hosting (conjuncts f) && Set.member Projection.Types (Projection.filterReads f)
+      early = Foldable.any ((< Layer.Type) . Projection.layer) . StaticAbility.modifications
+      offends ability = case StaticAbility.affected ability of
+        Affected.Matching f -> typed f && early ability
+        _ -> False
+   in Foldable.any offends (Face.staticAbilities card <> CardSpec.grantedStaticAbilities card)
+
 -- The three atoms reading a ControllerRelation, by tag, and the relation each
 -- carries.
 relationAtoms :: [(String, Filter.Type.Filter Keyword.Keyword -> Maybe ControllerRelation.ControllerRelation)]
@@ -7047,6 +7065,22 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = (S.combinedFace throne) {Face.activatedAbilities = fmap treasureOnly (Face.activatedAbilities (S.combinedFace throne))}
     Spec.assertBool s (not (producedByOffends (S.combinedFace throne))) "Throne of Eldraine's chosen colour is accepted"
     Spec.assertBool s (producedByOffends doctored) "and the same ability spending only Treasures' mana is an offence"
+  -- CR 613.6: see earlyTypedHostOffends.
+  Spec.it s "CR 613.6 no card asks its host's card type for an effect that starts below layer 4" $ do
+    Spec.assertEqWith
+      s
+      "an effect on control, name or text affects whatever its source is attached to"
+      (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted earlyTypedHostOffends . snd) pool))
+      []
+    paper <- S.printingOf s registry "Psychic Paper"
+    bonesplitter <- S.printingOf s registry "Bonesplitter"
+    -- The rejected side: Psychic Paper with Bonesplitter's typed set.
+    let typed = Affected.Matching (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.HasAttached Filter.Type.IsSource])
+        face = S.combinedFace paper
+        doctored = face {Face.staticAbilities = fmap (\a -> a {StaticAbility.affected = typed}) (Face.staticAbilities face)}
+    Spec.assertBool s (earlyTypedHostOffends doctored) "a typed host under a layer-3 name is an offence"
+    Spec.assertEqWith s "Bonesplitter writes that set" (fmap StaticAbility.affected (Face.staticAbilities (S.combinedFace bonesplitter))) [typed]
+    Spec.assertBool s (not (earlyTypedHostOffends (S.combinedFace bonesplitter))) "and is accepted, its bonus being layer 7c"
   -- CR 608.2h: a face-down spell or exiled card that leaves its zone is filed
   -- face up (Parun.Engine.Event.Leave.lastKnownFrom), so IsFaceDown asked of that
   -- record would be a silent False. Battlefield departures are filed right:
