@@ -2125,7 +2125,7 @@ overRelations :: (Applicative f) => (ControllerRelation.ControllerRelation -> f 
 overRelations f re =
   let overSubject subject = case subject of
         CounterSubject.ByPlayer rel -> CounterSubject.ByPlayer <$> f rel
-        CounterSubject.ByEffect -> pure subject
+        CounterSubject.ByEffect _ -> pure subject
         CounterSubject.ByAnything -> pure subject
    in case re of
         ReplacementEffect.ZoneChangeR r ->
