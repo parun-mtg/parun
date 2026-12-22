@@ -13,6 +13,7 @@ import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
@@ -106,14 +107,23 @@ replaceWord needle replacement haystack =
 -- | The text with every parenthesised span removed, nested ones included, and
 -- the spaces before each: "you get {E} (an energy counter)." is "you get {E}.".
 withoutReminders :: Text.Text -> Text.Text
-withoutReminders =
+withoutReminders = foldMap snd . filter (not . fst) . reminders
+
+-- | The text cut where reminder text (CR 207.2a) starts and stops, each piece
+-- with whether it is reminder text: a parenthesised span, nested ones
+-- included, and the spaces before it. A line break is never part of one, so a
+-- span running over it is a piece on each line (Those Old Scientists), and a
+-- run of breaks is a piece of its own.
+reminders :: Text.Text -> [(Bool, Text.Text)]
+reminders =
   let go depth string = case string of
         [] -> []
-        '(' : rest -> go (depth + 1) rest
-        ')' : rest | depth > 0 -> go (depth - 1) rest
-        ' ' : rest | '(' : _ <- dropWhile (== ' ') rest -> go depth rest
-        c : rest -> if depth > 0 && c /= '\n' then go depth rest else c : go depth rest
-   in Text.pack . go (0 :: Int) . Text.unpack
+        '(' : rest -> (True, '(') : go (depth + 1) rest
+        ')' : rest | depth > 0 -> (True, ')') : go (depth - 1) rest
+        ' ' : rest | '(' : _ <- dropWhile (== ' ') rest -> (True, ' ') : go depth rest
+        c : rest -> (depth > 0 && c /= '\n', c) : go depth rest
+      piece xs = (fst (NonEmpty.head xs), Text.pack (Foldable.toList (fmap snd xs)))
+   in fmap piece . NonEmpty.groupBy (\(r, c) (q, d) -> r == q && (c == '\n') == (d == '\n')) . go (0 :: Int) . Text.unpack
 
 -- | Oracle text with the flavor word heading each line or mode dropped (CR
 -- 207.2d): what precedes a line's first " \8212 ", past a mode's bullet (The

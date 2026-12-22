@@ -64,14 +64,14 @@ function note(line) {
   }
 }
 
-// The settings menu: theme (the system's unless one is picked), card size
-// and motion, each kept and applied as an attribute of the page's root. It
+// The settings menu: theme (the system's unless one is picked), card size,
+// motion and reminder text, each kept and applied as an attribute of the page's root. It
 // opens from the game's turn bar (data-settings), else from its own button.
 const settingsButton = document.getElementById("settings-button");
 const settings = document.getElementById("settings");
 const dark = matchMedia("(prefers-color-scheme: dark)");
 const systemTheme = () => (dark.matches ? "dark" : "light");
-const chosen = { theme: localStorage.getItem("parun-theme") ?? "system", density: document.documentElement.dataset.density, motion: document.documentElement.dataset.motion, notify: localStorage.getItem("parun-notify") === "on" && "Notification" in window && Notification.permission === "granted" ? "on" : "off" };
+const chosen = { theme: localStorage.getItem("parun-theme") ?? "system", density: document.documentElement.dataset.density, motion: document.documentElement.dataset.motion, reminder: document.documentElement.dataset.reminder, notify: localStorage.getItem("parun-notify") === "on" && "Notification" in window && Notification.permission === "granted" ? "on" : "off" };
 for (const [name, value] of Object.entries(chosen)) {
   const input = settings.querySelector(`input[name="${name}"][value="${value}"]`);
   if (input) input.checked = true;

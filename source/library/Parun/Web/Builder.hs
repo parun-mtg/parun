@@ -600,7 +600,7 @@ view builder =
                               Monad.guard (Foldable.length (CardIndex.rules e) > 1)
                               [Element.el "h3" ["face-name"] [] [Element.text face]]
                           )
-                            <> fmap (Element.el "p" ["rules"] [] . Mana.rich) said'
+                            <> Mana.oracle ["rules"] said'
                         )
                   )
                 <> [Element.button [] MkCloseCard [Element.string "Close"]]
