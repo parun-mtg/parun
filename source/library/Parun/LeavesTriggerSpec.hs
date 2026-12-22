@@ -324,7 +324,7 @@ permanentsReturnedToHandSpec s registry =
           Spec.assertEqWith s "the Piker's return leaves alice with Retract and the Piker" (S.handSize S.alice (returnByHand pikerId withRetract)) 2
           Spec.assertEqWith s "the Sol Ring's, on the same board, adds Tameshi's draw and the Ledger's" (S.handSize S.alice (returnByHand solRingId withRetract)) 4
         -- The printed "only once each turn", Parun.Types.TriggerLimit's
-        -- OncePerTurn on Tameshi's condition: a second batch in the same turn is a
+        -- PerTurn on Tameshi's condition: a second batch in the same turn is a
         -- second trigger event (permanentsDieSpec's point), which the Ledger
         -- answers again and Tameshi's limit declines.
         Spec.it s "CR 603.2c a second batch in the same turn draws for the Ledger and not for Tameshi" $ do

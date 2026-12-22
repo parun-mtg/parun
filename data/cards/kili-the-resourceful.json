@@ -117,7 +117,7 @@
             }
           },
           "limit": {
-            "type": "OncePerTurn"
+            "type": "PerTurn"
           },
           "modal": {
             "modes": [
