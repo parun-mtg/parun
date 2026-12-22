@@ -6,6 +6,9 @@
           "cost": {
             "components": [
               {
+                "type": "TapThis"
+              },
+              {
                 "type": "RemoveCounters",
                 "value": {
                   "count": {
@@ -24,9 +27,6 @@
                     "type": "IsSource"
                   }
                 }
-              },
-              {
-                "type": "TapThis"
               }
             ],
             "mana": [

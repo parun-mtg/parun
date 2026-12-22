@@ -14,6 +14,7 @@ import qualified Data.Text as Text
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -44,7 +45,7 @@ type Grammar = Reference.Grammar
 
 type Component = CostComponent.CostComponent Keyword.Keyword
 
--- | The counters read so far.
+-- | The counters read so far, with every keyword counter (CR 122.1b).
 counterKinds :: [CounterKind.CounterKind Keyword.Keyword]
 counterKinds =
   [ CounterKind.PlusOnePlusOne,
@@ -57,8 +58,32 @@ counterKinds =
     CounterKind.Loyalty,
     CounterKind.Finality
   ]
-    <> fmap (CounterKind.Named . CounterName.UnsafeMkCounterName . Text.pack) ["charge", "oil", "storage", "spore", "quest", "verse", "study", "page", "blood"]
+    <> fmap (CounterKind.Named . CounterName.UnsafeMkCounterName . Text.pack) ["charge", "oil", "storage", "spore", "quest", "verse", "study", "page", "blood", "ki", "depletion", "plan", "divinity", "ice", "brick", "wish", "omen", "healing"]
+    <> fmap CounterKind.Keyword [Keyword.Flying, Keyword.FirstStrike, Keyword.DoubleStrike, Keyword.Deathtouch, Keyword.Decayed, Keyword.Exalted, Keyword.Haste, Keyword.Hexproof Nothing, Keyword.Indestructible, Keyword.Lifelink, Keyword.Menace, Keyword.Reach, Keyword.Shadow, Keyword.Trample, Keyword.Vigilance]
     <> resizing
+
+-- | The word a kind of counter goes by.
+counterWord :: CounterKind.CounterKind Keyword.Keyword -> Text.Text
+counterWord = Text.toLower . Text.concat . take 1 . Cost.counterWord (Oracle.Keyword.printed Text.empty)
+
+counterKind :: Grammar (CounterKind.CounterKind Keyword.Keyword)
+counterKind = Grammar.spelled (fmap (\k -> (counterWord k, k)) counterKinds)
+
+-- | So many counters of one kind: "a +1/+1 counter", "X charge counters" (CR
+-- 122.1).
+tallied :: Grammar (Quantity.Quantity, CounterKind.CounterKind Keyword.Keyword)
+tallied =
+  let word = Grammar.after counterKind " counter"
+      one =
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.starting ["a "],
+            Grammar.parse = \s t -> do
+              rest <- foldMap (\article -> foldMap pure (Text.stripPrefix (Text.pack article) t)) ["a ", "an "]
+              (kind, after, end) <- Grammar.parse word s rest
+              pure ((Quantity.Literal 1, kind), after, end),
+            Grammar.render = \s (n, kind) -> Monad.guard (n == Quantity.Literal 1) *> fmap (\(t, after) -> (Text.unwords [indefinite t, t], after)) (Grammar.render word s kind)
+          }
+   in Grammar.choice [one, Grammar.both (Grammar.after (Grammar.choice [Number.literal Number.several, Number.x]) " ") (Grammar.after counterKind " counters")]
 
 -- | The +X/+Y counters (CR 122.1a) but the two with names of their own.
 resizing :: [CounterKind.CounterKind Keyword.Keyword]
@@ -206,7 +231,7 @@ component =
         CostComponent.DiscardCards d | ObjectCount.Exactly n <- DiscardCards.count d -> Just n
         _ -> Nothing
       removal kind =
-        let named = Text.unpack (Text.concat (take 1 (Cost.counterWord (const []) kind)))
+        let named = Text.unpack (counterWord kind)
          in Grammar.embed
               (\n -> CostComponent.RemoveCountersFromThis CountersOnThis.MkCountersOnThis {CountersOnThis.kind = kind, CountersOnThis.count = n, CountersOnThis.holder = Nothing})
               (\c -> case c of CostComponent.RemoveCountersFromThis r -> Just (CountersOnThis.count r); _ -> Nothing)

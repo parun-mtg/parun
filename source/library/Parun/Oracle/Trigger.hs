@@ -396,7 +396,13 @@ selfEvent context creature c = case c of
         let plural = Text.isInfixOf (Text.pack " and ") (Target.self context) || Text.isSuffixOf (Text.pack "s") (Target.self context)
          in fmap (\verb -> (["When"], verb, [])) ("enters" : (if plural then ["enter"] else []))
   TriggerCondition.Leaves t
-    | t == LeavesTrigger.dies LeavingPermanent.Self, creature -> fmap (\verb -> (["When"], verb, [(becameSlot, "it")])) ["dies", "die"]
+    | t == LeavesTrigger.dies LeavingPermanent.Self,
+      creature -> do
+        verb <- ["dies", "die"]
+        -- Free: "return it to its owner's hand" or "return this card to your
+        -- hand" (Michelangelo, on the Scene).
+        word <- ["it", "~"]
+        [(["When"], verb, [(becameSlot, word)])]
     | t == LeavesTrigger.dies LeavingPermanent.Self -> [(["When"], "is put into a graveyard from the battlefield", [(becameSlot, "it")])]
     | t == LeavesTrigger.defaultValue -> [(["When"], "leaves the battlefield", [(becameSlot, "it")])]
     | t == putFromBattlefieldInto Zone.Graveyard PlayerRelation.You -> [(["When"], "is put into your graveyard from the battlefield", [(becameSlot, "it")])]

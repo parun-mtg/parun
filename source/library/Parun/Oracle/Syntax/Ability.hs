@@ -26,6 +26,7 @@ import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CombatStep as CombatStep
+import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.DuringPhase as DuringPhase
@@ -68,6 +69,8 @@ data Ability
     Defining (Maybe Quantity.Quantity) (Maybe Quantity.Quantity)
   | -- | A rule for players (CR 604.1).
     Rule PlayerStaticAbility.PlayerStaticAbility
+  | -- | It can't be countered, while the condition holds (CR 113.6g).
+    Uncounterable (Maybe Condition.Type.Condition)
   deriving (Eq, Ord, Show)
 
 -- | An activated ability (CR 602.1a) and the sentence restricting it.
@@ -160,7 +163,8 @@ ability =
       own (\a -> case a of Static x -> Just x; _ -> Nothing) Static Static.statics,
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.entering,
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
-      own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule Static.dearer,
+      own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule Static.governing,
+      Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) Effect.modal
     ]
 

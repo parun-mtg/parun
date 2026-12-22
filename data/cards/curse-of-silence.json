@@ -59,22 +59,16 @@
                 "type": "IsSource"
               },
               "rewrite": {
-                "type": "RunEffects",
-                "value": [
-                  {
-                    "type": "ChooseCardName",
+                "type": "ChooseQuality",
+                "value": {
+                  "quality": {
+                    "type": "CardName",
                     "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "You"
-                      },
-                      "restriction": {
-                        "type": "And",
-                        "value": []
-                      }
+                      "type": "And",
+                      "value": []
                     }
                   }
-                ]
+                }
               }
             }
           }

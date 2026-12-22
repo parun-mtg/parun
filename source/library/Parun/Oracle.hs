@@ -34,6 +34,7 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -55,6 +56,7 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostReduction as CostReduction
+import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DeckLimit as DeckLimit
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Effect as Effect
@@ -69,6 +71,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -294,7 +297,7 @@ described face =
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face)), Target.delayed = Face.delayedAbilities face}
       -- A printed loyalty (CR 306.5a) or vanguard modifier (CR 313.6, CR
       -- 313.7) is no Oracle text, as power is not.
-      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.costReductions = [], Face.castingRestrictions = [], Face.delayedAbilities = if Set.isSubsetOf (Map.keysSet (Face.delayedAbilities face)) armed then Map.empty else Face.delayedAbilities face}
+      rest = face {Face.loyalty = Nothing, Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.untapRestrictions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.costReductions = [], Face.castingRestrictions = [], Face.delayedAbilities = if Set.isSubsetOf (Map.keysSet (Face.delayedAbilities face)) armed then Map.empty else Face.delayedAbilities face}
       -- The delayed abilities the spell's own instructions arm, which they word.
       armed =
         Set.fromList
@@ -314,6 +317,8 @@ described face =
       heard = readings face
       legible = not (qualified face) && not (Foldable.any (Foldable.null . snd) heard)
       worded a = Monad.guard (legible || Foldable.any (Foldable.elem a . snd) heard) *> wording a
+      -- A rule a sentence says beside another thing is no sentence of its own.
+      alone a = Monad.guard (Foldable.null heard || Foldable.any (Foldable.elem a . snd) heard) *> wording a
       wording = fmap (Text.replace (Text.pack " \8226 ") (Text.pack "\n\8226 ")) . Ability.render self (scopeOf face)
       -- An ability word means nothing (CR 207.2c), so what it heads is the
       -- stamped text's to say.
@@ -354,10 +359,12 @@ described face =
         <> each Static (Continuous.static context attached (Face.enchant face)) (filter (\y -> Foldable.notElem y domain) statics)
         <> grouped Static domain (Monad.guard (not (Foldable.null domain)) *> [[domainSentence]])
         <> each Static selfCost (Face.costReductions face)
-        <> each Replacement (Replacement.replacement context) (Face.replacementEffects face)
+        <> each Replacement (also (Replacement.replacement context) (worded . Ability.Entering)) (Face.replacementEffects face)
         <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
-        <> each CombatRestriction (Continuous.attackRequirement context attached (Face.enchant face)) (Face.attackRequirements face)
-        <> each PlayerRule (Continuous.playerRule context) (Face.playerAbilities face)
+        <> each CombatRestriction (\r -> alone (Ability.Static mempty {Static.requirements = [r]})) (Face.attackRequirements face)
+        <> each PlayerRule (also (Continuous.playerRule context) (worded . Ability.Rule)) (Face.playerAbilities face)
+        <> each Static (\u -> alone (Ability.Static mempty {Static.untapping = [u]})) (Face.untapRestrictions face)
+        <> each Static (worded . Ability.Uncounterable) (case Face.counterability face of Counterability.CantBeCountered c -> [c]; Counterability.Counterable -> [])
         <> grouped Spell (Face.spell face) spell
         <> each Activated (also (activated context context) (worded . Ability.Activated)) (Face.activatedAbilities face)
         <> each CastingRestriction castingRestriction (Face.castingRestrictions face)
@@ -504,7 +511,14 @@ triggered context creature kinds t
           -- CR 603.4: "whenever a land enters during your turn" (Foe-liage) is
           -- the intervening "if it's your turn" worded on the event.
           (word, Text.pack ", if " <> condition) : ((word, Text.pack " during your turn") <$ Monad.guard (condition == Text.pack "it's your turn"))
-      stated <- Effect.modal after (TriggeredAbility.modal t)
+      -- Free: an intervening "if" may name the source (Mana Vault's "if this
+      -- artifact is tapped, it deals 1 damage"), and the event what it is
+      -- attached to (Apathy's "untap that creature").
+      referring <-
+        after
+          : (after {Target.self = Text.pack "it"} <$ Monad.guard (not (Trigger.named e) && Text.isPrefixOf (Text.pack ", if " <> Target.self after <> Text.pack " ") gate))
+            <> (after {Target.earlier = [ObjectRef.EachMatching Filter.IsHostOfSource]} <$ Monad.guard (Foldable.any (\h -> Text.isInfixOf (h <> Text.pack "'s ") (Trigger.opening e)) (Target.host context)))
+      stated <- Effect.modal referring (TriggeredAbility.modal t)
       -- Free: a triggered ability's opening draw leaves out its "you" or keeps
       -- it (Insight), and a draw step's draws "an additional card" (Howling
       -- Mine) or "two additional cards" (Font of Mythos).
