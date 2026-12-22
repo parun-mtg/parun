@@ -2110,7 +2110,8 @@ chosenSplit chosen splits = case splits of
 -- what CR 702.51a's substitutes and life for a symbol left of it. A
 -- substitute for one of the confined X's symbols takes that symbol. Where
 -- nothing confines X its mana is generic beside the rest's, and which of the
--- two a substitute paid is unsaid, so every split comes back.
+-- two a substitute paid is unsaid, so every split comes back. No test observes
+-- that last part: Soul Burn is the one spell reading its share.
 paidSplits :: ManaCost.ManaCost -> (ManaCost.ManaCost, ManaCost.ManaCost) -> [(ManaCost.ManaCost, ManaCost.ManaCost)]
 paidSplits paid (rest, onX) =
   let isConfined symbol = case symbol of
@@ -2135,7 +2136,8 @@ paidSplits paid (rest, onX) =
 -- permission ("Soul Burn cast through Kotose").
 --
 -- An assisting player's mana is on the record and not in `payment`, and paid
--- generic mana (CR 702.132a), so that much is put back.
+-- generic mana (CR 702.132a), so that much is put back. No test observes it: no
+-- spell with assist reads its share.
 --
 -- No rule assigns mana to symbols, so where the payment leaves several shares
 -- the split is the payer's, asked here and stored once (Illusionary Mask's
