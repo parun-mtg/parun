@@ -153,6 +153,7 @@ import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostScale as CostScale
 import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.CounterCause as CounterCause
+import qualified Parun.Types.CounterClaim as CounterClaim
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterSpread as CounterSpread
 import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
@@ -1740,7 +1741,7 @@ spellAdjustments spell announced aiming pid oid gs =
 --
 -- Unprinted: an increase no target waives on a graveyard card, kept out of
 -- card data by Parun.EffectLintSpec's "no play permission outside exile
--- carries keywords, a budget or an unwaived increase".
+-- carries keywords, a land play's or per-type budget, or an unwaived increase".
 --
 -- Asked of the PRE-MOVE card, Commander.tax's reason: the permission is on the
 -- card in exile and CR 400.7's spell on the stack has none, so this answers the
@@ -1780,7 +1781,7 @@ permissionCostChanges permission = case ExilePlayPermission.increaseUnless permi
 --
 -- Unprinted: the keywords on a graveyard card, kept out of card data by
 -- Parun.EffectLintSpec's "no play permission outside exile carries keywords,
--- a budget or an unwaived increase".
+-- a land play's or per-type budget, or an unwaived increase".
 permissionKeywords :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Keyword.Type.Keyword]
 permissionKeywords pid oid gs = foldMap ExilePlayPermission.keywords (castPermission [Zone.Exile] pid oid gs)
 
@@ -3034,7 +3035,7 @@ announce subject spending pid oid total_ printed = do
     Just manaCost -> do
       -- The claims are read here rather than inside Mana.announce, which cannot
       -- reach claimOf -- this module imports that one, not the other way about.
-      (announced, announcedSpending, life, paidWithLife) <- Mana.announce subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid oid total_ (lifeOwedBy pid oid gs (Cost.components cost)) (energyOwedBy (Cost.components cost)) (claimsOf Map.empty pid oid (Cost.components cost) gs) manaCost
+      (announced, announcedSpending, life, paidWithLife) <- Mana.announce subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid oid total_ (lifeOwedBy pid oid gs (Cost.components cost)) (energyOwedBy (Cost.components cost)) (counterClaimsOf Map.empty pid oid (Cost.components cost) gs) (claimsOf Map.empty pid oid (Cost.components cost) gs) manaCost
       pure
         ( cost
             { Cost.mana = Just announced,
@@ -4590,7 +4591,7 @@ claimOfGiven board slots pid oid component gs =
         CostComponent.RemoveLoyaltyFromThis _ -> Nothing
         -- Nothing: CR 122.1's counter is a marker rather than an object, so no object
         -- leaves any pool -- the two arms either side of this one, for their reason. A
-        -- FENCE: `repeatsOf` counts them through `countersOwedBy`.
+        -- FENCE: `repeatsOf` counts them through `counterClaimsOf`.
         CostComponent.RemoveCountersFromThis _ -> Nothing
         -- Nothing, the arm above's rule 122.1 reason, though this one DOES pick
         -- an object out of a pool: what it spends is the counters on that
@@ -4763,7 +4764,7 @@ canPayReading slots subject pid oid stated gs = case withoutForbiddenPayments sl
               --
               -- The energy committed is a fence: no special action or CR 118.12
               -- cost in data/cards/ pays energy.
-              Mana.canPayCommitting subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) ManaSpending.AsProduced pid (lifeOwedBy pid oid gs components) (energyOwedBy components) (claimsOf slots pid oid components gs) residual gs
+              Mana.canPayCommitting subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) ManaSpending.AsProduced pid (lifeOwedBy pid oid gs components) (energyOwedBy components) (counterClaimsOf slots pid oid components gs) (claimsOf slots pid oid components gs) residual gs
                 && Foldable.all (\component -> canPayComponent slots pid oid component gs) components
                 && jointlyPayable slots pid oid components gs
      in Foldable.any payableWith (statedSubstitutions (Cost.components cost) slots pid oid gs manaCost)
@@ -4942,6 +4943,7 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
               Activations.claims = claimsOf Map.empty pid oid (Cost.components cost) gs,
               Activations.life = lifeOwedBy pid oid gs (Cost.components cost),
               Activations.energy = energyOwedBy (Cost.components cost),
+              Activations.takes = counterClaimsOf Map.empty pid oid (Cost.components cost) gs,
               Activations.charges = charged,
               Activations.chargesNext = chargedNext,
               Activations.counters = 0,
@@ -5024,6 +5026,7 @@ manaPartPayable sources pcs charged pid oid named narrowing cost gs =
                 pid
                 (lifeOwedBy pid oid gs (Cost.components cost))
                 (energyOwedBy (Cost.components cost))
+                (counterClaimsOf Map.empty pid oid (Cost.components cost) gs)
                 (claimsOf Map.empty pid oid (Cost.components cost) gs)
                 totalled
                 gs
@@ -5042,9 +5045,8 @@ manaPartPayable sources pcs charged pid oid named narrowing cost gs =
 -- mana; LIFE, through CR 119.4, so the ceiling is the life total divided by
 -- `lifeOwedBy`; ENERGY, through CR 107.14, the same division by `energyOwedBy`
 -- -- Synthetic Dynamo Conduit at three energy is three activations; and the
--- COUNTERS on the source, CR 122.1's marker, so each kind's ceiling is what it
--- carries divided by `countersOwedBy` -- Workhorse's four +1\/+1 counters are
--- four activations and four mana.
+-- COUNTERS, CR 122.1's marker, through Claim.counterRepeats -- Workhorse's four
+-- +1\/+1 counters are four activations and four mana.
 --
 -- Each totalled and then DIVIDED for one reason: two components spending the same
 -- resource would each get the whole of it if they were asked separately, which
@@ -5082,7 +5084,8 @@ repeatsOf pid oid charged cost gs =
       energyCeiling = case energyOwedBy components of
         0 -> []
         owed -> [div (Game.energyOf pid gs) owed]
-      counterCeiling = fmap (\(kind, owed) -> div (Replacement.countersOn kind oid gs) owed) (filter (\(_, owed) -> owed > 0) (Map.toList (countersOwedBy components)))
+      removals = counterClaimsOf Map.empty pid oid components gs
+      counterCeiling = if Foldable.null removals then [] else [Claim.counterRepeats removals]
       ceilings = objectCeiling <> lifeCeiling <> energyCeiling <> counterCeiling <> Maybe.mapMaybe (uncountedCeiling pid oid claims gs) components
    in case Cost.mana cost of
         Nothing -> 1
@@ -5211,15 +5214,11 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.RemoveLoyaltyFromThis _ -> Just 1
         -- Counted by `counterCeiling`, CR 122.1.
         CostComponent.RemoveCountersFromThis _ -> Nothing
-        -- Counted by `counterCeiling` where `countersOwedBy` reads it as taking
-        -- them off `oid` itself. Otherwise 1, that ceiling dividing the counters on
-        -- `oid` and this component taking them off ANOTHER permanent. An
-        -- UNDERSTATEMENT -- a creature with nine counters pays Zameck Guildmage's
-        -- cost nine times -- and the header's safe direction. MTGJSON 2026-08-23, a
-        -- cost removing counters from anything but "this" followed by ": Add": no
-        -- printing.
-        CostComponent.RemoveCounters {}
-          | Foldable.null (countersOwedByComponent component) -> Just 1
+        -- Counted by `counterCeiling` too, but for one removing every counter,
+        -- which `counterClaimOf` states no claim for: 1, the header's
+        -- understatement.
+        CostComponent.RemoveCounters removal
+          | CountersFromPermanents.count removal == ObjectCount.Every -> Just 1
           | otherwise -> Nothing
         -- Nothing: this component PUTS counters on, so it spends nothing that runs
         -- out, and repeating it is bounded by whatever else the cost spends. Blight's
@@ -5595,6 +5594,7 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board pid o
           _ -> False
         outside = lifeOwedBy pid oid gs (Cost.components cost)
         outsideEnergy = energyOwedBy (Cost.components cost)
+        outsideCounters = counterClaimsOf slots pid oid (Cost.components cost) gs
         claimed = claimsOfGiven board slots pid oid (Cost.components cost) gs
         -- CR 702.51b's and CR 702.66b's substitutes come with components of
         -- their own (`manaSubstitutions`), and CR 118.3 weighs those against the
@@ -5613,7 +5613,7 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board pid o
             ( Foldable.any
                 ( \(residual, extra) ->
                     componentsOkWith extra
-                      && Mana.canPayCommittingGiven subject announcedSpending costClauses sources (Snapshot.projected board) pid (outside + life) outsideEnergy (claimsWith extra) residual gs
+                      && Mana.canPayCommittingGiven subject announcedSpending costClauses sources (Snapshot.projected board) pid (outside + life) outsideEnergy outsideCounters (claimsWith extra) residual gs
                 )
                 . substitute
             )
@@ -6091,90 +6091,90 @@ energyOwedByComponent component = case component of
   CostComponent.DrawCard -> 0
   CostComponent.RevealSecretChoice -> 0
 
--- The counters a cost takes OFF the object it is on, added up per kind --
--- `lifeOwedBy`'s counter sibling, and `repeatsOf`'s counterCeiling is what
--- divides by it. Total for lifeOwedBy's reason: a new component spending these
--- counters cannot be added without answering here.
+-- The counters a cost removes (CR 118.3, 122.1) -- `claimsOf`'s counter sibling,
+-- what the mana paying the cost cannot also spend and what `repeatsOf`'s
+-- counterCeiling divides by. Total for lifeOwedBy's reason: a new component
+-- removing counters cannot be added without answering here.
 --
 -- Only the REMOVING component counts. CostComponent.PutCountersOnThis
 -- moves the resource the other way, so folding it in would net two components
 -- that CR 122.1 never nets -- and CR 601.2h leaves the payment's ORDER to the
 -- payer, so a cost holding both has no fixed number of counters to divide.
-countersOwedBy :: [CostComponent.CostComponent Keyword.Type.Keyword] -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural
-countersOwedBy components =
-  Map.fromListWith
-    (+)
-    ( do
-        component <- components
-        (kind, owed) <- countersOwedByComponent component
-        pure (kind, owed)
-    )
+counterClaimsOf :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> [CounterClaim.CounterClaim Keyword.Type.Keyword]
+counterClaimsOf slots pid oid components gs = filter ((> 0) . CounterClaim.count) (Maybe.mapMaybe (\component -> counterClaimOf slots pid oid component gs) components)
 
-countersOwedByComponent :: CostComponent.CostComponent Keyword.Type.Keyword -> [(CounterKind.CounterKind Keyword.Type.Keyword, Natural.Type.Natural)]
-countersOwedByComponent component = case component of
-  CostComponent.RemoveCountersFromThis removal -> case removal of
-    CountersOnThis.MkCountersOnThis kind (CostAmount.Fixed n) Nothing -> [(kind, n)]
-    -- Off another permanent, RemoveCounters' reason below, or an amount not
-    -- yet announced, which fixes no number to divide by.
-    CountersOnThis.MkCountersOnThis {} -> []
-  -- Off the object itself where the criterion is the source alone
-  -- (Morselhoarder, Petalmane Baku at an announced X).
-  CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly (CostAmount.Fixed n)) (WhichCounters.OfKind kind) Filter.Type.IsSource _ Nothing) -> [(kind, n)]
-  -- Zero, and that is the header's "off the object it is on": this component
-  -- takes its counters off ANOTHER permanent, so `counterCeiling`'s division of
-  -- `oid`'s counters has nothing to learn from it.
-  CostComponent.RemoveCounters {} -> []
-  CostComponent.PutCountersOnThis _ -> []
-  CostComponent.PutCountersOnPayer _ -> []
-  CostComponent.PayLife _ -> []
-  CostComponent.PayComputedLife _ -> []
-  CostComponent.TapThis -> []
-  CostComponent.UntapThis -> []
-  CostComponent.ExertThis -> []
-  CostComponent.SacrificeThis -> []
-  CostComponent.ReturnThis -> []
-  CostComponent.Sacrifice {} -> []
-  CostComponent.TapForTotalPower {} -> []
-  CostComponent.TapPermanents {} -> []
-  CostComponent.ReturnPermanents {} -> []
-  CostComponent.ExilePermanents {} -> []
-  CostComponent.Unattach _ -> []
-  CostComponent.DiscardCards {} -> []
-  CostComponent.DiscardThis _ -> []
-  CostComponent.RevealThis -> []
-  CostComponent.PutCardFromHandOntoBattlefield _ -> []
-  CostComponent.PayEnergy _ -> []
-  CostComponent.AddLoyaltyToThis _ -> []
-  CostComponent.RemoveLoyaltyFromThis _ -> []
-  CostComponent.Blight _ -> []
-  CostComponent.Forage _ -> []
-  CostComponent.FlipCoin -> []
-  CostComponent.ChooseOpponent _ -> []
-  CostComponent.PlayersAct _ -> []
-  CostComponent.AddMana _ -> []
-  CostComponent.GainControl _ -> []
-  CostComponent.ChooseQuality _ -> []
-  CostComponent.Waterbend _ -> []
-  CostComponent.WaterbendInstead _ -> []
-  CostComponent.TapInsteadOfMana _ -> []
-  CostComponent.VariableAtLeast _ -> []
-  CostComponent.PayManaCostOf _ -> []
-  CostComponent.MoveThisFrom _ -> []
-  CostComponent.MoveCardsFromGraveyard {} -> []
-  CostComponent.ExileMaterials {} -> []
-  CostComponent.ExileTopFromGraveyard _ -> []
-  CostComponent.PutExiledIntoGraveyard _ -> []
-  CostComponent.CollectEvidence _ -> []
-  CostComponent.CollectEvidenceOfTargets -> []
-  CostComponent.ExileCardsTotalling _ -> []
-  CostComponent.MoveCardsFromHand {} -> []
-  CostComponent.RevealCardsFromHand _ -> []
-  CostComponent.Behold _ -> []
-  CostComponent.BeholdAndExile _ -> []
-  CostComponent.MoveTopOfLibrary _ -> []
-  CostComponent.RevealTopOfLibrary _ -> []
-  CostComponent.DrawCard -> []
-  CostComponent.RevealSecretChoice -> []
+counterClaimOf :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> GameState.GameState -> Maybe (CounterClaim.CounterClaim Keyword.Type.Keyword)
+counterClaimOf slots pid oid component gs =
+  let carriedBy which holder = flattenMixed (Map.singleton holder (removableCounters which holder gs))
+   in case component of
+        CostComponent.RemoveCountersFromThis removal -> case (CountersOnThis.count removal, counterHolder slots oid removal) of
+          (CostAmount.Fixed n, Just holder) -> Just (CounterClaim.MkCounterClaim (carriedBy (WhichCounters.OfKind (CountersOnThis.kind removal)) holder) n)
+          -- An amount not yet announced, which is no number of counters.
+          _ -> Nothing
+        CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly (CostAmount.Fixed n)) which criterion _ partner) ->
+          Just
+            ( CounterClaim.MkCounterClaim
+                ( case (criterion, partner) of
+                    -- Morselhoarder, Petalmane Baku: no pool to walk the board for.
+                    (Filter.Type.IsSource, Nothing) -> carriedBy which oid
+                    _ -> flattenMixed (mixedRemovalCandidates slots pid oid which partner criterion gs)
+                )
+                n
+            )
+        -- Not yet announced, the arm above's; or every counter, payable whatever is
+        -- left of them (`canPayComponent`).
+        CostComponent.RemoveCounters {} -> Nothing
+        CostComponent.PutCountersOnThis _ -> Nothing
+        CostComponent.PutCountersOnPayer _ -> Nothing
+        CostComponent.PayLife _ -> Nothing
+        CostComponent.PayComputedLife _ -> Nothing
+        CostComponent.TapThis -> Nothing
+        CostComponent.UntapThis -> Nothing
+        CostComponent.ExertThis -> Nothing
+        CostComponent.SacrificeThis -> Nothing
+        CostComponent.ReturnThis -> Nothing
+        CostComponent.Sacrifice {} -> Nothing
+        CostComponent.TapForTotalPower {} -> Nothing
+        CostComponent.TapPermanents {} -> Nothing
+        CostComponent.ReturnPermanents {} -> Nothing
+        CostComponent.ExilePermanents {} -> Nothing
+        CostComponent.Unattach _ -> Nothing
+        CostComponent.DiscardCards {} -> Nothing
+        CostComponent.DiscardThis _ -> Nothing
+        CostComponent.RevealThis -> Nothing
+        CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
+        CostComponent.PayEnergy _ -> Nothing
+        CostComponent.AddLoyaltyToThis _ -> Nothing
+        CostComponent.RemoveLoyaltyFromThis _ -> Nothing
+        CostComponent.Blight _ -> Nothing
+        CostComponent.Forage _ -> Nothing
+        CostComponent.FlipCoin -> Nothing
+        CostComponent.ChooseOpponent _ -> Nothing
+        CostComponent.PlayersAct _ -> Nothing
+        CostComponent.AddMana _ -> Nothing
+        CostComponent.GainControl _ -> Nothing
+        CostComponent.ChooseQuality _ -> Nothing
+        CostComponent.Waterbend _ -> Nothing
+        CostComponent.WaterbendInstead _ -> Nothing
+        CostComponent.TapInsteadOfMana _ -> Nothing
+        CostComponent.VariableAtLeast _ -> Nothing
+        CostComponent.PayManaCostOf _ -> Nothing
+        CostComponent.MoveThisFrom _ -> Nothing
+        CostComponent.MoveCardsFromGraveyard {} -> Nothing
+        CostComponent.ExileMaterials {} -> Nothing
+        CostComponent.ExileTopFromGraveyard _ -> Nothing
+        CostComponent.PutExiledIntoGraveyard _ -> Nothing
+        CostComponent.CollectEvidence _ -> Nothing
+        CostComponent.CollectEvidenceOfTargets -> Nothing
+        CostComponent.ExileCardsTotalling _ -> Nothing
+        CostComponent.MoveCardsFromHand {} -> Nothing
+        CostComponent.RevealCardsFromHand _ -> Nothing
+        CostComponent.Behold _ -> Nothing
+        CostComponent.BeholdAndExile _ -> Nothing
+        CostComponent.MoveTopOfLibrary _ -> Nothing
+        CostComponent.RevealTopOfLibrary _ -> Nothing
+        CostComponent.DrawCard -> Nothing
+        CostComponent.RevealSecretChoice -> Nothing
 
 -- CR 118.3 for ONE component. `slots` is what CR 601.2c has bound, or would bind
 -- under the announcement the caller is measuring; every criterion below is read
@@ -6479,9 +6479,9 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- counters the admitted permanents carry BETWEEN them: two creatures with one
   -- counter each pay Novijen Sages' two.
   --
-  -- This component ALONE, Sacrifice's caveat -- but `claimOf` states no claim
-  -- for it, CR 122.1's counter being a marker, so `jointlyPayable` has nothing
-  -- to add and two such components of one cost can each see the same permanent.
+  -- This component ALONE, Sacrifice's caveat: the counters it shares with
+  -- another component, or with the mana abilities paying the cost, are
+  -- Mana.canPayCommitting's (`counterClaimsOf`).
   --
   -- EVERY counter is payable whatever the board: all of none is still all, so
   -- CR 118.3 finds nothing missing (Sacrifice's Every, above).
@@ -7749,6 +7749,7 @@ announceToll pid charges = do
       -- charge's own CR 119.4 payments ride on every route offered for any of them.
       outside = Foldable.sum (fmap (\(charged, charge) -> lifeOwedBy pid charged start (Cost.components charge)) charges)
       outsideEnergy = Foldable.sum (fmap (energyOwedBy . Cost.components . snd) charges)
+      outsideCounters = Foldable.concatMap (\(charged, charge) -> counterClaimsOf Map.empty pid charged (Cost.components charge) start) charges
       go done committed remaining = case remaining of
         [] -> pure (reverse done)
         (tag, cost) : rest -> case Cost.mana cost of
@@ -7780,6 +7781,7 @@ announceToll pid charges = do
                 total_
                 (outside + committed)
                 outsideEnergy
+                outsideCounters
                 claimed
                 manaCost
             let paid =

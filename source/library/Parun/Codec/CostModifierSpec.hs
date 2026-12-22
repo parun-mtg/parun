@@ -70,13 +70,15 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
       (CostModifier.Type.MkCostModifier CostSubject.Spells (Filter.And []) Nothing Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.AtLeast 3))
       " {\"subject\":{\"type\":\"Spells\"},\"matching\":{\"type\":\"And\",\"value\":[]},\"change\":{\"type\":\"AtLeast\",\"value\":3}} "
   -- CR 602.1b: "this ability" is the source's own, and a keyword's.
-  Spec.it s "refuses thisAbility of another object's ability or of no keyword's" $ do
+  Spec.it s "refuses thisAbility of another object's ability, of no keyword's or of a family's" $ do
     let decoded criteria matching = Codec.decode CostModifier.codec =<< Common.parse (Text.pack ("{\"subject\":{\"type\":\"Activations\",\"value\":{" <> criteria <> "\"thisAbility\":true}},\"matching\":" <> matching <> ",\"change\":{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":1}]}}}"))
-        equip = "\"grantedBy\":{\"type\":\"OfFamily\",\"value\":\"Equip\"},"
+        equip = "\"grantedBy\":{\"type\":\"OfKeyword\",\"value\":{\"type\":\"Equip\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"quality\":null}}},"
+        family = "\"grantedBy\":{\"type\":\"OfFamily\",\"value\":\"Equip\"},"
         source = "{\"type\":\"IsSource\"}"
     Spec.assertBool s (Either.isRight (decoded equip source)) "the source's own equip ability"
     Spec.assertBool s (Either.isLeft (decoded equip "{\"type\":\"And\",\"value\":[]}")) "any object's"
     Spec.assertBool s (Either.isLeft (decoded "" source)) "no keyword's"
+    Spec.assertBool s (Either.isLeft (decoded family source)) "any equip ability of the source's"
   Spec.it s "refuses a floor per each" $
     Spec.assertBool
       s

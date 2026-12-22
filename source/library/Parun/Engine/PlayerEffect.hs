@@ -3499,11 +3499,13 @@ unspentPermission pid source grant gs =
 -- `own` is a permission the card carries for itself that adds a cost or entry
 -- counters of its own, and so is a way like a player's
 -- (Parun.Engine.Cast.ownPayingWays).
-castPermissionOptions :: VariableChoice.VariableChoice -> (ObjectId.ObjectId -> Bool) -> Bool -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)] -> PlayerId.PlayerId -> CastOrigin.CastOrigin -> ObjectId.ObjectId -> GameState.GameState -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
-castPermissionOptions variable rides open own pid origin oid gs =
+--
+-- `budgeted` is permissionOptions'.
+castPermissionOptions :: VariableChoice.VariableChoice -> (ObjectId.ObjectId -> Bool) -> Bool -> Bool -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)] -> PlayerId.PlayerId -> CastOrigin.CastOrigin -> ObjectId.ObjectId -> GameState.GameState -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
+castPermissionOptions variable rides open budgeted own pid origin oid gs =
   let owner = fmap Object.owner (Game.lookupObject oid gs)
       exiles relation = PlayerRelation.holdsFor (Game.teams gs) relation (Just pid) owner
-   in permissionOptions rides exiles (open || (origin == CastOrigin.FromZone Zone.Hand && owner == Just pid)) (castPermissionsFrom variable pid origin oid gs <> own)
+   in permissionOptions rides exiles (open || (origin == CastOrigin.FromZone Zone.Hand && owner == Just pid)) budgeted (castPermissionsFrom variable pid origin oid gs <> own)
 
 -- CR 601.3 / 305.1: the ways a play admitted by `usable` can be made, one per
 -- distinguishable outcome -- Nothing, where `open` says the play needs none of
@@ -3522,25 +3524,32 @@ castPermissionOptions variable rides open own pid origin oid gs =
 -- nothing.
 -- So the head spends nothing wherever something admits the play for free.
 --
+-- `budgeted` says the play needing none of them spends a budget of its own, the
+-- card's held permission's (Parun.Types.PlayBudget): a way apart from every
+-- unlimited permission, and after them. Locke, Treasure Hunter's ruling
+-- (2025-06-06) and the scenario
+-- locke-treasure-hunter-s-one-spell-is-not-spent-by-a-knight-cast-under-haakon.
+--
 -- Every budgeted permission is a way of its own, two copies of one card
 -- included: whose use is spent shows once the other leaves the battlefield.
 --
 -- The tap state is a regression fence: the one permission in data/cards/
 -- giving it (Edgar, Master Machinist) is budgeted, so its budget tells it apart.
-permissionOptions :: (ObjectId.ObjectId -> Bool) -> (PlayerRelation.PlayerRelation -> Bool) -> Bool -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)] -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
-permissionOptions rides exiles open usable =
+permissionOptions :: (ObjectId.ObjectId -> Bool) -> (PlayerRelation.PlayerRelation -> Bool) -> Bool -> Bool -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)] -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
+permissionOptions rides exiles open budgeted usable =
   let rows = do
         (Just sid, grant) <- usable
         pure (sid, grant)
       (unlimited, limited) = List.partition ((== PermissionLimit.Unlimited) . CastFromZone.limit . snd) rows
-      key option = (permissionSpent option, option >>= \(sid, _) -> if rides sid then Just sid else Nothing, permissionCosts option, permissionReductions option, permissionAlternative option, permissionSpending option, option >>= CastFromZone.entersWith . snd, fmap (CastFromZone.spellEnters . snd) option == Just TapState.Tapped, Foldable.any exiles (option >>= CastFromZone.exiledInstead . snd), foldMap (CastFromZone.creatureTypes . snd) option)
+      free = do
+        Monad.guard open
+        [Nothing]
+      key option = (budgeted && Maybe.isNothing option, permissionSpent option, option >>= \(sid, _) -> if rides sid then Just sid else Nothing, permissionCosts option, permissionReductions option, permissionAlternative option, permissionSpending option, option >>= CastFromZone.entersWith . snd, fmap (CastFromZone.spellEnters . snd) option == Just TapState.Tapped, Foldable.any exiles (option >>= CastFromZone.exiledInstead . snd), foldMap (CastFromZone.creatureTypes . snd) option)
    in ListUtils.nubOrdOn
         key
-        ( ( do
-              Monad.guard open
-              [Nothing]
-          )
-            <> fmap Just (unlimited <> limited)
+        ( if budgeted
+            then fmap Just unlimited <> free <> fmap Just limited
+            else free <> fmap Just (unlimited <> limited)
         )
 
 -- CR 118.8: the additional costs a cast made under `option` pays on top of its
@@ -3645,7 +3654,7 @@ landPermissionOptions rides pid oid gs = case Game.lookupObject oid gs of
         free = case origin of
           CastOrigin.OutsideTheGame -> False
           CastOrigin.FromZone zone -> (zone == Zone.Hand && Object.owner obj == pid) || Foldable.elem (zone, Object.owner obj) (playLandPiles (applying pid gs) pid gs) || mayPlayByMayhem pid oid gs || mayPlayFromOwnGraveyard Map.empty PermissionVerb.Play pid oid gs
-     in permissionOptions rides (\relation -> PlayerRelation.holds (Game.teams gs) relation pid (Object.owner obj)) free (landPermissionsFrom pid origin oid gs)
+     in permissionOptions rides (\relation -> PlayerRelation.holds (Game.teams gs) relation pid (Object.owner obj)) free False (landPermissionsFrom pid origin oid gs)
 
 -- CR 702.187c: may `pid` play `oid` out of their graveyard under the card's own
 -- costless mayhem? It is in `pid`'s graveyard (rule 702.187c's "your

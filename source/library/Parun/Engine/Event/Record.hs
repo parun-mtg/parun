@@ -425,18 +425,19 @@ amongPending under members body = do
 -- example applies two entering objects' effects "in either order", and an
 -- as-enters action happens as its effect is applied (CR 614.1c), so the order
 -- is observable. Each member's seat is the player it enters under, `under` or
--- else its owner; the members carrying an entry replacement of their own take
--- the slots they hold in the gathered order, seat by seat in APNAP order, each
--- seat permuting its own by Prompt.OrderEntries:
+-- else its owner; the members an entry replacement applies to take the slots
+-- they hold in the gathered order, seat by seat in APNAP order, each seat
+-- permuting its own by Prompt.OrderEntries:
 -- docs/decisions/which-seats-simultaneous-as-enters-effects-apply-first.md.
 -- Under the shared team turns option the active team names its seats' order (CR
 -- 805.6, inActiveTeamOrder), asked where two of the team's members conflict.
 -- Every other member keeps its slot.
 --
--- Asked where two or more of a seat's members carry an entry replacement of
--- their own and the order is observable: one member's rows change a pool
--- another's read, a row's condition included (Replacement.entryConflicts over
--- Replacement.entryMemberAccess).
+-- Asked where an entry replacement applies to two or more of a seat's members
+-- and the order is observable: one member's rows change a pool another's read, a
+-- row's condition included, or what a permanent already there does to another
+-- (Replacement.entryConflicts over Replacement.entryMembers). `arriving` is
+-- everything entering in the event, whose own rows reach no member beside it.
 -- data/scenarios/entry-replacement proves it: Thunder-Thrash Elder's devour
 -- beside a Clone by the cr-616-1 Victimize pair; a copy entry taking on
 -- Sigarda's Splendor's note beside Phyrexian Processor's payment by the
@@ -452,7 +453,11 @@ amongPending under members body = do
 -- cr-805-6 Exhume pair in data/scenarios/team and, for a devoured Goblin King
 -- beside a teammate's Frontier Mastodon, its Goblin King pair; a devour beside
 -- a teammate's devour, Frontier Mastodon or Putrid Pals is left unasked by the
--- cr-805-6 Thunder-Thrash Elder scenarios there.
+-- cr-805-6 Thunder-Thrash Elder scenarios there. A permanent already there is
+-- what decides in the cr-616-1 Grizzly Bears and Master Biomancer pairs,
+-- stripped by Sin or devoured, and the Barkhide Troll and Conclave Mentor pair;
+-- the two "bears-beside" scenarios leave it unasked, and the Bears and Elder
+-- exhumed pair takes the seats' order.
 --
 -- enterLots calls this over one event's lots, each lot through its first
 -- token: a lot's members are copies of one shape, whose orders are
@@ -460,21 +465,22 @@ amongPending under members body = do
 -- one card per batch, does not call it. The cr-616-1 Second Harvest pair in
 -- data/scenarios/entry-replacement proves the token road, and its cr-616-1
 -- Foggy Swamp Visions pair a ForEach's separate creations (enteringAtOnce).
-orderEntries :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
-orderEntries under members = do
+orderEntries :: Maybe PlayerId.PlayerId -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
+orderEntries under arriving members = do
   gs <- State.get
   let seatOf oid = fmap (\obj -> Maybe.fromMaybe (Object.owner obj) under) (Game.lookupObject oid gs)
-      carrying = do
+      seated = do
         oid <- members
         Just seat <- [seatOf oid]
-        Monad.guard (Maybe.isJust (Replacement.entryMemberAccess gs seat oid))
         pure (oid, seat)
+      weighed = Replacement.entryMembers gs arriving seated
+      carrying = filter (\(oid, _) -> maybe False Replacement.memberCarries (Map.lookup oid weighed)) seated
       apnap = Game.apnapOrder gs
       rank seat = Maybe.fromMaybe (Foldable.length apnap) (List.elemIndex seat apnap)
       seats = List.sortOn rank (ListUtils.nubOrd (fmap snd carrying))
       ask seat = do
         let own = fmap fst (filter (\(_, s) -> s == seat) carrying)
-        if observable (fmap (\oid -> (seat, oid)) own)
+        if observable own
           then do
             now <- State.get
             answer <- Game.choose (Prompt.OrderEntries (Decide.deciderFor seat now) seat own)
@@ -484,19 +490,14 @@ orderEntries under members = do
       place queue oid = case queue of
         next : later | Set.member oid carried -> (later, next)
         _ -> (queue, oid)
-      access seat oid = Maybe.fromMaybe mempty (Replacement.entryMemberAccess gs seat oid)
       observable entries =
         Foldable.or
           ( do
-              (seat, oid) : rest <- List.tails entries
-              let first = (seat, access seat oid)
-              (otherSeat, other) <- rest
-              let second = (otherSeat, access otherSeat other)
+              first : rest <- List.tails (Maybe.mapMaybe (\oid -> Map.lookup oid weighed) entries)
+              second <- rest
               pure (Replacement.entryConflicts first second || Replacement.entryConflicts second first)
           )
-      runs team =
-        observable
-          (fmap (\(oid, s) -> (s, oid)) (filter (\(_, s) -> Foldable.elem s team) carrying))
+      runs team = observable (fmap fst (filter (\(_, s) -> Foldable.elem s team) carrying))
   queue <- inActiveTeamOrder (const runs) seats (\seat sofar -> (sofar <>) <$> ask seat) []
   pure (snd (Traversable.mapAccumL place queue members))
 

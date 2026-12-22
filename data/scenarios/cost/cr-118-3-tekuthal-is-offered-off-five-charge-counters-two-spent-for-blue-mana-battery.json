@@ -1,0 +1,61 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Tekuthal, Inquiry Dominus",
+            "label": "tekuthal",
+            "ready": true
+          },
+          {
+            "card": "Blue Mana Battery",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "charge"
+                },
+                "value": 5
+              }
+            ],
+            "label": "battery",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          }
+        ],
+        "life": 1,
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 Tekuthal is offered off five charge counters, two spent for Blue Mana Battery's mana",
+  "note": "At 1 life each {U/P} is {U}, so the Battery removes two for {U}{U}{U} and leaves the three Tekuthal removes.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $tekuthal",
+            "ActivateManaAbility $battery"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

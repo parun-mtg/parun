@@ -3042,10 +3042,10 @@ isFlashPermission permission = case permission of
 -- about this one card for one player (Jace, Telepath Unbound's -3), read with
 -- its verb's face confinement (permitsCastUnderPermission).
 --
--- Unprinted: that permission's keywords, budget and an increase no target
--- waives, on a graveyard card, kept out of card data by
+-- Unprinted: that permission's keywords, its per-type budget and an increase no
+-- target waives, on a graveyard card, kept out of card data by
 -- Parun.EffectLintSpec's "no play permission outside exile carries keywords,
--- a budget or an unwaived increase".
+-- a land play's or per-type budget, or an unwaived increase".
 --
 -- Folding the second into the first would say the effect printed flashback onto
 -- every card in the graveyard, which is neither CR 702.34a's meaning nor a thing
@@ -3802,6 +3802,10 @@ playLandAs settle offered asCopy pid oid mName = do
     State.modify' (PlayerEffect.spendCastPermission pid (PlayerEffect.permissionSpent permission))
     -- CR 601.3: a land played under the card's own exile permission spends
     -- its budget, as a cast does.
+    --
+    -- Unprinted: a graveyard land's, kept out of card data by
+    -- Parun.EffectLintSpec's "no play permission outside exile carries
+    -- keywords, a land play's or per-type budget, or an unwaived increase".
     Monad.when (Maybe.isNothing permission) (spendPlayBudget pid (Maybe.fromMaybe oid (Seq.lookup 0 moved)) (ownPlayPermission [Zone.Exile] offered pid oid held))
     State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.continuousEffects = Foldable.concatMap riders (filter (\x -> Set.member x (GameState.battlefield g)) (Foldable.toList moved)) <> StoredEffects.continuousEffects (GameState.stored g)}})
     -- CR 305.1 / 400.7i: the card was played, under its pre-move id and the
@@ -3915,7 +3919,7 @@ landUnderDiffers permission =
   ExilePlayPermission.landEnters permission == TapState.Tapped
     || Maybe.isJust (ExilePlayPermission.budget permission)
 
--- CR 601.3: one play spent from the budget a played card's exile permission
+-- CR 601.3: one play spent from the budget a played card's held permission
 -- shares with the other cards its grant covered (Parun.Types.PlayBudget), and
 -- every one of their permissions closed once none is left. Only a permission
 -- holding that same grant's budget is touched, so another grant's permission
@@ -3994,9 +3998,9 @@ installSpellEntry pid permission spell gs = case permission of
 -- PlayerEffect.mayPlayFromOwnGraveyard in a graveyard). For a timed cast
 -- alone: castSpellWith's `permissions` gives an untimed one no way.
 --
--- The graveyard arm is a regression fence: no card in data/cards/ grants a
--- budgeted graveyard cast an instant or sorcery could also be made under
--- (Kess, Dissident Mage's "once during each of your turns" would observe it).
+-- The scenario
+-- locke-treasure-hunter-s-one-spell-is-spent-by-a-knight-not-cast-under-haakon
+-- proves the graveyard arm.
 --
 -- `castFor` is the keyword the candidate's cost came from: a costless permission
 -- of the card's naming that keyword's family (Tenacious Underdog's "using its
@@ -4027,7 +4031,14 @@ castWays rides pid oid origin face gs castFor =
       -- included: the scenarios glimpse-the-cosmos-cast-under-trance-* cast
       -- one out of another player's graveyard.
       own = if origin == CastOrigin.FromZone Zone.Graveyard && PlayerEffect.inGraveyardAsYours pid oid gs then ownPayingWays pid oid face gs else []
-   in PlayerEffect.castPermissionOptions (Cost.castChoice pid oid gs) rides ownOpen own pid origin oid gs
+      -- CR 601.3: whether the card's own permission spends a budget of plays,
+      -- so that a cast under another differs from one under it. Not one stating
+      -- an alternative cost (CR 118.9), which no other permission lends: a
+      -- regression fence, no card in data/cards/ opening such a card twice.
+      budgeted = case Expiry.openPermissions pid oid gs of
+        permission : _ -> Maybe.isJust (ExilePlayPermission.budget permission) && Maybe.isNothing (ExilePlayPermission.alternativeCost permission)
+        [] -> False
+   in PlayerEffect.castPermissionOptions (Cost.castChoice pid oid gs) rides ownOpen budgeted own pid origin oid gs
 
 -- CR 118.8 / 118.9 / 601.3: each graveyard permission the card carries for
 -- itself, its condition asked of `pid` (CR 109.5), that states an additional cost, an alternative cost, entry counters or
@@ -4699,9 +4710,9 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       held = foldMap ExilePlayPermission.keywords exilePermission
       -- The card's own permission where the card lay in exile.
       --
-      -- Unprinted: its keywords and budget on a graveyard card, kept out of
-      -- card data by Parun.EffectLintSpec's "no play permission outside exile
-      -- carries keywords, a budget or an unwaived increase".
+      -- Unprinted: its keywords on a graveyard card, kept out of card data by
+      -- Parun.EffectLintSpec's "no play permission outside exile carries
+      -- keywords, a land play's or per-type budget, or an unwaived increase".
       exilePermission = if castFrom == Just Zone.Exile then ownHeld else Nothing
   -- CR 601.2f: the cost change the card's own permission makes once CR
   -- 601.2c's targets are announced, stamped on the spell for every pricing
@@ -5871,10 +5882,10 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- CR 118.9: and the budgeted grant whose cost it
                               -- paid, for the same reason.
                               State.modify' (PlayerEffect.spendFreeCast (CandidateCost.spends chosenCandidate))
-                              -- CR 601.3: and a cast made under the card's own exile
+                              -- CR 601.3: and a cast made under the card's own held
                               -- permission spends that permission's budget, for the
                               -- same reason.
-                              Monad.when (not ownPermission && Maybe.isNothing permissionUsed) (spendPlayBudget pid sid exilePermission)
+                              Monad.when (not ownPermission && Maybe.isNothing permissionUsed) (spendPlayBudget pid sid ownHeld)
                               -- CR 601.2c: each chosen object became a target of this
                               -- spell, which is what CR 702.21a's ward watches. Here
                               -- rather than beside `chosen` above for CR 601.2i's
