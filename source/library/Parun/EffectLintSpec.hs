@@ -2079,9 +2079,11 @@ effectObjectRefs effect =
         -- Truth or Tale's "an opponent chooses one of those piles" asks here,
         -- Spellweaver Volute's "another instant card in a graveyard" (the scenario
         -- spellweaver-volute-casts-a-copy-exiles-the-card-and-moves-to-another-instant),
-        -- and Animal Magnetism's "an opponent chooses a creature card from among them"
-        -- (animal-magnetism-leaves-a-chosen-creature-grafdiggers-cage-bars-on-top).
-        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong], BindObjects.objects payload)]
+        -- Animal Magnetism's "an opponent chooses a creature card from among them"
+        -- (animal-magnetism-leaves-a-chosen-creature-grafdiggers-cage-bars-on-top),
+        -- and River Song's Diary's "choose one of them at random"
+        -- (river-songs-diary-casts-one-of-four-exiled-spells-drawn-at-random).
+        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, RandomAmong], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
         Effect.Tap tap -> read_ [Tap.ref tap]
         -- The scenario
