@@ -95,6 +95,7 @@ import qualified Parun.Types.AttachTarget as AttachTarget
 import qualified Parun.Types.AttackChoice as AttackChoice
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Ballot as Ballot
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
 import qualified Parun.Types.BlockChoice as BlockChoice
@@ -4047,7 +4048,10 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.ChooseNumber {} -> False
         Effect.BindAmount {} -> False
         Effect.BindPlayers {} -> False
-        Effect.BindObjects {} -> False
+        -- CR 608.2d: Effect.MoveToZone's reading, what is bound being what the
+        -- option's later instructions act on. The scenario
+        -- turntimber-symbiosis-is-not-offered-without-a-creature-card proves it.
+        Effect.BindObjects (BindObjects.MkBindObjects ref _) -> choosesFromNothing ref
         Effect.BindLeaders {} -> False
         -- CR 701.26a: "only untapped permanents can be tapped", and CR 101.2's
         -- can't-become-tapped (Event.tapPermitted), both of which Parun.Engine.Event.Core.tap

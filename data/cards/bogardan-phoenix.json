@@ -118,21 +118,25 @@
                             "type": "InSlot",
                             "value": "became"
                           },
-                          "riders": {
-                            "counters": [
-                              {
-                                "count": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "kind": {
-                                  "type": "Named",
-                                  "value": "death"
-                                }
-                              }
-                            ]
-                          },
+                          "slot": "returned",
                           "zone": "Battlefield"
+                        }
+                      },
+                      {
+                        "type": "PutCounters",
+                        "value": {
+                          "kind": {
+                            "type": "Named",
+                            "value": "death"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "returned"
+                          }
                         }
                       }
                     ]
