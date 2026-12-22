@@ -3135,6 +3135,9 @@ namedTokens =
       -- Fire Navy Trebuchet's "a 2/1 colorless Construct artifact creature
       -- token with flying named Ballistic Boulder".
       CardName.MkCardName (Text.pack "Ballistic Boulder"),
+      -- Pink Horror's "two 2/2 blue and red Demon Horror creature tokens named
+      -- Blue Horror".
+      CardName.MkCardName (Text.pack "Blue Horror"),
       -- Gemini Engine's "a colorless Construct artifact creature token named
       -- Twin that's attacking".
       CardName.MkCardName (Text.pack "Twin"),
