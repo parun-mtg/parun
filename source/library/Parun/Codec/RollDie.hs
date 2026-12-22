@@ -25,15 +25,16 @@ import qualified Parun.Types.RollDie as RollDie
 -- result. CR 706.1's `roller` elides to the controller and `extreme` to
 -- nothing: only Chaos Dragon and Ricochet have every player roll, and only GO TO
 -- JAIL names one player. CR 706.8a's `store` elides
--- to nothing: only Centaur of Attention stores its results. CR 706.6's `ignore`
--- elides to zero: only Berserker's Frenzy ignores a roll of its own.
+-- to nothing: only Centaur of Attention stores its results. CR 706.6's `keep`
+-- elides to nothing: only Berserker's Frenzy and Iron Mastiff ignore rolls of
+-- their own.
 codec :: Codec.Codec RollDie.RollDie
 codec =
   Fields.object $
     RollDie.MkRollDie
       <$> Fields.required "sides" Common.natural RollDie.sides
       <*> Fields.defaulted "count" RollDie.defaultCount Quantity.codec RollDie.count
-      <*> Fields.defaulted "ignore" 0 Common.natural RollDie.ignore
+      <*> Fields.defaulted "keep" Nothing (Common.maybe Common.natural) RollDie.keep
       <*> Fields.defaulted "modifier" Nothing (Common.maybe Quantity.codec) RollDie.modifier
       <*> Fields.defaulted "reading" RollDie.defaultReading DiceReading.codec RollDie.reading
       <*> Fields.required "slot" SlotName.codec RollDie.slot

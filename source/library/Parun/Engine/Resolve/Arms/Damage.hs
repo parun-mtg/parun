@@ -1900,6 +1900,9 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
                   (RollDie.count rollDie)
               )
           )
+      -- CR 706.6: the rolls past the ones the instruction keeps, read off the
+      -- number NAMED, so a die a CR 614.1a row adds brings its own ignore.
+      ignored = maybe 0 (Natural.minusSaturating named) (RollDie.keep rollDie)
   let perDie :: Game.Type.Game Integer
       perDie = do
         gs <- State.get
@@ -1918,7 +1921,7 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
       named' = Slots.playerRefPlayers legal resolving source controller before (RollDie.roller rollDie)
       rollers = filter (\x -> Foldable.elem x named') (Game.apnapOrder before)
       rollOne roller = do
-        (results, throwers, thrown) <- throwDice runSubgame roller sides named (RollDie.ignore rollDie) perDie
+        (results, throwers, thrown) <- throwDice runSubgame roller sides named ignored perDie
         Monad.unless (Foldable.null thrown) (Common.recordRoll roller throwers thrown)
         used <- case (RollDie.store rollDie, RollDie.reading rollDie) of
           -- CR 706.8a: a storing instruction keeps every result rather than

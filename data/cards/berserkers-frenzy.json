@@ -110,7 +110,7 @@
                         "type": "Literal",
                         "value": 2
                       },
-                      "ignore": 1,
+                      "keep": 1,
                       "sides": 20,
                       "slot": "result"
                     }
