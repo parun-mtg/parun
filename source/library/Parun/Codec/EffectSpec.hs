@@ -121,6 +121,7 @@ import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
+import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryAttack as EntryAttack
@@ -2742,7 +2743,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) Nothing CardSelection.ByChoice))
+      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) Nothing CardSelection.ByChoice EarlierChoices.Forgotten))
       " {\"type\":\"ChooseCardName\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}} "
   -- Alhammarret, High Arbiter: the names of the revealed cards only.
   Spec.it s "ChooseCardName among" $
@@ -2750,7 +2751,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.And []) (Just (SlotName.MkSlotName (Text.pack "revealed"))) CardSelection.ByChoice))
+      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.And []) (Just (SlotName.MkSlotName (Text.pack "revealed"))) CardSelection.ByChoice EarlierChoices.Forgotten))
       " {\"type\":\"ChooseCardName\",\"value\":{\"among\":\"revealed\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"And\",\"value\":[]}}} "
   -- Discord, Lord of Disharmony: randomness picks the name.
   Spec.it s "ChooseCardName at random" $
@@ -2758,8 +2759,16 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) Nothing CardSelection.AtRandom))
+      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) Nothing CardSelection.AtRandom EarlierChoices.Forgotten))
       " {\"type\":\"ChooseCardName\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}},\"selection\":\"AtRandom\"}} "
+  -- Day of the Moon: the names chosen before stay chosen.
+  Spec.it s "ChooseCardName keeping earlier names" $
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.HasCardType CardType.Creature) Nothing CardSelection.ByChoice EarlierChoices.Kept))
+      " {\"type\":\"ChooseCardName\",\"value\":{\"earlier\":\"Kept\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "ChooseQuality" $
     Common.assertJsonCodec
       s

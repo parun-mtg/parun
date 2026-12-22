@@ -78,6 +78,7 @@ import qualified Parun.Codec.EachCardFromAmongSpec
 import qualified Parun.Codec.EachCardInExiledPileSpec
 import qualified Parun.Codec.EachCardInGraveyardSpec
 import qualified Parun.Codec.EachCardInHiddenZoneSpec
+import qualified Parun.Codec.EarlierChoicesSpec
 import qualified Parun.Codec.EchoSpec
 import qualified Parun.Codec.EffectSpec
 import qualified Parun.Codec.EmergeSpec
@@ -221,6 +222,7 @@ spec s = do
   Parun.Codec.EachCardInGraveyardSpec.spec s
   Parun.Codec.EachCardInExiledPileSpec.spec s
   Parun.Codec.EachCardInHiddenZoneSpec.spec s
+  Parun.Codec.EarlierChoicesSpec.spec s
   Parun.Codec.EchoSpec.spec s
   Parun.Codec.EffectSpec.spec s
   Parun.Codec.EmergeSpec.spec s

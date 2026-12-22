@@ -3,6 +3,7 @@
 module Parun.Types.ChooseCardName where
 
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.EarlierChoices as EarlierChoices
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -29,6 +30,9 @@ data ChooseCardName = MkChooseCardName
     -- | Whether the chooser picks the name or randomness does: Discord, Lord of
     -- Disharmony's "choose a random nonland Magic card name" draws among the
     -- names the choice would offer.
-    selection :: CardSelection.CardSelection
+    selection :: CardSelection.CardSelection,
+    -- | CR 607.2d: whether the names already chosen for the source stay chosen,
+    -- as Day of the Moon's "a name chosen for this enchantment" reads them.
+    earlier :: EarlierChoices.EarlierChoices
   }
   deriving (Eq, Ord, Show)

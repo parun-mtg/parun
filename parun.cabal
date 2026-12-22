@@ -939,6 +939,8 @@ library
     Parun.Codec.EachCardInGraveyardSpec
     Parun.Codec.EachCardInHiddenZone
     Parun.Codec.EachCardInHiddenZoneSpec
+    Parun.Codec.EarlierChoices
+    Parun.Codec.EarlierChoicesSpec
     Parun.Codec.Earthbend
     Parun.Codec.Echo
     Parun.Codec.EchoSpec
@@ -3273,6 +3275,7 @@ library
     Parun.Types.EachCardInExiledPile
     Parun.Types.EachCardInGraveyard
     Parun.Types.EachCardInHiddenZone
+    Parun.Types.EarlierChoices
     Parun.Types.Earthbend
     Parun.Types.Echo
     Parun.Types.Effect
