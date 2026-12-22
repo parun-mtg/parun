@@ -39,32 +39,35 @@
               },
               "plus": {
                 "type": "Instead",
-                "value": [
-                  {
-                    "faces": [
-                      {
-                        "name": "Illusion Token",
-                        "power": {
-                          "type": "Literal",
-                          "value": 3
-                        },
-                        "toughness": {
-                          "type": "Literal",
-                          "value": 3
-                        },
-                        "typeLine": {
-                          "subtypes": [
-                            "Illusion"
-                          ],
-                          "types": [
-                            "Artifact",
-                            "Creature"
-                          ]
+                "value": {
+                  "type": "OneOf",
+                  "value": [
+                    {
+                      "faces": [
+                        {
+                          "name": "Illusion Token",
+                          "power": {
+                            "type": "Literal",
+                            "value": 3
+                          },
+                          "toughness": {
+                            "type": "Literal",
+                            "value": 3
+                          },
+                          "typeLine": {
+                            "subtypes": [
+                              "Illusion"
+                            ],
+                            "types": [
+                              "Artifact",
+                              "Creature"
+                            ]
+                          }
                         }
-                      }
-                    ]
-                  }
-                ]
+                      ]
+                    }
+                  ]
+                }
               }
             }
           }

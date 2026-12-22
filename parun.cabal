@@ -2156,6 +2156,7 @@ library
     Parun.Codec.TimestampSpec
     Parun.Codec.Together
     Parun.Codec.TogetherSpec
+    Parun.Codec.TokenKinds
     Parun.Codec.TokenPattern
     Parun.Codec.TokenPatternSpec
     Parun.Codec.TokenPlus
@@ -4027,6 +4028,7 @@ library
     Parun.Types.TimeTravelChoice
     Parun.Types.Together
     Parun.Types.TokenCopy
+    Parun.Types.TokenKinds
     Parun.Types.TokenLot
     Parun.Types.TokenPattern
     Parun.Types.TokenPlus

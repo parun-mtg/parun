@@ -55,70 +55,73 @@
               "optional": true,
               "plus": {
                 "type": "Instead",
-                "value": [
-                  {
-                    "faces": [
-                      {
-                        "colorIndicator": [
-                          "Green"
-                        ],
-                        "keywords": [
-                          {
-                            "type": "Haste"
-                          }
-                        ],
-                        "name": "Cat Token",
-                        "power": {
-                          "type": "Literal",
-                          "value": 2
-                        },
-                        "toughness": {
-                          "type": "Literal",
-                          "value": 2
-                        },
-                        "typeLine": {
-                          "subtypes": [
-                            "Cat"
+                "value": {
+                  "type": "OneOf",
+                  "value": [
+                    {
+                      "faces": [
+                        {
+                          "colorIndicator": [
+                            "Green"
                           ],
-                          "types": [
-                            "Creature"
-                          ]
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "faces": [
-                      {
-                        "colorIndicator": [
-                          "Green"
-                        ],
-                        "keywords": [
-                          {
-                            "type": "Vigilance"
-                          }
-                        ],
-                        "name": "Dog Token",
-                        "power": {
-                          "type": "Literal",
-                          "value": 3
-                        },
-                        "toughness": {
-                          "type": "Literal",
-                          "value": 1
-                        },
-                        "typeLine": {
-                          "subtypes": [
-                            "Dog"
+                          "keywords": [
+                            {
+                              "type": "Haste"
+                            }
                           ],
-                          "types": [
-                            "Creature"
-                          ]
+                          "name": "Cat Token",
+                          "power": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "toughness": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "typeLine": {
+                            "subtypes": [
+                              "Cat"
+                            ],
+                            "types": [
+                              "Creature"
+                            ]
+                          }
                         }
-                      }
-                    ]
-                  }
-                ]
+                      ]
+                    },
+                    {
+                      "faces": [
+                        {
+                          "colorIndicator": [
+                            "Green"
+                          ],
+                          "keywords": [
+                            {
+                              "type": "Vigilance"
+                            }
+                          ],
+                          "name": "Dog Token",
+                          "power": {
+                            "type": "Literal",
+                            "value": 3
+                          },
+                          "toughness": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "typeLine": {
+                            "subtypes": [
+                              "Dog"
+                            ],
+                            "types": [
+                              "Creature"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             }
           }
