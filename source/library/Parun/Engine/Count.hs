@@ -631,6 +631,12 @@ bakePerspective viewOf context gs candidate predicate =
         -- candidate's characteristics, so baked for CardsInZone's
         -- reason; tappedForManaThisTurn below answers it.
         Filter.Type.TappedForManaThisTurn f -> truth (tappedForManaThisTurn viewOf context gs f candidate)
+        -- CR 508.6: is a creature the nest admits attacking this candidate NOW?
+        -- The live record, for the unchanged context, so CR 508.4's creature put
+        -- onto the battlefield attacking counts and one CR 506.4 removed does not.
+        -- Pack Attack's scenarios prove both.
+        Filter.Type.IsAttackedBy f ->
+          truth (Foldable.any (\view -> Filter.matches context view f) (Maybe.mapMaybe viewOf (Players.attackersOf gs candidate)))
         -- Descended into through the connectives alone. Every nest describes
         -- some other OBJECT -- a target, a host, a source, a represented card,
         -- an anchored permanent -- and never this PLAYER candidate (the sole
