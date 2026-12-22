@@ -3179,6 +3179,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Voidstone Gargoyle", 2), -- its printed player ability and its activation prohibition's affected set
         ("Petrified Hamlet", 2), -- its activation prohibition's and static ability's affected sets
         ("Sorcerous Spyglass", 1), -- its activation prohibition's affected set
+        ("Disruptor Flute", 2), -- its printed player ability and its activation prohibition's affected set
         ("Stain the Mind", 1), -- its own search
         ("Memoricide", 1), -- its own search
         ("Infinite Obliteration", 1), -- its own search
