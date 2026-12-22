@@ -7,11 +7,15 @@ import qualified Parun.Codec.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.Compares as Compares
+import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TurnScope as TurnScope
@@ -28,7 +32,8 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
           { PlayerDrawsNthCard.player = PlayerScope.Related PlayerRelation.You,
             PlayerDrawsNthCard.nth = Just 2,
             PlayerDrawsNthCard.within = Nothing,
-            PlayerDrawsNthCard.exceptFirstInDrawStep = False
+            PlayerDrawsNthCard.exceptFirstInDrawStep = False,
+            PlayerDrawsNthCard.playerWho = Nothing
           }
       )
       " {\"player\":{\"type\":\"You\"},\"nth\":2} "
@@ -37,7 +42,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
     Common.assertCodec
       s
       PlayerDrawsNthCard.codec
-      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing False)
+      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.You) Nothing Nothing False Nothing)
       " {\"player\":{\"type\":\"You\"}} "
   -- Wiretapping: the first draw of each of your draw steps.
   Spec.it s "a step writes its StepBegins" $
@@ -55,7 +60,8 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
                       StepBegins.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)
                     }
                 ),
-            PlayerDrawsNthCard.exceptFirstInDrawStep = False
+            PlayerDrawsNthCard.exceptFirstInDrawStep = False,
+            PlayerDrawsNthCard.playerWho = Nothing
           }
       )
       " {\"player\":{\"type\":\"You\"},\"nth\":1,\"within\":{\"phase\":{\"type\":\"Beginning\",\"value\":\"DrawStep\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
@@ -64,13 +70,20 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
     Common.assertCodec
       s
       PlayerDrawsNthCard.codec
-      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.Opponent) Nothing Nothing True)
+      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.Opponent) Nothing Nothing True Nothing)
       " {\"player\":{\"type\":\"Opponent\"},\"exceptFirstInDrawStep\":true} "
   -- Psychic Possession: the player the Aura enchants (CR 303.4b).
   Spec.it s "a source-named drawer writes its scope" $
     Common.assertCodec
       s
       PlayerDrawsNthCard.codec
-      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.NamedBySource SourcePlayer.Enchanted) Nothing Nothing False)
+      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.NamedBySource SourcePlayer.Enchanted) Nothing Nothing False Nothing)
       " {\"player\":{\"type\":\"NamedBySource\",\"value\":{\"type\":\"Enchanted\"}}} "
+  -- Wedding Ring's "an opponent who ... during their turn".
+  Spec.it s "a playerWho writes its key" $
+    Common.assertCodec
+      s
+      PlayerDrawsNthCard.codec
+      (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.Opponent) Nothing Nothing False (Just (Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer PlayerRef.Candidate) Comparison.AtLeast (Quantity.Literal 1)))))
+      " {\"player\":{\"type\":\"Opponent\"},\"playerWho\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"IsActivePlayer\",\"value\":{\"type\":\"Candidate\"}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s PlayerDrawsNthCard.codec

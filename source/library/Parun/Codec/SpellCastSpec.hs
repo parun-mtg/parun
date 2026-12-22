@@ -40,7 +40,8 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.comparison = Comparison.Exactly,
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
-            SpellCast.while = Nothing
+            SpellCast.while = Nothing,
+            SpellCast.thisWay = False
           }
       )
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}} "
@@ -58,7 +59,8 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.comparison = Comparison.Exactly,
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
-            SpellCast.while = Nothing
+            SpellCast.while = Nothing,
+            SpellCast.thisWay = False
           }
       )
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"Opponent\"}}} "
@@ -76,7 +78,8 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.comparison = Comparison.Exactly,
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
-            SpellCast.while = Nothing
+            SpellCast.while = Nothing,
+            SpellCast.thisWay = False
           }
       )
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"zone\":\"Hand\"} "
@@ -94,7 +97,8 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.comparison = Comparison.Exactly,
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
-            SpellCast.while = Nothing
+            SpellCast.while = Nothing,
+            SpellCast.thisWay = False
           }
       )
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"ordinal\":2} "
@@ -112,7 +116,8 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.comparison = Comparison.AtLeast,
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
-            SpellCast.while = Nothing
+            SpellCast.while = Nothing,
+            SpellCast.thisWay = False
           }
       )
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"Opponent\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"ordinal\":2,\"comparison\":\"AtLeast\"} "
@@ -135,7 +140,8 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.comparison = Comparison.Exactly,
             SpellCast.phase = Just PhaseSelector.CombatPhase,
             SpellCast.copies = Copies.NoCopies,
-            SpellCast.while = Nothing
+            SpellCast.while = Nothing,
+            SpellCast.thisWay = False
           }
       )
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"phase\":{\"type\":\"CombatPhase\"}} "
@@ -152,7 +158,8 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.comparison = Comparison.Exactly,
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.AlsoCopies,
-            SpellCast.while = Nothing
+            SpellCast.while = Nothing,
+            SpellCast.thisWay = False
           }
       )
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"copies\":\"AlsoCopies\"} "
@@ -169,8 +176,16 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.comparison = Comparison.Exactly,
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
-            SpellCast.while = Just (Condition.Compares (Compares.MkCompares (Quantity.Literal 0) Comparison.Exactly (Quantity.Literal 0)))
+            SpellCast.while = Just (Condition.Compares (Compares.MkCompares (Quantity.Literal 0) Comparison.Exactly (Quantity.Literal 0))),
+            SpellCast.thisWay = False
           }
       )
       " {\"spell\":{\"type\":\"Self\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"while\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":0},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}}} "
+  -- The Fourth Doctor's "when you do" (CR 607.2h), elided when False.
+  Spec.it s "MkSpellCast, a window on the bearer's own permission" $
+    Common.assertCodec
+      s
+      SpellCast.codec
+      (SpellCast.matching (Filter.And [])) {SpellCast.thisWay = True}
+      " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[]}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"thisWay\":true} "
   Spec.it s "has a schema" $ Common.assertHasSchema s SpellCast.codec

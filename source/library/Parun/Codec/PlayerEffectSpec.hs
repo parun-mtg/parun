@@ -239,6 +239,12 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       (PlayerEffect.MayPayLifeForMana 1 ManaType.Colorless)
       " {\"type\":\"MayPayLifeForMana\",\"value\":{\"life\":1,\"mana\":{\"type\":\"Colorless\"}}} "
+  Spec.it s "MayPayLifeForSymbol, K'rrik's 2 life for each {B}" $
+    Common.assertCodec
+      s
+      PlayerEffect.codec
+      (PlayerEffect.MayPayLifeForSymbol Color.Black)
+      " {\"type\":\"MayPayLifeForSymbol\",\"value\":\"Black\"} "
   -- CR 500.5 / 119.3 / Yurlok of Scorch Thrash: nullary, the sentence naming no
   -- mana to narrow by.
   Spec.it s "LoseLifeForUnspentMana, Yurlok's mana burn" $

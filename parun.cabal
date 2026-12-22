@@ -370,6 +370,8 @@ library
     Parun.Codec.Blight
     Parun.Codec.BlightCost
     Parun.Codec.BlockChoice
+    Parun.Codec.BlockCompany
+    Parun.Codec.BlockCompanySpec
     Parun.Codec.BlockCost
     Parun.Codec.BlockCostSpec
     Parun.Codec.BlockCount
@@ -1081,6 +1083,8 @@ library
     Parun.Codec.Fight
     Parun.Codec.FightSpec
     Parun.Codec.Filter
+    Parun.Codec.FilterPerspective
+    Parun.Codec.FilterPerspectiveSpec
     Parun.Codec.FilterSpec
     Parun.Codec.FlipCoin
     Parun.Codec.FlipCoinSpec
@@ -1199,6 +1203,8 @@ library
     Parun.Codec.InZoneSpec
     Parun.Codec.JoinAttack
     Parun.Codec.JoinAttackSpec
+    Parun.Codec.KeepOneOfTop
+    Parun.Codec.KeepOneOfTopSpec
     Parun.Codec.KeptDrawUnrevealed
     Parun.Codec.KeptDrawUnrevealedSpec
     Parun.Codec.Keyword
@@ -1456,6 +1462,8 @@ library
     Parun.Codec.NameInsertion
     Parun.Codec.NamesAre
     Parun.Codec.NamesAreSpec
+    Parun.Codec.NameSource
+    Parun.Codec.NameSourceSpec
     Parun.Codec.NameStickerTest
     Parun.Codec.NewX
     Parun.Codec.NextDamageInstance
@@ -1670,6 +1678,8 @@ library
     Parun.Codec.PlayerCountersAreSpec
     Parun.Codec.PlayerCountersPlaced
     Parun.Codec.PlayerCountersPlacedSpec
+    Parun.Codec.PlayerCountersRemoved
+    Parun.Codec.PlayerCountersRemovedSpec
     Parun.Codec.PlayerCountersSpec
     Parun.Codec.PlayerCounterTally
     Parun.Codec.PlayerCounterTallySpec
@@ -2940,6 +2950,7 @@ library
     Parun.Types.Blight
     Parun.Types.BlightCost
     Parun.Types.BlockChoice
+    Parun.Types.BlockCompany
     Parun.Types.BlockCost
     Parun.Types.BlockCount
     Parun.Types.BlockersAre
@@ -3336,6 +3347,7 @@ library
     Parun.Types.Features
     Parun.Types.Fight
     Parun.Types.Filter
+    Parun.Types.FilterPerspective
     Parun.Types.Fingerprint
     Parun.Types.FlipCoin
     Parun.Types.FlipCount
@@ -3409,6 +3421,7 @@ library
     Parun.Types.InterveningCheck
     Parun.Types.InZone
     Parun.Types.JoinAttack
+    Parun.Types.KeepOneOfTop
     Parun.Types.KeptDrawUnrevealed
     Parun.Types.Key
     Parun.Types.Keyword
@@ -3564,6 +3577,7 @@ library
     Parun.Types.NameInsertion
     Parun.Types.NameReading
     Parun.Types.NamesAre
+    Parun.Types.NameSource
     Parun.Types.NameStickerTest
     Parun.Types.Naming
     Parun.Types.NewX
@@ -3694,6 +3708,7 @@ library
     Parun.Types.PlayerCounters
     Parun.Types.PlayerCountersAre
     Parun.Types.PlayerCountersPlaced
+    Parun.Types.PlayerCountersRemoved
     Parun.Types.PlayerCounterTally
     Parun.Types.PlayerDesignation
     Parun.Types.PlayerDesignationTally
@@ -3935,6 +3950,7 @@ library
     Parun.Types.TakeExtraTurn
     Parun.Types.Taking
     Parun.Types.Tally
+    Parun.Types.TallyShare
     Parun.Types.Tap
     Parun.Types.TapCause
     Parun.Types.TapCount

@@ -53,7 +53,6 @@ codec abilityCodec effectCodec =
       Arm.payload "ChooseQuality" chooseQuality (uncurry EntryRewrite.ChooseQuality) (\x -> case x of EntryRewrite.ChooseQuality chooser quality -> Just (chooser, quality); _ -> Nothing),
       Arm.payload "ChoosePlayer" PlayerRelation.codec EntryRewrite.ChoosePlayer (\x -> case x of EntryRewrite.ChoosePlayer y -> Just y; _ -> Nothing),
       Arm.payload "ChooseCardNames" (Filter.codec Keyword.codec) EntryRewrite.ChooseCardNames (\x -> case x of EntryRewrite.ChooseCardNames y -> Just y; _ -> Nothing),
-      Arm.payload "ChooseCardName" (Filter.codec Keyword.codec) EntryRewrite.ChooseCardName (\x -> case x of EntryRewrite.ChooseCardName y -> Just y; _ -> Nothing),
       Arm.payload "EntersWith" (EntersWith.codec abilityCodec) EntryRewrite.EntersWith (\x -> case x of EntryRewrite.EntersWith y -> Just y; _ -> Nothing),
       Arm.payload "UnderControlOf" PlayerRelation.codec EntryRewrite.UnderControlOf (\x -> case x of EntryRewrite.UnderControlOf y -> Just y; _ -> Nothing),
       Arm.nullary "ReadAhead" EntryRewrite.ReadAhead,
@@ -102,7 +101,6 @@ tagOf x = case x of
   EntryRewrite.ChooseQuality {} -> "ChooseQuality"
   EntryRewrite.ChoosePlayer {} -> "ChoosePlayer"
   EntryRewrite.ChooseCardNames {} -> "ChooseCardNames"
-  EntryRewrite.ChooseCardName {} -> "ChooseCardName"
   EntryRewrite.EntersWith {} -> "EntersWith"
   EntryRewrite.UnderControlOf {} -> "UnderControlOf"
   EntryRewrite.ReadAhead {} -> "ReadAhead"

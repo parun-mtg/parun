@@ -952,6 +952,7 @@ keywordNames asking =
           -- A gift token's creature type names no object and reads no history.
           Children.keywordSubtype = const (Const.Const mempty),
           Children.keywordScope = Const.Const . scopeNames asking,
+          Children.keywordCounterKind = Const.Const . counterKindNames asking (keywordNames asking),
           Children.keywordPlayer = Const.Const . playerRefNames asking,
           Children.keywordLooksBack = Const.Const . history asking
         }
@@ -1221,6 +1222,7 @@ quantityNames asking x =
           TurnTally.LandsPlayed excluding
             | Set.null excluding -> mempty
             | otherwise -> history asking HistoryRead.LandPlays
+          TurnTally.CountersLost _ -> history asking HistoryRead.CounterMoves
         Quantity.LifeChanged tally -> turnHistory asking (LifeTally.turn tally) (case LifeTally.direction tally of LifeDirection.Gained -> HistoryRead.LifeGains; LifeDirection.Lost -> HistoryRead.LifeLosses)
         Quantity.PlayersDealtDamage tally -> turnHistory asking (DamageTally.turn tally) HistoryRead.Damage
         Quantity.DamageDealtToPlayersThisTurn _ -> history asking HistoryRead.Damage
@@ -1401,9 +1403,9 @@ triggerFrequencyNames asking events x = case x of
 triggerLimitNames :: (Monoid r) => Asking r -> TriggerLimit.TriggerLimit -> r
 triggerLimitNames asking x = case x of
   TriggerLimit.Unlimited -> mempty
-  TriggerLimit.OncePerTurn SpentOn.Triggering -> history asking HistoryRead.Triggers
+  TriggerLimit.PerTurn (SpentOn.Triggering _) -> history asking HistoryRead.Triggers
   -- TurnRegisters.instructionsTakenThisTurn, which Parun.Engine.Fragmented.digest keeps.
-  TriggerLimit.OncePerTurn (SpentOn.TakingInstruction _) -> mempty
+  TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> mempty
   -- History.triggeredThisGame, which Parun.Engine.Fragmented.digest keeps.
   TriggerLimit.OncePerGame -> mempty
 

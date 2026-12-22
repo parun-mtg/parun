@@ -96,7 +96,10 @@
             },
             {
               "type": "SetName",
-              "value": "Humble Merchant"
+              "value": {
+                "type": "Printed",
+                "value": "Humble Merchant"
+              }
             }
           ]
         }

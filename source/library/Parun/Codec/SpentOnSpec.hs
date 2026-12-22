@@ -15,8 +15,8 @@ spec s = Spec.describe s "Parun.Codec.SpentOn" $ do
     Common.assertCodec
       s
       SpentOn.codec
-      SpentOn.Triggering
-      " {\"type\":\"Triggering\"} "
+      (SpentOn.Triggering 2)
+      " {\"type\":\"Triggering\",\"value\":2} "
   Spec.it s "TakingInstruction" $
     Common.assertCodec
       s

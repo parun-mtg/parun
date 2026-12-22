@@ -12,6 +12,7 @@ import qualified Parun.Codec.FaceSpec
 import qualified Parun.Codec.FacedDilemmaSpec
 import qualified Parun.Codec.FacingSpec
 import qualified Parun.Codec.FightSpec
+import qualified Parun.Codec.FilterPerspectiveSpec
 import qualified Parun.Codec.FilterSpec
 import qualified Parun.Codec.FlipCoinSpec
 import qualified Parun.Codec.FlipCountSpec
@@ -69,6 +70,7 @@ import qualified Parun.Codec.InstructionRSpec
 import qualified Parun.Codec.InstructionRewriteSpec
 import qualified Parun.Codec.InterveningCheckSpec
 import qualified Parun.Codec.JoinAttackSpec
+import qualified Parun.Codec.KeepOneOfTopSpec
 import qualified Parun.Codec.KeptDrawUnrevealedSpec
 import qualified Parun.Codec.KeywordCostPartSpec
 import qualified Parun.Codec.KeywordCostRestrictionSpec
@@ -142,6 +144,7 @@ spec s = do
   Parun.Codec.LethalDamageSpec.spec s
   Parun.Codec.LegalityTableSpec.spec s
   Parun.Codec.LentKeywordSpec.spec s
+  Parun.Codec.KeepOneOfTopSpec.spec s
   Parun.Codec.KeptDrawUnrevealedSpec.spec s
   Parun.Codec.FromAnywhereSpec.spec s
   Parun.Codec.FacedDilemmaSpec.spec s
@@ -151,6 +154,7 @@ spec s = do
   Parun.Codec.FaceSpec.spec s
   Parun.Codec.FacingSpec.spec s
   Parun.Codec.FightSpec.spec s
+  Parun.Codec.FilterPerspectiveSpec.spec s
   Parun.Codec.FilterSpec.spec s
   Parun.Codec.FlipCoinSpec.spec s
   Parun.Codec.FlipCountSpec.spec s

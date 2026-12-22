@@ -97,7 +97,15 @@ data SpellCast = MkSpellCast
     -- Parun.Types.AttackerTrigger.while is, unlike
     -- TriggeredAbility.intervening (CR 603.4). Nothing for a cast trigger
     -- printing no "while".
-    while :: Maybe Condition.Condition
+    while :: Maybe Condition.Condition,
+    -- | CR 607.2h: whether the spell must have been cast under the bearer's own
+    -- permission (Parun.Types.SpellWasCast.permission) -- The Fourth Doctor's
+    -- "when you do".
+    --
+    -- Unprinted: a bearer with two such permissions, one without a limit, and
+    -- an ordinal or `copies` beside this field, neither of which reads it.
+    -- Parun.EffectLintSpec's "CR 607.2h" lint rejects each.
+    thisWay :: Bool
   }
   deriving (Eq, Ord, Show)
 
@@ -113,7 +121,8 @@ self =
       comparison = Comparison.Exactly,
       phase = Nothing,
       copies = Copies.NoCopies,
-      while = Nothing
+      while = Nothing,
+      thisWay = False
     }
 
 -- | "Whenever ... casts a spell": a spell the Filter admits, otherwise as

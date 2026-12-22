@@ -756,7 +756,7 @@ removeCountersAmong resolving source controller legal (RemoveCountersAmong.MkRem
             let flat = Cost.flattenMixed division
             Foldable.for_ (Map.toList flat) (\((permanent, kind), taken) -> Event.removeCounters permanent kind taken)
             pure (Foldable.sum flat)
-          takeFromPlayers division = Foldable.foldlM (\total ((pid, kind), taken) -> (total +) <$> State.state (Game.removePlayerCounters kind pid taken)) 0 (Map.toList (Cost.flattenMixed division))
+          takeFromPlayers division = Foldable.foldlM (\total ((pid, kind), taken) -> (total +) <$> State.state (Event.removePlayerCounters kind pid taken)) 0 (Map.toList (Cost.flattenMixed division))
           dividePlayers spread owed = do
             division <- case Cost.onlyMixedDivision spread owed carried of
               Just only -> pure only
@@ -1896,7 +1896,7 @@ removePlayerCounters resolving source controller legal (RemovePlayerCounters.MkR
     case Common.evaluateForRecipient viewOf context gs resolving source pid quantity of
       -- CR 122: GainPlayerCounters' mirror, through no funnel for
       -- Effect.RemoveCounters' reason.
-      Just n | n > 0 -> State.state (Game.removePlayerCounters kind pid (Integer.toNaturalSaturating n))
+      Just n | n > 0 -> State.state (Event.removePlayerCounters kind pid (Integer.toNaturalSaturating n))
       _ -> pure 0
   -- The tally is what the players lost, Leeches' "that much", bound even where
   -- nothing came off, RemoveCountersAmong's posture: Mutated Cultist sums one

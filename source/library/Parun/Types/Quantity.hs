@@ -9,10 +9,12 @@ import qualified Parun.Types.ActivationsThisTurn as ActivationsThisTurn
 import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Types.AgainstLastCardExiledWith as AgainstLastCardExiledWith
 import qualified Parun.Types.AgainstSlot as AgainstSlot
+import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AtMost as AtMost
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackedDuring as AttackedDuring
+import qualified Parun.Types.BlockCompany as BlockCompany
 import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.CombatPart as CombatPart
 import qualified Parun.Types.CommanderColors as CommanderColors
@@ -264,11 +266,12 @@ data Quantity
     -- was a token, else 0.
     WasToken
   | -- | CR 508.1k / 608.2h: 1 if the object this quantity is evaluated against
-    -- was attacking, else 0.
-    WasAttacking
+    -- was attacking, and with Just, attacking alone among the attackers the
+    -- AloneAmong names (CR 506.5 / 506.6), else 0.
+    WasAttacking (Maybe AloneAmong.AloneAmong)
   | -- | CR 509.1g / 608.2h: 1 if the object this quantity is evaluated against
-    -- was blocking, else 0.
-    WasBlocking
+    -- was blocking, in that company (CR 506.5), else 0.
+    WasBlocking BlockCompany.BlockCompany
   | -- | CR 509.1h \/ 608.2i: 1 if the object this quantity is evaluated against
     -- became a blocked creature this turn, else 0, folded from the turn-scoped
     -- GameEvent.AttackerBlocked log.

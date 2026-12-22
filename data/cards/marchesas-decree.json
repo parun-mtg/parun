@@ -51,11 +51,27 @@
               "value": {
                 "creature": {
                   "type": "And",
-                  "value": []
-                },
-                "target": {
-                  "type": "Defending",
-                  "value": "You"
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "IsAttackingPlayer",
+                          "value": {
+                            "type": "You"
+                          }
+                        },
+                        {
+                          "type": "IsAttackingPlaneswalker",
+                          "value": "You"
+                        }
+                      ]
+                    }
+                  ]
                 }
               }
             }

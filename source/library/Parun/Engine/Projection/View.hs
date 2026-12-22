@@ -32,6 +32,7 @@ import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Plane as Plane
+import qualified Parun.Engine.Projection.Rewrite as Rewrite
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Star as Star
@@ -44,12 +45,12 @@ import qualified Parun.Types.AbilitySticker as AbilitySticker
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Affected as Affected
-import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeMode as ChangeMode
+import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Color as Color
@@ -209,8 +210,9 @@ viewOfCardLapsed lapsed face =
           -- CR 508.1b: nor any planeswalker, for the same reason.
           Filter.attackingPlaneswalkerController = Nothing,
           -- CR 310.9d: nor any battle, for the same reason.
-          Filter.attackingBattleProtector = Nothing,
+          Filter.attackingBattle = Nothing,
           Filter.blocking = False,
+          Filter.blockingAlone = False,
           Filter.blockStatus = Nothing,
           Filter.blockers = Set.empty,
           Filter.blocked = Set.empty,
@@ -621,7 +623,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.attacking = Game.isAttacking oid gs,
       -- CR 506.5 / 506.6: the same map, holding this attacker and no other, or
       -- no other attacking the player this one attacks.
-      Filter.attackingAlone = attackingAloneAmong oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs))),
+      Filter.attackingAlone = Game.attackingAloneAmong oid gs,
       -- CR 508.1b: the same map's VALUE, kept only when it names a player. A
       -- creature attacking a planeswalker or a battle answers Nothing here and
       -- True above, which is CR 509.1a's and CR 802.4a's own three-way split --
@@ -727,14 +729,13 @@ viewOfCharacteristics peers oid pc controller counters gs =
             Foldable.any (Set.member CardType.Planeswalker . Filter.cardTypes) (peers pw) ->
               controllerOf pw gs
         _ -> Nothing,
-      -- CR 310.9d: the SAME map's last arm, followed to the attacked battle's
-      -- PROTECTOR -- the seat that rule substitutes for the defending player while
-      -- the battle is being attacked, and not the battle's controller.
+      -- CR 508.1b: the SAME map's last arm, followed to the attacked battle's
+      -- own view through `peers`, whose holders IsAttackingBattle reads.
       --
       -- Battlefield membership guards the read the way Defender.playerOf's battle
       -- arm does: CR 506.4 stops a departed battle being attacked while CR 506.4c
       -- keeps the creature attacking, so the honest answer there is Nothing rather
-      -- than a protector.
+      -- than a battle.
       --
       -- The GUARD is a regression fence rather than a proven behavior. CR 400.7
       -- leaves the object that reaches the new zone with no designation to read
@@ -742,17 +743,18 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- forgets its protector"), so dropping it changes no board parun can build
       -- and mutating it to True leaves the suite green.
       --
-      -- Battle.protectorOf is an Object.protector lookup and reads no projection,
-      -- so unlike controllerOf above it re-enters nothing at all.
+      -- The view is the one the CARD TYPE conjunct below already reads through
+      -- `peers`, at this caller's depth, so its holders re-enter nothing further.
       --
       -- The other conjuncts are rule 506.4's battle clauses, arm for arm with the
       -- planeswalker field above: the PROTECTOR, which CR 310.9d makes the
       -- defending player while a battle is attacked, compared against the seat
       -- recorded as this creature joined combat (attackedProtectorHeld), and the
-      -- CARD TYPE through `peers`. The type conjunct is load-bearing precisely because CR 310.9g keeps
-      -- the designation when a permanent stops being a battle, so Battle.protectorOf
-      -- goes on answering; Parun.BattleSpec's "CR 506.4 a battle that stops being a
-      -- battle" pair is the board.
+      -- CARD TYPE through `peers`, since CR 310.9g keeps the designation when a
+      -- permanent stops being a battle. The type conjunct is a regression fence:
+      -- Combat.attackingNothing answers ahead of it on the "CR 506.4 a battle that
+      -- stops being a battle" pair, and dropping it leaves the suite's CR 506.4
+      -- scenarios green.
       --
       -- The CONTROLLER clause is attackedControllerHeld, for the planeswalker
       -- field's reason: THE RECORD answers at CR 117.5's moments, and only a read
@@ -771,14 +773,13 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- Combat.attackingNothing leads here as it does above, and for the same
       -- reason: it is the only conjunct that remembers a removal rather
       -- than re-deriving it.
-      Filter.attackingBattleProtector = case Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs))) of
+      Filter.attackingBattle = case Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs))) of
         Just target@(AttackTarget.OfBattle battle)
           | Set.notMember oid (Combat.attackingNothing (TurnRegisters.combat (GameState.turn gs))),
             Set.member battle (GameState.battlefield gs),
             attackedControllerHeld oid target gs,
-            attackedProtectorHeld oid target gs,
-            Foldable.any (Set.member CardType.Battle . Filter.cardTypes) (peers battle) ->
-              Battle.protectorOf battle gs
+            attackedProtectorHeld oid target gs ->
+              Monad.mfilter (Set.member CardType.Battle . Filter.cardTypes) (peers battle)
         -- CR 506.4e: a planeswalker announcement whose permanent is a battle
         -- too, or stopped being a planeswalker but is still a battle, is a battle
         -- being attacked, whether or not its protector defends.
@@ -788,15 +789,16 @@ viewOfCharacteristics peers oid pc controller counters gs =
           | Set.notMember oid (Combat.attackingNothing (TurnRegisters.combat (GameState.turn gs))),
             Set.member battle (GameState.battlefield gs),
             attackedControllerHeld oid target gs,
-            attackedProtectorHeld oid target gs,
-            Foldable.any (Set.member CardType.Battle . Filter.cardTypes) (peers battle) ->
-              Battle.protectorOf battle gs
+            attackedProtectorHeld oid target gs ->
+              Monad.mfilter (Set.member CardType.Battle . Filter.cardTypes) (peers battle)
         _ -> Nothing,
       -- CR 509.1g: likewise. Combat.blockers is keyed by ATTACKER, so blocking is
       -- membership in some attacker's set rather than a key lookup. CR 506.4 takes
       -- a departed creature out of the record, so Count.lastKnownView gives
       -- CR 608.2h's answer over this one too.
       Filter.blocking = Game.isBlocking oid gs,
+      -- CR 506.5: likewise.
+      Filter.blockingAlone = Game.isBlockingAlone oid gs,
       -- CR 509.1h: the key lookup the line above is careful not to be, so a
       -- blocked creature stays blocked once every creature blocking it has left
       -- combat. Unblocked only once blockers are declared (CR 508.4d for one
@@ -1077,20 +1079,6 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 306.5a off the PROJECTION, loyalty being copiable (CR 707.2).
       Filter.printedLoyalty = Filter.loyaltyOffBattlefield (Game.zoneOf oid gs) (PC.loyalty pc)
     }
-
--- CR 506.5 / 506.6: the AloneAmong groups among which this attacker is alone
--- in this attackers map; empty for a creature the map does not hold.
-attackingAloneAmong :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Set.Set AloneAmong.AloneAmong
-attackingAloneAmong oid attackers = case Map.lookup oid attackers of
-  Nothing -> Set.empty
-  Just attacked ->
-    let others = Map.delete oid attackers
-        alone among = case among of
-          AloneAmong.EveryAttacker -> Map.null others
-          AloneAmong.AttackersOfItsPlayer -> case attacked of
-            AttackTarget.OfPlayer _ -> Foldable.notElem attacked (Map.elems others)
-            _ -> False
-     in Set.fromList (filter alone [minBound .. maxBound])
 
 -- CR 506.4's controller clause, asked live: does the permanent this attacker's
 -- announcement names still have the controller recorded as the attacker joined
@@ -1826,7 +1814,7 @@ stampedSnapshotOf object =
 -- CR 113.6d / 113.6e / 613.1f: a face, less the abilities it prints about its
 -- own casting where a layer-6 wipe reaches the spell (`spell`,
 -- Parun.Engine.Cost.asSpellProjected): its additional and alternative costs (CR
--- 118.8, 118.9) and its casting restrictions and X ceiling (CR 113.6e). CR
+-- 118.8, 118.9), its cost changes (CR 601.2f) and its casting restrictions and X ceiling (CR 113.6e). CR
 -- 113.6g's "can't be countered" and "can't be copied" are PC fields the wipe
 -- empties in the projection itself. A perpetual wipe reaches the spell, one
 -- confined to graveyards does not. Parun.CostSpec's "CR 118.8 a Demon of
@@ -1842,10 +1830,24 @@ wipedFace spell face
           Face.additionalCostChoices = [],
           Face.optionalCosts = [],
           Face.alternativeCosts = [],
+          Face.costReductions = [],
           Face.castingRestrictions = [],
           Face.maximumX = []
         }
   | otherwise = face
+
+-- CR 601.2a / 612.1: what a face prints about its own casting as the spell
+-- `spell` (Parun.Engine.Cost.asSpellProjected) states it on the stack: less a
+-- wipe (wipedFace), and with the text changes reaching the spell (Swirl the
+-- Mists). A granted cost is no part of the face, and takes no text change (CR
+-- 612.3). The scenarios text-change/cr-601-2a-*-under-swirl-the-mists-* prove
+-- it.
+faceAsCast :: PC.ProjectedCharacteristics -> Face.Face card -> Face.Face card
+faceAsCast spell face =
+  let wiped = wipedFace spell face
+   in case PC.wordChanges spell of
+        [] -> wiped
+        swaps -> Rewrite.rewriteCasting (Rewrite.composeWordChanges (fmap (\swap -> (ChangeWord.from swap, ChangeWord.to swap)) swaps)) wiped
 
 -- CR 707.2 / 608.2: the face a spell on the stack announces against and
 -- resolves, its spell abilities and type line read off its COPIABLE values

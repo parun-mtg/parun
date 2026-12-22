@@ -111,6 +111,7 @@ import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
+import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Recipient as Recipient
@@ -207,7 +208,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) ProjectedCharacteristicsSpec.testCharacteristics Set.empty (Just Zone.Hand) Nothing Map.empty Set.empty Nothing []))
+      (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) ProjectedCharacteristicsSpec.testCharacteristics Set.empty (Just Zone.Hand) Nothing Map.empty Set.empty Nothing [] Nothing))
       ( "{\"type\":\"SpellCast\",\"value\":{\"player\":0,\"spell\":7,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"zone\":\"Hand\"}}"
@@ -423,6 +424,12 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       GameEvent.codec
       (GameEvent.PlayerCountersPut (PlayerCountersPlaced.MkPlayerCountersPlaced (PlayerId.MkPlayerId 1) (PlayerId.MkPlayerId 2) PlayerCounterKind.Poison 0 3))
       " {\"type\":\"PlayerCountersPut\",\"value\":{\"putter\":1,\"player\":2,\"kind\":\"Poison\",\"before\":0,\"after\":3}} "
+  Spec.it s "PlayerCountersRemoved" $
+    Common.assertCodec
+      s
+      GameEvent.codec
+      (GameEvent.PlayerCountersRemoved (PlayerCountersRemoved.MkPlayerCountersRemoved (PlayerId.MkPlayerId 2) PlayerCounterKind.Energy 3))
+      " {\"type\":\"PlayerCountersRemoved\",\"value\":{\"player\":2,\"kind\":\"Energy\",\"amount\":3}} "
   -- CR 310.12b's record, and the pair runs the other way: before > after.
   Spec.it s "CountersRemoved" $
     Common.assertCodec
@@ -716,7 +723,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.LandPlayed (LandPlayed.MkLandPlayed (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) (CastOrigin.FromZone Zone.Exile) Nothing))
+      (GameEvent.LandPlayed (LandPlayed.MkLandPlayed (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) (CastOrigin.FromZone Zone.Exile) Nothing Nothing))
       " {\"type\":\"LandPlayed\",\"value\":{\"player\":1,\"land\":7,\"from\":{\"type\":\"FromZone\",\"value\":\"Exile\"}}} "
   -- CR 701.62b. The cards the process put into the graveyard ride along, the
   -- "this way" a trigger on it reads back.

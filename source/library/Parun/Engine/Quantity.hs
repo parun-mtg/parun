@@ -37,6 +37,7 @@ import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AtMost as AtMost
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackWindow as AttackWindow
+import qualified Parun.Types.BlockCompany as BlockCompany
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
@@ -102,6 +103,7 @@ import qualified Parun.Types.PastRoll as PastRoll
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
+import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerDesignationTally as PlayerDesignationTally
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRecord as PlayerRecord
@@ -926,10 +928,18 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- including the reader, since a creature that has died is out of
         -- TurnRegisters.combat as well as out of GameState.objects, and
         -- Parun.Types.LastKnown.attacking is what makes this arm answer at all.
-        Quantity.WasAttacking -> fmap (\view -> if Filter.attacking view then 1 else 0) mView
+        Quantity.WasAttacking company ->
+          let attacked view = case company of
+                Nothing -> Filter.attacking view
+                Just among -> Set.member among (Filter.attackingAlone view)
+           in fmap (\view -> if attacked view then 1 else 0) mView
         -- CR 509.1g's other half of the declaration, the arm above in every
         -- respect, reading Parun.Types.LastKnown.blocking through the same view.
-        Quantity.WasBlocking -> fmap (\view -> if Filter.blocking view then 1 else 0) mView
+        Quantity.WasBlocking company ->
+          let blocked view = case company of
+                BlockCompany.AnyCompany -> Filter.blocking view
+                BlockCompany.Alone -> Filter.blockingAlone view
+           in fmap (\view -> if blocked view then 1 else 0) mView
         -- CR 509.1h's other side of that same declaration, and a LOOK-BACK rather
         -- than the arm above's snapshot read: off the log for the object the
         -- quantity is aimed at (Game.wasBlockedThisTurn), DamageDealtThisTurn's
@@ -2072,8 +2082,8 @@ talliesWhatHappened quantity = case quantity of
   Quantity.NotedNumber _ -> False
   Quantity.ManaSpent _ -> False
   Quantity.WasToken -> False
-  Quantity.WasAttacking -> False
-  Quantity.WasBlocking -> False
+  Quantity.WasAttacking _ -> False
+  Quantity.WasBlocking _ -> False
   Quantity.WasBlockedThisTurn -> False
   Quantity.Convokers -> False
   Quantity.ControlGained _ _ -> False
@@ -2262,10 +2272,19 @@ tallied viewOf context tally pid gs =
         TurnTally.ActionsDone acts -> toInteger (Game.actionsDoneThisTurn acts gs pid)
         TurnTally.DilemmasFaced -> toInteger (Game.doneThisTurn Game.dilemmaFacer gs pid)
         TurnTally.CrimesCommitted -> toInteger (Game.doneThisTurn Game.criminal gs pid)
+        TurnTally.CountersLost kind -> toInteger (Foldable.sum (Maybe.mapMaybe (countersLostBy kind pid . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))))
         TurnTally.LandsPlayed excluding
           | not (Turn.hasTurnRunning gs pid) -> 0
           | Set.null excluding -> toInteger (Map.findWithDefault 0 pid (GameState.landsPlayed gs))
           | otherwise -> toInteger (Foldable.length (filter (playedNotFrom excluding pid gs) (Maybe.mapMaybe (landPlayedOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))))
+
+-- CR 107.14 / 122.1: how many counters of this kind an event took from this
+-- player, paid or not.
+countersLostBy :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> GameEvent.GameEvent -> Maybe Natural.Type.Natural
+countersLostBy kind pid event = case event of
+  GameEvent.PlayerCountersRemoved removed
+    | PlayerCountersRemoved.player removed == pid && PlayerCountersRemoved.kind removed == kind -> Just (PlayerCountersRemoved.amount removed)
+  _ -> Nothing
 
 -- CR 305.1 / 400.3: was this play `pid`'s, from none of `excluding` as `pid`'s
 -- own zone? A per-player zone is its card's owner's, so a land played from

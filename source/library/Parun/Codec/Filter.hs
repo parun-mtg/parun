@@ -33,6 +33,7 @@ import qualified Parun.Codec.EnteredZone as EnteredZone
 import qualified Parun.Codec.ExileMark as ExileMark
 import qualified Parun.Codec.ExiledPile as ExiledPile
 import qualified Parun.Codec.Expansion as Expansion
+import qualified Parun.Codec.FilterPerspective as FilterPerspective
 import qualified Parun.Codec.Holder as Holder
 import qualified Parun.Codec.Hop as Hop
 import qualified Parun.Codec.KeywordCostPart as KeywordCostPart
@@ -78,6 +79,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.DamageKind as DamageKind.Type
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Measure as Measure
@@ -144,7 +146,7 @@ codec keywordCodec =
       Arm.payload "Controls" (controls keywordCodec) (uncurry Filter.Controls) (\x -> case x of Filter.Controls n y -> Just (n, y); _ -> Nothing),
       Arm.payload "CardsInZone" (cardsInZone keywordCodec) (\(z, m, f) -> Filter.CardsInZone z m f) (\x -> case x of Filter.CardsInZone z m f -> Just (z, m, f); _ -> Nothing),
       Arm.payload "HasLife" ControlMargin.codec Filter.HasLife (\x -> case x of Filter.HasLife y -> Just y; _ -> Nothing),
-      Arm.payload "FromBoundPerspective" (fromBound keywordCodec) (uncurry Filter.FromBoundPerspective) (\x -> case x of Filter.FromBoundPerspective y f -> Just (y, f); _ -> Nothing),
+      Arm.payload "FromPerspective" (fromPerspective keywordCodec) (uncurry Filter.FromPerspective) (\x -> case x of Filter.FromPerspective y f -> Just (y, f); _ -> Nothing),
       Arm.payload "HoldsBoundAtLeast" (holdsBound keywordCodec) (\(h, r, n, y, f) -> Filter.HoldsBoundAtLeast h r n y f) (\x -> case x of Filter.HoldsBoundAtLeast h r n y f -> Just (h, r, n, y, f); _ -> Nothing),
       Arm.payload "TappedForManaThisTurn" (codec keywordCodec) Filter.TappedForManaThisTurn (\x -> case x of Filter.TappedForManaThisTurn y -> Just y; _ -> Nothing),
       Arm.nullary "IsSource" Filter.IsSource,
@@ -182,7 +184,7 @@ codec keywordCodec =
       Arm.optionalPayload "IsAttacking" AloneAmong.codec Filter.IsAttacking (\x -> case x of Filter.IsAttacking y -> Just y; _ -> Nothing),
       Arm.payload "IsAttackingPlayer" ControllerRelation.codec Filter.IsAttackingPlayer (\x -> case x of Filter.IsAttackingPlayer y -> Just y; _ -> Nothing),
       Arm.payload "IsAttackingPlaneswalker" PlayerRelation.codec Filter.IsAttackingPlaneswalker (\x -> case x of Filter.IsAttackingPlaneswalker y -> Just y; _ -> Nothing),
-      Arm.payload "IsAttackingBattle" PlayerRelation.codec Filter.IsAttackingBattle (\x -> case x of Filter.IsAttackingBattle y -> Just y; _ -> Nothing),
+      Arm.payload "IsAttackingBattle" attackingBattle (uncurry Filter.IsAttackingBattle) (\x -> case x of Filter.IsAttackingBattle h r -> Just (h, r); _ -> Nothing),
       Arm.optionalPayload "DeclaredAttackedThisCombat" SlotName.codec Filter.DeclaredAttackedThisCombat (\x -> case x of Filter.DeclaredAttackedThisCombat y -> Just y; _ -> Nothing),
       Arm.optionalPayload "IsBlocking" (codec keywordCodec) Filter.IsBlocking (\x -> case x of Filter.IsBlocking y -> Just y; _ -> Nothing),
       Arm.payload "HasBlockStatus" BlockStatus.codec Filter.HasBlockStatus (\x -> case x of Filter.HasBlockStatus y -> Just y; _ -> Nothing),
@@ -320,11 +322,11 @@ holdsBound keywordCodec =
       <*> Fields.required "filter" (codec keywordCodec) (\(_, _, _, _, f) -> f)
 
 -- | The slot naming the "you", and the filter judged from it.
-fromBound :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (SlotName.SlotName, Filter.Filter keyword)
-fromBound keywordCodec =
+fromPerspective :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (FilterPerspective.FilterPerspective, Filter.Filter keyword)
+fromPerspective keywordCodec =
   Fields.object $
     (,)
-      <$> Fields.required "slot" SlotName.codec fst
+      <$> Fields.required "perspective" FilterPerspective.codec fst
       <*> Fields.required "filter" (codec keywordCodec) snd
 
 -- | The zone, the margin, and the filter its cards match; every card when unsaid.
@@ -370,6 +372,14 @@ heldBy =
     (,)
       <$> Fields.required "holder" Holder.codec fst
       <*> Fields.required "relation" ControllerRelation.bare snd
+
+-- | Whose seat of the attacked battle is read, and its relation.
+attackingBattle :: Codec.Codec (Holder.Holder, PlayerRelation.PlayerRelation)
+attackingBattle =
+  Fields.object $
+    (,)
+      <$> Fields.required "holder" Holder.codec fst
+      <*> Fields.required "relation" PlayerRelation.codec snd
 
 -- | The measure read, and the parity asked of it.
 measureParity :: Codec.Codec (Measure.Measure, ParityOperand.ParityOperand)
@@ -450,7 +460,7 @@ tagOf x = case x of
   Filter.Controls {} -> "Controls"
   Filter.CardsInZone {} -> "CardsInZone"
   Filter.HasLife {} -> "HasLife"
-  Filter.FromBoundPerspective {} -> "FromBoundPerspective"
+  Filter.FromPerspective {} -> "FromPerspective"
   Filter.HoldsBoundAtLeast {} -> "HoldsBoundAtLeast"
   Filter.TappedForManaThisTurn {} -> "TappedForManaThisTurn"
   Filter.IsSource {} -> "IsSource"

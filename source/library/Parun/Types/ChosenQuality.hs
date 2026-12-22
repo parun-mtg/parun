@@ -44,4 +44,6 @@ data ChosenQuality keyword
     Letter
   | -- | CR 607.2d: one card of the pile the Filter matches, replacing the last, written to its ExileLink.chosen (Koh, the Face Stealer).
     ExiledCard ExiledPile.ExiledPile (Filter.Filter keyword)
+  | -- | CR 201.4a: the name of a card the Filter matches, replacing the last, written to Object.chosenNames under its chooser (Runed Halo, Psychic Paper).
+    CardName (Filter.Filter keyword)
   deriving (Eq, Ord, Show)

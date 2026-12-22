@@ -36,3 +36,4 @@ codec =
       <*> Fields.defaulted "lapsedGrants" Set.empty (Common.set Condition.codec) SpellWasCast.lapsedGrants
       <*> Fields.defaulted "exiledWith" Nothing (Common.maybe ExileLink.codec) SpellWasCast.exiledWith
       <*> Fields.defaulted "targets" [] (Common.list ObjectSnapshot.codec) SpellWasCast.targets
+      <*> Fields.defaulted "permission" Nothing (Common.maybe ObjectId.codec) SpellWasCast.permission

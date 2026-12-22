@@ -4,9 +4,9 @@ module Parun.Types.TriggerLimit where
 
 import qualified Parun.Types.SpentOn as SpentOn
 
--- | The printed riders "This ability triggers only once each turn", "This
--- ability triggers only once" and "Do this only once each turn", as a property
--- of the ABILITY rather than of the trigger event.
+-- | The printed riders "This ability triggers only once each turn" (or "twice",
+-- Nadu, Winged Wisdom), "This ability triggers only once" and "Do this only
+-- once each turn", as a property of the ABILITY rather than of the trigger event.
 --
 -- There is NO comprehensive rule for the first two. CR 702.179d prints the
 -- per-turn rider verbatim on the rulebook's own speed ability, which is as close
@@ -27,8 +27,8 @@ data TriggerLimit
   = -- | The ability triggers on every occurrence of its trigger event
     -- (CR 603.2c). Every printing but the riders' bearers.
     Unlimited
-  | -- | One per turn, spent by what the payload names.
-    OncePerTurn SpentOn.SpentOn
+  | -- | A limit renewed each turn, spent by what the payload names.
+    PerTurn SpentOn.SpentOn
   | -- | At most one triggering per game. Spent on TRIGGERING like the arm above,
     -- and over a record that outlives the turn handoff
     -- (Parun.Types.History.triggeredThisGame).

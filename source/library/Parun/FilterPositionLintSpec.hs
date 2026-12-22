@@ -147,6 +147,7 @@ import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.DamagedParty as DamagedParty
+import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DealtDamageTo as DealtDamageTo
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestructionR as DestructionR
@@ -170,6 +171,7 @@ import qualified Parun.Types.EquipTarget as EquipTarget
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
@@ -551,6 +553,27 @@ eachOccurrenceWholeBatches value = case value of
   Value.Boolean _ -> []
   Value.Number _ -> []
 
+-- Every encoded "is dealt damage ... for the first time each turn" that is not
+-- the bearer's own batch: Parun.Types.PermanentIsDealtDamage's unprinted
+-- combinations.
+widerFirstDamages :: Value.Value -> [Value.Value]
+widerFirstDamages value = case value of
+  Value.Object o ->
+    let pairs = Object.unwrap o
+        at k v = case v of
+          Value.Object inner -> fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack k) (Object.unwrap inner))
+          _ -> []
+        text = Value.String . String.MkString . Text.pack
+        firstTime = Foldable.elem (text "FirstTimeEachTurn") (at "frequency" value) && not (Foldable.null (at "dealt" value))
+        own = Foldable.elem (text "Self") (at "dealt" value >>= at "recipient" >>= at "type")
+        here = Monad.guard (firstTime && not (own && Foldable.all (\k -> Foldable.null (at k value)) ["batching", "wholeBatch", "atLeast"])) *> [value]
+     in here <> Foldable.concatMap (widerFirstDamages . Pair.value) pairs
+  Value.Array a -> Foldable.concatMap widerFirstDamages (Array.unwrap a)
+  Value.String _ -> []
+  Value.Null _ -> []
+  Value.Boolean _ -> []
+  Value.Number _ -> []
+
 -- Every encoded object pairing `intoItself: true` with a Matching `permanent`:
 -- Parun.Types.TransformTrigger's unprinted combination.
 matchingIntoItselves :: Value.Value -> [Value.Value]
@@ -667,7 +690,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsControllerOfBound {} -> False
   Filter.Type.CardsInZone {} -> False
   Filter.Type.HasLife {} -> False
-  Filter.Type.FromBoundPerspective {} -> False
+  Filter.Type.FromPerspective {} -> False
   Filter.Type.HoldsBoundAtLeast {} -> False
   Filter.Type.TappedForManaThisTurn {} -> False
   Filter.Type.IsAttacking {} -> False
@@ -1596,6 +1619,7 @@ writesColors quality = case quality of
   ChosenQuality.Word _ -> False
   ChosenQuality.Letter -> False
   ChosenQuality.ExiledCard _ _ -> False
+  ChosenQuality.CardName _ -> False
 
 -- Whether a choice of this quality answers HasChosenSubtype, writesColors' twin.
 writesSubtype :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
@@ -1608,6 +1632,7 @@ writesSubtype quality = case quality of
   ChosenQuality.Word _ -> False
   ChosenQuality.Letter -> False
   ChosenQuality.ExiledCard _ _ -> False
+  ChosenQuality.CardName _ -> False
 
 -- Whether a choice of this quality answers HasChosenCardType, writesColors' twin.
 writesCardType :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
@@ -1620,6 +1645,7 @@ writesCardType quality = case quality of
   ChosenQuality.Word _ -> False
   ChosenQuality.Letter -> False
   ChosenQuality.ExiledCard _ _ -> False
+  ChosenQuality.CardName _ -> False
 
 -- CR 105.2's chosen colour is answerable only where Filter.Context.sourceChosenColors
 -- is filled: every source-framed position (sourceFramed), plus a static grant's
@@ -2448,7 +2474,7 @@ targetedByOffends card =
   let (framed, elsewhere) = targetedByCounts card
    in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedAtoms (Text.pack "TargetedBy") card
 
--- How many Holder.Putter atoms (Filter.HeldBy, Filter.HeldByMatching) this
+-- How many Holder.Putter atoms (putterAtoms) this
 -- card asks in an EntryR's own `matching`, and how many elsewhere. Only the
 -- CR 614.1c entry loop records a putter (Scratch.enteringPutters), so the atom
 -- anywhere else answers False.
@@ -2465,6 +2491,8 @@ putterAtoms :: Value.Value -> Int
 putterAtoms value =
   decodedAtoms "HeldBy" (\atom -> case atom of Filter.Type.HeldBy Holder.Putter _ -> True; _ -> False) value
     + decodedAtoms "HeldByMatching" (\atom -> case atom of Filter.Type.HeldByMatching Holder.Putter _ -> True; _ -> False) value
+    + decodedAtoms "FromPerspective" (\atom -> case atom of Filter.Type.FromPerspective (FilterPerspective.OfHolder Holder.Putter) _ -> True; _ -> False) value
+    + decodedAtoms "IsAttackingBattle" (\atom -> case atom of Filter.Type.IsAttackingBattle Holder.Putter _ -> True; _ -> False) value
 
 -- How many atoms aimed at a quantity's object an encoding carries:
 -- Filter.IsEvaluated by tag, and Filter.Shares and Filter.IsAttachedTo at the
@@ -5822,6 +5850,26 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> ta
         planted = (S.combinedFace galleon) {Face.triggeredAbilities = fmap perSource (Face.triggeredAbilities (S.combinedFace galleon))}
     Spec.assertEqWith s "a planted per-source whole batch is seen" (Foldable.length (found planted)) 1
+  -- Parun.Types.PermanentIsDealtDamage's FirstTimeEachTurn reads the bearer's
+  -- own first batch: Scryfall o:/dealt.*damage for the first time/, 2026-12-22,
+  -- finds Hercules, Olympian Hero alone.
+  Spec.it s "CR 603.2 no card writes a first-time damage trigger beyond its bearer's" $ do
+    hercules <- S.printingOf s registry "Hercules, Olympian Hero"
+    let found = widerFirstDamages . CardSpec.encodeFace
+        offenders = fmap fst (filter (not . Foldable.all (Foldable.null . widerFirstDamages . CardSpec.surveyedEncoding) . snd) pool)
+    Spec.assertEqWith s "no card writes one" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: each widening of Hercules' own trigger is seen.
+    let widened f ta = case TriggeredAbility.condition ta of
+          TriggerCondition.IsDealtDamage watched -> ta {TriggeredAbility.condition = TriggerCondition.IsDealtDamage (f watched)}
+          _ -> ta
+        planted f = (S.combinedFace hercules) {Face.triggeredAbilities = fmap (widened f) (Face.triggeredAbilities (S.combinedFace hercules))}
+        widenings =
+          [ \w -> w {PermanentIsDealtDamage.dealt = (PermanentIsDealtDamage.dealt w) {DealtDamage.recipient = ActingPermanent.Matching (Filter.Type.HasCardType CardType.Creature)}},
+            \w -> w {PermanentIsDealtDamage.batching = Batching.EachOccurrence},
+            \w -> w {PermanentIsDealtDamage.wholeBatch = True},
+            \w -> w {PermanentIsDealtDamage.atLeast = 3}
+          ]
+    Spec.assertEqWith s "every planted widening is seen" (fmap (Foldable.length . found . planted) widenings) [1, 1, 1, 1]
   -- Parun.Types.TransformTrigger's intoItself reads under a Self subject only:
   -- no card prints "whenever a permanent transforms into [this card's name]".
   Spec.it s "CR 701.27f no card writes intoItself beside a Matching subject" $ do

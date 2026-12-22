@@ -71,9 +71,6 @@ data EntryRewrite ability effect
     -- The Filter is carried and passed to the prompt so the answerer can obey it;
     -- Parun.Interpreter.policingCardNames is what judges the answer.
     ChooseCardNames (Filter.Filter Keyword.Keyword)
-  | -- | CR 614.1c with CR 201.4a / Runed Halo: this object's CONTROLLER alone
-    -- chooses one card name matching the Filter, written to Object.chosenNames.
-    ChooseCardName (Filter.Filter Keyword.Keyword)
   | -- | CR 614.1c / Barkhide Troll: "[This permanent] enters with ..." counters,
     -- printed or minted (CR 306.5b's loyalty, CR 310.4b's defense, CR 715.3a's
     -- lore counter).

@@ -12,7 +12,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.LandPlayed as LandPlayed
 
 -- | A bare object keyed by the record's field names, as
--- Parun.Codec.LeftTheGame is. Every key but "exiledWith" is required.
+-- Parun.Codec.LeftTheGame is. Every key but "exiledWith" and
+-- "permission" is required.
 codec :: Codec.Codec LandPlayed.LandPlayed
 codec =
   Fields.object $
@@ -21,3 +22,4 @@ codec =
       <*> Fields.required "land" ObjectId.codec LandPlayed.land
       <*> Fields.required "from" CastOrigin.codec LandPlayed.from
       <*> Fields.defaulted "exiledWith" Nothing (Common.maybe ExileLink.codec) LandPlayed.exiledWith
+      <*> Fields.defaulted "permission" Nothing (Common.maybe ObjectId.codec) LandPlayed.permission

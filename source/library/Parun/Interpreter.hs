@@ -149,11 +149,12 @@ chosenCard registry name = do
 --
 -- A wrapper an interpreter installs rather than a check inside the engine: the
 -- engine holds no reference to judge a name against, and asks one
--- (Prompt.LookUpCard) only for the card behind a name already chosen. Both
--- roads to a chosen name --
--- Parun.Engine.Resolve's Effect.ChooseCardName arm (CR 608.2c) and
--- Parun.Engine.Event's EntryRewrite.ChooseCardNames arm (CR 614.1c) -- raise this
--- one Prompt, so covering the Prompt covers both.
+-- (Prompt.LookUpCard) only for the card behind a name already chosen. Every
+-- road to a chosen name --
+-- Parun.Engine.Resolve's Effect.ChooseCardName arm (CR 608.2c),
+-- Parun.Engine.Event's EntryRewrite.ChooseCardNames arm (CR 614.1c) and
+-- Parun.Engine.Event.Choice.chooseQuality's CardName arm (CR 614.1c, 607.2d)
+-- among them -- raises this one Prompt, so covering the Prompt covers them all.
 --
 -- Over Asked rather than Prompt because rule 201.4a's match needs the asking
 -- game's teams for its Filter context, and Asked is where that state is.

@@ -21,22 +21,27 @@
                 "type": "IsSource"
               },
               "rewrite": {
-                "type": "ChooseCardName",
+                "type": "ChooseQuality",
                 "value": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Land"
-                    },
-                    {
-                      "type": "Not",
-                      "value": {
-                        "type": "HasSupertype",
-                        "value": "Basic"
-                      }
+                  "quality": {
+                    "type": "CardName",
+                    "value": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Land"
+                        },
+                        {
+                          "type": "Not",
+                          "value": {
+                            "type": "HasSupertype",
+                            "value": "Basic"
+                          }
+                        }
+                      ]
                     }
-                  ]
+                  }
                 }
               }
             }

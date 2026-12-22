@@ -74,6 +74,8 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterLink as CounterLink
 import qualified Parun.Types.CounterLinked as CounterLinked
 import qualified Parun.Types.Countering as Countering
+import qualified Parun.Types.DamageEvent as DamageEvent
+import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.ExileLink as ExileLink
@@ -95,6 +97,8 @@ import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
+import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
@@ -177,10 +181,26 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     let lap reader =
           let (bearsId, gs1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
               gs2 = maybe gs1 (\printing -> snd (S.addLibraryCard printing S.alice gs1)) reader
-              cast = SpellWasCast.MkSpellWasCast S.alice bearsId S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Map.empty Set.empty Nothing []
+              cast = SpellWasCast.MkSpellWasCast S.alice bearsId S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Map.empty Set.empty Nothing [] Nothing
            in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.SpellCast cast] gs2)
     Spec.assertEqWith s "CR 733.3 Backdraft reads the lap's cast" (lap (Just backdraft)) True
     Spec.assertEqWith s "CR 733.3 with no reader the lap's cast is unread" (lap Nothing) False
+
+  Spec.it s "a first-time damage trigger reads the damage a lap appends" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    hercules <- S.printingOf s registry "Hercules, Olympian Hero"
+    stensia <- S.printingOf s registry "Stensia"
+    -- A lap in which a Grizzly Bears deals bob 2 appends one damage event to
+    -- the log (CR 120.1). Hercules and Stensia, in alice's library, each ask
+    -- for the turn's first, so the lap is read; without them, nothing reads it.
+    let lap reader =
+          let (bearsId, gs1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+              gs2 = maybe gs1 (\printing -> snd (S.addLibraryCard printing S.alice gs1)) reader
+              hit = DamageEvent.MkDamageEvent bearsId (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing DamageKind.Noncombat False
+           in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.DamageDealt hit] gs2)
+    Spec.assertEqWith s "CR 733.3 Hercules reads the lap's damage" (lap (Just hercules)) True
+    Spec.assertEqWith s "CR 733.3 Stensia reads the lap's damage" (lap (Just stensia)) True
+    Spec.assertEqWith s "CR 733.3 with no reader the lap's damage is unread" (lap Nothing) False
 
   Spec.it s "a parity filter on the cast ordinal reads the turn's casts, by id" $ do
     -- A doctored filter: data/cards/, 2026-12-21, writes MeasureParity only of
@@ -234,6 +254,18 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
            in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.Regenerated regenerated] gs2)
     Spec.assertEqWith s "CR 733.3 Spiny Starfish reads the lap's regeneration" (lap (Just starfish)) True
     Spec.assertEqWith s "CR 733.3 with no reader the lap's regeneration is unread" (lap Nothing) False
+
+  Spec.it s "a count of the turn's energy lost reads the energy a lap pays" $ do
+    generatorium <- S.printingOf s registry "Izzet Generatorium"
+    -- A lap in which alice pays one {E} appends one loss to the log (CR
+    -- 107.14). Izzet Generatorium, in her library, counts the energy she lost,
+    -- so the lap is read; without it, nothing reads the loss.
+    let lap reader =
+          let gs = maybe id (\printing -> snd . S.addLibraryCard printing S.alice) reader (Setup.emptyGame S.bothPlayers)
+              removed = PlayerCountersRemoved.MkPlayerCountersRemoved S.alice PlayerCounterKind.Energy 1
+           in Fragmented.lapIsRead (Fragmented.digest gs) (S.withEvents [GameEvent.PlayerCountersRemoved removed] gs)
+    Spec.assertEqWith s "CR 733.3 Izzet Generatorium reads the lap's payment" (lap (Just generatorium)) True
+    Spec.assertEqWith s "CR 733.3 with no reader the lap's payment is unread" (lap Nothing) False
 
   Spec.it s "an after-combat casting restriction reads the step beginnings a lap appends" $ do
     influence <- S.printingOf s registry "Jabari's Influence"

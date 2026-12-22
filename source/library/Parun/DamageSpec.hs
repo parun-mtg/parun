@@ -568,8 +568,10 @@ lastKnownRiderSpec s registry =
                     LastKnown.acquisition = Acquisition.Own,
                     -- CR 508.1k / 509.1g: this board declares no combat at all.
                     LastKnown.attacking = False,
+                    LastKnown.attackingAlone = Set.empty,
                     LastKnown.attackTarget = Nothing,
                     LastKnown.blocking = Nothing,
+                    LastKnown.blockingAlone = False,
                     LastKnown.bandmates = Set.empty,
                     -- CR 310.9a: the Sorcerer is no battle, so nobody protects it.
                     LastKnown.protector = Nothing,
