@@ -1464,10 +1464,11 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                       -- cost's condition above: a clause that does not hold is not an
                       -- offer withheld, it is no offer at all. The discarder asked
                       -- about is the CASTER, rule 702.187b's "you". A madness card
-                      -- declined into the graveyard was discarded too (CR 702.35c);
-                      -- the scenario
-                      -- a-declined-madness-swarm-is-cast-for-its-mayhem-cost
-                      -- proves it.
+                      -- declined into the graveyard was discarded too (CR 702.35c).
+                      -- The scenarios
+                      -- shamans-trance-does-not-cast-a-card-its-owner-discarded-for-its-mayhem-cost
+                      -- and a-declined-madness-swarm-is-cast-for-its-mayhem-cost
+                      -- prove them.
                       mayhem cost = CandidateCost.plain (Just (Keyword.Type.Mayhem (Just cost))) (withAdditional cost)
                       -- CR 702.180a's FIRST and SECOND static abilities, `emerged`
                       -- above one characteristic over: the tap rides in the
@@ -1676,11 +1677,12 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
         -- CR 702.37c / 702.168b: a face-down cast pays {3} "from any zone from
         -- which you could normally cast it", an alternative cost, so not where
         -- the permission prices the cast itself (CR 118.9a): airbend's {2}, a
-        -- free cast, a plotted or a foretold card's. Six's retrace adds its
+        -- free cast, a plotted or a foretold card's, escape's. Six's retrace adds its
         -- discard to the {3} (CR 118.9d). The scenarios
         -- an-airbent-bubble-smuggler-is-cast-for-two-and-not-face-down-for-three,
         -- a-plotted-bubble-smuggler-is-not-cast-face-down-for-three,
-        -- a-foretold-bubble-smuggler-is-not-cast-face-down-for-three and
+        -- a-foretold-bubble-smuggler-is-not-cast-face-down-for-three,
+        -- underworld-breach-does-not-cast-a-bubble-smuggler-face-down and
         -- retrace-casts-a-bubble-smuggler-face-down-by-discarding-a-land prove it.
         Just obj
           | Facing.FaceDown state <- Object.facing obj ->
