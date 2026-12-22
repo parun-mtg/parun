@@ -1853,8 +1853,9 @@ gainPlayerCounters resolving source controller legal gain = do
   -- `gs`, then CR 122.6's funnel, a placement per recipient holding every
   -- kind (CR 608.2f), in one batch, so a counter-scaling replacement gets its
   -- CR 614 opportunity against each player's gain and a sibling's bar meets
-  -- every other (CR 810.10).
-  Monad.void $
+  -- every other (CR 810.10). ONE event, the PutCounters arm's bracket and its
+  -- reasons: a counter trigger joins a player's kinds (CR 603.2c).
+  Monad.void . Event.simultaneously $
     Event.putPlayerCounters
       ( do
           pid <- recipients

@@ -46,7 +46,9 @@
       "do": {
         "Activate": {
           "ability": 1,
-          "mana": [],
+          "mana": [
+            null
+          ],
           "modes": [
             1
           ],
