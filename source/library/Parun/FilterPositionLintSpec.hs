@@ -3878,7 +3878,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- At most, against the mana value, in a free-cast grant's spells: Omnipresence and As Foretold.
     --
     -- At most, against the mana value, in a cast permission's criterion:
-    -- Maralen, Fae Ascendant.
+    -- Maralen, Fae Ascendant and Arcade Gannon.
     --
     -- At most, against the mana value, in an enter-as-copy offer's eligible
     -- filter: Mockingbird.
@@ -4007,6 +4007,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("As Foretold", 1),
         ("Fires of Invention", 1),
         ("Maralen, Fae Ascendant", 1),
+        ("Arcade Gannon", 1),
         ("Lavinia, Azorius Renegade", 1),
         ("Mockingbird", 1),
         ("Isareth the Awakener", 1),
