@@ -1310,11 +1310,14 @@ joined context predicates = case predicates of
                 Monad.guard (e == e')
                 pure (vp, vq, e)
             )
+        -- Free: an imperative after mana added, one sentence (The Vision and
+        -- Scarlet Witch's "add {R} and put a +1/+1 counter on ~").
+        manaThenImperative = Monad.guard (Maybe.isNothing (Predicate.subject p) && Maybe.isJust (Predicate.mana p) && null (Predicate.after p) && (Predicate.implied q || Maybe.isNothing (Predicate.subject q)) && Maybe.isNothing (Predicate.mana q) && null (Predicate.after q)) *> [(Prose.sentence (Predicate.verb p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
         -- Free: mana added after a stated "you" clause, as one sentence (Carnival
         -- of Souls's "you lose 1 life and add {B}").
         manaAfterYou = Monad.guard ((fmap Target.wording (Predicate.subject p) == Just (Text.pack "you")) && not (Predicate.implied p) && null (Predicate.after p) && Maybe.isNothing (Predicate.mana p) && Maybe.isJust (Predicate.mana q) && null (Predicate.after q)) *> [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q)]
      in if not (null (Predicate.after p)) || Maybe.isJust (Predicate.mana p) || Maybe.isJust (Predicate.mana q)
-          then apart <> manaAfterYou
+          then apart <> manaAfterYou <> manaThenImperative
           -- Free for "you": repeated (Ancient Craving) or not (Ambition's Cost).
           -- Free: "and" (Ancient Craving) or ", then" (Owl Familiar).
           else
