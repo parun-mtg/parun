@@ -16,6 +16,7 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -349,6 +350,7 @@ isQualifier f = case f of
   Filter.Not (Filter.HasKeyword _) -> True
   Filter.Measures _ -> True
   Filter.Not (Filter.HasAbility Nothing) -> True
+  Filter.HasAbility (Just AbilityTrait.IsManaAbility) -> True
   _ -> False
 
 -- | What follows the nouns: "you control", "with flying", "with power 2 or
@@ -372,6 +374,7 @@ qualifiers kind number =
           Grammar.before " without " (Grammar.embed (Filter.Not . Filter.HasKeyword) (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) keyword),
           Grammar.before " with " measured,
           Grammar.exactly " with no abilities" (Filter.Not (Filter.HasAbility Nothing)),
+          Grammar.exactly (case number of Oracle.Filter.Singular -> " with a mana ability"; Oracle.Filter.Plural -> " with mana abilities") (Filter.HasAbility (Just AbilityTrait.IsManaAbility)),
           Grammar.before (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ") colored,
           Grammar.before (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ") (eitherOf number),
           -- A spell's place among the turn's casts.

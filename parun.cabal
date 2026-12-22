@@ -136,6 +136,8 @@ library
     Parun.Codec.AbilityNameSpec
     Parun.Codec.AbilityPutOntoStack
     Parun.Codec.AbilitySticker
+    Parun.Codec.AbilityTrait
+    Parun.Codec.AbilityTraitSpec
     Parun.Codec.AbilityTriggered
     Parun.Codec.AbilityTriggeredSpec
     Parun.Codec.AbilityView
@@ -2847,6 +2849,7 @@ library
     Parun.Types.AbilityName
     Parun.Types.AbilityPutOntoStack
     Parun.Types.AbilitySticker
+    Parun.Types.AbilityTrait
     Parun.Types.AbilityTriggered
     Parun.Types.AbilityView
     Parun.Types.AbilityWasActivated

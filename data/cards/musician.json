@@ -122,7 +122,10 @@
                                 "type": "Not",
                                 "value": {
                                   "type": "HasAbility",
-                                  "value": "music"
+                                  "value": {
+                                    "type": "IsNamed",
+                                    "value": "music"
+                                  }
                                 }
                               },
                               "slot": "target"

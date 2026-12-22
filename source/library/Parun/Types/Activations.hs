@@ -47,6 +47,10 @@ data Activations = MkActivations
     counters :: Natural.Natural,
     -- | CR 118.3: the counters the source carries for every activation taking
     -- `counters` to share; 0 where that is 0.
-    carried :: Natural.Natural
+    carried :: Natural.Natural,
+    -- | CR 118.3: whether a part of the cost can't be paid once the source has
+    -- left its zone; False where the cost itself moves the source, which
+    -- `claims` holds.
+    rooted :: Bool
   }
   deriving (Eq, Ord, Show)

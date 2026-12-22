@@ -125,10 +125,41 @@ modal context m = case (Foldable.toList (Modal.modes m), Modal.selection m) of
         following <- mode context rest
         followedBy context (Prose.sentence (Text.pack "add " <> Prose.listing "or" (fmap fst split))) following
     | otherwise -> do
-        heading <- choose context (Modal.memory m) selection (Foldable.length modes)
-        bodies <- traverse (mode context {Target.breaks = [Text.pack " "]}) modes
+        heading' <- choose context (Modal.memory m) selection (Foldable.length modes)
+        -- Free: "Each mode must target a different player." over plain
+        -- targets, or "another target" in each later mode (Balor).
+        let differing = do
+              plain <- Maybe.maybeToList (differentPlayers modes)
+              chosen <- Maybe.maybeToList (Text.stripSuffix (Text.pack " \8212") heading')
+              pure (chosen <> Text.pack ". Each mode must target a different player.", plain)
+        (heading, listed) <- differing <> [(heading', modes)]
+        bodies <- traverse (mode context {Target.breaks = [Text.pack " "]}) listed
         [heading <> mconcat (zipWith (\b body -> Text.pack "\n" <> b <> body) (bullets selection) bodies)]
   _ -> []
+
+-- | The modes without the exclusions that make each target a different player
+-- (CR 700.2): each names one player, and each after the first excludes every
+-- slot before it. Nothing for any other list, or for one mode alone.
+differentPlayers :: [Mode.Mode Card.Card Continuous.Ability] -> Maybe [Mode.Mode Card.Card Continuous.Ability]
+differentPlayers modes =
+  let go before rest = case rest of
+        [] -> Just []
+        m : ms -> case Map.toList (Mode.targetSlots m) of
+          [(name, slot)]
+            | TargetSlot.pool slot == Pool.Players,
+              (excluded, others) <- List.partition (\f -> Foldable.elem f (fmap (Filter.Type.Not . Filter.Type.IsBound) before)) (conjuncts (TargetSlot.filter slot)),
+              Foldable.length excluded == Foldable.length before ->
+                fmap (m {Mode.targetSlots = Map.singleton name slot {TargetSlot.filter = conjoined others}} :) (go (name : before) ms)
+          _ -> Nothing
+      conjuncts f = case f of
+        Nothing -> []
+        Just (Filter.Type.And fs) -> fs
+        Just other -> [other]
+      conjoined fs = case fs of
+        [] -> Nothing
+        [f] -> Just f
+        _ -> Just (Filter.Type.And fs)
+   in if Foldable.length modes > 1 then go [] modes else Nothing
 
 -- | The instruction to choose modes (CR 700.2), given how many there are:
 -- "Choose one \8212", "Choose one or both \8212", "Choose three. You may

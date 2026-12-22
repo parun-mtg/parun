@@ -48,6 +48,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.Action as Action.Type
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Batching as Batching
@@ -2118,6 +2119,22 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "CR 605.1a: viewOfCard's kind" (Filter.activatedAbilityCosts (Projection.viewOfCard (S.combinedFace mountain))) [(AbilityKind.ManaAbility, Cost.Type.MkCost Nothing [CostComponent.TapThis])]
     Spec.assertEqWith s "CR 605.1a: viewOfCharacteristics' kind" (Filter.activatedAbilityCosts (Projection.viewOfObject landId gs)) [(AbilityKind.ManaAbility, Cost.Type.MkCost Nothing [CostComponent.TapThis])]
     Spec.assertEqWith s "CR 605.1a again, in the snapshot" (Filter.activatedAbilityCosts (snapshotView landId gs)) [(AbilityKind.ManaAbility, Cost.Type.MkCost Nothing [CostComponent.TapThis])]
+
+  -- CR 605.1b: the Crypt Ghast's one mana ability is triggered, and every view
+  -- builder must count it. The scenario
+  -- raggadragga-goreguts-boss-counts-a-triggered-mana-ability-for-its-bonus-and-its-untap
+  -- observes viewOfCharacteristics' answer; the other two are REGRESSION
+  -- FENCES. The Doomed Traveler, whose trigger adds no mana, is the control.
+  Spec.it s "CR 605.1b a Crypt Ghast has a mana ability in every view builder" $ do
+    ghast <- S.printingOf s registry "Crypt Ghast"
+    traveler <- S.printingOf s registry "Doomed Traveler"
+    let (ghastId, gs0) = S.addPermanent ghast S.alice (Setup.emptyGame S.bothPlayers)
+        (travelerId, gs) = S.addPermanent traveler S.alice gs0
+        snapshotView oid = Count.viewOfSnapshot False Nothing Nothing False Map.empty Zone.Battlefield Zone.Battlefield Set.empty (Projection.project oid gs)
+        asks view = Filter.matches (Filter.contextIn gs (Just S.alice) Nothing) view (Filter.Type.HasAbility (Just AbilityTrait.IsManaAbility))
+        answers printing oid = fmap asks [Projection.viewOfCard (S.combinedFace printing), Projection.viewOfObject oid gs, snapshotView oid]
+    Spec.assertEqWith s "the Crypt Ghast's card, object and snapshot" (answers ghast ghastId) [True, True, True]
+    Spec.assertEqWith s "the Doomed Traveler's" (answers traveler travelerId) [False, False, False]
 
   -- The same three builders under CR 613.1f: Humility strips the Dryad Arbor's
   -- CR 305.6 ability, and the two builders with a projection to read must say so
