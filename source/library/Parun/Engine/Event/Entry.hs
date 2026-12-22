@@ -20,10 +20,12 @@ import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Decide as Decide
+import qualified Parun.Engine.Event.Counters as Counters
 import qualified Parun.Engine.Event.Library as Library
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Event.Reveal as Reveal
 import qualified Parun.Engine.Event.Step as Step
+import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
@@ -36,6 +38,7 @@ import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.Expiry as Expiry.Type
@@ -43,6 +46,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility.Type
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Modification as Modification
@@ -153,6 +157,33 @@ pendingSacrifices chooser gs = do
   Monad.guard (Filter.matches (Projection.sourceContext gs (Just controller) member) (Projection.viewOfObject member gs) pattern_)
   (count, criterion) <- Maybe.maybeToList (Replacement.entryCostOf rewrite)
   pure (count, Replacement.sacrificeCandidates (Just chooser) Map.empty chooser (Just member) criterion gs)
+
+-- CR 614.12b: can `chooser`'s members still to come pay for their entries out of
+-- this board (pendingSacrifices), none of them with a permanent `entering`
+-- names (CR 614.13a)?
+pendingPayable :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Bool
+pendingPayable entering chooser gs = Replacement.jointlyPayable (fmap (fmap (filter (not . entering))) (pendingSacrifices chooser gs))
+
+-- CR 614.12b: the board an entry choice would leave, for pendingPayable to read
+-- before the choice is made. What was chosen can be why another permanent pays:
+-- the counter a duration lasts by (endLapsed), or the Ashaya, Soul of the Wild
+-- that makes a creature a Forest.
+withoutPermanents :: Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+withoutPermanents gone gs = endLapsed gs {GameState.battlefield = Set.difference (GameState.battlefield gs) gone}
+
+withoutCounters :: Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural) -> GameState.GameState -> GameState.GameState
+withoutCounters taken gs =
+  endLapsed (Map.foldrWithKey (\oid kinds board -> Map.foldrWithKey (Counters.removeCountersPure oid) board kinds) gs taken)
+
+-- CR 611.2: end each duration an entry choice has just ended ("for as long as",
+-- "until this creature leaves the battlefield"), before the next member of the
+-- batch reads the board. A duration yet to begin (CR 611.2b) is left for
+-- Expiry.sweepConditional, which knows the resolution. The scenarios
+-- cr-611-2b-a-land-sin-took-the-flood-counter-from-is-no-island-to-soldevi-excavations
+-- and cr-611-2a-a-land-is-no-forest-to-heart-of-yavimaya-once-another-takes-gaea-s-liege
+-- prove it.
+endLapsed :: GameState.GameState -> GameState.GameState
+endLapsed = Expiry.sweep Expiry.Settle
 
 -- CR 701.27j / 304.4 / 307.4: is this entered object showing its back face, and is that
 -- face an instant or sorcery? Reads Game.cardOf, the card the EntersTransformed
