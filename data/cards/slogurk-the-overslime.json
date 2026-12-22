@@ -96,6 +96,9 @@
                   "type": "And",
                   "value": [
                     {
+                      "type": "IsCard"
+                    },
+                    {
                       "type": "HasCardType",
                       "value": "Land"
                     },

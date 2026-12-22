@@ -29,10 +29,7 @@
               "card": {
                 "type": "Matching",
                 "value": {
-                  "type": "Not",
-                  "value": {
-                    "type": "IsToken"
-                  }
+                  "type": "IsCard"
                 }
               },
               "scope": {

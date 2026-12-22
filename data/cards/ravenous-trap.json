@@ -19,8 +19,16 @@
                           "type": "Members"
                         },
                         "filter": {
-                          "type": "HeldByRecipient",
-                          "value": "Owner"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "IsCard"
+                            },
+                            {
+                              "type": "HeldByRecipient",
+                              "value": "Owner"
+                            }
+                          ]
                         },
                         "scope": {
                           "type": "InHistory",

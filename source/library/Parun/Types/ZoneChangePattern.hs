@@ -19,8 +19,8 @@ import qualified Parun.Types.Zone as Zone
 -- gets its one opportunity and the fold still terminates.
 --
 -- `whatObject` says WHAT the moving object is, as a Filter over its
--- characteristics -- Anafenza, the Foremost's "a nontoken creature", which is
--- `And [HasCardType Creature, Not IsToken]`. `whoseObject` narrows by the
+-- characteristics -- Anafenza, the Foremost's "a nontoken creature" or "a
+-- creature card", which is `And [HasCardType Creature, IsCard]`. `whoseObject` narrows by the
 -- object's OWNER. Orthogonal: the owner relation cannot ride the Filter, because
 -- Filter.HeldBy Holder.Controller asks who CONTROLS a candidate, and CR 400.3 sends a stolen
 -- creature (Act of Treason) to its OWNER's graveyard rather than its

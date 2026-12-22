@@ -80,10 +80,7 @@
               "destination": "Exile",
               "matching": {
                 "whatObject": {
-                  "type": "Not",
-                  "value": {
-                    "type": "IsToken"
-                  }
+                  "type": "IsCard"
                 },
                 "whenDestination": "Graveyard",
                 "whoseObject": {
