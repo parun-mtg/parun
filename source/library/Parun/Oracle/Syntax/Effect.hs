@@ -551,7 +551,7 @@ acts mood =
   let verb number base third = if mood == Had || number == Oracle.Filter.Plural then " " <> base else " " <> third
       doing :: String -> String -> Grammar ObjectRef.ObjectRef
       doing base third = Grammar.choice (fmap (\number -> Grammar.after (Reference.subject number) (verb number base third)) [Oracle.Filter.Singular, Oracle.Filter.Plural])
-      explores = Grammar.choice [doing "explore" "explores", Grammar.heard (doing "explore again" "explores again")]
+      explores = Grammar.choice [doing "explore" "explores", doing "explore again" "explores again"]
       -- CR 701.50d: "connives" is "connives 1".
       connived = Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.admitting (const (/= Quantity.Literal 1)) (Grammar.before " " Number.amount)]
       fighter =
@@ -870,6 +870,10 @@ performed :: Person -> PlayerRef.PlayerRef -> Grammar [Effect]
 performed person who =
   let g = action person who
       make (n, (tapped, c)) = Effect.Create (creating who EntryRiders.defaultValue {EntryRiders.tapped = tapped} n c)
+      counted es = case es of
+        _ | person /= Imperative -> Nothing
+        [e@(Effect.Create c)] | Quantity.Count n <- Create.quantity c, token <- (EntryRiders.tapped (Create.riders c), Create.card c), e == make (Quantity.Count n, token) -> Just (n, (Quantity.Literal 1, token))
+        _ -> Nothing
       created :: Grammar Effect
       created = Grammar.embed make (\e -> case e of Effect.Create c -> Just (Create.quantity c, (EntryRiders.tapped (Create.riders c), Create.card c)); _ -> Nothing) Token.tokens
    in Grammar.choice
@@ -878,7 +882,7 @@ performed person who =
           Grammar.partial several several (Grammar.listed "and" g),
           Grammar.partial several several (Grammar.listed ", then" g),
           Grammar.partial (Monad.mfilter ((> 2) . Foldable.length) . Just) (Monad.mfilter ((> 2) . Foldable.length) . Just) (Grammar.separated (Grammar.word ", then ") g),
-          Grammar.before "for each " (Grammar.partial (\(c, (q, card)) -> Monad.guard (q == Quantity.Literal 1) *> Just [make (Quantity.Count c, card)]) (const Nothing) (Grammar.both (Grammar.after (Count.objects Oracle.Filter.Singular) ", ") (Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting Token.tokens))))
+          Grammar.before "for each " (Grammar.partial (\(c, (q, card)) -> Monad.guard (q == Quantity.Literal 1) *> Just [make (Quantity.Count c, card)]) counted (Grammar.both (Grammar.after (Count.objects Oracle.Filter.Singular) ", ") (Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting Token.tokens))))
         ]
 
 -- | Whom one of 'action''s effects is about.
@@ -1149,13 +1153,14 @@ chosen =
             (header, memory, select) <- headers
             selection <- foldMap pure (select (List.genericLength modes))
             Monad.guard (Foldable.length modes > 1 && m == payload selection memory modes)
-            -- Some wordings of each, fewer the more modes there are to combine.
+            -- Some wordings of each, the shortest, fewer the more modes there are
+            -- to combine.
             let few :: Int
                 few = case Foldable.length modes of
                   2 -> 12
                   3 -> 6
                   4 -> 6
                   _ -> 1
-            ts <- traverse (take few . fmap fst . Grammar.render mode s) modes
+            ts <- traverse (take few . List.sortOn Text.length . take 64 . fmap fst . Grammar.render mode s) modes
             pure (header <> Text.unwords (fmap (Text.pack "\8226 " <>) ts), s)
         }

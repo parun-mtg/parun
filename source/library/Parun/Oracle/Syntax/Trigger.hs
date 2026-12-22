@@ -129,8 +129,8 @@ once =
   let left verb = departing Target.selfSlot . about [Target.becameSlot, Target.selfSlot] . Grammar.exactly (Reference.self <> " " <> verb) . TriggerCondition.Leaves
       dying = LeavesTrigger.dies LeavingPermanent.Self
       turnedUp verb rest = Grammar.exactly ("you " <> verb <> Reference.self <> rest) (TriggerCondition.TurnedUpOffDeck ActingPermanent.Self)
-      -- Only a creature dies (CR 700.4).
-      said wanted g = g {Grammar.render = \s a -> Monad.guard (Set.member (Filter.HasCardType CardType.Creature) (Scope.kinds s) == wanted) *> Grammar.render g s a}
+      -- Oracle text has only a creature or a Vehicle "die" (CR 700.4).
+      said wanted g = g {Grammar.render = \s a -> Monad.guard (Foldable.any (\f -> Set.member f (Scope.kinds s)) [Filter.HasCardType CardType.Creature, Filter.HasSubtype Subtype.Vehicle] == wanted) *> Grammar.render g s a}
    in Grammar.choice
         [ own "enters" enters,
           Grammar.heard (own "enter" enters),

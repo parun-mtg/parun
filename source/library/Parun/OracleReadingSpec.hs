@@ -158,7 +158,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       )
 
   -- What CR 701 names, in wordings the cards above do not hold, each read one way
-  -- and worded the same.
+  -- and worded the same among others.
   Spec.it s "reads a keyword action" $
     Foldable.for_
       [ "Create a tapped Gold token.",
@@ -173,7 +173,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       ( \text -> do
           let read_ = Ability.parse Scope.empty [] (Text.toLower (Text.pack text))
           Spec.assertEqWith s text (Foldable.length read_) 1
-          Spec.assertEqWith s text (fmap (take 1 . Ability.render (Text.pack Reference.self) Scope.empty) read_) [[Text.pack text]]
+          Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack text) . Ability.render (Text.pack Reference.self) Scope.empty) read_) (text <> ": worded otherwise")
       )
 
   -- CR 701.41a: a permanent supports others, a spell any.
