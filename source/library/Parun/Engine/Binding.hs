@@ -368,7 +368,8 @@ facingPlayers = SlotName.MkSlotName (Text.pack "thoseFacing")
 -- choice is made and justified. CR 701.62a's "a card you put into your
 -- graveyard this way" (Paranormal Analyst) is another plural: a CR 701.40f
 -- refusal puts both looked-at cards there. A OneOrMore batch is the third (CR
--- 603.2c): Dunbarrow Revivalist's entrants, Hedge Shredder's milled lands.
+-- 603.2c): Dunbarrow Revivalist's entrants, Hedge Shredder's milled lands, Rinoa,
+-- Angel Wing's dead.
 became :: SlotName.SlotName
 became = SlotName.MkSlotName (Text.pack "became")
 
