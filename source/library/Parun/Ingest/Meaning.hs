@@ -16,11 +16,14 @@ import qualified Parun.Codec.ActivatedAbility as Codec.ActivatedAbility
 import qualified Parun.Codec.AttackRequirement as Codec.AttackRequirement
 import qualified Parun.Codec.Card as Codec.Card
 import qualified Parun.Codec.CombatRestriction as Codec.CombatRestriction
+import qualified Parun.Codec.Cost as Codec.Cost
+import qualified Parun.Codec.CostComponent as Codec.CostComponent
 import qualified Parun.Codec.Counterability as Codec.Counterability
 import qualified Parun.Codec.Effect as Codec.Effect
 import qualified Parun.Codec.GrantedAbility as Codec.GrantedAbility
 import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Codec.Modal as Codec.Modal
+import qualified Parun.Codec.OptionalCost as Codec.OptionalCost
 import qualified Parun.Codec.PlayerStaticAbility as Codec.PlayerStaticAbility
 import qualified Parun.Codec.PrintedReplacement as Codec.PrintedReplacement
 import qualified Parun.Codec.Quantity as Codec.Quantity
@@ -35,7 +38,9 @@ import qualified Parun.Json.String as String
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Oracle.Syntax.Ability as Ability
+import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Static as Static
+import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -78,6 +83,10 @@ said a =
         Ability.Entering x -> Codec.encode (Codec.PrintedReplacement.codec Codec.Card.codec granted (Codec.Effect.codec Codec.Card.codec granted)) x
         Ability.Defining p t -> Value.array (fmap (maybe (Value.string "") (Codec.encode Codec.Quantity.codec)) [p, t])
         Ability.Rule x -> Codec.encode Codec.PlayerStaticAbility.codec x
+        -- The options of a choice are in no order that means anything.
+        Ability.Additional (Cost.Paid cs) -> Value.array (fmap (Codec.encode (Codec.CostComponent.codec Codec.Keyword.codec)) cs)
+        Ability.Additional (Cost.OneOf (CostChoice.MkCostChoice cs)) -> Value.array (List.sortOn written (fmap (canonical . Codec.encode (Codec.Cost.codec Codec.Keyword.codec)) (NonEmpty.toList cs)))
+        Ability.Additional (Cost.Optional c) -> Codec.encode Codec.OptionalCost.codec c
         Ability.Uncounterable x -> Codec.encode Codec.Counterability.codec (Counterability.CantBeCountered x)
 
 -- | The equivalences 'said' applies, innermost first. Everything here goes

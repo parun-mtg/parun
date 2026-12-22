@@ -157,7 +157,7 @@ characteristic =
             (Text.pack "total toxic value", Measure.TotalKeywordValue KeywordFamily.Toxic)
           ]
       named = Grammar.exactly (Reference.self <> "'s") Target.selfSlot
-      whose = Reference.lastKnown (Grammar.choice [named, Reference.pronoun "its", Reference.possessed Reference.that])
+      whose = Reference.lastKnown (Grammar.choice [named, Reference.pronoun "its", Reference.possessed Reference.that, Reference.possessed Reference.victim])
    in Grammar.partial
         (\(slot, m) -> Just (measured slot m))
         ( \q -> case q of

@@ -49,26 +49,32 @@
                           "power": {
                             "type": "Negate",
                             "value": {
-                              "type": "AgainstSlot",
+                              "type": "NonNegative",
                               "value": {
-                                "quantity": {
-                                  "type": "Measure",
-                                  "value": "Power"
-                                },
-                                "slot": "thatSacrificedPermanent"
+                                "type": "AgainstSlot",
+                                "value": {
+                                  "quantity": {
+                                    "type": "Measure",
+                                    "value": "Power"
+                                  },
+                                  "slot": "thatSacrificedPermanent"
+                                }
                               }
                             }
                           },
                           "toughness": {
                             "type": "Negate",
                             "value": {
-                              "type": "AgainstSlot",
+                              "type": "NonNegative",
                               "value": {
-                                "quantity": {
-                                  "type": "Measure",
-                                  "value": "Power"
-                                },
-                                "slot": "thatSacrificedPermanent"
+                                "type": "AgainstSlot",
+                                "value": {
+                                  "quantity": {
+                                    "type": "Measure",
+                                    "value": "Power"
+                                  },
+                                  "slot": "thatSacrificedPermanent"
+                                }
                               }
                             }
                           }

@@ -26,6 +26,7 @@ import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Face as Oracle.Face
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Syntax.Ability as Ability
+import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
@@ -44,6 +45,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
@@ -106,9 +108,10 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- monarch, the initiative, and keywords with a quality, a number and a cost, or
   -- both: suspend, ninjutsu, affinity, backup below another keyword, splice,
   -- typecycling, emerge, impending, champion, offering, equip, devour and
-  -- protection.
+  -- protection; and additional costs: a sacrifice whose power is read, an X, one
+  -- of two costs, mana, a card revealed, and one on a creature.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
@@ -143,6 +146,52 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       ( \text ->
           Spec.assertEqWith s text (fmap (fmap (fmap Text.toLower . take 1 . Oracle.Keyword.printed Text.empty)) (Ability.keywords (Text.pack text))) [[[Text.pack text]]]
       )
+
+  -- CR 118.8: each read one way and worded the same.
+  Spec.it s "reads an additional cost" $
+    Foldable.for_
+      [ "sacrifice a creature",
+        "sacrifice x lands",
+        "sacrifice a creature or enchantment or pay {2}",
+        "sacrifice a creature, discard a card, or pay 4 life",
+        "discard a card and sacrifice a creature",
+        "discard x cards at random",
+        "discard a red or green card",
+        "exile a creature you control",
+        "exile x creature cards from your graveyard",
+        "exile two cards from your graveyard or pay {1}{w}",
+        "reveal a dragon card from your hand",
+        "return x swamps you control to their owner's hand",
+        "tap four untapped creatures you control",
+        "put a -1/-1 counter on a creature you control",
+        "blight 1 or pay {3}",
+        "behold a merfolk and exile it",
+        "forage or pay {b}",
+        "waterbend {x}",
+        "you may waterbend {6}",
+        "you may collect evidence 6",
+        "you may pay {2}{r}",
+        "you may pay {1}{g} any number of times"
+      ]
+      ( \text -> do
+          let line = Text.pack ("as an additional cost to cast ~, " <> text <> ".")
+              read_ = Ability.parse Scope.empty [] line
+          Spec.assertEqWith s text (Foldable.length read_) 1
+          Spec.assertEqWith s text (fmap (fmap Text.toLower . take 1 . Ability.render (Text.pack Reference.self) Scope.empty) read_) [[line]]
+      )
+
+  -- CR 118.8b: "you may" is once at most, however card data writes it, and "any
+  -- number of times" is no such cost.
+  Spec.it s "reads an additional cost you may pay as paid once at most" $ do
+    let costs lax text = do
+          Ability.Additional c <- Ability.parse Scope.empty {Scope.lax = lax} [] (Text.pack ("as an additional cost to cast ~, you may " <> text <> "."))
+          case c of
+            Cost.Optional o -> [Just (OptionalCost.limit o)]
+            _ -> [Nothing]
+    Spec.assertEqWith s "a choice" (costs False "behold a dragon") [Nothing]
+    Spec.assertEqWith s "a choice in either order, or a count" (costs True "behold a dragon") [Nothing, Nothing, Just (Just 1)]
+    Spec.assertEqWith s "mana" (costs True "pay {2}{r}") [Just (Just 1)]
+    Spec.assertEqWith s "any number of times" (costs True "pay {1}{g} any number of times") [Just Nothing]
 
   -- CR 702.165a: what is printed above a backup line it does not grant.
   Spec.it s "reads a backup ability with the keywords above it" $ do
@@ -192,7 +241,7 @@ unsaid face passages =
       keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap Meaning.keyword ks; _ -> []) first)
       parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf x; _ -> []) first)
       -- Whatever no passage could say.
-      rest = face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.untapRestrictions = [], Face.counterability = Counterability.Counterable, Face.characteristicPT = Nothing}
+      rest = face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.combatRestrictions = [], Face.attackRequirements = [], Face.untapRestrictions = [], Face.counterability = Counterability.Counterable, Face.additionalCosts = [], Face.additionalCostChoices = [], Face.optionalCosts = [], Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
                <> fmap Text.pack (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
@@ -232,6 +281,7 @@ held face =
     <> fmap Ability.Entering (Face.replacementEffects face)
     <> fmap Ability.Rule (Face.playerAbilities face)
     <> (case Face.counterability face of Counterability.CantBeCountered c -> [Ability.Uncounterable c]; Counterability.Counterable -> [])
+    <> fmap Ability.Additional (Oracle.additionalCosts face)
     <> foldMap (defined face) (Face.characteristicPT face)
 
 -- | What a face says of permanents and lays down for them.
@@ -261,3 +311,4 @@ slotNames a =
         Ability.Defining _ _ -> []
         Ability.Rule _ -> []
         Ability.Uncounterable _ -> []
+        Ability.Additional _ -> []

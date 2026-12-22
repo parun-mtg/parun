@@ -4004,11 +4004,8 @@ turnAxis becoming = case becoming of
 -- rule says the same of returning one -- CR 118.1 asks only that the payer carry
 -- out the instruction. Narrowing here would enforce a restriction the CR does
 -- not state, so the criterion carries it where a card wants it (Meloku the
--- Clouded Mirror's prints `HeldBy Controller You`). Scryfall
--- `o:/[Rr]eturn (a|an|two|three|another) [^.:]+ to (its|their) owner.s hand:/
--- -o:"you control"`, 2026-09-02, no hit, and the same query over "as an
--- additional cost" none either: every printed return cost states it today, so
--- the two pools coincide for every printing, `data/cards/` included.
+-- Clouded Mirror's prints `HeldBy Controller You`, and Drake Familiar's does
+-- not, whose ruling takes an opponent's enchantment).
 returnCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 returnCandidates = criterionPool
 

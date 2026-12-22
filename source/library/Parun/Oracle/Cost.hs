@@ -19,6 +19,7 @@ import qualified Parun.Oracle.Face as Face
 import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.Behold as Behold
 import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -52,6 +53,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
+import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.PlayerCostAction as PlayerCostAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -205,14 +207,14 @@ component self named c =
         CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) f axes) -> do
           p <- Filter.phrase f named
           fmap (Text.pack "Sacrifice " <>) (some (toInteger n) (Filter.MkNoun (Text.pack "permanent") (Just (Text.pack "permanents"))) (Filter.merge p (Filter.MkPhrase [] [] (fmap Filter.apart (Set.toList axes)))))
-        -- Faerie Impostor's and the Lairs' "unless you return ... to its owner's hand".
-        CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed 1) f) -> do
+        CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Announced _)) f axes) | Set.null axes -> do
           p <- Filter.phrase f named
-          returned <- some 1 (Filter.MkNoun (Text.pack "permanent") (Just (Text.pack "permanents"))) p
-          -- Free: "you control" is implied by the payer (Drake Familiar) or
-          -- spelled out (the Lairs).
-          returning <- [returned, Text.replace (Text.pack " you control") Text.empty returned]
-          [Text.pack "Return " <> returning <> Text.pack " to its owner's hand"]
+          fmap (Text.pack "Sacrifice X " <>) (Filter.describe Filter.Plural permanent p)
+        -- Faerie Impostor's and the Lairs' "unless you return ... to its owner's hand".
+        CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed n) f) -> do
+          p <- Filter.phrase f named
+          returned <- some (toInteger n) permanent p
+          [Text.pack "Return " <> returned <> Text.pack (if n == 1 then " to its owner's hand" else " to their owner's hand")]
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every (Filter.Type.And []) _ Nothing) -> [Text.pack "Discard your hand"]
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Announced _)) (Filter.Type.And []) CardSelection.ByChoice Nothing) -> [Text.pack "Discard X cards"]
         CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand ObjectCount.Every (Filter.Type.And []) Nothing) -> [Text.pack "Reveal your hand"]
@@ -235,6 +237,15 @@ component self named c =
               -- Free: an article on the second too (Steamcore Scholar).
               others <- [other, Prose.article other <> Text.pack " " <> other]
               pure (Text.pack "Discard " <> Prose.article one <> Text.pack " " <> one <> Text.pack " or " <> others)
+        CostComponent.CollectEvidence (CostAmount.Fixed n) -> [Text.pack ("Collect evidence " <> show n)]
+        CostComponent.Behold (Behold.MkBehold n f Nothing Zone.Hand) -> do
+          p <- Filter.phrase f named
+          fmap (Text.pack "Behold " <>) (some (toInteger n) permanent p)
+        CostComponent.MoveTopOfLibrary (MoveTopOfLibrary.MkMoveTopOfLibrary 1 Zone.Exile) -> [Text.pack "Exile the top card of your library"]
+        CostComponent.PutCountersOnThis (CountersOnThis.MkCountersOnThis kind (CostAmount.Fixed n) Nothing) -> do
+          word <- counterWord named kind
+          placed <- counted (word <> Text.pack " ") (toInteger n)
+          [Text.pack "Put " <> placed <> Text.pack " on " <> self]
         CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed n) Nothing) -> [Text.pack ("Blight " <> show n)]
         CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed n) (Just (ChosenCounters.MkChosenCounters kind f))) -> do
           word <- counterWord named kind
@@ -288,6 +299,10 @@ component self named c =
             Just _ -> []
           [verb <> turned <> shared]
         CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard ObjectCount.Every (Filter.Type.And []) CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing) -> [Text.pack "Exile all cards from your graveyard"]
+        CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Announced _)) f CostDestination.Exile (PlayerScope.Related PlayerRelation.You) Nothing) -> do
+          p <- Filter.phrase f named
+          moved <- Filter.describe Filter.Plural card (Filter.merge p (Filter.MkPhrase [] [card] []))
+          [Text.pack "Exile X " <> moved <> Text.pack " from your graveyard"]
         CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed n)) f destination scope sharing) -> do
           p <- Filter.phrase f named
           moved <- some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] []))

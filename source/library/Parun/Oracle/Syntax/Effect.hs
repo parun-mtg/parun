@@ -45,6 +45,7 @@ import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CopyTargets as CopyTargets
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostChoice as CostChoice
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.Create as Create
@@ -857,13 +858,19 @@ units place =
       youSlot = PlayerRef.InSlot Target.youSlot
       yours = Grammar.partial (Just . (,) youSlot) (\(p, cs) -> Monad.guard (p == youSlot) *> Just cs)
       -- What you may do and then act on having done is a cost (CR 118.12), which
-      -- the pool writes either way.
+      -- the pool writes either way, but for these.
+      instructed c = case c of
+        CostComponent.Forage _ -> True
+        CostComponent.MoveThisFrom _ -> True
+        CostComponent.ReturnPermanents _ -> True
+        CostComponent.RevealCardsFromHand _ -> True
+        _ -> False
       gated =
         announcing $
           Grammar.embed
             (uncurry (paying (PayBranch.IfPaid Nothing)))
             paid
-            (Grammar.both (yours (Grammar.before "you may " (Syntax.Cost.options Syntax.Cost.Base))) (Grammar.before ". if you do, " sentences))
+            (Grammar.both (yours (Grammar.before "you may " (Grammar.admitting (const (not . Foldable.any (Foldable.any instructed . Cost.Type.components))) (Syntax.Cost.options Syntax.Cost.Base)))) (Grammar.before ". if you do, " sentences))
       -- "[Instructions] unless [a player] [pays]" (CR 118.12a).
       unless =
         announcing $

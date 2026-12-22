@@ -18,6 +18,7 @@ import qualified Parun.Ingest as Ingest
 import qualified Parun.Ingest.Meaning as Meaning
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Syntax.Ability as Ability
+import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
@@ -106,6 +107,9 @@ add f ability =
         Ability.Rule r -> lasting f {Face.playerAbilities = Face.playerAbilities f <> [r]}
         -- A spell on the stack has it (CR 113.6g).
         Ability.Uncounterable c -> Right f {Face.counterability = Counterability.CantBeCountered c}
+        Ability.Additional (Cost.Paid cs) -> Right f {Face.additionalCosts = Face.additionalCosts f <> cs}
+        Ability.Additional (Cost.OneOf c) -> Right f {Face.additionalCostChoices = Face.additionalCostChoices f <> [c]}
+        Ability.Additional (Cost.Optional c) -> Right f {Face.optionalCosts = Face.optionalCosts f <> [c]}
         Ability.Defining p t -> do
           -- One ability defining one box is written into both, as
           -- Parun.Codec.Face writes it; the number printed in the other wins.
