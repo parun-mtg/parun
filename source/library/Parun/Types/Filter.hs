@@ -452,11 +452,12 @@ data Filter keyword
     HadToAttackThisCombat
   | -- | CR 701.15b: the candidate is goaded, by any player.
     IsGoaded
-  | -- | CR 608.2i: the candidate ATTACKED (CR 508.1a) or BLOCKED (CR 509.3a)
-    -- earlier this turn -- Relentless Assault's "all creatures that attacked
-    -- this turn". A look-back read of the turn-scoped GameEvent log, which
-    -- outlives CR 511.3's wipe of the combat record; declared, so a creature put
-    -- onto the battlefield attacking or blocking (CR 508.4, 509.3a) never did.
+  | -- | CR 608.2i: the candidate ATTACKED (CR 508.1a), ENLISTED (CR 702.154c)
+    -- or BLOCKED (CR 509.3a) earlier this turn -- Relentless Assault's "all
+    -- creatures that attacked this turn". A look-back read of the turn-scoped
+    -- GameEvent log, which outlives CR 511.3's wipe of the combat record;
+    -- declared, so a creature put onto the battlefield attacking or blocking (CR
+    -- 508.4, 509.3a) never did.
     -- An attack's announced kind is read off the declaration (CR 508.1b), so CR
     -- 506.4's removal, or the battle's leaving under CR 704.5v, leaves it standing.
     -- A block partner is likewise asked as it was at the block (CR 509.3f).

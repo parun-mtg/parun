@@ -759,6 +759,7 @@ filterChildren children predicate = case predicate of
     DeclaredRole.Attacked kind defender -> pure (DeclaredRole.Attacked kind defender)
     DeclaredRole.Blocked partner -> fmap DeclaredRole.Blocked (traverse (nest children) partner)
     DeclaredRole.BlockedBy partner -> fmap DeclaredRole.BlockedBy (nest children partner)
+    DeclaredRole.Enlisted -> pure DeclaredRole.Enlisted
   Filter.CouldAttackThisTurn -> pure predicate
   Filter.LeftLibraryThisTurn _ -> pure predicate
   Filter.CantPayKeywordCost _ -> pure predicate

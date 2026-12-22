@@ -417,8 +417,8 @@ data View = MkView
     -- CR 509.1g: `blocked`'s attackers as views, through `peers`, for IsBlocking
     -- Just's nest. Lazy in its spine for `attachedViews`' reason.
     blockedViews :: [View],
-    -- CR 608.2i: did this candidate attack or block earlier this turn? Unlike
-    -- `attacking` not even a present state: it is a look-back read of the
+    -- CR 608.2i: did this candidate attack, enlist or block earlier this turn?
+    -- Unlike `attacking` not even a present state: it is a look-back read of the
     -- turn-scoped GameEvent log. Every role a declaration answers, so an attack
     -- puts @Attacked@ in with and without its announced kind, and with and
     -- without its defending player (CR 506.2).
@@ -3597,6 +3597,7 @@ matches context view predicate = case predicate of
           -- The partner under the unchanged context, DealtDamageThisTurn's posture.
           DeclaredRole.Blocked (Just partner) -> partnered BlockRole.Blocker partner
           DeclaredRole.BlockedBy partner -> partnered BlockRole.Attacker partner
+          DeclaredRole.Enlisted -> declared DeclaredRole.Enlisted
   -- CR 508.1a: the controller as the view stands. A card with none (CR 108.4)
   -- has left the battlefield since any attack, a new object (CR 400.7), so its
   -- owner (CR 108.4a) is never asked.
@@ -5056,3 +5057,4 @@ blockPartner role = case role of
   DeclaredRole.Attacked _ _ -> Nothing
   DeclaredRole.Blocked partner -> partner
   DeclaredRole.BlockedBy partner -> Just partner
+  DeclaredRole.Enlisted -> Nothing

@@ -46,6 +46,8 @@ data HistoryRead
     Dilemmas
   | -- | Cards discarded (CR 701.9a).
     Discards
+  | -- | Creatures that enlisted another (CR 702.154c).
+    Enlists
   | -- | Permanents that entered the battlefield (CR 603.6a).
     Entries
   | -- | Permanents turned face up (CR 708.7).

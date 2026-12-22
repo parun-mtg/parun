@@ -80,6 +80,7 @@ import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DistinctOf as DistinctOf
+import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
@@ -524,10 +525,11 @@ playerView gs pid =
       -- attacked this turn"), each creature's controller as it was declared
       -- (CR 805.10c).
       --
-      -- Unprinted: a player who BLOCKED this turn, so a player's block
-      -- declarations are left out (Scryfall `o:/(player|opponent)s? who
-      -- (blocked|attacked)/`, 2026-12-20, no "blocked" hit; a card printing
-      -- "player who blocked this turn" would refute it).
+      -- Unprinted: a player who BLOCKED or enlisted this turn, so a player's
+      -- block declarations and enlists are left out (Scryfall
+      -- `o:/(player|opponent)s? who (blocked|attacked)/`, 2026-12-20, no
+      -- "blocked" hit; `o:enlisted`, 2026-12-22, only Aradesh, the Founder's
+      -- creature; a card printing "player who blocked this turn" would refute it).
       Filter.declaredThisTurn = declaredWhere ((== pid) . AttackerDeclared.attackingPlayer) (const False) gs
     }
 
@@ -1720,8 +1722,8 @@ lastKnownView peers oid gs lastKnown =
           Filter.attachedTo = LastKnown.host lastKnown
         }
 
--- CR 608.2i: did this object attack or block this turn? From the turn's event
--- log, which CR 511.3 does not clear. Only Combat.declareAttackers appends
+-- CR 608.2i: did this object attack, enlist or block this turn? From the
+-- turn's event log, which CR 511.3 does not clear. Only Combat.declareAttackers appends
 -- AttackerDeclared (CR 508.3a), and GameEvent.BlocksDeclared leaves out a
 -- creature put onto the battlefield blocking (CR 509.3a), so neither CR 508.4's
 -- arrival attacking nor its blocking twin counts. An attack answers its CR
@@ -1733,13 +1735,15 @@ declaredThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (AttackW
 declaredThisTurn oid = declaredWhere ((== oid) . AttackerDeclared.attacker) (== oid)
 
 -- `declaredThisTurn`'s roles for the declarations the two predicates admit:
--- an attack by its record, a block by its blocker.
+-- an attack by its record, a block by its blocker, an enlist by its enlister
+-- (CR 702.154c).
 declaredWhere :: (AttackerDeclared.AttackerDeclared -> Bool) -> (ObjectId.ObjectId -> Bool) -> GameState.GameState -> Set.Set (AttackWindow.AttackWindow, DeclaredRole.DeclaredRole PlayerId.PlayerId Void.Void)
-declaredWhere attack block gs =
+declaredWhere attack creature gs =
   let rolesOf event = case event of
         GameEvent.AttackerDeclared declared
           | attack declared -> DeclaredRole.Attacked <$> [Nothing, Just (Game.attackTargetKind (AttackerDeclared.target declared))] <*> [Nothing, Just (AttackerDeclared.defender declared)]
-        GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker _) | block blocker -> [DeclaredRole.Blocked Nothing]
+        GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker _) | creature blocker -> [DeclaredRole.Blocked Nothing]
+        GameEvent.Enlisted enlist | creature (Enlisted.enlister enlist) -> [DeclaredRole.Enlisted]
         _ -> []
    in Set.fromList (foldMap (\(window, event) -> fmap ((,) window) (rolesOf event)) (windowedEventsThisTurn gs))
 
