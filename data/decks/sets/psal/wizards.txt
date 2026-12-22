@@ -1,0 +1,25 @@
+Name: Wizards
+
+24 Island
+2 Aven Windreader
+1 Azami, Lady of Scrolls
+2 Belltower Sphinx
+1 Booby Trap
+2 Boomerang
+2 Dehydration
+1 Dimir Guildmage
+1 Hair-Strung Koto
+1 Hinder
+1 Jetting Glasskite
+2 Martyr of Frost
+1 Mesmeric Orb
+1 Minamo Scrollkeeper
+2 Puppeteer
+3 Soratami Mindsweeper
+2 Soratami Rainshaper
+1 Tower of Murmurs
+2 Vacuumelt
+2 Vedalken Dismisser
+4 Vedalken Entrancer
+1 Vedalken Mastermind
+1 Wizard Replica

@@ -24,7 +24,7 @@ counted 118 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/dka/` holds only
+None was committed: decks are optional, so `data/decks/sets/dka/` held only
 the set list, 158 names.
 
 ## How it went

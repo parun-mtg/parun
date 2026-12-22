@@ -4948,7 +4948,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
     -- -- they rewrite the destination -- and none of the three things that loop
     -- does write on this path touches them: CR 701.20's reveal appends to the
     -- event log, Replacement.consume marks a candidate spent, and CR 616.1's
-    -- Replacement.choose writes Bookkeeping.lastChoice when two rows differ enough
+    -- Replacement.choose writes Bookkeeping.sinceQuestion when two rows differ enough
     -- to be worth a prompt (Rest in Peace beside Leyline of the Void, or either
     -- beside Nexus of Fate).
     -- CR 400.11b: a card a search left outside the game is brought in, not

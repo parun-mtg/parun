@@ -1463,8 +1463,8 @@ effectChildren c effect = case effect of
   Effect.Prohibit (Prohibit.MkProhibit what duration affected) -> fmap Effect.Prohibit (Prohibit.MkProhibit what <$> onDuration c duration <*> restrictedChildren c affected)
   Effect.ForbidAttack (ForbidAttack.MkForbidAttack duration affected aimedAt) ->
     fmap Effect.ForbidAttack (ForbidAttack.MkForbidAttack <$> onDuration c duration <*> restrictedChildren c affected <*> traverse (aimedAtChildren c) aimedAt)
-  Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration affected barred) ->
-    fmap Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked <$> onDuration c duration <*> onFilter c affected <*> onFilter c barred)
+  Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration affected barred allowed) ->
+    fmap Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked <$> onDuration c duration <*> onFilter c affected <*> onFilter c barred <*> pure allowed)
   Effect.WaiveRule (WaiveRule.MkWaiveRule duration affected waives while) ->
     fmap Effect.WaiveRule (WaiveRule.MkWaiveRule <$> onDuration c duration <*> onFilter c affected <*> pure waives <*> traverse (onCondition c) while)
   Effect.CreateEmblem (CreateEmblem.MkCreateEmblem card who) -> fmap Effect.CreateEmblem (CreateEmblem.MkCreateEmblem <$> onCard c card <*> onPlayer c who)

@@ -1,0 +1,29 @@
+Name: Shamanism
+
+15 Forest
+2 Plains
+5 Swamp
+2 Vivid Grove
+3 Bog-Strider Ash
+3 Bosk Banneret
+1 Everbark Shaman
+2 Gilt-Leaf Seer
+1 Guardian of Cloverdell
+1 Leaf-Crowned Elder
+2 Lignify
+1 Luminescent Rain
+1 Moonglove Changeling
+3 Nameless Inversion
+1 Oblivion Ring
+2 Orchard Warden
+1 Reach of Branches
+2 Recross the Paths
+1 Redeem the Lost
+1 Revive the Fallen
+2 Squeaking Pie Grubfellows
+1 Sylvan Echoes
+1 Thornbite Staff
+1 Thorntooth Witch
+2 Wanderer's Twig
+1 Wolf-Skull Shaman
+2 Woodland Changeling

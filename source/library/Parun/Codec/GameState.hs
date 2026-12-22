@@ -52,6 +52,7 @@ import qualified Parun.Codec.LastKnown as LastKnown
 import qualified Parun.Codec.Limits as Limits
 import qualified Parun.Codec.LoggedEvent as LoggedEvent
 import qualified Parun.Codec.LoopPick as LoopPick
+import qualified Parun.Codec.LoopTally as LoopTally
 import qualified Parun.Codec.Mana as Mana
 import qualified Parun.Codec.Noted as Noted
 import qualified Parun.Codec.Object as Object
@@ -91,6 +92,7 @@ import qualified Parun.Types.CardName as CardName.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.History as History
 import qualified Parun.Types.Limits as Limits.Type
+import qualified Parun.Types.LoopTally as LoopTally.Type
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Printing as Printing.Type
 import qualified Parun.Types.PrintingId as PrintingId.Type
@@ -113,7 +115,7 @@ import qualified Parun.Types.TurnKind as TurnKind
 -- 'Fields.required' is kept for the fields no game can be missing -- `settings`,
 -- `objects`, `players`, `seating`, `turn` -- and for the counters and clocks
 -- whose zero is a position rather than an absence: `nextEventGroup`,
--- `nextObjectId`, `nextPrintingId`, `nextTimestamp` and `lastChoice`.
+-- `nextObjectId`, `nextPrintingId` and `nextTimestamp`.
 -- Parun.Codec.TurnRegisters keeps the same split for `turn`'s own fields.
 --
 -- Everything else is 'Fields.defaulted', which omits a field equal to its
@@ -141,7 +143,7 @@ import qualified Parun.Types.TurnKind as TurnKind
 codec :: (CardName.Type.CardName -> Maybe Card.Type.Card) -> Codec.Codec GameState.GameState
 codec resolve =
   Fields.object $
-    ( \settings objects library hand graveyard battlefield phasedOut exile command ante sideDecks turn players outsideObjects broughtIn departedCards manaPool nextEventGroup eventGroupDepth enteringTogether arrivals payingOnResolution causing lastKnown stackArchive battlefieldWhenTriggered boardAfterEvent boardBeforeEvent controlSample controlBarred boardAtControlSample heldBoards boardAsCast enclosingEvent unbegunRows delayedTriggers continuousEffects copyEffects replacements laterPayments copyCasts pendingPreventionRiders pendingReplacementEffects pendingSkipEffects contested ambientAmounts detachedBindings pendingEntryEffects enteringBeside enteringSubjects enteringSpells enteredFrom enteringPutters putting enteringPending enteringSince deferredLots heldUses refusedEntries enteringCounters copyExceptionCounters playerEffects blockRequirements attackRequirements objectProhibitions attackProhibitions evasions ruleWaivers ignoredAbilities seating turnOrderReversed turnsBegun result restartSignal nextObjectId printings lookedUp referenceNames referenceCards outsideCopies outsideFinds copyStandIns namedCopyChoices notedCards notes nextPrintingId nextTimestamp lastChoice loopInvolvement drewFromEmpty fellShort loopGroups turnOrderReversedByStatic landsPlayed cardsPlayed keptFaceDown announcedTops actionTops loopPicks choosingLoops repeatPicks revealedTops departedThisTurn triggeredThisGame pendingControl control crowns initiative daytime pastTurns damagePreventedBy expiredLastTurns resolvedNames restartedLastTurn movedUntil haunting encoded exiledWith enteredWith counteredWith exilePiles exiledBeforeGame extraTurns turnMarkers parkedTurns subgamesThisMatch gamesThisMatch gameNumber limits throwing rethrowRequested rerolling pendingShuffles removing activating casting replacementAcquisitions substituting spentReplacements undone ->
+    ( \settings objects library hand graveyard battlefield phasedOut exile command ante sideDecks turn players outsideObjects broughtIn departedCards manaPool nextEventGroup eventGroupDepth enteringTogether arrivals payingOnResolution causing lastKnown stackArchive battlefieldWhenTriggered boardAfterEvent boardBeforeEvent controlSample controlBarred boardAtControlSample heldBoards boardAsCast enclosingEvent unbegunRows delayedTriggers continuousEffects copyEffects replacements laterPayments copyCasts pendingPreventionRiders pendingReplacementEffects pendingSkipEffects contested ambientAmounts detachedBindings pendingEntryEffects enteringBeside enteringSubjects enteringSpells enteredFrom enteringPutters putting enteringPending enteringSince deferredLots heldUses refusedEntries enteringCounters copyExceptionCounters playerEffects blockRequirements attackRequirements objectProhibitions attackProhibitions evasions ruleWaivers ignoredAbilities seating turnOrderReversed turnsBegun result restartSignal nextObjectId printings lookedUp referenceNames referenceCards outsideCopies outsideFinds copyStandIns namedCopyChoices notedCards notes nextPrintingId nextTimestamp sinceQuestion sinceChoice loopInvolvement drewFromEmpty fellShort loopGroups turnOrderReversedByStatic landsPlayed cardsPlayed keptFaceDown announcedTops actionTops loopPicks choosingLoops repeatPicks revealedTops departedThisTurn triggeredThisGame pendingControl control crowns initiative daytime pastTurns damagePreventedBy expiredLastTurns resolvedNames restartedLastTurn movedUntil haunting encoded exiledWith enteredWith counteredWith exilePiles exiledBeforeGame extraTurns turnMarkers parkedTurns subgamesThisMatch gamesThisMatch gameNumber limits throwing rethrowRequested rerolling pendingShuffles removing activating casting replacementAcquisitions substituting spentReplacements undone ->
         GameState.MkGameState
           { GameState.match =
               MatchScope.MkMatchScope
@@ -217,7 +219,8 @@ codec resolve =
                   Bookkeeping.lookedUp = lookedUp,
                   Bookkeeping.referenceNames = referenceNames,
                   Bookkeeping.referenceCards = referenceCards,
-                  Bookkeeping.lastChoice = lastChoice,
+                  Bookkeeping.sinceQuestion = sinceQuestion,
+                  Bookkeeping.sinceChoice = sinceChoice,
                   Bookkeeping.repeatPicks = repeatPicks,
                   Bookkeeping.undone = undone,
                   Bookkeeping.fellShort = fellShort,
@@ -392,7 +395,8 @@ codec resolve =
       <*> Fields.defaulted "notes" Map.empty (Common.naturalMap ObjectId.codec Noted.codec) GameState.notes
       <*> Fields.required "nextPrintingId" PrintingId.codec (Bookkeeping.nextPrintingId . GameState.bookkeeping)
       <*> Fields.required "nextTimestamp" Timestamp.codec (Bookkeeping.nextTimestamp . GameState.bookkeeping)
-      <*> Fields.required "lastChoice" Timestamp.codec (Bookkeeping.lastChoice . GameState.bookkeeping)
+      <*> Fields.defaulted "sinceQuestion" LoopTally.Type.empty LoopTally.codec (Bookkeeping.sinceQuestion . GameState.bookkeeping)
+      <*> Fields.defaulted "sinceChoice" LoopTally.Type.empty LoopTally.codec (Bookkeeping.sinceChoice . GameState.bookkeeping)
       <*> Fields.defaulted "loopInvolvement" Map.empty (Common.naturalMap PlayerId.codec Timestamp.codec) GameState.loopInvolvement
       <*> Fields.defaulted "drewFromEmpty" Set.empty (Common.set PlayerId.codec) GameState.drewFromEmpty
       <*> Fields.defaulted "fellShort" 0 Common.natural (Bookkeeping.fellShort . GameState.bookkeeping)

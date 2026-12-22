@@ -1627,7 +1627,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Prohibit (Prohibit.MkProhibit _ duration affected) -> joinTwo (durationSlots duration) (matchingSlots affected)
   Effect.ForbidAttack {} -> Map.empty
   -- The class is a FILTER read, RequireAttack's Matching arm below.
-  Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration f barred) -> joinTwo (durationSlots duration) (joinTwo (filterSlotsOf f) (filterSlotsOf barred))
+  Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration f barred _) -> joinTwo (durationSlots duration) (joinTwo (filterSlotsOf f) (filterSlotsOf barred))
   Effect.WaiveRule (WaiveRule.MkWaiveRule duration f _ while) -> joinTwo (durationSlots duration) (joinTwo (filterSlotsOf f) (foldMap conditionSlots while))
   -- CR 508.1b's two sides are reported at the head when a ref names the
   -- creatures; a Matching class is a FILTER read, Search's, and the Duration is
@@ -2635,7 +2635,7 @@ ownSlotsAreExhaustive effect = case effect of
   -- slotsOf reports the Duration and the class's Filter, ModifyTarget's and
   -- Search's readings.
   Effect.RequireAttack (RequireAttack.MkRequireAttack duration _ _) -> durationSlotsAreExhaustive duration
-  Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration _ _) -> durationSlotsAreExhaustive duration
+  Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration _ _ _) -> durationSlotsAreExhaustive duration
   Effect.WaiveRule (WaiveRule.MkWaiveRule duration _ _ while) -> durationSlotsAreExhaustive duration && Foldable.all conditionSlotsAreExhaustive while
   -- CR 114.2's emblem is minted with EMPTY bindings, so its card is literal text.
   Effect.CreateEmblem _ -> True

@@ -23,51 +23,66 @@
               {
                 "effects": [
                   {
-                    "type": "Prohibit",
+                    "type": "ModifyTarget",
                     "value": {
-                      "affected": {
-                        "type": "Named",
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "modification": {
+                        "type": "GainAbility",
                         "value": {
-                          "type": "EachMatching",
+                          "type": "Rules",
                           "value": {
-                            "type": "Or",
-                            "value": [
+                            "combatRestrictions": [
                               {
-                                "type": "IsBound",
-                                "value": "target"
-                              },
-                              {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "Shares",
+                                "type": "CantBlock",
+                                "value": {
+                                  "affected": {
+                                    "type": "Matching",
                                     "value": {
-                                      "anchor": {
-                                        "type": "Bound",
-                                        "value": {
-                                          "slot": "target"
-                                        }
-                                      },
-                                      "trait": {
-                                        "type": "Color"
-                                      }
+                                      "type": "IsSource"
                                     }
                                   }
-                                ]
+                                }
                               }
                             ]
                           }
                         }
                       },
-                      "duration": {
-                        "type": "UntilEndOfTurn"
-                      },
-                      "what": {
-                        "type": "Block"
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "Or",
+                          "value": [
+                            {
+                              "type": "IsBound",
+                              "value": "target"
+                            },
+                            {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "Shares",
+                                  "value": {
+                                    "anchor": {
+                                      "type": "Bound",
+                                      "value": {
+                                        "slot": "target"
+                                      }
+                                    },
+                                    "trait": {
+                                      "type": "Color"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
                       }
                     }
                   }

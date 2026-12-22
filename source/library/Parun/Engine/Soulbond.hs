@@ -7,7 +7,8 @@
 -- abilities are minted by Parun.Engine.Keyword, with everything else here: `pair`
 -- is rule 702.95c's recheck and rule 702.95d's "only one other creature", run as
 -- the opcode applies, and `endWhenBroken` is rule 702.95e's three endings, swept
--- where Parun.Engine.Engine settles.
+-- after every action of a resolution (Resolve.Common.observeAction) and where
+-- Parun.Engine.Engine settles.
 --
 -- A SWEEP AND NOT A LIVE READ, Parun.Engine.Ring's posture and for its reason: CR
 -- 702.95b makes the pairing a record rather than a characteristic, so a reader
@@ -76,8 +77,12 @@ unpair = Map.adjust (\o -> o {Object.paired = Nothing})
 -- CR 702.95e: a paired creature becomes unpaired when another player gains
 -- control of it or of the creature it is paired with, when either stops being a
 -- creature, or when either leaves the battlefield. Reports whether it acted, so
--- that the settle it runs in loops again -- unpairing ends the continuous effects
+-- that what runs it loops again -- unpairing ends the continuous effects
 -- the pairing turned on, and CR 704.3 owes those a fresh state-based-action pass.
+--
+-- Solar Tide's scenario
+-- cr-702-95e-solar-tide-spares-the-druids-familiar-its-first-instruction-unpaired
+-- proves a pairing ends between two instructions of one resolution.
 --
 -- The rule's own three endings and no fourth: `under` is the seat the pairing was
 -- made under, so "another player gains control" is a comparison against a

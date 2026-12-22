@@ -22,7 +22,7 @@ THS has 234 card names, all `normal`: 62 were in the pool, 172 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/ths/` holds only
+None was committed: decks are optional, so `data/decks/sets/ths/` held only
 the set list, 234 names.
 
 ## How it went

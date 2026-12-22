@@ -1,0 +1,31 @@
+Name: Mind
+
+10 Island
+10 Mountain
+4 Swiftwater Cliffs
+1 Beacon of Tomorrows
+1 Deep-Sea Kraken
+1 Desperate Ritual
+2 Empty the Warrens
+1 Firemind's Foresight
+2 Goblin Electromancer
+1 Grapeshot
+1 Jhoira of the Ghitu
+1 Jori En, Ruin Diver
+1 Mind's Desire
+1 Nivix Cyclops
+1 Nucklavee
+2 Peer Through Depths
+1 Quicken
+3 Reach Through Mists
+3 Rift Bolt
+1 Sage-Eye Avengers
+1 Shivan Meteor
+2 Sift Through Sands
+2 Snap
+1 Spellheart Chimera
+1 Talrand, Sky Summoner
+1 Temporal Fissure
+1 The Unspeakable
+1 Volcanic Vision
+2 Young Pyromancer

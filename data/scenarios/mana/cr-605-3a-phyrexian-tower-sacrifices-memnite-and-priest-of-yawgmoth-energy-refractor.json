@@ -1,0 +1,80 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Priest of Yawgmoth",
+            "label": "priest",
+            "ready": true
+          },
+          {
+            "card": "Phyrexian Tower",
+            "label": "tower",
+            "ready": true
+          },
+          {
+            "card": "Energy Refractor",
+            "label": "refractor",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Armored Warhorse",
+            "label": "warhorse"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a Phyrexian Tower sacrifices Memnite and Priest of Yawgmoth Energy Refractor",
+  "note": "Each {W} is a Refractor activation, the last one open as Priest of Yawgmoth sacrifices it. The first is paid by Phyrexian Tower sacrificing Memnite.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $warhorse",
+            "ActivateManaAbility $priest",
+            "ActivateManaAbility $tower",
+            "ActivateManaAbility $refractor"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

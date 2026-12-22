@@ -1,0 +1,19 @@
+Name: Sorcerer
+
+20 Mountain
+3 Ali Baba
+3 Brass Man
+4 Giant Strength
+4 Goblin Balloon Brigade
+3 Hurr Jackal
+3 Immolation
+4 Lightning Bolt
+4 Manabarbs
+4 Mons's Goblin Raiders
+4 Sisters of the Flame
+4 Winds of Change
+
+Sideboard
+2 Burrowing
+1 Celestial Prism
+2 Ornithopter

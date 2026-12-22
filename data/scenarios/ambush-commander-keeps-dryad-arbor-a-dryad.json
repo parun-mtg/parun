@@ -1,0 +1,11 @@
+{"description": "CR 205.1b: Ambush Commander's \"Elf creatures that are still lands\" leaves Dryad Arbor its Dryad type beside Elf",
+ "note": "An effect that replaced creature types would leave a Forest Elf.",
+ "board": {"active": "alice",
+  "step": "PrecombatMain",
+  "seats": [{"name": "alice",
+    "battlefield": [{"card": "Ambush Commander"}, {"card": "Dryad Arbor", "label": "arbor"}],
+    "hand": [],
+    "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+   {"name": "bob", "battlefield": [], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+ "timeline": [{"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$arbor", "subtypes": ["Forest", "Dryad", "Elf"]}}},
+  {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Types": {"object": "$arbor", "types": ["Creature", "Land"]}}}]}

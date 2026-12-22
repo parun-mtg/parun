@@ -6,12 +6,13 @@ import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.Subtype as Subtype
 
 -- | Externally tagged (Arm.keyed): every waiver a bare tag, and LandwalkEvasion
--- naming one landwalk an object keyed by its tag.
+-- naming one landwalk or BlockLimit a number an object keyed by its tag.
 codec :: Codec.Codec RuleWaiver.RuleWaiver
 codec =
   Arm.keyed
@@ -24,6 +25,7 @@ codec =
       Arm.nullary "ShadowEvasion" RuleWaiver.ShadowEvasion,
       Arm.optionalPayload "LandwalkEvasion" (Filter.codec Keyword.codec) RuleWaiver.LandwalkEvasion (\x -> case x of RuleWaiver.LandwalkEvasion y -> Just y; _ -> Nothing),
       Arm.nullary "UntappedBlocker" RuleWaiver.UntappedBlocker,
+      Arm.optionalPayload "BlockLimit" Common.natural RuleWaiver.BlockLimit (\x -> case x of RuleWaiver.BlockLimit y -> Just y; _ -> Nothing),
       Arm.nullary "AttackTap" RuleWaiver.AttackTap,
       Arm.nullary "CounterLoss" RuleWaiver.CounterLoss
     ]
@@ -38,11 +40,13 @@ tagOf waiver = case waiver of
   RuleWaiver.ShadowEvasion -> "ShadowEvasion"
   RuleWaiver.LandwalkEvasion {} -> "LandwalkEvasion"
   RuleWaiver.UntappedBlocker -> "UntappedBlocker"
+  RuleWaiver.BlockLimit {} -> "BlockLimit"
   RuleWaiver.AttackTap -> "AttackTap"
   RuleWaiver.CounterLoss -> "CounterLoss"
 
--- | One value of every waiver, in declaration order, LandwalkEvasion in both
--- shapes: the list Enum would derive, which its payload keeps it from deriving.
+-- | One value of every waiver, in declaration order, LandwalkEvasion
+-- and BlockLimit in both shapes: the list Enum would derive, which their
+-- payloads keep it from deriving.
 values :: [RuleWaiver.RuleWaiver]
 values =
   [ RuleWaiver.Defender,
@@ -54,6 +58,8 @@ values =
     RuleWaiver.LandwalkEvasion Nothing,
     RuleWaiver.LandwalkEvasion (Just (Filter.Type.HasSubtype Subtype.Island)),
     RuleWaiver.UntappedBlocker,
+    RuleWaiver.BlockLimit Nothing,
+    RuleWaiver.BlockLimit (Just 1),
     RuleWaiver.AttackTap,
     RuleWaiver.CounterLoss
   ]

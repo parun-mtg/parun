@@ -86,7 +86,7 @@
     "turn": 1
   },
   "description": "CR 702.95a Deadeye Navigator lends the pair {1}{U}: exile this creature, then return it under your control",
-  "note": "Exiling the Giant ends the pair (CR 702.95e): it returns a new untapped object (the Giant starts tapped), which is what the final check reads.",
+  "note": "Exiling the Giant ends the pair at once (CR 702.95e), so it returns a new untapped object (the Giant starts tapped) while Deadeye Navigator is unpaired, and soulbond triggers and pairs them again (CR 702.95a).",
   "timeline": [
     {
       "do": {
@@ -166,6 +166,20 @@
     },
     {
       "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1

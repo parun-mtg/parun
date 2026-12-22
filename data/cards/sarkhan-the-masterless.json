@@ -19,19 +19,9 @@
                   {
                     "effects": [
                       {
-                        "type": "ModifyTarget",
+                        "type": "BindObjects",
                         "value": {
-                          "duration": {
-                            "type": "UntilEndOfTurn"
-                          },
-                          "modification": {
-                            "type": "CardType",
-                            "value": {
-                              "cardType": "Creature",
-                              "mode": "InAddition"
-                            }
-                          },
-                          "ref": {
+                          "objects": {
                             "type": "EachMatching",
                             "value": {
                               "type": "And",
@@ -49,6 +39,26 @@
                                 }
                               ]
                             }
+                          },
+                          "slot": "planeswalkers"
+                        }
+                      },
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "modification": {
+                            "type": "CardType",
+                            "value": {
+                              "cardType": "Creature",
+                              "mode": "Replace"
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "planeswalkers"
                           }
                         }
                       },
@@ -61,28 +71,13 @@
                           "modification": {
                             "type": "CreatureSubtype",
                             "value": {
-                              "mode": "InAddition",
+                              "mode": "Replace",
                               "subtype": "Dragon"
                             }
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Planeswalker"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                }
-                              ]
-                            }
+                            "type": "InSlot",
+                            "value": "planeswalkers"
                           }
                         }
                       },
@@ -102,23 +97,8 @@
                             }
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Planeswalker"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                }
-                              ]
-                            }
+                            "type": "InSlot",
+                            "value": "planeswalkers"
                           }
                         }
                       },
@@ -142,23 +122,8 @@
                             }
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Planeswalker"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                }
-                              ]
-                            }
+                            "type": "InSlot",
+                            "value": "planeswalkers"
                           }
                         }
                       },
@@ -175,23 +140,8 @@
                             }
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Planeswalker"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                }
-                              ]
-                            }
+                            "type": "InSlot",
+                            "value": "planeswalkers"
                           }
                         }
                       }

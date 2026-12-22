@@ -23,7 +23,7 @@ the 335. The census counted 193 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/usg/` holds only
+None was committed: decks are optional, so `data/decks/sets/usg/` held only
 the set list, 335 names.
 
 ## How it went

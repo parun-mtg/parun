@@ -21,7 +21,7 @@ pool, 163 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/ktk/` holds only
+None was committed: decks are optional, so `data/decks/sets/ktk/` held only
 the set list, 254 names.
 
 ## How it went

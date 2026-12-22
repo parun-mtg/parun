@@ -110,33 +110,15 @@
                         }
                       },
                       {
-                        "type": "ModifyTarget",
+                        "type": "WaiveRule",
                         "value": {
+                          "affected": {
+                            "type": "IsSource"
+                          },
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
-                          "modification": {
-                            "type": "GainAbility",
-                            "value": {
-                              "type": "Rules",
-                              "value": {
-                                "rulePermissions": [
-                                  {
-                                    "affected": {
-                                      "type": "Matching",
-                                      "value": {
-                                        "type": "IsSource"
-                                      }
-                                    }
-                                  }
-                                ]
-                              }
-                            }
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "self"
-                          }
+                          "waives": "Defender"
                         }
                       }
                     ]

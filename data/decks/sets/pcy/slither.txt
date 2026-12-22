@@ -1,0 +1,26 @@
+Name: Slither
+
+10 Forest
+14 Mountain
+1 Barbed Field
+1 Chimeric Idol
+1 Citadel of Pain
+1 Desert Twister
+1 Flameshot
+2 Invigorate
+3 Keldon Berserker
+1 Kyren Negotiations
+1 Latulla, Keldon Overseer
+1 Mungha Wurm
+1 Reverent Silence
+2 Rhystic Lightning
+2 Scoria Cat
+2 Seal of Fire
+4 Silt Crawler
+4 Spur Grappler
+2 Squallmonger
+1 Stampede Driver
+2 Vine Trellis
+1 Vintara Snapper
+1 War Cadence
+1 Zerapa Minotaur

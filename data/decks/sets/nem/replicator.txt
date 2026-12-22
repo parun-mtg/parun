@@ -1,0 +1,22 @@
+Name: Replicator
+
+17 Forest
+1 Subterranean Hangar
+7 Swamp
+4 Blastoderm
+1 Bog Witch
+2 Cackling Witch
+1 Coiling Woodworm
+2 Deepwood Drummer
+1 Flowstone Armor
+4 Howling Wolf
+1 Hunted Wumpus
+2 Invigorate
+4 Nesting Wurm
+2 Plague Witch
+1 Saproling Burst
+1 Saproling Cluster
+2 Seal of Doom
+4 Skyshroud Sentinel
+1 Squallmonger
+2 Stampede Driver

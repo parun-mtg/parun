@@ -6,6 +6,7 @@ import qualified Parun.Codec.Duration as Duration
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 
@@ -19,3 +20,4 @@ codec =
       <$> Fields.required "duration" Duration.codec ForbidBeingBlocked.duration
       <*> Fields.required "affected" (Filter.codec Keyword.codec) ForbidBeingBlocked.affected
       <*> Fields.required "blockers" (Filter.codec Keyword.codec) ForbidBeingBlocked.blockers
+      <*> Fields.defaulted "allowed" 0 Common.natural ForbidBeingBlocked.allowed

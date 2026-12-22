@@ -22,7 +22,7 @@ AVR has 234 whole card names from 244 printings (basic lands repeat), all
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/avr/` holds only
+None was committed: decks are optional, so `data/decks/sets/avr/` held only
 the set list, 234 names.
 
 ## How it went

@@ -685,7 +685,8 @@ applyEffectWith runSubgame resolving source controller legal chosen effect = cau
   -- no test loses a player the game mid-resolution and reads the board after,
   -- so Engine.performSettle's drain answers every test the same without it.
   runReplacementEffects runSubgame
-  Common.observeControl (Just resolving)
+  -- CR 608.2c: what this instruction ended or returned.
+  Common.observeAction (settleWith runSubgame) (Just resolving)
   -- CR 101.4 / 611.3a: a Topsy Turvy this instruction put onto or took off the
   -- battlefield, observed before the next one reads the turn order.
   State.modify' PlayerEffect.sampleTurnOrder
@@ -2584,6 +2585,12 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
         _ -> Nothing
   Foldable.for_ (Map.toAscList (PayGate.marks gate)) $ \(branch, action) ->
     Monad.unless (Foldable.null (selected branch)) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (spentOn branch) (selected branch)))))
+  -- CR 118.12 / 608.2c: a payment is an action too, and what it ended is over
+  -- before the clause it is for. Braids, Arisen Nightmare's scenario
+  -- braids-arisen-nightmare-s-opponent-may-sacrifice-the-creature-her-sacrifice-returned
+  -- proves it.
+  Common.observeAction (settleWith runSubgame) (Just resolving)
+  State.modify' Trigger.fileBoards
   pure outcomes
 
 -- CR 805.2 / 118.12: a Jointly gate's one offer to `team`, the players it

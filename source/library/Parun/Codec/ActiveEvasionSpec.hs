@@ -29,8 +29,9 @@ spec s = Spec.describe s "Parun.Codec.ActiveEvasion" $ do
           ActiveEvasion.timestamp = Timestamp.MkTimestamp 2,
           ActiveEvasion.expiry = Expiry.AtCleanup,
           ActiveEvasion.affected = Filter.HasCardType CardType.Creature,
-          ActiveEvasion.blockers = Filter.Not (Filter.Shares Trait.Sector Anchor.Source)
+          ActiveEvasion.blockers = Filter.Not (Filter.Shares Trait.Sector Anchor.Source),
+          ActiveEvasion.allowed = 1
         }
-      " {\"source\":1,\"controller\":4,\"timestamp\":2,\"expiry\":{\"type\":\"AtCleanup\"},\"affected\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"blockers\":{\"type\":\"Not\",\"value\":{\"type\":\"Shares\",\"value\":{\"trait\":{\"type\":\"Sector\"},\"anchor\":{\"type\":\"Source\"}}}}} "
+      " {\"source\":1,\"controller\":4,\"timestamp\":2,\"expiry\":{\"type\":\"AtCleanup\"},\"affected\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"blockers\":{\"type\":\"Not\",\"value\":{\"type\":\"Shares\",\"value\":{\"trait\":{\"type\":\"Sector\"},\"anchor\":{\"type\":\"Source\"}}}},\"allowed\":1} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s ActiveEvasion.codec

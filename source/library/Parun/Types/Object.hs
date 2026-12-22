@@ -389,8 +389,9 @@ data Object = MkObject
     -- measures. Not CR 613.7d's `timestamp` above, world-ness being a layer-4
     -- projection (CR 613.1d) a permanent can acquire long after it entered.
     --
-    -- SAMPLED rather than computed, by Engine.sampleWorldSince once per settle
-    -- pass before the state-based-action check reads it, so a permanent that
+    -- SAMPLED rather than computed, by Sba.sampleWorldSince after every action of
+    -- a resolution and once per settle pass, before the state-based-action check
+    -- reads it, so a permanent that
     -- enters world and one granted the supertype later carry comparable clocks.
     -- Per-incarnation: cleared by newIncarnation (CR 400.7).
     worldSince :: Maybe Timestamp.Timestamp,

@@ -1,0 +1,24 @@
+Name: Enchantress
+
+22 Forest
+4 Aspect of Wolf
+3 Cockatrice
+2 Coral Helm
+2 Desert Twister
+2 Durkwood Boars
+2 Instill Energy
+1 Ivory Tower
+1 Library of Leng
+3 Living Artifact
+4 Llanowar Elves
+3 Lure
+3 Regeneration
+3 Thicket Basilisk
+3 Verduran Enchantress
+2 Web
+2 Wild Growth
+
+Sideboard
+2 Kormus Bell
+2 Living Lands
+2 Primal Clay

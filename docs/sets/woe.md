@@ -22,7 +22,7 @@ missing, 251 cards (194 normal, 49 adventure, 8 saga).
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/woe/` holds only
+None was committed: decks are optional, so `data/decks/sets/woe/` held only
 the set list, 281 names. It writes each adventurer by MTGJSON's joined name.
 
 ## How it went

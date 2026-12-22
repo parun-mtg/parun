@@ -1,0 +1,249 @@
+1 Aethersnipe
+1 Agony Warp
+1 Air Servant
+1 Algae Gharial
+1 All Is Dust
+1 All Suns' Dawn
+1 Alloy Myr
+1 Ant Queen
+1 Apocalypse Hydra
+1 Apostle's Blessing
+1 Aquastrand Spider
+1 Argent Sphinx
+1 Arrest
+1 Artisan of Kozilek
+1 Ashenmoor Gouger
+1 Azorius Chancery
+1 Banefire
+1 Battlegrace Angel
+1 Bestial Menace
+1 Bitterblossom
+1 Blades of Velis Vel
+1 Blinding Souleater
+1 Blinkmoth Nexus
+1 Blood Ogre
+1 Bloodshot Trainee
+1 Bloodthrone Vampire
+1 Bone Splinters
+1 Boros Garrison
+1 Boros Swiftblade
+1 Brute Force
+1 Burst Lightning
+1 Cathodion
+1 Celestial Purge
+1 Chimeric Mass
+1 Cloud Elemental
+1 Combust
+1 Comet Storm
+1 Commune with Nature
+1 Conclave Phalanx
+1 Copper Carapace
+1 Court Homunculus
+1 Cranial Plating
+1 Creakwood Liege
+1 Cryptic Command
+1 Culling Dais
+1 Cytoplast Root-Kin
+1 Daggerclaw Imp
+1 Dark Confidant
+1 Darksteel Axe
+1 Darksteel Citadel
+1 Daybreak Coronet
+1 Death Denied
+1 Deathmark
+1 Devouring Greed
+1 Dimir Aqueduct
+1 Dimir Guildmage
+1 Dismember
+1 Dispatch
+1 Dragonsoul Knight
+1 Dread Drone
+1 Drooling Groodion
+1 Duskhunter Bat
+1 Eldrazi Temple
+1 Electrolyze
+1 Elesh Norn, Grand Cenobite
+1 Emrakul, the Aeons Torn
+1 Endrek Sahr, Master Breeder
+1 Etched Champion
+1 Etched Monstrosity
+1 Etched Oracle
+1 Ethercaste Knight
+1 Everflowing Chalice
+1 Evolving Wilds
+1 Expedition Map
+1 Eye of Ugin
+1 Faerie Mechanist
+1 Fiery Fall
+1 Flashfreeze
+1 Flayer Husk
+1 Fortify
+1 Frogmite
+1 Fulminator Mage
+1 Ghost Council of Orzhova
+1 Ghostly Changeling
+1 Glassdust Hulk
+1 Glint Hawk Idol
+1 Gnarlid Pack
+1 Goblin Fireslinger
+1 Goblin War Paint
+1 Golgari Rot Farm
+1 Gorehorn Minotaurs
+1 Grim Affliction
+1 Gruul Turf
+1 Guile
+1 Gust-Skimmer
+1 Gut Shot
+1 Hearthfire Hobgoblin
+1 Helium Squirter
+1 Hellkite Charger
+1 Hikari, Twilight Guardian
+1 Horde of Notions
+1 Hurkyl's Recall
+1 Incandescent Soulstoke
+1 Indomitable Archangel
+1 Inexorable Tide
+1 Inner-Flame Igniter
+1 Instill Infection
+1 Iona, Shield of Emeria
+1 Izzet Boilerworks
+1 Kami of Ancient Law
+1 Karn Liberated
+1 Karplusan Strider
+1 Kavu Primarch
+1 Kiki-Jiki, Mirror Breaker
+1 Kitesail
+1 Kor Duelist
+1 Kozilek's Predator
+1 Kozilek, Butcher of Truth
+1 Leyline of Sanctity
+1 Lightning Bolt
+1 Lodestone Golem
+1 Lodestone Myr
+1 Long-Forgotten Gohei
+1 Lorescale Coatl
+1 Mana Leak
+1 Matca Rioters
+1 Midnight Banshee
+1 Mighty Leap
+1 Mirran Crusader
+1 Mirror Entity
+1 Moonlit Strider
+1 Mortarpod
+1 Mox Opal
+1 Mulldrifter
+1 Mutagenic Growth
+1 Myr Enforcer
+1 Myrsmith
+1 Mystic Snake
+1 Nameless Inversion
+1 Narcolepsy
+1 Necrogenesis
+1 Necroskitter
+1 Nest Invader
+1 Niv-Mizzet, the Firemind
+1 Nobilis of War
+1 Noble Hierarch
+1 Novijen Sages
+1 Oblivion Ring
+1 Orzhov Basilica
+1 Otherworldly Journey
+1 Overwhelm
+1 Overwhelming Stampede
+1 Pelakka Wurm
+1 Pillory of the Sleepless
+1 Plagued Rusalka
+1 Plaxcaster Frogling
+1 Plummet
+1 Precursor Golem
+1 Primeval Titan
+1 Profane Command
+1 Puppeteer Clique
+1 Qumulox
+1 Raise the Alarm
+1 Rakdos Carnarium
+1 Rampant Growth
+1 Reassembling Skeleton
+1 Remand
+1 Repeal
+1 Restless Apparition
+1 Root-Kin Ally
+1 Runed Servitor
+1 Rusted Relic
+1 Savage Twister
+1 Scatter the Seeds
+1 Scavenger Drake
+1 Scion of the Wild
+1 Scute Mob
+1 Scuttling Death
+1 Selesnya Guildmage
+1 Selesnya Sanctuary
+1 Shadowmage Infiltrator
+1 Shrewd Hatchling
+1 Shrivel
+1 Sickle Ripper
+1 Sickleslicer
+1 Sigil Blessing
+1 Sign in Blood
+1 Simic Growth Chamber
+1 Simic Initiate
+1 Skarrgan Firebird
+1 Skyhunter Skirmisher
+1 Skyreach Manta
+1 Smash to Smithereens
+1 Smokebraider
+1 Somber Hoverguard
+1 Soulbright Flamekin
+1 Spectral Procession
+1 Spellskite
+1 Sphere of the Suns
+1 Spikeshot Elder
+1 Spitebellows
+1 Splinter Twin
+1 Spread the Sickness
+1 Steady Progress
+1 Stoic Rebuttal
+1 Stormblood Berserker
+1 Sundering Vitae
+1 Sunforger
+1 Sunlance
+1 Sunspear Shikari
+1 Surgical Extraction
+1 Surrakar Spellblade
+1 Swans of Bryn Argoll
+1 Sylvan Bounty
+1 Taj-Nar Swordsmith
+1 Tarmogoyf
+1 Telling Time
+1 Terashi's Grasp
+1 Tezzeret the Seeker
+1 Tezzeret's Gambit
+1 Thief of Hope
+1 Thoughtcast
+1 Thrive
+1 Thrummingbird
+1 Thunderblust
+1 Tribal Flames
+1 Tukatongue Thallid
+1 Tumble Magnet
+1 Ulamog's Crusher
+1 Ulamog, the Infinite Gyre
+1 Vampire Lacerator
+1 Vampire Outcasts
+1 Vapor Snag
+1 Vendilion Clique
+1 Vengeful Rebirth
+1 Viashino Slaughtermaster
+1 Vigean Graftmage
+1 Vines of Vastwood
+1 Waking Nightmare
+1 Water Servant
+1 Waxmane Baku
+1 Wayfarer's Bauble
+1 Wildfire
+1 Wilt-Leaf Liege
+1 Wings of Velis Vel
+1 Wolfbriar Elemental
+1 Worldheart Phoenix
+1 Wrap in Flames
+1 Wrecking Ball

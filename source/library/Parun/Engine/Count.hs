@@ -2427,6 +2427,8 @@ characteristicsHaveAnyAbility activated pc =
     || not (Foldable.null (PC.grantedPlayerAbilities pc))
     || not (Foldable.null (PC.grantedStaticAbilities pc))
     || PC.grantedRuleAbilities pc /= mempty
+    || not (Foldable.null (PC.storedStaticAbilities pc))
+    || PC.storedRuleAbilities pc /= mempty
     || not (Foldable.null (PC.grantedCostReductions pc))
     || not (Foldable.null (PC.grantedAlternativeCosts pc))
     || not (Foldable.null (PC.grantedSpendManaAsThough pc))
@@ -2462,7 +2464,9 @@ keepNamedAbilities admits pc =
       PC.replacementEffects = filter (admits . PrintedReplacement.name) (PC.replacementEffects pc),
       PC.grantedStaticAbilities = filter (admits . StaticAbility.name . snd) (PC.grantedStaticAbilities pc),
       PC.grantedPlayerAbilities = filter (admits . PlayerStaticAbility.name . snd) (PC.grantedPlayerAbilities pc),
-      PC.grantedRuleAbilities = RuleAbilities.Engine.keepNamed admits (PC.grantedRuleAbilities pc)
+      PC.grantedRuleAbilities = RuleAbilities.Engine.keepNamed admits (PC.grantedRuleAbilities pc),
+      PC.storedStaticAbilities = filter (admits . StaticAbility.name) (PC.storedStaticAbilities pc),
+      PC.storedRuleAbilities = RuleAbilities.Engine.keepNamed admits (PC.storedRuleAbilities pc)
     }
 
 -- | CR 113.1a: does one of the object's abilities carry this name as written

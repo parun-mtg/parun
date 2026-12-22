@@ -106,6 +106,7 @@ import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
 import qualified Parun.Types.HandActionIndex as HandActionIndex
 import qualified Parun.Types.InZone as InZone
@@ -122,6 +123,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MatchScope as MatchScope
+import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.NameReading as NameReading
@@ -158,6 +160,7 @@ import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RoomHalf as RoomHalf
+import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.ScenarioFailure as Failure
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SeatView as SeatView
@@ -692,6 +695,18 @@ spec s registry = Spec.describe s "WebQuestion" $ do
       Spec.assertEqWith s (name <> ": the sheet") (fmap (Card.oracle lookUp) shown) (Just (Right printedText))
       -- On alice's turn the grant applies, and the view carries it.
       Spec.assertBool s (Maybe.isJust (shown >>= ObjectView.ownEffects)) (name <> ": its own effects apply")
+
+  Spec.it s "CR 113.12 a sheet words the static and rule abilities a resolution's grant gave" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    anthem <- S.printingOf s registry "Glorious Anthem"
+    warrior <- S.printingOf s registry "Phantom Warrior"
+    let (oid, gs) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+        statics = fmap GrantedAbility.Static (Face.staticAbilities (S.combinedFace anthem))
+        rules = [GrantedAbility.Rules mempty {RuleAbilities.combatRestrictions = Face.combatRestrictions (S.combinedFace warrior)}]
+        granted = Foldable.foldr (S.withEffect oid . Modification.GainAbility) gs (statics <> rules)
+        lookUp name = Right (if name == Face.name (S.combinedFace bears) then Just (Printing.card bears) else Nothing) :: Either () (Maybe Card.Type.Card)
+        shown = Foldable.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield (PlayerView.viewFor S.alice granted))
+    Spec.assertEqWith s "the sheet" (fmap (Card.oracle lookUp) shown) (Just (Right [Text.pack "Creatures you control get +1/+1.", Text.pack "Grizzly Bears can't be blocked."]))
 
   Spec.it s "CR 305.7 / 305.6 a land Blood Moon strips reads as the Mountain's intrinsic mana ability" $ do
     tomb <- S.printingOf s registry "Ancient Tomb"

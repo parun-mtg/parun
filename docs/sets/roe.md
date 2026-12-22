@@ -25,7 +25,7 @@ the census counted 173 missing.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/roe/` holds only
+None was committed: decks are optional, so `data/decks/sets/roe/` held only
 the set list, 233 names.
 
 ## How it went

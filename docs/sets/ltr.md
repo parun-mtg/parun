@@ -24,7 +24,7 @@ never saw them.
 
 ## Decks
 
-None is committed: decks are optional, so `data/decks/sets/ltr/` holds only
+None was committed: decks are optional, so `data/decks/sets/ltr/` held only
 the set list, 289 names.
 
 ## How it went

@@ -1,0 +1,40 @@
+Name: Tezzeret
+
+20 Island
+1 Mishra's Factory
+1 Stalking Stones
+1 Aether Spellbomb
+1 Arcbound Worker
+1 Argivian Restoration
+1 Assembly-Worker
+1 Clockwork Condor
+1 Clockwork Hydra
+1 Contagion Clasp
+1 Darksteel Citadel
+1 Echoing Truth
+1 Elixir of Immortality
+1 Energy Chamber
+1 Esperzoa
+2 Everflowing Chalice
+1 Faerie Mechanist
+1 Foil
+1 Frogmite
+1 Juggernaut
+1 Master of Etherium
+1 Moonglove Extract
+1 Pentavus
+1 Qumulox
+1 Razormane Masticore
+2 Runed Servitor
+1 Seat of the Synod
+1 Serrated Biskelion
+1 Silver Myr
+1 Steel Overseer
+1 Steel Wall
+1 Synod Centurion
+1 Tezzeret the Seeker
+2 Thirst for Knowledge
+1 Thoughtcast
+1 Trinket Mage
+1 Trip Noose
+1 Triskelion

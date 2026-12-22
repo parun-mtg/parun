@@ -6,7 +6,8 @@
 -- Parun.Engine.CombatRestriction and the two requirement modules. None is a
 -- layer, and no layer of Parun.Engine.Projection rewrites them.
 --
--- The only reader of Parun.Types.BlockPermission. Parun.Engine.Combat asks for a
+-- The only reader of Parun.Types.BlockPermission, and of the stored
+-- RuleWaiver.BlockLimit beside it. Parun.Engine.Combat asks for a
 -- NUMBER per creature -- or for no bound at all -- and never learns which card
 -- produced it.
 module Parun.Engine.BlockPermission where
@@ -21,12 +22,14 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.RulePermission as RulePermission
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Types.BlockPermission as BlockPermission
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.RuleAbilities as RuleAbilities
+import qualified Parun.Types.RuleWaiver as RuleWaiver
 
 -- CR 509.1a: how many creatures BEYOND the first each of `candidates` may block
 -- right now. Absent from the map is the ordinary creature, which blocks one.
@@ -142,8 +145,15 @@ additionalBlocks candidates gs =
         | Vanguard.functionsFromCommandZone source gs =
             rowsOf source [] (RuleAbilities.blockPermissions (Projection.ruleAbilitiesOf source gs))
         | otherwise = []
+      -- CR 611.2a / 113.12: what a resolution said the creature can block, a
+      -- stored waiver rather than an ability of it. A row each, so two
+      -- activations add twice. data/scenarios/quality-not-ability/ proves it.
+      waived = do
+        (creature, RuleWaiver.BlockLimit extra, _, _) <- RulePermission.granted candidates gs
+        pure (creature, extra)
    in Map.fromListWith
         (\a b -> (+) <$> a <*> b)
         ( Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
             <> Foldable.concatMap fromCommandZone (Set.toList (GameState.command gs))
+            <> waived
         )

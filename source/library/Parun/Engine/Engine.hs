@@ -62,6 +62,7 @@ import qualified Parun.Engine.Ignore as Ignore
 import qualified Parun.Engine.Initiative as Initiative
 import qualified Parun.Engine.LaterPayment as LaterPayment
 import qualified Parun.Engine.Limit as Limit
+import qualified Parun.Engine.LoopTally as LoopTally
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Modal as Modal
@@ -171,7 +172,6 @@ import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
-import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -518,38 +518,6 @@ advanceControlClock pid = do
       tick obj = obj {Object.controlClock = Map.update step pid (Object.controlClock obj)}
   State.put gs {GameState.objects = Foldable.foldr (Map.adjust tick) (GameState.objects gs) (Set.toList (GameState.battlefield gs))}
 
--- CR 704.5k asks how long each permanent has "had the world supertype", and
--- world-ness is DERIVED (layer 4, CR 613.1d) while the clock must be STORED -- so
--- this samples it into Object.worldSince, as Summoning.checkControlContinuity samples
--- control. Unlike that one it both WRITES and CLEARS, the sample being taken
--- BEFORE the rule reads it; a stamp-only version would latch, leaving a permanent
--- that lost the supertype and regained it claiming the older clock. ONE fresh
--- timestamp for the whole pass, CR 704.5k's tie clause making permanents that
--- became world simultaneously compare equal, and no special case for a PRINTED
--- world supertype -- seeding from Object.timestamp would make one clock an ENTRY
--- instant and the other a SETTLE. `pcs` is the current state's whole-board
--- projection.
-sampleWorldSince :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Game ()
-sampleWorldSince pcs = do
-  gs <- State.get
-  let isWorld oid = case Map.lookup oid pcs of
-        Nothing -> False
-        Just pc -> Set.member Supertype.World (PC.supertypes pc)
-      isStamped oid = case Map.lookup oid (GameState.objects gs) of
-        Nothing -> False
-        Just obj -> Maybe.isJust (Object.worldSince obj)
-      ids = Set.toList (GameState.battlefield gs)
-      toStamp = filter (\oid -> isWorld oid && not (isStamped oid)) ids
-      toClear = filter (\oid -> isStamped oid && not (isWorld oid)) ids
-      unstamp obj = obj {Object.worldSince = Nothing}
-      cleared = Foldable.foldr (Map.adjust unstamp) (GameState.objects gs) toClear
-  case toStamp of
-    [] -> State.put gs {GameState.objects = cleared}
-    _ -> do
-      let (ts, gs1) = Game.freshTimestamp gs
-          stamp obj = obj {Object.worldSince = Just ts}
-      State.put gs1 {GameState.objects = Foldable.foldr (Map.adjust stamp) cleared toStamp}
-
 -- CR 514.1's cleanup discard -- NOT CR 514.2, the sweep beside it. The choice is
 -- the player's: trimming front-of-hand would be the engine choosing what to
 -- pitch. The answer is filtered to cards actually in hand and capped at the
@@ -808,8 +776,8 @@ placePendingTriggersGiven given boards = do
   -- the question carries is the one the batch occurred in.
   (pending, surviving) <- Event.gatherTriggers given logged boards gs
   -- MODIFY rather than put the snapshot back: the gather above may have asked a
-  -- question, and Game.choose stamps Bookkeeping.lastChoice, which CR 104.4b's
-  -- mandatory-loop watchdog reads. Putting `gs` would drop that stamp. Nothing
+  -- question, and Game.choose restarts Bookkeeping.sinceQuestion, which CR
+  -- 104.4b's mandatory-loop watchdog reads. Putting `gs` would drop that. Nothing
   -- else can have moved -- the gather records no events -- so every field below
   -- reads the same value either way.
   State.modify' $ \g ->
@@ -1525,7 +1493,7 @@ entryOf pending =
 -- face names each live name grant's filter admits (Projection.referenceQueries),
 -- and remember them in Bookkeeping.referenceNames for the projection, which
 -- cannot ask. Asked, not chosen: nobody decides what the reference says, so CR
--- 104.4b's lastChoice does not move. The reference does not change during a
+-- 104.4b's tallies do not restart. The reference does not change during a
 -- game, so a filter is never asked about again. A grant is gathered while its
 -- source is on the battlefield, whatever that source is attached to, so the
 -- answer is in hand from the first settle after the source arrives.
@@ -1551,7 +1519,7 @@ settleHanding = snd <$> performSettleHanding
 -- long as" effects, perform state-based actions, then -- on a pass that performed
 -- none -- put triggered abilities on the stack, repeating until none of the three
 -- does anything. Every pass also pays a sample of derived state for each rule
--- that stores what a projection answers live -- sampleWorldSince for CR 704.5k,
+-- that stores what a projection answers live -- Sba.sampleWorldSince for CR 704.5k,
 -- Event.sampleControl for CR 603.2, Exile.accrueLookers for CR 406.3,
 -- Summoning.checkControlContinuity for CR 302.6, Combat.removeChanged for CR 506.4,
 -- Ring.endOnControlChange for CR 701.54a, PlayerEffect.sampleTurnOrder for CR
@@ -1584,21 +1552,20 @@ performSettleHanding = do
   -- (Resolve.Common.checkWithoutPriority) open this settle's.
   held <- State.gets (Snapshots.heldBoards . GameState.snapshots)
   State.modify' (\gs -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = []}})
-  settled <- settlePasses 0 held
+  settled <- Departure.countingPasses (settlePasses held)
   State.modify' (Event.closeReveal RevealWindow.UntilPriority)
   pure settled
 
--- performSettle, `passes` passes into a run with nobody asked anything
--- (Departure.passesSince). `boards` are the states this settle stood in before
--- each state-based action check that performed something since triggers were
--- last placed, oldest first: the boards CR 603.8 reads (Trigger.stateTriggers).
+-- performSettle's passes, each counted (Departure.checkAfterPass). `boards` are
+-- the states this settle stood in before each state-based action check that
+-- performed something since triggers were last placed, oldest first: the boards
+-- CR 603.8 reads (Trigger.stateTriggers).
 --
 -- Also answers the last pass's state-based action Snapshot, with the state it
 -- was taken of, where `readsLike` holds from there to the settle's end; the CR
 -- 603.8 scan reads it where `readsLike` holds up to the scan.
-settlePasses :: Natural.Type.Natural -> [GameState.GameState] -> Game.Type.Game (Bool, Maybe (Snapshot.Snapshot, GameState.GameState))
-settlePasses passes boards = do
-  begun <- State.gets (Bookkeeping.lastChoice . GameState.bookkeeping)
+settlePasses :: [GameState.GameState] -> Game.Type.Game (Bool, Maybe (Snapshot.Snapshot, GameState.GameState))
+settlePasses boards = do
   -- CR 612.7: FIRST, so every state-based action and state trigger below reads
   -- a name grant's whole reference.
   learnReferenceNames
@@ -1643,7 +1610,7 @@ settlePasses passes boards = do
   designated <- PlayerDesignation.settle board1
   -- Also before the SBA pass: a permanent that just became world must be stamped
   -- before CR 704.5k reads the clock. No reason to loop.
-  sampleWorldSince =<< if designated then State.gets Projection.projectAll else pure board1
+  Sba.sampleWorldSince =<< if designated then State.gets Projection.projectAll else pure board1
   -- Before placePendingTriggers, whose CR 603.3b order is the turn order.
   -- Stamp-only, and a departure the SBA pass makes is seen on the pass it
   -- forces.
@@ -1713,8 +1680,7 @@ settlePasses passes boards = do
   -- asked anything is a loop of its own -- a borrowed Lich's Mirror replacing
   -- the same loss every pass, which its ruling calls a draw. A game that has
   -- ended settles no further.
-  passed <- Departure.passesSince begun passes
-  Departure.checkMandatoryLoop passed
+  Departure.checkAfterPass
   ended <- State.gets (Maybe.isJust . GameState.result)
   settled <- State.get
   -- A placed trigger, a combatant removed, a sickness or a Ring-bearer mark
@@ -1724,7 +1690,7 @@ settlePasses passes boards = do
   -- CR 603.7 store, which `readsLike` compares.
   let handed = if readable && not placed && fighting == fought && not resickened && not unmarked && readsLike (snd judged) settled then Just judged else Nothing
   if not ended && (swept || returned || phasedIn || orphaned || dayNight || designated || sampledControl || unpaired || unsectored || acted || placed)
-    then (\(more, handedOn) -> (acted || placed || more, handedOn)) <$> settlePasses passed (if acted then boards <> [board] else [])
+    then (\(more, handedOn) -> (acted || placed || more, handedOn)) <$> settlePasses (if acted then boards <> [board] else [])
     else pure (acted || placed, handed)
 
 -- Whether a Snapshot taken of `taken` reads `now` alike, a state-based action
@@ -1840,7 +1806,7 @@ priorityDecision :: Maybe (Snapshot.Snapshot, GameState.GameState) -> LoopTrail.
 priorityDecision handed trail = do
   -- CR 104.4b, checked HERE as well as at playGame's loop head: a
   -- resolution cycle repeats inside one priority round and never reaches it.
-  Departure.checkMandatoryLoop 0
+  Departure.checkMandatoryLoop
   finished <- State.gets (Maybe.isJust . GameState.result)
   restarted <- State.gets GameState.restartSignal
   case restarted of
@@ -1976,7 +1942,7 @@ priorityDecision handed trail = do
                         Action.Type.Pass -> do
                           -- modify' over `State.put gs {...}`: `gs` predates
                           -- the prompt, and putting it back would discard
-                          -- Bookkeeping.lastChoice (CR 104.4b), making every
+                          -- Bookkeeping.sinceQuestion (CR 104.4b), making every
                           -- loop look mandatory.
                           if everyone
                             then case TurnRegisters.stack (GameState.turn gs) of
@@ -2256,9 +2222,9 @@ priorityDecision handed trail = do
 -- menu took of `taken`, a bare pass (priorityDecision) lying between them, or
 -- the one a settle handed on (settleHanding). That pass, or the grant after
 -- the settle, writes TurnRegisters.priority and TurnRegisters.passed, and the
--- prompts around it Bookkeeping.lastChoice and Bookkeeping.undone; no module a
--- Snapshot reads imports a reader of those four, Game only writing the last
--- two. Every other write between the two menus is ruled out here: a stand-in
+-- prompts around it CR 104.4b's tallies and Bookkeeping.undone; no module a
+-- Snapshot reads imports a reader of those, Game only writing the last
+-- ones. Every other write between the two menus is ruled out here: a stand-in
 -- (Event.offerOutside, Event.keepOutsideFind), a player leaving the game (CR
 -- 104.4b's Departure.checkMandatoryLoop), and a reference card learned
 -- (Cast.learnPlayAsCopyCards, which only inserts).
@@ -3156,6 +3122,8 @@ resumeTurnBasedAction = do
 -- first, else whether the step grants priority (CR 117.3a).
 startStep :: Phase.Phase -> Game.Type.Game (Maybe Bool)
 startStep phase = do
+  -- CR 104.4b: a loop may run through turns or steps rather than the stack.
+  State.modify' (\gs -> Game.overBookkeeping (LoopTally.stepBegan phase (Set.fromList (Game.allStacks gs))) gs)
   -- CR 603.2b: the step began. Recorded BEFORE the step's turn-based actions, so
   -- the first priority boundary of this step scans it. No player receives priority
   -- during the untap step (CR 502.4), so an ability that triggers then is held
@@ -3309,7 +3277,7 @@ cleanupException = do
 playGame :: Game.Type.Game Result.Result
 playGame =
   let loop = do
-        Departure.checkMandatoryLoop 0
+        Departure.checkMandatoryLoop
         outcome <- State.gets GameState.result
         case outcome of
           Just r -> pure r

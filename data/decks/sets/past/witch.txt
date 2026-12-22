@@ -1,0 +1,19 @@
+Name: Witch
+
+23 Swamp
+3 Clay Statue
+2 Dark Ritual
+3 Diabolic Machine
+2 Drain Life
+4 Drudge Skeletons
+2 Greed
+4 Nevinyrral's Disk
+3 Scavenging Ghoul
+3 Throne of Bone
+4 Unholy Strength
+2 Wall of Bone
+3 Weakness
+4 Will-o'-the-Wisp
+
+Sideboard
+1 Gloom
