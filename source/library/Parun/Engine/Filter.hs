@@ -4230,7 +4230,8 @@ manaValueThresholds predicate = case predicate of
     -- (Parun.Engine.PlayerEffect.prohibitsCasting), and
     -- Parun.FilterPositionLintSpec's "CR 601.3a no player effect compares a mana
     -- value against anything but a literal" keeps every read of the candidate's
-    -- mana value through any other operand, on either side, out of that position.
+    -- mana value through any other operand, on either side, out of that position,
+    -- but for the shapes it exempts as needing no threshold.
     Operand.OfSource _ -> []
     Operand.OfSourceCounters _ -> []
     Operand.Own _ -> []
