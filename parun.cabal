@@ -2779,6 +2779,7 @@ library
     Parun.Play.Protocol
     Parun.Play.Record
     Parun.Play.Search
+    Parun.Play.Tactics
     Parun.Play.Wording
     Parun.PlayerEffectSpec
     Parun.PlayerViewSpec
@@ -2831,6 +2832,7 @@ library
     Parun.StickerSpec
     Parun.SubtypeSpec
     Parun.Support
+    Parun.TacticsSpec
     Parun.TargetPerPlayerSpec
     Parun.TargetSpec
     Parun.TeamSpec

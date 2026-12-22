@@ -15,4 +15,7 @@ data Playout
   | -- | The polar policy, its modes and payments too chosen by their effects'
     -- classification (Parun.Play.Search.classified).
     Classified
+  | -- | The classified policy, combat and the choice among cards and permanents
+    -- made by rules of thumb (Parun.Play.Search.tactical).
+    Tactical
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -205,6 +205,7 @@ import qualified Parun.SplitSecondSpec
 import qualified Parun.StationSpec
 import qualified Parun.StickerSpec
 import qualified Parun.SubtypeSpec
+import qualified Parun.TacticsSpec
 import qualified Parun.TargetPerPlayerSpec
 import qualified Parun.TargetSpec
 import qualified Parun.TeamSpec
@@ -488,6 +489,7 @@ spec s dataRoot reference corpus = do
   Parun.StationSpec.spec s registry
   Parun.StickerSpec.spec s dataRoot registry
   Parun.SubtypeSpec.spec s dataRoot
+  Parun.TacticsSpec.spec s registry
   Parun.TargetPerPlayerSpec.spec s registry
   Parun.TargetSpec.spec s registry
   Parun.TeamSpec.spec s registry

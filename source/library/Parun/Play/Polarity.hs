@@ -5,8 +5,13 @@
 -- targets by. A heuristic, not a rule: nothing in the rules core reads it.
 module Parun.Play.Polarity where
 
+import qualified Control.Monad as Monad
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
+import qualified Parun.Types.Affected as Affected
+import qualified Parun.Types.AffectedUnless as AffectedUnless
+import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
@@ -16,6 +21,8 @@ import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.Mill as Mill
@@ -31,7 +38,9 @@ import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Tap as Tap
+import qualified Parun.Types.UntapRestriction as UntapRestriction
 import qualified Parun.Types.Zone as Zone
 
 -- | The polarity of the first of `effects` that names the slot and has one,
@@ -86,7 +95,55 @@ modification m = case m of
       | p + t < 0 -> Just Polarity.Harms
     _ -> Nothing
   Modification.GainKeyword _ -> Just Polarity.Helps
+  Modification.LoseAllAbilities _ -> Just Polarity.Harms
+  Modification.SetControllerToSource -> Just Polarity.Harms
   _ -> Nothing
+
+-- | Whether an Aura harms or helps what it enchants (CR 303.4), from the
+-- static abilities that affect it: the modifications, and the restrictions on
+-- attacking, blocking and untapping; Nothing where none has a polarity or two
+-- differ.
+enchantPolarity :: Face.Face card -> Maybe Polarity.Polarity
+enchantPolarity face =
+  let restricted affected = if enchanted affected then Just Polarity.Harms else Nothing
+      statics = do
+        static <- Face.staticAbilities face
+        Monad.guard (enchanted (StaticAbility.affected static))
+        Maybe.mapMaybe modification (Foldable.toList (StaticAbility.modifications static))
+      combat = flip Maybe.mapMaybe (Face.combatRestrictions face) $ \restriction -> case restriction of
+        CombatRestriction.CantAttack a -> restricted (AffectedUnless.affected a)
+        CombatRestriction.CantBlock a -> restricted (AffectedUnless.affected a)
+        _ -> Nothing
+      untap = Maybe.mapMaybe (restricted . UntapRestriction.affected) (Face.untapRestrictions face)
+   in case ListUtils.nubOrd (statics <> combat <> untap) of
+        [one] -> Just one
+        _ -> Nothing
+
+-- | Whether what an ability affects is what its source enchants (CR 303.4m).
+enchanted :: Affected.Affected -> Bool
+enchanted affected =
+  let hosting condition = case condition of
+        Filter.HasAttached Filter.IsSource -> True
+        Filter.And conditions -> Foldable.any hosting conditions
+        _ -> False
+   in case affected of
+        Affected.Attached -> True
+        Affected.Matching condition -> hosting condition
+        _ -> False
+
+-- | The damage `effects` deal what `slot` holds, where they state it as a
+-- number, else none.
+damageTo :: (Foldable t) => SlotName.SlotName -> t (Effect.Effect card ability) -> Integer
+damageTo slot effects =
+  Foldable.sum
+    ( do
+        Effect.DealDamage d <- Foldable.toList effects
+        part <- Foldable.toList (DealDamage.parts d)
+        ObjectRef.InSlot named <- [DamagePart.ref part]
+        Monad.guard (named == slot)
+        Quantity.Literal amount <- [DamagePart.quantity part]
+        pure amount
+    )
 
 -- | A counter's polarity: +1/+1 counters help, -1/-1 counters harm (CR
 -- 122.1a).

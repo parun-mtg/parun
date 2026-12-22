@@ -507,7 +507,7 @@ playouts registry gs policy count = Foldable.sum (fmap (playout registry gs poli
 -- One of 'playouts', seeded by `seed`.
 playout :: Registry.Registry Identity.Identity -> GameState.GameState -> Playout.Playout -> Word.Word32 -> Integer
 playout registry gs policy seed =
-  let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 0, SearchBudget.prompts = 300, SearchBudget.candidates = 0, SearchBudget.playout = policy, SearchBudget.mistakes = 0, SearchBudget.method = SearchMethod.Flat}
+  let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 0, SearchBudget.prompts = 300, SearchBudget.candidates = 0, SearchBudget.playout = policy, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
    in Either.fromRight 0 (Identity.runIdentity (Play.Game.playing (seeded seed) (Search.rollout registry budget Weights.neutral (pure ()) Engine.resumePriority (PlayerId.MkPlayerId 0) [] gs)))
 
 -- A generator keyed by `n` alone.
