@@ -3406,6 +3406,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Pyromancer Ascension", 1), -- its cast trigger's spell filter, at AnyGraveyardCard held by the caster
         ("Dragonlord Kolaghan", 1), -- its cast trigger's spell filter, at AnyGraveyardCard held by the caster
         ("Creeping Dread", 1), -- its life loss amount's Count filter, CardType at AnyBound
+        ("Everything Comes to Dust", 1), -- its exile's filter, negated, CreatureType at AnyBound against its convokers
         ("Cryptic Gateway", 1), -- its hand choice's filter, CreatureType at EachBound against its tapped creatures
         ("Tibalt's Trickery", 2), -- its exile-until filter and its cast offer's filter, against its countered target
         ("Mondassian Colony Ship", 2), -- its pump's power and toughness Count filters, Controller at AnyPermanent
