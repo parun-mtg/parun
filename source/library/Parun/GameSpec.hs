@@ -487,12 +487,13 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     let g0 = Setup.emptyGame S.bothPlayers
         -- alice: 8 library cards; bob: 3 (fewer than seven -> loses, CR 730.3)
         g1 = poolToLibraryG S.bob (poolToLibraryG S.alice (addManyG mountain 3 S.bob (addManyG mountain 8 S.alice g0)))
-        (result, after) = Engine.runGamePure S.identityAnswer g1 Engine.playSubgame
+        (result, after) = Engine.runGamePure S.identityAnswer (S.runningFor 7 g1) Engine.playSubgame
         libCount pid = Foldable.length (Game.zoneMembers Zone.Library pid after)
     Spec.assertEqWith s "CR 730.3: bob has fewer than 7 cards, so alice wins the subgame" result (Result.Won S.alice)
     Spec.assertEqWith s "CR 730.5: alice's cards funnel back into her main-game library" (libCount S.alice) 8
     Spec.assertEqWith s "CR 730.5: bob's cards funnel back into his main-game library" (libCount S.bob) 3
     Spec.assertEqWith s "the main game resumes with no result recorded" (GameState.result after) Nothing
+    Spec.assertEqWith s "CR 104.4b: and owes nobody a choice" (Bookkeeping.sinceQuestion (GameState.bookkeeping after), Bookkeeping.sinceChoice (GameState.bookkeeping after)) (LoopTally.Type.empty, LoopTally.Type.empty)
 
   -- #136 / CR 730.2: "Randomly determine which player goes first." The
   -- interpreter supplies the randomness (Prompt.RandomFirstPlayer); the
@@ -1544,6 +1545,7 @@ sinceQuestionSpec s registry = Spec.describe s "sinceQuestion (CR 104.4b)" $ do
         after = S.runPure S.identityAnswer board Engine.priorityLoop
     Spec.assertEqWith s "the menu is Pass and the mana ability, nothing else" (Foldable.length (Action.legalActions S.alice board)) 2
     Spec.assertEqWith s "alice was offered a choice" (longest after) 0
+    Spec.assertEqWith s "and one no rule required of her" (LoopTally.Type.longest (Bookkeeping.sinceChoice (GameState.bookkeeping after))) 0
 
   -- CR 613.7m: alice must order the stamps of two permanents of hers, so only
   -- the tally a required ordering restarts is.
