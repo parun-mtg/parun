@@ -2994,6 +2994,7 @@ library
     Parun.Types.CardTally
     Parun.Types.CardType
     Parun.Types.CarryOver
+    Parun.Types.CastAs
     Parun.Types.CastFrom
     Parun.Types.CastFromZone
     Parun.Types.Casting

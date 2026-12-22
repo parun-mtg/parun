@@ -138,6 +138,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
@@ -298,6 +299,12 @@ spec s registry = Spec.describe s "Protocol" $ do
         instances whiches = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCost (Decider.MkDecider S.alice) S.alice oid (CandidateCost.plain Nothing cost : fmap blitzed whiches) Seq.empty CostStep.Elsewhere)
     Spec.assertEqWith s "CR 702.152b the granters" (field "granters" (instances [KeywordInstance.Own 1, granted])) (Just (R.Array [R.Null, R.Null, Reply.encode Reply.object Protocol.namer space]))
     Spec.assertEqWith s "and none for a lone instance" (field "granters" (instances [granted])) Nothing
+    -- CR 719.3: whether each is prototyped, only where some keyword but prototype offers a prototyped one.
+    let frame = Prototype.MkPrototype {Prototype.cost = ManaCost.MkManaCost [ManaSymbol.Generic 2], Prototype.power = 1, Prototype.toughness = 1}
+        framed keyword = (CandidateCost.plain (Just keyword) cost) {CandidateCost.prototyped = Just frame}
+        prototyping keyword = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCost (Decider.MkDecider S.alice) S.alice oid [CandidateCost.plain (Just blitz) cost, framed keyword] Seq.empty CostStep.Elsewhere)
+    Spec.assertEqWith s "CR 719.3 the prototyped ones" (field "prototyped" (prototyping blitz)) (Just (R.Array [R.Boolean False, R.Boolean True]))
+    Spec.assertEqWith s "and none where the keyword says so" (field "prototyped" (prototyping (Keyword.Prototype frame))) Nothing
 
   Spec.it s "CR 101.4b / 608.2f a may offers what earlier seats answered, and a loop's offer to pay names its member or number" $ do
     let oid = ObjectId.MkObjectId 7

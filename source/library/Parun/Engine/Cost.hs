@@ -634,9 +634,9 @@ withOffering onStack pid oid gs candidate =
 -- it to an alternative cost too, so an effect's applied cost goes through this
 -- as `withOffering` does.
 --
--- Asked of the board the candidate's announcement makes: CR 719.3b makes the
--- prototype candidate its prototype cost's colour, so Defiler of Dreams offers
--- its life to a prototyped Hulking Metamorph (the scenario
+-- Asked of the board the candidate's announcement makes. A prototype
+-- candidate's `gs` is already that board (prototypedBoards), so Defiler of
+-- Dreams offers its life to a prototyped Hulking Metamorph (the scenario
 -- defiler-of-dreams-offers-2-life-to-a-prototyped-hulking-metamorph proves it).
 -- CR 702.103b makes the bestow candidate an Aura enchantment spell, never also
 -- a creature spell (Boon Satyr's ruling), so Chorus of the Conclave offers a
@@ -647,7 +647,6 @@ withOffering onStack pid oid gs candidate =
 withOptionalAdditions :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> [CandidateCost.CandidateCost]
 withOptionalAdditions pid oid gs candidate =
   let board = case CandidateCost.keyword candidate of
-        Just (Keyword.Type.Prototype _) -> Maybe.fromMaybe gs (Maybe.listToMaybe (PlayerEffect.prototypedReading (Projection.project oid gs) oid gs))
         Just (Keyword.Type.Bestow _) -> Game.stampBestowed oid gs
         _ -> gs
       paying sofar (addition, reduction) =
@@ -762,13 +761,15 @@ withFlashPermission projected onStack pid oid face gs =
 -- CR 118.9 / 118.9a / 118.9d: `candidate`'s cost with `alternative` paid
 -- rather than its printed share, every additional cost kept, where the
 -- candidate is the printed cost (no keyword's, its mana the face's own followed
--- by any additional mana `plus` appended). Nothing where it is already an
+-- by any additional mana `plus` appended) or a prototyped cast's own (CR
+-- 719.3b). Nothing where it is already an
 -- alternative cost, a keyword's or an effect's grant (Warped Space's {0}),
 -- since only one applies to a spell (CR 118.9a).
 overPrinted :: PermissionCost.PermissionCost -> Face.Face card -> CandidateCost.CandidateCost -> Maybe (Cost.Cost Keyword.Type.Keyword)
-overPrinted alternative face candidate = do
+overPrinted alternative printedFace candidate = do
   let cost = CandidateCost.cost candidate
-  Monad.guard (Maybe.isNothing (CandidateCost.keyword candidate) && Maybe.isNothing (CandidateCost.granted candidate))
+      face = maybe id prototypedFace (CandidateCost.prototyped candidate) printedFace
+  Monad.guard (CandidateCost.keyword candidate == fmap Keyword.Type.Prototype (CandidateCost.prototyped candidate) && Maybe.isNothing (CandidateCost.granted candidate))
   added <- case (Face.manaCost face, Cost.mana cost) of
     (Nothing, Nothing) -> Just []
     (Just (ManaCost.MkManaCost printed), Just (ManaCost.MkManaCost symbols)) -> List.stripPrefix printed symbols
@@ -862,8 +863,46 @@ permitsCastForetold pid oid gs = Maybe.fromMaybe False $ do
 -- `projected` is the card's Projection.project on `gs` and `spell` its
 -- asSpellProjected there, which a caller with other readers of the same
 -- board shares with them (#10803).
+--
+-- CR 719.3: a prototype card's list is followed by the same list for a
+-- prototyped cast, LAST, so `firstOffered` still reads the printed cost.
+-- Prototyping is no alternative cost, so every alternative one may be applied
+-- to it (Blitz Automaton's and Phyrexian Fleshgorger's rulings of 2022-10-14),
+-- each asked on the prototyped board and priced off the inset frame's mana cost
+-- (CR 719.3a). The scenarios
+-- kentaro-the-smiling-cat-pays-3-for-a-prototyped-blitz-automaton and
+-- as-foretold-casts-a-prototyped-blitz-automaton-for-0-at-3-time-counters prove
+-- it of a standing grant.
 candidateCostsGiven :: Bool -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> [CandidateCost.CandidateCost]
 candidateCostsGiven permitted projected spell pid name oid gs =
+  candidateCostsOn id permitted projected spell pid name oid gs
+    <> do
+      (prototype, board) <- prototypedBoards projected oid gs
+      fmap (asPrototyped prototype) (candidateCostsOn (prototypedFace prototype) permitted (Projection.project oid board) (asSpellProjected pid oid board) pid name oid board)
+
+-- | CR 601.3e / 719.3a: the inset frame a card may be cast prototyped with, and
+-- the board that cast is judged on (PlayerEffect.prototypedReading); empty for a
+-- card without prototype. `projected` is its Projection.project on `gs`.
+prototypedBoards :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(Prototype.Prototype, GameState.GameState)]
+prototypedBoards projected oid gs = zip (Keyword.prototypes (Map.keysSet (PC.keywords projected))) (PlayerEffect.prototypedReading projected oid gs)
+
+-- | CR 719.3b: the face with its inset frame's mana cost.
+prototypedFace :: Prototype.Prototype -> Face.Face card -> Face.Face card
+prototypedFace prototype face = face {Face.manaCost = Just (Prototype.cost prototype)}
+
+-- | CR 719.3: the candidate cast prototyped, tagged Prototype (CR 702.160a)
+-- where no other keyword ability offered its cost.
+asPrototyped :: Prototype.Prototype -> CandidateCost.CandidateCost -> CandidateCost.CandidateCost
+asPrototyped prototype candidate =
+  candidate
+    { CandidateCost.keyword = Just (Maybe.fromMaybe (Keyword.Type.Prototype prototype) (CandidateCost.keyword candidate)),
+      CandidateCost.prototyped = Just prototype
+    }
+
+-- candidateCostsGiven for one way of casting the card, normal or prototyped:
+-- `framed` gives its face that way's mana cost, and `gs` is that way's board.
+candidateCostsOn :: (Face.Face Card.Type.Card -> Face.Face Card.Type.Card) -> Bool -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> [CandidateCost.CandidateCost]
+candidateCostsOn framed permitted projected spell pid name oid gs =
   let -- CR 613.1: the keywords the card HAS where it lies (CR 113.6f), read
       -- once for every keyword-offered cost below rather than once per keyword
       -- -- each read projects the card, and that gathers the whole board (#435).
@@ -873,7 +912,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
       -- is where an ability offering an alternative cost functions -- so a
       -- grant to "spells you cast" (Hunting Velociraptor) reaches it. Read by
       -- the arms whose keyword's own rule says it functions on the stack;
-      -- bestow, prototype and the graveyard's keep `keywords`, their rules
+      -- bestow and the graveyard's keep `keywords`, their rules
       -- naming the zone the card is cast from, and evoke and sneak are read off
       -- both. Parun.CastSpec's "CR
       -- 113.6d a Hunting Velociraptor's granted prowl buys a Ridgetop Raptor
@@ -905,7 +944,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
               -- a conjured duplicate's values is priced off those
               -- (Game.castingFaceOf).
               -- As the spell states them on the stack (Projection.faceAsCast).
-              face = Projection.faceAsCast spell (Game.castingFaceNamed obj card name)
+              face = framed (Projection.faceAsCast spell (Game.castingFaceNamed obj card name))
               printed = Cost.MkCost {Cost.mana = Face.manaCost face, Cost.components = Face.additionalCosts face}
               -- CR 118.9d: an alternative replaces only the MANA cost; every
               -- additional cost still applies. CR 702.34a's last sentence sends
@@ -960,25 +999,6 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                 fmap
                   (\cost -> CandidateCost.plain (Just (Keyword.Type.Bestow cost)) (withAdditional cost))
                   (Keyword.bestowCosts keywords)
-              -- CR 702.160a / CR 719.3: prototype, offered from EVERY zone for
-              -- bestow's reason -- CR 113.6e classes an ability that modifies how
-              -- its own object can be cast as functioning "in any zone from which
-              -- it could be played or cast" -- so it is appended beside the zone's
-              -- own list rather than replacing it, and LAST, so `firstOffered`
-              -- still reads the printed cost.
-              --
-              -- CR 118.9d wraps it in `withAdditional` for flashback's reason. The
-              -- inset frame's POWER AND TOUGHNESS ride the tag rather than the
-              -- cost: nothing about the price depends on them, and
-              -- Parun.Engine.Projection.View.withPrototype reads them back off
-              -- the keyword once Parun.Engine.Cast has stamped the choice.
-              --
-              -- The keywords are read off the PROJECTION, bestow's read and for
-              -- rule 613.1's reason.
-              prototyped =
-                fmap
-                  (\prototype -> CandidateCost.plain (Just (Keyword.Type.Prototype prototype)) (withAdditional Cost.MkCost {Cost.mana = Just (Prototype.cost prototype), Cost.components = []}))
-                  (Keyword.prototypes keywords)
               -- CR 702.140a: mutate, offered from EVERY zone for bestow's reason
               -- -- rule 702.140a's static ability "functions while the spell with
               -- mutate is on the stack", which CR 113.6e reaches from wherever the
@@ -1098,6 +1118,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                         []
                         Nothing
                         []
+                        Nothing
                  in Foldable.concatMap
                       (\emerge -> fmap (offer emerge) (victims (Maybe.fromMaybe (Filter.Type.HasCardType CardType.Creature) (Emerge.quality emerge))))
                       (Keyword.emergeCosts onStack)
@@ -1266,22 +1287,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                   offer@(price, instead, _, asThoughFlash) <- PlayerEffect.ratherThanManaCost (castChoice pid oid gs) pid oid gs
                   let free = permissionCost price face
                   pure ((untagged (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just offer, CandidateCost.instantSpeed = asThoughFlash})
-              -- `freeCast` applied to a prototyped cast, which is not itself an
-              -- alternative cost (Blitz Automaton's and Phyrexian Fleshgorger's
-              -- rulings of 2022-10-14): asked on the prototyped board and priced
-              -- off the inset frame's mana cost (CR 719.3a / 719.3b), tagged
-              -- Prototype for `prototyped`'s reason. The scenarios
-              -- kentaro-the-smiling-cat-pays-3-for-a-prototyped-blitz-automaton
-              -- and as-foretold-casts-a-prototyped-blitz-automaton-for-0-at-3-time-counters
-              -- prove it.
-              prototypedFree =
-                do
-                  prototype <- Keyword.prototypes keywords
-                  board <- PlayerEffect.prototypedReading projected oid gs
-                  offer@(price, instead, _, asThoughFlash) <- PlayerEffect.ratherThanManaCost (castChoice pid oid board) pid oid board
-                  let free = permissionCost price face {Face.manaCost = Just (Prototype.cost prototype)}
-                  pure ((CandidateCost.plain (Just (Keyword.Type.Prototype prototype)) (free {Cost.components = instead <> Cost.components free})) {CandidateCost.granted = Just offer, CandidateCost.instantSpeed = asThoughFlash})
-              ordinary = untagged printed : alternatives <> bestowed <> prototyped <> mutated <> evoked <> emerged <> surged <> spectacled <> prowled <> freerun <> freeCast <> prototypedFree
+              ordinary = untagged printed : alternatives <> bestowed <> mutated <> evoked <> emerged <> surged <> spectacled <> prowled <> freerun <> freeCast
            in -- CR 118.8 / 601.2b: every candidate below owes this face's choice
               -- costs, whichever of them the caster announces, so the expansion
               -- wraps the whole list rather than any one arm of it. The zone is
@@ -1419,6 +1425,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                                 []
                                 Nothing
                                 []
+                                Nothing
                             tappingNone cost = CandidateCost.plain (Just (Keyword.Type.Harmonize cost)) (withAdditional cost)
                          in Foldable.concatMap
                               (\cost -> tappingNone cost : fmap (tappingOne cost) tappable)
