@@ -30,6 +30,7 @@ import qualified Parun.Extra.Natural as Natural.Extra
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Actor as Actor
@@ -1072,9 +1073,9 @@ data View = MkView
     -- CR 113.3's four kinds, keywords and intrinsic abilities included? What
     -- Filter.HasAbility asks. The abilities it reads are the ones the object
     -- HAS, so CR 702.29b's cycling counts in a graveyard. LAZY, for
-    -- activatedAbilityCosts' reason, whose disjunct it is. For Just a name, does
-    -- one of them carry it (Count.characteristicsHaveNamedAbility)?
-    hasAbility :: Maybe AbilityName.AbilityName -> Bool,
+    -- activatedAbilityCosts' reason, whose disjunct it is. For Just a trait, does
+    -- one of them have it (Count.characteristicsHaveAbility)?
+    hasAbility :: Maybe AbilityTrait.AbilityTrait -> Bool,
     -- CR 702.184c / 702.179d: what this candidate gives its controller. The
     -- projected mirror of ProjectedCharacteristics.controllerGrants -- read off
     -- the projection, and empty for a printed face, CR 113.6 leaving Tapestry
@@ -3897,7 +3898,7 @@ matches context view predicate = case predicate of
   Filter.HasActivatedAbility kind costs -> Foldable.any (\(k, cost) -> Foldable.all (== k) kind && reachesCost costs cost) (activatedAbilityCosts view)
   -- CR 113.1a, applied by the builder that holds the abilities, the arm above's
   -- posture.
-  Filter.HasAbility name -> hasAbility view name
+  Filter.HasAbility trait -> hasAbility view trait
   -- CR 400.1 off Object.zone, a live read like `token` and `tapped` above: the
   -- object moves and the atom answers about where it is NOW. That is what makes
   -- it answer CR 601.2's "from where it is" at a cast gate, which runs before CR

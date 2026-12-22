@@ -78,6 +78,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
@@ -3235,7 +3236,7 @@ hasAbilityNames value =
   let tagged o = Foldable.elem (Pair.MkPair (Json.String.MkString (Text.pack "type")) (Value.String (Json.String.MkString (Text.pack "HasAbility")))) (Json.Object.unwrap o)
       here = case value of
         Value.Object o | tagged o -> case Codec.decode (Filter.Codec.codec Keyword.Codec.codec) value of
-          Right (Filter.Type.HasAbility (Just name)) -> [name]
+          Right (Filter.Type.HasAbility (Just (AbilityTrait.IsNamed name))) -> [name]
           _ -> []
         _ -> []
    in here <> case value of
@@ -3262,7 +3263,7 @@ onMusicianGrant f face =
 
 -- The doctored reader: the filter names an ability nobody declares.
 renamedRead :: ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card)
-renamedRead m = m {ModifyTarget.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (SlotName.MkSlotName (Text.pack "target")) (Filter.Type.Not (Filter.Type.HasAbility (Just (AbilityName.MkAbilityName (Text.pack "nobody"))))))}
+renamedRead m = m {ModifyTarget.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (SlotName.MkSlotName (Text.pack "target")) (Filter.Type.Not (Filter.Type.HasAbility (Just (AbilityTrait.IsNamed (AbilityName.MkAbilityName (Text.pack "nobody")))))))}
 
 -- The doctored grant: the triggered ability carries no name.
 unnamedGrant :: ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card)

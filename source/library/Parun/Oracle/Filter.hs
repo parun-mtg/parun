@@ -12,6 +12,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -164,6 +165,7 @@ phraseJoining joining f named = case f of
     [qualifier (Text.pack "without " <> Text.toLower word) (Text.pack "without " <> Text.toLower word)]
   -- Ruxa, Patient Professor.
   Filter.Not (Filter.HasAbility Nothing) -> [qualifier (Text.pack "with no abilities") (Text.pack "with no abilities")]
+  Filter.HasAbility (Just AbilityTrait.IsManaAbility) -> [qualifier (Text.pack "with a mana ability") (Text.pack "with mana abilities")]
   Filter.Not Filter.IsSource -> [adjective (Text.pack "other")]
   -- Another of the mode's objects than the one a slot names (Fall of the
   -- Hammer).

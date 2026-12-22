@@ -40,9 +40,9 @@
                                     "value": "Artifact"
                                   },
                                   {
-                                    "type": "HasActivatedAbility",
+                                    "type": "HasAbility",
                                     "value": {
-                                      "kind": "ManaAbility"
+                                      "type": "IsManaAbility"
                                     }
                                   }
                                 ]

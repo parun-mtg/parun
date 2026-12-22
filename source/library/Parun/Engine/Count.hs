@@ -42,6 +42,7 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural.Extra
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.AbilityTrait as AbilityTrait
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
@@ -2400,10 +2401,13 @@ grantHeld lapsed = maybe True (\x -> Set.notMember x lapsed) . ActivatedAbility.
 -- empties them and a later grant refills them; the lists no layer writes, and
 -- CR 306.5b's and CR 310.4b's intrinsic abilities, count unless that wipe
 -- applied (PC.lostAbilities). Spell abilities count on an instant or a
--- sorcery only (CR 113.3a). For Just a name, characteristicsHaveNamedAbility.
-characteristicsHaveAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> PC.ProjectedCharacteristics -> Maybe AbilityName.AbilityName -> Bool
-characteristicsHaveAbility activated pc =
-  maybe (characteristicsHaveAnyAbility activated pc) (\name -> characteristicsHaveNamedAbility name pc)
+-- sorcery only (CR 113.3a). For Just a name, characteristicsHaveNamedAbility; for
+-- a mana ability, those lists alone, no keyword minting a triggered one.
+characteristicsHaveAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> PC.ProjectedCharacteristics -> Maybe AbilityTrait.AbilityTrait -> Bool
+characteristicsHaveAbility activated pc trait = case trait of
+  Nothing -> characteristicsHaveAnyAbility activated pc
+  Just (AbilityTrait.IsNamed name) -> characteristicsHaveNamedAbility name pc
+  Just AbilityTrait.IsManaAbility -> ManaAbility.anyManaAbility activated (PC.triggeredAbilities pc)
 
 characteristicsHaveAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> PC.ProjectedCharacteristics -> Bool
 characteristicsHaveAnyAbility activated pc =
