@@ -4439,9 +4439,8 @@ giveAnotherOfEachKind source controller before permanents players = do
   -- and data/scenarios/all-will-be-one-joins-a-players-counter-kinds-and-splits-players-under-urzas-armor.json
   -- prove it.
   Event.simultaneously $ do
-    Foldable.for_ permanents $ \oid ->
-      Foldable.for_ (objectKinds before oid) $ \kind -> Event.putCounters (CounterCause.ByEffect controller) oid kind 1
-    Monad.void (Event.putPlayerCounters (fmap (\(pid, kind) -> (CounterCause.ByEffect controller, pid, kind, 1)) given))
+    Monad.void (Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (fmap (\oid -> (oid, Map.fromList (fmap (\kind -> (kind, 1)) (objectKinds before oid)))) permanents))
+    Monad.void (Event.putPlayerCounters (fmap (\pid -> (CounterCause.ByEffect controller, pid, Map.fromList (fmap (\(_, kind) -> (kind, 1)) (filter ((== pid) . fst) given)))) (ListUtils.nubOrd (fmap fst given))))
 
 -- CR 603.7c: stamp the land an earthbend animated onto the resolving object, so
 -- the environment the arming opcode captures next carries it. Parun.Engine.Earthbend's

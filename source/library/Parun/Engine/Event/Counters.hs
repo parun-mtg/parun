@@ -12,6 +12,7 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Event.Record as Record
@@ -111,9 +112,13 @@ flushEnteringCounters :: ObjectId.ObjectId -> Game.Type.Game ()
 flushEnteringCounters oid = do
   pending <- takeEnteringCounters oid
   gs <- State.get
-  Monad.unless (Map.null pending) . Record.simultaneously . Foldable.for_ (Map.toAscList pending) $ \(named, counters) ->
-    Foldable.for_ (Replacement.enteringPutter gs oid named) $ \putter ->
-      Foldable.traverse_ (\(kind, n) -> Monad.void (settleCounters putter oid kind n)) (Map.toAscList counters)
+  Monad.unless (Map.null pending) . Record.simultaneously . Monad.void $
+    settleCounters
+      ( do
+          (named, counters) <- Map.toAscList pending
+          putter <- Maybe.maybeToList (Replacement.enteringPutter gs oid named)
+          pure (putter, oid, counters)
+      )
 
 -- The counters pending for an entering object, cleared; a diverted one drops
 -- them, since it never entered (CR 614.6).
@@ -124,59 +129,57 @@ takeEnteringCounters oid = do
   pure pending
 
 -- The WRITE-AND-EMIT half of putCounters, with no CR 616.1 loop in front of it:
--- the counters have already been settled and this records them. Its second caller
--- is flushEnteringCounters below, where CR 616.1 ran at the ENTRY level and running
+-- the counters have already been settled and this records them, each placement a
+-- putter, a permanent and its kinds, answering what landed. Its second caller
+-- is flushEnteringCounters above, where CR 616.1 ran at the ENTRY level and running
 -- it again here would let one row apply twice.
 --
--- Not a second funnel. putCountersWithin is still the only door that both settles and
--- writes; this is that door's tail, shared rather than copied.
-settleCounters :: PlayerId.PlayerId -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
-settleCounters putter target settledKind settledCount
-  | settledCount == 0 = pure 0
-  | otherwise = do
-      gs <- State.get
-      -- No write and no event for an object that is not there. Map.adjust on a
+-- Not a second funnel. putCountersTogether is still the only door that both settles
+-- and writes; this is that door's tail, shared rather than copied.
+--
+-- The placements are simultaneous (CR 608.2f), so what may land is asked of the
+-- board before any of them.
+settleCounters :: [(PlayerId.PlayerId, ObjectId.ObjectId, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)] -> Game.Type.Game [Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural]
+settleCounters placements = do
+  gs <- State.get
+  let -- No write and no event for an object that is not there. Map.adjust on a
       -- missing id is a silent no-op, so proceeding would record a placement
-      -- the state does not show. ONE lookup answers both questions -- whether
-      -- the object exists, and how many counters of the kind it already had.
-      case Game.lookupObject target gs of
-        Nothing -> pure 0
-        -- CR 101.2 with CR 122.6: a FENCE behind the two gates ahead of CR
-        -- 616.1's loops -- putCountersWithin's, and Replacement's
-        -- matchingEnteringCounters for the counters an object enters with, where
-        -- a later entry row (a copy rewrite) may still change what the permanent
-        -- is after a counter row was matched.
-        --
-        -- NOT a CR 614.16 replacement: that rule scales a placement that was
-        -- possible, and these cards say "can't". See
-        -- Parun.Types.CounterRestriction.
-        Just _ | CounterRestriction.prohibited target settledKind gs -> pure 0
-        Just obj -> do
-          -- CR 613.7c: the counters arriving get a timestamp, and the ones of
-          -- that kind already there get the same one.
-          ts <- State.state Game.freshTimestamp
-          let before = Map.findWithDefault 0 settledKind (Object.counters obj)
-              bump o =
-                o
-                  { Object.counters = Map.insertWith (+) settledKind settledCount (Object.counters o),
-                    Object.counterTimestamps = Map.insert settledKind ts (Object.counterTimestamps o)
-                  }
-              bumped g = g {GameState.objects = Map.adjust bump target (GameState.objects g)}
-          -- CR 122.6's placement, recorded AFTER the write and from the SETTLED
-          -- count, so a Doubling Season that turned one counter into two records
-          -- the crossing the board actually saw. The before/after pair is what
-          -- CR 715.2b's chapter ability reads.
-          --
-          -- Guarded by the same `settledCount > 0` the write is: an event
-          -- recorded for a placement that did not happen would fire a chapter
-          -- ability off nothing.
-          --
-          -- CR 608.2i: and beside it the object as the counters landed, which
-          -- exists because `obj` does.
-          State.modify' $ \g ->
-            let placed = bumped g
-             in maybe placed (\snapshot -> Record.recordEvent (GameEvent.CountersPut (CountersPlaced.MkCountersPlaced putter target settledKind before (before + settledCount) snapshot)) placed) (Projection.objectSnapshot target placed)
-          pure settledCount
+      -- the state does not show.
+      --
+      -- CR 101.2 with CR 122.6: `prohibited` is a FENCE behind the two gates
+      -- ahead of CR 616.1's loops -- putCountersTogether's, and Replacement's
+      -- matchingEnteringCounters for the counters an object enters with, where
+      -- a later entry row (a copy rewrite) may still change what the permanent
+      -- is after a counter row was matched.
+      --
+      -- NOT a CR 614.16 replacement: that rule scales a placement that was
+      -- possible, and these cards say "can't". See
+      -- Parun.Types.CounterRestriction.
+      lands target kind n = n > 0 && Maybe.isJust (Game.lookupObject target gs) && not (CounterRestriction.prohibited target kind gs)
+      landing = fmap (\(putter, target, kinds) -> (putter, target, Map.filterWithKey (lands target) kinds)) placements
+  written <- fmap Foldable.concat . Traversable.for landing $ \(putter, target, kinds) ->
+    Traversable.for (Map.toAscList kinds) $ \(kind, n) -> do
+      before <- State.gets (maybe 0 (Map.findWithDefault 0 kind . Object.counters) . Game.lookupObject target)
+      -- CR 613.7c: the counters arriving get a timestamp, and the ones of
+      -- that kind already there get the same one.
+      ts <- State.state Game.freshTimestamp
+      let bump o =
+            o
+              { Object.counters = Map.insertWith (+) kind n (Object.counters o),
+                Object.counterTimestamps = Map.insert kind ts (Object.counterTimestamps o)
+              }
+      State.modify' (\g -> g {GameState.objects = Map.adjust bump target (GameState.objects g)})
+      pure (target, CountersPlaced.MkCountersPlaced putter target kind before (before + n))
+  -- CR 122.6's placement, recorded AFTER every write and from the SETTLED
+  -- count, so a Doubling Season that turned one counter into two records
+  -- the crossing the board actually saw. The before/after pair is what
+  -- CR 715.2b's chapter ability reads.
+  --
+  -- CR 608.2i: and beside it the object as the counters landed.
+  Foldable.for_ written $ \(target, placed) ->
+    State.modify' $ \g ->
+      maybe g (\snapshot -> Record.recordEvent (GameEvent.CountersPut (placed snapshot)) g) (Projection.objectSnapshot target g)
+  pure (fmap (\(_, _, kinds) -> kinds) landing)
 
 -- | CR 614.1c's counter half, placed for every row that carries one:
 -- EntryRewrite.WithCounters' whole payload, the kinds chosen from
@@ -350,7 +353,7 @@ moveToughness oid delta gs =
 -- `removeCounters` over a bare state, for a caller inside a pure fold.
 --
 -- Modification.LoyaltyIsToughness: loyalty counters this permanent would lose
--- lower its toughness instead, putCountersWithin's redirect.
+-- lower its toughness instead, putCountersTogether's redirect.
 removeCountersPure :: ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 removeCountersPure oid kind n gs
   | n == 0 = gs

@@ -30,8 +30,8 @@ import qualified Parun.Types.SlotName as SlotName
 -- one counter of each kind among a group (Exotic Pets) is
 -- Parun.Types.PutCounterOfEachKind.
 --
--- Each named permanent gets its OWN call to Event.putCounters, because CR 614.16
--- replaces one placement at a time: a Hardened Scales seeing three creatures gets
+-- Each named permanent is its own event for CR 616.1, whatever the kinds put on
+-- it (Event.putCountersTogether): a Hardened Scales seeing three creatures gets
 -- three opportunities, not one.
 --
 -- TOTALATMOST is Clockwork Beast's "this ability can't cause the total number of

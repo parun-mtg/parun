@@ -1468,7 +1468,7 @@ processDamage settle events = do
                       -- placements go through putPlayerCounters together.
                       Recipient.ToPlayer pid ->
                         pure
-                          (Monad.guard (poison > 0) *> [(cause, pid, PlayerCounterKind.Poison, poison)])
+                          (Monad.guard (poison > 0) *> [(cause, pid, Map.singleton PlayerCounterKind.Poison poison)])
                       Recipient.ToPile _ -> pure []
   -- CR 120.3f: lifelink damage gains its source's controller that much life, IN
   -- ADDITION to the damage's other results. A pass of its own over the same
