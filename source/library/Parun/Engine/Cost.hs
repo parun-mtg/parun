@@ -573,24 +573,30 @@ withSpendRules face candidate =
 -- ability that offered a cost (CR 702.34a), and a choice printed inside an
 -- additional cost is not one.
 --
--- Nor is the branch recorded as a branch: what CR 701.4b's "if a [quality] was
--- beheld" reads is the SLOT the chosen option's own payment bound
--- (Binding.beheldObject), so no clause has to ask which candidate carried it.
+-- The branch is recorded by its index (CandidateCost.printedChoices), which CR
+-- 607.2i's "whether that cost was paid" reads where two options bind the same
+-- slot (Lethal Throwdown). CR 701.4b's "if a [quality] was beheld" reads the
+-- slot the option's own payment bound instead (Binding.beheldObject).
 choiceVariants :: Face.Face card -> CandidateCost.CandidateCost -> [CandidateCost.CandidateCost]
 choiceVariants face candidate =
-  fmap (\cost -> candidate {CandidateCost.cost = cost}) (withChoices (Face.additionalCostChoices face) (CandidateCost.cost candidate))
+  fmap (\(chosen, cost) -> candidate {CandidateCost.cost = cost, CandidateCost.printedChoices = chosen}) (indexedChoices (Face.additionalCostChoices face) (CandidateCost.cost candidate))
 
 -- | One cost per way of paying these choices beside `cost`, the product over
 -- them in printed order. A spell's (`choiceVariants`) and an activated
 -- ability's (Parun.Engine.Activatable.costsFor, CR 602.2b) are the same
 -- expansion.
 withChoices :: [CostChoice.CostChoice] -> Cost.Cost Keyword.Type.Keyword -> [Cost.Cost Keyword.Type.Keyword]
-withChoices choices cost =
+withChoices choices = fmap snd . indexedChoices choices
+
+-- | `withChoices` with the index of the option each choice took, in printed
+-- order.
+indexedChoices :: [CostChoice.CostChoice] -> Cost.Cost Keyword.Type.Keyword -> [([Natural.Type.Natural], Cost.Cost Keyword.Type.Keyword)]
+indexedChoices choices cost =
   let variants costs choice = do
-        sofar <- costs
-        option <- NonEmpty.toList (CostChoice.unwrap choice)
-        pure (plus sofar option)
-   in Foldable.foldl' variants [cost] choices
+        (chosen, sofar) <- costs
+        (index, option) <- zip [0 ..] (NonEmpty.toList (CostChoice.unwrap choice))
+        pure (chosen <> [index], plus sofar option)
+   in Foldable.foldl' variants [([], cost)] choices
 
 -- | CR 702.48a: offering, an optional ADDITIONAL cost, so a candidate is offered
 -- as it stands and once more per sacrificeable [quality] permanent, which
@@ -1087,6 +1093,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                         []
                         []
                         Nothing
+                        []
                  in Foldable.concatMap
                       (\emerge -> fmap (offer emerge) (victims (Maybe.fromMaybe (Filter.Type.HasCardType CardType.Creature) (Emerge.quality emerge))))
                       (Keyword.emergeCosts onStack)
@@ -1406,6 +1413,7 @@ candidateCostsGiven permitted projected spell pid name oid gs =
                                 []
                                 []
                                 Nothing
+                                []
                             tappingNone cost = CandidateCost.plain (Just (Keyword.Type.Harmonize cost)) (withAdditional cost)
                          in Foldable.concatMap
                               (\cost -> tappingNone cost : fmap (tappingOne cost) tappable)

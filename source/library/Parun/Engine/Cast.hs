@@ -5054,6 +5054,9 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- CR 118.8b: how many times each printed optional cost was
                   -- paid, under Binding.optionalCostPaid.
                   paidOptional = Map.fromList (zipWith (\index (_, times) -> (Binding.optionalCostPaid index, Binding.toAmount times)) [0 ..] printedPaid)
+                  -- CR 607.2i: which option of each printed cost choice was
+                  -- announced, under Binding.additionalCostChosen.
+                  paidChoices = Map.fromList (zipWith (\index option -> (Binding.additionalCostChosen index, Binding.toAmount option)) [0 ..] (CandidateCost.printedChoices chosenCandidate))
                   -- CR 118.9: the permission's alternative cost, laid over the
                   -- candidate before its additional costs; `usable` leaves no
                   -- way it refuses, so the fallback is never taken.
@@ -5460,7 +5463,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                                 g
                                   { GameState.objects =
                                       Map.adjust
-                                        (\o -> o {Object.bindings = Map.union (Binding.copyStamps (Object.bindings o)) (stampChooser (Binding.setAnnouncedTargets chosen (Binding.setYou pid (Binding.setTriggerSource sid (Target.stampChoosers slots seats (Target.stampDefendingPlayers sid slots chosen g (Map.unions [paidAlternative, paidOptional, Binding.fromAnnounced counts, Binding.setDivisions divisions (Binding.fromChoices chosen boundX chosenModes)])))))))})
+                                        (\o -> o {Object.bindings = Map.union (Binding.copyStamps (Object.bindings o)) (stampChooser (Binding.setAnnouncedTargets chosen (Binding.setYou pid (Binding.setTriggerSource sid (Target.stampChoosers slots seats (Target.stampDefendingPlayers sid slots chosen g (Map.unions [paidAlternative, paidOptional, paidChoices, Binding.fromAnnounced counts, Binding.setDivisions divisions (Binding.fromChoices chosen boundX chosenModes)])))))))})
                                         sid
                                         (GameState.objects g)
                                   }

@@ -538,13 +538,17 @@ merge2 l r =
           -- CR 702.102b: both halves' choice costs, additionalCosts' reason -- a
           -- fused split spell owes every additional cost both halves print, and
           -- two choices are two announcements rather than one (CR 118.8a).
+          --
+          -- Unprinted: a split card whose halves both print one, whose option
+          -- is bound per index into this list (Binding.additionalCostChosen);
+          -- Parun.CardSpec's cardSplitsIndexedCosts keeps it out of card data.
           Face.additionalCostChoices = Face.additionalCostChoices l <> Face.additionalCostChoices r,
           -- CR 702.102b: both halves' optional costs, for the same reason.
           --
           -- Unprinted: a split card whose halves both print one. Its count is
           -- bound per index into this list (Binding.optionalCostPaid), so the
           -- right half's first would read the left's; Parun.CardSpec's
-          -- cardSplitsOptionalCosts keeps it out of card data.
+          -- cardSplitsIndexedCosts keeps it out of card data.
           Face.optionalCosts = Face.optionalCosts l <> Face.optionalCosts r,
           -- Left-biased, with Face.spell, which merge2 also leaves as the left
           -- half's: CR 700.2h's costs index THAT half's modes, so the right

@@ -96,15 +96,19 @@ data CandidateCost = MkCandidateCost
     -- | CR 702.152b: which of the spell's instances of `keyword` offers this
     -- candidate, for a Parun.Engine.Keyword.castPerInstance one once the spell
     -- is on the stack; Nothing otherwise.
-    instanced :: Maybe KeywordInstance.KeywordInstance
+    instanced :: Maybe KeywordInstance.KeywordInstance,
+    -- | CR 118.8 / 601.2b: which option of each of the face's printed cost
+    -- choices this candidate pays, by index, in Face.additionalCostChoices'
+    -- order. Parun.Engine.Cast binds each under Binding.additionalCostChosen.
+    printedChoices :: [Natural.Natural]
   }
   deriving (Eq, Ord, Show)
 
 -- | A candidate bringing no reduction, no window of its own, no delayed ability,
--- no printed alternative, no grant, no spend rule, no entry counters and no
--- instance.
+-- no printed alternative, no grant, no spend rule, no entry counters, no
+-- instance and no printed choice.
 plain :: Maybe Keyword.Keyword -> Cost.Cost Keyword.Keyword -> CandidateCost
-plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing
+plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing []
 
 -- | CR 118.6: the unpayable cost, untagged. No gate offers it, so it is also
 -- the answer a cast's or activation's own gate refuses at Prompt.ChooseCost:
