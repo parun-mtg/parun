@@ -68,7 +68,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.3e: Mjolnir's Might deals 4 damage and lets you play the top card of your library until the end of your next turn",
+  "description": "CR 611.2a: Mjolnir's Might deals 4 damage and lets you play the top card of your library until the end of your next turn",
   "timeline": [
     {
       "do": {

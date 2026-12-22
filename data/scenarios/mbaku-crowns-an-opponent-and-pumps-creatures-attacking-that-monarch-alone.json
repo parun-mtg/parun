@@ -144,7 +144,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.4 / 724: M'Baku makes target opponent the monarch, then pumps a creature attacking an opponent who is the monarch",
+  "description": "CR 603.4 / 726.1: M'Baku makes target opponent the monarch, then pumps a creature attacking an opponent who is the monarch",
   "note": "Attacking alice is not attacking her opponent; dave is an opponent who is not the monarch.",
   "timeline": [
     {
