@@ -19,6 +19,10 @@
           {
             "card": "Ornithopter",
             "label": "thopter"
+          },
+          {
+            "card": "Air Elemental",
+            "label": "air"
           }
         ],
         "hand": [
@@ -114,7 +118,7 @@
       "refuse": {
         "ChooseTargets": {
           "targets": [
-            "$bears",
+            "$elves",
             "$wurm"
           ]
         }
