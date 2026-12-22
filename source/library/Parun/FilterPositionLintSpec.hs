@@ -3832,7 +3832,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- exactly as an ordinary trigger's is); Venerable
     -- Warsinger, whose X is CR 603.2's own event amount; Stir the Grave, the first
     -- on a SPELL, whose X CR 601.2b announces one step before CR 601.2c chooses the
-    -- target, and Blue Sun's Twilight, Confront the Past and Profane Command (in one mode) and Agadeem's
+    -- target, and Blue Sun's Twilight, Confront the Past, Profane Command and Kozilek's Command (each in one mode) and Agadeem's
     -- Awakening (in an any-number slot) likewise; Dune Drifter, on an ENTERS trigger, whose X CR 107.3m inherits
     -- from the spell that became its source, as does Kinetic Ooze's in an
     -- up-to-one slot, and Thieving Skydiver, whose X is its kicker's; Synthetic Borrowed Exhumation, the first whose slot is also JOINTLY
@@ -3924,6 +3924,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [ ("Celestine, the Living Saint", 1),
         ("Puca's Covenant", 1),
         ("Puca's Mischief", 1),
+        ("Kozilek's Command", 1),
         ("Moseo, Vein's New Dean", 1),
         ("Ratchet, Field Medic", 1),
         ("Venerable Warsinger", 1),
