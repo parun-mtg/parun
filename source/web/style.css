@@ -681,8 +681,8 @@ body.busy #app .step-buttons button {
 /* And the builder's Add buttons on the search's rows and the basic lands,
    whose rows keep their shape as cards are added (Parun.Web.Builder's
    "copies"), so a quick tap queued meanwhile adds its card too. */
-body.busy #app .builder-search .result button.add,
-body.busy #app .builder-search .basics button {
+body.busy #app .card-search .result button.add,
+body.busy #app .card-search .basics button {
   pointer-events: auto;
 }
 
@@ -883,6 +883,14 @@ body.busy .turn-bar .settings-button > svg {
   .sections {
     order: 1;
     flex-basis: 100%;
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+
+  #app .sections button.section {
+    flex: 1 1 auto;
+    padding: 8px 4px;
+    text-align: center;
   }
 }
 
@@ -5571,7 +5579,7 @@ main.builder {
   }
 }
 
-.builder-search {
+.card-search {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -5634,8 +5642,8 @@ main.builder {
 }
 
 @media (max-width: 899px) {
-  main.builder .filters:not(.open),
-  .builder-body.deck-shown .builder-search,
+  .card-search .filters:not(.open),
+  .builder-body.deck-shown .card-search,
   .builder-body:not(.deck-shown) .builder-deck {
     display: none;
   }
@@ -5677,7 +5685,7 @@ main.builder {
 /* The search's filters: the colours as the Decks screen draws them, the
    mana value as its menus, and each card type a chip, pressed in the act's
    tint. */
-main.builder .filters,
+.card-search .filters,
 .basics {
   display: flex;
   flex-wrap: wrap;
@@ -5726,15 +5734,15 @@ main.builder .filters,
   font-size: 13px;
 }
 
-/* The results, a row each in a panel: name, cost, type line, how many
-   are in the deck or left in the pool, and Add. */
-.builder-search .results {
+/* The results, a row each in a panel: name, cost and type line, and in the
+   builder how many are in the deck or left in the pool, and Add. */
+.card-search .results {
   display: flex;
   flex-direction: column;
   padding: 4px 16px;
 }
 
-.builder-search .result {
+.card-search .result {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -5743,11 +5751,11 @@ main.builder .filters,
   border-top: 1px solid var(--line);
 }
 
-.builder-search .result:first-child {
+.card-search .result:first-child {
   border-top: 0;
 }
 
-.builder-search .result .type-line {
+.card-search .result .type-line {
   flex: 1;
   min-width: 0;
   padding-bottom: 0;
@@ -5759,7 +5767,7 @@ main.builder .filters,
   text-overflow: ellipsis;
 }
 
-.builder-search .result .copies {
+.card-search .result .copies {
   min-width: 1.6em;
   white-space: nowrap;
   padding: 2px 8px;
@@ -5772,11 +5780,11 @@ main.builder .filters,
   text-align: center;
 }
 
-.builder-search .result .copies:empty {
+.card-search .result .copies:empty {
   display: none;
 }
 
-.builder-search .result .left {
+.card-search .result .left {
   color: var(--muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
@@ -5912,8 +5920,9 @@ main.builder .filters,
   padding-left: 1.2em;
 }
 
-/* A card read, the question on leaving, and a pool being pasted: a sheet
-   over the foot of the screen, the pasting panel at its top. */
+/* A card read, in the builder and on a narrow Cards screen, the question on
+   leaving, and a pool being pasted: a sheet over the foot of the screen, the
+   pasting panel at its top. */
 .card-reading,
 main.builder .leave,
 .paste-pool {
@@ -5944,6 +5953,31 @@ main.builder .leave {
   }
 }
 
+/* A card of many faces scrolls within its sheet, its Close kept in view at
+   the foot. */
+.card-reading {
+  max-height: 78dvh;
+  overflow-y: auto;
+  padding-bottom: 0;
+}
+
+.card-reading .card-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 0 16px;
+  background: var(--surface);
+}
+
+/* A face's name with its cost at the end of its row. */
+.card-reading .face-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .card-reading h2 {
   font-size: 22px;
   font-weight: 700;
@@ -5955,15 +5989,76 @@ main.builder .leave {
   font-weight: 600;
 }
 
-.card-reading .face-name {
+.card-reading h3 {
   margin-top: 8px;
   font-size: 15px;
   font-weight: 700;
 }
 
-#app .card-reading > button {
-  justify-self: end;
-  margin-top: 8px;
+/* ---------- The Cards screen (Parun.Web.Cards) ---------- */
+
+/* The search, and from 900px the card read in a column beside it that
+   stays in view; narrower, the card is the builder's sheet. */
+main.cards-screen {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  padding: 24px max(16px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.cards-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.cards-head h1 {
+  flex-grow: 1;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.cards-head select {
+  max-width: 100%;
+}
+
+@media (min-width: 900px) {
+  main.cards-screen {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+    padding: 24px 28px;
+  }
+
+  .cards-screen .card-reading {
+    position: sticky;
+    top: 24px;
+    bottom: auto;
+    left: auto;
+    transform: none;
+    width: auto;
+    max-height: calc(100dvh - 48px);
+    box-shadow: none;
+  }
+
+  .cards-screen .card-none {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 899px) {
+  .cards-screen .card-none {
+    display: none;
+  }
+
+  /* Room under the last results to scroll them clear of the sheet. */
+  main.cards-screen.detailing {
+    padding-bottom: 80dvh;
+  }
 }
 
 main.builder .leave {
