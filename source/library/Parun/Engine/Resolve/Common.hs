@@ -188,6 +188,7 @@ import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.History as History
+import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -274,6 +275,7 @@ import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.Sacrifice as Sacrifice
+import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SearchDestination as SearchDestination
@@ -2838,6 +2840,22 @@ mayBeActedOn act resolving source controller oid gs =
         CausedAct.Sacrifice -> not (ObjectRestriction.prohibited RestrictedAction.Sacrifice oid gs) && Foldable.all by (Projection.controllerOf oid gs)
         CausedAct.Exile -> by controller
 
+-- CR 608.2d / 701.21a: may this resolution have the player its instruction
+-- addresses (sacrificerFor) sacrifice `oid`? Only a permanent that player
+-- controls, so one that has left the battlefield is none.
+sacrificeable :: Sacrificer.Sacrificer -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+sacrificeable sacrificer resolving source controller oid gs = case sacrificerFor sacrificer controller gs oid of
+  Just (pid, _) -> Projection.controllerOf oid gs == Just pid && mayBeActedOn CausedAct.Sacrifice resolving source controller oid gs
+  Nothing -> False
+
+-- CR 702.110a / 608.2d: the creatures this exploit may sacrifice, read by the
+-- offer (effectIsImpossible) and the executing arm (Objects.exploit) alike.
+exploitable :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+exploitable legal resolving source controller gs =
+  filter
+    (\oid -> sacrificeable Sacrificer.EffectController resolving source controller oid gs)
+    (Slots.battlefieldMatching legal resolving controller source gs (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]))
+
 -- CR 112.1 / 113.3: what `resolving` resolves as, a spell or an ability on
 -- the stack; Nothing off it, as a mana ability resolves (CR 605.3b) and no
 -- spell does.
@@ -3892,7 +3910,13 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.ControlPlayerNext {} -> False
         Effect.ControlPlayerThisResolution {} -> False
         Effect.Destroy {} -> False
-        Effect.Sacrifice {} -> False
+        -- CR 608.2d / 701.21a: nothing this resolution can have sacrificed, named
+        -- or to choose from (The Master, Multiplied; Assault Suit), so no "if you
+        -- do" pays off. The ogre-head-helm-offers-no-sacrifice and
+        -- birthing-ritual-offers-no-sacrifice scenarios prove both.
+        Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect ref sacrificer _ _) ->
+          let can oid = sacrificeable sacrificer resolving source controller oid gs
+           in choosesFromNone can ref || noneNamed can ref
         -- CR 701.3b: an attach to a fixed destination where no move would do
         -- anything -- the Equipment destroyed or animated in response (CR
         -- 301.5c), or already on that host
@@ -3945,7 +3969,13 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.Unattach ref ->
           let named = Slots.objectRefObjects legal resolving controller source gs ref
            in not (Foldable.null named) && Foldable.all ((== Just Nothing) . fmap Object.attachedTo . flip Game.lookupObject gs) named
-        Effect.MoveToZone (MoveToZone.MkMoveToZone ref zone _ _ _ _ _ _) -> choosesFromNone (\oid -> zone /= Zone.Exile || mayBeActedOn CausedAct.Exile resolving source controller oid gs) ref
+        -- CR 608.2d: nothing named or to choose from that the executing arm could
+        -- move -- each has changed zones (CR 400.7) or can't be exiled (CR
+        -- 101.2). The academy-rector-offers-no-exile and
+        -- king-macar-the-gold-cursed-makes-no-gold scenarios prove the two.
+        Effect.MoveToZone (MoveToZone.MkMoveToZone ref zone _ _ _ _ _ _) ->
+          let can oid = Maybe.isJust (Game.lookupObject oid gs) && (zone /= Zone.Exile || mayBeActedOn CausedAct.Exile resolving source controller oid gs)
+           in choosesFromNone can ref || noneNamed can ref
         -- CR 121.3's second sentence and CR 121.2b: a player an effect says can't
         -- draw can't choose an offered draw, nor one of more cards than a limit
         -- leaves. The drawers are the executing arm's own read.
@@ -4191,7 +4221,9 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.CounterAndMark {} -> False
         Effect.BecomeProtector {} -> False
         Effect.Mentor {} -> False
-        Effect.Exploit -> False
+        -- CR 702.110a: no creature it could sacrifice. The scenario
+        -- sidisi-undead-vizier-can-t-exploit-only-tokens-the-master-keeps proves it.
+        Effect.Exploit -> Foldable.null (exploitable legal resolving source controller gs)
         Effect.GiveGift -> False
         Effect.ItBecomes {} -> False
         Effect.ExileHaunting {} -> False
@@ -4256,7 +4288,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- CR 701.61a: neither half of forage can be carried out by a player holding
         -- fewer than three cards in their graveyard who controls no Food, which is
         -- Parun.Engine.Forage.canForage. The executing arm reads the same two pools.
-        Effect.Forage -> not (Forage.canForage (const True) controller gs)
+        Effect.Forage -> not (Forage.canForage (\oid -> sacrificeable Sacrificer.EffectController resolving source controller oid gs) controller gs)
         -- CR 701.36b states the empty board's outcome outright -- "if you control no
         -- creature tokens when instructed to populate, you won't create a token" -- so
         -- populating is a legal no-op rather than something CR 608.2d refuses.

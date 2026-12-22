@@ -131,6 +131,12 @@
       "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "View": {
           "of": "Stack",
@@ -170,12 +176,7 @@
       "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
-      "do": {
-        "Answer": {
-          "prompt": "ChooseOptional",
-          "with": "Exercises"
-        }
-      }
+      "do": "Pass"
     },
     {
       "turn": 1,
