@@ -1,0 +1,99 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Kaleidostone",
+            "label": "kal",
+            "ready": true
+          },
+          {
+            "card": "Sol Ring",
+            "label": "ring",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "w1",
+            "ready": true
+          },
+          {
+            "card": "Tezzeret, Betrayer of Flesh",
+            "counters": [
+              {
+                "key": {
+                  "type": "Loyalty"
+                },
+                "value": 1
+              }
+            ],
+            "label": "tez",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Fusion Elemental",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f / 605.3a: a mana ability activated to pay for the first activation of a turn does not take its reduction",
+  "final": [
+    {
+      "Count": {
+        "card": "Fusion Elemental",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "note": "Kaleidostone's {5} is {3}, its activation begun ahead of the Sol Ring activated in its own payment, so with one Wastes it pays for Fusion Elemental.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$kal",
+            "$ring",
+            "$w1"
+          ],
+          "object": "$spell"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

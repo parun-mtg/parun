@@ -1,0 +1,85 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Dimir Signet",
+            "label": "e1",
+            "ready": true
+          },
+          {
+            "card": "Dimir Signet",
+            "label": "e2",
+            "ready": true
+          },
+          {
+            "card": "Doubling Cube",
+            "label": "cube",
+            "ready": true
+          },
+          {
+            "card": "Tezzeret, Betrayer of Flesh",
+            "counters": [
+              {
+                "key": {
+                  "type": "Loyalty"
+                },
+                "value": 1
+              }
+            ],
+            "label": "tez",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Moroii",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f: a reduction of the first activation each turn makes one of a payment's activations cheaper, not each",
+  "note": "Two Dimir Signets net three mana with one of them free, and Doubling Cube's {3} would eat all of it, so Moroii's {2}{U}{B} is not offered.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $tez",
+            "ActivateManaAbility $e1",
+            "ActivateManaAbility $e2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

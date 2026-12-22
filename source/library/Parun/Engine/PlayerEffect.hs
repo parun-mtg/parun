@@ -2597,6 +2597,36 @@ nthActivation pid source criterion criteria aimedAt gs (TurnOrdinal.MkTurnOrdina
    in Turn.turnScopeAdmits (Count.scopePlayers (Projection.viewWithLastKnownAnywhere gs) (contextFor (Just pid) source gs) gs) gs scope (TurnRegisters.activePlayer (GameState.turn gs)) pid
         && countIs n admits (Foldable.toList (Turn.activationsThisTurn gs))
 
+-- Is this a reduction reaching only the nth activation of a turn (Tezzeret,
+-- Betrayer of Flesh)?
+reducesNthActivation :: PlayerEffect.PlayerEffect -> Bool
+reducesNthActivation effect =
+  let isActivations subject = case subject of
+        CostSubject.Activations _ -> True
+        CostSubject.Spells -> False
+        CostSubject.SpecialActions _ -> False
+        CostSubject.KeywordCosts _ -> False
+      isReduction change = case change of
+        CostChange.Reduce _ -> True
+        CostChange.Increase _ -> False
+        CostChange.Add _ -> False
+        CostChange.AtLeast _ -> False
+   in case effect of
+        PlayerEffect.ModifyCost modifier -> Maybe.isJust (CostModifier.onlyNth modifier) && isActivations (CostModifier.subject modifier) && isReduction (CostModifier.change modifier)
+        _ -> False
+
+-- Could activating an ability of `srcId` be the activation some reduction
+-- among `effects` counts to its nth, and so not leave it for a mana ability
+-- paying for it (CR 602.2b)? Asked of the source alone, whatever the reduction
+-- asks of the ability, which only understates what a payment can make. One
+-- counting targets counts no mana ability (CR 605.1a).
+countsTowardNth :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> GameState.GameState -> ObjectId.ObjectId -> Bool
+countsTowardNth effects gs srcId =
+  let counts (source, effect) = case effect of
+        PlayerEffect.ModifyCost modifier -> reducesNthActivation effect && Maybe.isNothing (CostModifier.whichTargets modifier) && matchesObjectFrom source (CostModifier.matching modifier) srcId gs
+        _ -> False
+   in Foldable.any counts effects
+
 -- CR 601.2c, asked of an earlier activation's or cast's recorded targets: does
 -- one match `aimedAt` (CostModifier.whichTargets), read from the perspective a
 -- current target is (`targetPerspective`)? True where nothing is asked.

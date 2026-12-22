@@ -34,6 +34,10 @@ data Activations = MkActivations
     -- | CR 601.2f / 602.2b: every total one activation's mana part could come
     -- to, the payer choosing among them (CR 118.7e).
     charges :: [ManaCost.ManaCost],
+    -- | CR 601.2f: the same where this is the activation a reduction of only the
+    -- nth in a turn reaches (Tezzeret, Betrayer of Flesh), which one activation
+    -- of a payment can be; empty where no such reduction changes the total.
+    chargesNext :: [ManaCost.ManaCost],
     -- | CR 107.3a: the counters this activation, at the X it announces, takes
     -- off its source; 0 for a cost fixing its own number, which `times` counts.
     counters :: Natural.Natural,
