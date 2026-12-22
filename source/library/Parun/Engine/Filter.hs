@@ -3931,7 +3931,8 @@ matches context view predicate = case predicate of
   -- CR 702.95b's "whether a creature is paired", off Object.paired. A live read of
   -- a STORED record, IsRingBearer's posture and not IsAttachedTo Source's: what
   -- CR 702.95e ends the pairing for is swept by Parun.Engine.Soulbond.endWhenBroken
-  -- before any player could receive priority, so no reader sees a lapsed row.
+  -- before any player could receive priority, so no reader sees a lapsed row. A
+  -- trigger's sample carries the pairing the event left (Projection.standingAt).
   Filter.IsPaired -> Maybe.isJust (paired view)
   -- CR 702.95b's "the creature another creature is paired with", asked as the
   -- candidate's own partner against the anchor. Both creatures carry the
