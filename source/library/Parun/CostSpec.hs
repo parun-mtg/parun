@@ -2569,15 +2569,15 @@ assistSpec s registry = Spec.describe s "Charging Binox" $ do
     mountain <- S.printingOf s registry "Mountain"
     plains <- S.printingOf s registry "Plains"
     let (spell, forestId, plainsIds, gs) = assistBoard 0 7 forest mountain plains binox
-        run alice bob = State.runState (Engine.runGameAsked (seeingAssist alice bob forestId (take 3 plainsIds)) gs (S.cast S.alice spell)) []
+        run alice bob = State.runState (Engine.runGameAsked (seeingAssist alice bob forestId (take 3 plainsIds)) (S.runningFor 7 gs) (S.cast S.alice spell)) []
         (_, seenKeep) = run OptionalDecision.Declines OptionalDecision.Declines
         (_, seenReverse) = run OptionalDecision.Exercises OptionalDecision.Declines
         ((_, neither), seenNeither) = run OptionalDecision.Exercises OptionalDecision.Exercises
     Spec.assertEqWith s "bob is asked with alice's reversed Forest untapped" (fmap (isTapped forestId) seenReverse) [False, False, False]
     Spec.assertEqWith s "and with her kept Forest tapped" (fmap (isTapped forestId) seenKeep) [True, True, True]
-    -- CR 104.4b: the stamp bob's question wrote survives the final restore,
+    -- CR 104.4b: the tally bob's question restarted survives the final restore,
     -- which for two reversals goes back to a state from before the cast.
-    Spec.assertEqWith s "CR 104.4b the last question's stamp stands" (fmap (Bookkeeping.lastChoice . GameState.bookkeeping) (take 1 (reverse seenNeither))) [Bookkeeping.lastChoice (GameState.bookkeeping neither)]
+    Spec.assertEqWith s "CR 104.4b the last question's restart stands" (fmap (Bookkeeping.sinceQuestion . GameState.bookkeeping) (take 1 (reverse seenNeither))) [Bookkeeping.sinceQuestion (GameState.bookkeeping neither)]
 
 -- Answer CR 702.132a's two prompts with `helper` and `amount`, and each mana
 -- window with the lands that window's player is meant to tap -- alice the one

@@ -24,6 +24,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Filter as Filter
+import qualified Parun.Engine.LoopTally as LoopTally
 import qualified Parun.Engine.Loyalty as Loyalty
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Subtype as Subtype.Engine
@@ -101,6 +102,7 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LoggedEvent as LoggedEvent
+import qualified Parun.Types.LoopTally as LoopTally.Type
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
@@ -581,7 +583,8 @@ blankBookkeeping =
       Bookkeeping.lookedUp = Set.empty,
       Bookkeeping.referenceNames = Map.empty,
       Bookkeeping.referenceCards = Map.empty,
-      Bookkeeping.lastChoice = Timestamp.MkTimestamp 0,
+      Bookkeeping.sinceQuestion = LoopTally.Type.empty,
+      Bookkeeping.sinceChoice = LoopTally.Type.empty,
       Bookkeeping.repeatPicks = Nothing,
       Bookkeeping.undone = Map.empty,
       Bookkeeping.fellShort = 0,
@@ -759,7 +762,7 @@ permute xs order =
         else xs
 
 -- Ask a player something they could have answered more than one way, and record
--- that they were asked (Bookkeeping.lastChoice). CR 104.4b's second sentence --
+-- that they were asked (Bookkeeping.sinceQuestion). CR 104.4b's second sentence --
 -- "loops that contain an optional action don't result in a draw" -- is why this
 -- is a funnel rather than a note at each prompt site: being asked this is the
 -- engine's whole definition of an optional action, and a new prompt site that
@@ -785,9 +788,18 @@ permute xs order =
 --
 -- Every other prompt site already elides its prompt when the answer is forced,
 -- so only the branch that genuinely asks reaches this.
+--
+-- Two prompts come through here and yet offer no optional action, since the
+-- rules require the order they ask for (CR 603.3b, 613.7m): they restart only
+-- Bookkeeping.sinceQuestion, so a loop asking nothing else is still a draw, at
+-- a higher limit.
+-- docs/decisions/when-a-game-running-by-itself-is-a-mandatory-loop.md.
 choose :: Prompt.Prompt a -> Game.Game a
 choose p = do
-  State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.lastChoice = Bookkeeping.nextTimestamp (GameState.bookkeeping gs)}})
+  State.modify' . overBookkeeping $ case p of
+    Prompt.OrderTriggers {} -> LoopTally.restartOrdered
+    Prompt.OrderTimestamps {} -> LoopTally.restartOrdered
+    _ -> LoopTally.restart
   ask p
 
 -- | CR 734.1: notes why `pid`'s cast, activation or combat declaration was
@@ -870,7 +882,7 @@ involve pid gs = gs {GameState.loopInvolvement = Map.insert pid (Bookkeeping.nex
 -- already holds, or one CR 707.13 looks up itself.
 --
 -- Asked, not chosen: nobody decides what the reference says, so CR 104.4b's
--- lastChoice does not move. Filtered, not trusted: a card with no face of that
+-- tallies do not restart. Filtered, not trusted: a card with no face of that
 -- name is not the card the name belongs to, and is dropped. A regression fence
 -- rather than a proved behaviour: any card the reference answers with is a
 -- legitimate member of referenceFaces' domain, so no board tells the guard's
@@ -1622,11 +1634,13 @@ allStacks gs = TurnRegisters.stack (GameState.turn gs) <> foldMap TurnRegisters.
 -- group that counts as after it (TurnRegisters.stackedIn): CR 610.3a's "after that
 -- spell or ability was put onto the stack", the group current as it arrives,
 -- or CR 610.3b's "after that ability triggered", the one after its trigger
--- event's (Engine.placeOne). Every arrival goes through here.
+-- event's (Engine.placeOne). Every arrival goes through here, so CR 104.4b's
+-- chains are counted here.
 putOnStack :: EventGroup.EventGroup -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 putOnStack since oid gs =
   gs
-    { GameState.turn =
+    { GameState.bookkeeping = LoopTally.stacked oid (GameState.bookkeeping gs),
+      GameState.turn =
         (GameState.turn gs)
           { TurnRegisters.stack = oid : TurnRegisters.stack (GameState.turn gs),
             TurnRegisters.stackedIn = Map.insert oid since (TurnRegisters.stackedIn (GameState.turn gs))

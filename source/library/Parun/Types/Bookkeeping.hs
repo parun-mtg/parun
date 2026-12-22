@@ -9,6 +9,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LoopTally as LoopTally
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
@@ -52,11 +53,13 @@ data Bookkeeping = MkBookkeeping
     -- play-as-copy permission's filter with (Prompt.ReferenceCards), asked
     -- once per filter (Parun.Engine.Cast.learnPlayAsCopyCards).
     referenceCards :: !(Map.Map (Filter.Filter Keyword.Keyword) (Map.Map CardName.CardName PrintingId.PrintingId)),
-    -- | CR 104.4b: the timestamp as of the last optional action offered to a
-    -- player, advanced by Parun.Engine.Game.choose (conceding excepted, CR
-    -- 104.3a) and by CR 801.16's draw of a loop's players; its gap from
-    -- nextTimestamp is Parun.Engine.Departure.checkMandatoryLoop's heuristic.
-    lastChoice :: !Timestamp.Timestamp,
+    -- | CR 104.4b: how long the game has run since a player was last asked
+    -- anything (Parun.Engine.Game.choose), conceding excepted (CR 104.3a), or
+    -- since CR 801.16 last drew a loop's players.
+    sinceQuestion :: !LoopTally.LoopTally,
+    -- | CR 104.4b: sinceQuestion, but a question that only asked for a required
+    -- ordering (CR 603.3b, 613.7m) does not restart it.
+    sinceChoice :: !LoopTally.LoopTally,
     -- | CR 733.3: Nothing outside a Parun.Types.RepeatIf; inside one, its run's
     -- picks and refusals (Parun.Engine.Resolve.Arms.Zones.repeatIf), a pick
     -- recorded before the move it names is tried.

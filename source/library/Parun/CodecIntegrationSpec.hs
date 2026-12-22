@@ -679,8 +679,7 @@ plainBoardKeys =
     "nextObjectId",
     "printings",
     "nextPrintingId",
-    "nextTimestamp",
-    "lastChoice"
+    "nextTimestamp"
   ]
 
 -- The keys of plainBoardKeys' `turn`, its required fields and the one it moved.

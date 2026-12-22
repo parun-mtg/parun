@@ -22,7 +22,6 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Emperor as Emperor
@@ -35,6 +34,7 @@ import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.GrandMelee as GrandMelee
 import qualified Parun.Engine.Initiative as Initiative
+import qualified Parun.Engine.LoopTally as LoopTally
 import qualified Parun.Engine.Monarch as Monarch
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Planechase as Planechase
@@ -44,7 +44,6 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
-import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Departure as Departure
 import qualified Parun.Types.Game as Game.Type
@@ -55,6 +54,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LoopTally as LoopTally.Type
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -71,7 +71,6 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Teams as Teams
-import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.Zone as Zone
 
 -- Mark a player as having left, with the reason they left, and perform
@@ -824,60 +823,45 @@ leaveGameTogether replacing reason pids = do
   departed <- State.get
   settle (outcomeAfterLeaving pids departed)
 
--- CR 104.4b: how many events may happen with no player able to decide anything
--- before the game is declared a loop of mandatory actions.
---
--- A HEURISTIC, and deliberately a crude one: detecting such a loop in general is
--- the halting problem, so the question this answers is "has this gone on longer
--- than any real game would?". The MARGIN is what makes it safe.
--- Bookkeeping.nextTimestamp advances on the events CR 104.4b names (CR 613.7a,
--- 613.7c, 613.7d), and the slowest real ending -- decking out from a 60-card
--- library -- spends on the order of fifty of them, twenty times under the limit,
--- where a two-card recursion loop arrives in a few hundred.
-mandatoryLoopLimit :: Natural.Natural
-mandatoryLoopLimit = 1000
-
 -- CR 104.4b: a game that has entered a loop of mandatory actions is a draw. Never
 -- overwrites a result the game already has -- a won game is not looping, and CR
 -- 104.4a's simultaneous loss is a different draw.
 --
 -- CR 801.16 under limited range: a draw for the loop's players and every player
 -- within any of their ranges, who leave the game while the rest play on. The
--- loop's players are those GameState.loopInvolvement stamped in the gap's later
--- half, which every cycle of a loop reaches and a lead-in shorter than half the
--- limit does not. The survivors start owing nobody a choice, so the gap
--- restarts rather than drawing them at the next check. A ranged loop naming
--- nobody still playing falls back to the whole table.
+-- loop's players are those GameState.loopInvolvement stamped since the tally got
+-- halfway to its limit (LoopTally.halfway), which every cycle of a loop is and a
+-- lead-in shorter than half the limit is not. The survivors start owing nobody a
+-- choice, so the tallies restart rather than drawing them at the next check. A
+-- ranged loop naming nobody still playing falls back to the whole table.
 --
--- `passes` counts the state-based action passes in a row that acted with nobody
--- asked anything (passesSince), the second measure of the same heuristic: a
--- loop whose actions mint no timestamp -- a borrowed Lich's Mirror whose reset
--- moves no card -- never widens the gap, but it does repeat the pass. Parun.GameSpec's
--- "a borrowed Lich's Mirror moving nothing is a draw" proves the wiring.
---
--- The subtractions cannot underflow: Bookkeeping.lastChoice only ever takes a past
--- Bookkeeping.nextTimestamp, that supply only counts up, and `recent` is floored at
--- zero.
-checkMandatoryLoop :: Natural.Natural -> Game.Type.Game ()
-checkMandatoryLoop passes = do
+-- Parun.GameSpec's "a borrowed Lich's Mirror moving nothing is a draw" proves
+-- the count of state-based action passes, for a loop that never uses the stack.
+checkMandatoryLoop :: Game.Type.Game ()
+checkMandatoryLoop = do
   gs <- State.get
-  let now = Timestamp.unwrap (Bookkeeping.nextTimestamp (GameState.bookkeeping gs))
-      gap = now - Timestamp.unwrap (Bookkeeping.lastChoice (GameState.bookkeeping gs))
-      recent = Timestamp.MkTimestamp (now - min now (div mandatoryLoopLimit 2))
-      involved = Map.keys (Map.filter (>= recent) (GameState.loopInvolvement gs))
-      drawn = Set.fromList (Foldable.concatMap (\pid -> Players.table (Just pid) gs) involved)
-      ranged = GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs)) /= RangeOfInfluence.unlimited
-  Monad.when (Maybe.isNothing (GameState.result gs) && (gap >= mandatoryLoopLimit || passes >= mandatoryLoopLimit)) $
+  let ranged = GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs)) /= RangeOfInfluence.unlimited
+  Monad.when (Maybe.isNothing (GameState.result gs)) . Foldable.for_ (LoopTally.overrun (GameState.bookkeeping gs)) $ \tally -> do
+    let involved = Map.keys (Map.filter (>= LoopTally.Type.halfway tally) (GameState.loopInvolvement gs))
+        drawn = Set.fromList (Foldable.concatMap (\pid -> Players.table (Just pid) gs) involved)
     if ranged && not (Set.null drawn)
       then do
         leaveGameTogether True Departure.Drew (filter (\x -> Set.member x drawn) (Game.apnapOrder gs))
-        State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.lastChoice = Bookkeeping.nextTimestamp (GameState.bookkeeping g)}})
+        State.modify' (Game.overBookkeeping LoopTally.restart)
       else settle (Just Result.Drawn)
 
--- The `passes` checkMandatoryLoop counts, one pass on: none if a player was asked
--- something during it (Bookkeeping.lastChoice moved off `before`, its value as the
--- pass began), one more otherwise.
-passesSince :: Timestamp.Timestamp -> Natural.Natural -> Game.Type.Game Natural.Natural
-passesSince before passes = do
-  now <- State.gets (Bookkeeping.lastChoice . GameState.bookkeeping)
-  pure (if now == before then passes + 1 else 0)
+-- CR 104.4b inside a run of state-based action passes: count the pass just made,
+-- and check.
+checkAfterPass :: Game.Type.Game ()
+checkAfterPass = do
+  State.modify' (Game.overBookkeeping LoopTally.passed)
+  checkMandatoryLoop
+
+-- Run `body`, a run of state-based action passes each ending in checkAfterPass,
+-- under a count of its own.
+countingPasses :: Game.Type.Game a -> Game.Type.Game a
+countingPasses body = do
+  State.modify' (Game.overBookkeeping LoopTally.passesBegan)
+  outcome <- body
+  State.modify' (Game.overBookkeeping LoopTally.passesEnded)
+  pure outcome

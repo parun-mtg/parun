@@ -109,7 +109,7 @@ import qualified Text.Read as Read
 --
 -- Dropped as bookkeeping no card reads: GameState.bookkeeping whole -- the id,
 -- timestamp, printing and event group supplies, the grow-only printing
--- interning and Oracle caches, CR 104.4b's `lastChoice`, CR 733.3's own
+-- interning and Oracle caches, CR 104.4b's tallies, CR 733.3's own
 -- `repeatPicks`, which a RepeatIf's runs compare digests to fill, CR 734.1's
 -- `undone`, which only a client reads, and CR 603.12's `fellShort`; CR 104.4b's
 -- `loopInvolvement`; and the scan state keyed off the log (`scannedThrough`,

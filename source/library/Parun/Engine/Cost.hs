@@ -6913,7 +6913,7 @@ criteriaOf component = case component of
 -- lints out (Parun.Engine.Reversal.objectWith).
 --
 -- The special actions and CR 118.12's payment announce nothing that writes:
--- their two states differ only in Bookkeeping.lastChoice and, at
+-- their two states differ only in CR 104.4b's tallies and, at
 -- Parun.Engine.Companion.take, in Bookkeeping.nextObjectId, both of which ride at
 -- `closed`'s value by rule, so the composed state IS `closed` there.
 --
@@ -6942,9 +6942,9 @@ criteriaOf component = case component of
 -- that cancellation leaves -- the announcement undone and nothing of the cost
 -- paid -- rather than against the half-paid state the refusal left, which is
 -- what Parun.Engine.Game.ask hands the answerer. It also keeps CR 104.4b's
--- stamp: `Game.choose` writes Bookkeeping.lastChoice, and each state an answer
--- leaves is put with the live stamp rather than the one it was composed with,
--- and with the live Bookkeeping.nextTimestamp the stamp was drawn from.
+-- tallies: `Game.choose` restarts them, and each state an answer leaves is put
+-- with the live ones rather than those it was composed with, and with the live
+-- Bookkeeping.nextTimestamp, which their `halfway` is drawn from.
 --
 -- Every restore goes through `keepingLibraryActions` rather than a bare
 -- State.put, CR 734.1's last sentence's reason: a shuffle, a reveal or a look
@@ -7003,14 +7003,10 @@ reverseIllegal windows before =
         (_, Nothing) -> noActivations <$ restoreKeepingLibraryActions before
         (_, Just _) -> do
           -- The state the answers given so far leave, everything not yet
-          -- answered still standing, put with the live CR 104.4b stamp so that
-          -- no answer's is discarded. The stamp was drawn from the live
-          -- Bookkeeping.nextTimestamp, so that supply comes across with it: a
-          -- state that goes back past the announcement would otherwise hold a
-          -- stamp ahead of its own supply, which
-          -- Parun.Engine.Departure.checkMandatoryLoop's gap underflows on. The
-          -- scenario cost/cr-734-1-an-underpaid-curtain-of-light-reverses-its-plains
-          -- is the proof.
+          -- answered still standing, put with the live CR 104.4b tallies so
+          -- that no answer's restart is discarded. Their `halfway` is drawn
+          -- from the live Bookkeeping.nextTimestamp, so that supply comes
+          -- across with them; a fence, since the answer restarted both.
           let settle reversed =
                 Foldable.for_
                   (compose reversed)
@@ -7020,7 +7016,8 @@ reverseIllegal windows before =
                             composedState
                               { GameState.bookkeeping =
                                   (GameState.bookkeeping composedState)
-                                    { Bookkeeping.lastChoice = Bookkeeping.lastChoice (GameState.bookkeeping live),
+                                    { Bookkeeping.sinceQuestion = Bookkeeping.sinceQuestion (GameState.bookkeeping live),
+                                      Bookkeeping.sinceChoice = Bookkeeping.sinceChoice (GameState.bookkeeping live),
                                       Bookkeeping.nextTimestamp = max (Bookkeeping.nextTimestamp (GameState.bookkeeping composedState)) (Bookkeeping.nextTimestamp (GameState.bookkeeping live))
                                     }
                               }
