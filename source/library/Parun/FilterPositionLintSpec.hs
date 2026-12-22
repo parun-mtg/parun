@@ -1133,6 +1133,17 @@ castBanFloors criterion = case criterion of
     | Foldable.elem comparison [Comparison.GreaterThan, Comparison.AtLeast] -> [criterion]
   _ -> []
 
+-- A cast ban's conjuncts holding the mana value to exactly its source's chosen
+-- number (Sanctum Prelate): one mana value is banned, and
+-- PlayerEffect.reachableXs samples an announced X at three or more, so one
+-- always escapes, as the rule has it, and the mana value lint exempts them.
+-- Every other shape is the lint's, one under a Not or an Or included.
+castBanPoints :: Filter.Type.Filter keyword -> [Filter.Type.Filter keyword]
+castBanPoints criterion = case criterion of
+  Filter.Type.And fs -> Foldable.concatMap castBanPoints fs
+  Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.ChosenNumber) -> [criterion]
+  _ -> []
+
 -- A cast permission's conjuncts bounding the mana value from ABOVE by its
 -- amount (Maralen, Fae Ascendant's "less than or equal to the number of ..."):
 -- an X only raises a mana value, so the unraised view
@@ -3806,6 +3817,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- mana value beside an `amount` (castBanFloors): an X only raises the mana
   -- value, so choiceCouldEscape has nothing to sample, and prohibitsAtManaValue
   -- re-judges the announced X against the bound (Lavinia, Azorius Renegade). So
+  -- is a cast ban on the one mana value its source's chosen number names
+  -- (castBanPoints): some sampled X always escapes it, and prohibitsAtManaValue
+  -- judges the announced one (Sanctum Prelate). So
   -- is a stored player effect's bound
   -- operand: Parun.Engine.Resolve.Arms.Objects.affectPlayers bakes it to a
   -- literal before any lookahead reads it (Living Breakthrough).
@@ -3824,6 +3838,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             <> do
               PlayerEffect.CantCastMatching criterion (Just _) <- fmap PlayerStaticAbility.effect (Face.playerAbilities c)
               castBanFloors criterion
+            <> do
+              PlayerEffect.CantCastMatching criterion _ <- fmap PlayerStaticAbility.effect (Face.playerAbilities c)
+              castBanPoints criterion
         inPlayerEffects wanted surveyed =
           Foldable.sum
             (fmap (\(_, f) -> manaValueComparisons wanted (encode f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed]) (CardSpec.surveyedFilters surveyed)))
@@ -3854,6 +3871,23 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ceilinged = (S.combinedFace lavinia) {Face.playerAbilities = fmap capped (Face.playerAbilities (S.combinedFace lavinia))}
     Spec.assertEqWith s "Lavinia's floor is exempt" (inPlayerEffects nonLiteral (CardSpec.survey (S.combinedFace lavinia))) 0
     Spec.assertEqWith s "a cast ban's ceiling is counted" (inPlayerEffects nonLiteral (CardSpec.survey ceilinged)) 1
+    -- And a cast ban's chosen number is exempt only as the one mana value
+    -- banned: Sanctum Prelate's turned to "other than the chosen number", or to
+    -- a ceiling, is counted.
+    prelate <- S.printingOf s registry "Sanctum Prelate"
+    let rebanned f ability = case PlayerStaticAbility.effect ability of
+          PlayerEffect.CantCastMatching (Filter.Type.And fs) amount -> ability {PlayerStaticAbility.effect = PlayerEffect.CantCastMatching (Filter.Type.And (fmap f fs)) amount}
+          _ -> ability
+        doctored f = (S.combinedFace prelate) {Face.playerAbilities = fmap (rebanned f) (Face.playerAbilities (S.combinedFace prelate))}
+        negated f = case f of
+          Filter.Type.Measures _ -> Filter.Type.Not f
+          _ -> f
+        capping f = case f of
+          Filter.Type.Measures m -> Filter.Type.Measures m {Measures.comparison = Comparison.AtMost}
+          _ -> f
+    Spec.assertEqWith s "Sanctum Prelate's chosen number is exempt" (inPlayerEffects nonLiteral (CardSpec.survey (S.combinedFace prelate))) 0
+    Spec.assertEqWith s "a cast ban on every other mana value is counted" (inPlayerEffects nonLiteral (CardSpec.survey (doctored negated))) 1
+    Spec.assertEqWith s "and so is one on the chosen number or less" (inPlayerEffects nonLiteral (CardSpec.survey (doctored capping))) 1
     -- And the mirror on a cast permission: Maralen's ceiling is exempt, the
     -- same bound turned to a floor is counted.
     maralen <- S.printingOf s registry "Maralen, Fae Ascendant"
