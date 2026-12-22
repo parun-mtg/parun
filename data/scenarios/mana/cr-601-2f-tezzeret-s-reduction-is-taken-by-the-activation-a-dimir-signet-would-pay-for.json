@@ -1,0 +1,73 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Jayemdae Tome",
+            "label": "tome",
+            "ready": true
+          },
+          {
+            "card": "Dimir Signet",
+            "label": "e1",
+            "ready": true
+          },
+          {
+            "card": "Tezzeret, Betrayer of Flesh",
+            "counters": [
+              {
+                "key": {
+                  "type": "Loyalty"
+                },
+                "value": 1
+              }
+            ],
+            "label": "tez",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f / 602.2b: an activation being paid for is the first of the turn, so the mana ability paying for it is not",
+  "note": "Jayemdae Tome's {4} is {2}, which Dimir Signet would pay were its own {1} reduced too; the Tome is not offered.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $tez",
+            "ActivateManaAbility $e1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

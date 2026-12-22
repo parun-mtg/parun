@@ -145,12 +145,10 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAddition as CostAddition
 import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.CostAmount as CostAmount
-import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.CostDirection as CostDirection
-import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostScale as CostScale
 import qualified Parun.Types.CostStep as CostStep
@@ -4851,21 +4849,13 @@ manaActivationsFor grants rows effects pcs off pid gs =
 -- manaActivationsFor's for the pid and the board this is called with.
 manaActivationsOn :: [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)] -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Mana.Sources -> Mana.Capacity
 manaActivationsOn grants rows effects sources measure pcs pid oid printedCost restrictions ability gs =
-  let -- A supply is measured with no reduction reaching only the nth activation
-      -- of a turn (Tezzeret, Betrayer of Flesh): each route asked alone would
-      -- take it, and one activation can. Counting it for that one is not
-      -- implemented (#14382).
+  let -- A supply is charged no reduction reaching only the nth activation of a
+      -- turn (Tezzeret, Betrayer of Flesh): each route asked alone would take
+      -- it, and one activation can. `chargedNext` is what that one is charged.
+      (nth, always) = List.partition (PlayerEffect.reducesNthActivation . snd) effects
       counted = case measure of
         Mana.ForOffer -> effects
-        Mana.ForSupply -> filter (not . reducesNth . snd) effects
-      reducesNth effect = case effect of
-        PlayerEffect.Type.ModifyCost modifier -> Maybe.isJust (CostModifier.onlyNth modifier) && isReduction (CostModifier.change modifier)
-        _ -> False
-      isReduction change = case change of
-        CostChange.Reduce _ -> True
-        CostChange.Increase _ -> False
-        CostChange.Add _ -> False
-        CostChange.AtLeast _ -> False
+        Mana.ForSupply -> always
       adjustments = manaActivationAdjustmentsGiven counted pid ability oid gs
       riderGrants = PlayerEffect.keywordRiderGrantsGiven effects (ActivatedAbility.keyword =<< ability) oid gs
       -- The COMPONENT half of CR 601.2f, applied here so every conjunct below
@@ -4892,7 +4882,14 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
       -- double-charge the route and recurse forever -- an Altar asking whether
       -- its own {B} is payable by a walk that asks the same of the Altar. CR
       -- 118.6's Nothing is still unpayable under both.
-      charged = foldMap (ListUtils.nubOrd . totalManas adjustments . Mana.substituteX 0) (Cost.mana cost)
+      charged = chargedUnder adjustments
+      chargedUnder adjusting = foldMap (ListUtils.nubOrd . totalManas adjusting . Mana.substituteX 0) (Cost.mana cost)
+      chargedNext = case measure of
+        Mana.ForOffer -> []
+        Mana.ForSupply
+          | Foldable.null nth || reduced == charged -> []
+          | otherwise -> reduced
+      reduced = chargedUnder (manaActivationAdjustmentsGiven effects pid ability oid gs)
       payable = case measure of
         Mana.ForOffer -> manaPartPayable sources pcs charged pid oid (ActivatedAbility.name =<< ability) (manaAbilityNarrowing ability) cost gs
         Mana.ForSupply -> Maybe.isJust (Cost.mana cost)
@@ -4948,10 +4945,11 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
               Activations.energy = energyOwedBy (Cost.components cost),
               Activations.takes = counterClaimsOf Map.empty pid oid (Cost.components cost) gs,
               Activations.charges = charged,
+              Activations.chargesNext = chargedNext,
               Activations.counters = 0,
               Activations.carried = 0
             }
-        else Activations.MkActivations {Activations.times = 0, Activations.claims = [], Activations.life = 0, Activations.energy = 0, Activations.takes = [], Activations.charges = [], Activations.counters = 0, Activations.carried = 0}
+        else Mana.noActivations
 
 -- CR 601.2f's adjustments for a MANA ability's activation cost, gathered where
 -- CR 605.3b leaves no stack window for Parun.Engine.Activate to gather them in.
