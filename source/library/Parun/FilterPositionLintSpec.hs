@@ -3462,6 +3462,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Light-Paws, Emperor's Voice", 1), -- its search's filter, negated, at AnyPermanent
         ("Volo, Guide to Monsters", 2), -- its cast trigger's spell filter, negated, at AnyPermanent and AnyGraveyardCard
         ("Konda's Banner", 2), -- its two static abilities' affected sets, at AnyPermanent
+        ("Mocking Doppelganger", 1), -- its copy's static ability's affected set, Name at AnyPermanent
         ("Heroic Defiance", 1), -- its static ability's affected set, at MostCommonPermanent
         ("Common Cause", 1), -- its static ability's affected set, Color at CommonToEachPermanent
         ("Frostpyre Arcanist", 1), -- its search's filter, at AnyGraveyardCard
@@ -3688,6 +3689,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Deputy of Detention", 1), -- its exile's object, relative to the target's controller
         ("Run Away Together", 2), -- both target slots, each relative to the other
         ("Kitsune, Dragon's Daughter", 2), -- both target slots, Run Away Together's shape
+        ("Modify Memory", 2), -- both target slots, Run Away Together's shape
         ("Trial of Agony", 1), -- its second target slot, Sorrow's Path's shape
         ("Incriminate", 1), -- its second target slot, Trial of Agony's shape
         ("Barrin's Spite", 1), -- its second target slot, Incriminate's shape
