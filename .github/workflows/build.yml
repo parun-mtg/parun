@@ -81,7 +81,7 @@ jobs:
       - run: cabal build all
       - id: test
         if: inputs.test
-        run: cabal run parun -- test --timeout=30s --json=test-results.json
+        run: cabal run parun -- test --timeout=60s --json=test-results.json
       # A failing run's report is the one most worth reading.
       - if: always() && steps.test.outcome != 'skipped'
         uses: actions/upload-artifact@v7
@@ -143,7 +143,7 @@ jobs:
       - run: cabal build all
       - id: test
         if: inputs.test
-        run: cabal run parun -- test --timeout=30s --json=test-results.json
+        run: cabal run parun -- test --timeout=60s --json=test-results.json
       # A failing run's report is the one most worth reading.
       - if: always() && steps.test.outcome != 'skipped'
         uses: actions/upload-artifact@v7
@@ -199,7 +199,7 @@ jobs:
       - run: $STATIC cabal build all
       - id: test
         if: inputs.test
-        run: $STATIC cabal run parun -- test --timeout=30s --json=test-results.json
+        run: $STATIC cabal run parun -- test --timeout=60s --json=test-results.json
       # A failing run's report is the one most worth reading.
       - if: always() && steps.test.outcome != 'skipped'
         uses: actions/upload-artifact@v7

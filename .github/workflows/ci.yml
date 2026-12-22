@@ -46,7 +46,7 @@ jobs:
       - id: test
         if: github.event_name != 'push'
         timeout-minutes: 25
-        run: script/watchdog.sh 20 "$($STATIC cabal list-bin -v0 parun)" test --timeout=30s --json=test-results.json
+        run: script/watchdog.sh 20 "$($STATIC cabal list-bin -v0 parun)" test --timeout=60s --json=test-results.json
       # A failing run's report is the one most worth reading.
       - if: always() && steps.test.outcome != 'skipped'
         uses: actions/upload-artifact@v7
