@@ -20,8 +20,8 @@
 -- second one. NOT Saga's reason -- rule 715's module is imported BY Projection,
 -- which calls Saga.entryReplacementsOf, so a dependency the other way really would
 -- be a cycle there. Projection imports THIS module, for `protectorOf` alone:
--- Filter.attackingBattleProtector is CR 310.9d's seat and this is where the
--- designation is read. CR 310.4b's clause in intrinsicReplacementsOf still tests
+-- the designation (CR 310.9) its attacked-permanent fields compare (CR 506.4e).
+-- CR 310.4b's clause in intrinsicReplacementsOf still tests
 -- `Set.member CardType.Battle` inline, exactly as CR 306.5b's planeswalker clause
 -- beside it tests its own card type.
 --

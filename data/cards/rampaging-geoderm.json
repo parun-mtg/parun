@@ -74,7 +74,10 @@
                                 },
                                 {
                                   "type": "IsAttackingBattle",
-                                  "value": "AnyPlayer"
+                                  "value": {
+                                    "holder": "Protector",
+                                    "relation": "AnyPlayer"
+                                  }
                                 }
                               ]
                             },
@@ -144,7 +147,10 @@
                                 },
                                 {
                                   "type": "IsAttackingBattle",
-                                  "value": "AnyPlayer"
+                                  "value": {
+                                    "holder": "Protector",
+                                    "relation": "AnyPlayer"
+                                  }
                                 }
                               ]
                             },

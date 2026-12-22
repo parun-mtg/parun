@@ -83,6 +83,7 @@ import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
@@ -589,7 +590,7 @@ bakePerspective viewOf context gs candidate predicate =
         -- as "you", the board atoms in it included (Oath of Mages' "more life
         -- than they do and is their opponent"). False where the slot names no
         -- one player, the vacuous posture above.
-        Filter.Type.FromBoundPerspective slot inner ->
+        Filter.Type.FromPerspective (FilterPerspective.OfBound slot) inner ->
           truth (maybe False (\you -> playerMatches viewOf context {Filter.perspective = Just you} gs inner candidate) (Filter.soleInSlot Filter.slotPlayers slot context))
         -- CR 108.3 / 108.4 / 701.9a: how many of the slot's objects does THIS
         -- candidate hold? A card leaves only its owner's hand, so a discard's
@@ -697,7 +698,7 @@ truth b = if b then Filter.Type.And [] else Filter.Type.Not (Filter.Type.And [])
 --
 -- The inner filter is matched under the caller's context, so what it says about
 -- CR 109.5's "you" is said about that context's perspective: the real one, or
--- inside a FromBoundPerspective nest the slot's player. The
+-- inside a FromPerspective nest the slot's player. The
 -- candidate's own board is expressed by the controller test here rather than by a
 -- HeldBy Controller conjunct, which could only ever name a relation.
 controlledMatching :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Integer
@@ -1576,7 +1577,7 @@ lastZoned gs oid view = case Game.lastKnownOf oid gs of
 -- Bloodfist of Keld's "if it was attacking", and ATTACK TARGET, attackingPlayer
 -- and attackingPlaneswalkerController, by Mangara, the Diplomat's scenario, and
 -- FACE DOWN by Cryptic Pursuit's (data/scenarios/cryptic-pursuit).
--- attackingBattleProtector answers Nothing, since no card asks it of a departed
+-- attackingBattle answers Nothing, since no card asks it of a departed
 -- attacker, and `blockStatus` too, whose one printing asks a CR 608.2i question.
 -- PROTECTOR is the record's, unproved: no card asks it of a departed battle.
 --
@@ -2159,7 +2160,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.attackingPlaneswalkerController = Nothing,
       -- CR 310.9d: nor who protected a battle, for the reason the field above is
       -- Nothing.
-      Filter.attackingBattleProtector = Nothing,
+      Filter.attackingBattle = Nothing,
       -- CR 508.3b: whether the candidate was declared attacked is no more a
       -- characteristic than `attacking` above is, so a snapshot has nothing to
       -- answer it with either.

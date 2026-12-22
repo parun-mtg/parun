@@ -53,6 +53,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Types.Expansion as Expansion
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
@@ -146,7 +147,7 @@ blackCreature =
       Filter.attackingAlone = Set.empty,
       Filter.attackingPlayer = Nothing,
       Filter.attackingPlaneswalkerController = Nothing,
-      Filter.attackingBattleProtector = Nothing,
+      Filter.attackingBattle = Nothing,
       Filter.declaredAttackedBy = Set.empty,
       Filter.blocking = False,
       Filter.blockStatus = Nothing,
@@ -275,7 +276,7 @@ devoidBigCreature =
       Filter.attackingAlone = Set.empty,
       Filter.attackingPlayer = Nothing,
       Filter.attackingPlaneswalkerController = Nothing,
-      Filter.attackingBattleProtector = Nothing,
+      Filter.attackingBattle = Nothing,
       Filter.declaredAttackedBy = Set.empty,
       Filter.blocking = False,
       Filter.blockStatus = Nothing,
@@ -986,17 +987,25 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
 
   -- CR 109.5 reframed, Controls' posture: the nest may hold a board atom. The
   -- Oath of Mages scenarios prove the BAKED answer.
-  Spec.it s "FromBoundPerspective is False unbaked, for a player and for an object alike" $ do
-    let anyone = Filter.Type.FromBoundPerspective (SlotName.MkSlotName (Text.pack "thatPlayer")) (Filter.Type.And [])
+  Spec.it s "FromPerspective OfBound is False unbaked, for a player and for an object alike" $ do
+    let anyone = Filter.Type.FromPerspective (FilterPerspective.OfBound (SlotName.MkSlotName (Text.pack "thatPlayer"))) (Filter.Type.And [])
     Spec.assertBool s (not (Filter.matches self aPlayer anyone)) "player"
     Spec.assertBool s (not (Filter.matches self blackCreature anyone)) "object"
+
+  -- CR 109.5 reframed to the candidate's own player. `self` is player 0.
+  Spec.it s "FromPerspective OfHolder reads the nest as the candidate's holder" $ do
+    let attackingOne = blackCreature {Filter.attacking = True, Filter.attackingPlayer = Just (PlayerId.MkPlayerId 1)}
+        attackingOwner = Filter.Type.FromPerspective (FilterPerspective.OfHolder Holder.Owner) (Filter.Type.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You))
+    Spec.assertBool s (Filter.matches self (attackingOne {Filter.owner = Just (PlayerId.MkPlayerId 1)}) attackingOwner) "attacking its owner"
+    Spec.assertBool s (not (Filter.matches self (attackingOne {Filter.owner = Just (PlayerId.MkPlayerId 2)}) attackingOwner)) "attacking another player"
+    Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.FromPerspective (FilterPerspective.OfHolder Holder.Owner) (Filter.Type.And [])))) "a player has no owner"
 
   -- CR 109.5 reframed: a stored class's HeldBy relations are baked from the
   -- resolving controller, but a nest's "you" is its slot's player, so the walk
   -- leaves the nest standing and bakes beside it.
-  Spec.it s "bakeRelations bakes beside a FromBoundPerspective nest and not inside it" $ do
+  Spec.it s "bakeRelations bakes beside a FromPerspective nest and not inside it" $ do
     let yours = Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
-        nest = Filter.Type.FromBoundPerspective (SlotName.MkSlotName (Text.pack "thatPlayer")) yours
+        nest = Filter.Type.FromPerspective (FilterPerspective.OfBound (SlotName.MkSlotName (Text.pack "thatPlayer"))) yours
         related = const [PlayerId.MkPlayerId 0]
     Spec.assertEqWith
       s
@@ -1944,44 +1953,52 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     let attackingBattleOf pid =
           blackCreature
             { Filter.attacking = True,
-              Filter.attackingBattleProtector = Just (PlayerId.MkPlayerId pid)
+              Filter.attackingBattle = Just (blackCreature {Filter.protector = Just (PlayerId.MkPlayerId pid)})
             }
         attackingPlayer pid = blackCreature {Filter.attacking = True, Filter.attackingPlayer = Just (PlayerId.MkPlayerId pid)}
         attackingPlaneswalkerOf pid = blackCreature {Filter.attacking = True, Filter.attackingPlaneswalkerController = Just (PlayerId.MkPlayerId pid)}
 
     Spec.it s "matches a creature attacking a battle the perspective protects" $ do
-      Spec.assertBool s (Filter.matches self (attackingBattleOf 0) (Filter.Type.IsAttackingBattle PlayerRelation.You)) "attacking your battle"
+      Spec.assertBool s (Filter.matches self (attackingBattleOf 0) (Filter.Type.IsAttackingBattle Holder.Protector PlayerRelation.You)) "attacking your battle"
+
+    -- CR 310.12a: a Siege's two seats are never one player, so each holder answers
+    -- for its own.
+    Spec.it s "reads the holder it names" $ do
+      let siege = blackCreature {Filter.controller = Just (PlayerId.MkPlayerId 0), Filter.protector = Just (PlayerId.MkPlayerId 1)}
+          attackingSiege = blackCreature {Filter.attacking = True, Filter.attackingBattle = Just siege}
+      Spec.assertBool s (Filter.matches self attackingSiege (Filter.Type.IsAttackingBattle Holder.Controller PlayerRelation.You)) "a battle you control"
+      Spec.assertBool s (not (Filter.matches self attackingSiege (Filter.Type.IsAttackingBattle Holder.Protector PlayerRelation.You))) "but do not protect"
 
     -- CR 310.9d is what makes the seat compared the PROTECTOR: the same attacking
     -- creature answers one way for the protector and the other for anybody else,
     -- the battle's own controller included. `self` is player 0.
     Spec.it s "reads the relation against the perspective" $ do
-      Spec.assertBool s (not (Filter.matches self (attackingBattleOf 1) (Filter.Type.IsAttackingBattle PlayerRelation.You))) "a battle someone else protects is not yours"
-      Spec.assertBool s (Filter.matches self (attackingBattleOf 1) (Filter.Type.IsAttackingBattle PlayerRelation.Opponent)) "it is an opponent's"
+      Spec.assertBool s (not (Filter.matches self (attackingBattleOf 1) (Filter.Type.IsAttackingBattle Holder.Protector PlayerRelation.You))) "a battle someone else protects is not yours"
+      Spec.assertBool s (Filter.matches self (attackingBattleOf 1) (Filter.Type.IsAttackingBattle Holder.Protector PlayerRelation.Opponent)) "it is an opponent's"
       Spec.assertBool s (Filter.matches self (attackingBattleOf 1) (Filter.Type.IsAttacking Nothing)) "and it is attacking either way"
 
     -- CR 509.1a's three subjects are disjoint, from this atom's side: neither of
     -- the other two arms of AttackTarget answers this one.
     Spec.it s "does not match a creature attacking a player or a planeswalker" $ do
-      Spec.assertBool s (not (Filter.matches self (attackingPlayer 0) (Filter.Type.IsAttackingBattle PlayerRelation.AnyPlayer))) "attacking you is not attacking your battle"
-      Spec.assertBool s (not (Filter.matches self (attackingPlaneswalkerOf 0) (Filter.Type.IsAttackingBattle PlayerRelation.AnyPlayer))) "nor is attacking your planeswalker"
+      Spec.assertBool s (not (Filter.matches self (attackingPlayer 0) (Filter.Type.IsAttackingBattle Holder.Protector PlayerRelation.AnyPlayer))) "attacking you is not attacking your battle"
+      Spec.assertBool s (not (Filter.matches self (attackingPlaneswalkerOf 0) (Filter.Type.IsAttackingBattle Holder.Protector PlayerRelation.AnyPlayer))) "nor is attacking your planeswalker"
 
     -- IsAttackingPlayer's posture, and for its reason: CR 109.5's "you" is what
     -- the match is framed by, so AnyPlayer demands one too.
     Spec.it s "is vacuously false with no perspective" $ do
-      Spec.assertBool s (not (Filter.matches noPerspective (attackingBattleOf 0) (Filter.Type.IsAttackingBattle PlayerRelation.AnyPlayer))) "no perspective"
+      Spec.assertBool s (not (Filter.matches noPerspective (attackingBattleOf 0) (Filter.Type.IsAttackingBattle Holder.Protector PlayerRelation.AnyPlayer))) "no perspective"
 
     -- CR 506.4c for a battle, and CR 310.11's mid-repair designation: both leave
     -- the field Nothing, and an attacking creature with nothing to read is not
     -- attacking a battle anybody protects.
     Spec.it s "does not match a creature attacking nothing at all" $ do
-      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.attacking = True}) (Filter.Type.IsAttackingBattle PlayerRelation.AnyPlayer))) "attacking nothing"
-      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.IsAttackingBattle PlayerRelation.AnyPlayer))) "not attacking"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.attacking = True}) (Filter.Type.IsAttackingBattle Holder.Protector PlayerRelation.AnyPlayer))) "attacking nothing"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.IsAttackingBattle Holder.Protector PlayerRelation.AnyPlayer))) "not attacking"
 
     -- CR 506.3: a player attacks nothing, so Parun.Engine.Filter.playerView leaves
     -- the field Nothing, as it does for the two atoms above.
     Spec.it s "a player candidate is vacuously false" $ do
-      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.IsAttackingBattle PlayerRelation.AnyPlayer))) "player"
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.IsAttackingBattle Holder.Protector PlayerRelation.AnyPlayer))) "player"
 
   Spec.describe s "DeclaredAttackedThisCombat" $ do
     Spec.it s "matches a view whose combat record says so" $ do

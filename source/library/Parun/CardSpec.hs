@@ -327,6 +327,7 @@ import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.FlipCount as FlipCount
 import qualified Parun.Types.FlipStop as FlipStop
@@ -1889,7 +1890,7 @@ modalSlotsOffend armed abilityBound modal =
         let own = Map.keysSet (Mode.targetSlots mode)
             gates slot =
               Maybe.isJust (TargetSlot.asCast slot) || case (TargetSlot.filter slot, fmap SlotChooser.player (TargetSlot.chooser slot)) of
-                (Just (Filter.Type.FromBoundPerspective judge _), Just (PlayerRef.InSlot chooser)) -> judge == chooser
+                (Just (Filter.Type.FromPerspective (FilterPerspective.OfBound judge) _), Just (PlayerRef.InSlot chooser)) -> judge == chooser
                 _ -> False
             gated = Map.keysSet (Map.filter gates (Mode.targetSlots mode))
             read_ = Set.union (unboundReads mode) (Set.intersection sharedReads own)

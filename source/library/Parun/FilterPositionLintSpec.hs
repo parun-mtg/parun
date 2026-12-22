@@ -170,6 +170,7 @@ import qualified Parun.Types.EquipTarget as EquipTarget
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
@@ -667,7 +668,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsControllerOfBound {} -> False
   Filter.Type.CardsInZone {} -> False
   Filter.Type.HasLife {} -> False
-  Filter.Type.FromBoundPerspective {} -> False
+  Filter.Type.FromPerspective {} -> False
   Filter.Type.HoldsBoundAtLeast {} -> False
   Filter.Type.TappedForManaThisTurn {} -> False
   Filter.Type.IsAttacking {} -> False
@@ -2448,7 +2449,7 @@ targetedByOffends card =
   let (framed, elsewhere) = targetedByCounts card
    in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedAtoms (Text.pack "TargetedBy") card
 
--- How many Holder.Putter atoms (Filter.HeldBy, Filter.HeldByMatching) this
+-- How many Holder.Putter atoms (putterAtoms) this
 -- card asks in an EntryR's own `matching`, and how many elsewhere. Only the
 -- CR 614.1c entry loop records a putter (Scratch.enteringPutters), so the atom
 -- anywhere else answers False.
@@ -2465,6 +2466,8 @@ putterAtoms :: Value.Value -> Int
 putterAtoms value =
   decodedAtoms "HeldBy" (\atom -> case atom of Filter.Type.HeldBy Holder.Putter _ -> True; _ -> False) value
     + decodedAtoms "HeldByMatching" (\atom -> case atom of Filter.Type.HeldByMatching Holder.Putter _ -> True; _ -> False) value
+    + decodedAtoms "FromPerspective" (\atom -> case atom of Filter.Type.FromPerspective (FilterPerspective.OfHolder Holder.Putter) _ -> True; _ -> False) value
+    + decodedAtoms "IsAttackingBattle" (\atom -> case atom of Filter.Type.IsAttackingBattle Holder.Putter _ -> True; _ -> False) value
 
 -- How many atoms aimed at a quantity's object an encoding carries:
 -- Filter.IsEvaluated by tag, and Filter.Shares and Filter.IsAttachedTo at the
