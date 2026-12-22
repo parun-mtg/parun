@@ -598,7 +598,8 @@ picking :: Grammar [ManaType.ManaType] -> (ManaType.ManaType -> Effect) -> Gramm
 picking g make =
   let options = Grammar.listed "or" g
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> do
+        { Grammar.opens = Grammar.opens options,
+          Grammar.parse = \s t -> do
             (i, n) <- foldMap pure (Scope.picked s)
             (choices, after, rest) <- Grammar.parse options s t
             Monad.guard (List.genericLength choices == n)
@@ -780,7 +781,8 @@ announcing g =
   let settled c = c {Clause.payGate = fmap (\p -> p {PayGate.x = Nothing}) (Clause.payGate c)}
       open c = c {Clause.payGate = fmap (\p -> p {PayGate.x = PayGate.x (gate (PayGate.payer p) (PayGate.branch p) (CostChoice.unwrap (PayGate.cost p)))}) (Clause.payGate c)}
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> fmap (\(c, after, rest) -> (if Scope.announced s then settled c else c, after, rest)) (Grammar.parse g s t),
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> fmap (\(c, after, rest) -> (if Scope.announced s then settled c else c, after, rest)) (Grammar.parse g s t),
           Grammar.render = \s c ->
             if Scope.announced s
               then Monad.guard (settled c == c) *> Grammar.render g s (open c)
@@ -836,7 +838,7 @@ units place =
       two g h = Grammar.partial (\(a, b) -> Just [a, b]) (\cs -> case cs of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both g h)
    in [ MkUnit {size = 1, bare = True, grammar = only plain},
         MkUnit {size = 1, bare = False, grammar = only optional},
-        MkUnit {size = 2, bare = False, grammar = Grammar.MkGrammar {Grammar.parse = \s t -> Monad.guard (Scope.lax s || Foldable.null (Grammar.parse gated s t)) *> Grammar.parse (two optional following) s t, Grammar.render = Grammar.render (two optional following)}},
+        MkUnit {size = 2, bare = False, grammar = Grammar.MkGrammar {Grammar.opens = Grammar.opens (two optional following), Grammar.parse = \s t -> Monad.guard (Scope.lax s || Foldable.null (Grammar.parse gated s t)) *> Grammar.parse (two optional following) s t, Grammar.render = Grammar.render (two optional following)}},
         MkUnit {size = 1, bare = False, grammar = only gated},
         MkUnit {size = 1, bare = False, grammar = only unless},
         MkUnit {size = 1, bare = False, grammar = only refused}
@@ -874,7 +876,8 @@ mode :: Grammar (Mode.Mode Card.Card Ability)
 mode =
   let g = Grammar.choice [Grammar.after clauses ".", choosing (Grammar.after clauses ".")]
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> fmap (\(cs, after, rest) -> (Mode.MkMode {Mode.clauses = Seq.fromList cs, Mode.targetSlots = Scope.slots after}, after, rest)) (Grammar.parse g s {Scope.slots = Map.empty} t),
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> fmap (\(cs, after, rest) -> (Mode.MkMode {Mode.clauses = Seq.fromList cs, Mode.targetSlots = Scope.slots after}, after, rest)) (Grammar.parse g s {Scope.slots = Map.empty} t),
           Grammar.render = \s m -> do
             (t, after) <- Grammar.render g s {Scope.slots = Mode.targetSlots m} (Foldable.toList (Mode.clauses m))
             -- A slot the words never announced would be lost.
@@ -888,7 +891,8 @@ choosing :: Grammar a -> Grammar a
 choosing g =
   let target = Grammar.before "choose " (Grammar.after (Reference.targetPermanent Oracle.Filter.Singular) ". ")
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> do
+        { Grammar.opens = Grammar.opens target,
+          Grammar.parse = \s t -> do
             (_, after, rest) <- Grammar.parse target s t
             Grammar.parse g after rest,
           Grammar.render = \s a -> do
@@ -922,7 +926,8 @@ ofMana =
         Effect.AddMana a | ManaProduction.OfType t <- ManaAddition.production a -> [t]
         _ -> []
    in Grammar.MkGrammar
-        { Grammar.parse = parsing,
+        { Grammar.opens = Grammar.anything,
+          Grammar.parse = parsing,
           Grammar.render = \s m -> do
             let modes = Foldable.toList (Modal.modes m)
             Monad.guard (Foldable.length modes > 1 && m == whole modes)
@@ -957,7 +962,8 @@ chosen =
                 Just next | Text.isPrefixOf (Text.pack "\8226 ") next -> fmap (\(ms, final, last_) -> (m : ms, final, last_)) (among (restored after) next)
                 _ -> [([m], restored after, end)]
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> do
+        { Grammar.opens = Grammar.anything,
+          Grammar.parse = \s t -> do
             (header, memory, select) <- headers
             rest <- foldMap pure (Text.stripPrefix header t)
             (modes, after, end) <- among s rest

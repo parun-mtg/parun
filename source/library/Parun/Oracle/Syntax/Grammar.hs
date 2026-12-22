@@ -13,18 +13,45 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Ord as Ord
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 
 -- | Text that says an @a@, given and changing an @s@: what the words so far
 -- have named. Both directions answer every reading, the preferred first, and
 -- none for what the grammar does not cover.
 data Grammar s a = MkGrammar
-  { -- | The readings of a prefix of the text, which is in lower case, each with
+  { -- | What the text may open with. Leaving out a letter loses the readings that
+    -- open with it, so a grammar wrapping another gives that one's.
+    opens :: Opening,
+    -- | The readings of a prefix of the text, which is in lower case, each with
     -- the rest of it.
     parse :: s -> Text.Text -> [(a, s, Text.Text)],
     -- | The wordings of a value, cased as they read in the middle of a sentence.
     render :: s -> a -> [(Text.Text, s)]
   }
+
+-- | Whether a grammar may read no words at all, and the letters it may open with
+-- otherwise; or nothing, where any text might do. 'choice' tries only the
+-- grammars the next letter allows.
+type Opening = Maybe (Bool, Set.Set Char)
+
+-- | Any text might do.
+anything :: Opening
+anything = Nothing
+
+-- | One of these words or another, in lower case.
+starting :: [String] -> Opening
+starting literals = Just (Foldable.any Foldable.null literals, Set.fromList (foldMap (fmap Char.toLower . take 1) literals))
+
+-- | What any of these allow.
+anyOf :: [Opening] -> Opening
+anyOf = fmap (\each -> (Foldable.any fst each, foldMap snd each)) . sequenceA
+
+-- | What the first allows, and the second where the first may read nothing.
+followed :: Opening -> Opening -> Opening
+followed first second = case first of
+  Just (True, letters) -> fmap (fmap (letters <>)) second
+  _ -> first
 
 -- | The readings of the whole text.
 readings :: Grammar s a -> s -> Text.Text -> [(a, s)]
@@ -39,7 +66,8 @@ word literal =
   let text = Text.pack literal
       lower = Text.toLower text
    in MkGrammar
-        { parse = \s t -> foldMap (\rest -> [((), s, rest)]) (Text.stripPrefix lower t),
+        { opens = starting [literal],
+          parse = \s t -> foldMap (\rest -> [((), s, rest)]) (Text.stripPrefix lower t),
           render = \s () -> [(text, s)]
         }
 
@@ -47,7 +75,8 @@ word literal =
 both :: Grammar s a -> Grammar s b -> Grammar s (a, b)
 both first second =
   MkGrammar
-    { parse = \s t -> do
+    { opens = followed (opens first) (opens second),
+      parse = \s t -> do
         (a, s1, t1) <- parse first s t
         (b, s2, t2) <- parse second s1 t1
         pure ((a, b), s2, t2),
@@ -61,7 +90,8 @@ both first second =
 depending :: Grammar s a -> (b -> [a]) -> (a -> Grammar s b) -> Grammar s b
 depending first told second =
   MkGrammar
-    { parse = \s t -> do
+    { opens = followed (opens first) anything,
+      parse = \s t -> do
         (a, s1, t1) <- parse first s t
         parse (second a) s1 t1,
       render = \s b -> do
@@ -82,16 +112,21 @@ after g literal = partial (Just . fst) (\a -> Just (a, ())) (both g (word litera
 -- | Any of the grammars, the preferred first.
 choice :: [Grammar s a] -> Grammar s a
 choice gs =
-  MkGrammar
-    { parse = \s t -> Foldable.concatMap (\g -> parse g s t) gs,
-      render = \s a -> Foldable.concatMap (\g -> render g s a) gs
-    }
+  let -- The grammars to try by the next letter, and at any other or the end.
+      allowing letter = filter (maybe True (\(empties, letters) -> empties || Set.member letter letters) . opens) gs
+      byLetter = Map.fromSet allowing (foldMap (foldMap snd . opens) gs)
+      rest = filter (maybe True fst . opens) gs
+   in MkGrammar
+        { opens = anyOf (fmap opens gs),
+          parse = \s t -> Foldable.concatMap (\g -> parse g s t) (maybe rest (\(letter, _) -> Map.findWithDefault rest letter byLetter) (Text.uncons t)),
+          render = \s a -> Foldable.concatMap (\g -> render g s a) gs
+        }
 
 -- | A grammar giving each reading once, however many ways the words come to it,
 -- and each wording once, which would otherwise multiply with those of what
 -- comes after.
 distinct :: (Ord a, Ord s) => Grammar s a -> Grammar s a
-distinct g = MkGrammar {parse = \s t -> ListUtils.nubOrd (parse g s t), render = \s a -> ListUtils.nubOrd (render g s a)}
+distinct g = MkGrammar {opens = opens g, parse = \s t -> ListUtils.nubOrd (parse g s t), render = \s a -> ListUtils.nubOrd (render g s a)}
 
 -- | A grammar read and never written, for words another says better.
 heard :: Grammar s a -> Grammar s a
@@ -102,7 +137,8 @@ heard g = g {render = \_ _ -> []}
 partial :: (a -> Maybe b) -> (b -> Maybe a) -> Grammar s a -> Grammar s b
 partial make match g =
   MkGrammar
-    { parse = \s t -> do
+    { opens = opens g,
+      parse = \s t -> do
         (a, s1, rest) <- parse g s t
         b <- foldMap pure (make a)
         pure (b, s1, rest),
@@ -113,7 +149,8 @@ partial make match g =
 partials :: [(a -> Maybe b, b -> Maybe a)] -> Grammar s a -> Grammar s b
 partials ways g =
   MkGrammar
-    { parse = \s t -> do
+    { opens = opens g,
+      parse = \s t -> do
         (a, s1, rest) <- parse g s t
         b <- Foldable.concatMap (\(make, _) -> foldMap pure (make a)) ways
         pure (b, s1, rest),
@@ -124,7 +161,8 @@ partials ways g =
 admitting :: (s -> a -> Bool) -> Grammar s a -> Grammar s a
 admitting admits g =
   MkGrammar
-    { parse = \s t -> filter (\(a, _, _) -> admits s a) (parse g s t),
+    { opens = opens g,
+      parse = \s t -> filter (\(a, _, _) -> admits s a) (parse g s t),
       render = \s a -> Monad.guard (admits s a) *> render g s a
     }
 
@@ -140,9 +178,10 @@ exactly literal a = embed (const a) (const (Just ())) (word literal)
 
 -- | A value out of a finite list, each spelled as given. The longest spelling the
 -- text opens with wins, and it ends where a word does.
-spelled :: (Eq a) => [(Text.Text, a)] -> Grammar s a
+spelled :: (Ord a) => [(Text.Text, a)] -> Grammar s a
 spelled entries =
   let spellings = Map.fromListWith (flip (<>)) (fmap (\(t, a) -> (Text.toLower t, [a])) entries)
+      wordings = Map.fromListWith (flip (<>)) (fmap (\(t, a) -> (a, [t])) entries)
       -- The spellings a letter starts, with their lengths, the longest first.
       tables = fmap (\table -> (List.sortOn Ord.Down (ListUtils.nubOrd (fmap Text.length (Map.keys table))), table)) (Map.fromListWith Map.union (fmap (\(t, as) -> (Text.take 1 t, Map.singleton t as)) (Map.toList spellings)))
       ends t = maybe True (not . Char.isAlphaNum . fst) (Text.uncons t)
@@ -154,11 +193,12 @@ spelled entries =
         values <- foldMap pure (Map.lookup prefix table)
         pure (values, rest)
    in MkGrammar
-        { parse = \s t -> do
+        { opens = starting (fmap (Text.unpack . fst) entries),
+          parse = \s t -> do
             (values, rest) <- take 1 (found t)
             a <- values
             pure (a, s, rest),
-          render = \s a -> fmap (\(t, _) -> (t, s)) (filter ((== a) . snd) entries)
+          render = \s a -> fmap (\t -> (t, s)) (Map.findWithDefault [] a wordings)
         }
 
 -- | One or more, with a separator between.
@@ -166,7 +206,8 @@ separated :: Grammar s () -> Grammar s a -> Grammar s [a]
 separated separator g =
   let more =
         MkGrammar
-          { parse = \s t ->
+          { opens = anyOf [starting [""], followed (opens separator) (opens g)],
+            parse = \s t ->
               ( do
                   ((), s1, t1) <- parse separator s t
                   parse (separated separator g) s1 t1
@@ -188,7 +229,8 @@ chunked :: Grammar s () -> Grammar s [a] -> Grammar s [a]
 chunked separator g =
   let chunks = separated separator g
    in MkGrammar
-        { parse = \s t -> fmap (\(as, s1, t1) -> (Foldable.concat as, s1, t1)) (parse chunks s t),
+        { opens = opens chunks,
+          parse = \s t -> fmap (\(as, s1, t1) -> (Foldable.concat as, s1, t1)) (parse chunks s t),
           render = \s as -> do
             n <- reverse [1 .. Foldable.length as]
             let (chunk, rest) = splitAt n as
@@ -247,7 +289,8 @@ listedBy conjunctions g =
               [_] -> more <> final spaced <> [(as, s, t)]
               _ -> final closing <> more
    in MkGrammar
-        { parse = \s t -> do
+        { opens = opens g,
+          parse = \s t -> do
             (a, s1, rest) <- parse g s t
             from s1 rest [a],
           render = \s as -> do
@@ -269,7 +312,8 @@ listedBy conjunctions g =
 digits :: Grammar s Integer
 digits =
   MkGrammar
-    { parse = \s t ->
+    { opens = starting (fmap show [0 .. 9 :: Int]),
+      parse = \s t ->
         let (number, rest) = Text.span Char.isDigit t
          in Monad.guard (not (Text.null number) && (number == Text.pack "0" || not (Text.isPrefixOf (Text.pack "0") number)))
               *> [(Text.foldl' (\n c -> n * 10 + toInteger (Char.digitToInt c)) 0 number, s, rest)],

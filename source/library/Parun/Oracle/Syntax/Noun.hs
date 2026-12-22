@@ -80,7 +80,8 @@ phrase kind number =
          in Monad.guard (coherent kind as ns qs) *> Just (uncurry (<>) (sorted (as <> moved) (ns <> choices)) <> final)
       plain =
         Grammar.MkGrammar
-          { Grammar.parse = Grammar.parse (Grammar.partial whole (const Nothing) phrasings),
+          { Grammar.opens = Grammar.opens phrasings,
+            Grammar.parse = Grammar.parse (Grammar.partial whole (const Nothing) phrasings),
             Grammar.render = \s fs -> Foldable.concatMap (Grammar.render phrasings s) (split fs)
           }
    in Grammar.choice [plain, union kind number]
@@ -269,7 +270,8 @@ eitherOf number =
       articled :: Grammar.Grammar s Conjunct -> Grammar.Grammar s Conjunct
       articled g =
         Grammar.MkGrammar
-          { Grammar.parse = \s t -> foldMap (\a -> foldMap (Grammar.parse g s) (Text.stripPrefix (Text.pack a) t)) ["a ", "an "],
+          { Grammar.opens = Grammar.starting ["a "],
+            Grammar.parse = \s t -> foldMap (\a -> foldMap (Grammar.parse g s) (Text.stripPrefix (Text.pack a) t)) ["a ", "an "],
             Grammar.render = \s f -> fmap (\(t, after) -> (Prose.article t <> Text.pack " " <> t, after)) (Grammar.render g s f)
           }
       word = nounWord number

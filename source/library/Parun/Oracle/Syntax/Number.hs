@@ -25,7 +25,8 @@ x =
   let named = Grammar.word "X"
       announced = Quantity.InSlot Target.xSlot
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> fmap (\((), after, rest) -> (Maybe.fromMaybe announced (Scope.defined s), after, rest)) (Grammar.parse named s t),
+        { Grammar.opens = Grammar.opens named,
+          Grammar.parse = \s t -> fmap (\((), after, rest) -> (Maybe.fromMaybe announced (Scope.defined s), after, rest)) (Grammar.parse named s t),
           Grammar.render = \s q -> case q of
             Quantity.Literal _ -> []
             Quantity.Arithmetic (Arithmetic.Negate _) -> []

@@ -110,7 +110,8 @@ speaking g =
 noting :: (Scope.Scope -> Scope.Scope) -> Grammar a -> Grammar a
 noting named g =
   Grammar.MkGrammar
-    { Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, named after, rest)) (Grammar.parse g s t),
+    { Grammar.opens = Grammar.opens g,
+      Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, named after, rest)) (Grammar.parse g s t),
       Grammar.render = \s a -> fmap (fmap named) (Grammar.render g s a)
     }
 

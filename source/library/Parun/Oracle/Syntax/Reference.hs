@@ -64,7 +64,8 @@ laxly g = g {Grammar.parse = \s t -> Monad.guard (Scope.lax s) *> Grammar.parse 
 preferring :: Grammar a -> Grammar a -> Grammar a
 preferring first second =
   Grammar.MkGrammar
-    { Grammar.parse = \s t ->
+    { Grammar.opens = Grammar.anyOf [Grammar.opens first, Grammar.opens second],
+      Grammar.parse = \s t ->
         let preferred = Grammar.parse first s t
          in if Scope.lax s || Foldable.null preferred then preferred <> Grammar.parse second s t else preferred,
       Grammar.render = \s a -> Grammar.render first s a <> Grammar.render second s a
@@ -75,7 +76,8 @@ forgetting :: Grammar a -> Grammar a
 forgetting g =
   let forget s = s {Scope.antecedent = [], Scope.called = [], Scope.gathered = Nothing}
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, forget after, rest)) (Grammar.parse g s t),
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, forget after, rest)) (Grammar.parse g s t),
           Grammar.render = \s a -> fmap (fmap forget) (Grammar.render g s a)
         }
 
@@ -85,7 +87,8 @@ speakingOf slot g =
   let entered s = s {Scope.antecedent = [slot], Scope.plural = False}
       left s after = after {Scope.antecedent = Scope.antecedent s, Scope.plural = Scope.plural s}
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, left s after, rest)) (Grammar.parse g (entered s) t),
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, left s after, rest)) (Grammar.parse g (entered s) t),
           Grammar.render = \s a -> fmap (fmap (left s)) (Grammar.render g (entered s) a)
         }
 
@@ -93,7 +96,8 @@ speakingOf slot g =
 noting :: (a -> Scope.Scope -> Scope.Scope) -> Grammar a -> Grammar a
 noting named g =
   Grammar.MkGrammar
-    { Grammar.parse = \s t -> fmap (\(slot, after, rest) -> (slot, named slot after, rest)) (Grammar.parse g s t),
+    { Grammar.opens = Grammar.opens g,
+      Grammar.parse = \s t -> fmap (\(slot, after, rest) -> (slot, named slot after, rest)) (Grammar.parse g s t),
       Grammar.render = \s slot -> fmap (fmap (named slot)) (Grammar.render g s slot)
     }
 
@@ -123,7 +127,8 @@ thatCalled nouns =
       kept s after = after {Scope.antecedent = Scope.antecedent s, Scope.plural = Scope.plural s}
       named s = fmap (\noun -> pronoun ("that " <> Text.unpack noun)) (ListUtils.nubOrd (nouns s))
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> Foldable.concatMap (\g -> fmap (\(slot, after, rest) -> (slot, kept s after, rest)) (Grammar.parse g (turned s) t)) (named s),
+        { Grammar.opens = Grammar.starting ["that "],
+          Grammar.parse = \s t -> Foldable.concatMap (\g -> fmap (\(slot, after, rest) -> (slot, kept s after, rest)) (Grammar.parse g (turned s) t)) (named s),
           Grammar.render = \s slot -> Foldable.concatMap (\g -> fmap (fmap (kept s)) (Grammar.render g (turned s) slot)) (named s)
         }
 
@@ -134,7 +139,8 @@ pronouns = anaphor Oracle.Filter.Plural
 anaphor :: Oracle.Filter.Number -> String -> Grammar SlotName.SlotName
 anaphor number literal =
   Grammar.MkGrammar
-    { Grammar.parse = \s t -> do
+    { Grammar.opens = Grammar.starting [literal],
+      Grammar.parse = \s t -> do
         Monad.guard (Scope.plural s == (number == Oracle.Filter.Plural) && (number == Oracle.Filter.Singular || Maybe.isNothing (Scope.gathered s)))
         -- The object it became, before the one it was.
         slot <- if Scope.lax s then Scope.antecedent s else take 1 (Scope.antecedent s)
@@ -151,7 +157,8 @@ announced g =
       opponents = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
       holding name slot = Monad.guard (Foldable.elem opponents (foldMap Noun.conjuncts (TargetSlot.filter slot))) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself name)
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> do
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
             (slot, after, rest) <- Grammar.parse g s t
             (name, names) <- foldMap pure (List.uncons (Scope.supply after))
             pure (name, after {Scope.slots = Map.insert name slot (Scope.slots after), Scope.supply = names, Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot}, rest),
@@ -242,7 +249,8 @@ other g =
           | not (Scope.lax s) -> if Foldable.any (\f -> Foldable.elem f (Scope.kindred s)) fs then bound else itself
         (bound, itself) -> bound <> itself
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> do
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
             (fs, after, rest) <- Grammar.parse g s t
             isOther <- chosen s fs
             pure (isOther : fs, after, rest),
@@ -264,7 +272,8 @@ third g =
         [a, b] -> [fmap (Filter.Not . Filter.IsBound) [a, b]]
         _ -> []
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> do
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
             two <- both s
             (fs, after, rest) <- Grammar.parse g s t
             pure (two <> fs, after, rest),
@@ -383,7 +392,8 @@ gathered literals =
   let asked f = Foldable.elem (Filter.HasCardType CardType.Creature) (Noun.conjuncts f)
       phrasings f = fmap Text.pack (filter (\w -> w /= "those creatures" || asked f) literals)
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> do
+        { Grammar.opens = Grammar.anything,
+          Grammar.parse = \s t -> do
             f <- foldMap pure (Scope.gathered s)
             ((), after, rest) <- Grammar.parse (Grammar.choice (fmap (Grammar.word . Text.unpack) (phrasings f))) s t
             pure (ObjectRef.EachMatching f, after, rest),
@@ -417,7 +427,8 @@ host =
       phrasings = (<>) <$> fmap Text.pack ["enchanted ", "equipped ", "fortified "] <*> nouns
       ref = ObjectRef.EachMatching Filter.IsHostOfSource
    in Grammar.MkGrammar
-        { Grammar.parse = Grammar.parse (Grammar.spelled (fmap (\w -> (w, ref)) phrasings)),
+        { Grammar.opens = Grammar.starting (fmap Text.unpack phrasings),
+          Grammar.parse = Grammar.parse (Grammar.spelled (fmap (\w -> (w, ref)) phrasings)),
           Grammar.render = \s r -> Monad.guard (r == ref) *> fmap (\w -> (w, s)) (filter (\w -> Foldable.elem w phrasings) (Scope.host s))
         }
 
@@ -532,7 +543,8 @@ eachOf =
 thatPlayer :: Grammar SlotName.SlotName
 thatPlayer =
   Grammar.MkGrammar
-    { Grammar.parse = \s t -> do
+    { Grammar.opens = Grammar.starting ["that "],
+      Grammar.parse = \s t -> do
         slot <- foldMap pure (Scope.person s)
         ((), after, rest) <- Grammar.parse (Grammar.choice (fmap Grammar.word ["that player", "that opponent"])) s t
         pure (slot, after, rest),
@@ -543,7 +555,8 @@ thatPlayer =
 they :: String -> Grammar SlotName.SlotName
 they literal =
   Grammar.MkGrammar
-    { Grammar.parse = \s t -> do
+    { Grammar.opens = Grammar.starting [literal],
+      Grammar.parse = \s t -> do
         slot <- foldMap pure (Scope.person s)
         ((), after, rest) <- Grammar.parse (Grammar.word literal) s t
         pure (slot, after, rest),
@@ -554,7 +567,8 @@ they literal =
 lastKnown :: Grammar SlotName.SlotName -> Grammar SlotName.SlotName
 lastKnown g =
   Grammar.MkGrammar
-    { Grammar.parse = \s t -> fmap (\(slot, after, rest) -> (if slot == Target.becameSlot then Maybe.fromMaybe slot (Scope.departed s) else slot, after, rest)) (Grammar.parse g s t),
+    { Grammar.opens = Grammar.opens g,
+      Grammar.parse = \s t -> fmap (\(slot, after, rest) -> (if slot == Target.becameSlot then Maybe.fromMaybe slot (Scope.departed s) else slot, after, rest)) (Grammar.parse g s t),
       Grammar.render = \s slot -> Foldable.concatMap (Grammar.render g s) ((Monad.guard (Scope.departed s == Just slot) *> [Target.becameSlot]) <> [slot])
     }
 
@@ -576,7 +590,8 @@ whomever =
         PlayerRef.Relative _ -> Nothing
         _ -> Just "that player"
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> do
+        { Grammar.opens = Grammar.anything,
+          Grammar.parse = \s t -> do
             p <- foldMap pure (Scope.whom s)
             literal <- foldMap pure (named p)
             ((), after, rest) <- Grammar.parse (Grammar.word literal) s t
@@ -598,7 +613,8 @@ severally =
 defender :: Grammar SlotName.SlotName
 defender =
   Grammar.MkGrammar
-    { Grammar.parse = \s t -> do
+    { Grammar.opens = Grammar.starting ["defending player"],
+      Grammar.parse = \s t -> do
         slot <- foldMap pure (Scope.defending s)
         ((), after, rest) <- Grammar.parse (Grammar.word "defending player") s t
         pure (slot, after {Scope.person = Just slot}, rest),
@@ -612,7 +628,8 @@ jointly =
         a : b : rest -> [ObjectRef.AllOf (a :| (b : rest))]
         one -> one
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> do
+        { Grammar.opens = Grammar.starting ["that creature"],
+          Grammar.parse = \s t -> do
             r <- ref s
             ((), after, rest) <- Grammar.parse (Grammar.word "that creature") s t
             pure (r, after, rest),

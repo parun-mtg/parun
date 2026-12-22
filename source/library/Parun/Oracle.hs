@@ -89,9 +89,16 @@ import qualified Parun.Types.Zone as Zone
 -- card some part of which is not rendered yet: each face's ('renderFace'),
 -- faces apart by a line holding "//".
 render :: Card.Card -> Maybe Text.Text
-render card = do
+render = fmap (Text.intercalate (Text.pack "\n//\n") . fmap (Text.intercalate (Text.pack "\n") . Foldable.concatMap (take 1) . snd) . NonEmpty.toList) . rendering
+
+-- | The name of each face of a card this renders and its abilities, each with its
+-- wordings; or 'Nothing' for a card some part of which is not rendered yet.
+rendering :: Card.Card -> Maybe (NonEmpty.NonEmpty (CardName.CardName, [[Text.Text]]))
+rendering card = do
   faces <- renderable card
-  fmap (Text.intercalate (Text.pack "\n//\n")) (traverse renderFace (NonEmpty.toList faces))
+  let each = fmap (\face -> (Face.name face, faceAbilities face)) faces
+  Monad.guard (not (Foldable.any (Foldable.any Foldable.null . snd) each))
+  Just each
 
 -- | A face's rules text: the head wording of each ability, one per line.
 renderFace :: Face.Face Card.Card -> Maybe Text.Text
@@ -206,9 +213,11 @@ passagesBy named face =
 -- ('Normalise.withoutFlavorWords'), and none is left over. A card some part of
 -- which is not rendered yet says nothing; nor does a name no face has.
 says :: Card.Card -> CardName.CardName -> Text.Text -> Bool
-says card name text =
-  let worded = foldMap (fmap (\face -> (Face.name face, faceAbilities face)) . NonEmpty.toList) (renderable card)
-   in not (Foldable.any (Foldable.any Foldable.null . snd) worded) && Foldable.any (\(called, each) -> called == name && Foldable.any Foldable.null (leftovers name text each)) worded
+says card name text = Foldable.any (Foldable.any (\(called, each) -> called == name && wordedAs name text each)) (rendering card)
+
+-- | 'says' of one face's abilities, each with its wordings.
+wordedAs :: CardName.CardName -> Text.Text -> [[Text.Text]] -> Bool
+wordedAs name text = Foldable.any Foldable.null . leftovers name text
 
 -- | The text's pieces left over once each ability has taken the pieces of one
 -- of its wordings, one list per way they can. The face keeps no printed
@@ -302,8 +311,9 @@ described face =
       -- here until it says them all, of a face it reads: how it words another's
       -- abilities is no claim about that face's text.
       also old new x = ListUtils.nubOrd (old x <> ((<>) <$> (Text.empty : headings) <*> new x))
-      legible = not (qualified face) && not (Foldable.any (Foldable.null . snd) (readings face))
-      worded a = Monad.guard (legible || Foldable.any (Foldable.elem a . snd) (readings face)) *> wording a
+      heard = readings face
+      legible = not (qualified face) && not (Foldable.any (Foldable.null . snd) heard)
+      worded a = Monad.guard (legible || Foldable.any (Foldable.elem a . snd) heard) *> wording a
       wording = fmap (Text.replace (Text.pack " \8226 ") (Text.pack "\n\8226 ")) . Ability.render self (scopeOf face)
       -- An ability word means nothing (CR 207.2c), so what it heads is the
       -- stamped text's to say.

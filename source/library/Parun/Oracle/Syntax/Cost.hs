@@ -151,7 +151,8 @@ options verb =
 dropping :: String -> Grammar a -> Grammar a
 dropping literal g =
   Grammar.MkGrammar
-    { Grammar.parse = \s t -> Grammar.parse g s (Text.toLower (Text.pack literal) <> t),
+    { Grammar.opens = Grammar.anything,
+      Grammar.parse = \s t -> Grammar.parse g s (Text.toLower (Text.pack literal) <> t),
       Grammar.render = \s a -> foldMap (\(t, after) -> foldMap (\rest -> [(rest, after)]) (Text.stripPrefix (Text.pack literal) t)) (Grammar.render g s a)
     }
 
@@ -162,7 +163,8 @@ paying verb = case verb of
   Plural -> chosenBy resolving
   Third ->
     Grammar.MkGrammar
-      { Grammar.parse = \s t ->
+      { Grammar.opens = Grammar.opens resolving,
+        Grammar.parse = \s t ->
           let (word, rest) = Text.span (/= ' ') t
            in foldMap (\base -> Grammar.parse resolving s (base <> rest)) (Text.stripSuffix (Text.pack "s") word),
         Grammar.render = \s c -> fmap (\(t, after) -> let (word, rest) = Text.span (/= ' ') t in (word <> Text.pack "s" <> rest, after)) (Grammar.render (chosenBy resolving) s c)
@@ -252,7 +254,8 @@ single kind =
       -- The article agrees with the sound after it; the text's is not checked.
       article =
         Grammar.MkGrammar
-          { Grammar.parse = \s t -> do
+          { Grammar.opens = Grammar.starting ["a "],
+            Grammar.parse = \s t -> do
               a <- fmap Text.pack ["an ", "a "]
               rest <- Maybe.maybeToList (Text.stripPrefix a t)
               Grammar.parse phrase s rest,

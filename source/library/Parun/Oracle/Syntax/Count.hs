@@ -87,7 +87,8 @@ objects number =
       permanents =
         let g = Grammar.both described place
          in Grammar.MkGrammar
-              { Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) g),
+              { Grammar.opens = Grammar.opens g,
+                Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) g),
                 Grammar.render = \s c -> Foldable.concatMap (Grammar.render g s) (divided c)
               }
    in Grammar.choice
@@ -229,7 +230,8 @@ defining g =
   let clause = Text.pack ", where x is "
       undefine s = s {Scope.defined = Nothing}
    in Grammar.MkGrammar
-        { Grammar.parse = \s t ->
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t ->
             Grammar.parse g s t
               <> ( do
                      Monad.guard (not (Text.null (snd (Text.Extra.breakOn clause t))))

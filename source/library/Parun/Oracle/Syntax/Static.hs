@@ -224,7 +224,8 @@ host =
           (Noun.phrase Noun.Permanent Oracle.Filter.Singular)
       openings = fmap Text.pack ["enchanted ", "equipped ", "fortified "]
    in Grammar.MkGrammar
-        { Grammar.parse = \s t -> do
+        { Grammar.opens = Grammar.starting (fmap Text.unpack openings),
+          Grammar.parse = \s t -> do
             rest <- foldMap (\w -> foldMap pure (Text.stripPrefix w t)) openings
             Grammar.parse described s rest,
           Grammar.render = \s f -> do

@@ -39,7 +39,8 @@ tokens :: Grammar (Quantity.Quantity, Card.Card)
 tokens =
   let one =
         Grammar.MkGrammar
-          { Grammar.parse = \s t -> do
+          { Grammar.opens = Grammar.starting ["a "],
+            Grammar.parse = \s t -> do
               article <- fmap Text.pack ["a ", "an "]
               rest <- foldMap pure (Text.stripPrefix article t)
               (c, after, end) <- Grammar.parse (token Oracle.Filter.Singular) s rest
@@ -79,7 +80,8 @@ token number =
         Oracle.Filter.Singular -> singular
         Oracle.Filter.Plural -> plural
    in Grammar.MkGrammar
-        { Grammar.parse = Grammar.parse (Grammar.choice [Grammar.partial (Just . make) (const Nothing) whole, Grammar.partial (Just . makeAfter) (const Nothing) after]),
+        { Grammar.opens = Grammar.anything,
+          Grammar.parse = Grammar.parse (Grammar.choice [Grammar.partial (Just . make) (const Nothing) whole, Grammar.partial (Just . makeAfter) (const Nothing) after]),
           Grammar.render = \s c -> do
             wording <- Face.token (Oracle.Keyword.keywordWord (Text.pack Reference.self)) c
             [(pick wording, s)]

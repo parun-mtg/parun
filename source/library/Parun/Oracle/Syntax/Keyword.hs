@@ -56,15 +56,13 @@ protections =
         _ -> Nothing
       protected = protecting
       -- What follows the first says "from" and not "protection".
-      again = Grammar.MkGrammar {Grammar.parse = \s t -> Grammar.parse quality s (Text.pack "protection " <> t), Grammar.render = \s k -> foldMap (\(t, after) -> foldMap (\rest -> [(rest, after)]) (Text.stripPrefix (Text.pack "protection ") t)) (Grammar.render quality s k)}
+      again = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse quality s (Text.pack "protection " <> t), Grammar.render = \s k -> foldMap (\(t, after) -> foldMap (\rest -> [(rest, after)]) (Text.stripPrefix (Text.pack "protection ") t)) (Grammar.render quality s k)}
    in Grammar.before "protection " (Grammar.partial (Monad.mfilter ((> 1) . Foldable.length) . Just) (Monad.mfilter ((> 1) . Foldable.length) . Just) (Grammar.listed "and" again))
 
 keyword :: Grammar Keyword.Type.Keyword
 keyword =
-  Grammar.MkGrammar
-    { Grammar.parse = Grammar.parse (Grammar.choice ([bare, equipping] <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords)),
-      Grammar.render = \s k -> fmap (\t -> (Text.toLower t, s)) (Keyword.printed (Text.pack Reference.self) k)
-    }
+  let every = Grammar.choice ([bare, equipping] <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords)
+   in every {Grammar.render = \s k -> fmap (\t -> (Text.toLower t, s)) (Keyword.printed (Text.pack Reference.self) k)}
 
 -- | A keyword with nothing after its name, or with a colour: "protection from
 -- red" (CR 702.16b).
