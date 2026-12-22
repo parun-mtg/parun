@@ -107,46 +107,51 @@
                         "value": {
                           "offer": {
                             "restriction": {
-                              "type": "Measures",
-                              "value": {
-                                "comparison": "Exactly",
-                                "measure": "ManaValue",
-                                "operand": {
-                                  "type": "AmountInSlot",
-                                  "value": "amount"
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "Or",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Artifact"
+                                    },
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Battle"
+                                    },
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Creature"
+                                    },
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Enchantment"
+                                    },
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Planeswalker"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "Measures",
+                                  "value": {
+                                    "comparison": "Exactly",
+                                    "measure": "ManaValue",
+                                    "operand": {
+                                      "type": "AmountInSlot",
+                                      "value": "amount"
+                                    }
+                                  }
                                 }
-                              }
+                              ]
                             },
                             "withoutPayingManaCost": true
                           },
                           "ref": {
                             "type": "EachCardInHiddenZone",
                             "value": {
-                              "filter": {
-                                "type": "Or",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Artifact"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Battle"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Enchantment"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Planeswalker"
-                                  }
-                                ]
-                              },
                               "scope": {
                                 "type": "Scoped",
                                 "value": {

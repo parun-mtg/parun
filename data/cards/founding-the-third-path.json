@@ -53,6 +53,19 @@
                               "type": "And",
                               "value": [
                                 {
+                                  "type": "Or",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Instant"
+                                    },
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Sorcery"
+                                    }
+                                  ]
+                                },
+                                {
                                   "type": "Measures",
                                   "value": {
                                     "comparison": "AtLeast",
@@ -81,19 +94,6 @@
                           "ref": {
                             "type": "EachCardInHiddenZone",
                             "value": {
-                              "filter": {
-                                "type": "Or",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Instant"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Sorcery"
-                                  }
-                                ]
-                              },
                               "scope": {
                                 "type": "Scoped",
                                 "value": {

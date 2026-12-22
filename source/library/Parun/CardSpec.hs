@@ -5613,9 +5613,9 @@ blockPermissionFilters permission =
 --     Resolve.Slots.objectRefObjects matches it through
 --     Resolve.Slots.effectContext, which fills the names. Not SourceHostFramed,
 --     which the arm's siblings carry, for the ObjectRef twin lint's sake.
---   * ResolvedMatchFramed -- CR 701.17's mill tally filter and a guess's
---     proposition, positions a card may write CR 201.4's Filter.HasChosenName
---     in (Predict, Liar's Pendulum): their arms read the resolution's own
+--   * ResolvedMatchFramed -- CR 701.17's mill tally filter, a guess's
+--     proposition and a cast offer's restriction, positions a card may write CR
+--     201.4's Filter.HasChosenName in (Predict, Liar's Pendulum): their arms read the resolution's own
 --     context, which fills Filter.Context.sourceChosenNames, as the search arm
 --     does. Not SearchFramed,
 --     whose other promise -- a view filling Filter.View.canAttachToSubject -- it
@@ -5767,13 +5767,11 @@ data Framing
     -- filter" to that lint, and a stored Effect.Replace's row would otherwise
     -- appear on one side of the comparison and not the other.
     ReplacementRowFramed
-  | -- | CR 400.11c's wish filter -- Effect.FromOutsideTheGame's -- CR 201.4a's
-    -- naming restriction, Effect.ChooseCardName's, and CR 702.85a's offer
-    -- restriction, CastOffer.restriction's: the card-authored positions whose
+  | -- | CR 400.11c's wish filter -- Effect.FromOutsideTheGame's -- and CR 201.4a's
+    -- naming restriction, Effect.ChooseCardName's: the card-authored positions whose
     -- candidate is a printed FACE rather than an object in the game: matched by
-    -- Parun.Engine.Event.Outside.eligible, by Parun.Interpreter.legalCardName and by
-    -- Parun.Engine.Resolve.Effect.offerCast, each against
-    -- Parun.Engine.Projection.View.viewOfCard. Marked not because their
+    -- Parun.Engine.Event.Outside.eligible and by Parun.Interpreter.legalCardName,
+    -- each against Parun.Engine.Projection.View.viewOfCard. Marked not because their
     -- evaluators FILL a field the others leave empty but because that candidate
     -- view leaves one empty which every other position fills -- `identity` -- so
     -- Filter.IsBound is a silent False in these and nowhere else.
@@ -5839,7 +5837,8 @@ data Framing
     MintedTargetSlot
   | -- | A Filter an effect matches against cards it has already named rather
     -- than candidates it is choosing among, and not as an ObjectRef's: CR
-    -- 701.17's mill TALLY (Predict) and a guess's proposition (Liar's Pendulum).
+    -- 701.17's mill TALLY (Predict), a guess's proposition (Liar's Pendulum) and
+    -- a CR 608.2g cast offer's restriction (CastOffer.restriction, Counterlash).
     -- One of the positions a CARD may write CR 201.4's chosen name in:
     -- Parun.Engine.Resolve.Arms.Zones's Effect.Mill and Effect.Guess arms build
     -- their context through Resolve.Slots.effectContext, which fills
@@ -6045,7 +6044,7 @@ searchFramed :: [Filter.Type.Filter Keyword.Keyword] -> [(Framing, Filter.Type.F
 searchFramed = fmap ((,) SearchFramed)
 
 -- Tag a Filter position as a WISH's -- matched against a printed face rather than
--- against an object (CR 400.11c), which CR 702.85a's offer restriction is too.
+-- against an object (CR 400.11c).
 -- The Filters a choice of a quality states: an exiled card's, listed beside
 -- the pile as ObjectRef.EachCardInExiledPile's are.
 chosenQualityFilters :: ChosenQuality.ChosenQuality Keyword.Keyword -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
@@ -6582,7 +6581,7 @@ effectFilters effect = case effect of
   Effect.OfferNamedCopy x ->
     namedCopyReferenceFilters (OfferNamedCopy.names x)
       <> slotlessCost (foldMap costFilters (CastOffer.payingInstead (OfferNamedCopy.offer x)))
-      <> outsideTheGameFramed (Maybe.maybeToList (CastOffer.restriction (OfferNamedCopy.offer x)))
+      <> resolvedMatchFramed (Maybe.maybeToList (CastOffer.restriction (OfferNamedCopy.offer x)))
   Effect.OfferNotedCopy {} -> []
   Effect.GrantCopyCast grant -> frame Unframed (durationFilters (GrantCopyCast.duration grant)) <> foldMap conditionFilters (GrantCopyCast.recopy grant)
   -- All THREE positions the opcode can hold a Filter in: the reference, CR 118.9's
@@ -6599,17 +6598,13 @@ effectFilters effect = case effect of
   -- all three pass, so neutralising it shrinks the suite without reddening it. It
   -- is here so the card that writes a filter this lint would reject cannot escape
   -- through the one Filter position the opcode's own arm did not report.
-  -- The restriction is OutsideTheGameFramed, the WISH's framing, for that
-  -- constructor's own reason rather than by analogy: offerCast matches it against
-  -- Projection.View.viewOfCard of the half being offered (CR 709.3a), so the
-  -- candidate is a printed face and Filter.IsBound is a silent False here as it is
-  -- in a wish. The resolution's slots ARE supplied -- the context is
-  -- Resolve.Slots.effectContext's -- so the singular-slot sweep that framing
-  -- carries can only reject more.
+  -- The restriction is ResolvedMatchFramed: offerCastOnce matches it in
+  -- Resolve.Slots.effectContext against the spell each named card's half would be
+  -- (Projection.viewOfSpell), which keeps the card's identity.
   Effect.OfferCast offer ->
     frame SourceHostFramed (foldMap objectRefFilters (OfferCast.ref offer))
       <> slotlessCost (foldMap costFilters (CastOffer.payingInstead (OfferCast.offer offer)))
-      <> outsideTheGameFramed (Maybe.maybeToList (CastOffer.restriction (OfferCast.offer offer)))
+      <> resolvedMatchFramed (Maybe.maybeToList (CastOffer.restriction (OfferCast.offer offer)))
       <> Foldable.concatMap quantityFilters (Resolve.repetitionQuantities (OfferCast.repetition offer))
   -- Both, as GainControl's arm does: the Duration's Condition carries Victor
   -- Mancha, Runaway's IsSource and HeldBy Controller, and an empty list here would

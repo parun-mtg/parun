@@ -463,12 +463,16 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
               | CastOffer.reduction offer == 0 = if Foldable.null applied then Cost.candidateCostsGiven True (Projection.project oid proposed) (Cost.asSpellProjected caster oid proposed) caster name oid proposed else applied
               | otherwise = fmap lessened (if Foldable.null applied then Cost.candidateCostsGiven True (Projection.project oid proposed) (Cost.asSpellProjected caster oid proposed) caster name oid proposed else applied)
             announced = if CastOffer.reduction offer == 0 then applied else candidates
-            -- CR 712.1 asks of the card, which the printed face's view cannot.
-            faceView = (Projection.viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs}
+            -- CR 601.3e: the spell this half would be, under its caster and the
+            -- continuous effects that would reach it there. The scenario
+            -- anrakyr-the-traveller-casts-a-creature-spell-encroaching-mycosynth-makes-an-artifact
+            -- proves the effects; no scenario observes the move to the stack
+            -- (Game.asSpell), kept because the rule states it.
+            faceView = Projection.viewOfSpell caster oid (Game.asSpell caster oid proposed)
             -- CR 702.85a's second condition, asked of THIS HALF: the offer may
             -- state a quality the resulting spell must have, and CR 709.3a makes
-            -- that a per-half question like the two above. Against the face's own
-            -- view and the resolution's context, so a source-comparing atom reads
+            -- that a per-half question like the two above. Against `faceView`
+            -- and the resolution's context, so a source-comparing atom reads
             -- the same source the reference did. An offer stating none narrows
             -- nothing. `fits` is the repetition's total asking the same half
             -- (CastRepetition.WithinTotal, or UpTo with a total).

@@ -2028,7 +2028,7 @@ castTriggerCriteria card =
         pure f
 
 -- The restrictions of this face's CR 608.2g cast offers, each among cardFilters'
--- OutsideTheGameFramed positions.
+-- ResolvedMatchFramed positions.
 offerRestrictionCriteria :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
 offerRestrictionCriteria card =
   do
@@ -2159,16 +2159,12 @@ ofBoundTag = Text.pack "OfBound"
 -- and Parun.Engine.Target.slotContext fill Filter.Context.slotMeasures too, as
 -- does Parun.Engine.Event.Match for an AttachingHostFramed Filter, and
 -- Parun.Engine.Resolve.Arms.Objects.affectPlayers bakes it to a literal in a
--- StoredPlayerEffectFramed one, so the operand is a silent False elsewhere. A
--- CR 608.2g cast offer's restriction (offerRestrictionCriteria) is admitted
--- alone among its OutsideTheGameFramed siblings: offerCastOnce matches it in
--- effectContext (Baral and Kari Zev's "lesser mana value"). The second number
--- is the offence.
+-- StoredPlayerEffectFramed one, so the operand is a silent False elsewhere. The
+-- second number is the offence.
 ofBoundCounts :: CardSpec.Surveyed -> (Int, Int)
 ofBoundCounts card =
   let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms ofBoundTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed, CardSpec.AttachingHostFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.InTargetSlot] == wanted) (CardSpec.surveyedFilters card)))
-      inside = Foldable.sum (fmap (filterAtoms ofBoundTag) (offerRestrictionCriteria (CardSpec.surveyedFace card)))
-   in (total True + inside, total False - inside)
+   in (total True, total False)
 
 -- The atom outside those positions, or the traversal and the codec disagreeing
 -- about how many the card holds -- boundCreatureTypeOffends' two offences.
