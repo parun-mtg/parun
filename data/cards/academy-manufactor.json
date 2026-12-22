@@ -1,0 +1,237 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        }
+      ],
+      "name": "Academy Manufactor",
+      "oracleText": "If you would create a Clue, Food, or Treasure token, instead create one of each.",
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "TokenR",
+            "value": {
+              "matching": {
+                "whatToken": {
+                  "type": "Or",
+                  "value": [
+                    {
+                      "type": "HasSubtype",
+                      "value": "Clue"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Food"
+                    },
+                    {
+                      "type": "HasSubtype",
+                      "value": "Treasure"
+                    }
+                  ]
+                },
+                "whose": {
+                  "type": "You"
+                }
+              },
+              "plus": {
+                "type": "Instead",
+                "value": {
+                  "type": "EachOf",
+                  "value": [
+                    {
+                      "faces": [
+                        {
+                          "activatedAbilities": [
+                            {
+                              "cost": {
+                                "components": [
+                                  {
+                                    "type": "SacrificeThis"
+                                  }
+                                ],
+                                "mana": [
+                                  {
+                                    "type": "Generic",
+                                    "value": 2
+                                  }
+                                ]
+                              },
+                              "modal": {
+                                "modes": [
+                                  {
+                                    "clauses": [
+                                      {
+                                        "effects": [
+                                          {
+                                            "type": "Draw",
+                                            "value": {
+                                              "player": {
+                                                "type": "Relative",
+                                                "value": "You"
+                                              },
+                                              "quantity": {
+                                                "type": "Literal",
+                                                "value": 1
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          ],
+                          "name": "Clue Token",
+                          "typeLine": {
+                            "subtypes": [
+                              "Clue"
+                            ],
+                            "types": [
+                              "Artifact"
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "faces": [
+                        {
+                          "activatedAbilities": [
+                            {
+                              "cost": {
+                                "components": [
+                                  {
+                                    "type": "TapThis"
+                                  },
+                                  {
+                                    "type": "SacrificeThis"
+                                  }
+                                ],
+                                "mana": [
+                                  {
+                                    "type": "Generic",
+                                    "value": 2
+                                  }
+                                ]
+                              },
+                              "modal": {
+                                "modes": [
+                                  {
+                                    "clauses": [
+                                      {
+                                        "effects": [
+                                          {
+                                            "type": "GainLife",
+                                            "value": {
+                                              "player": {
+                                                "type": "Relative",
+                                                "value": "You"
+                                              },
+                                              "quantity": {
+                                                "type": "Literal",
+                                                "value": 3
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          ],
+                          "name": "Food Token",
+                          "typeLine": {
+                            "subtypes": [
+                              "Food"
+                            ],
+                            "types": [
+                              "Artifact"
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "faces": [
+                        {
+                          "activatedAbilities": [
+                            {
+                              "cost": {
+                                "components": [
+                                  {
+                                    "type": "TapThis"
+                                  },
+                                  {
+                                    "type": "SacrificeThis"
+                                  }
+                                ],
+                                "mana": []
+                              },
+                              "modal": {
+                                "modes": [
+                                  {
+                                    "clauses": [
+                                      {
+                                        "effects": [
+                                          {
+                                            "type": "AddMana",
+                                            "value": {
+                                              "production": {
+                                                "type": "AnyColor"
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          ],
+                          "name": "Treasure Token",
+                          "typeLine": {
+                            "subtypes": [
+                              "Treasure"
+                            ],
+                            "types": [
+                              "Artifact"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "typeLine": {
+        "subtypes": [
+          "AssemblyWorker"
+        ],
+        "types": [
+          "Artifact",
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

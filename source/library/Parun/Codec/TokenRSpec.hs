@@ -24,6 +24,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Scaling as Scaling
+import qualified Parun.Types.TokenKinds as TokenKinds
 import qualified Parun.Types.TokenPattern as TokenPattern
 import qualified Parun.Types.TokenPlus as TokenPlus
 import qualified Parun.Types.TokenR as TokenR
@@ -79,11 +80,24 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
       ( TokenR.MkTokenR
           { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.HasCardType CardType.Artifact, TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False},
             TokenR.scaling = Nothing,
-            TokenR.plus = Just (TokenPlus.Instead (soldier :| [])),
+            TokenR.plus = Just (TokenPlus.Instead (TokenKinds.OneOf (soldier :| []))),
             TokenR.optional = False
           }
       )
-      " {\"matching\":{\"whose\":{\"type\":\"You\"},\"whatToken\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}},\"plus\":{\"type\":\"Instead\",\"value\":[{\"faces\":[{\"name\":\"Soldier Token\",\"typeLine\":{\"types\":[\"Creature\"]}}]}]}} "
+      " {\"matching\":{\"whose\":{\"type\":\"You\"},\"whatToken\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}},\"plus\":{\"type\":\"Instead\",\"value\":{\"type\":\"OneOf\",\"value\":[{\"faces\":[{\"name\":\"Soldier Token\",\"typeLine\":{\"types\":[\"Creature\"]}}]}]}}} "
+  -- CR 614.1a: Academy Manufactor makes every kind it lists.
+  Spec.it s "a substitute of each kind" $
+    Common.assertCodec
+      s
+      codec
+      ( TokenR.MkTokenR
+          { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.HasCardType CardType.Artifact, TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False},
+            TokenR.scaling = Nothing,
+            TokenR.plus = Just (TokenPlus.Instead (TokenKinds.EachOf (soldier :| []))),
+            TokenR.optional = False
+          }
+      )
+      " {\"matching\":{\"whose\":{\"type\":\"You\"},\"whatToken\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}},\"plus\":{\"type\":\"Instead\",\"value\":{\"type\":\"EachOf\",\"value\":[{\"faces\":[{\"name\":\"Soldier Token\",\"typeLine\":{\"types\":[\"Creature\"]}}]}]}}} "
   -- CR 614.1a / 707.2: Mirrormind Crown's optional, once-a-turn copies.
   Spec.it s "an optional first-each-turn substitute of copies" $
     Common.assertCodec
