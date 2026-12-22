@@ -20,8 +20,8 @@ import qualified Parun.Types.ManaCost as ManaCost
 -- both answer 2 at 6 life. What stops either pair being counted twice over is
 -- the claims, the life, the energy and the counters.
 --
--- The claims, the life, the energy and the counters taken are ONE activation's, unscaled, whatever the count --
--- the reader multiplies by however many it takes.
+-- The claims, the life, the energy and the counters taken are ONE activation's,
+-- unscaled, whatever the count -- the reader multiplies by however many it takes.
 data Activations = MkActivations
   { -- | CR 118.3: how many times in a row this player could pay the cost.
     times :: Natural.Natural,

@@ -3561,10 +3561,10 @@ demandsNothing (demands, generic, life) = Foldable.null demands && generic == 0 
 -- A source the walk would only ever add supplies for, and what it adds: one
 -- route group (sourceOptions' `groupsOf`) eating no mana, paying no life or
 -- energy, doubling nothing, announcing no X, claiming nothing but the source
--- itself and its counters and no yield claiming apart from its route, its mana unrestricted
--- (CR 106.6), and either every yield one mana or one yield in all. A land, a
--- mana creature, Sol Ring. Its option at its ceiling is `times` of what one
--- activation adds: the union supply of its one-mana yields, or its one yield's
+-- itself and its counters, no yield claiming apart from its route, its mana
+-- unrestricted (CR 106.6), and either every yield one mana or one yield in all.
+-- A land, a mana creature, Sol Ring. Its option at its ceiling is `times` of what
+-- one activation adds: the union supply of its one-mana yields, or its one yield's
 -- units each on its own -- sourceOptions' collapse, at no subject's narrowing.
 --
 -- The supplies' admitting sets are empty: plainPayable asks admission of the
@@ -3611,9 +3611,10 @@ plainSupplies clauses oid routes =
 --
 -- A plain source some claim of the cost's own could take, or take counters
 -- from, is left off, so the claims stay disjoint and CR 118.3's joint
--- satisfiability is `claimed`'s and `committedCounters`' alone. A subject narrowing its mana (ActivationRestriction.SpendOnly,
--- CandidateCost.spendOnly) is left to the walk. Parun.ManaSpec's "plain sources" group pins this to
--- the walk's answer.
+-- satisfiability is `claimed`'s and `committedCounters`' alone. A subject
+-- narrowing its mana (ActivationRestriction.SpendOnly, CandidateCost.spendOnly)
+-- is left to the walk. Parun.ManaSpec's "plain sources" group pins this to the
+-- walk's answer.
 --
 -- `costClauses` is costClausesFor's answer for the subject on `gs`.
 plainPayable :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool
@@ -3778,8 +3779,8 @@ ceilingAdmits spending costClauses swept pid cost gs =
         Just ceiling_ -> Foldable.any (reachable ceiling_) (resolutions spending cost)
 
 -- CR 118.3 asked of the board activating no mana ability: the claims, the
--- counters, CR 107.14's energy and CR 119.4's life the rest of the cost spends, held by
--- themselves -- payableResolutionsGiven's guards on its pool-only board.
+-- counters, CR 107.14's energy and CR 119.4's life the rest of the cost spends,
+-- held by themselves -- payableResolutionsGiven's guards on its pool-only board.
 activatingNothing :: PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> GameState.GameState -> Bool
 activatingNothing pid committed committedEnergy committedCounters claimed gs =
   Claim.satisfiable claimed
@@ -4091,7 +4092,8 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                     }
       -- What a group sharing its source's counters (Petalmane Baku's "Remove X
       -- ki counters") could add, as the counters each activation removes and the
-      -- units it makes, one list per way to share them out; at most `most` activations. Exact:
+      -- units it makes, one list per way to share them out; at most `most`
+      -- activations. Exact:
       --
       --   * two activations making mana that serves alike (`normalOf`) are one
       --     at both their counters, made where the first was, so each kind is

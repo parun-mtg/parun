@@ -123,7 +123,7 @@ fillable capacity entries =
 
 -- `satisfiable` for counters (CR 118.3, 122.1): can every one of these claims
 -- take its count, no counter going to two? Proved by data/scenarios/cost's
--- cr-118-3-ooze-flux cases beside Workhorse.
+-- cr-118-3-doubling-cube-does-not-offer-ooze-flux-the-one-counter-workhorse-would-spend.
 --
 -- Unprinted: a cost taking two or more counters off ONE object the payer
 -- chooses, which this would divide among several.
