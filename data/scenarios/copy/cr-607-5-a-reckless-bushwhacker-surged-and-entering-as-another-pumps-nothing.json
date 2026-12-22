@@ -85,18 +85,10 @@
         "Cast": {
           "mana": [
             "$i0",
-            "$i1"
+            "$i1",
+            null
           ],
-          "object": "$reflection"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "ChooseTargets": {
+          "object": "$reflection",
           "targets": [
             "$model"
           ]
@@ -121,13 +113,6 @@
     {
       "do": {
         "Cast": {
-          "costOffer": {
-            "type": "ByKeyword",
-            "value": {
-              "type": "OfFamily",
-              "value": "Surge"
-            }
-          },
           "mana": [
             "$m0",
             "$m1"

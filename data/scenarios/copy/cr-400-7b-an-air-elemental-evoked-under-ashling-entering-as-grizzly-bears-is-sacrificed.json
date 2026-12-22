@@ -62,7 +62,7 @@
       {
         "battlefield": [
           {
-            "card": "Slithermuse",
+            "card": "Grizzly Bears",
             "label": "model"
           }
         ],
@@ -85,7 +85,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 400.7b / 702.74a an Air Elemental evoked for the {4} Ashling, the Limitless grants and entering as a copy of Slithermuse is still sacrificed",
+  "description": "CR 400.7b / 702.74a an Air Elemental evoked for the {4} Ashling, the Limitless grants and entering as a copy of Grizzly Bears is still sacrificed",
   "note": "The copy overwrites printed abilities alone (CR 707.2), so the granted evoke that was paid for stays.",
   "timeline": [
     {
@@ -93,7 +93,8 @@
         "Cast": {
           "mana": [
             "$i0",
-            "$i1"
+            "$i1",
+            null
           ],
           "object": "$reflection"
         }
@@ -117,13 +118,6 @@
     {
       "do": {
         "Cast": {
-          "costOffer": {
-            "type": "ByKeyword",
-            "value": {
-              "type": "OfFamily",
-              "value": "Evoke"
-            }
-          },
           "mana": [
             "$m0",
             "$m1",
@@ -153,7 +147,7 @@
       "check": {
         "Names": {
           "names": [
-            "Slithermuse"
+            "Grizzly Bears"
           ],
           "object": "Air Elemental"
         }

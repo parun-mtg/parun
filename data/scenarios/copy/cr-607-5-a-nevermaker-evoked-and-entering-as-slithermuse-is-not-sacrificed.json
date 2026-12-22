@@ -89,7 +89,8 @@
         "Cast": {
           "mana": [
             "$i0",
-            "$i1"
+            "$i1",
+            null
           ],
           "object": "$reflection"
         }
@@ -172,7 +173,7 @@
     {
       "check": {
         "Count": {
-          "card": "Nevermaker",
+          "card": "Slithermuse",
           "count": 1,
           "player": "alice",
           "zone": "Battlefield"

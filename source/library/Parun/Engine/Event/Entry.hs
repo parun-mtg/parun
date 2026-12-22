@@ -87,7 +87,10 @@ unlinkLostPayments oid gs = case Game.lookupObject oid gs of
           PlayerChoice.Targeted {} -> True
         promises = fmap (Map.filterWithKey (\choice _ -> promise choice)) (Object.chosenPlayers obj)
         castKept keyword = not (Keyword.linksCastPayment keyword) || maybe (hasGranted keyword) granted (Object.castInstance obj)
-        -- More instances than the copy gave it, worded as castUsing is. Where
+        -- More instances than the copy gave it, worded as castUsing is; the
+        -- scenario
+        -- cr-400-7b-an-air-elemental-evoked-under-ashling-entering-as-grizzly-bears-is-sacrificed
+        -- proves it. Where
         -- it was cast with its own and an equal granted one, asking which was
         -- paid is not implemented (#14084): the granted one counts.
         hasGranted keyword =
