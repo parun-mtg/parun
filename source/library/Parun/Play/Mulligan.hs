@@ -39,14 +39,14 @@ import qualified Parun.Types.Zone as Zone
 -- and the lands making fewest colours the kept ones need, leaving lands as
 -- near the deck's share of the hand as there are ('landShare', 'keptLands'). Kept at five cards or fewer;
 -- above that, kept when the hand left holds between 2 and its size less 2
--- lands, and a nonland card of mana value 3 or less whose coloured symbols
--- its lands can each pay ('castable').
+-- lands, and a nonland card no dearer than the deck's 'cheap' ones whose
+-- coloured symbols its lands can each pay ('castable').
 policy :: GameState.GameState -> Natural.Natural -> [ObjectId.ObjectId] -> (MulliganDecision.MulliganDecision, [ObjectId.ObjectId])
 policy gs owed hand =
   let cards = fmap (\oid -> (oid, Projection.project oid gs)) hand
       size = toInteger (Foldable.length hand) - toInteger owed
       (lands, spells) = List.partition (isLand . snd) cards
-      landsKept = keptLands (landShare gs (fmap fst cards)) size (List.genericLength lands) (List.genericLength spells)
+      landsKept = keptLands (landShare (deckOf gs hand)) size (List.genericLength lands) (List.genericLength spells)
       -- Stable: of two of one mana value, the later in hand is bottomed.
       (spellsKept, spellsBottomed) = List.genericSplitAt (size - landsKept) (List.sortOn (manaValueOf . snd) spells)
       needed = foldMap (Set.fromList . Foldable.concatMap ManaSymbolText.symbolColors . symbolsOf . snd) spellsKept
@@ -59,21 +59,30 @@ policy gs owed hand =
         size <= 5
           || ( 2 <= landsKept
                  && landsKept <= size - 2
-                 && Foldable.any (castable colours . snd) spellsKept
+                 && Foldable.any (castable (cheap (deckOf gs hand)) colours . snd) spellsKept
              )
    in ( if keeps then MulliganDecision.Keep else MulliganDecision.Mulligan,
         fmap fst spellsBottomed <> landsBottomed
       )
 
--- | The lands among the cards of the library and `hand` of the hand's owner,
--- and those cards, its owner knowing their own deck list; 2 in 5 with no
--- library.
-landShare :: GameState.GameState -> [ObjectId.ObjectId] -> (Integer, Integer)
-landShare gs hand =
+-- | The cards of the library and `hand` of the hand's owner, who knows their
+-- own deck list; none with no library.
+deckOf :: GameState.GameState -> [ObjectId.ObjectId] -> [PC.ProjectedCharacteristics]
+deckOf gs hand =
   let owners = Set.fromList (Maybe.mapMaybe (\oid -> Object.owner <$> Game.lookupObject oid gs) hand)
       library = foldMap (\pid -> Game.zoneMembers Zone.Library pid gs) owners
-      deck = fmap (\oid -> Projection.project oid gs) (hand <> library)
-   in if Foldable.null library then (2, 5) else (List.genericLength (filter isLand deck), List.genericLength deck)
+   in if Foldable.null library then [] else fmap (\oid -> Projection.project oid gs) (hand <> library)
+
+-- | The lands among a deck's cards, and those cards; 2 in 5 of none.
+landShare :: [PC.ProjectedCharacteristics] -> (Integer, Integer)
+landShare deck = if Foldable.null deck then (2, 5) else (List.genericLength (filter isLand deck), List.genericLength deck)
+
+-- | The highest mana value an opening hand counts on casting early: the
+-- median of the deck's nonland cards', from 2 to 4; 3 of none.
+cheap :: [PC.ProjectedCharacteristics] -> Integer
+cheap deck =
+  let values = List.sort (fmap manaValueOf (filter (not . isLand) deck))
+   in maybe 3 (max 2 . min 4) (Maybe.listToMaybe (drop (div (Foldable.length values) 2) values))
 
 -- | How many of `lands` lands a hand of `size` cards keeps beside `spells`
 -- nonland cards: as close to the share of `size` as they allow, rounded up,
@@ -95,12 +104,12 @@ manaValueOf = Maybe.fromMaybe 0 . PC.manaValue
 symbolsOf :: PC.ProjectedCharacteristics -> [ManaSymbol.ManaSymbol]
 symbolsOf = foldMap ManaCost.unwrap . PC.manaCost
 
--- | Whether a nonland card of mana value 3 or less has every coloured symbol
--- of its cost payable by one of `colours` (CR 107.4e's hybrid by either
+-- | Whether a nonland card of mana value `most` or less has every coloured
+-- symbol of its cost payable by one of `colours` (CR 107.4e's hybrid by either
 -- half).
-castable :: Set.Set Color.Color -> PC.ProjectedCharacteristics -> Bool
-castable colours pc =
-  manaValueOf pc <= 3
+castable :: Integer -> Set.Set Color.Color -> PC.ProjectedCharacteristics -> Bool
+castable most colours pc =
+  manaValueOf pc <= most
     && Foldable.all (\symbol -> let wanted = ManaSymbolText.symbolColors symbol in Foldable.null wanted || Foldable.any (\x -> Set.member x colours) wanted) (symbolsOf pc)
 
 -- | The colours the card `oid` on `gs` could add: its basic land types' (CR
