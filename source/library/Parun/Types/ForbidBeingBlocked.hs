@@ -2,6 +2,7 @@
 
 module Parun.Types.ForbidBeingBlocked where
 
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -25,6 +26,10 @@ import qualified Parun.Types.Keyword as Keyword
 data ForbidBeingBlocked = MkForbidBeingBlocked
   { duration :: Duration.Duration,
     affected :: Filter.Filter Keyword.Keyword,
-    blockers :: Filter.Filter Keyword.Keyword
+    blockers :: Filter.Filter Keyword.Keyword,
+    -- | How many creatures may still block each such attacker: 1 is "can't be
+    -- blocked by more than one creature" (Glorfindel, Dauntless Rescuer), and 0
+    -- the outright restriction.
+    allowed :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

@@ -112,6 +112,8 @@ testCharacteristics =
       PC.grantedPlayerAbilities = [(Timestamp.MkTimestamp 3, PlayerStaticAbility.MkPlayerStaticAbility {PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.You, PlayerStaticAbility.condition = Nothing, PlayerStaticAbility.functionsFrom = Set.empty, PlayerStaticAbility.name = Nothing, PlayerStaticAbility.effect = PlayerEffect.NoMaximumHandSize})],
       PC.grantedStaticAbilities = [(Timestamp.MkTimestamp 4, StaticAbility.MkStaticAbility Affected.Attached Nothing Set.empty Nothing Nothing False (NonEmpty.singleton (Modification.GainKeyword Keyword.Trample)))],
       PC.grantedRuleAbilities = RuleAbilitiesSpec.testRuleAbilities,
+      PC.storedStaticAbilities = [StaticAbility.MkStaticAbility Affected.Attached Nothing Set.empty Nothing Nothing False (NonEmpty.singleton (Modification.GainKeyword Keyword.Haste))],
+      PC.storedRuleAbilities = RuleAbilitiesSpec.testRuleAbilities,
       PC.specialActions = [SpecialAction.DiscardThisAnyTime],
       PC.activatedAbilities = [],
       PC.replacementEffects = [],
@@ -197,6 +199,10 @@ testCharacteristicsJson =
     <> "\"grantedRuleAbilities\":"
     <> RuleAbilitiesSpec.testRuleAbilitiesJson
     <> ","
+    <> "\"storedStaticAbilities\":[{\"affected\":{\"type\":\"Attached\"},\"modifications\":[{\"type\":\"GainKeyword\",\"value\":{\"type\":\"Haste\"}}]}],"
+    <> "\"storedRuleAbilities\":"
+    <> RuleAbilitiesSpec.testRuleAbilitiesJson
+    <> ","
     <> "\"specialActions\":[{\"type\":\"DiscardThisAnyTime\"}],"
     <> "\"triggeredAbilities\":[{\"condition\":{\"type\":\"Enters\",\"value\":{}},"
     <> "\"modal\":{\"modes\":[{}]}}],"
@@ -271,6 +277,8 @@ minimalCharacteristics =
       PC.grantedPlayerAbilities = [],
       PC.grantedStaticAbilities = [],
       PC.grantedRuleAbilities = mempty,
+      PC.storedStaticAbilities = [],
+      PC.storedRuleAbilities = mempty,
       PC.specialActions = [],
       PC.activatedAbilities = [],
       PC.replacementEffects = [],

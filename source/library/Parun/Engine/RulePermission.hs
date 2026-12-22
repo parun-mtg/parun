@@ -97,9 +97,10 @@ keepsCounters oid gs =
 -- names neither a reach nor an attackers filter: Parun.Types.WaiveRule carries
 -- no field for one.
 --
--- Unprinted: a stored row waiving any rule but RuleWaiver.AttackTap, which
--- Parun.EffectLintSpec's "CR 611.2c no card writes a stored waiver of any rule
--- but the attack tap" keeps out of card data.
+-- Unprinted: a stored row waiving any rule but RuleWaiver.AttackTap,
+-- RuleWaiver.Defender and RuleWaiver.BlockLimit, which Parun.EffectLintSpec's
+-- "CR 611.2c no card writes a stored waiver of a rule no resolution lifts"
+-- keeps out of card data.
 granted :: [ObjectId.ObjectId] -> GameState.GameState -> [(ObjectId.ObjectId, RuleWaiver.RuleWaiver, Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind)), Maybe (Filter.Type.Filter Keyword.Keyword))]
 granted candidates gs =
   let -- CR 611.2c: a stored row's class and gate re-read live, CR 109.5's "you"

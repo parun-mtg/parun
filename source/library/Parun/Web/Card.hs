@@ -874,13 +874,13 @@ current c face =
         Monad.guard (not lost && (ProjectedCharacteristics.definesChosenColor c || not (CharacteristicColors.chosen defined)))
         pure defined
    in Projection.View.withRuleAbilities
-        (kept (ProjectedCharacteristics.ruleAbilities c) <> ProjectedCharacteristics.grantedRuleAbilities c)
+        (kept (ProjectedCharacteristics.ruleAbilities c) <> ProjectedCharacteristics.grantedRuleAbilities c <> ProjectedCharacteristics.storedRuleAbilities c)
         face
           { Face.keywords = ProjectedCharacteristics.keywords c,
             -- Any other characteristic-defining P/T is unworded (wording).
             Face.characteristicPT = if ProjectedCharacteristics.characteristicPT c == Projection.View.seedCharacteristicPT face then Face.characteristicPT face else Nothing,
             Face.characteristicColors = colours,
-            Face.staticAbilities = kept (ProjectedCharacteristics.staticAbilities c) <> fmap snd (ProjectedCharacteristics.grantedStaticAbilities c),
+            Face.staticAbilities = kept (ProjectedCharacteristics.staticAbilities c) <> fmap snd (ProjectedCharacteristics.grantedStaticAbilities c) <> ProjectedCharacteristics.storedStaticAbilities c,
             Face.playerAbilities = kept (ProjectedCharacteristics.playerAbilities c) <> fmap snd (ProjectedCharacteristics.grantedPlayerAbilities c),
             Face.specialActions = kept (ProjectedCharacteristics.specialActions c),
             Face.spell = ProjectedCharacteristics.spell c,

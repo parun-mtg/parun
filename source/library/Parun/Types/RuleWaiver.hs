@@ -2,6 +2,7 @@
 
 module Parun.Types.RuleWaiver where
 
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
@@ -23,6 +24,8 @@ data RuleWaiver
     LandwalkEvasion (Maybe (Filter.Filter Keyword.Keyword))
   | -- | CR 509.1a's "must be untapped": "can block as though they were untapped".
     UntappedBlocker
+  | -- | CR 509.1a's one creature per blocker: "can block an additional creature", that many more; Nothing is "any number of creatures".
+    BlockLimit (Maybe Natural.Natural)
   | -- | CR 508.1f / 702.20b: "attacking doesn't cause it to tap", vigilance's effect without the keyword.
     AttackTap
   | -- | CR 122.2: "counters remain on this creature as it moves to any zone other than a player's hand or library".
