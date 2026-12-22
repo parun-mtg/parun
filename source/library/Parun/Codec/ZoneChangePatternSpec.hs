@@ -42,13 +42,13 @@ spec s = Spec.describe s "Parun.Codec.ZoneChangePattern" $ do
       ZoneChangePattern.codec
       ZoneChangePattern.MkZoneChangePattern
         { ZoneChangePattern.whenDestination = Just Zone.Graveyard,
-          ZoneChangePattern.whatObject = Filter.And [Filter.HasCardType CardType.Creature, Filter.Not Filter.IsToken],
+          ZoneChangePattern.whatObject = Filter.And [Filter.HasCardType CardType.Creature, Filter.IsCard],
           ZoneChangePattern.whoseObject = ControllerRelation.Related PlayerRelation.Opponent,
           ZoneChangePattern.whenDiscarded = Nothing,
           ZoneChangePattern.causedBy = Nothing,
           ZoneChangePattern.duringResolution = False
         }
-      " {\"whatObject\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"Not\",\"value\":{\"type\":\"IsToken\"}}]},\"whenDestination\":\"Graveyard\",\"whoseObject\":{\"type\":\"Opponent\"}} "
+      " {\"whatObject\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"IsCard\"}]},\"whenDestination\":\"Graveyard\",\"whoseObject\":{\"type\":\"Opponent\"}} "
   -- CR 702.34a's "instead of putting it anywhere else": no destination named,
   -- which is the default, so the whole pattern is the empty object.
   Spec.it s "MkZoneChangePattern (flashback, any destination)" $

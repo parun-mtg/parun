@@ -112,11 +112,19 @@
               "card": {
                 "type": "Matching",
                 "value": {
-                  "type": "HeldBy",
-                  "value": {
-                    "holder": "Owner",
-                    "relation": "Opponent"
-                  }
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "IsCard"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Owner",
+                        "relation": "Opponent"
+                      }
+                    }
+                  ]
                 }
               },
               "to": "Graveyard"

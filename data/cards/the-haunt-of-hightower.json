@@ -87,6 +87,9 @@
                   "type": "And",
                   "value": [
                     {
+                      "type": "IsCard"
+                    },
+                    {
                       "type": "HeldBy",
                       "value": {
                         "holder": "Owner",

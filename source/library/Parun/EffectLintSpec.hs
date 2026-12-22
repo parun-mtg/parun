@@ -77,6 +77,7 @@ import qualified Parun.Support as S
 import qualified Parun.Types.AbilityAct as AbilityAct
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
+import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AddPhases as AddPhases
 import qualified Parun.Types.AffectPlayers as AffectPlayers
@@ -322,6 +323,7 @@ import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.PutCountersPart as PutCountersPart
+import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -3214,6 +3216,24 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Lim-D\251l's Vault shuffles first and states an end" (fmap offends vault) [False]
     Spec.assertEqWith s "a doctored missing end is rejected" (fmap (\a -> offends a {Arrange.end = Nothing}) vault) [True]
     Spec.assertEqWith s "no Arrange shuffles first without an end" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Unprinted: a trigger or count that reads a token or a spell copy put into a
+  -- graveyard, hand, library or exile from anywhere: each printed one says
+  -- "card". The printed card that does read one narrows this lint.
+  Spec.it s "CR 108.2b / 707.10 every trigger or count of things put into a zone from anywhere asks for a card" $ do
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted admitsNonCardArrival . snd) pool)
+        creature = CardSpec.spellLine CardType.Creature Set.empty []
+        notToken = Filter.Type.Not Filter.Type.IsToken
+        watching f origins = (CardSpec.vanillaFace "Watcher" creature) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.card = ActingPermanent.Matching f, PutIntoZoneTrigger.from = Set.fromList origins}) (CardSpec.youDraw 1)]}
+    Spec.assertEqWith s "no card's arrivals admit a token or a copy" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "a watcher from anywhere, or from the stack, excluding only tokens is rejected" (fmap (admitsNonCardArrival . watching notToken) [[], [Zone.Stack]]) [True, True]
+    Spec.assertBool s (not (admitsNonCardArrival (watching notToken [Zone.Library]))) "and one of a library, which holds only cards, is accepted"
+    Spec.assertBool s (not (admitsNonCardArrival (watching (Filter.Type.And [Filter.Type.IsCard]) []))) "and so is one asking for a card"
+    -- The counting half, on Dimir Strandcatcher with its filter loosened.
+    catcher <- S.printingOf s registry "Dimir Strandcatcher"
+    let arrivals = filter (\count -> case Count.Type.scope count of Scope.InHistory (EventShape.CardArrivedIn _) -> True; _ -> False) (CardSpec.cardCounts (S.combinedFace catcher))
+        counting count = (CardSpec.vanillaFace "Counter" creature) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard)) (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count count) Nothing Nothing))]}
+    Spec.assertEqWith s "Dimir Strandcatcher's count asks for a card" (fmap (admitsNonCardArrival . counting) arrivals) [False]
+    Spec.assertEqWith s "and excluding only tokens it is rejected" (fmap (\count -> admitsNonCardArrival (counting count {Count.Type.filter = notToken})) arrivals) [True]
   -- Unprinted: a sacrifice trigger narrowed to SacrificeCause.Ordinary, and a
   -- card-written ActOnPermanents under SacrificeCause.Devour, which only
   -- Parun.Engine.Keyword's CR 702.82a row may carry (CR 702.82b). The printed
@@ -6657,6 +6677,30 @@ sacrificeTriggerCaused p face =
         TriggerCondition.CausedBy narrowed -> caused (CausedBy.condition narrowed)
         _ -> False
    in Foldable.any (caused . TriggeredAbility.condition) (Face.triggeredAbilities face <> CardSpec.grantedTriggeredAbilities face <> CardSpec.delayedDeclarations face)
+
+-- Whether a face watches or counts things put into a zone from anywhere, a
+-- token's battlefield or a spell copy's stack among the origins, without asking
+-- for a card (CR 108.2b, 111.6, 707.10): a trigger, printed, granted or
+-- delayed, or a count of this turn's arrivals. An arrival on the battlefield
+-- may well be a token's.
+admitsNonCardArrival :: Face.Face Card.Type.Card -> Bool
+admitsNonCardArrival face =
+  let asksForCard f = case f of
+        Filter.Type.IsCard -> True
+        Filter.Type.And fs -> Foldable.any asksForCard fs
+        _ -> False
+      triggers condition = case condition of
+        TriggerCondition.PutIntoZone payload -> case PutIntoZoneTrigger.card payload of
+          ActingPermanent.Matching f -> (Set.null (PutIntoZoneTrigger.from payload) || Set.member Zone.Stack (PutIntoZoneTrigger.from payload)) && not (asksForCard f)
+          ActingPermanent.Self -> False
+        TriggerCondition.AnyOf conditions -> Foldable.any triggers conditions
+        TriggerCondition.CausedBy narrowed -> triggers (CausedBy.condition narrowed)
+        _ -> False
+      counts count = case Count.Type.scope count of
+        Scope.InHistory (EventShape.CardArrivedIn arrival) -> CardArrivedIn.to arrival /= Zone.Battlefield && not (asksForCard (Count.Type.filter count))
+        _ -> False
+   in Foldable.any (triggers . TriggeredAbility.condition) (Face.triggeredAbilities face <> CardSpec.grantedTriggeredAbilities face <> CardSpec.delayedDeclarations face)
+        || Foldable.any counts (CardSpec.cardCounts face)
 
 -- Whether a face authors a CR 614.1c sacrifice-any-number whose cause `p`
 -- accepts.

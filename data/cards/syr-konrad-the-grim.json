@@ -114,8 +114,16 @@
                   "card": {
                     "type": "Matching",
                     "value": {
-                      "type": "HasCardType",
-                      "value": "Creature"
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "IsCard"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        }
+                      ]
                     }
                   },
                   "from": [
