@@ -843,6 +843,7 @@ barredAnnouncements candidates gs =
         RuleWaiver.LandwalkEvasion {} -> False
         RuleWaiver.UntappedBlocker -> False
         RuleWaiver.AttackTap -> False
+        RuleWaiver.CounterLoss -> False
       -- CR 801.3 / 809.3c under CR 805.10a: a defending player only a
       -- teammate of the creature's controller may attack.
       beyondController oid target = not (withinControllerReach oid gs target)

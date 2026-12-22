@@ -1,7 +1,7 @@
 {-# LANGUAGE Safe #-}
 
 -- What crosses a zone change with an object (CR 400.7's exceptions): links,
--- watches, perpetual changes, and the order a melded pair's cards go into a zone.
+-- counters, watches, perpetual changes, and the order a melded pair's cards go into a zone.
 module Parun.Engine.Event.Carry where
 
 import qualified Control.Monad.Trans.State.Strict as State
@@ -16,6 +16,7 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.RulePermission as RulePermission
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Bookkeeping as Bookkeeping
@@ -28,6 +29,7 @@ import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.MergeComponent as MergeComponent
+import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
@@ -365,3 +367,22 @@ unenter unentered oid newId gs =
           GameState.stored = (GameState.stored placed) {StoredEffects.continuousEffects = Maybe.mapMaybe unanchor (StoredEffects.continuousEffects (GameState.stored placed)), StoredEffects.replacements = fmap (rewatch newId oid . reenter newId oid) (StoredEffects.replacements (GameState.stored placed))},
           GameState.exiledWith = fmap (relink newId oid) (GameState.exiledWith placed)
         }
+
+-- CR 122.2: `arriving`, what the object `oid` becomes as it moves, with the
+-- counters an ability of its own says remain on it (RulePermission.keepsCounters,
+-- asked of `asOf`, the board the move began on). "Any zone other than a
+-- player's hand or library" is CR 400.2's public zones. They are not put on it,
+-- so nothing is recorded and no CR 614.16 row sees them, and each kind keeps
+-- the timestamp of its last placement (CR 613.7c).
+--
+-- Every object a melded or merged permanent becomes keeps them all: the
+-- ability's effect finds each (CR 713.8c, 731.3c), and CR 123.5c's choice of
+-- one is stickers' alone.
+keepingCounters :: GameState.GameState -> ObjectId.ObjectId -> Object.Object -> Object.Object -> Object.Object
+keepingCounters asOf oid departing =
+  let held = Map.filter (> 0) (Object.counters departing)
+      kept = not (Map.null held) && RulePermission.keepsCounters oid asOf
+   in \arriving ->
+        if kept && not (Game.isHiddenZone (Object.zone arriving))
+          then arriving {Object.counters = held, Object.counterTimestamps = Map.restrictKeys (Object.counterTimestamps departing) (Map.keysSet held)}
+          else arriving

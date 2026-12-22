@@ -840,12 +840,12 @@ data View = MkView
     -- which is what lets Parun.Engine.Projection.viewWithLastKnown hand over CR
     -- 608.2h's record for an object whose id names nothing.
     --
-    -- Empty for every candidate with no counters to read: a printed card off the
-    -- battlefield, a player, a spell that was cast. An event snapshot of a MOVE
+    -- Empty for every candidate with no counters to read: a printed card outside
+    -- the game, a player, a spell that was cast. An event snapshot of a MOVE
     -- is not one of them -- CR 608.2i looks back at what the object HAD, which
     -- Parun.Engine.Count.snapshotView answers off the same CR 608.2h record. Its
-    -- CARD shape is the exception and reads the object that ARRIVED, whose
-    -- counters CR 122.2 has already emptied.
+    -- CARD shape is the exception and reads the object that ARRIVED, which has
+    -- only the counters an ability kept on it (CR 122.2).
     counters :: Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Natural,
     -- | CR 123.1 / 123.4: what each sticker on the candidate says, in placement
     -- order. Off the object: CR 123.1 keeps stickers out of the copiable values.

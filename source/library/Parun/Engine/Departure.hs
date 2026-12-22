@@ -26,6 +26,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Emperor as Emperor
+import qualified Parun.Engine.Event.Carry as Carry
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Leave as Event
 import qualified Parun.Engine.Event.Mint as Event
@@ -692,7 +693,8 @@ exileAll gs victims =
 -- Event.leaveTheGame files its CR 608.2h record and deletes it with its
 -- phased-out row, and each card it represents (CR 713.8, CR 731.3) arrives in
 -- its owner's exile as a new object (CR 400.7), its stickers on the one its
--- owner picks (CR 400.7m, CR 123.5c, CR 613.7k).
+-- owner picks (CR 400.7m, CR 123.5c, CR 613.7k), and any counters its ability keeps on each
+-- (Carry.keepingCounters).
 exilePhasedOut :: GameState.GameState -> ObjectId.ObjectId -> Game.Type.Game ()
 exilePhasedOut asOf oid = case Game.lookupObject oid asOf of
   Nothing -> pure ()
@@ -700,7 +702,7 @@ exilePhasedOut asOf oid = case Game.lookupObject oid asOf of
     State.modify' (\g -> Event.leaveTheGame asOf g oid)
     let owner = Object.owner obj
         stickers = Object.stickers obj
-        arriving keeps ts = (Object.newIncarnation obj) {Object.zone = Zone.Exile, Object.timestamp = ts, Object.stickers = if keeps then stickers else Seq.empty}
+        arriving keeps ts = Carry.keepingCounters asOf oid obj (Object.newIncarnation obj) {Object.zone = Zone.Exile, Object.timestamp = ts, Object.stickers = if keeps then stickers else Seq.empty}
         place mk = do
           newId <- Event.placeObject owner mk Zone.Exile LibraryPosition.defaultValue
           State.modify' (Event.recordEvent (GameEvent.ArrivedUnseen newId) . Game.restampStickers newId)
