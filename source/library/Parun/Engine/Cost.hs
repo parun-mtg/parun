@@ -169,6 +169,7 @@ import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.Emerge as Emerge
+import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExileMaterials as ExileMaterials
@@ -263,6 +264,7 @@ import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.Selection as Selection
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendTrigger as SpendTrigger
@@ -2532,9 +2534,28 @@ withManaCostsOf pid srcId gs cost =
 -- CR 118.12 payments: `plus` over them, with every fixed life payment summed
 -- into ONE PayLife, so the life is paid as one event rather than one per offer
 -- -- Killing Wave's ruling, "each player pays life and sacrifices creatures at
--- the same time".
+-- the same time". Equal sacrifices and equal discards are likewise ONE
+-- component of the summed count, picked off one board and made as one event:
+-- Rottenmouth Viper's ruling (2024-07-26), "cards or permanents they've chosen
+-- previously during this process can't be chosen again".
 together :: NonEmpty.NonEmpty (Cost.Cost Keyword.Type.Keyword) -> Cost.Cost Keyword.Type.Keyword
-together = lifeSummed . Foldable.foldr1 plus
+together = picksSummed . lifeSummed . Foldable.foldr1 plus
+
+-- `together`'s sacrifices and discards: each fixed, chosen count of the same
+-- objects summed into the first. One whose picks must differ or share
+-- something, or are random, is a choice of its own.
+picksSummed :: Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
+picksSummed cost =
+  let summed a b = case (a, b) of
+        (CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed m)) f x), CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) g y))
+          | f == g && Set.null x && Set.null y -> Just (CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed (m + n))) f x))
+        (CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed m)) f CardSelection.ByChoice Nothing), CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) g CardSelection.ByChoice Nothing))
+          | f == g -> Just (CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed (m + n))) f CardSelection.ByChoice Nothing))
+        _ -> Nothing
+      into components new = case components of
+        [] -> [new]
+        old : rest -> maybe (old : into rest new) (: rest) (summed old new)
+   in cost {Cost.components = Foldable.foldl' into [] (Cost.components cost)}
 
 -- CR 119.4: every fixed life payment of one cost summed into ONE PayLife, so
 -- the life is paid as one event and the total, not each part, is what CR 119.4
@@ -3358,6 +3379,18 @@ discardsBound :: Settle.Settle -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Ga
 discardsBound settle pid cards = do
   arrived <- Event.simultaneously (fmap Foldable.fold (traverse (Event.discardReturning settle DiscardCause.Ordinary Nothing pid) cards))
   State.gets (\after -> bindFindable Binding.discardedCard after arrived)
+
+-- What a sacrifice or a discard may take, as `candidates` reads it off the one
+-- board the event this payment is part of began on, less what that event has
+-- already moved (CR 101.4: Parun.Engine.Resolve.Effect.payRehearsed); off the
+-- live board where no event is open. The scenario
+-- torment-of-hailfire-later-opponent-chooses-before-an-earlier-one-acts proves
+-- it: another payer's sacrifice adds nothing to what this one offers. For a
+-- discard it is a regression fence: no test has a payment fill another hand.
+offeredFrom :: (GameState.GameState -> [ObjectId.ObjectId]) -> Game.Type.Game [ObjectId.ObjectId]
+offeredFrom candidates = State.gets $ \live -> case Snapshots.enclosingEvent (GameState.snapshots live) of
+  Nothing -> candidates live
+  Just enclosing -> filter (\x -> Maybe.isJust (Game.lookupObject x live)) (candidates (EnclosingEvent.board enclosing))
 
 -- The cards this player may discard to pay a cost on `oid`: their hand, in its
 -- own order, narrowed by the criterion and minus `oid` itself -- see
@@ -7963,9 +7996,16 @@ payComponents perform moment paidFor slots pid oid components = do
     Payment.Paid bound -> fmap (mergeBound bound) (payPass perform moment paidFor slots pid oid second)
 
 -- ONE of CR 601.2h's two passes: the payer orders it where the order is
--- observable, then it is paid in that order.
+-- observable, then it is paid in that order. A loop's payments are made at once
+-- (CR 101.4, PaymentMoment.DuringResolution), so nobody orders them: the
+-- scenario rottenmouth-viper-each-opponent-makes-every-choice-before-the-next
+-- proves it.
 payPass :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Game.Type.Game Payment.Payment
-payPass perform moment paidFor slots pid oid components = payInOrder perform moment paidFor slots pid oid =<< orderPass pid oid components
+payPass perform moment paidFor slots pid oid components =
+  let atOnce = case moment of
+        PaymentMoment.OutsideResolution -> False
+        PaymentMoment.DuringResolution _ simultaneous -> simultaneous
+   in payInOrder perform moment paidFor slots pid oid =<< (if atOnce then pure components else orderPass pid oid components)
 
 -- The payer's order for one pass, asked only where it is observable.
 orderPass :: PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Game.Type.Game [CostComponent.CostComponent Keyword.Type.Keyword]
@@ -9416,7 +9456,7 @@ payComponent :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.Payme
 payComponent perform moment paidFor slots pid oid component =
   let uncaused = case moment of
         PaymentMoment.OutsideResolution -> Event.causedBy Nothing
-        PaymentMoment.DuringResolution _ -> id
+        PaymentMoment.DuringResolution _ _ -> id
    in uncaused $ do
         gs <- State.get
         if canPayComponent slots pid oid component gs
@@ -9428,7 +9468,7 @@ payComponent perform moment paidFor slots pid oid component =
 earlierPayers :: PaymentMoment.PaymentMoment -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId)
 earlierPayers moment = case moment of
   PaymentMoment.OutsideResolution -> Seq.empty
-  PaymentMoment.DuringResolution earlier -> earlier
+  PaymentMoment.DuringResolution earlier _ -> earlier
 
 -- `payComponent`'s arms, each reached only once CR 118.3 holds.
 payPayable :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> Game.Type.Game Payment.Payment
@@ -9561,11 +9601,11 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Different names (CR 201.2b) are asked of the CHOSEN set, reject-not-repair:
   -- TapPermanents' shared creature type below.
   CostComponent.Sacrifice (Sacrifice.MkSacrifice count criterion axes) -> do
-    every <- State.gets (Natural.length . Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) criterion)
-    paidCount count every $ \n -> do
+    pool <- offeredFrom (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) criterion)
+    paidCount count (Natural.length pool) $ \n -> do
       gs <- State.get
-      let candidates = Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) criterion gs
-          decider = Decide.deciderFor pid gs
+      candidates <- offeredFrom (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) criterion)
+      let decider = Decide.deciderFor pid gs
       chosen <-
         if n == 0 || Natural.length candidates <= n
           then pure (Set.fromList (List.genericTake n candidates))
@@ -9762,8 +9802,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- reject-not-repair: Sphinx of the Chimes's two names are unpaid.
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly amount) criterion selection sharing) -> paidAnnounced amount $ \n -> do
     gs <- State.get
-    let held = discardCandidates slots pid oid criterion gs
-        decider = Decide.deciderFor pid gs
+    held <- offeredFrom (discardCandidates slots pid oid criterion)
+    let decider = Decide.deciderFor pid gs
     chosen <-
       if Natural.length held <= n
         then pure held

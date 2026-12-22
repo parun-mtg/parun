@@ -30,6 +30,7 @@ data PaymentMoment
     OutsideResolution
   | -- | CR 118.12's payment, made as the spell or ability resolves; the Seq is
     -- each earlier payer of the same offer who paid, with the public objects
-    -- they took (CR 101.4b).
-    DuringResolution (Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId))
+    -- they took (CR 101.4b), and the Bool whether the payment's parts are made
+    -- at once (CR 101.4), so in no order.
+    DuringResolution (Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId)) Bool
   deriving (Eq, Ord, Show)

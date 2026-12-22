@@ -156,6 +156,7 @@ exist and on an entry the index misses.
 - [Which active player takes the monarch or initiative under shared team turns](which-active-player-takes-the-monarch-or-initiative-under-shared-team-turns.md)
 - [When a team sharing a turn settles the order its players draw in](when-a-team-sharing-a-turn-settles-the-order-its-players-draw-in.md)
 - [Whether a nonactive team names its players' order](whether-a-nonactive-team-names-its-players-order.md)
+- [Whether a loop's mana payments are made in turn](whether-a-loops-mana-payments-are-made-in-turn.md)
 - [Whose range of influence cuts a team's choice](whose-range-of-influence-cuts-a-teams-choice.md)
 - [Whether a melded permanent is one mutate component or two](whether-a-melded-permanent-is-one-mutate-component-or-two.md)
 - [Which rows CR 731.3e counts as reaching only cards](which-rows-cr-731-3e-counts-as-reaching-only-cards.md)

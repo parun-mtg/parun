@@ -1728,9 +1728,10 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- (Parun.Engine.Resolve.clauseIsInert, Bruna, Light of Alabaster's "you may
   -- attach to it any number of Auras").
   --
-  -- Binding.chosenForOthers is the loop's definition as its member is.
+  -- Binding.chosenForOthers is the loop's definition as its member is, and so
+  -- is the "they" a loop over numbers' gate selects (Binding.gatePlayers).
   Effect.ForEach loop@(ForEach.MkForEach _ _ slot _ _ gate _ _) -> joinTwo (maybe Map.empty payGateSlots gate) (sequenceSlots (Set.fromList [slot, Binding.chosenForOthers]) (Foldable.toList (Children.loopBodies loop)))
-  Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo slot body gate) -> joinTwo (joinTwo (quantitySlots upTo) (maybe Map.empty payGateSlots gate)) (sequenceSlots (Set.singleton slot) (Foldable.toList body))
+  Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo slot body gate) -> joinTwo (joinTwo (quantitySlots upTo) (maybe Map.empty payGateSlots gate)) (sequenceSlots (Set.insert slot (foldMap (const (Set.singleton Binding.gatePlayers)) gate)) (Foldable.toList body))
   Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate _) -> joinSlots (foldMap quantitySlots (moreTimes again) : maybe Map.empty conditionSlots gate : maybe Map.empty payGateSlots payGate : fmap slotsOf (Foldable.toList (body <> ifAgain)))
   -- What the process and the "if" read, and the condition itself: a read of
   -- what the process bound, which boundSlots below defines.

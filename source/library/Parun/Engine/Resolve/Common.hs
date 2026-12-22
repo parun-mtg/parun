@@ -6175,6 +6175,15 @@ payerAnswerOf gs (attempts, paid) = case (Seq.viewr attempts, paid) of
   (_ :> (_, cost, _), Just bound) -> PayerAnswer.Paid cost (publicObjectsOf gs bound)
   _ -> PayerAnswer.Declined
 
+-- One of a loop's offers out of the one payment a payer made for them all: the
+-- answer to an offer agreed to at `cost`. The objects are every such offer's
+-- together, so only an option that sacrifices names them, not one that
+-- discards beside it (Rottenmouth Viper).
+narrowedTo :: PayerAnswer.PayerAnswer -> Cost.Type.Cost Keyword.Type.Keyword -> PayerAnswer.PayerAnswer
+narrowedTo answer cost = case answer of
+  PayerAnswer.Declined -> PayerAnswer.Declined
+  PayerAnswer.Paid _ objects -> PayerAnswer.Paid cost (if Foldable.any ((== Just CausedAct.Sacrifice) . Cost.causedActOf) (Cost.Type.components cost) then objects else Set.empty)
+
 -- The objects a payment bound (foldPaid's slots) that are in a public zone of
 -- `gs`, payerAnswerOf's reading.
 publicObjectsOf :: GameState.GameState -> Map.Map SlotName.SlotName Binding.Type.Binding -> Set.Set ObjectId.ObjectId

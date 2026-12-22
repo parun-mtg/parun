@@ -6,7 +6,8 @@ import qualified Parun.Types.DestructionCause as DestructionCause
 
 -- | CR 614.6 / 608.2f / 704.3: the one event a destruction or a sacrifice is
 -- part of: a destruction a replacement modified, while the effects it queued in
--- the destruction's place run, or a loop's one action over all its members
+-- the destruction's place run, a loop's one action over all its members, or the
+-- payments of one CR 118.12 offer (CR 101.4)
 -- (Parun.Engine.Event.Caused.asPartOf). `state` is the whole game, as in
 -- Parun.Types.Snapshots.
 data EnclosingEvent state = MkEnclosingEvent
